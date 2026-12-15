@@ -9,17 +9,17 @@ Mis à jour le 15/12 22:50 UTC. Base : audit du 15/12 21:20 (97 lignes) + décis
 - EN SERVICE : 51
 - DÉCIDÉ : 32
 - NON DISCUTÉ : 22
-- REJETÉ : 19
+- REJETÉ : 18
 - PROPOSÉ : 15
 - ROUGE : 14
 - NON MESURÉ : 5
 - À L'ÉTUDE : 5
 - PAUSE : 4
 - RETIRÉ : 3
-- RETRAIT EN COURS : 2
+- RETRAIT EN COURS : 3
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 81** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 82** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -120,7 +120,7 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 89 | Boîte d'entrée maison boite_claude_duet / reponses/ / envoyer_a_hermes / systemd path unit | maison | canal Claude vers Hermes | VPS | REJETÉ (Ocyan 19:06 « rien de homemade », annulé 19:11, remplacé par l'API Server) | 19:32 |
 | 90 | Scripts nouvel_appareil.sh, portable_windows.ps1, rôle tailscale_client maison | maison | démarrage d'appareil | dépôt | REJETÉ (remplacés par artis3n.tailscale et ansible.windows, commit 6feb9c8) | 21:01 |
 | 91 | Tailscale Funnel, trycloudflare | tailscale/tailscale, cloudflare/cloudflared | exposition publique | VPS | REJETÉ par Claude (pas de cadenas) | 05:59 |
-| 92 | Gemini gratuit (GEMINI_API_KEY) | Google | relais de quota | nuage | REJETÉ, MAIS encore déclaré dans LiteLLM (modèle gratuit-gemini) : à trancher | 22:04 |
+| 92 | Gemini gratuit (GEMINI_API_KEY) | Google | relais de quota | nuage | RETRAIT EN COURS : étape 7c repointe le nom gratuit-gemini vers GLM, Gemini sort de LiteLLM | 22:40 |
 | 93 | Jeton Claude dans GitHub (anthropics/claude-code-action) | anthropics/claude-code-action | Claude dans GitHub Actions | GitHub | REJETÉ pour l'instant | 08:09 |
 | 94 | Jeton Cloudflare à privilèges minimaux | Cloudflare | sécurité | Cloudflare | REJETÉ par Ocyan (« ça me convient tkt ») | 05:34 |
 | 95 | skipDangerousModePermissionPrompt | anthropics/claude-code | réglage Claude Code | VPS | REJETÉ par Ocyan (ne pas l'ajouter) | 01:15 |
