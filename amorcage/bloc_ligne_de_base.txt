@@ -1,0 +1,39 @@
+cat > ~/empire-ia/etat/ligne_de_base.sh <<'BLOC'
+# Ligne de base : enregistrer dans Git tous les changements faits à la main, après un contrôle de secrets.
+# Rien n'est poussé ailleurs : ces 3 dépôts restent locaux au VPS.
+E=~/empire-ia/etat; S="$E/diag_ligne_de_base.txt"; : > "$S"
+MSG="Ligne de base GitOps du 15 déc. 2026
+
+Pourquoi : enregistrer tous les changements faits à la main avant qu'ansible-pull surveille la dérive.
+A partir d'ici, chaque changement a son propre commit avec sa raison."
+if command -v gitleaks >/dev/null; then
+  gitleaks git --help >/dev/null 2>&1 && GL="gitleaks git --pre-commit --staged --no-banner --redact" || GL="gitleaks protect --staged --no-banner --redact"
+else GL=""; fi
+echo "date: $(date -Is)  gitleaks: ${GL:-ABSENT}" >> "$S"
+for D in ~/empire-ia ~/.hermes ~/.config/systemd/user; do
+  cd "$D" || { echo "$D : introuvable" >> "$S"; continue; }
+  git add -A </dev/null
+  # Fichiers de plus de 20 Mo : retirés du commit et listés (à mettre dans .gitignore).
+  GROS=$(git diff --cached --name-only -z | xargs -0 -r du -m 2>/dev/null | awk '$1>20{print $2}')
+  [ -n "$GROS" ] && echo "$GROS" | while read -r f; do git reset -q -- "$f"; echo "$D : GROS FICHIER retiré : $f" >> "$S"; done
+  N=$(git diff --cached --name-only | wc -l)
+  [ "$N" = 0 ] && { echo "$D : rien à enregistrer" >> "$S"; continue; }
+  if [ -z "$GL" ]; then git reset -q; echo "$D : PAS COMMITÉ ($N fichiers) : gitleaks absent" >> "$S"; continue; fi
+  CFG=""; [ -f .gitleaks.toml ] && CFG="-c .gitleaks.toml"
+  if nice -n 19 $GL $CFG </dev/null > "$E/gitleaks_$(basename "$D").txt" 2>&1; then
+    git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q --no-verify -m "$MSG" </dev/null \
+      && echo "$D : COMMITÉ ($N fichiers) $(git rev-parse --short HEAD)" >> "$S"
+  else
+    git reset -q; echo "$D : BLOQUÉ, secret possible ($N fichiers), voir etat/gitleaks_$(basename "$D").txt" >> "$S"
+  fi
+done
+# Tour : mettre ses unités systemd sous Git (comme sur le VPS), sans fichier qui contient un secret.
+ssh tour 'cd ~/.config/systemd/user || exit 1
+  if grep -rliE "(token|secret|password|api_key|apikey)=" . 2>/dev/null | grep -q .; then echo "tour : BLOQUÉ, secret possible dans une unité"; exit 0; fi
+  [ -d .git ] || git init -q
+  git add -A && git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Ligne de base GitOps du 15 déc. 2026
+
+Pourquoi : suivre les unités systemd de la tour pour voir toute modification faite à la main." && echo "tour : COMMITÉ $(git rev-parse --short HEAD)" || echo "tour : rien à enregistrer"' </dev/null >> "$S" 2>&1
+cat "$S"
+BLOC
+bash ~/empire-ia/etat/ligne_de_base.sh

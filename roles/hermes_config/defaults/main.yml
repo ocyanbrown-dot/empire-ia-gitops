@@ -1,10 +1,10 @@
 ---
 hermes_config_fichier: "/home/{{ utilisateur }}/.hermes/config.yaml"
 modele_actif: glm
-# Valeurs lues le 15 déc. 2026 (mémoire du projet). A confirmer au premier --check.
+# Valeurs lues sur le VPS au premier --check (15 déc. 2026, 20 h 32 UTC).
 modeles:
   glm:
-    provider: "custom:ghost"
+    provider: ghost
     default: glm-5-3-flash-uncensored
   claude:
     provider: claude-subscription

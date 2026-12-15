@@ -4,7 +4,7 @@ modele_actif: glm
 
 tunnels_autossh:
   - nom: prefect-tunnel-tour
-    description: "Prefect du VPS rendu visible sur la tour (port 4200)"
+    description: "autossh : Prefect du VPS (127.0.0.1:4200) visible sur la tour en 127.0.0.1:4200"
     hote: tour
     options: "-R 4200:127.0.0.1:4200"
 
