@@ -1,0 +1,35 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+datacenter = "{{ nomad_datacenter }}"
+data_dir   = "/opt/nomad/data"
+name       = "{{ inventory_hostname }}"
+
+# Écoute seulement sur le maillage privé, jamais sur l'IP publique.
+bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
+
+{% if inventory_hostname in groups['nomad_serveurs'] %}
+server {
+  enabled          = true
+  bootstrap_expect = {{ groups['nomad_serveurs'] | length }}
+}
+{% endif %}
+
+client {
+  enabled    = true
+  node_class = "{{ nomad_classe }}"
+  servers    = ["{{ nomad_serveur_adresse }}"]
+
+  reserved {
+    cpu    = {{ nomad_cpu_reserve }}
+    memory = {{ nomad_memoire_reserve }}
+  }
+
+  meta {
+    appareil = "{{ inventory_hostname }}"
+  }
+}
+
+plugin "raw_exec" {
+  config {
+    enabled = true
+  }
+}

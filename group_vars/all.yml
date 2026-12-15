@@ -1,3 +1,16 @@
 ---
 utilisateur: godadmin
 dossier_empire: "/home/{{ utilisateur }}/empire-ia"
+
+# Maillage privé (réseau entre tous les appareils, peu importe où ils sont)
+maillage_url: "https://headscale.n4yc0.digital"
+maillage_domaine: maillage.empire
+# Fichier sur chaque appareil, jamais dans Git : clé d'inscription Headscale (pre-auth key).
+maillage_cle_fichier: /etc/empire-ia/headscale_preauth.key
+
+# Nomad (répartition automatique du travail)
+nomad_datacenter: empire
+nomad_serveur_adresse: "empire-ia-tour.{{ maillage_domaine }}"
+nomad_classe: calcul
+nomad_cpu_reserve: 200
+nomad_memoire_reserve: 512

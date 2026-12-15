@@ -11,3 +11,11 @@
   Pourquoi : même raison, répartir la charge.
 - **Création de ce dépôt.**
   Pourquoi : arrêter la dérive due aux changements faits à la main par SSH.
+
+## 2026-12-15 : répartition sur tous les appareils (déclarée, pas appliquée)
+
+- **Nomad** (serveur sur la tour, clients tour, VPS, portable) et **Headscale + Tailscale** (maillage privé).
+  Pourquoi : Ocyan veut que le système s'étende tout seul sur chaque appareil connecté, au lieu de dépendre d'une seule machine.
+- **Portable** : pool Nomad `portable`, priorité basse, calcule seulement sur le secteur.
+  Pourquoi : Ocyan demande d'inclure le portable ; la batterie ne doit pas être vidée.
+- **iPhone** : membres du maillage seulement. Pourquoi : iOS ne fait pas tourner d'agent Nomad.

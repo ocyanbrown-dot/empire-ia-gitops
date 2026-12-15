@@ -49,6 +49,33 @@ Une machine ne se modifie plus à la main par SSH : on modifie ce dépôt, et le
 2. Chaque commit dit **quoi** et **pourquoi** (voir `CHANGEMENTS.md`).
 3. Aucun secret ici. Les clés restent sur les machines (`.gitignore` les bloque).
 
+## Le système réparti sur tous les appareils
+
+**Le nom officiel :** un **orchestrateur de grappe** (cluster orchestrator) avec **découverte automatique des nœuds**. Les machines forment une seule réserve de calcul (resource pooling), et l'ordonnanceur (scheduler) place le travail tout seul là où il y a de la place.
+
+| Pièce | Projet officiel | Rôle |
+|---|---|---|
+| Nomad | [hashicorp/nomad](https://github.com/hashicorp/nomad) | L'ordonnanceur. Un appareil qui lance le client Nomad s'inscrit tout seul, et le serveur lui donne du travail sans qu'on le dise. Serveur sur la tour (4 cœurs), pas sur le VPS bridé. |
+| Job Nomad de type `system` | hashicorp/nomad | `nomad/jobs/prefect-worker.nomad.hcl` : un worker Prefect sur CHAQUE appareil de classe `calcul`, y compris ceux qui arrivent plus tard. |
+| Node pool `portable` | hashicorp/nomad | Le portable a son propre groupe, avec un job à priorité basse (20). |
+| Headscale | [juanfont/headscale](https://github.com/juanfont/headscale) | Serveur du réseau privé entre tous les appareils, où qu'ils soient. Version 0.29.8, paquet officiel déjà téléchargé sur le VPS. |
+| Tailscale | [tailscale/tailscale](https://github.com/tailscale/tailscale) | Le client du réseau privé sur chaque appareil (Linux, Windows, iPhone). |
+
+Prefect décide **quoi** lancer, Nomad décide **où**.
+
+| Appareil | Dans le maillage | Calcule |
+|---|---|---|
+| Tour | oui | oui, classe `calcul`, serveur Nomad |
+| VPS | oui (héberge Headscale) | non, classe `leger` : il garde son CPU |
+| Portable | oui | oui, pool `portable`, priorité basse, **seulement branché sur le secteur** (tâche planifiée Windows « arrêter si passage sur batterie ») |
+| iPhone | oui (appli Tailscale, serveur `https://headscale.n4yc0.digital`) | non : iOS ne peut pas faire tourner un agent Nomad |
+| Nouvel appareil Linux | `amorcage/nouvel_appareil.sh` (une commande) | oui, tout seul dès son inscription |
+
+**A faire avant de lancer :**
+- Un enregistrement DNS `headscale.n4yc0.digital` vers l'IP du VPS, en DNS seulement (nuage gris). Headscale ne fonctionne pas derrière le tunnel Cloudflare.
+- Le port 443 du VPS ouvert pour Headscale.
+- Prefect doit écouter sur le maillage (aujourd'hui seulement en 127.0.0.1 sur le VPS).
+
 ## Accès au dépôt
 
 Le VPS lit ce dépôt avec une **clé de déploiement en lecture seule** (deploy key), `~/.ssh/empire_ia_gitops_deploy`, via l'alias SSH `github-empire-gitops`.
@@ -56,6 +83,5 @@ La tour n'a besoin d'aucun accès GitHub : le VPS la gère par SSH (alias `tour`
 
 ## Prochaines étapes (pas encore déclarées)
 
-- Le portable dans l'inventaire.
 - Les autres unités systemd du VPS (une fois listées depuis le VPS).
 - Le reste de `config.yaml` de Hermes (`fallback_providers`, `auxiliary`) quand son format exact sera lu.

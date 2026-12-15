@@ -1,0 +1,42 @@
+---
+# Nomad = ordonnanceur officiel de HashiCorp (hashicorp/nomad).
+# Chaque appareil qui lance le client s'inscrit tout seul ; le serveur y place le travail sans qu'on le dise.
+- name: Dépôt apt officiel de HashiCorp
+  ansible.builtin.deb822_repository:
+    name: hashicorp
+    uris: "{{ hashicorp_depot }}"
+    suites: "{{ ansible_distribution_release }}"
+    components: main
+    signed_by: "{{ hashicorp_depot }}/gpg"
+  become: true
+
+- name: Nomad installé
+  ansible.builtin.apt:
+    name: nomad
+    update_cache: true
+  become: true
+
+- name: Compte système qui exécute le calcul (pas root)
+  ansible.builtin.user:
+    name: "{{ nomad_utilisateur_calcul }}"
+    system: true
+    create_home: true
+    shell: /usr/sbin/nologin
+  become: true
+
+- name: Config Nomad
+  ansible.builtin.template:
+    src: nomad.hcl.j2
+    dest: /etc/nomad.d/nomad.hcl
+    mode: "0640"
+    validate: nomad config validate %s
+  become: true
+  register: nomad_conf
+
+- name: Nomad actif
+  ansible.builtin.systemd_service:
+    name: nomad
+    enabled: true
+    state: "{{ 'restarted' if nomad_conf.changed else 'started' }}"
+  become: true
+  when: not (ansible_check_mode and nomad_conf.changed)

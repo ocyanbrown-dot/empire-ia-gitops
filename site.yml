@@ -24,3 +24,22 @@
       tags: [derive]
     - role: etckeeper
       tags: [root]
+
+# Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
+- name: Serveur du maillage (Headscale sur le VPS, seule machine avec une IP publique)
+  hosts: vps
+  tags: [root, maillage]
+  roles:
+    - headscale_serveur
+
+- name: Appareils dans le maillage (Tailscale)
+  hosts: maillage
+  tags: [root, maillage]
+  roles:
+    - tailscale_client
+
+- name: Répartition du travail (Nomad)
+  hosts: nomad_serveurs:nomad_clients
+  tags: [root, nomad]
+  roles:
+    - nomad

@@ -1,0 +1,13 @@
+---
+headscale_deb: ""
+headscale_version: "0.29.8"
+headscale_config: /etc/headscale/config.yaml
+# Seules ces clés sont imposées ; le reste garde les valeurs par défaut du paquet officiel.
+headscale_reglages:
+  server_url: "{{ maillage_url }}"
+  listen_addr: "0.0.0.0:443"
+  tls_letsencrypt_hostname: "{{ maillage_url | urlsplit('hostname') }}"
+  tls_letsencrypt_challenge_type: TLS-ALPN-01
+  dns:
+    magic_dns: true
+    base_domain: "{{ maillage_domaine }}"

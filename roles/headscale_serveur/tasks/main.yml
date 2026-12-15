@@ -1,0 +1,32 @@
+---
+# Headscale = serveur de coordination libre compatible Tailscale (juanfont/headscale).
+# Pas derrière le tunnel Cloudflare : Headscale ne le supporte pas, il répond en direct sur le port 443.
+- name: Headscale installé depuis le paquet officiel
+  ansible.builtin.apt:
+    deb: "{{ headscale_deb }}"
+  become: true
+
+- name: Lire la config Headscale du paquet
+  ansible.builtin.slurp:
+    src: "{{ headscale_config }}"
+  register: headscale_brut
+  become: true
+
+- name: Config Headscale (seules nos clés changent)
+  ansible.builtin.copy:
+    dest: "{{ headscale_config }}"
+    content: >-
+      {{ (headscale_brut.content | b64decode | from_yaml)
+         | combine(headscale_reglages, recursive=True)
+         | to_nice_yaml(indent=2, sort_keys=False) }}
+    mode: "0644"
+    backup: true
+  become: true
+  register: headscale_conf
+
+- name: Headscale actif
+  ansible.builtin.systemd_service:
+    name: headscale
+    enabled: true
+    state: "{{ 'restarted' if headscale_conf.changed else 'started' }}"
+  become: true

@@ -7,3 +7,10 @@ tunnels_autossh:
     description: "Prefect du VPS rendu visible sur la tour (port 4200)"
     hote: tour
     options: "-R 4200:127.0.0.1:4200"
+
+# Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
+nomad_classe: leger
+nomad_cpu_reserve: 1500
+nomad_memoire_reserve: 2048
+# Paquet officiel déjà téléchargé et vérifié (checksums.txt) le 15 déc.
+headscale_deb: "/home/godadmin/empire-ia/travail/maillage-dl/headscale.deb"
