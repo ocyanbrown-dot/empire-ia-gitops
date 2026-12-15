@@ -2,6 +2,7 @@ import re,sys
 src=open('/mnt/project-files/audit-modules/registre_conversation_15-12.md').read()
 rows=[l for l in src.splitlines() if re.match(r'^\| \d+ \|',l)]
 maj={
+ '77':('À VÉRIFIER (lot 2) : ce que la tâche cron appelle vraiment ; Ocyan a résilié ChatGPT, la raison « quota Codex » est retirée 23:45','23:45'),
  '23':('ROUGE (connexion refusée depuis le redémarrage de l\'étape 6, 22:00 ; ancienne config remise)','22:04'),
  '57':('RETIRÉ (décision Ocyan 21:24 ; 40/40 souvenirs dans Honcho ; sauvegarde ~/sauvegardes/mem0-20261215-1645 ; mem0-memoire.service arrêté)','21:49'),
  '66':('RETRAIT EN COURS (décision 21:21) : tunnel tour-ollama arrêté ; le conteneur honcho-ollama de la tour tourne encore, il sert les embeddings nomic de Honcho et a chargé qwen','22:04'),
@@ -171,6 +172,7 @@ def decide(c):
     if k in OUI_2331:
         t='Ocyan 23:31 (« pour les choses que je n\'ai pas répondu précisément considère que j\'approuve »)'
         return ('rejet : ' if v.startswith('CONFIRMÉ') else 'retirer : ')+t
+    if k in ('171','179'): return 'plus proposé au retrait (23:45 : pourrait servir, voir reponses_ocyan.md) ; en attente d\'Ocyan'
     if k=='103': return 'garder tant que LiteLLM reste ; Ocyan a posé une question 23:31'
     if k=='218': return 'garder tel quel ; Ocyan 23:31 : module maison à remplacer par un module officiel, en attente'
     if k in QUESTION_2331: return ('rejet' if v.startswith('CONFIRMÉ') else 'retirer')+' : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md'

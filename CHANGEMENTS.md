@@ -138,3 +138,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Approuvés (arrêter et désactiver, données gardées ; en mode vérifier puis appliqués) : rejets 80, 81, 83, 84, 85, 86, 87, 88, 91, 111, 113, 122, 123, 161, 192 ; retraits 18, 21, 30, 133, 145, 195, 214, 217, 222, 224, 225, 127, 128, 129, 92, 75.
 - En attente (il a posé une question) : 25, 27, 121, 149, 31, 46, 60, 62, 63, 65, 68, 210, 212, 73, 220, 77, 137, 143, 198, 144, 208, 215, 93, 107 et les 15 jamais installés. Réponses : audit-modules/reponses_ocyan.md.
 - 103 (cache Redis) : garder tant que LiteLLM reste. 218 (repli_refus.py) : garder tel quel, en attente.
+
+## 15/12 23:50 UTC : preuves pour les questions d'Ocyan (23:31)
+- Pourquoi : il a demandé d'où venaient « projet arrêté », « quota Codex », « aucun signe de travail », « Hermes le fait déjà ».
+- amorcage/lot2.sh : 7 chantiers en lecture seule (RouteLLM, cron Perfection des skills, signes de travail, fonctions Hermes, modules équivalents, les 15 jamais installés) ; relance le connecteur de lecture s'il est une unité utilisateur.
+- audit-modules/reponses_ocyan.md : réponses en mots simples, avec ce qui est prouvé et ce qui reste à prouver.
+- Ligne 77 : raison « quota Codex » retirée. Lignes 171 claude-code-router et 179 instagram-account-mcp : plus proposées au retrait.
