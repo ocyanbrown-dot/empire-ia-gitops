@@ -28,4 +28,5 @@ except Exception as e: print("pas de réponse lisible :", sys.stdin.read()[:120]
   rm -f "$H"; done
 echo "journal depuis la relance (erreurs) :" >> "$S"
 journalctl --user -u "$U" --since "@$T0" --no-pager -o cat | grep -iE 'ollama|11435|error' | tail -8 | cut -c1-200 >> "$S"
+cp "$R/docs/REGISTRE_MODULES.md" ~/empire-ia/etat/registre_modules.md && echo "registre posé : $(grep -c "^| [0-9]" ~/empire-ia/etat/registre_modules.md) modules" >> "$S"
 rm -rf -- "${R:?}"; cat "$S"
