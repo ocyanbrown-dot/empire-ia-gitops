@@ -1,0 +1,3 @@
+---
+utilisateur: godadmin
+dossier_empire: "/home/{{ utilisateur }}/empire-ia"

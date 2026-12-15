@@ -1,0 +1,14 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description={{ item.description }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=AUTOSSH_GATETIME=0
+ExecStart={{ autossh_binaire }} -M 0 -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes {{ item.options }} {{ item.hote }}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

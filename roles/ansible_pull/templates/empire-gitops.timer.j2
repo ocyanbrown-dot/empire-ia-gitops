@@ -1,0 +1,11 @@
+# Géré par Ansible (empire-ia-gitops).
+[Unit]
+Description=Lance ansible-pull toutes les 30 minutes
+
+[Timer]
+OnCalendar={{ gitops_frequence }}
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

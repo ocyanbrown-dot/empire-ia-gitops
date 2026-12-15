@@ -1,0 +1,35 @@
+---
+- name: Version de Prefect installée par uv
+  ansible.builtin.command: "{{ prefect_binaire }} version"
+  register: prefect_version_lue
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Prefect est à la version déclarée
+  ansible.builtin.assert:
+    that: prefect_version | string in prefect_version_lue.stdout | default('')
+    fail_msg: "Prefect absent ou pas en {{ prefect_version }} (uv tool install prefect=={{ prefect_version }})"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Le compte garde ses services sans session ouverte (linger)
+  ansible.builtin.stat:
+    path: "/var/lib/systemd/linger/{{ ansible_user_id }}"
+  register: linger
+  failed_when: not linger.stat.exists
+
+- name: Unité du worker
+  ansible.builtin.template:
+    src: prefect-worker-tour.service.j2
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/prefect-worker-tour.service"
+    mode: "0644"
+  register: unite_worker
+
+- name: Worker actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: prefect-worker-tour.service
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if unite_worker.changed else 'started' }}"
+    daemon_reload: "{{ unite_worker.changed }}"
+  when: not (ansible_check_mode and unite_worker.changed)

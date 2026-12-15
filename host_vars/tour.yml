@@ -1,0 +1,8 @@
+---
+# ansible-pull lance tout avec "-c local" : on force SSH pour la tour.
+# L'utilisateur et la clé viennent de l'alias "tour" dans ~/.ssh/config du VPS.
+ansible_connection: ssh
+prefect_pool: tour
+prefect_nom_worker: tour-1
+derive_depots:
+  - "{{ ansible_env.HOME }}/.config/systemd/user"

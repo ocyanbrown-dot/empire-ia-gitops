@@ -1,0 +1,13 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=ansible-pull : réconcilie le VPS et la tour avec le dépôt Git (mode {{ gitops_mode }})
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+CPUQuota={{ gitops_cpu_max }}
+Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
+ExecStart=/usr/bin/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
+StandardError=append:%h/empire-ia/etat/ansible-pull.log

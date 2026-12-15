@@ -1,0 +1,6 @@
+---
+prefect_version: "3.9.8"
+prefect_binaire: "{{ ansible_env.HOME }}/.local/bin/prefect"
+prefect_api_url: "http://127.0.0.1:4200/api"
+prefect_pool: tour
+prefect_nom_worker: tour-1

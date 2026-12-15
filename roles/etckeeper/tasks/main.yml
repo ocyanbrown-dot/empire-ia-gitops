@@ -1,0 +1,14 @@
+---
+# Demande sudo : lancé une seule fois à la main avec -K, jamais par la minuterie (tag "root").
+# Sur Ubuntu, installer etckeeper crée le dépôt Git de /etc et fait le premier commit.
+- name: Etckeeper et git installés
+  ansible.builtin.apt:
+    name: [etckeeper, git]
+    state: present
+  become: true
+
+- name: /etc suivi par Git
+  ansible.builtin.command: etckeeper init
+  args:
+    creates: /etc/.git
+  become: true

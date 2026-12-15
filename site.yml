@@ -1,0 +1,26 @@
+---
+# Point d'entrée unique. ansible-pull lance ce fichier sur le VPS, qui gère aussi la tour par SSH.
+
+- name: VPS (srv1928513)
+  hosts: vps
+  roles:
+    - role: hermes_config
+      tags: [hermes]
+    - role: tunnels_autossh
+      tags: [tunnels]
+    - role: ansible_pull
+      tags: [gitops]
+    - role: derive
+      tags: [derive]
+    - role: etckeeper
+      tags: [root]
+
+- name: Tour (empire-ia-tour)
+  hosts: tour
+  roles:
+    - role: prefect_worker
+      tags: [prefect]
+    - role: derive
+      tags: [derive]
+    - role: etckeeper
+      tags: [root]

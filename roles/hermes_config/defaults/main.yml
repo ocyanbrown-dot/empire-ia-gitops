@@ -1,0 +1,11 @@
+---
+hermes_config_fichier: "/home/{{ utilisateur }}/.hermes/config.yaml"
+modele_actif: glm
+# Valeurs lues le 15 déc. 2026 (mémoire du projet). A confirmer au premier --check.
+modeles:
+  glm:
+    provider: "custom:ghost"
+    default: glm-5-3-flash-uncensored
+  claude:
+    provider: claude-subscription
+    default: opus

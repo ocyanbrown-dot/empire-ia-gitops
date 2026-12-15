@@ -1,0 +1,35 @@
+---
+# On ne déclare QUE la section "model" de config.yaml.
+# Le reste du fichier (dont les clés API) reste sur le VPS et n'entre jamais dans Git.
+
+- name: Lire config.yaml de Hermes
+  ansible.builtin.slurp:
+    src: "{{ hermes_config_fichier }}"
+  register: hermes_brut
+  no_log: true
+
+- name: Calculer la config voulue (seule la section model change)
+  ansible.builtin.set_fact:
+    hermes_actuel: "{{ hermes_brut.content | b64decode | from_yaml }}"
+    hermes_voulu: >-
+      {{ (hermes_brut.content | b64decode | from_yaml)
+         | combine({'model': modeles[modele_actif]}, recursive=True) }}
+  no_log: true
+
+- name: Montrer l'écart sur le modèle seulement (sans secret)
+  ansible.builtin.debug:
+    msg:
+      - "actuel : {{ hermes_actuel.model.provider | default('?') }} / {{ hermes_actuel.model.default | default('?') }}"
+      - "voulu  : {{ modeles[modele_actif].provider }} / {{ modeles[modele_actif].default }}"
+
+- name: Écrire config.yaml si le modèle diffère (copie de sauvegarde gardée)
+  ansible.builtin.copy:
+    dest: "{{ hermes_config_fichier }}"
+    content: "{{ hermes_voulu | to_nice_yaml(indent=2, sort_keys=False) }}"
+    mode: "0600"
+    backup: true
+  diff: false
+  no_log: true
+  when: >-
+    (hermes_actuel.model.provider | default('')) != modeles[modele_actif].provider or
+    (hermes_actuel.model.default | default('')) != modeles[modele_actif].default

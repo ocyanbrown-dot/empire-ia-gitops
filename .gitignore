@@ -1,0 +1,8 @@
+# Aucun secret dans ce dépôt. Les clés restent sur les machines.
+*.key
+*.pem
+*.env
+*secret*
+*token*
+id_*
+*.retry

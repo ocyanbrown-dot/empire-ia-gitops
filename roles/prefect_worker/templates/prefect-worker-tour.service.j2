@@ -1,0 +1,13 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=Worker Prefect de la tour (pool {{ prefect_pool }})
+After=network-online.target
+
+[Service]
+Environment=PREFECT_API_URL={{ prefect_api_url }}
+ExecStart={{ prefect_binaire }} worker start --pool {{ prefect_pool }} --name {{ prefect_nom_worker }}
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

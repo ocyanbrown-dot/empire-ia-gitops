@@ -1,0 +1,9 @@
+---
+# Quel cerveau Hermes utilise. Jeudi 17 déc. (retour du quota Claude) : changer "glm" en "claude", commit, c'est tout.
+modele_actif: glm
+
+tunnels_autossh:
+  - nom: prefect-tunnel-tour
+    description: "Prefect du VPS rendu visible sur la tour (port 4200)"
+    hote: tour
+    options: "-R 4200:127.0.0.1:4200"

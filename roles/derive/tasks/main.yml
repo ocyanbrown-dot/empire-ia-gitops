@@ -1,0 +1,18 @@
+---
+- name: Changements faits à la main et pas encore commités
+  ansible.builtin.command: "git -C {{ item }} status --porcelain"  # noqa: command-instead-of-module
+  loop: "{{ derive_depots }}"
+  register: derive_etat
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Résumé de la dérive manuelle
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item }} :
+      {{ 'pas un dépôt Git' if item.rc != 0
+         else ((item.stdout_lines | length) ~ ' fichier(s) changé(s) sans commit') }}
+  loop: "{{ derive_etat.results }}"
+  loop_control:
+    label: "{{ item.item }}"

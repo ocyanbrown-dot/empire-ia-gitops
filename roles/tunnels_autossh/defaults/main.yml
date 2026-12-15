@@ -1,0 +1,3 @@
+---
+tunnels_autossh: []
+autossh_binaire: /usr/bin/autossh

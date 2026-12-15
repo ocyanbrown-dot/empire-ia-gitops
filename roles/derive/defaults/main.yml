@@ -1,0 +1,6 @@
+---
+# Dossiers déjà suivis par Git sur l'hôte. Un changement non commité = un changement fait à la main sans raison écrite.
+derive_depots:
+  - "{{ ansible_env.HOME }}/.hermes"
+  - "{{ ansible_env.HOME }}/.config/systemd/user"
+  - "{{ ansible_env.HOME }}/empire-ia"

@@ -1,0 +1,4 @@
+---
+# Les variables partagées (utilisateur, modele_actif...) sont voulues sans préfixe de rôle.
+skip_list:
+  - var-naming[no-role-prefix]
