@@ -5,9 +5,9 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:15 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:10.
 
 ## Compte
-- Total : 121 modules
+- Total : 123 modules
 - EN SERVICE : 36
-- DÉCIDÉ : 23
+- DÉCIDÉ : 25
 - NON DISCUTÉ : 19
 - REJETÉ : 16
 - PROPOSÉ : 9
@@ -17,7 +17,7 @@ Mis à jour le 15/12 22:15 UTC. Base : audit du 15/12 21:20 (97 lignes) + décis
 - RETRAIT EN COURS : 2
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 57** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 59** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -142,9 +142,11 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 113 | Syft, inventaire des bibliothèques (SBOM) | anchore/syft (★10 068) | déniche chaque SDK et bibliothèque | aucun | REJETÉ 22:15 (Trivy fait la même chose et vérifie aussi les failles) | 22:15 |
 | 114 | Trivy, inventaire des bibliothèques (SBOM) + failles connues | aquasecurity/trivy (★40 269) | déniche chaque SDK et bibliothèque dans les venvs et conteneurs | VPS, tour | DÉCIDÉ | 22:15 |
 | 115 | Découverte de services native de Nomad (provider nomad, contrôles de santé) | hashicorp/nomad (★17 170) | chaque service lancé par Nomad s'inscrit et se fait vérifier | tour, VPS, portable | DÉCIDÉ (avec Nomad) | 22:15 |
-| 116 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
-| 117 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 118 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 119 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 120 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 121 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 116 | Nomad check + check_restart (sonde de vie qui teste la vraie réponse, relance auto) | hashicorp/nomad (★17 170) | empêche un module de rester sans répondre : Nomad le relance seul | tour, VPS, portable | DÉCIDÉ 22:15 (LiteLLM est le premier module à passer sous Nomad, après l'étape 7a) | 22:15 |
+| 117 | systemd WatchdogSec (sd_notify) | systemd | relance un module figé qui ne signale plus qu'il vit | VPS, tour | DÉCIDÉ 22:15 (seulement pour les modules qui parlent sd_notify) | 22:15 |
+| 118 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 119 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 120 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 121 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 122 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 123 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
