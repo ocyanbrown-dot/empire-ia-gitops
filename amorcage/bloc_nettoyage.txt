@@ -5,6 +5,8 @@ E=~/empire-ia/etat; S="$E/diag_nettoyage.txt"; cd ~/empire-ia || exit 1
 { echo "date: $(date -Is)"
   echo "== fichiers par dossier dans le commit ed83e314 (30 plus gros) =="
   git show --name-only --pretty=format: ed83e314 | grep . | awk -F/ '{print (NF>1?$1"/":$1)}' | sort | uniq -c | sort -rn | head -30
+  echo "== fichiers suivis dont le nom contient secret, token, key ou .env (doit être vide) =="
+  git ls-files | grep -iE "secret|token|\\.key$|\\.pem$|\\.env$" | head -10
   echo "== taille du dépôt Git =="; du -sh .git | cut -f1
 } > "$S"
 cat >> .gitignore <<'EOF'
@@ -17,9 +19,9 @@ sauvegardes-*/
 sauvegardes_*/
 cache/
 run/
-*.lock
+secrets/
 EOF
-git rm -r -q --cached --ignore-unmatch .bak-ouvrier-20261207 backup-mirror backups-hermes backups-manuels sauvegardes-f5 sauvegardes-locales sauvegardes_wow_20261212 cache run .backup-mirror.lock </dev/null
+git rm -r -q --cached --ignore-unmatch .bak-ouvrier-20261207 backup-mirror backups-hermes backups-manuels sauvegardes-f5 sauvegardes-locales sauvegardes_wow_20261212 cache run secrets </dev/null
 git add .gitignore
 N=$(git diff --cached --name-only | wc -l)
 git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Sortir de Git les copies de sauvegarde, caches et fichiers d'exécution

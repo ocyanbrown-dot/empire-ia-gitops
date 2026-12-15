@@ -19,3 +19,7 @@
 - **Portable** : pool Nomad `portable`, priorité basse, calcule seulement sur le secteur.
   Pourquoi : Ocyan demande d'inclure le portable ; la batterie ne doit pas être vidée.
 - **iPhone** : membres du maillage seulement. Pourquoi : iOS ne fait pas tourner d'agent Nomad.
+
+## 15/12 : nettoyage de la ligne de base
+La ligne de base de ~/empire-ia a pris 28707 fichiers au lieu d'environ 523, car Git a suivi des dossiers de copies de sauvegarde et de cache entiers.
+Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichiers restent sur le disque), complète .gitignore et relance un --check.
