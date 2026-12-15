@@ -1,0 +1,147 @@
+# Registre des modules d'Empire IA (tous ceux jamais discutés)
+
+Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
+Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
+Mis à jour le 15/12 22:10 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:10.
+
+## Compte
+- Total : 118 modules
+- EN SERVICE : 36
+- DÉCIDÉ : 23
+- NON DISCUTÉ : 19
+- REJETÉ : 13
+- PROPOSÉ : 9
+- ROUGE : 8
+- RETIRÉ : 3
+- PAUSE : 3
+- RETRAIT EN COURS : 2
+- EN COURS : 1
+- À PROUVER : 1
+- **Pas encore en service (à ramener à 0) : 57** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
+- Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
+
+## Ce que veut dire « en service »
+Un module est en service quand sa sonde fonctionnelle Gatus vérifie qu'il fait son vrai travail (une vraie réponse, un vrai résultat), pas seulement que son processus tourne (vivant) ou qu'il est installé.
+Il est gardé en service par trois verrous : Ansible en mode appliquer (état voulu started + enabled), systemd Restart=on-failure (relance seule), Gatus (alerte quand le résultat manque).
+
+## Modules
+| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) |
+|---|---|---|---|---|---|---|
+| 1 | Hermes Agent | NousResearch/hermes-agent (plus de 200 000 étoiles, cité 19:07) | agent qui pilote tout | VPS | EN SERVICE (sur GLM, 0 ligne Claude dans config.yaml) | 19:28 |
+| 2 | Mémoire native Hermes (MEMORY.md, USER.md, session_search) | NousResearch/hermes-agent | mémoire entre sessions | VPS | EN SERVICE (ligne du 15/12, 2 548 caractères) | 20:23 |
+| 3 | Honcho | plastic-labs/honcho | mémoire long terme de Hermes | VPS 10.77.0.5:8000 | EN SERVICE (HTTP 200) | 20:23 |
+| 4 | adr-tools | npryce/adr-tools | registre des décisions (ADR 0001 à 0004) | VPS | EN SERVICE | 20:23 |
+| 5 | Claude Code + Remote Control (claude-rc.service, tmux, linger) | anthropics/claude-code | pont de Claude vers le VPS | VPS | EN SERVICE | 01:15 |
+| 6 | Serveur MCP filesystem « Cloudfare MPC » (mcp-duet, fastmcp) | modelcontextprotocol/servers | lecture seule du VPS pour Claude | VPS 127.0.0.1:8765 | ROUGE (sonde mcp-natif sans battement depuis 2 h ; certaines lectures renvoient 500) | 21:15 lu |
+| 7 | Cloudflare Tunnel + Access (Managed OAuth, One-time PIN, WAF) | cloudflare/cloudflared | expose le connecteur sous cadenas | VPS | EN SERVICE | 05:33 |
+| 8 | Terraform + fournisseur Cloudflare | hashicorp/terraform, cloudflare/terraform-provider-cloudflare | Cloudflare en code (12 ressources importées) | VPS | EN SERVICE | 05:59 |
+| 9 | gitleaks | gitleaks/gitleaks | bloque les secrets avant commit | VPS | EN SERVICE (aucune fuite trouvée) | 20:42 |
+| 10 | Git + .gitignore (séparation configuration / état) | git | piste d'audit | VPS, tour | EN SERVICE (dérive empire-ia 0 après passe 3) | 21:10 |
+| 11 | Ansible + ansible-pull en mode vérifier | ansible/ansible (★71 745) | GitOps, source unique de vérité | VPS (gère la tour par SSH) | EN SERVICE (--check code 0) | 21:01 |
+| 12 | ansible-lint | ansible/ansible-lint | contrôle du dépôt | dépôt | EN SERVICE (niveau production) | 20:13 |
+| 13 | Dépôt privé empire-ia-gitops | ocyanbrown-dot/empire-ia-gitops | état voulu des machines | GitHub | EN SERVICE (clé de déploiement en lecture seule) | 20:33 |
+| 14 | Collection artis3n.tailscale 1.2.1 (rôle machine) | artis3n/ansible-collection-tailscale (★152 ; ancien rôle archivé ★484) | client du maillage en code | VPS (installée) | DÉCIDÉ (installée, rien appliqué) | 21:01 |
+| 15 | Collections ansible.windows 3.3.0 + community.windows 3.1.0 | ansible-collections/ansible.windows (★302), ansible-collections/community.windows (★240) | portable Windows en code (win_scheduled_task sur secteur) | VPS (installées) | DÉCIDÉ (installées, rien appliqué) | 21:01 |
+| 16 | Minuterie empire-gitops.timer (ansible-pull toutes les 30 min, mode appliquer) | ansible/ansible | réparation automatique de la dérive | VPS | DÉCIDÉ (attend le oui d'Ocyan) | 21:01 |
+| 17 | etckeeper | paquet Ubuntu | /etc sous Git | VPS, tour | DÉCIDÉ (rôle non appliqué ; derive.yml lit déjà /etc, à vérifier) | 20:03 |
+| 18 | Minuteries gitops-horaire.timer + derive-check.timer | maison autour de git et Ansible | commit horaire et détection de dérive | VPS | EN SERVICE (listées dans diag_charge) | 20:03 |
+| 19 | Prefect serveur 3.9.8 | PrefectHQ/prefect | décide quoi lancer | VPS 127.0.0.1:4200 | ROUGE (sonde l03-flow-prefect rouge) | 21:15 lu |
+| 20 | Prefect worker tour-1, pool « tour » | PrefectHQ/prefect | calcul sur la tour (control plane / data plane) | tour | EN SERVICE (READY), aucun job lourd déporté encore | 19:58 |
+| 21 | autossh prefect-tunnel-tour | paquet Ubuntu autossh | Prefect du VPS visible sur la tour | VPS vers tour | EN SERVICE (HTTP 200) ; à remplacer par le maillage | 19:55 |
+| 22 | uv | astral-sh/uv | installe Prefect sur la tour | tour | EN SERVICE | 19:58 |
+| 23 | LiteLLM proxy (port 5798, service litellm-glm) | BerriAI/litellm | passage obligé vers GLM | VPS | ROUGE (connexion refusée depuis le redémarrage de l'étape 6, 22:00 ; ancienne config remise) | 22:04 |
+| 24 | GLM glm-5-3-flash-uncensored, fournisseur ghost | fournisseur Ghost | modèle de relais jusqu'au jeudi 17/12 07:00 ET | nuage | EN SERVICE (HTTP 200) | 19:28 |
+| 25 | Bascule GLM (bascule_glm.py, bascule-glm.timer, passation) | maison | tout sur GLM, retour seul sous 80 % | VPS | EN SERVICE (ACTIVE niveau 100) | 19:46 |
+| 26 | Contrôle de fraîcheur de la jauge quota (data freshness check) | aucun dépôt nommé | rendre la jauge quota vraie | VPS | DÉCIDÉ (pas fait : la jauge dit encore 98 %) | 17:19 |
+| 27 | Porte 5799 : liste d'appelants + coupe-circuit | maison | filtre des appels GLM | VPS | EN SERVICE pour la liste ; coupe-circuit DÉCIDÉ | 08:53 |
+| 28 | Gatus | TwiN/gatus (★13 144) | contrôle de santé, 163 sondes | VPS 127.0.0.1:8090 | EN SERVICE (154/163 vertes) | 21:11 |
+| 29 | Netdata (parent ML + relais d'alarmes) | netdata/netdata | métriques et alarmes | VPS | EN SERVICE (processus vu, sondes de vie) | 01:20 |
+| 30 | adnanh/webhook (réconciliateur) | adnanh/webhook | boucle de réconciliation | VPS :9077 | EN SERVICE (sonde de vie) | 01:20 |
+| 31 | StackStorm (st2-web) | StackStorm/st2 | runbooks | VPS | EN SERVICE (sonde de vie) | 01:20 |
+| 32 | Event-Driven Ansible (ansible-rulebook) | ansible/event-driven-ansible | réactions automatiques | VPS | EN SERVICE (sondes eda) | 01:20 |
+| 33 | Keep | keephq/keep | AIOps | inconnu | PROPOSÉ (statut jamais confirmé) | 01:20 |
+| 34 | Langfuse (web, import, rétention) | langfuse/langfuse | traces et coûts par appel | VPS | EN SERVICE | 19:23 |
+| 35 | Évaluateurs Langfuse (6 en ligne) | langfuse/langfuse | juger les sorties | VPS | ROUGE (aucune preuve verte) | 21:02 |
+| 36 | MCP Inspector --cli (test de contrat) | modelcontextprotocol/inspector | contrat du connecteur | VPS | ROUGE (preuve attendue, contrat-mcp-duet.timer existe) | 21:02 |
+| 37 | Headscale 0.29.8 | juanfont/headscale (★46 906) | serveur du maillage | VPS 10.77.0.1:8080 | EN SERVICE (lu 21:11 ; le plan le croyait absent) | 21:01 |
+| 38 | Tailscale (client) | tailscale/tailscale | membre du maillage | VPS, tour, portable, iPhones | EN SERVICE sur VPS, tour, portable ; iPhone perso hors ligne | 20:15 |
+| 39 | WireGuard | wireguard | réseau de secours 10.77.0.x | VPS, tour, portable | EN SERVICE | 19:48 |
+| 40 | NATS nats-server 2.15.3 | nats-io/nats-server (à confirmer) | bus des gestes (sonde l37) | VPS 100.64.0.1:4222 | NON DISCUTÉ (tourne) | aucun |
+| 41 | usbmuxd (iPhone 14, iPhone XR) | libimobiledevice/usbmuxd (à confirmer) | relais des iPhones par USB | tour | NON DISCUTÉ (en ligne) | aucun |
+| 42 | HashiCorp Nomad (serveur tour ; clients tour, VPS, portable ; job system prefect-worker) | hashicorp/nomad (★17 170) | décide où lancer chaque travail | tour, VPS, portable | DÉCIDÉ (rôles dans le dépôt, rien installé) | 21:01 |
+| 43 | Node pool Nomad « portable » + ConditionACPower / tâche Windows sur secteur | hashicorp/nomad, systemd | portable calcule seulement branché | portable | DÉCIDÉ | 20:15 |
+| 44 | Hermes Agent API Server (hermes gateway, port 8642, /api/sessions) + route hermes-api.n4yc0.digital + jeton de service Cloudflare Access | NousResearch/hermes-agent, cloudflare/cloudflared | canal direct Claude vers Hermes | VPS | DÉCIDÉ (section gateway.api_server sans enabled: true) | 20:18 |
+| 45 | Contrôle d'admission (admission.py, ouvriers.slice CPUQuota/MemoryHigh) | systemd | refuse le travail quand la charge monte | VPS | EN SERVICE (preuve VERT dans chemin_critique.md) | 17:28 |
+| 46 | aide, timer hebdomadaire plafonné (Nice 19, CPUQuota 10 %) | aide (paquet Ubuntu) | intégrité des fichiers | VPS | DÉCIDÉ (bloc 19:42 jamais lancé ; aide part encore chaque jour vers 03:30) | 19:42 |
+| 47 | Déport vers la tour (routeur sémantique, Chromium, ffmpeg, Python lourd) | PrefectHQ/prefect | VPS sous 25 % de CPU | tour | DÉCIDÉ (rien déporté) | 20:18 |
+| 48 | Registre des modules / catalogue de services (inventory/modules.yml, registre_modules.md) | Gatus + Ansible | compter « pas en service » = 0 | dépôt, VPS | EN COURS (ce fichier, dans le dépôt) | 22:10 |
+| 49 | WhatsApp (passerelle Hermes) | NousResearch/hermes-agent | canal manuel Ocyan vers Hermes | VPS | EN SERVICE (sonde de vie) | 07:17 |
+| 50 | Playwright | microsoft/playwright | navigateur automatisé | VPS | EN SERVICE (CHAMP_EMAIL_OK) | 05:59 |
+| 51 | semantic-router (routeur_semantique.py) | aurelio-labs/semantic-router | tri des demandes | VPS | EN SERVICE (11 % CPU, à déporter) | 18:34 |
+| 52 | LiteLLM router par coût + cache redis-semantic | BerriAI/litellm | bon modèle au bon prix | VPS | DÉCIDÉ (statut jamais prouvé) | 08:38 |
+| 53 | Semgrep, pre-commit, GitHub Actions avec branche protégée | semgrep/semgrep, pre-commit/pre-commit, GitHub | prévenir les régressions | dépôt | DÉCIDÉ (en file) | 01:36 |
+| 54 | Registre CAPA + dérive (R-20261215-025146-6347, preuve_derive_capa.sh) | pratique ISO, pas de dépôt | causes et correctifs | VPS | ROUGE (en file, pas prouvé) | 09:30 |
+| 55 | Battements Gatus (dead man's switch) | TwiN/gatus | battements des minuteries | VPS | ROUGE pour 8 battements : heartbeat-ame, l03-flow-prefect, l27-outils-smolagents, mcp-natif, minuteur-branchements-sonde, minuteur-canal-approuver, minuteur-wow-service-client, strangler-executeur | 21:15 lu |
+| 56 | LlamaIndex RAG (sonde l01) | run-llama/llama_index (à confirmer) | recherche documentaire | VPS | NON DISCUTÉ (vert) | aucun |
+| 57 | Mem0 (sondes l02) | mem0ai/mem0 (à confirmer) | mémoire | VPS :5818 | RETIRÉ (décision Ocyan 21:24 ; 40/40 souvenirs dans Honcho ; sauvegarde ~/sauvegardes/mem0-20261215-1645 ; mem0-memoire.service arrêté) | 21:49 |
+| 58 | LangGraph (l04) | langchain-ai/langgraph (à confirmer) | DAG d'agents | VPS | NON DISCUTÉ (vert) | aucun |
+| 59 | Montage MPT (l05) | inconnu | montage vidéo | VPS | NON DISCUTÉ (vert à 21:15, rouge à 09:31) | 09:31 |
+| 60 | promptfoo (l06) | promptfoo/promptfoo (à confirmer) | juge des sorties | VPS | NON DISCUTÉ (vert) | aucun |
+| 61 | DSPy (l07, juge_consignes_dspy) | stanfordnlp/dspy (à confirmer) | optimisation des consignes | VPS | NON DISCUTÉ (vert) | aucun |
+| 62 | Arize Phoenix (l09) | Arize-ai/phoenix (à confirmer) | traces | VPS | NON DISCUTÉ (vert) | aucun |
+| 63 | CrewAI (l10, etat/agents_crewai) | crewAIInc/crewAI (à confirmer) | rôles d'agents | VPS | NON DISCUTÉ (vert) | aucun |
+| 64 | Caliper (l21-capacites-caliper) | inconnu | capacités mesurées | VPS | NON DISCUTÉ (vert à 21:15, rouge à 08:53) | 08:53 |
+| 65 | OpenHands (l22) | All-Hands-AI/OpenHands (à confirmer) | réparation par agent | VPS | NON DISCUTÉ (vert) | aucun |
+| 66 | Ollama « libre abliterate » (l24) | ollama/ollama (à confirmer) | modèle local | à confirmer (tour interdite au LLM) | RETRAIT EN COURS (décision 21:21) : tunnel tour-ollama arrêté ; le conteneur honcho-ollama de la tour tourne encore, il sert les embeddings nomic de Honcho et a chargé qwen | 22:04 |
+| 67 | Open Policy Agent (l26, garde-opa) | open-policy-agent/opa (à confirmer) | politique en code | VPS | NON DISCUTÉ (vert) | 19:23 |
+| 68 | smolagents (l27) | huggingface/smolagents (à confirmer) | outils d'agents | VPS | ROUGE | 21:15 lu |
+| 69 | STORM (l34) + contradicteur (l32) | stanford-oval/storm (à confirmer) | angles de recherche | tour (qwen) puis GLM | NON DISCUTÉ aujourd'hui (vert) | 01:10 |
+| 70 | GraphRAG (l35) | microsoft/graphrag (à confirmer) | graphe de connaissances | VPS | NON DISCUTÉ (vert) | aucun |
+| 71 | node-exporter (l42) | prometheus/node_exporter (à confirmer) | conscience disque | VPS | NON DISCUTÉ (vert) | aucun |
+| 72 | Chrome CDP (l44, bureau.ps1) | Chrome DevTools Protocol | pilote Chrome du portable | portable | NON DISCUTÉ aujourd'hui (vert) | 01:10 |
+| 73 | RouteLLM (routellm_signal.json) | lm-sys/RouteLLM (à confirmer) | routage par difficulté | VPS | NON DISCUTÉ (fichier présent, pas de sonde) | aucun |
+| 74 | ntfy | binwiederhier/ntfy (à confirmer) | notifications vers Ocyan | VPS | NON DISCUTÉ (vert) | aucun |
+| 75 | Open WebUI | open-webui/open-webui | interface de chat | VPS (Docker) | PAUSE (décision d'Ocyan du 8/12) | aucun |
+| 76 | 45 minuteries en pause depuis le 9/12 | maison | production et allègement | VPS | PAUSE (rallumer une à une jeudi, sur son oui) | 18:00 |
+| 77 | Cron « Perfection des skills » sur Codex | OpenAI Codex | entretien des skills | VPS | PAUSE (quota Codex jusqu'au 24/12 environ) | 18:00 |
+| 78 | github/github-mcp-server | github/github-mcp-server | GitHub dans Hermes | VPS | PROPOSÉ | 01:36 |
+| 79 | mcp-proxy ou supergateway | sparfenyuk/mcp-proxy, supercorp-ai/supergateway | pont stdio vers HTTP | VPS | PROPOSÉ | 04:43 |
+| 80 | K3s | k3s-io/k3s | orchestrateur de cluster | tous | PROPOSÉ, écarté au profit de Nomad | 20:13 |
+| 81 | Ray | ray-project/ray | calcul Python réparti | tous | PROPOSÉ (calcul vidéo, pas retenu) | 20:13 |
+| 82 | exo | exo-explore/exo (★48 400) | cluster d'IA multi-appareils | tour | PROPOSÉ (branché seulement si iOS revient) | 20:16 |
+| 83 | NixOS | NixOS/nixpkgs | système entièrement déclaré | VPS | PROPOSÉ, pas maintenant | 20:03 |
+| 84 | Uptime Kuma | louislam/uptime-kuma (★95 600, notes de la tâche) | contrôle de santé | VPS | REJETÉ (Gatus existe déjà) | 21:10 |
+| 85 | ansible-community/ansible-nomad | ansible-community/ansible-nomad (★316) | rôle Nomad communautaire | dépôt | REJETÉ (plus mis à jour depuis août 2024) | 21:01 |
+| 86 | Plugin mcp-serve | NousResearch/hermes-official-plugins | messagerie Hermes | VPS | REJETÉ (pas une session de travail, stdio) | 19:07 |
+| 87 | Temporal | temporalio/temporal | orchestration durable | VPS | REJETÉ (référence, Prefect retenu) | 08:53 |
+| 88 | Mem0, Hindsight, OpenRouter, Portkey | mem0ai/mem0, OpenRouter, Portkey-AI/gateway | mémoire et passerelles LLM | aucun | Mem0 RETIRÉ (21:24) ; Hindsight, OpenRouter, Portkey REJETÉS « pour l'instant » | 21:24 |
+| 89 | Boîte d'entrée maison boite_claude_duet / reponses/ / envoyer_a_hermes / systemd path unit | maison | canal Claude vers Hermes | VPS | REJETÉ (Ocyan 19:06 « rien de homemade », annulé 19:11, remplacé par l'API Server) | 19:32 |
+| 90 | Scripts nouvel_appareil.sh, portable_windows.ps1, rôle tailscale_client maison | maison | démarrage d'appareil | dépôt | REJETÉ (remplacés par artis3n.tailscale et ansible.windows, commit 6feb9c8) | 21:01 |
+| 91 | Tailscale Funnel, trycloudflare | tailscale/tailscale, cloudflare/cloudflared | exposition publique | VPS | REJETÉ par Claude (pas de cadenas) | 05:59 |
+| 92 | Gemini gratuit (GEMINI_API_KEY) | Google | relais de quota | nuage | REJETÉ, MAIS encore déclaré dans LiteLLM (modèle gratuit-gemini) : à trancher | 22:04 |
+| 93 | Jeton Claude dans GitHub (anthropics/claude-code-action) | anthropics/claude-code-action | Claude dans GitHub Actions | GitHub | REJETÉ pour l'instant | 08:09 |
+| 94 | Jeton Cloudflare à privilèges minimaux | Cloudflare | sécurité | Cloudflare | REJETÉ par Ocyan (« ça me convient tkt ») | 05:34 |
+| 95 | skipDangerousModePermissionPrompt | anthropics/claude-code | réglage Claude Code | VPS | REJETÉ par Ocyan (ne pas l'ajouter) | 01:15 |
+| 96 | LLM sur la tour (Ollama / qwen 3B) | ollama/ollama | modèle local | tour | RETRAIT EN COURS : 4 programmes appellent encore qwen (routeur_modeles, crochet_fond, contradicteur, banc_refus) ; étape 7 les passe sur GLM | 22:04 |
+| 97 | Relais aveugle de toute idée vers GLM | aucun | contourner un refus | VPS | REJETÉ par Claude (sécurité) | 02:25 |
+| 98 | Renovate (application GitHub Mend Renovate) | renovatebot/renovate (★23 518) | met à jour toutes les versions figées du dépôt par pull request | GitHub | DÉCIDÉ (attend ton clic OAuth sur l'application) | 21:28 |
+| 99 | unattended-upgrades | paquet Debian/Ubuntu (★369 sur le miroir GitHub) | correctifs de sécurité du système | VPS, tour | DÉCIDÉ | 21:28 |
+| 100 | ansible-core 2.21.7 (venv officiel pip) | ansible/ansible (★71 745) | moteur du GitOps | VPS | EN SERVICE (contrôle à blanc code 0) | 22:00 |
+| 101 | Collection community.general 12.6.8 (git_config) | ansible-collections/community.general | filtre Git de Hermes en module officiel | VPS | EN SERVICE (installée) | 22:00 |
+| 102 | Rôle modules_retires (arrêt et désactivation déclarés) | ansible/ansible | garde éteint ce qui est retiré | VPS, tour | DÉCIDÉ (dans le dépôt, mode vérifier) | 21:40 |
+| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | BerriAI/litellm (★65 091), redis | 2e appel identique = 0 appel au modèle | VPS 127.0.0.1:6379 | EN SERVICE pour 3 classes seulement (traduction, classement, vérification) | 22:00 |
+| 104 | Détection des appels répétés dans Langfuse | langfuse/langfuse (★38 655) | repérer tout appel vu 2 fois | VPS | DÉCIDÉ | 22:10 |
+| 105 | Skills natives de Hermes (SKILL.md, revue tous les 10 tours) | NousResearch/hermes-agent (★272 949) | un travail répété devient une skill avec ses scripts | VPS | À PROUVER (fonction documentée, usage chez toi pas mesuré) | 22:10 |
+| 106 | Cache des tâches Prefect (cache_policy) + flows en DAG | PrefectHQ/prefect (★24 332) | le squelette tourne en DAG, même entrée = pas recalculé | VPS, tour | DÉCIDÉ | 22:10 |
+| 107 | Compilateurs de traces en code (etchplan, determinize, autocompile) | Egoist-Machines/etchplan (★32), iamdgarcia/determinize (★0), mirkokiefer/autocompile (★6) | appel répété transformé en code tout seul | aucun | REJETÉ (pas officiels, trop petits) | 22:10 |
+| 108 | Sondes fonctionnelles Gatus (conditions sur le corps de la réponse) | TwiN/gatus (★13 144) | « en service » = fait son travail, pas juste vivant | VPS | DÉCIDÉ (une par module du registre) | 22:10 |
+| 109 | systemd Restart=on-failure (self-healing) | systemd | relance seule un module qui tombe | VPS, tour | DÉCIDÉ (fichier d'appoint par module, mode appliquer) | 22:10 |
+| 110 | Backstage, catalogue de logiciels | backstage/backstage (★35 055) | unit tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un catalogue | tour | DÉCIDÉ (après Nomad) | 22:10 |
+| 111 | Consul, registre de services + contrôles de santé | hashicorp/consul (★30 154) | chaque service vivant s'inscrit et se fait vérifier | tous | DÉCIDÉ (avec Nomad) | 22:10 |
+| 112 | osquery, découverte sur chaque machine | osquery/osquery (★23 879) | déniche processus, ports, unités, conteneurs, paquets, crontab | VPS, tour, portable | DÉCIDÉ | 22:10 |
+| 113 | Syft, inventaire des bibliothèques (SBOM) | anchore/syft (★10 068) | déniche chaque SDK et bibliothèque dans les venvs et conteneurs | VPS, tour | DÉCIDÉ | 22:10 |
+| 114 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 115 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 116 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 117 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 118 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |

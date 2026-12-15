@@ -69,3 +69,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - **ansible-core 2.21.7** par pip dans `~/.local/share/ansible-core` (Ubuntu donne 2.16.3) ; l'unité ansible-pull
   utilise `~/.local/bin`. **community.general 12.6.8** figée ; le filtre Git de Hermes passe par le module officiel
   `community.general.git_config` au lieu d'une commande.
+
+## 15/12 22:15 UTC : registre de tous les modules, réparation de LiteLLM
+- Pourquoi : Ocyan veut que chaque module jamais discuté soit écrit pour toujours et compté jusqu'à 0 « pas en service ». LiteLLM (5798) refuse les connexions depuis le redémarrage de l'étape 6.
+- docs/REGISTRE_MODULES.md : 118 modules (97 de l'audit + 21 décisions de 21:21 à 22:10), 57 pas encore en service.
+- amorcage/etape7a.sh : diagnostic de litellm-glm, relance avec la config d'avant l'étape 6, pose du registre dans ~/empire-ia/etat/.
+- Plan ajouté après Nomad : osquery + Syft (découverte), Backstage (catalogue), Consul (registre vivant), rapprochement catalogue / inventaire réel.
