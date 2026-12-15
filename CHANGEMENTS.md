@@ -75,3 +75,8 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - docs/REGISTRE_MODULES.md : 118 modules (97 de l'audit + 21 décisions de 21:21 à 22:10), 57 pas encore en service.
 - amorcage/etape7a.sh : diagnostic de litellm-glm, relance avec la config d'avant l'étape 6, pose du registre dans ~/empire-ia/etat/.
 - Plan ajouté après Nomad : osquery + Trivy (découverte), Backstage (catalogue), découverte native de Nomad (registre vivant ; Consul et Syft rejetés à 22:15), rapprochement catalogue / inventaire réel.
+
+## 15/12 22:35 UTC : étape 7b, LiteLLM sans Ollama avec preuve par appel
+- Pourquoi : l'étape 7a a remis LiteLLM en vie (196 s) mais avec l'ancienne config, qui appelle encore Ollama sur 11435 (erreurs « gratuit » et « gratuit-qwen »). À l'étape 6, la nouvelle config avait seulement été jugée trop tôt (90 s).
+- amorcage/etape7b.sh : nouvelle config, attente 300 s, un vrai appel par nom (glm, gratuit, libre-qwen, gratuit-qwen), résultat dans etat/diag_etape7b.txt.
+- Registre : 163 modules (outils de choix : CNCF Landscape, OSS Insight, OpenSSF Scorecard, Tech Radar, Build Your Own Radar, dates de revue des ADR).

@@ -2,23 +2,23 @@
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:22 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:19 + composants maison du squelette + plugins de Hermes.
+Mis à jour le 15/12 22:33 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:30 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 157 modules
+- Total : 163 modules
 - EN SERVICE : 51
-- DÉCIDÉ : 27
+- DÉCIDÉ : 32
 - NON DISCUTÉ : 22
 - REJETÉ : 18
 - ROUGE : 14
-- PROPOSÉ : 9
+- PROPOSÉ : 10
 - NON MESURÉ : 5
 - PAUSE : 4
 - RETIRÉ : 3
 - RETRAIT EN COURS : 2
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 76** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 81** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -179,9 +179,15 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 149 | budget_glm.json + passation_quota.md | maison | budget GLM et passation de quota | VPS | EN SERVICE (bascule ACTIVE niveau 100) | 22:04 |
 | 150 | suite-chemin-critique.service + chemin_critique.md | maison | ordre des étapes du chemin critique | VPS | EN SERVICE ; chemin_critique.md pas à jour depuis 04:32 ET | 21:20 |
 | 151 | minuteurs battants (bascule-passation, branchements-sonde, canal-approuver, wow-service-client) | maison (systemd timers) | tâches planifiées avec battement Gatus | VPS | ROUGE (4 battements absents) | 22:04 |
-| 152 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
-| 153 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 154 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 155 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 156 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 157 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 152 | CNCF Landscape | cncf/landscape (★10 049) | carte officielle des outils cloud par catégorie, pour trouver le module le plus qualifié | aucun (site de référence) | DÉCIDÉ 22:30 (outil de choix) | 22:30 |
+| 153 | OSS Insight | pingcap/ossinsight (★2 544) | compare les dépôts : étoiles, activité, contributeurs | aucun (site de référence) | DÉCIDÉ 22:30 (outil de choix) | 22:30 |
+| 154 | OpenSSF Scorecard | ossf/scorecard (★5 926) | note la santé et la sécurité d'un dépôt avant de l'adopter | GitHub Actions du dépôt | DÉCIDÉ 22:30 | 22:30 |
+| 155 | Plugin Tech Radar de Backstage | backstage/community-plugins (★433) | montre pour chaque module : adopter, essayer, évaluer, retirer | tour (avec Backstage) | DÉCIDÉ 22:30 (après Backstage) | 22:30 |
+| 156 | Build Your Own Radar | thoughtworks/build-your-own-radar (★2 601) | radar des technologies à partir d'un fichier | tour | PROPOSÉ 22:30 (le plugin Backstage fait la même chose dans le catalogue) | 22:30 |
+| 157 | Dates de revue des ADR | npryce/adr-tools (★5 806) | chaque décision porte une date de revue pour être revérifiée | VPS | DÉCIDÉ 22:30 | 22:30 |
+| 158 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 159 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 160 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 161 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 162 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 163 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
