@@ -8,7 +8,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 18,
@@ -18,7 +19,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 21,
@@ -28,7 +30,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 23,
@@ -38,7 +41,8 @@
    "sur_son_oui": true,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 passerelle",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 24,
@@ -48,7 +52,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 25,
@@ -58,7 +63,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 26,
@@ -68,7 +74,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 27,
@@ -78,7 +85,8 @@
    "sur_son_oui": false,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 passerelle",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 30,
@@ -88,7 +96,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 31,
@@ -98,7 +107,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 33,
@@ -108,7 +118,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 45,
@@ -118,7 +129,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 46,
@@ -128,7 +140,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 48,
@@ -138,7 +151,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 49,
@@ -148,7 +162,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 51,
@@ -158,7 +173,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 52,
@@ -168,7 +184,8 @@
    "sur_son_oui": true,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 passerelle",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 54,
@@ -178,7 +195,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 60,
@@ -188,7 +206,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 62,
@@ -198,7 +217,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 63,
@@ -208,7 +228,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 64,
@@ -218,7 +239,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 65,
@@ -228,7 +250,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 68,
@@ -238,7 +261,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 69,
@@ -248,7 +272,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 72,
@@ -258,7 +283,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 73,
@@ -268,7 +294,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 75,
@@ -278,7 +305,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 76,
@@ -288,7 +316,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 77,
@@ -298,7 +327,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 82,
@@ -308,7 +338,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 92,
@@ -318,7 +349,8 @@
    "sur_son_oui": false,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 Gemini déjà sorti de LiteLLM (7c) : à confirmer",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 103,
@@ -328,7 +360,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 121,
@@ -338,7 +371,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 125,
@@ -348,7 +382,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 127,
@@ -358,7 +393,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 128,
@@ -368,7 +404,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 129,
@@ -378,7 +415,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 130,
@@ -388,7 +426,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 131,
@@ -398,7 +437,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 132,
@@ -408,7 +448,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 133,
@@ -418,7 +459,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 134,
@@ -428,7 +470,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 135,
@@ -438,7 +481,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 136,
@@ -448,7 +492,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 137,
@@ -458,7 +503,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 139,
@@ -468,7 +514,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 140,
@@ -478,7 +525,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 143,
@@ -488,7 +536,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 144,
@@ -498,7 +547,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 145,
@@ -508,7 +558,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 146,
@@ -518,7 +569,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 147,
@@ -528,7 +580,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 149,
@@ -538,7 +591,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 150,
@@ -548,7 +602,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 151,
@@ -558,7 +613,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 194,
@@ -568,7 +624,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 195,
@@ -578,7 +635,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 196,
@@ -588,7 +646,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 153,
@@ -598,7 +657,8 @@
    "sur_son_oui": false,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 OSS Insight fermé le 04/12/2026",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 156,
@@ -608,7 +668,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 157,
@@ -618,7 +679,8 @@
    "sur_son_oui": false,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 adr-tools plus suivi, passer à MADR",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 163,
@@ -628,7 +690,8 @@
    "sur_son_oui": true,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 passerelle",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 165,
@@ -638,7 +701,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 166,
@@ -648,7 +712,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 167,
@@ -658,7 +723,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 168,
@@ -668,7 +734,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 169,
@@ -678,7 +745,8 @@
    "sur_son_oui": true,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 passerelle : agentgateway remplace LiteLLM (sur son oui)",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 170,
@@ -688,7 +756,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 171,
@@ -698,7 +767,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 172,
@@ -708,7 +778,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 174,
@@ -718,7 +789,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 175,
@@ -728,7 +800,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 176,
@@ -738,7 +811,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 179,
@@ -748,7 +822,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 181,
@@ -758,7 +833,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 182,
@@ -768,7 +844,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 183,
@@ -778,7 +855,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 198,
@@ -788,7 +866,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 199,
@@ -798,7 +877,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 200,
@@ -808,7 +888,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 201,
@@ -818,7 +899,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 202,
@@ -828,7 +910,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 203,
@@ -838,7 +921,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 204,
@@ -848,7 +932,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 205,
@@ -858,7 +943,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 206,
@@ -868,7 +954,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 207,
@@ -878,7 +965,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 208,
@@ -888,7 +976,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 209,
@@ -898,7 +987,8 @@
    "sur_son_oui": false,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 Mem0 retiré mais mem0_service.py tourne et jev_pre_llm l'appelle à chaque message",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer ; décidé par Ocyan",
+   "decide_par": "Ocyan 21:24 « Oui, arrête Mem0 »"
   },
   {
    "ligne": 210,
@@ -908,7 +998,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 211,
@@ -918,7 +1009,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 212,
@@ -928,7 +1020,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 213,
@@ -938,7 +1031,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 214,
@@ -948,7 +1042,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 215,
@@ -958,7 +1053,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 216,
@@ -968,7 +1064,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 217,
@@ -978,7 +1075,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 218,
@@ -988,7 +1086,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 219,
@@ -998,7 +1097,8 @@
    "sur_son_oui": true,
    "priorite": "P1",
    "pourquoi_prioritaire": "P1 repli Gemini silencieux (contre la règle aucun fallback)",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 220,
@@ -1008,7 +1108,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 221,
@@ -1018,7 +1119,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 222,
@@ -1028,7 +1130,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 224,
@@ -1038,7 +1141,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   },
   {
    "ligne": 225,
@@ -1048,7 +1152,8 @@
    "sur_son_oui": false,
    "priorite": "P2",
    "pourquoi_prioritaire": "",
-   "etat": "à préparer en mode vérifier"
+   "etat": "à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan",
+   "decide_par": "proposé par Claude, en attente d'Ocyan"
   }
  ]
 }

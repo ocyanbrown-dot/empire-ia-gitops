@@ -124,3 +124,11 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - amorcage/lot1.sh, chantiers 7 et 8 (lecture seule) : état réel de chacun des 105 changements de l'audit (inventory/verdicts.json) et des priorités (Mem0 qui tourne encore, repli Gemini de rythme_kanban, OSS Insight, ADR, fichiers de version d'agentgateway).
 - inventory/verdicts.yml et .json : les 105 changements décidés par l'audit (49 remplacer, 56 retirer), état « à préparer ». Les 56 retraits attendent le oui séparé d'Ocyan.
 - Registre 228 : Nomad Autoscaler (hashicorp/nomad-autoscaler ★479, v0.6.0), dépend de Nomad ; ligne 16 (minuterie en mode appliquer) passe EN COURS.
+
+## 15/12 23:35 UTC : qui a décidé quoi
+- Pourquoi : Ocyan, 23:17 : « je n'ai jamais personnellement dit oui ou non à 82 modules… on a décidé pour moi ».
+- Registre : colonne « Décidé par ». « Ocyan » seulement quand un message de lui le dit (heure + ses mots). Les 56 retirer, 49 remplacer et rejets de l'audit = « proposé par Claude, en attente d'Ocyan ». Les REJETÉ sans mot de lui passent PROPOSÉ. 27 lignes DÉCIDÉ ou RETIRÉ ont « non noté » : auteur à retrouver dans la conversation.
+- Numérotation : MADR, Backstage Tech Insights et Nomad Autoscaler passent en fin de registre (226 à 228), pour que les numéros 1 à 225 restent ceux de l'audit.
+- docs/A_TRANCHER.md : les 72 propositions qui attendent son oui, une ligne chacune avec la raison en mots simples.
+- inventory/verdicts.yml et .json : champ decide_par ; rien n'est retiré ni remplacé sans son oui.
+- Étape 7d finie (23:16:41 UTC) : LiteLLM transmet le nom d'appelant ; tos_production 200, sans nom 403.

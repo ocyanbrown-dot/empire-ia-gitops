@@ -113,9 +113,6 @@ nouveaux=[
  ['CUE','cue-lang/cue (★6 377)','options éteintes : compare le schéma complet des options d\'un module (valeurs par défaut) à notre config réelle','GitHub Actions + VPS (mode vérifier)','PROPOSÉ 22:51 (pièce 1 de l\'audit des options éteintes)','22:51'],
  ['OpenFeature','open-feature/spec (★1 311)','options éteintes : chaque fonction de notre propre code passe par un interrupteur nommé et visible','VPS','PROPOSÉ 22:51 (pour notre code, pas pour les modules officiels)','22:51'],
  ['flagd','open-feature/flagd (★1 037)','options éteintes : le service qui tient les interrupteurs OpenFeature dans un fichier du dépôt','VPS','PROPOSÉ 22:51 (va avec OpenFeature)','22:51'],
- ['MADR (Markdown Architectural Decision Records)','adr/madr (★2 732)','format des décisions d\'architecture, remplace adr-tools qui n\'est plus suivi','dépôt','PROPOSÉ 23:10 (verdict de l\'audit : adr-tools à remplacer)','23:10'],
- ['Backstage Tech Insights','backstage/community-plugins (★433, plugin tech-insights)','vérifie chaque composant du catalogue contre des règles (version, sonde, option)','Backstage','PROPOSÉ 23:10 (va avec Backstage)','23:10'],
- ['Nomad Autoscaler (mise à l\'échelle des apps + du cluster)','hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026)','étend le travail partout où il y a des ressources libres (« comme l\'eau ») : plus de copies d\'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place','tour (dépend de Nomad)','DÉCIDÉ 23:12 (dépend de Nomad, rien installé tant que Nomad ne tourne pas)','23:12'],
  ['GPTCache','zilliztech/GPTCache (★8 243)','cache sémantique','aucun','REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi)','22:15'],
  ['Protocole A2A (cartes d\'agents)','a2aproject/A2A (★26 976)','agents qui se parlent','aucun','PROPOSÉ (Backstage n\'a pas encore de type officiel pour les agents A2A)','22:10'],
  ['Registre MCP officiel','modelcontextprotocol/registry (★7 571)','liste des serveurs MCP','aucun','PROPOSÉ','22:10'],
@@ -143,6 +140,40 @@ if _os.path.exists(_INV):
         maison = '__' not in nom and typ=='vole'
         n+=1; out.append([str(n), nom+' ('+('fichier ou dossier maison' if maison else typ)+')', 'à identifier', 'rôle à lire dans le code', 'VPS (~/empire-ia/vole)' if typ=='vole' else 'VPS ('+typ+')',
                           ('MAISON À REMPLACER (trouvé par l\'inventaire, module officiel à trouver)' if maison else 'NON INSCRIT (trouvé par l\'inventaire, à identifier)'), 'inventaire'])
+FIN=[
+ ['MADR (Markdown Architectural Decision Records)','adr/madr (★2 732)','format des décisions d\'architecture, remplace adr-tools qui n\'est plus suivi','dépôt','PROPOSÉ 23:10 (verdict de l\'audit : adr-tools à remplacer)','23:10'],
+ ['Backstage Tech Insights','backstage/community-plugins (★433, plugin tech-insights)','vérifie chaque composant du catalogue contre des règles (version, sonde, option)','Backstage','PROPOSÉ 23:10 (va avec Backstage)','23:10'],
+ ['Nomad Autoscaler (mise à l\'échelle des apps + du cluster)','hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026)','étend le travail partout où il y a des ressources libres (« comme l\'eau ») : plus de copies d\'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place','tour (dépend de Nomad)','DÉCIDÉ 23:12 (dépend de Nomad, rien installé tant que Nomad ne tourne pas)','23:12'],
+]
+for r in FIN:
+    n+=1; out.append([str(n)]+r)
+
+# Qui a décidé (règle d'Ocyan 15/12 23:17 : « je n'ai jamais personnellement dit oui ou non à 82 modules »).
+# « Ocyan » seulement là où un message de lui le dit, avec la date. Le reste des verdicts de l'audit = proposé.
+OCYAN={'57':'Ocyan 21:24 « Oui, arrête Mem0 »','209':'Ocyan 21:24 « Oui, arrête Mem0 »','197':'Ocyan 21:24 « Oui, arrête Mem0 » (stockage de Mem0)',
+ '66':'Ocyan 21:21 « pas de llm sur le processeur de la tour »','96':'Ocyan 21:21 « pas de llm sur le processeur de la tour »',
+ '94':'Ocyan 05:34 « ça me convient tkt »','95':'Ocyan 15/12 (a choisi de ne pas l\'ajouter)',
+ '89':'Ocyan 19:06, règle « rien de homemade »','90':'Ocyan 19:06, règle « rien de homemade »',
+ '16':'Ocyan 23:12 « oui, mode appliquer sur le VPS et la tour »','11':'Ocyan 23:12 « oui, mode appliquer sur le VPS et la tour »'}
+SECURITE={'97':'Claude, refus de sécurité (pas à trancher)'}
+VERDICT={}
+import re as _r2
+for _l in open('/mnt/project-files/audit-modules/verdicts_modules.md',encoding='utf-8'):
+    if _r2.match(r'^\| \d+ \|',_l):
+        _c=[x.strip() for x in _l.strip('|').split('|')]; VERDICT[_c[0]]=_c[6]
+def decide(c):
+    k=c[0]; v=VERDICT.get(k,'').upper()
+    if k in OCYAN: return OCYAN[k]+(' ; Hindsight, OpenRouter, Portkey : proposé par Claude, en attente d\'Ocyan' if k=='88' else '')
+    if k=='88': return 'Ocyan 21:24 pour Mem0 ; Hindsight, OpenRouter, Portkey : proposé par Claude, en attente d\'Ocyan'
+    if k in SECURITE: return SECURITE[k]
+    for mot,txt in (('RETIRER','retirer'),('REMPLACER','remplacer'),('CONFIRMÉ','rejet ou retrait'),('ÉCARTÉ','écarter')):
+        if v.startswith(mot): return txt+' : proposé par Claude, en attente d\'Ocyan'
+    st=c[5]
+    if st.startswith(('DÉCIDÉ','REJETÉ','RETIRÉ','Mem0 RETIRÉ','RETRAIT EN COURS')): return 'non noté (à retrouver dans la conversation)'
+    return 's.o.'
+for c in out:
+    if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE:
+        c[5]='PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D\'OCYAN : '+c[5]
 from collections import Counter
 cat=Counter(); 
 def classe(s):
@@ -175,14 +206,17 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 Un module est en service quand sa sonde fonctionnelle Gatus vérifie qu'il fait son vrai travail (une vraie réponse, un vrai résultat), pas seulement que son processus tourne (vivant) ou qu'il est installé.
 Il est gardé en service par trois verrous : Ansible en mode appliquer (état voulu started + enabled), systemd Restart=on-failure (relance seule), Gatus (alerte quand le résultat manque).
 
+## Qui a décidé (règle d'Ocyan du 15/12 23:17)
+La colonne « Décidé par » dit « Ocyan » seulement quand un message de lui le dit, avec l'heure et ses mots. Tout verdict de l'audit (retirer, remplacer, rejet) est une proposition de Claude qui attend son oui ou son non ; rien n'est retiré ni remplacé avant. Liste à trancher : docs/A_TRANCHER.md.
+
 ## Options éteintes sans raison (audit de configuration, règle d'Ocyan du 15/12 22:50)
 Chaque option d'un module doit être allumée, ou éteinte avec une raison écrite (ligne dans CHANGEMENTS.md ou un ADR). Une option éteinte sans raison écrite compte comme un défaut.
 Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma complet des options d'un module à notre config ; Conftest refuse une option éteinte sans raison ; OpenFeature + flagd pour les interrupteurs de notre propre code ; une sonde Gatus par fonction importante. Ordre : LiteLLM ou agentgateway, Hermes, Honcho, Prefect, Gatus.
 
 ## Modules
-| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) | Options éteintes sans raison |
-|---|---|---|---|---|---|---|---|
+| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) | Options éteintes sans raison | Décidé par |
+|---|---|---|---|---|---|---|---|---|
 """
-body="\n".join("| "+" | ".join(c+[options(c)])+" |" for c in out)
+body="\n".join("| "+" | ".join(c+[options(c),decide(c)])+" |" for c in out)
 open(sys.argv[1],'w').write(h+body+"\n")
 print(len(out),dict(cat),pas)
