@@ -105,3 +105,14 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - amorcage/etape7d.sh : état du drapeau et de son programme ; relance d'une unité utilisateur de bascule arrêtée (pas de sudo) ; LiteLLM transmet l'en-tête par le réglage officiel forward_client_headers_to_llm_api (noms qui vont à la porte seulement) ; preuves sans nom et avec tos_production ; ce que la porte a vu ; derniers refus vus par Hermes. Sortie : etat/diag_etape7d.txt.
 - Pas fait : ajouter un appelant « litellm » à la liste de la porte (fichier root, sudo, change la règle de la porte : attend le oui d'Ocyan).
 - Noté : LiteLLM a dangerously_permit_weak_or_unset_master_key: true ; il reste lié à 127.0.0.1. Hermes garde fallback_providers vers ghost (même cible).
+
+## 15/12 23:20 UTC : lot 1, chantiers en parallèle dans une seule commande
+- Pourquoi : Ocyan veut une seule commande qui lance plusieurs chantiers en parallèle sans étape à suivre.
+- amorcage/lot1.sh lance en même temps 6 chantiers, chacun avec son fichier etat/lot1_<nom>.txt, et un résumé etat/resume_lot1.txt :
+  1. hermes_nom : attend la fin de la 7d ; si LiteLLM transmet bien le nom (tos_production = 200), le fournisseur ghost de Hermes se nomme bascule_quota (réglage officiel providers.ghost.extra_headers, cas d de la porte) ; relance Hermes seulement s'il ne relit pas sa config en 2 min.
+  2. inventaire : découpe inventaire_brut.txt en petits fichiers par type (le gros ne passe pas par le connecteur).
+  3. options_litellm : schéma officiel de LiteLLM (ConfigGeneralSettings, Router) contre notre config ; liste les options éteintes par défaut.
+  4. options_hermes : plugins sur disque ni allumés ni éteints, options à false/off/0 dans la config de Hermes.
+  5. appelants : chaque fichier qui appelle 5798/5799 et s'il se nomme à la porte ; porte sur 24 h.
+  6. prefect_etat : réserves de travail et exécutions en retard (lecture seule).
+- Hors lot (sudo ou oui d'Ocyan) : appelant « litellm » à la porte, mode appliquer, honcho-ollama, plugins qqbot et weixin.
