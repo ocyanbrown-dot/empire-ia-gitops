@@ -17,7 +17,7 @@ VERMINES.md
 EOF
 git rm -r -q --cached --ignore-unmatch travail claude-jobs etat config/energie_etat.json JOURNAL.md VERMINES.md </dev/null
 git ls-files -z | grep -z '\.lock$' | xargs -0 -r git rm -q --cached --
-git add .gitignore; git add -f etat/chemin_critique.md etat/registre_modules.md 2>/dev/null
+git add .gitignore; for F in etat/chemin_critique.md etat/registre_modules.md; do [ -f "$F" ] && git add "$F"; done
 N=$(git diff --cached --name-only | wc -l)
 git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Sortir l'état d'exécution de Git (travail, claude-jobs, etat, journaux, verrous)
 
