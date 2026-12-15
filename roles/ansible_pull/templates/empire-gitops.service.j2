@@ -8,7 +8,7 @@ Type=oneshot
 Nice=19
 CPUQuota={{ gitops_cpu_max }}
 Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
-ExecStartPre=-/usr/bin/ansible-galaxy collection install -r %h/.cache/empire-ia-gitops/requirements.yml
-ExecStart=/usr/bin/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+ExecStartPre=-{{ ansible_bin }}/ansible-galaxy collection install -r %h/.cache/empire-ia-gitops/requirements.yml
+ExecStart={{ ansible_bin }}/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
 StandardError=append:%h/empire-ia/etat/ansible-pull.log

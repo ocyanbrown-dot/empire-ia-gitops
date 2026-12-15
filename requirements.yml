@@ -8,3 +8,5 @@ collections:
     version: "3.3.0"
   - name: community.windows       # github.com/ansible-collections/community.windows
     version: "3.1.0"
+  - name: community.general       # github.com/ansible-collections/community.general (git_config, etc.)
+    version: "12.6.8"

@@ -56,3 +56,16 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
   tunnel `tour-ollama.service` désactivé sur le VPS. Les appels restants vers 11434 sont listés pour GLM.
 - **Rôle `modules_retires`** : garde ces unités arrêtées quand le mode appliquer sera actif
   (listes par machine dans `inventory/hosts.yml`). Sondes Gatus l02 et l24 retirées.
+
+## 2026-12-15 22:00 : étape 6
+
+- **Étape 5 prouvée** : 40 souvenirs Mem0 = 40 dans Honcho (session import-mem0-20261215), 40/40 textes retrouvés,
+  3 trouvés par recherche ; Mem0 arrêté, sauvegarde `~/sauvegardes/mem0-20261215-1645`.
+- **Ollama de la tour** : un `ollama serve` tournait hors systemd (unités déjà désactivées). L'étape 6 trouve ce qui
+  le lance, l'arrête et masque ollama.service. Tunnel VPS 11435 vers cet Ollama désactivé.
+- **LiteLLM** : plus aucune cible Ollama. libre-qwen, gratuit et gratuit-qwen gardent leur nom et pointent vers GLM
+  (règle d'Ocyan 15/12 08:37) ; replis vers qwen retirés (aucun repli). Retour automatique à l'ancienne config si
+  LiteLLM ne redémarre pas.
+- **ansible-core 2.21.7** par pip dans `~/.local/share/ansible-core` (Ubuntu donne 2.16.3) ; l'unité ansible-pull
+  utilise `~/.local/bin`. **community.general 12.6.8** figée ; le filtre Git de Hermes passe par le module officiel
+  `community.general.git_config` au lieu d'une commande.

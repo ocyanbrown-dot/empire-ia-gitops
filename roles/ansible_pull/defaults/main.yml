@@ -6,3 +6,6 @@ gitops_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
 gitops_branche: main
 gitops_frequence: "*:0/30"
 gitops_cpu_max: "20%"
+# ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,
+# liens dans ~/.local/bin (étape 6). Celui d'Ubuntu (2.16.3) est trop vieux pour les collections figées.
+ansible_bin: "%h/.local/bin"
