@@ -2,22 +2,23 @@
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:15 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:10.
+Mis à jour le 15/12 22:22 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:19 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 123 modules
-- EN SERVICE : 36
-- DÉCIDÉ : 25
-- NON DISCUTÉ : 19
-- REJETÉ : 16
+- Total : 157 modules
+- EN SERVICE : 51
+- DÉCIDÉ : 27
+- NON DISCUTÉ : 22
+- REJETÉ : 18
+- ROUGE : 14
 - PROPOSÉ : 9
-- ROUGE : 8
+- NON MESURÉ : 5
+- PAUSE : 4
 - RETIRÉ : 3
-- PAUSE : 3
 - RETRAIT EN COURS : 2
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 59** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 76** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -144,9 +145,43 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 115 | Découverte de services native de Nomad (provider nomad, contrôles de santé) | hashicorp/nomad (★17 170) | chaque service lancé par Nomad s'inscrit et se fait vérifier | tour, VPS, portable | DÉCIDÉ (avec Nomad) | 22:15 |
 | 116 | Nomad check + check_restart (sonde de vie qui teste la vraie réponse, relance auto) | hashicorp/nomad (★17 170) | empêche un module de rester sans répondre : Nomad le relance seul | tour, VPS, portable | DÉCIDÉ 22:15 (LiteLLM est le premier module à passer sous Nomad, après l'étape 7a) | 22:15 |
 | 117 | systemd WatchdogSec (sd_notify) | systemd | relance un module figé qui ne signale plus qu'il vit | VPS, tour | DÉCIDÉ 22:15 (seulement pour les modules qui parlent sd_notify) | 22:15 |
-| 118 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
-| 119 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 120 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 121 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 122 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 123 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 118 | Alias de modèles LiteLLM = point unique de bascule de moteur | BerriAI/litellm (★65 091) | chaque programme appelle un nom (alias) ; changer le moteur = changer la cible de l'alias à un seul endroit | VPS | DÉCIDÉ 22:19 (aujourd'hui des programmes appellent encore des moteurs en direct) | 22:19 |
+| 119 | Appels LLM texte de Honcho (deriver, dialectic) via un alias LiteLLM | plastic-labs/honcho + BerriAI/litellm | Honcho suit la bascule Claude / GLM comme le reste | tour, VPS | DÉCIDÉ 22:19 (aujourd'hui : Claude haiku par la route /claude de la porte) | 22:19 |
+| 120 | Embeddings de Honcho sur nomic-embed-text | ollama/ollama | vecteurs de la mémoire ; changer de modèle = recalculer tous les vecteurs | tour (conteneur honcho-ollama) | EN SERVICE (gardés sauf décision contraire d'Ocyan) | 22:19 |
+| 121 | Rappel garde_glm (callback LiteLLM) | maison dans BerriAI/litellm | plafond et garde des appels GLM | VPS | ROUGE avec LiteLLM | 22:04 |
+| 122 | Dependabot | dependabot (GitHub) | mises à jour des dépendances | GitHub | REJETÉ 21:28 (Renovate couvre tous les types de fichiers) | 21:28 |
+| 123 | Fleet | fleetdm/fleet (★7 373) | pilote osquery sur beaucoup de machines | aucun | REJETÉ 22:15 (inutile pour 3 machines) | 22:15 |
+| 124 | Docker Engine | moby/moby | fait tourner les conteneurs (Honcho, Redis, Langfuse, Open WebUI) | VPS, tour | EN SERVICE | 22:04 |
+| 125 | Plugin Hermes empire-glm | maison (plugin Hermes) | branche Hermes sur GLM | VPS | EN SERVICE (activé dans config.yaml) | 22:06 |
+| 126 | Plugin Hermes langfuse | NousResearch/hermes-agent | traces de Hermes vers Langfuse | VPS | EN SERVICE (activé) | 22:06 |
+| 127 | Plugin Hermes google | NousResearch/hermes-agent | outils Google | VPS | NON DISCUTÉ (activé) | 22:06 |
+| 128 | Plugin Hermes hermes-mobile-app-connector | NousResearch/hermes-agent | appli mobile de Hermes | VPS | NON DISCUTÉ (activé) | 22:06 |
+| 129 | Plugins Hermes qqbot et weixin | NousResearch/hermes-agent | messageries chinoises | VPS | NON DISCUTÉ (activés, sans usage connu : à trancher) | 22:06 |
+| 130 | Plugin Hermes empire-parler | maison (plugin Hermes) | parole | VPS | PAUSE (désactivé dans config.yaml) | 22:06 |
+| 131 | Plugin Hermes empire-garde-sortie (GARDE r25) | maison (plugin Hermes) | garde la sortie de Hermes | VPS | EN SERVICE (activé) | 22:06 |
+| 132 | Crochets jev_pre_llm.py + jev_routes.py | maison (crochets Hermes) | contexte avant chaque appel (mémoire, routes, Honcho) | VPS | EN SERVICE ; appelle encore Mem0 (ligne 287) : étape 7 | 22:04 |
+| 133 | routeur_modeles.py (cran « libre » qwen) | maison | choisit le modèle par classe d'appel | VPS | ROUGE pour le cran libre (tunnel 11434 coupé) : étape 7 vers GLM | 22:04 |
+| 134 | crochet_fond.py (STORM, GraphRAG, contradicteur) | maison | travail de fond du crochet | VPS, tour | EN SERVICE ; STORM et contradicteur appellent qwen : étape 7 | 22:04 |
+| 135 | contradicteur.py + banc_refus.py | maison | objections, banc de refus | VPS | ROUGE probable (qwen local) : étape 7 | 22:04 |
+| 136 | pointer.sh / point_prod.sh (lots 1-10, 21-30) | maison autour de Gatus | pointent les sondes production | VPS | EN SERVICE ; listes encore l02 et l24 : étape 7 | 22:04 |
+| 137 | coeur-veille | maison | veille du système | VPS | NON MESURÉ (composant du squelette) | 21:20 |
+| 138 | gate_heartbeat.sh + filtre wakeAgent | maison | réveil de l'agent seulement quand utile | VPS | EN SERVICE (preuve 11/11) | 21:20 |
+| 139 | heartbeat-ame | maison | battement de l'âme | VPS | ROUGE (battement absent depuis 40 min) | 22:04 |
+| 140 | audit-doctrine | maison | audit de la doctrine | VPS | NON MESURÉ (composant du squelette) | 21:20 |
+| 141 | SOUL.md règles 31 à 33 | maison (Hermes) | doctrine de Hermes | VPS | EN SERVICE (fichier lu par Hermes) | 21:20 |
+| 142 | socle/SOCLE.md + skill doctrine-quota | maison (skill Hermes) | règles de quota | VPS | EN SERVICE (fichier) | 21:20 |
+| 143 | strangler-executeur | maison | remplace l'ancien code petit à petit | VPS | ROUGE (battement absent depuis 5 h) | 22:04 |
+| 144 | cerveau_entite | maison | cerveau de l'entité | VPS | NON MESURÉ (composant du squelette) | 21:20 |
+| 145 | GARDE CoVe | maison | vérification en chaîne des réponses | VPS | NON MESURÉ (composant du squelette) | 21:20 |
+| 146 | claude-tache, claude-empire | maison | lancent des tâches Claude | VPS | NON MESURÉ (composant du squelette) | 21:20 |
+| 147 | bureau.ps1 | maison | pilote le portable Windows | portable | EN SERVICE (sonde l44 verte) | 21:20 |
+| 148 | verifier-live | maison (outil du connecteur) | état des sondes pour Claude | VPS | EN SERVICE (lu à 22:04) | 22:04 |
+| 149 | budget_glm.json + passation_quota.md | maison | budget GLM et passation de quota | VPS | EN SERVICE (bascule ACTIVE niveau 100) | 22:04 |
+| 150 | suite-chemin-critique.service + chemin_critique.md | maison | ordre des étapes du chemin critique | VPS | EN SERVICE ; chemin_critique.md pas à jour depuis 04:32 ET | 21:20 |
+| 151 | minuteurs battants (bascule-passation, branchements-sonde, canal-approuver, wow-service-client) | maison (systemd timers) | tâches planifiées avec battement Gatus | VPS | ROUGE (4 battements absents) | 22:04 |
+| 152 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 153 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 154 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 155 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 156 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 157 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
