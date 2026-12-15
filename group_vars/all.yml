@@ -3,7 +3,7 @@ utilisateur: godadmin
 dossier_empire: "/home/{{ utilisateur }}/empire-ia"
 
 # Maillage privé (réseau entre tous les appareils, peu importe où ils sont)
-maillage_url: "https://headscale.n4yc0.digital"
+maillage_url: "http://10.77.0.1:8080"   # Headscale 0.29.8 déjà en service (lu le 15/12, etat/maillage.json)
 maillage_domaine: maillage.empire
 # Clé d'inscription Headscale (pre-auth key) : fichier sur le VPS seulement, jamais dans Git, droits 600.
 maillage_cle_fichier: "/home/{{ utilisateur }}/.config/empire-ia/headscale_preauth.key"
@@ -14,7 +14,7 @@ tailscale_args: "--login-server={{ maillage_url }} --hostname={{ maillage_nom | 
 
 # Nomad (répartition automatique du travail)
 nomad_datacenter: empire
-nomad_serveur_adresse: "empire-ia-tour.{{ maillage_domaine }}"
+nomad_serveur_adresse: "100.64.0.2"   # tour dans le maillage Headscale
 nomad_classe: calcul
 nomad_cpu_reserve: 200
 nomad_memoire_reserve: 512

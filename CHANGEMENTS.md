@@ -41,3 +41,7 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Quoi : filtre clean de Git (gitattributes) avec jq 1.8.1 officiel ; Git compare la définition des tâches sans leur état. Ajouté au rôle hermes_config pour que ça tienne.
 - Ajouté : amorcage/inventaire_modules.sh (lecture seule), docs/AUDIT_MODULES.md.
 - Trouvé : ansible-core 2.16.3 sur le VPS, artis3n.tailscale exige 2.18.
+
+## 15/12 21:30 UTC : le dépôt s'aligne sur le maillage réel
+- Pourquoi : Headscale 0.29.8 tourne déjà (contrôle 10.77.0.1:8080, VPS 100.64.0.1, tour 100.64.0.2, portable 100.64.0.3), NATS 2.15.3 aussi. Le dépôt décrivait un serveur à créer.
+- Quoi : plays Headscale et Tailscale désactivés (commentés) jusqu'au réalignement ; maillage_url, adresse du serveur Nomad et du portable mis aux adresses réelles ; étape 4 lit la config Headscale, tailscale status et NATS.

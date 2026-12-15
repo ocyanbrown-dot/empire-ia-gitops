@@ -26,18 +26,22 @@
       tags: [root]
 
 # Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
-- name: Serveur du maillage (Headscale sur le VPS, seule machine avec une IP publique)
-  hosts: vps
-  tags: [root, maillage]
-  roles:
-    - headscale_serveur
-
-- name: Appareils dans le maillage (Tailscale)
-  hosts: maillage
-  tags: [root, maillage]
-  become: true
-  roles:
-    - artis3n.tailscale.machine
+# 15/12 21:30 UTC : le maillage TOURNE DÉJÀ (Headscale 0.29.8, contrôle http://10.77.0.1:8080 ;
+# VPS 100.64.0.1, tour 100.64.0.2, portable 100.64.0.3 ; WireGuard 10.77.0.x gardé en secours).
+# Ces deux plays décrivaient un serveur à créer (443, Let's Encrypt) : désactivés jusqu'à ce qu'ils
+# soient réalignés sur la config réelle lue par amorcage/etape4.sh. Rien n'est appliqué en attendant.
+# - name: Serveur du maillage (Headscale sur le VPS, seule machine avec une IP publique)
+#   hosts: vps
+#   tags: [root, maillage]
+#   roles:
+#     - headscale_serveur
+#
+# - name: Appareils dans le maillage (Tailscale)
+#   hosts: maillage
+#   tags: [root, maillage]
+#   become: true
+#   roles:
+#     - artis3n.tailscale.machine
 
 - name: Répartition du travail (Nomad)
   hosts: nomad_serveurs:nomad_clients

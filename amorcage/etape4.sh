@@ -51,6 +51,12 @@ for d in ("mem0ai","qdrant-client","chromadb","honcho-ai"):
   curl -s -m 10 http://10.77.0.5:8000/openapi.json | "$JQ" -r '"version : " + .info.version' 2>&1
   "$JQ" 'del(.. | .apiKey?, .api_key?, .key?, .token?)' ~/.hermes/honcho.json 2>&1 | head -30
   for py in ~/.local/share/uv/tools/*/bin/python /usr/bin/python3; do [ -x "$py" ] && echo "$py : honcho-ai $("$py" -c 'import importlib.metadata as m;print(m.version("honcho-ai"))' 2>/dev/null || echo absent)"; done
+  echo "== Maillage (lecture) =="
+  headscale version 2>&1 | head -2; dpkg -l headscale 2>/dev/null | tail -1 | cut -c1-80
+  systemctl status headscale --no-pager 2>/dev/null | head -3
+  ls -l /etc/headscale/ 2>&1 | head; grep -vE 'key|secret|token|private' /etc/headscale/config.yaml 2>/dev/null | grep -E '^(server_url|listen_addr|metrics_listen_addr|grpc_listen_addr|prefixes|  v4|base_domain|  base_domain|database|  type|derp)' | head -20
+  tailscale status 2>&1 | head -10
+  echo "== NATS =="; ps -eo pid,user,unit,args | grep -E '[n]ats-server' | cut -c1-160
   echo "== LLM local (11434) sur le VPS =="
   P=$(qui_ecoute 11434); [ -n "$P" ] && ps -o pid=,user=,unit=,uunit=,args= -p "$P" | cut -c1-200 || echo "rien n'écoute sur 11434"
 } >> "$S" 2>&1
