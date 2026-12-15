@@ -42,7 +42,7 @@
     state: directory
     mode: "0755"
 
-- name: jq, binaire officiel de jqlang/jq (empreinte vérifiée)
+- name: Le binaire jq officiel de jqlang/jq (empreinte vérifiée)
   ansible.builtin.get_url:
     url: "https://github.com/jqlang/jq/releases/download/jq-{{ jq_version }}/jq-linux-amd64"
     checksum: "sha256:https://github.com/jqlang/jq/releases/download/jq-{{ jq_version }}/sha256sum.txt"
