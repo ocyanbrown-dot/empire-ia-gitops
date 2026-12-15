@@ -1,0 +1,38 @@
+cat > ~/empire-ia/etat/nettoyage_git.sh <<'BLOC'
+# 1) Voir ce que contient le gros commit de la ligne de base, 2) sortir de Git les copies de sauvegarde et caches
+#    (les fichiers restent sur le disque), 3) relancer un --check. Rien n'est appliqué par Ansible.
+E=~/empire-ia/etat; S="$E/diag_nettoyage.txt"; cd ~/empire-ia || exit 1
+{ echo "date: $(date -Is)"
+  echo "== fichiers par dossier dans le commit ed83e314 (30 plus gros) =="
+  git show --name-only --pretty=format: ed83e314 | grep . | awk -F/ '{print (NF>1?$1"/":$1)}' | sort | uniq -c | sort -rn | head -30
+  echo "== taille du dépôt Git =="; du -sh .git | cut -f1
+} > "$S"
+cat >> .gitignore <<'EOF'
+# 15/12 GitOps : copies de sauvegarde, caches et état d'exécution. Git garde déjà l'historique, ces copies doublaient tout.
+.bak-*/
+backup-mirror/
+backups-hermes/
+backups-manuels/
+sauvegardes-*/
+sauvegardes_*/
+cache/
+run/
+*.lock
+EOF
+git rm -r -q --cached --ignore-unmatch .bak-ouvrier-20261207 backup-mirror backups-hermes backups-manuels sauvegardes-f5 sauvegardes-locales sauvegardes_wow_20261212 cache run .backup-mirror.lock </dev/null
+git add .gitignore
+N=$(git diff --cached --name-only | wc -l)
+git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Sortir de Git les copies de sauvegarde, caches et fichiers d'exécution
+
+Pourquoi : la ligne de base du 15/12 avait pris 28707 fichiers, surtout des copies.
+Git garde déjà l'historique ; ces fichiers restent sur le disque, seulement plus suivis." </dev/null \
+  && echo "nettoyage : COMMITÉ ($N fichiers retirés de Git) $(git rev-parse --short HEAD)" >> "$S" || echo "nettoyage : rien à retirer" >> "$S"
+echo "fichiers suivis restants : $(git ls-files | wc -l)" >> "$S"
+echo "== dérive restante (git status) ==" >> "$S"
+for D in ~/empire-ia ~/.hermes ~/.config/systemd/user; do echo "$D : $(git -C "$D" status --porcelain | wc -l) fichier(s)" >> "$S"; git -C "$D" status --porcelain | head -8 >> "$S"; done
+echo "== nouveau --check ==" >> "$S"
+nice -n 19 ansible-pull -U git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git -C main -d ~/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root --check --diff site.yml </dev/null > "$E/diag_gitops_pull_complet.log" 2>&1; echo "code: $?" >> "$S"
+grep -E "^(fatal|failed|changed):|actuel :|voulu  :|fichier\(s\)|pas un d|^(vps|tour) +:" "$E/diag_gitops_pull_complet.log" | cut -c1-200 | head -30 >> "$S"
+cat "$S"
+BLOC
+bash ~/empire-ia/etat/nettoyage_git.sh
