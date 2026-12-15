@@ -2,14 +2,14 @@
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:10 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:10.
+Mis à jour le 15/12 22:15 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:10.
 
 ## Compte
-- Total : 118 modules
+- Total : 121 modules
 - EN SERVICE : 36
 - DÉCIDÉ : 23
 - NON DISCUTÉ : 19
-- REJETÉ : 13
+- REJETÉ : 16
 - PROPOSÉ : 9
 - ROUGE : 8
 - RETIRÉ : 3
@@ -137,11 +137,14 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 108 | Sondes fonctionnelles Gatus (conditions sur le corps de la réponse) | TwiN/gatus (★13 144) | « en service » = fait son travail, pas juste vivant | VPS | DÉCIDÉ (une par module du registre) | 22:10 |
 | 109 | systemd Restart=on-failure (self-healing) | systemd | relance seule un module qui tombe | VPS, tour | DÉCIDÉ (fichier d'appoint par module, mode appliquer) | 22:10 |
 | 110 | Backstage, catalogue de logiciels | backstage/backstage (★35 055) | unit tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un catalogue | tour | DÉCIDÉ (après Nomad) | 22:10 |
-| 111 | Consul, registre de services + contrôles de santé | hashicorp/consul (★30 154) | chaque service vivant s'inscrit et se fait vérifier | tous | DÉCIDÉ (avec Nomad) | 22:10 |
+| 111 | Consul, registre de services + contrôles de santé | hashicorp/consul (★30 154) | chaque service vivant s'inscrit et se fait vérifier | tous | REJETÉ 22:11 (la découverte native de Nomad, avec contrôles de santé, suffit pour 3 machines ; seulement si un maillage de services devient nécessaire) | 22:15 |
 | 112 | osquery, découverte sur chaque machine | osquery/osquery (★23 879) | déniche processus, ports, unités, conteneurs, paquets, crontab | VPS, tour, portable | DÉCIDÉ | 22:10 |
-| 113 | Syft, inventaire des bibliothèques (SBOM) | anchore/syft (★10 068) | déniche chaque SDK et bibliothèque dans les venvs et conteneurs | VPS, tour | DÉCIDÉ | 22:10 |
-| 114 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 115 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 116 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 117 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 118 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 113 | Syft, inventaire des bibliothèques (SBOM) | anchore/syft (★10 068) | déniche chaque SDK et bibliothèque | aucun | REJETÉ 22:15 (Trivy fait la même chose et vérifie aussi les failles) | 22:15 |
+| 114 | Trivy, inventaire des bibliothèques (SBOM) + failles connues | aquasecurity/trivy (★40 269) | déniche chaque SDK et bibliothèque dans les venvs et conteneurs | VPS, tour | DÉCIDÉ | 22:15 |
+| 115 | Découverte de services native de Nomad (provider nomad, contrôles de santé) | hashicorp/nomad (★17 170) | chaque service lancé par Nomad s'inscrit et se fait vérifier | tour, VPS, portable | DÉCIDÉ (avec Nomad) | 22:15 |
+| 116 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 117 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 118 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 119 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 120 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 121 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
