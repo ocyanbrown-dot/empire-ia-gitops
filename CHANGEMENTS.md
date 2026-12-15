@@ -35,3 +35,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Secteur seulement sur un portable Linux : déplacé dans le rôle nomad (fonctions natives systemd et udev).
 - requirements.yml fige les versions des collections ; la minuterie les installe avant chaque passage.
 - Bloc amorcage/bloc_passe3.txt : état d'exécution hors Git par type de fichier, état du planificateur de Hermes hors Git, installation des collections, --check.
+
+## 15/12 21:30 UTC : étape 4 (jobs.json, inventaire, audit)
+- Pourquoi : après la passe 3, la seule dérive restante était ~/.hermes/cron/jobs.json, que Hermes réécrit à chaque tâche (last_run_at, compteurs).
+- Quoi : filtre clean de Git (gitattributes) avec jq 1.8.1 officiel ; Git compare la définition des tâches sans leur état. Ajouté au rôle hermes_config pour que ça tienne.
+- Ajouté : amorcage/inventaire_modules.sh (lecture seule), docs/AUDIT_MODULES.md.
+- Trouvé : ansible-core 2.16.3 sur le VPS, artis3n.tailscale exige 2.18.

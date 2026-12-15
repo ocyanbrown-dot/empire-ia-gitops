@@ -9,3 +9,10 @@ modeles:
   claude:
     provider: claude-subscription
     default: opus
+
+# cron/jobs.json : Git garde la définition des tâches, pas leur état d'exécution (filtre clean de Git)
+jq_version: "1.8.1"
+jq_binaire: "/home/{{ utilisateur }}/.local/bin/jq"
+hermes_dossier: "/home/{{ utilisateur }}/.hermes"
+hermes_filtre_jobs: >-
+  {{ jq_binaire }} --indent 2 '.jobs |= map(with_entries(select(.key | (startswith("last_") or IN("state","monitor_state","next_run_at","failure_streak","fire_claim")) | not)) | if (.repeat | type) == "object" then del(.repeat.completed) else . end)'

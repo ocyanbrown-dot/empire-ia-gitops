@@ -33,3 +33,42 @@
   when: >-
     (hermes_actuel.model.provider | default('')) != modeles[modele_actif].provider or
     (hermes_actuel.model.default | default('')) != modeles[modele_actif].default
+
+# --- cron/jobs.json suivi sans son état d'exécution ---
+# Mécanisme officiel : attribut "filter" de Git (gitattributes, section "filter") + jq (github.com/jqlang/jq).
+- name: Dossier des binaires de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ jq_binaire | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: jq, binaire officiel de jqlang/jq (empreinte vérifiée)
+  ansible.builtin.get_url:
+    url: "https://github.com/jqlang/jq/releases/download/jq-{{ jq_version }}/jq-linux-amd64"
+    checksum: "sha256:https://github.com/jqlang/jq/releases/download/jq-{{ jq_version }}/sha256sum.txt"
+    dest: "{{ jq_binaire }}"
+    mode: "0755"
+
+- name: Le .gitignore de Hermes laisse passer .gitattributes
+  ansible.builtin.lineinfile:
+    path: "{{ hermes_dossier }}/.gitignore"
+    line: "!/.gitattributes"
+
+- name: jobs.json passe par le filtre etat-hermes
+  ansible.builtin.lineinfile:
+    path: "{{ hermes_dossier }}/.gitattributes"
+    line: "cron/jobs.json filter=etat-hermes"
+    create: true
+    mode: "0664"
+
+- name: Lire le filtre configuré dans le dépôt de Hermes
+  ansible.builtin.command: git -C {{ hermes_dossier }} config --get filter.etat-hermes.clean
+  register: filtre_actuel
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Configurer le filtre clean (retire l'état d'exécution avant la comparaison)
+  ansible.builtin.command: git -C {{ hermes_dossier }} config filter.etat-hermes.clean "{{ hermes_filtre_jobs }}"
+  when: filtre_actuel.stdout != hermes_filtre_jobs
+  changed_when: true
