@@ -5,13 +5,13 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 225 modules
+- Total : 227 modules
 - EN SERVICE : 51
 - DÉCIDÉ : 32
 - MAISON À REMPLACER : 28
 - NON DISCUTÉ : 22
+- PROPOSÉ : 21
 - NON MESURÉ : 21
-- PROPOSÉ : 19
 - REJETÉ : 18
 - ROUGE : 14
 - À L'ÉTUDE : 8
@@ -225,37 +225,39 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 189 | CUE | cue-lang/cue (★6 377) | options éteintes : compare le schéma complet des options d'un module (valeurs par défaut) à notre config réelle | GitHub Actions + VPS (mode vérifier) | PROPOSÉ 22:51 (pièce 1 de l'audit des options éteintes) | 22:51 | s.o. |
 | 190 | OpenFeature | open-feature/spec (★1 311) | options éteintes : chaque fonction de notre propre code passe par un interrupteur nommé et visible | VPS | PROPOSÉ 22:51 (pour notre code, pas pour les modules officiels) | 22:51 | s.o. |
 | 191 | flagd | open-feature/flagd (★1 037) | options éteintes : le service qui tient les interrupteurs OpenFeature dans un fichier du dépôt | VPS | PROPOSÉ 22:51 (va avec OpenFeature) | 22:51 | s.o. |
-| 192 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 | s.o. |
-| 193 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 | s.o. |
-| 194 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 | s.o. |
-| 195 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 | à mesurer |
-| 196 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 | à mesurer |
-| 197 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 | s.o. |
-| 198 | agent_crewai.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 199 | battements-minuteurs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 200 | cloudflare-n4yc0 (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 201 | evaluateurs-traces (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 202 | graphe_ressources_inventaire.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 203 | guard_flagornerie.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 204 | guard_regles.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 205 | honcho_nourrir.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 206 | langfuse-import (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 207 | langfuse-retention (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 208 | liaison_entites (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 209 | mem0_service.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 210 | openhands_reparateur.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 211 | optimiser_juge.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 212 | otlp_phoenix.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 213 | prefect_departs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 214 | prix_litellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 215 | rag_skills.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 216 | reconciliateur (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 217 | remediation_runbooks.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 218 | repli_refus.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 219 | rythme_kanban (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 220 | signal_routellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 221 | sonde_branchement.sh (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 222 | sonde_flow.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 223 | ventes_affiliation (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 224 | verif_atomes.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
-| 225 | verif_modules.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 192 | MADR (Markdown Architectural Decision Records) | adr/madr (★2 732) | format des décisions d'architecture, remplace adr-tools qui n'est plus suivi | dépôt | PROPOSÉ 23:10 (verdict de l'audit : adr-tools à remplacer) | 23:10 | s.o. |
+| 193 | Backstage Tech Insights | backstage/community-plugins (★433, plugin tech-insights) | vérifie chaque composant du catalogue contre des règles (version, sonde, option) | Backstage | PROPOSÉ 23:10 (va avec Backstage) | 23:10 | s.o. |
+| 194 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 | s.o. |
+| 195 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 | s.o. |
+| 196 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 | s.o. |
+| 197 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 | à mesurer |
+| 198 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 | à mesurer |
+| 199 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 | s.o. |
+| 200 | agent_crewai.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 201 | battements-minuteurs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 202 | cloudflare-n4yc0 (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 203 | evaluateurs-traces (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 204 | graphe_ressources_inventaire.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 205 | guard_flagornerie.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 206 | guard_regles.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 207 | honcho_nourrir.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 208 | langfuse-import (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 209 | langfuse-retention (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 210 | liaison_entites (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 211 | mem0_service.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 212 | openhands_reparateur.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 213 | optimiser_juge.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 214 | otlp_phoenix.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 215 | prefect_departs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 216 | prix_litellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 217 | rag_skills.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 218 | reconciliateur (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 219 | remediation_runbooks.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 220 | repli_refus.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 221 | rythme_kanban (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 222 | signal_routellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 223 | sonde_branchement.sh (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 224 | sonde_flow.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 225 | ventes_affiliation (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 226 | verif_atomes.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |
+| 227 | verif_modules.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer |

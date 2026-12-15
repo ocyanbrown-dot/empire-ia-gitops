@@ -112,6 +112,8 @@ nouveaux=[
  ['CUE','cue-lang/cue (★6 377)','options éteintes : compare le schéma complet des options d\'un module (valeurs par défaut) à notre config réelle','GitHub Actions + VPS (mode vérifier)','PROPOSÉ 22:51 (pièce 1 de l\'audit des options éteintes)','22:51'],
  ['OpenFeature','open-feature/spec (★1 311)','options éteintes : chaque fonction de notre propre code passe par un interrupteur nommé et visible','VPS','PROPOSÉ 22:51 (pour notre code, pas pour les modules officiels)','22:51'],
  ['flagd','open-feature/flagd (★1 037)','options éteintes : le service qui tient les interrupteurs OpenFeature dans un fichier du dépôt','VPS','PROPOSÉ 22:51 (va avec OpenFeature)','22:51'],
+ ['MADR (Markdown Architectural Decision Records)','adr/madr (★2 732)','format des décisions d\'architecture, remplace adr-tools qui n\'est plus suivi','dépôt','PROPOSÉ 23:10 (verdict de l\'audit : adr-tools à remplacer)','23:10'],
+ ['Backstage Tech Insights','backstage/community-plugins (★433, plugin tech-insights)','vérifie chaque composant du catalogue contre des règles (version, sonde, option)','Backstage','PROPOSÉ 23:10 (va avec Backstage)','23:10'],
  ['GPTCache','zilliztech/GPTCache (★8 243)','cache sémantique','aucun','REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi)','22:15'],
  ['Protocole A2A (cartes d\'agents)','a2aproject/A2A (★26 976)','agents qui se parlent','aucun','PROPOSÉ (Backstage n\'a pas encore de type officiel pour les agents A2A)','22:10'],
  ['Registre MCP officiel','modelcontextprotocol/registry (★7 571)','liste des serveurs MCP','aucun','PROPOSÉ','22:10'],
