@@ -93,3 +93,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Étape 7c, partie d) : écrit etat/inventaire_brut.txt (vole, venvs et leurs paquets, unités systemd, conteneurs Docker, tâches Nomad, plugins et skills de Hermes, /opt) ; donne aussi les noms de modèles LiteLLM et l'adresse amont de Ghost, nécessaires à la proposition agentgateway.
 - Registre : agentgateway (PROPOSÉ), new-api, claude-code-router, Higress, Agent Router (ex Envoy AI Gateway, dépôt confirmé) à l'étude ; 16 modules trouvés dans vole et les venvs (MoneyPrinterTurbo, Voyager, Postiz, shopify-mcp, DSers MCP, Instaloader, instagram-account-mcp, librosa, auto-subtitle, ProactiveAgent, analytix, GPT Researcher, browser-use, Guardrails AI, MediaPipe, Hermes self-evolution) ; 28 fichiers maison.
 - Plus tard, l'inventaire passe à osquery (déjà décidé) : il remplace la partie d) maison.
+
+## 15/12 23:00 UTC : colonne « Options éteintes sans raison » au registre (225 modules)
+- Pourquoi : Ocyan veut qu'aucune option d'un module ne soit éteinte en silence, pour que chaque module serve à 100 %.
+- Règle écrite au registre : chaque option est allumée, ou éteinte avec une raison écrite. Méthode en mode vérifier : CUE (schéma complet contre notre config), Conftest (refuse une option éteinte sans raison), OpenFeature + flagd (interrupteurs de notre propre code), Gatus (une sonde par fonction importante). Ordre : LiteLLM ou agentgateway, Hermes, Honcho, Prefect, Gatus.
+- Valeurs connues : LiteLLM fallbacks éteints avec raison (règle d'Ocyan) ; Hermes qqbot et weixin allumés sans usage, empire-parler éteint sans raison écrite. Le reste : à mesurer.
+- Ajouts : CUE, OpenFeature, flagd (PROPOSÉ).

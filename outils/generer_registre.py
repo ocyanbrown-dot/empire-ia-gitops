@@ -109,6 +109,9 @@ nouveaux=[
  ['Guardrails AI','guardrails-ai/guardrails (★7 693)','validation des sorties LLM','VPS (venv guardrails)','NON MESURÉ 22:46','22:46'],
  ['MediaPipe','google-ai-edge/mediapipe (★38 179)','vision (visages, poses)','VPS (venv mediapipe)','NON MESURÉ 22:46','22:46'],
  ['Hermes self-evolution','NousResearch/hermes-agent-self-evolution (★5 965, à confirmer : venv self-evolution)','Hermes améliore ses propres compétences','VPS (venv)','NON MESURÉ 22:46','22:46'],
+ ['CUE','cue-lang/cue (★6 377)','options éteintes : compare le schéma complet des options d\'un module (valeurs par défaut) à notre config réelle','GitHub Actions + VPS (mode vérifier)','PROPOSÉ 22:51 (pièce 1 de l\'audit des options éteintes)','22:51'],
+ ['OpenFeature','open-feature/spec (★1 311)','options éteintes : chaque fonction de notre propre code passe par un interrupteur nommé et visible','VPS','PROPOSÉ 22:51 (pour notre code, pas pour les modules officiels)','22:51'],
+ ['flagd','open-feature/flagd (★1 037)','options éteintes : le service qui tient les interrupteurs OpenFeature dans un fichier du dépôt','VPS','PROPOSÉ 22:51 (va avec OpenFeature)','22:51'],
  ['GPTCache','zilliztech/GPTCache (★8 243)','cache sémantique','aucun','REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi)','22:15'],
  ['Protocole A2A (cartes d\'agents)','a2aproject/A2A (★26 976)','agents qui se parlent','aucun','PROPOSÉ (Backstage n\'a pas encore de type officiel pour les agents A2A)','22:10'],
  ['Registre MCP officiel','modelcontextprotocol/registry (★7 571)','liste des serveurs MCP','aucun','PROPOSÉ','22:10'],
@@ -142,13 +145,21 @@ def classe(s):
     for k in ['EN SERVICE','ROUGE','RETRAIT EN COURS','RETIRÉ','DÉCIDÉ','À PROUVER','PROPOSÉ','À L\'ÉTUDE','MAISON À REMPLACER','NON INSCRIT','PAUSE','NON DISCUTÉ','REJETÉ','EN COURS','NON MESURÉ']:
         if s.startswith(k) or s.startswith('Mem0 RETIRÉ') and k=='RETIRÉ': return k
     return 'AUTRE'
+OPTIONS={'23':'fallbacks éteints avec raison écrite (règle d\'Ocyan : aucun repli) ; le reste à mesurer',
+         '1':'plugins qqbot et weixin allumés sans usage connu ; empire-parler éteint sans raison écrite ; le reste à mesurer'}
+def options(c):
+    st=classe(c[5])
+    if st in ('REJETÉ','RETIRÉ','À L\'ÉTUDE','PROPOSÉ'): return 's.o.'
+    for k,v in OPTIONS.items():
+        if c[0]==k: return v
+    return 'à mesurer'
 for c in out: cat[classe(c[5])]+=1
 pas=sum(v for k,v in cat.items() if k in ('MAISON À REMPLACER','NON INSCRIT','ROUGE','RETRAIT EN COURS','DÉCIDÉ','À PROUVER','NON DISCUTÉ','PAUSE','EN COURS','NON MESURÉ'))
 h=f"""# Registre des modules d'Empire IA (tous ceux jamais discutés)
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:55 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
+Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
 - Total : {len(out)} modules
@@ -160,10 +171,14 @@ Mis à jour le 15/12 22:55 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 Un module est en service quand sa sonde fonctionnelle Gatus vérifie qu'il fait son vrai travail (une vraie réponse, un vrai résultat), pas seulement que son processus tourne (vivant) ou qu'il est installé.
 Il est gardé en service par trois verrous : Ansible en mode appliquer (état voulu started + enabled), systemd Restart=on-failure (relance seule), Gatus (alerte quand le résultat manque).
 
+## Options éteintes sans raison (audit de configuration, règle d'Ocyan du 15/12 22:50)
+Chaque option d'un module doit être allumée, ou éteinte avec une raison écrite (ligne dans CHANGEMENTS.md ou un ADR). Une option éteinte sans raison écrite compte comme un défaut.
+Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma complet des options d'un module à notre config ; Conftest refuse une option éteinte sans raison ; OpenFeature + flagd pour les interrupteurs de notre propre code ; une sonde Gatus par fonction importante. Ordre : LiteLLM ou agentgateway, Hermes, Honcho, Prefect, Gatus.
+
 ## Modules
-| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) |
-|---|---|---|---|---|---|---|
+| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) | Options éteintes sans raison |
+|---|---|---|---|---|---|---|---|
 """
-body="\n".join("| "+" | ".join(c)+" |" for c in out)
+body="\n".join("| "+" | ".join(c+[options(c)])+" |" for c in out)
 open(sys.argv[1],'w').write(h+body+"\n")
 print(len(out),dict(cat),pas)
