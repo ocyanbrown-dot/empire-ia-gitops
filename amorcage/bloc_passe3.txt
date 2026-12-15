@@ -1,0 +1,85 @@
+cat > ~/empire-ia/etat/passe3.sh <<'BLOC'
+# Passe 3 : état d'exécution hors Git par type de fichier, dérive de ~/.hermes, collections officielles, --check.
+# Rien n'est appliqué par Ansible. Les fichiers restent sur le disque.
+E=~/empire-ia/etat; S="$E/diag_passe3.txt"; : > "$S"
+reindexer() { # Applique le .gitignore à ce qui est déjà suivi (méthode documentée de Git), sans fichier > 20 Mo
+  git rm -r -q --cached . >/dev/null && git add -A
+  git diff --cached --name-only --diff-filter=A -z | xargs -0 -r -I{} sh -c '[ "$(stat -c%s "{}" 2>/dev/null || echo 0)" -gt 20000000 ] && git reset -q -- "{}"; true'
+}
+# 1) ~/empire-ia : l'état d'exécution, reconnu par son type
+cd ~/empire-ia || exit 1
+cat >> .gitignore <<'EOF'
+# 15/12 passe 3 : état d'exécution reconnu par son type (journaux, files d'attente, verrous, sondes, instantanés)
+*.jsonl
+*.log
+*.etat
+*.verrou
+.verrou*
+*.actif
+*curseur*
+*.avant-*
+*.tgz
+*.tmp
+*/etat/
+*/*/etat/
+run.*/
+ruche/appareils.json
+ruche/etat.json
+moteur-nuit-attente/
+changement-garde/*/
+changement-garde/*.json
+guichet/attente/
+guichet/ecartees/
+guichet/encours/
+guichet/entrantes/
+guichet/recus/
+guichet/rejetees/
+guichet/traitees/
+guichet/resultats/
+guichet/relances/
+guichet/relance-auto/
+guichet/suivi/
+guichet/alertes/
+guichet/adaptateur_vus/
+guichet/arret-sur-panne/
+guichet/fenetre/
+guichet/file-energie/
+EOF
+reindexer
+N=$(git diff --cached --name-only | wc -l)
+git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Passe 3 : sortir de Git l'état d'exécution reconnu par son type
+
+Pourquoi : journaux (.jsonl, .log), files d'attente du guichet, verrous, sondes et instantanés
+changent sans intervention humaine. Git garde le code, la config, la doctrine et les comptes rendus." </dev/null \
+  && echo "empire-ia : COMMITÉ ($N fichiers) $(git rev-parse --short HEAD)" >> "$S" || echo "empire-ia : rien à changer" >> "$S"
+echo "empire-ia : $(git ls-files | wc -l) fichiers suivis, .git $(du -sh .git | cut -f1), dérive $(git status --porcelain | wc -l)" >> "$S"
+git status --porcelain | head -20 >> "$S"
+# 2) ~/.hermes : les 2 fichiers changés
+cd ~/.hermes || exit 1
+echo "== .hermes avant : ==" >> "$S"; git status --porcelain >> "$S"
+cat >> .gitignore <<'EOF'
+# 15/12 passe 3 : état d'exécution du planificateur de Hermes (la liste des tâches, cron/jobs.json, reste suivie)
+cron/admissions/
+cron/dispatch_held.json
+*.jsonl
+*.lock
+*.tmp
+EOF
+reindexer
+git diff --cached --stat | tail -5 >> "$S"
+git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Hermes : état du planificateur hors Git, changements écrits par Hermes depuis la ligne de base
+
+Pourquoi : garder dans Git la configuration de Hermes (dont cron/jobs.json et memories/),
+pas l'état d'exécution qui change à chaque passage." </dev/null \
+  && echo ".hermes : COMMITÉ $(git rev-parse --short HEAD)" >> "$S" || echo ".hermes : rien à changer" >> "$S"
+echo ".hermes : dérive $(git status --porcelain | wc -l)" >> "$S"
+# 3) Collections officielles (artis3n.tailscale, ansible.windows, community.windows), versions figées dans le dépôt
+git -C ~/.cache/empire-ia-gitops fetch -q origin main && git -C ~/.cache/empire-ia-gitops show origin/main:requirements.yml > "$E/requirements_gitops.yml"
+ansible-galaxy collection install -r "$E/requirements_gitops.yml" > "$E/diag_collections.txt" 2>&1; echo "collections : code $?" >> "$S"
+ansible-galaxy collection list 2>/dev/null | grep -E "artis3n.tailscale|ansible.windows|community.windows" >> "$S"
+# 4) Nouveau --check
+nice -n 19 ansible-pull -U git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git -C main -d ~/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root --check --diff site.yml </dev/null > "$E/diag_gitops_pull_complet.log" 2>&1; echo "--check : code $?" >> "$S"
+grep -E "^(fatal|failed|changed):|ERROR|fichier\(s\)|pas un d|^(vps|tour) +:" "$E/diag_gitops_pull_complet.log" | cut -c1-200 | head -30 >> "$S"
+cat "$S"
+BLOC
+bash ~/empire-ia/etat/passe3.sh

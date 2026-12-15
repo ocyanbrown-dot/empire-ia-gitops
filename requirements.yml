@@ -1,0 +1,10 @@
+---
+# Collections officielles utilisées en plus d'ansible.builtin. Versions figées : un changement passe par un commit.
+# Installées par la minuterie avant chaque passage (ansible-galaxy, l'outil officiel d'Ansible).
+collections:
+  - name: artis3n.tailscale       # github.com/artis3n/ansible-collection-tailscale (successeur du rôle artis3n.tailscale)
+    version: "1.2.1"
+  - name: ansible.windows         # github.com/ansible-collections/ansible.windows (maintenu par l'équipe Ansible)
+    version: "3.3.0"
+  - name: community.windows       # github.com/ansible-collections/community.windows
+    version: "3.1.0"

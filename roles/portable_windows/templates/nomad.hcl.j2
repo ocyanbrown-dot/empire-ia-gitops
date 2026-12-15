@@ -1,0 +1,13 @@
+# Géré par Ansible (empire-ia-gitops).
+datacenter = "{{ nomad_datacenter }}"
+data_dir   = "{{ nomad_dossier | replace('\\', '\\\\') }}\\data"
+name       = "portable"
+bind_addr  = {% raw %}"{{ GetInterfaceIP \"Tailscale\" }}"{% endraw %}
+client {
+  enabled    = true
+  node_pool  = "portable"
+  node_class = "portable"
+  servers    = ["{{ nomad_serveur_adresse }}"]
+  meta { appareil = "portable" }
+}
+plugin "raw_exec" { config { enabled = true } }

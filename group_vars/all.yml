@@ -5,8 +5,12 @@ dossier_empire: "/home/{{ utilisateur }}/empire-ia"
 # Maillage privé (réseau entre tous les appareils, peu importe où ils sont)
 maillage_url: "https://headscale.n4yc0.digital"
 maillage_domaine: maillage.empire
-# Fichier sur chaque appareil, jamais dans Git : clé d'inscription Headscale (pre-auth key).
-maillage_cle_fichier: /etc/empire-ia/headscale_preauth.key
+# Clé d'inscription Headscale (pre-auth key) : fichier sur le VPS seulement, jamais dans Git, droits 600.
+maillage_cle_fichier: "/home/{{ utilisateur }}/.config/empire-ia/headscale_preauth.key"
+
+# Rôle officiel artis3n.tailscale.machine : client Tailscale relié à notre Headscale.
+tailscale_authkey: "{{ lookup('ansible.builtin.file', maillage_cle_fichier) }}"
+tailscale_args: "--login-server={{ maillage_url }} --hostname={{ maillage_nom | default(inventory_hostname) }}"
 
 # Nomad (répartition automatique du travail)
 nomad_datacenter: empire

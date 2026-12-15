@@ -35,11 +35,18 @@
 - name: Appareils dans le maillage (Tailscale)
   hosts: maillage
   tags: [root, maillage]
+  become: true
   roles:
-    - tailscale_client
+    - artis3n.tailscale.machine
 
 - name: Répartition du travail (Nomad)
   hosts: nomad_serveurs:nomad_clients
   tags: [root, nomad]
   roles:
     - nomad
+
+- name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
+  hosts: portable
+  tags: [root, portable]
+  roles:
+    - portable_windows

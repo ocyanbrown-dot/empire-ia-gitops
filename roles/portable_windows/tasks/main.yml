@@ -1,0 +1,64 @@
+---
+# Portable Windows : seulement des modules officiels (ansible.windows, community.windows).
+- name: La version de Nomad est déclarée
+  ansible.builtin.assert:
+    that: nomad_version_windows | length > 0
+    fail_msg: "Remplir nomad_version_windows (même version que la tour) avant de gérer le portable."
+
+- name: Tailscale installé (installeur officiel MSI)
+  ansible.windows.win_package:
+    path: "{{ tailscale_msi_url }}"
+    state: present
+    arguments: /quiet
+
+- name: Rejoindre le maillage (clé lue sur le VPS)
+  ansible.windows.win_command: >-
+    "C:\Program Files\Tailscale\tailscale.exe" up --login-server {{ maillage_url }}
+    --auth-key {{ tailscale_authkey }} --hostname portable --unattended
+  no_log: true
+  register: portable_tailscale
+  changed_when: portable_tailscale.rc == 0
+
+- name: Dossiers de Nomad
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ nomad_dossier }}\\bin"
+    - "{{ nomad_dossier }}\\data"
+    - "{{ nomad_dossier }}\\config"
+
+- name: Nomad téléchargé (archive officielle HashiCorp)
+  ansible.windows.win_get_url:
+    url: "https://releases.hashicorp.com/nomad/{{ nomad_version_windows }}/nomad_{{ nomad_version_windows }}_windows_amd64.zip"
+    dest: "{{ nomad_dossier }}\\nomad_{{ nomad_version_windows }}.zip"
+
+- name: Nomad décompressé
+  community.windows.win_unzip:
+    src: "{{ nomad_dossier }}\\nomad_{{ nomad_version_windows }}.zip"
+    dest: "{{ nomad_dossier }}\\bin"
+    creates: "{{ nomad_dossier }}\\bin\\nomad.exe"
+
+- name: Config Nomad
+  ansible.windows.win_template:
+    src: nomad.hcl.j2
+    dest: "{{ nomad_dossier }}\\config\\nomad.hcl"
+
+- name: Nomad tourne seulement sur le secteur (tâche planifiée Windows)
+  community.windows.win_scheduled_task:
+    name: EmpireIA-Nomad
+    actions:
+      - path: "{{ nomad_dossier }}\\bin\\nomad.exe"
+        arguments: "agent -config {{ nomad_dossier }}\\config"
+    triggers:
+      - type: boot
+      - type: logon
+    username: SYSTEM
+    run_level: highest
+    disallow_start_if_on_batteries: true
+    stop_if_going_on_batteries: true
+    execution_time_limit: PT0S
+    restart_count: 999
+    restart_interval: PT1M
+    state: present
+    enabled: true

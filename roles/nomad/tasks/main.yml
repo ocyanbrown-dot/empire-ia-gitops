@@ -40,3 +40,23 @@
     state: "{{ 'restarted' if nomad_conf.changed else 'started' }}"
   become: true
   when: not (ansible_check_mode and nomad_conf.changed)
+
+- name: Portable Linux, secteur seulement au démarrage (ConditionACPower, natif systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nomad.service.d/secteur.conf
+    content: |
+      [Unit]
+      ConditionACPower=true
+    mode: "0644"
+  become: true
+  when: nomad_classe == 'portable'
+
+- name: Portable Linux, arrêt et relance au branchement (règle udev native)
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/99-empire-nomad-secteur.rules
+    content: |
+      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", RUN+="/bin/systemctl stop nomad"
+      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", RUN+="/bin/systemctl start nomad"
+    mode: "0644"
+  become: true
+  when: nomad_classe == 'portable'

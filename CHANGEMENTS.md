@@ -28,3 +28,10 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Nettoyage 1 (5b5d7093) : 189 fichiers de sauvegarde sortis ; il restait 83 712 fichiers suivis, dont 28 150 dans travail/.
 - Bloc amorcage/bloc_etat_hors_git.txt : sépare la configuration (Git) de l'état d'exécution (hors Git) : travail/, claude-jobs/, etat/ sauf chemin_critique.md et registre_modules.md, JOURNAL.md, VERMINES.md, config/energie_etat.json, *.lock.
 - Les unités systemd sont en 0664 sur les machines (umask de godadmin) : le dépôt dit maintenant 0664, donc le --check ne signale plus de faux écart.
+
+## 15/12 : audit « modules officiels seulement »
+- Rôle maison tailscale_client et amorcage/nouvel_appareil.sh remplacés par le rôle officiel artis3n.tailscale.machine (collection artis3n.tailscale 1.2.1).
+- amorcage/portable_windows.ps1 remplacé par le rôle portable_windows, fait seulement de modules officiels ansible.windows et community.windows.
+- Secteur seulement sur un portable Linux : déplacé dans le rôle nomad (fonctions natives systemd et udev).
+- requirements.yml fige les versions des collections ; la minuterie les installe avant chaque passage.
+- Bloc amorcage/bloc_passe3.txt : état d'exécution hors Git par type de fichier, état du planificateur de Hermes hors Git, installation des collections, --check.

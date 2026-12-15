@@ -16,6 +16,7 @@ server {
 client {
   enabled    = true
   node_class = "{{ nomad_classe }}"
+  node_pool  = "{{ 'portable' if nomad_classe == 'portable' else 'default' }}"
   servers    = ["{{ nomad_serveur_adresse }}"]
 
   reserved {

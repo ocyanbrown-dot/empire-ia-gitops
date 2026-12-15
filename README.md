@@ -85,3 +85,19 @@ La tour n'a besoin d'aucun accès GitHub : le VPS la gère par SSH (alias `tour`
 
 - Les autres unités systemd du VPS (une fois listées depuis le VPS).
 - Le reste de `config.yaml` de Hermes (`fallback_providers`, `auxiliary`) quand son format exact sera lu.
+
+## Seulement des modules officiels (audit du 15/12)
+
+| Besoin | Module officiel | Dépôt | Remplace |
+|---|---|---|---|
+| Tout décrire et appliquer | Ansible (ansible.builtin) | github.com/ansible/ansible | les commandes tapées à la main |
+| Client du maillage Linux | rôle artis3n.tailscale.machine | github.com/artis3n/ansible-collection-tailscale | notre rôle tailscale_client et amorcage/nouvel_appareil.sh |
+| Portable Windows | ansible.windows + community.windows (win_package, win_get_url, win_unzip, win_template, win_scheduled_task) | github.com/ansible-collections/ansible.windows, github.com/ansible-collections/community.windows | amorcage/portable_windows.ps1 |
+| Secteur seulement (portable) | ConditionACPower de systemd, règles udev, options batterie du Planificateur de tâches Windows | systemd, Windows | le script maison |
+| Serveur du maillage | paquet officiel Headscale | github.com/juanfont/headscale | rien (aucun rôle Ansible officiel n'existe) |
+| Répartition du travail | dépôt apt officiel HashiCorp + config HCL native | github.com/hashicorp/nomad | rien (le rôle communautaire ansible-community/ansible-nomad n'est plus mis à jour depuis août 2024) |
+| Secrets avant chaque commit | gitleaks | github.com/gitleaks/gitleaks | rien |
+
+Les fichiers amorcage/bloc_*.txt ne sont pas du système : ce sont les commandes officielles (git, ansible-pull, ansible-galaxy, gitleaks) collées une seule fois pour démarrer.
+
+Nouvel appareil Linux : installer Tailscale avec son script officiel (tailscale.com/install.sh), l'ajouter dans inventory/hosts.yml (groupes maillage et nomad_clients), un commit. Ansible fait le reste.
