@@ -54,7 +54,7 @@
     path: "{{ hermes_dossier }}/.gitignore"
     line: "!/.gitattributes"
 
-- name: jobs.json passe par le filtre etat-hermes
+- name: Le fichier cron/jobs.json passe par le filtre etat-hermes
   ansible.builtin.lineinfile:
     path: "{{ hermes_dossier }}/.gitattributes"
     line: "cron/jobs.json filter=etat-hermes"
