@@ -1,0 +1,169 @@
+import re,sys
+src=open('/mnt/project-files/audit-modules/registre_conversation_15-12.md').read()
+rows=[l for l in src.splitlines() if re.match(r'^\| \d+ \|',l)]
+maj={
+ '23':('ROUGE (connexion refusée depuis le redémarrage de l\'étape 6, 22:00 ; ancienne config remise)','22:04'),
+ '57':('RETIRÉ (décision Ocyan 21:24 ; 40/40 souvenirs dans Honcho ; sauvegarde ~/sauvegardes/mem0-20261215-1645 ; mem0-memoire.service arrêté)','21:49'),
+ '66':('RETRAIT EN COURS (décision 21:21) : tunnel tour-ollama arrêté ; le conteneur honcho-ollama de la tour tourne encore, il sert les embeddings nomic de Honcho et a chargé qwen','22:04'),
+ '96':('RETRAIT EN COURS : 4 programmes appellent encore qwen (routeur_modeles, crochet_fond, contradicteur, banc_refus) ; étape 7 les passe sur GLM','22:04'),
+ '88':('Mem0 RETIRÉ (21:24) ; Hindsight, OpenRouter, Portkey REJETÉS « pour l\'instant »','21:24'),
+ '92':('RETRAIT EN COURS : étape 7c repointe le nom gratuit-gemini vers GLM, Gemini sort de LiteLLM','22:40'),
+ '48':('EN COURS (ce fichier, dans le dépôt)','22:10'),
+ '57b':None,
+}
+out=[]
+for l in rows:
+    c=[x.strip() for x in l.strip('|').split('|')]
+    if c[0] in maj and maj[c[0]]:
+        c[5],c[6]=maj[c[0]]
+    out.append(c)
+nouveaux=[
+ ['Renovate (application GitHub Mend Renovate)','renovatebot/renovate (★23 518)','met à jour toutes les versions figées du dépôt par pull request','GitHub','DÉCIDÉ (attend ton clic OAuth sur l\'application)','21:28'],
+ ['unattended-upgrades','paquet Debian/Ubuntu (★369 sur le miroir GitHub)','correctifs de sécurité du système','VPS, tour','DÉCIDÉ','21:28'],
+ ['ansible-core 2.21.7 (venv officiel pip)','ansible/ansible (★71 745)','moteur du GitOps','VPS','EN SERVICE (contrôle à blanc code 0)','22:00'],
+ ['Collection community.general 12.6.8 (git_config)','ansible-collections/community.general','filtre Git de Hermes en module officiel','VPS','EN SERVICE (installée)','22:00'],
+ ['Rôle modules_retires (arrêt et désactivation déclarés)','ansible/ansible','garde éteint ce qui est retiré','VPS, tour','DÉCIDÉ (dans le dépôt, mode vérifier)','21:40'],
+ ['Cache exact LiteLLM (Redis, conteneur redis-cache)','BerriAI/litellm (★65 091), redis','2e appel identique = 0 appel au modèle','VPS 127.0.0.1:6379','EN SERVICE pour 3 classes seulement (traduction, classement, vérification)','22:00'],
+ ['Détection des appels répétés dans Langfuse','langfuse/langfuse (★38 655)','repérer tout appel vu 2 fois','VPS','DÉCIDÉ','22:10'],
+ ['Skills natives de Hermes (SKILL.md, revue tous les 10 tours)','NousResearch/hermes-agent (★272 949)','un travail répété devient une skill avec ses scripts','VPS','À PROUVER (fonction documentée, usage chez toi pas mesuré)','22:10'],
+ ['Cache des tâches Prefect (cache_policy) + flows en DAG','PrefectHQ/prefect (★24 332)','le squelette tourne en DAG, même entrée = pas recalculé','VPS, tour','DÉCIDÉ','22:10'],
+ ['Compilateurs de traces en code (etchplan, determinize, autocompile)','Egoist-Machines/etchplan (★32), iamdgarcia/determinize (★0), mirkokiefer/autocompile (★6)','appel répété transformé en code tout seul','aucun','REJETÉ (pas officiels, trop petits)','22:10'],
+ ['Sondes fonctionnelles Gatus (conditions sur le corps de la réponse)','TwiN/gatus (★13 144)','« en service » = fait son travail, pas juste vivant','VPS','DÉCIDÉ (une par module du registre)','22:10'],
+ ['systemd Restart=on-failure (self-healing)','systemd','relance seule un module qui tombe','VPS, tour','DÉCIDÉ (fichier d\'appoint par module, mode appliquer)','22:10'],
+ ['Backstage, catalogue de logiciels','backstage/backstage (★35 055)','unit tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un catalogue','tour','DÉCIDÉ (après Nomad)','22:10'],
+ ['Consul, registre de services + contrôles de santé','hashicorp/consul (★30 154)','chaque service vivant s\'inscrit et se fait vérifier','tous','REJETÉ 22:11 (la découverte native de Nomad, avec contrôles de santé, suffit pour 3 machines ; seulement si un maillage de services devient nécessaire)','22:15'],
+ ['osquery, découverte sur chaque machine','osquery/osquery (★23 879)','déniche processus, ports, unités, conteneurs, paquets, crontab','VPS, tour, portable','DÉCIDÉ','22:10'],
+ ['Syft, inventaire des bibliothèques (SBOM)','anchore/syft (★10 068)','déniche chaque SDK et bibliothèque','aucun','REJETÉ 22:15 (Trivy fait la même chose et vérifie aussi les failles)','22:15'],
+ ['Trivy, inventaire des bibliothèques (SBOM) + failles connues','aquasecurity/trivy (★40 269)','déniche chaque SDK et bibliothèque dans les venvs et conteneurs','VPS, tour','DÉCIDÉ','22:15'],
+ ['Découverte de services native de Nomad (provider nomad, contrôles de santé)','hashicorp/nomad (★17 170)','chaque service lancé par Nomad s\'inscrit et se fait vérifier','tour, VPS, portable','DÉCIDÉ (avec Nomad)','22:15'],
+ ['Nomad check + check_restart (sonde de vie qui teste la vraie réponse, relance auto)','hashicorp/nomad (★17 170)','empêche un module de rester sans répondre : Nomad le relance seul','tour, VPS, portable','DÉCIDÉ 22:15 (LiteLLM est le premier module à passer sous Nomad, après l\'étape 7a)','22:15'],
+ ['systemd WatchdogSec (sd_notify)','systemd','relance un module figé qui ne signale plus qu\'il vit','VPS, tour','DÉCIDÉ 22:15 (seulement pour les modules qui parlent sd_notify)','22:15'],
+ ['Alias de modèles LiteLLM = point unique de bascule de moteur','BerriAI/litellm (★65 091)','chaque programme appelle un nom (alias) ; changer le moteur = changer la cible de l\'alias à un seul endroit','VPS','DÉCIDÉ 22:19 (aujourd\'hui des programmes appellent encore des moteurs en direct)','22:19'],
+ ['Appels LLM texte de Honcho (deriver, dialectic) via un alias LiteLLM','plastic-labs/honcho + BerriAI/litellm','Honcho suit la bascule Claude / GLM comme le reste','tour, VPS','DÉCIDÉ 22:19 (aujourd\'hui : Claude haiku par la route /claude de la porte)','22:19'],
+ ['Embeddings de Honcho sur nomic-embed-text','ollama/ollama','vecteurs de la mémoire ; changer de modèle = recalculer tous les vecteurs','tour (conteneur honcho-ollama)','EN SERVICE (gardés sauf décision contraire d\'Ocyan)','22:19'],
+ ['Rappel garde_glm (callback LiteLLM)','maison dans BerriAI/litellm','plafond et garde des appels GLM','VPS','ROUGE avec LiteLLM','22:04'],
+ ['Dependabot','dependabot (GitHub)','mises à jour des dépendances','GitHub','REJETÉ 21:28 (Renovate couvre tous les types de fichiers)','21:28'],
+ ['Fleet','fleetdm/fleet (★7 373)','pilote osquery sur beaucoup de machines','aucun','REJETÉ 22:15 (inutile pour 3 machines)','22:15'],
+ ['Docker Engine','moby/moby','fait tourner les conteneurs (Honcho, Redis, Langfuse, Open WebUI)','VPS, tour','EN SERVICE','22:04'],
+ ['Plugin Hermes empire-glm','maison (plugin Hermes)','branche Hermes sur GLM','VPS','EN SERVICE (activé dans config.yaml)','22:06'],
+ ['Plugin Hermes langfuse','NousResearch/hermes-agent','traces de Hermes vers Langfuse','VPS','EN SERVICE (activé)','22:06'],
+ ['Plugin Hermes google','NousResearch/hermes-agent','outils Google','VPS','NON DISCUTÉ (activé)','22:06'],
+ ['Plugin Hermes hermes-mobile-app-connector','NousResearch/hermes-agent','appli mobile de Hermes','VPS','NON DISCUTÉ (activé)','22:06'],
+ ['Plugins Hermes qqbot et weixin','NousResearch/hermes-agent','messageries chinoises','VPS','NON DISCUTÉ (activés, sans usage connu : à trancher)','22:06'],
+ ['Plugin Hermes empire-parler','maison (plugin Hermes)','parole','VPS','PAUSE (désactivé dans config.yaml)','22:06'],
+ ['Plugin Hermes empire-garde-sortie (GARDE r25)','maison (plugin Hermes)','garde la sortie de Hermes','VPS','EN SERVICE (activé)','22:06'],
+ ['Crochets jev_pre_llm.py + jev_routes.py','maison (crochets Hermes)','contexte avant chaque appel (mémoire, routes, Honcho)','VPS','EN SERVICE ; appelle encore Mem0 (ligne 287) : étape 7','22:04'],
+ ['routeur_modeles.py (cran « libre » qwen)','maison','choisit le modèle par classe d\'appel','VPS','ROUGE pour le cran libre (tunnel 11434 coupé) : étape 7 vers GLM','22:04'],
+ ['crochet_fond.py (STORM, GraphRAG, contradicteur)','maison','travail de fond du crochet','VPS, tour','EN SERVICE ; STORM et contradicteur appellent qwen : étape 7','22:04'],
+ ['contradicteur.py + banc_refus.py','maison','objections, banc de refus','VPS','ROUGE probable (qwen local) : étape 7','22:04'],
+ ['pointer.sh / point_prod.sh (lots 1-10, 21-30)','maison autour de Gatus','pointent les sondes production','VPS','EN SERVICE ; listes encore l02 et l24 : étape 7','22:04'],
+ ['coeur-veille','maison','veille du système','VPS','NON MESURÉ (composant du squelette)','21:20'],
+ ['gate_heartbeat.sh + filtre wakeAgent','maison','réveil de l\'agent seulement quand utile','VPS','EN SERVICE (preuve 11/11)','21:20'],
+ ['heartbeat-ame','maison','battement de l\'âme','VPS','ROUGE (battement absent depuis 40 min)','22:04'],
+ ['audit-doctrine','maison','audit de la doctrine','VPS','NON MESURÉ (composant du squelette)','21:20'],
+ ['SOUL.md règles 31 à 33','maison (Hermes)','doctrine de Hermes','VPS','EN SERVICE (fichier lu par Hermes)','21:20'],
+ ['socle/SOCLE.md + skill doctrine-quota','maison (skill Hermes)','règles de quota','VPS','EN SERVICE (fichier)','21:20'],
+ ['strangler-executeur','maison','remplace l\'ancien code petit à petit','VPS','ROUGE (battement absent depuis 5 h)','22:04'],
+ ['cerveau_entite','maison','cerveau de l\'entité','VPS','NON MESURÉ (composant du squelette)','21:20'],
+ ['GARDE CoVe','maison','vérification en chaîne des réponses','VPS','NON MESURÉ (composant du squelette)','21:20'],
+ ['claude-tache, claude-empire','maison','lancent des tâches Claude','VPS','NON MESURÉ (composant du squelette)','21:20'],
+ ['bureau.ps1','maison','pilote le portable Windows','portable','EN SERVICE (sonde l44 verte)','21:20'],
+ ['verifier-live','maison (outil du connecteur)','état des sondes pour Claude','VPS','EN SERVICE (lu à 22:04)','22:04'],
+ ['budget_glm.json + passation_quota.md','maison','budget GLM et passation de quota','VPS','EN SERVICE (bascule ACTIVE niveau 100)','22:04'],
+ ['suite-chemin-critique.service + chemin_critique.md','maison','ordre des étapes du chemin critique','VPS','EN SERVICE ; chemin_critique.md pas à jour depuis 04:32 ET','21:20'],
+ ['minuteurs battants (bascule-passation, branchements-sonde, canal-approuver, wow-service-client)','maison (systemd timers)','tâches planifiées avec battement Gatus','VPS','ROUGE (4 battements absents)','22:04'],
+ ['CNCF Landscape','cncf/landscape (★10 049)','carte officielle des outils cloud par catégorie, pour trouver le module le plus qualifié','aucun (site de référence)','DÉCIDÉ 22:30 (outil de choix)','22:30'],
+ ['OSS Insight','pingcap/ossinsight (★2 544)','compare les dépôts : étoiles, activité, contributeurs','aucun (site de référence)','DÉCIDÉ 22:30 (outil de choix)','22:30'],
+ ['OpenSSF Scorecard','ossf/scorecard (★5 926)','note la santé et la sécurité d\'un dépôt avant de l\'adopter','GitHub Actions du dépôt','DÉCIDÉ 22:30','22:30'],
+ ['Plugin Tech Radar de Backstage','backstage/community-plugins (★433)','montre pour chaque module : adopter, essayer, évaluer, retirer','tour (avec Backstage)','DÉCIDÉ 22:30 (après Backstage)','22:30'],
+ ['Build Your Own Radar','thoughtworks/build-your-own-radar (★2 601)','radar des technologies à partir d\'un fichier','tour','PROPOSÉ 22:30 (le plugin Backstage fait la même chose dans le catalogue)','22:30'],
+ ['Dates de revue des ADR','npryce/adr-tools (★5 806)','chaque décision porte une date de revue pour être revérifiée','VPS','DÉCIDÉ 22:30','22:30'],
+ ['Conftest (règles OPA appliquées au dépôt)','open-policy-agent/conftest (★3 319)','chasse au fait maison : la CI refuse tout composant absent du registre ou marqué REJETÉ','GitHub Actions','PROPOSÉ 22:40 (1re pièce de la chasse au fait maison)','22:40'],
+ ['Règles Semgrep « fait maison »','semgrep/semgrep (★18 348)','chasse au fait maison : repère dans le code les copies maison de fonctions qu\'un module officiel fait déjà (proxy, liste d\'appelants, file d\'attente)','GitHub Actions','PROPOSÉ 22:40 (Semgrep déjà au registre, ligne 53 ; ici ses règles dédiées)','22:40'],
+ ['Renovate replacement rules (replacementName)','renovatebot/renovate (★23 518)','chasse au fait maison : remplace un paquet abandonné ou maison par son successeur officiel, par pull request','GitHub','PROPOSÉ 22:40 (dépend de Renovate, attend ton clic OAuth)','22:40'],
+ ['OpenRewrite','openrewrite/rewrite (★4 039)','réécriture automatique de code (migrations)','aucun','REJETÉ 22:40 pour Python (fait pour Java ; rewrite-python ★33 trop jeune) ; gardé comme référence','22:40'],
+ ['LibCST (codemods Python)','Instagram/LibCST (★1 979)','réécriture automatique du code Python maison vers l\'appel du module officiel','GitHub Actions','PROPOSÉ 22:40 (équivalent Python d\'OpenRewrite)','22:40'],
+ ['LiteLLM virtual keys (clés par appelant)','BerriAI/litellm (★65 091)','identité, budget et modèles permis par appelant : candidat officiel pour remplacer la liste d\'appelants maison de la porte','VPS','PROPOSÉ 22:40 (1er cas de la chasse au fait maison ; touche ta porte, attend ton oui)','22:40'],
+ ['Bifrost (passerelle LLM)','maximhq/bifrost (★10 458)','passerelle LLM','aucun','À L\'ÉTUDE 22:40 (candidat face à LiteLLM + porte)','22:40'],
+ ['Portkey AI Gateway','Portkey-AI/gateway (★13 517)','passerelle LLM','aucun','À L\'ÉTUDE 22:40 (était REJETÉ « pour l\'instant » à 04:24)','22:40'],
+ ['Agent Router (ex Envoy AI Gateway)','theagentrouter/agent-router (★2 526, bâti sur Envoy Gateway)','passerelle LLM sur Envoy','aucun','À L\'ÉTUDE 22:46 (dépôt confirmé)','22:46'],
+ ['TensorZero','tensorzero/tensorzero (★11 704)','passerelle LLM + optimisation','aucun','À L\'ÉTUDE 22:40 (dernier envoi juin 2026)','22:40'],
+ ['Kong AI Gateway','Kong/kong (★44 492)','passerelle API avec greffons IA','aucun','À L\'ÉTUDE 22:40','22:40'],
+ ['agentgateway','agentgateway/agentgateway (★6 846)','passerelle LLM et agents (MCP, A2A) : une cible active par nom, bascule par une ligne Git, aucun repli','VPS','PROPOSÉ 22:46 (proposition prête : audit-modules/agentgateway ; mode vérifier après 7c ; rien sur le VPS sans ton oui)','22:46'],
+ ['new-api','QuantumNous/new-api (★53 561)','passerelle LLM','aucun','À L\'ÉTUDE 22:46','22:46'],
+ ['claude-code-router','musistudio/claude-code-router (★38 606)','aiguille Claude Code vers d\'autres moteurs','aucun','À L\'ÉTUDE 22:46','22:46'],
+ ['Higress','higress-group/higress (★9 969)','passerelle IA sur Envoy','aucun','À L\'ÉTUDE 22:46','22:46'],
+ ['MoneyPrinterTurbo (« Montage MPT »)','harry0703/MoneyPrinterTurbo (★149 292)','montage vidéo automatique','VPS (vole + venv mpt)','NON MESURÉ 22:46 (cloné, usage à confirmer)','22:46'],
+ ['Voyager','MineDojo/Voyager (★7 376, dernier envoi avril 2024)','agent qui apprend des compétences','VPS (vole)','NON MESURÉ 22:46 (cloné, plus suivi depuis 2024)','22:46'],
+ ['Postiz (version postiz-cheap)','SamurAIGPT/postiz-cheap (★1 461), fourche de gitroomhq/postiz-app (★43 841)','programmation des publications réseaux sociaux','VPS (vole)','NON MESURÉ 22:46 (la fourche installée, pas l\'original)','22:46'],
+ ['shopify-mcp','GeLi2001/shopify-mcp (★253)','boutique Shopify pour Hermes','VPS (vole + shopify-mcp-hermes.sh)','NON MESURÉ 22:46','22:46'],
+ ['DSers MCP','dsers/dsers-mcp-server (★23)','dropshipping DSers pour Hermes','VPS (vole)','NON MESURÉ 22:46','22:46'],
+ ['Instaloader','instaloader/instaloader (★14 131)','téléchargement Instagram','VPS (vole + venv)','NON MESURÉ 22:46','22:46'],
+ ['instagram-account-mcp','joinhackyard/instagram-account-mcp (★2)','compte Instagram pour Hermes','VPS (vole)','NON MESURÉ 22:46 (★2 : très jeune)','22:46'],
+ ['librosa','librosa/librosa (★10 126)','analyse audio (rythme des montages)','VPS (vole + 2 venvs)','NON MESURÉ 22:46','22:46'],
+ ['auto-subtitle','m1guelpf/auto-subtitle (★2 302, dernier envoi juillet 2024)','sous-titres automatiques','VPS (vole + venv autosub)','NON MESURÉ 22:46 (plus suivi depuis 2024)','22:46'],
+ ['ProactiveAgent','thunlp/ProactiveAgent (★702)','agent qui prend l\'initiative','VPS (vole)','NON MESURÉ 22:46','22:46'],
+ ['analytix','parafoxia/analytix (★45)','statistiques YouTube','VPS (vole)','NON MESURÉ 22:46','22:46'],
+ ['GPT Researcher','assafelovic/gpt-researcher (★31 189)','recherche web automatique','VPS (vole)','NON MESURÉ 22:46','22:46'],
+ ['browser-use','browser-use/browser-use (★123 604)','pilotage de navigateur par un agent','VPS (venv browseruse)','NON MESURÉ 22:46','22:46'],
+ ['Guardrails AI','guardrails-ai/guardrails (★7 693)','validation des sorties LLM','VPS (venv guardrails)','NON MESURÉ 22:46','22:46'],
+ ['MediaPipe','google-ai-edge/mediapipe (★38 179)','vision (visages, poses)','VPS (venv mediapipe)','NON MESURÉ 22:46','22:46'],
+ ['Hermes self-evolution','NousResearch/hermes-agent-self-evolution (★5 965, à confirmer : venv self-evolution)','Hermes améliore ses propres compétences','VPS (venv)','NON MESURÉ 22:46','22:46'],
+ ['GPTCache','zilliztech/GPTCache (★8 243)','cache sémantique','aucun','REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi)','22:15'],
+ ['Protocole A2A (cartes d\'agents)','a2aproject/A2A (★26 976)','agents qui se parlent','aucun','PROPOSÉ (Backstage n\'a pas encore de type officiel pour les agents A2A)','22:10'],
+ ['Registre MCP officiel','modelcontextprotocol/registry (★7 571)','liste des serveurs MCP','aucun','PROPOSÉ','22:10'],
+ ['Conteneur honcho-ollama (embeddings nomic-embed-text)','ollama/ollama + plastic-labs/honcho','vecteurs de la mémoire Honcho','tour (Docker)','EN SERVICE (redémarré seul par Docker après l\'arrêt de 22:00)','22:04'],
+ ['LatentMAS','Gen-Verse/LatentMAS','communication latente entre agents','tour','NON DISCUTÉ (trouvé dans branchements.json)','22:04'],
+ ['Qdrant (stockage de Mem0)','qdrant/qdrant','vecteurs de Mem0','VPS','RETIRÉ avec Mem0 (données gardées)','21:49'],
+]
+n=len(out)
+for r in nouveaux:
+    n+=1; out.append([str(n)]+r)
+
+import re as _re, os as _os
+def _norm(t): return _re.sub(r'[^a-z0-9]','',t.lower())
+_ALIAS={'semrouter':'semanticrouter','pwbrowsers':'playwright','venvlibrosa':'librosa','mem0data':'mem0','autosub':'autosubtitle'}
+_INV=_os.path.join(_os.path.dirname(_os.path.abspath(sys.argv[1])),'inventaire','vps.txt')
+_texte=_norm(' '.join(' '.join(c) for c in out))
+_ignorer={'pycache','logs','lot110','lot1120','lot2130','lot3140','lot4150','modeles'}
+if _os.path.exists(_INV):
+    for ligne in open(_INV,encoding='utf-8'):
+        if ligne.startswith('#') or '|' not in ligne: continue
+        typ,nom=ligne.strip().split('|',1)[:2]
+        cle=_norm(nom.split('__')[-1].rsplit('.',1)[0] if nom.endswith(('.py','.sh')) else nom.split('__')[-1])
+        cle=_ALIAS.get(cle,cle)
+        if not cle or cle in _ignorer or cle in _texte: continue
+        maison = '__' not in nom and typ=='vole'
+        n+=1; out.append([str(n), nom+' ('+('fichier ou dossier maison' if maison else typ)+')', 'à identifier', 'rôle à lire dans le code', 'VPS (~/empire-ia/vole)' if typ=='vole' else 'VPS ('+typ+')',
+                          ('MAISON À REMPLACER (trouvé par l\'inventaire, module officiel à trouver)' if maison else 'NON INSCRIT (trouvé par l\'inventaire, à identifier)'), 'inventaire'])
+from collections import Counter
+cat=Counter(); 
+def classe(s):
+    for k in ['EN SERVICE','ROUGE','RETRAIT EN COURS','RETIRÉ','DÉCIDÉ','À PROUVER','PROPOSÉ','À L\'ÉTUDE','MAISON À REMPLACER','NON INSCRIT','PAUSE','NON DISCUTÉ','REJETÉ','EN COURS','NON MESURÉ']:
+        if s.startswith(k) or s.startswith('Mem0 RETIRÉ') and k=='RETIRÉ': return k
+    return 'AUTRE'
+for c in out: cat[classe(c[5])]+=1
+pas=sum(v for k,v in cat.items() if k in ('MAISON À REMPLACER','NON INSCRIT','ROUGE','RETRAIT EN COURS','DÉCIDÉ','À PROUVER','NON DISCUTÉ','PAUSE','EN COURS','NON MESURÉ'))
+h=f"""# Registre des modules d'Empire IA (tous ceux jamais discutés)
+
+Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
+Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
+Mis à jour le 15/12 22:55 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
+
+## Compte
+- Total : {len(out)} modules
+""" + "\n".join(f"- {k} : {v}" for k,v in sorted(cat.items(), key=lambda x:-x[1])) + f"""
+- **Pas encore en service (à ramener à 0) : {pas}** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
+
+## Ce que veut dire « en service »
+Un module est en service quand sa sonde fonctionnelle Gatus vérifie qu'il fait son vrai travail (une vraie réponse, un vrai résultat), pas seulement que son processus tourne (vivant) ou qu'il est installé.
+Il est gardé en service par trois verrous : Ansible en mode appliquer (état voulu started + enabled), systemd Restart=on-failure (relance seule), Gatus (alerte quand le résultat manque).
+
+## Modules
+| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) |
+|---|---|---|---|---|---|---|
+"""
+body="\n".join("| "+" | ".join(c)+" |" for c in out)
+open(sys.argv[1],'w').write(h+body+"\n")
+print(len(out),dict(cat),pas)

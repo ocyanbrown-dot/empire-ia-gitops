@@ -52,5 +52,22 @@ for l in open("/home/godadmin/empire-ia/porte/logs/porte.jsonl", encoding="utf-8
     if str(d.get("ts", "")) >= t0 and d.get("fournisseur") == "ghost":
         print(d.get("ts"), d.get("appelant"), d.get("modele"), d.get("code"), d.get("statut"))
 PY
+# d) inventaire brut de tout ce qui est installé (le générateur du registre ajoute seul ce qui manque) + 2 faits pour agentgateway
+I=~/empire-ia/etat/inventaire_brut.txt
+{ echo "# inventaire brut $(date -u +%FT%TZ) ($(hostname))"
+  for f in ~/empire-ia/vole/*; do echo "vole|$(basename "$f")"; done
+  for v in ~/empire-ia/vole/_venvs/*/ ~/empire-ia/vole/.venv-*/; do [ -x "$v/bin/pip" ] || continue; b=$(basename "$v"); echo "venv|$b"
+    "$v/bin/pip" list --not-required --format=freeze 2>/dev/null | cut -d= -f1 | sed "s#^#pip|$b/#"; done
+  systemctl --user list-unit-files --type=service,timer --no-legend 2>/dev/null | awk '{print "systemd-user|"$1}'
+  for u in /etc/systemd/system/*.service /etc/systemd/system/*.timer; do [ -f "$u" ] && echo "systemd|$(basename "$u")"; done
+  docker ps -a --format 'docker|{{.Names}} ({{.Image}})' 2>/dev/null
+  command -v nomad >/dev/null && nomad job status -short 2>/dev/null | awk 'NR>1{print "nomad|"$1}'
+  for d in ~/.hermes/plugins/* ~/.hermes/skills/*; do [ -e "$d" ] && echo "hermes|$(basename "$d")"; done
+  for d in /opt/*; do echo "opt|$(basename "$d")"; done; } > "$I" 2>/dev/null
+echo "== d) inventaire brut : $(grep -vc '^#' "$I") lignes dans etat/inventaire_brut.txt ==" >> "$S"
+{ echo "-- pour agentgateway : noms de modèles LiteLLM --"
+  python3 -c "import yaml;[print(' ',e['model_name'],'=',e['litellm_params'].get('model'),'|',e['litellm_params'].get('api_base','')) for e in yaml.safe_load(open('$L/config.yaml'))['model_list']]"
+  echo "-- pour agentgateway : adresse amont de Ghost derrière la porte 5799 --"
+  for c in /opt/porte/config.json ~/empire-ia/porte/config.json; do [ -r "$c" ] && python3 -c "import json,sys;d=json.load(open(sys.argv[1]));f=d.get('fournisseurs',d.get('providers',{}));g=f.get('ghost',{}) if isinstance(f,dict) else {};print(' ',sys.argv[1],':',g.get('url') or g.get('base_url') or g.get('base') or {k:v for k,v in g.items() if 'cle' not in k.lower() and 'key' not in k.lower()})" "$c"; done; } >> "$S" 2>&1
 cp "$R/docs/REGISTRE_MODULES.md" ~/empire-ia/etat/registre_modules.md && echo "registre posé : $(grep -c "^| [0-9]" ~/empire-ia/etat/registre_modules.md) modules" >> "$S"
 rm -rf -- "${R:?}"; cat "$S"

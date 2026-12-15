@@ -2,24 +2,25 @@
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:50 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
+Mis à jour le 15/12 22:55 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 174 modules
+- Total : 222 modules
 - EN SERVICE : 51
 - DÉCIDÉ : 32
+- MAISON À REMPLACER : 28
 - NON DISCUTÉ : 22
+- NON MESURÉ : 21
 - REJETÉ : 18
-- PROPOSÉ : 15
+- PROPOSÉ : 16
 - ROUGE : 14
-- NON MESURÉ : 5
-- À L'ÉTUDE : 5
+- À L'ÉTUDE : 8
 - PAUSE : 4
 - RETIRÉ : 3
 - RETRAIT EN COURS : 3
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 82** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 126** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -194,12 +195,60 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 163 | LiteLLM virtual keys (clés par appelant) | BerriAI/litellm (★65 091) | identité, budget et modèles permis par appelant : candidat officiel pour remplacer la liste d'appelants maison de la porte | VPS | PROPOSÉ 22:40 (1er cas de la chasse au fait maison ; touche ta porte, attend ton oui) | 22:40 |
 | 164 | Bifrost (passerelle LLM) | maximhq/bifrost (★10 458) | passerelle LLM | aucun | À L'ÉTUDE 22:40 (candidat face à LiteLLM + porte) | 22:40 |
 | 165 | Portkey AI Gateway | Portkey-AI/gateway (★13 517) | passerelle LLM | aucun | À L'ÉTUDE 22:40 (était REJETÉ « pour l'instant » à 04:24) | 22:40 |
-| 166 | Envoy AI Gateway | envoyproxy (dépôt exact non confirmé, étoiles non vérifiées) | passerelle LLM sur Envoy | aucun | À L'ÉTUDE 22:40 (dépôt à confirmer) | 22:40 |
+| 166 | Agent Router (ex Envoy AI Gateway) | theagentrouter/agent-router (★2 526, bâti sur Envoy Gateway) | passerelle LLM sur Envoy | aucun | À L'ÉTUDE 22:46 (dépôt confirmé) | 22:46 |
 | 167 | TensorZero | tensorzero/tensorzero (★11 704) | passerelle LLM + optimisation | aucun | À L'ÉTUDE 22:40 (dernier envoi juin 2026) | 22:40 |
 | 168 | Kong AI Gateway | Kong/kong (★44 492) | passerelle API avec greffons IA | aucun | À L'ÉTUDE 22:40 | 22:40 |
-| 169 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
-| 170 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 171 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 172 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 173 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 174 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 169 | agentgateway | agentgateway/agentgateway (★6 846) | passerelle LLM et agents (MCP, A2A) : une cible active par nom, bascule par une ligne Git, aucun repli | VPS | PROPOSÉ 22:46 (proposition prête : audit-modules/agentgateway ; mode vérifier après 7c ; rien sur le VPS sans ton oui) | 22:46 |
+| 170 | new-api | QuantumNous/new-api (★53 561) | passerelle LLM | aucun | À L'ÉTUDE 22:46 | 22:46 |
+| 171 | claude-code-router | musistudio/claude-code-router (★38 606) | aiguille Claude Code vers d'autres moteurs | aucun | À L'ÉTUDE 22:46 | 22:46 |
+| 172 | Higress | higress-group/higress (★9 969) | passerelle IA sur Envoy | aucun | À L'ÉTUDE 22:46 | 22:46 |
+| 173 | MoneyPrinterTurbo (« Montage MPT ») | harry0703/MoneyPrinterTurbo (★149 292) | montage vidéo automatique | VPS (vole + venv mpt) | NON MESURÉ 22:46 (cloné, usage à confirmer) | 22:46 |
+| 174 | Voyager | MineDojo/Voyager (★7 376, dernier envoi avril 2024) | agent qui apprend des compétences | VPS (vole) | NON MESURÉ 22:46 (cloné, plus suivi depuis 2024) | 22:46 |
+| 175 | Postiz (version postiz-cheap) | SamurAIGPT/postiz-cheap (★1 461), fourche de gitroomhq/postiz-app (★43 841) | programmation des publications réseaux sociaux | VPS (vole) | NON MESURÉ 22:46 (la fourche installée, pas l'original) | 22:46 |
+| 176 | shopify-mcp | GeLi2001/shopify-mcp (★253) | boutique Shopify pour Hermes | VPS (vole + shopify-mcp-hermes.sh) | NON MESURÉ 22:46 | 22:46 |
+| 177 | DSers MCP | dsers/dsers-mcp-server (★23) | dropshipping DSers pour Hermes | VPS (vole) | NON MESURÉ 22:46 | 22:46 |
+| 178 | Instaloader | instaloader/instaloader (★14 131) | téléchargement Instagram | VPS (vole + venv) | NON MESURÉ 22:46 | 22:46 |
+| 179 | instagram-account-mcp | joinhackyard/instagram-account-mcp (★2) | compte Instagram pour Hermes | VPS (vole) | NON MESURÉ 22:46 (★2 : très jeune) | 22:46 |
+| 180 | librosa | librosa/librosa (★10 126) | analyse audio (rythme des montages) | VPS (vole + 2 venvs) | NON MESURÉ 22:46 | 22:46 |
+| 181 | auto-subtitle | m1guelpf/auto-subtitle (★2 302, dernier envoi juillet 2024) | sous-titres automatiques | VPS (vole + venv autosub) | NON MESURÉ 22:46 (plus suivi depuis 2024) | 22:46 |
+| 182 | ProactiveAgent | thunlp/ProactiveAgent (★702) | agent qui prend l'initiative | VPS (vole) | NON MESURÉ 22:46 | 22:46 |
+| 183 | analytix | parafoxia/analytix (★45) | statistiques YouTube | VPS (vole) | NON MESURÉ 22:46 | 22:46 |
+| 184 | GPT Researcher | assafelovic/gpt-researcher (★31 189) | recherche web automatique | VPS (vole) | NON MESURÉ 22:46 | 22:46 |
+| 185 | browser-use | browser-use/browser-use (★123 604) | pilotage de navigateur par un agent | VPS (venv browseruse) | NON MESURÉ 22:46 | 22:46 |
+| 186 | Guardrails AI | guardrails-ai/guardrails (★7 693) | validation des sorties LLM | VPS (venv guardrails) | NON MESURÉ 22:46 | 22:46 |
+| 187 | MediaPipe | google-ai-edge/mediapipe (★38 179) | vision (visages, poses) | VPS (venv mediapipe) | NON MESURÉ 22:46 | 22:46 |
+| 188 | Hermes self-evolution | NousResearch/hermes-agent-self-evolution (★5 965, à confirmer : venv self-evolution) | Hermes améliore ses propres compétences | VPS (venv) | NON MESURÉ 22:46 | 22:46 |
+| 189 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 190 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 191 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 192 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 193 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 194 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 195 | agent_crewai.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 196 | battements-minuteurs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 197 | cloudflare-n4yc0 (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 198 | evaluateurs-traces (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 199 | graphe_ressources_inventaire.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 200 | guard_flagornerie.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 201 | guard_regles.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 202 | honcho_nourrir.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 203 | langfuse-import (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 204 | langfuse-retention (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 205 | liaison_entites (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 206 | mem0_service.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 207 | openhands_reparateur.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 208 | optimiser_juge.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 209 | otlp_phoenix.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 210 | prefect_departs (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 211 | prix_litellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 212 | rag_skills.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 213 | reconciliateur (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 214 | remediation_runbooks.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 215 | repli_refus.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 216 | rythme_kanban (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 217 | signal_routellm.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 218 | sonde_branchement.sh (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 219 | sonde_flow.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 220 | ventes_affiliation (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 221 | verif_atomes.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
+| 222 | verif_modules.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire |
