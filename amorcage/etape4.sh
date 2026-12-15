@@ -27,4 +27,31 @@ echo ".hermes : dérive $(git status --porcelain | wc -l)" >> "$S"; git status -
 git -C "$C" show origin/main:amorcage/inventaire_modules.sh > "$E/inventaire_modules.sh" && bash "$E/inventaire_modules.sh" >> "$S" 2>&1
 # c) audit des noms et modules officiels
 git -C "$C" show origin/main:docs/AUDIT_MODULES.md > "$E/audit_modules.md" && echo "audit : $(wc -l < "$E/audit_modules.md") lignes dans etat/audit_modules.md" >> "$S"
+# d) Mem0 (port 5818) : lecture seule, pour préparer le transfert des souvenirs vers Honcho (étape 5)
+qui_ecoute() { ss -ltnpH "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2; }
+{ echo "== Mem0 (5818) =="
+  P=$(qui_ecoute 5818)
+  if [ -n "$P" ]; then
+    ps -o pid=,user=,unit=,uunit= -p "$P"
+    echo "cmd : $(tr '\0' ' ' < /proc/$P/cmdline | cut -c1-300)"; echo "dossier : $(readlink /proc/$P/cwd)"
+    U=$(ps -o uunit= -p "$P" | tr -d ' '); [ -n "$U" ] && [ "$U" != "-" ] && systemctl --user cat "$U" 2>/dev/null | grep -vi -E 'key|token|secret|password'
+    PY=$(tr '\0' '\n' < /proc/$P/cmdline | grep -m1 -E 'python')
+    [ -n "$PY" ] && (cd "$(readlink /proc/$P/cwd)" && "$PY" -c 'import importlib.metadata as m
+for d in ("mem0ai","qdrant-client","chromadb","honcho-ai"):
+    try: print(d, m.version(d))
+    except Exception: print(d, "absent")')
+    SRC=$(tr '\0' '\n' < /proc/$P/cmdline | grep -m1 -E '\.py$|:app|:application')
+    echo "source : $SRC"
+    F=$(readlink /proc/$P/cwd)/${SRC%%:*}; [ -f "$F" ] || F=$(readlink /proc/$P/cwd)/$(echo "${SRC%%:*}" | tr . /).py
+    [ -f "$F" ] && grep -nE 'Memory|from_config|vector_store|collection|user_id|agent_id|run_id|qdrant|chroma|pgvector|provider|embedder|@app|route|def ' "$F" | grep -viE 'key|token|secret|password' | head -60
+  else echo "rien n'écoute sur 5818"; fi
+  echo "== Qui appelle Mem0 =="
+  grep -rlE '5818|mem0' ~/.hermes/config.yaml ~/.hermes/skills ~/.hermes/cron/jobs.json ~/empire-ia/scripts ~/empire-ia/vole ~/empire-ia/config ~/empire-ia/socle ~/empire-ia/services ~/.config/systemd/user 2>/dev/null | head -40
+  echo "== Honcho (10.77.0.5:8000) =="
+  curl -s -m 10 http://10.77.0.5:8000/openapi.json | "$JQ" -r '"version : " + .info.version' 2>&1
+  "$JQ" 'del(.. | .apiKey?, .api_key?, .key?, .token?)' ~/.hermes/honcho.json 2>&1 | head -30
+  for py in ~/.local/share/uv/tools/*/bin/python /usr/bin/python3; do [ -x "$py" ] && echo "$py : honcho-ai $("$py" -c 'import importlib.metadata as m;print(m.version("honcho-ai"))' 2>/dev/null || echo absent)"; done
+  echo "== LLM local (11434) sur le VPS =="
+  P=$(qui_ecoute 11434); [ -n "$P" ] && ps -o pid=,user=,unit=,uunit=,args= -p "$P" | cut -c1-200 || echo "rien n'écoute sur 11434"
+} >> "$S" 2>&1
 cat "$S"
