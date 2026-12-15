@@ -23,3 +23,8 @@
 ## 15/12 : nettoyage de la ligne de base
 La ligne de base de ~/empire-ia a pris 28707 fichiers au lieu d'environ 523, car Git a suivi des dossiers de copies de sauvegarde et de cache entiers.
 Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichiers restent sur le disque), complète .gitignore et relance un --check.
+
+## 15/12 : état d'exécution hors Git, modes des unités
+- Nettoyage 1 (5b5d7093) : 189 fichiers de sauvegarde sortis ; il restait 83 712 fichiers suivis, dont 28 150 dans travail/.
+- Bloc amorcage/bloc_etat_hors_git.txt : sépare la configuration (Git) de l'état d'exécution (hors Git) : travail/, claude-jobs/, etat/ sauf chemin_critique.md et registre_modules.md, JOURNAL.md, VERMINES.md, config/energie_etat.json, *.lock.
+- Les unités systemd sont en 0664 sur les machines (umask de godadmin) : le dépôt dit maintenant 0664, donc le --check ne signale plus de faux écart.

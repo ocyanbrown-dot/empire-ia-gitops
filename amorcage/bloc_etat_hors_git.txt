@@ -1,0 +1,39 @@
+cat > ~/empire-ia/etat/etat_hors_git.sh <<'BLOC'
+# Séparer la configuration (dans Git) de l'état d'exécution (hors Git). Les fichiers restent sur le disque.
+# Rien n'est appliqué par Ansible : le --check à la fin vérifie seulement.
+E=~/empire-ia/etat; S="$E/diag_etat_hors_git.txt"; cd ~/empire-ia || exit 1
+cat >> .gitignore <<'EOF'
+# 15/12 GitOps : séparation configuration / état. Git garde le code, la config et la doctrine.
+# L'état d'exécution (dossiers de travail, journaux, verrous, sorties de sondes) change à chaque minute : hors Git.
+travail/
+claude-jobs/
+etat/*
+!etat/chemin_critique.md
+!etat/registre_modules.md
+config/energie_etat.json
+JOURNAL.md
+VERMINES.md
+*.lock
+EOF
+git rm -r -q --cached --ignore-unmatch travail claude-jobs etat config/energie_etat.json JOURNAL.md VERMINES.md </dev/null
+git ls-files -z | grep -z '\.lock$' | xargs -0 -r git rm -q --cached --
+git add .gitignore; git add -f etat/chemin_critique.md etat/registre_modules.md 2>/dev/null
+N=$(git diff --cached --name-only | wc -l)
+git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "Sortir l'état d'exécution de Git (travail, claude-jobs, etat, journaux, verrous)
+
+Pourquoi : Git sert à suivre la configuration et le code. L'état change à chaque minute,
+il faisait croire à des changements faits à la main et gonflait le dépôt.
+Les fichiers restent sur le disque. chemin_critique.md et registre_modules.md restent suivis." </dev/null \
+  && echo "état hors Git : COMMITÉ ($N fichiers) $(git rev-parse --short HEAD)" > "$S" || echo "état hors Git : rien à retirer" > "$S"
+{ echo "fichiers suivis restants : $(git ls-files | wc -l)   taille .git : $(du -sh .git | cut -f1)"
+  echo "== fichiers suivis par dossier (20 plus gros) =="
+  git ls-files | awk -F/ '{print (NF>1?$1"/":$1)}' | sort | uniq -c | sort -rn | head -20
+  echo "== dérive restante dans ~/empire-ia (liste complète) =="
+  git status --porcelain | head -60
+} >> "$S"
+echo "== nouveau --check ==" >> "$S"
+nice -n 19 ansible-pull -U git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git -C main -d ~/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root --check --diff site.yml </dev/null > "$E/diag_gitops_pull_complet.log" 2>&1; echo "code: $?" >> "$S"
+grep -E "^(fatal|failed|changed):|fichier\(s\)|pas un d|^(vps|tour) +:" "$E/diag_gitops_pull_complet.log" | cut -c1-200 | head -30 >> "$S"
+cat "$S"
+BLOC
+bash ~/empire-ia/etat/etat_hors_git.sh

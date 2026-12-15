@@ -9,7 +9,7 @@
   ansible.builtin.template:
     src: tunnel.service.j2
     dest: "/home/{{ utilisateur }}/.config/systemd/user/{{ item.nom }}.service"
-    mode: "0644"
+    mode: "0664"
   loop: "{{ tunnels_autossh }}"
   loop_control:
     label: "{{ item.nom }}"

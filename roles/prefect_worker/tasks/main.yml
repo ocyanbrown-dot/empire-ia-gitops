@@ -22,7 +22,7 @@
   ansible.builtin.template:
     src: prefect-worker-tour.service.j2
     dest: "{{ ansible_env.HOME }}/.config/systemd/user/prefect-worker-tour.service"
-    mode: "0644"
+    mode: "0664"
   register: unite_worker
 
 - name: Worker actif et lancé au démarrage
