@@ -155,24 +155,32 @@ OCYAN={'57':'Ocyan 21:24 « Oui, arrête Mem0 »','209':'Ocyan 21:24 « Oui, arr
  '94':'Ocyan 05:34 « ça me convient tkt »','95':'Ocyan 15/12 (a choisi de ne pas l\'ajouter)',
  '89':'Ocyan 19:06, règle « rien de homemade »','90':'Ocyan 19:06, règle « rien de homemade »',
  '16':'Ocyan 23:12 « oui, mode appliquer sur le VPS et la tour »','11':'Ocyan 23:12 « oui, mode appliquer sur le VPS et la tour »'}
+OUI_2331={'80','81','83','84','85','86','87','88','91','111','113','122','123','161','192','18','21','30','133','145','195','214','217','222','224','225','127','128','129','92','75'}
+QUESTION_2331={'25','27','121','149','31','46','60','62','63','65','68','210','212','73','220','77','103','137','143','198','144','208','215','93','107','218','33','82','156','165','166','167','168','170','171','172','174','179','182','194','196'}
 SECURITE={'97':'Claude, refus de sécurité (pas à trancher)'}
 VERDICT={}
 import re as _r2
 for _l in open('/mnt/project-files/audit-modules/verdicts_modules.md',encoding='utf-8'):
     if _r2.match(r'^\| \d+ \|',_l):
-        _c=[x.strip() for x in _l.strip('|').split('|')]; VERDICT[_c[0]]=_c[6]
+        _c=[x.strip() for x in _l.strip('|').split('|')]; VERDICT[_c[0]]=_c[6].replace("PROPOSÉ PAR CLAUDE, EN ATTENTE D'OCYAN : ",'')
 def decide(c):
     k=c[0]; v=VERDICT.get(k,'').upper()
     if k in OCYAN: return OCYAN[k]+(' ; Hindsight, OpenRouter, Portkey : proposé par Claude, en attente d\'Ocyan' if k=='88' else '')
-    if k=='88': return 'Ocyan 21:24 pour Mem0 ; Hindsight, OpenRouter, Portkey : proposé par Claude, en attente d\'Ocyan'
+    if k=='88': return 'Ocyan 21:24 pour Mem0 ; Ocyan 23:31 pour Hindsight, OpenRouter, Portkey'
     if k in SECURITE: return SECURITE[k]
+    if k in OUI_2331:
+        t='Ocyan 23:31 (« pour les choses que je n\'ai pas répondu précisément considère que j\'approuve »)'
+        return ('rejet : ' if v.startswith('CONFIRMÉ') else 'retirer : ')+t
+    if k=='103': return 'garder tant que LiteLLM reste ; Ocyan a posé une question 23:31'
+    if k=='218': return 'garder tel quel ; Ocyan 23:31 : module maison à remplacer par un module officiel, en attente'
+    if k in QUESTION_2331: return ('rejet' if v.startswith('CONFIRMÉ') else 'retirer')+' : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md'
     for mot,txt in (('RETIRER','retirer'),('REMPLACER','remplacer'),('CONFIRMÉ','rejet ou retrait'),('ÉCARTÉ','écarter')):
         if v.startswith(mot): return txt+' : proposé par Claude, en attente d\'Ocyan'
     st=c[5]
     if st.startswith(('DÉCIDÉ','REJETÉ','RETIRÉ','Mem0 RETIRÉ','RETRAIT EN COURS')): return 'non noté (à retrouver dans la conversation)'
     return 's.o.'
 for c in out:
-    if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE:
+    if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE and c[0] not in OUI_2331:
         c[5]='PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D\'OCYAN : '+c[5]
 from collections import Counter
 cat=Counter(); 

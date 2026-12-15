@@ -15,20 +15,20 @@ changements:
   module: Minuteries gitops-horaire.timer + derive-check.timer
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 21
   module: autossh prefect-tunnel-tour
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 23
   module: LiteLLM proxy
   action: remplacer
@@ -55,7 +55,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 26
   module: Contrôle de fraîcheur de la jauge quota
   action: remplacer
@@ -73,16 +73,16 @@ changements:
   priorite: P1
   pourquoi_prioritaire: P1 passerelle
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 30
   module: adnanh/webhook « réconciliateur »
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 31
   module: StackStorm
   action: retirer
@@ -91,7 +91,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 33
   module: Keep, keephq/keep ★12 620, push 15/12
   action: retirer
@@ -100,7 +100,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 45
   module: Contrôle d'admission
   action: remplacer
@@ -118,7 +118,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 48
   module: Registre des modules
   action: remplacer
@@ -172,7 +172,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 62
   module: Arize Phoenix
   action: retirer
@@ -181,7 +181,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 63
   module: CrewAI
   action: retirer
@@ -190,7 +190,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 64
   module: Caliper
   action: remplacer
@@ -208,7 +208,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 68
   module: smolagents
   action: retirer
@@ -217,7 +217,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 69
   module: STORM
   action: remplacer
@@ -244,16 +244,16 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 75
   module: Open WebUI
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 76
   module: 45 minuteries en pause depuis le 9/12
   action: remplacer
@@ -271,7 +271,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 82
   module: exo
   action: retirer
@@ -280,16 +280,16 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 92
   module: Gemini gratuit
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P1
   pourquoi_prioritaire: 'P1 Gemini déjà sorti de LiteLLM (7c) : à confirmer'
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 103
   module: Cache exact LiteLLM
   action: retirer
@@ -297,8 +297,8 @@ changements:
   sur_son_oui: false
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: garder
+  decide_par: garder tant que LiteLLM reste
 - ligne: 121
   module: Rappel garde_glm
   action: retirer
@@ -307,7 +307,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 125
   module: Plugin Hermes empire-glm
   action: remplacer
@@ -321,29 +321,29 @@ changements:
   module: Plugin Hermes google
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 128
   module: Plugin Hermes hermes-mobile-app-connector
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 129
   module: Plugins Hermes qqbot et weixin
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 130
   module: Plugin Hermes empire-parler
   action: remplacer
@@ -375,11 +375,11 @@ changements:
   module: routeur_modeles.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 134
   module: crochet_fond.py
   action: remplacer
@@ -415,7 +415,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 139
   module: heartbeat-ame
   action: remplacer
@@ -442,7 +442,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 144
   module: cerveau_entite
   action: retirer
@@ -451,16 +451,16 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 145
   module: GARDE CoVe
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 146
   module: claude-tache, claude-empire
   action: remplacer
@@ -487,7 +487,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 150
   module: suite-chemin-critique.service + chemin_critique.md
   action: remplacer
@@ -514,16 +514,16 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 195
   module: Conteneur honcho-ollama
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 196
   module: LatentMAS
   action: retirer
@@ -532,7 +532,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 153
   module: OSS Insight
   action: remplacer
@@ -550,7 +550,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 157
   module: Dates de revue des ADR
   action: remplacer
@@ -577,7 +577,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 166
   module: Agent Router
   action: retirer
@@ -586,7 +586,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 167
   module: TensorZero
   action: retirer
@@ -595,7 +595,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 168
   module: Kong AI Gateway
   action: retirer
@@ -604,7 +604,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 169
   module: agentgateway
   action: remplacer
@@ -622,7 +622,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 171
   module: claude-code-router
   action: retirer
@@ -631,7 +631,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 172
   module: Higress
   action: retirer
@@ -640,7 +640,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 174
   module: Voyager
   action: retirer
@@ -649,7 +649,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 175
   module: Postiz
   action: remplacer
@@ -676,7 +676,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 181
   module: auto-subtitle
   action: remplacer
@@ -694,7 +694,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 183
   module: analytix
   action: remplacer
@@ -712,7 +712,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 199
   module: battements-minuteurs
   action: remplacer
@@ -802,7 +802,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 209
   module: mem0_service.py
   action: retirer
@@ -820,7 +820,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 211
   module: optimiser_juge.py
   action: remplacer
@@ -838,7 +838,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 213
   module: prefect_departs
   action: remplacer
@@ -852,11 +852,11 @@ changements:
   module: prix_litellm.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 215
   module: rag_skills.py
   action: retirer
@@ -865,7 +865,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 216
   module: reconciliateur
   action: remplacer
@@ -879,11 +879,11 @@ changements:
   module: remediation_runbooks.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 218
   module: repli_refus.py
   action: retirer
@@ -891,8 +891,8 @@ changements:
   sur_son_oui: false
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: garder
+  decide_par: garder tel quel, en attente (Ocyan 23:31)
 - ligne: 219
   module: rythme_kanban
   action: remplacer
@@ -910,7 +910,7 @@ changements:
   priorite: P2
   pourquoi_prioritaire: ''
   etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  decide_par: proposé par Claude ; Ocyan a posé une question 23:31
 - ligne: 221
   module: sonde_branchement.sh
   action: remplacer
@@ -924,26 +924,26 @@ changements:
   module: sonde_flow.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 224
   module: verif_atomes.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31
 - ligne: 225
   module: verif_modules.py
   action: retirer
   cible: ''
-  sur_son_oui: false
+  sur_son_oui: true
   priorite: P2
   pourquoi_prioritaire: ''
-  etat: à préparer en mode vérifier ; rien n'est appliqué sans le oui d'Ocyan
-  decide_par: proposé par Claude, en attente d'Ocyan
+  etat: 'approuvé par Ocyan 23:31 : à préparer en mode vérifier, puis appliqué'
+  decide_par: Ocyan 23:31

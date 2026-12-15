@@ -132,3 +132,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - docs/A_TRANCHER.md : les 72 propositions qui attendent son oui, une ligne chacune avec la raison en mots simples.
 - inventory/verdicts.yml et .json : champ decide_par ; rien n'est retiré ni remplacé sans son oui.
 - Étape 7d finie (23:16:41 UTC) : LiteLLM transmet le nom d'appelant ; tos_production 200, sans nom 403.
+
+## 15/12 23:45 UTC : oui d'Ocyan de 23:31
+- Pourquoi : Ocyan 23:31 : « pour les choses que je n'ai pas répondu précisément considère que j'approuve ».
+- Approuvés (arrêter et désactiver, données gardées ; en mode vérifier puis appliqués) : rejets 80, 81, 83, 84, 85, 86, 87, 88, 91, 111, 113, 122, 123, 161, 192 ; retraits 18, 21, 30, 133, 145, 195, 214, 217, 222, 224, 225, 127, 128, 129, 92, 75.
+- En attente (il a posé une question) : 25, 27, 121, 149, 31, 46, 60, 62, 63, 65, 68, 210, 212, 73, 220, 77, 137, 143, 198, 144, 208, 215, 93, 107 et les 15 jamais installés. Réponses : audit-modules/reponses_ocyan.md.
+- 103 (cache Redis) : garder tant que LiteLLM reste. 218 (repli_refus.py) : garder tel quel, en attente.
