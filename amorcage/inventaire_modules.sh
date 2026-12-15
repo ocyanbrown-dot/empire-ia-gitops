@@ -10,6 +10,12 @@ inventaire() {
   systemctl list-units --type=service --state=running --no-pager --plain --no-legend | awk '{print $1}' | grep -vE '^(systemd-|dbus|cron|ssh|rsyslog|snapd|polkit|udisks|ModemManager|multipathd|getty|serial-getty|user@|unattended|networkd|packagekit|fwupd|irqbalance|qemu-guest|apport|accounts-daemon)'
   echo "### Docker (conteneurs, tous états)"
   docker ps -a --format '{{.Names}} {{.Image}} {{.State}} {{.Status}}' 2>&1 | head -80
+  echo "### LLM local (Ollama) : qui écoute sur 11434, service, processus, modèles chargés"
+  ss -ltnp 2>/dev/null | grep -E ':11434\b' || echo "rien n'écoute sur 11434"
+  systemctl is-active ollama.service 2>/dev/null | sed 's/^/ollama.service (système) : /'
+  systemctl --user is-active ollama.service 2>/dev/null | sed 's/^/ollama.service (utilisateur) : /'
+  ps -eo pid,user,pcpu,rss,args --sort=-pcpu | grep -iE '[o]llama|[l]lama-server|[l]lama.cpp' | cut -c1-160
+  curl -s -m 5 http://127.0.0.1:11434/api/ps 2>/dev/null | cut -c1-300; echo
   echo "### crontab"
   crontab -l 2>/dev/null | grep -v '^#' | grep .
 }

@@ -61,14 +61,15 @@
     create: true
     mode: "0664"
 
-- name: Lire le filtre configuré dans le dépôt de Hermes
+# Module officiel visé : community.general.git_config, quand ansible-core sera à jour (2.16.3 aujourd'hui).
+- name: Lire le filtre configuré dans le dépôt de Hermes  # noqa: command-instead-of-module
   ansible.builtin.command: git -C {{ hermes_dossier }} config --get filter.etat-hermes.clean
   register: filtre_actuel
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Configurer le filtre clean (retire l'état d'exécution avant la comparaison)
+- name: Configurer le filtre clean (retire l'état d'exécution avant la comparaison)  # noqa: command-instead-of-module
   ansible.builtin.command: git -C {{ hermes_dossier }} config filter.etat-hermes.clean "{{ hermes_filtre_jobs }}"
   when: filtre_actuel.stdout != hermes_filtre_jobs
   changed_when: true
