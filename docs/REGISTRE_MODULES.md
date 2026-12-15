@@ -2,23 +2,24 @@
 
 Source de vérité : ce fichier dans le dépôt empire-ia-gitops (docs/REGISTRE_MODULES.md), copié sur le VPS dans ~/empire-ia/etat/registre_modules.md.
 Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour toujours, même retiré ou rejeté, avec la date de la décision. Le nombre de modules « pas en service » doit tomber à 0.
-Mis à jour le 15/12 22:33 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:30 + composants maison du squelette + plugins de Hermes.
+Mis à jour le 15/12 22:50 UTC. Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 163 modules
+- Total : 174 modules
 - EN SERVICE : 51
 - DÉCIDÉ : 32
 - NON DISCUTÉ : 22
-- REJETÉ : 18
+- REJETÉ : 19
+- PROPOSÉ : 15
 - ROUGE : 14
-- PROPOSÉ : 10
 - NON MESURÉ : 5
+- À L'ÉTUDE : 5
 - PAUSE : 4
 - RETIRÉ : 3
 - RETRAIT EN COURS : 2
 - EN COURS : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 81** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ et PROPOSÉ ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 81** (ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -185,9 +186,20 @@ Il est gardé en service par trois verrous : Ansible en mode appliquer (état vo
 | 155 | Plugin Tech Radar de Backstage | backstage/community-plugins (★433) | montre pour chaque module : adopter, essayer, évaluer, retirer | tour (avec Backstage) | DÉCIDÉ 22:30 (après Backstage) | 22:30 |
 | 156 | Build Your Own Radar | thoughtworks/build-your-own-radar (★2 601) | radar des technologies à partir d'un fichier | tour | PROPOSÉ 22:30 (le plugin Backstage fait la même chose dans le catalogue) | 22:30 |
 | 157 | Dates de revue des ADR | npryce/adr-tools (★5 806) | chaque décision porte une date de revue pour être revérifiée | VPS | DÉCIDÉ 22:30 | 22:30 |
-| 158 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
-| 159 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
-| 160 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
-| 161 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
-| 162 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
-| 163 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |
+| 158 | Conftest (règles OPA appliquées au dépôt) | open-policy-agent/conftest (★3 319) | chasse au fait maison : la CI refuse tout composant absent du registre ou marqué REJETÉ | GitHub Actions | PROPOSÉ 22:40 (1re pièce de la chasse au fait maison) | 22:40 |
+| 159 | Règles Semgrep « fait maison » | semgrep/semgrep (★18 348) | chasse au fait maison : repère dans le code les copies maison de fonctions qu'un module officiel fait déjà (proxy, liste d'appelants, file d'attente) | GitHub Actions | PROPOSÉ 22:40 (Semgrep déjà au registre, ligne 53 ; ici ses règles dédiées) | 22:40 |
+| 160 | Renovate replacement rules (replacementName) | renovatebot/renovate (★23 518) | chasse au fait maison : remplace un paquet abandonné ou maison par son successeur officiel, par pull request | GitHub | PROPOSÉ 22:40 (dépend de Renovate, attend ton clic OAuth) | 22:40 |
+| 161 | OpenRewrite | openrewrite/rewrite (★4 039) | réécriture automatique de code (migrations) | aucun | REJETÉ 22:40 pour Python (fait pour Java ; rewrite-python ★33 trop jeune) ; gardé comme référence | 22:40 |
+| 162 | LibCST (codemods Python) | Instagram/LibCST (★1 979) | réécriture automatique du code Python maison vers l'appel du module officiel | GitHub Actions | PROPOSÉ 22:40 (équivalent Python d'OpenRewrite) | 22:40 |
+| 163 | LiteLLM virtual keys (clés par appelant) | BerriAI/litellm (★65 091) | identité, budget et modèles permis par appelant : candidat officiel pour remplacer la liste d'appelants maison de la porte | VPS | PROPOSÉ 22:40 (1er cas de la chasse au fait maison ; touche ta porte, attend ton oui) | 22:40 |
+| 164 | Bifrost (passerelle LLM) | maximhq/bifrost (★10 458) | passerelle LLM | aucun | À L'ÉTUDE 22:40 (candidat face à LiteLLM + porte) | 22:40 |
+| 165 | Portkey AI Gateway | Portkey-AI/gateway (★13 517) | passerelle LLM | aucun | À L'ÉTUDE 22:40 (était REJETÉ « pour l'instant » à 04:24) | 22:40 |
+| 166 | Envoy AI Gateway | envoyproxy (dépôt exact non confirmé, étoiles non vérifiées) | passerelle LLM sur Envoy | aucun | À L'ÉTUDE 22:40 (dépôt à confirmer) | 22:40 |
+| 167 | TensorZero | tensorzero/tensorzero (★11 704) | passerelle LLM + optimisation | aucun | À L'ÉTUDE 22:40 (dernier envoi juin 2026) | 22:40 |
+| 168 | Kong AI Gateway | Kong/kong (★44 492) | passerelle API avec greffons IA | aucun | À L'ÉTUDE 22:40 | 22:40 |
+| 169 | GPTCache | zilliztech/GPTCache (★8 243) | cache sémantique | aucun | REJETÉ 22:15 (LiteLLM a déjà son cache, plus suivi) | 22:15 |
+| 170 | Protocole A2A (cartes d'agents) | a2aproject/A2A (★26 976) | agents qui se parlent | aucun | PROPOSÉ (Backstage n'a pas encore de type officiel pour les agents A2A) | 22:10 |
+| 171 | Registre MCP officiel | modelcontextprotocol/registry (★7 571) | liste des serveurs MCP | aucun | PROPOSÉ | 22:10 |
+| 172 | Conteneur honcho-ollama (embeddings nomic-embed-text) | ollama/ollama + plastic-labs/honcho | vecteurs de la mémoire Honcho | tour (Docker) | EN SERVICE (redémarré seul par Docker après l'arrêt de 22:00) | 22:04 |
+| 173 | LatentMAS | Gen-Verse/LatentMAS | communication latente entre agents | tour | NON DISCUTÉ (trouvé dans branchements.json) | 22:04 |
+| 174 | Qdrant (stockage de Mem0) | qdrant/qdrant | vecteurs de Mem0 | VPS | RETIRÉ avec Mem0 (données gardées) | 21:49 |

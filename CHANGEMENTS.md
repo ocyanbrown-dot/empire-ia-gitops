@@ -80,3 +80,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Pourquoi : l'étape 7a a remis LiteLLM en vie (196 s) mais avec l'ancienne config, qui appelle encore Ollama sur 11435 (erreurs « gratuit » et « gratuit-qwen »). À l'étape 6, la nouvelle config avait seulement été jugée trop tôt (90 s).
 - amorcage/etape7b.sh : nouvelle config, attente 300 s, un vrai appel par nom (glm, gratuit, libre-qwen, gratuit-qwen), résultat dans etat/diag_etape7b.txt.
 - Registre : 163 modules (outils de choix : CNCF Landscape, OSS Insight, OpenSSF Scorecard, Tech Radar, Build Your Own Radar, dates de revue des ADR).
+
+## 15/12 22:50 UTC : étape 7c + chasse au fait maison au registre
+- Pourquoi : à l'étape 7b, LiteLLM était vivant avec la nouvelle config, mais la porte a refusé les 4 appels de preuve (403) : l'appel arrivait sans en-tête X-Porte-Appelant, donc « inconnu ». Ocyan demande aussi quel module chasse le fait maison.
+- amorcage/etape7c.sh : compte qui passe à la porte depuis 17:00 HE (appelant, code) ; montre comment LiteLLM et Hermes se nomment ; gratuit-gemini vers GLM (Gemini rejeté) ; retire les 2 dernières mentions d'Ollama si ce sont des commentaires, sinon arrêt ; relance avec attente de 300 s et retour arrière ; un vrai appel par nom avec l'en-tête x-pass-x-porte-appelant: sonde (LiteLLM le transmet sans le préfixe) ; écrit etat/diag_etape7c.txt.
+- amorcage/litellm_nettoyage_7c.py : la modification de config, avec contrôles (aucune cible gemini, noms de modèles inchangés).
+- Registre 174 : Conftest, règles Semgrep « fait maison », Renovate replacement rules, LibCST, LiteLLM virtual keys (PROPOSÉ) ; OpenRewrite (REJETÉ pour Python) ; Bifrost, Portkey gateway, Envoy AI Gateway, TensorZero, Kong AI Gateway (À L'ÉTUDE). Gemini passe en RETRAIT EN COURS.
