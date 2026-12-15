@@ -99,3 +99,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Règle écrite au registre : chaque option est allumée, ou éteinte avec une raison écrite. Méthode en mode vérifier : CUE (schéma complet contre notre config), Conftest (refuse une option éteinte sans raison), OpenFeature + flagd (interrupteurs de notre propre code), Gatus (une sonde par fonction importante). Ordre : LiteLLM ou agentgateway, Hermes, Honcho, Prefect, Gatus.
 - Valeurs connues : LiteLLM fallbacks éteints avec raison (règle d'Ocyan) ; Hermes qqbot et weixin allumés sans usage, empire-parler éteint sans raison écrite. Le reste : à mesurer.
 - Ajouts : CUE, OpenFeature, flagd (PROPOSÉ).
+
+## 15/12 23:15 UTC : étape 7d, rendre GLM à Hermes
+- Pourquoi (diag 7c) : depuis 17:00 HE, la porte a refusé 52 appels « inconnu » (403). Hermes appelle GLM par LiteLLM sans nom d'appelant ; la porte n'admet un appel sans nom que si le drapeau de bascule est actif et a moins de 600 s. LiteLLM ne transmet pas non plus l'en-tête X-Porte-Appelant (le fournisseur ghost-tos de Hermes envoie tos_production, perdu en route).
+- amorcage/etape7d.sh : état du drapeau et de son programme ; relance d'une unité utilisateur de bascule arrêtée (pas de sudo) ; LiteLLM transmet l'en-tête par le réglage officiel forward_client_headers_to_llm_api (noms qui vont à la porte seulement) ; preuves sans nom et avec tos_production ; ce que la porte a vu ; derniers refus vus par Hermes. Sortie : etat/diag_etape7d.txt.
+- Pas fait : ajouter un appelant « litellm » à la liste de la porte (fichier root, sudo, change la règle de la porte : attend le oui d'Ocyan).
+- Noté : LiteLLM a dangerously_permit_weak_or_unset_master_key: true ; il reste lié à 127.0.0.1. Hermes garde fallback_providers vers ghost (même cible).
