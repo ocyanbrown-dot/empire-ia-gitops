@@ -1,0 +1,1054 @@
+{
+ "changements": [
+  {
+   "ligne": 9,
+   "module": "gitleaks",
+   "action": "remplacer",
+   "cible": "betterleaks/betterleaks",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 18,
+   "module": "Minuteries gitops-horaire.timer + derive-check.timer",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 21,
+   "module": "autossh prefect-tunnel-tour",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 23,
+   "module": "LiteLLM proxy",
+   "action": "remplacer",
+   "cible": "agentgateway/agentgateway (sur ton oui) [corrigé 15/12 23:05]",
+   "sur_son_oui": true,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 passerelle",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 24,
+   "module": "GLM glm-5-3-flash-uncensored via le fournisseur « Ghost »",
+   "action": "remplacer",
+   "cible": "l'API officielle Z.ai, modèle GLM-5.3-Flash",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 25,
+   "module": "Bascule GLM",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 26,
+   "module": "Contrôle de fraîcheur de la jauge quota",
+   "action": "remplacer",
+   "cible": "TwiN/gatus (external-endpoints + heartbeat)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 27,
+   "module": "Porte 5799",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 passerelle",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 30,
+   "module": "adnanh/webhook « réconciliateur »",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 31,
+   "module": "StackStorm",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 33,
+   "module": "Keep, keephq/keep ★12 620, push 15/12",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 45,
+   "module": "Contrôle d'admission",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect (global concurrency limits) ; GARDER ouvriers.slice (configuration systemd)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 46,
+   "module": "aide, timer hebdomadaire plafonné, aide/aide ★777, push 13/12/2026",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 48,
+   "module": "Registre des modules",
+   "action": "remplacer",
+   "cible": "backstage/backstage (catalogue catalog-info.yaml), Gatus pour l'état",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 49,
+   "module": "WhatsApp",
+   "action": "remplacer",
+   "cible": "le mode WhatsApp Business Cloud API de NousResearch/hermes-agent",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 51,
+   "module": "semantic-router",
+   "action": "remplacer",
+   "cible": "BerriAI/litellm (Auto Router natif)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 52,
+   "module": "LiteLLM router par coût + cache redis-semantic, BerriAI/litellm ★65 092, push 15",
+   "action": "remplacer",
+   "cible": "agentgateway/agentgateway (sur ton oui) [corrigé 15/12 23:05]",
+   "sur_son_oui": true,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 passerelle",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 54,
+   "module": "Registre CAPA + dérive",
+   "action": "remplacer",
+   "cible": "une ADR (adr-tools, ligne 4) + ansible-pull --check (ligne 16)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 60,
+   "module": "promptfoo",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 62,
+   "module": "Arize Phoenix",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 63,
+   "module": "CrewAI",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 64,
+   "module": "Caliper",
+   "action": "remplacer",
+   "cible": "UKGovernmentBEIS/inspect_ai",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 65,
+   "module": "OpenHands",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 68,
+   "module": "smolagents",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 69,
+   "module": "STORM",
+   "action": "remplacer",
+   "cible": "assafelovic/gpt-researcher",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 72,
+   "module": "Chrome CDP",
+   "action": "remplacer",
+   "cible": "ChromeDevTools/chrome-devtools-mcp",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 73,
+   "module": "RouteLLM",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 75,
+   "module": "Open WebUI",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 76,
+   "module": "45 minuteries en pause depuis le 9/12",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect (horaire de déploiement), une à une ; RETIRER celles sans travail réel",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 77,
+   "module": "Cron « Perfection des skills » sur Codex",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 82,
+   "module": "exo",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 92,
+   "module": "Gemini gratuit",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 Gemini déjà sorti de LiteLLM (7c) : à confirmer",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 103,
+   "module": "Cache exact LiteLLM",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 121,
+   "module": "Rappel garde_glm",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 125,
+   "module": "Plugin Hermes empire-glm",
+   "action": "remplacer",
+   "cible": "la configuration native de Hermes (provider custom, base_url vers LiteLLM 5798)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 127,
+   "module": "Plugin Hermes google",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 128,
+   "module": "Plugin Hermes hermes-mobile-app-connector",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 129,
+   "module": "Plugins Hermes qqbot et weixin",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 130,
+   "module": "Plugin Hermes empire-parler",
+   "action": "remplacer",
+   "cible": "la voix native de Hermes ; RETIRER le plugin",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 131,
+   "module": "Plugin Hermes empire-garde-sortie",
+   "action": "remplacer",
+   "cible": "BerriAI/litellm litellm_content_filter (post_call)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 132,
+   "module": "Crochets jev_pre_llm.py + jev_routes.py",
+   "action": "remplacer",
+   "cible": "le fournisseur de mémoire Honcho de Hermes (plugin honcho déjà présent dans ~/.hermes/plugins)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 133,
+   "module": "routeur_modeles.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 134,
+   "module": "crochet_fond.py",
+   "action": "remplacer",
+   "cible": "un flow PrefectHQ/prefect ; STORM par assafelovic/gpt-researcher",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 135,
+   "module": "contradicteur.py + banc_refus.py",
+   "action": "remplacer",
+   "cible": "langfuse/langfuse (jeu de données « refus » + évaluateur LLM-as-a-judge)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 136,
+   "module": "pointer.sh / point_prod.sh",
+   "action": "remplacer",
+   "cible": "l'API external-endpoints de Gatus (une ligne ExecStartPost=curl dans chaque unité, configuration)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 137,
+   "module": "coeur-veille",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 139,
+   "module": "heartbeat-ame",
+   "action": "remplacer",
+   "cible": "une tâche cron native de Hermes + heartbeat.interval de Gatus",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 140,
+   "module": "audit-doctrine",
+   "action": "remplacer",
+   "cible": "ansible-pull --check (doctrine déployée par Ansible)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 143,
+   "module": "strangler-executeur",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 144,
+   "module": "cerveau_entite",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 145,
+   "module": "GARDE CoVe",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 146,
+   "module": "claude-tache, claude-empire",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect (déploiement qui lance `claude -p`)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 147,
+   "module": "bureau.ps1",
+   "action": "remplacer",
+   "cible": "ansible-collections/ansible.windows (+ community.windows)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 149,
+   "module": "budget_glm.json + passation_quota.md",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 150,
+   "module": "suite-chemin-critique.service + chemin_critique.md",
+   "action": "remplacer",
+   "cible": "le service par un flow PrefectHQ/prefect ; GARDER chemin_critique.md (contenu, dans le dépôt)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 151,
+   "module": "Minuteurs battants",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect (horaire) + Gatus external-endpoints ; RETIRER bascule-passation avec la ligne 25",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 194,
+   "module": "Registre MCP officiel",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 195,
+   "module": "Conteneur honcho-ollama",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 196,
+   "module": "LatentMAS",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 153,
+   "module": "OSS Insight",
+   "action": "remplacer",
+   "cible": "l'API GitHub lue par un collecteur planifié (Backstage Tech Insights, ligne 155)",
+   "sur_son_oui": false,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 OSS Insight fermé le 04/12/2026",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 156,
+   "module": "Build Your Own Radar",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 157,
+   "module": "Dates de revue des ADR",
+   "action": "remplacer",
+   "cible": "le format MADR (adr/madr), avec un champ « revoir le » vérifié par Tech Insights",
+   "sur_son_oui": false,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 adr-tools plus suivi, passer à MADR",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 163,
+   "module": "Clés virtuelles LiteLLM",
+   "action": "remplacer",
+   "cible": "agentgateway (sur ton oui)",
+   "sur_son_oui": true,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 passerelle",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 165,
+   "module": "Portkey AI Gateway",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 166,
+   "module": "Agent Router",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 167,
+   "module": "TensorZero",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 168,
+   "module": "Kong AI Gateway",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 169,
+   "module": "agentgateway",
+   "action": "remplacer",
+   "cible": "LiteLLM par agentgateway (sur ton oui)",
+   "sur_son_oui": true,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 passerelle : agentgateway remplace LiteLLM (sur son oui)",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 170,
+   "module": "new-api",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 171,
+   "module": "claude-code-router",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 172,
+   "module": "Higress",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 174,
+   "module": "Voyager",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 175,
+   "module": "Postiz",
+   "action": "remplacer",
+   "cible": "gitroomhq/postiz-app",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 176,
+   "module": "shopify-mcp",
+   "action": "remplacer",
+   "cible": "le serveur MCP officiel de Shopify (à confirmer)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 179,
+   "module": "instagram-account-mcp",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 181,
+   "module": "auto-subtitle",
+   "action": "remplacer",
+   "cible": "faster-whisper + FFmpeg",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 182,
+   "module": "ProactiveAgent",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 183,
+   "module": "analytix",
+   "action": "remplacer",
+   "cible": "le client officiel de Google",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 198,
+   "module": "agent_crewai.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 199,
+   "module": "battements-minuteurs",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect (déploiements planifiés + Automations sur états Late/Failed) et TwiN/gatus (external-endpoints heartbeat)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 200,
+   "module": "cloudflare-n4yc0",
+   "action": "remplacer",
+   "cible": "cloudflare/terraform-provider-cloudflare (avec opentofu/opentofu)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 201,
+   "module": "evaluateurs-traces",
+   "action": "remplacer",
+   "cible": "langfuse/langfuse (évaluateurs LLM-as-a-judge + scores envoyés par l'API pour les règles en code)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 202,
+   "module": "graphe_ressources_inventaire.py",
+   "action": "remplacer",
+   "cible": "backstage/backstage (catalogue) + osquery/osquery (inventaire)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 203,
+   "module": "guard_flagornerie.py",
+   "action": "remplacer",
+   "cible": "open-policy-agent/opa",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 204,
+   "module": "guard_regles.py",
+   "action": "remplacer",
+   "cible": "open-policy-agent/opa",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 205,
+   "module": "honcho_nourrir.py",
+   "action": "remplacer",
+   "cible": "plastic-labs/honcho (point d'API officiel messages/upload) + intégration Honcho de Hermes",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 206,
+   "module": "langfuse-import",
+   "action": "remplacer",
+   "cible": "l'intégration officielle Langfuse pour Claude Code (langfuse/claude-observability-plugin)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 207,
+   "module": "langfuse-retention",
+   "action": "remplacer",
+   "cible": "la rétention native de langfuse/langfuse (ou une tâche ansible/ansible idempotente si la fonction exige la licence entreprise)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 208,
+   "module": "liaison_entites",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 209,
+   "module": "mem0_service.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 Mem0 retiré mais mem0_service.py tourne et jev_pre_llm l'appelle à chaque message",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 210,
+   "module": "openhands_reparateur.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 211,
+   "module": "optimiser_juge.py",
+   "action": "remplacer",
+   "cible": "langfuse/langfuse (datasets + prompt management)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 212,
+   "module": "otlp_phoenix.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 213,
+   "module": "prefect_departs",
+   "action": "remplacer",
+   "cible": "PrefectHQ/prefect natif (Automations sur état Late, reprises)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 214,
+   "module": "prix_litellm.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 215,
+   "module": "rag_skills.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 216,
+   "module": "reconciliateur",
+   "action": "remplacer",
+   "cible": "ansible/event-driven-ansible (ansible-rulebook, source webhook de Gatus)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 217,
+   "module": "remediation_runbooks.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 218,
+   "module": "repli_refus.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 219,
+   "module": "rythme_kanban",
+   "action": "remplacer",
+   "cible": "agentgateway/agentgateway (rate limit en jetons, budget limits)",
+   "sur_son_oui": true,
+   "priorite": "P1",
+   "pourquoi_prioritaire": "P1 repli Gemini silencieux (contre la règle aucun fallback)",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 220,
+   "module": "signal_routellm.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 221,
+   "module": "sonde_branchement.sh",
+   "action": "remplacer",
+   "cible": "TwiN/gatus (sondes natives ; commandes lancées par un flow Prefect qui pousse vers un external endpoint)",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 222,
+   "module": "sonde_flow.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 224,
+   "module": "verif_atomes.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  },
+  {
+   "ligne": 225,
+   "module": "verif_modules.py",
+   "action": "retirer",
+   "cible": "",
+   "sur_son_oui": false,
+   "priorite": "P2",
+   "pourquoi_prioritaire": "",
+   "etat": "à préparer en mode vérifier"
+  }
+ ]
+}

@@ -116,3 +116,11 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
   5. appelants : chaque fichier qui appelle 5798/5799 et s'il se nomme à la porte ; porte sur 24 h.
   6. prefect_etat : réserves de travail et exécutions en retard (lecture seule).
 - Hors lot (sudo ou oui d'Ocyan) : appelant « litellm » à la porte, mode appliquer, honcho-ollama, plugins qqbot et weixin.
+
+## 15/12 23:25 UTC : mode appliquer, faits des 105 changements, Nomad Autoscaler
+- Pourquoi : oui d'Ocyan à 23:12 « oui, mode appliquer sur le VPS et la tour ».
+- roles/ansible_pull : gitops_mode passe à appliquer. Les plays sudo (tag root) restent hors minuterie.
+- amorcage/lot1.sh, chantier 9 « gitops » : contrôle à blanc, puis application si le contrôle passe, puis preuve que l'unité n'a plus --check.
+- amorcage/lot1.sh, chantiers 7 et 8 (lecture seule) : état réel de chacun des 105 changements de l'audit (inventory/verdicts.json) et des priorités (Mem0 qui tourne encore, repli Gemini de rythme_kanban, OSS Insight, ADR, fichiers de version d'agentgateway).
+- inventory/verdicts.yml et .json : les 105 changements décidés par l'audit (49 remplacer, 56 retirer), état « à préparer ». Les 56 retraits attendent le oui séparé d'Ocyan.
+- Registre 228 : Nomad Autoscaler (hashicorp/nomad-autoscaler ★479, v0.6.0), dépend de Nomad ; ligne 16 (minuterie en mode appliquer) passe EN COURS.

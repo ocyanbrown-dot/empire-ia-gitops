@@ -1,6 +1,6 @@
-# Lot 1 : plusieurs chantiers en parallèle, une seule commande, aucune étape à suivre.
+# Lot 1 : 9 chantiers en parallèle, une seule commande, aucune étape à suivre.
 # Chaque chantier écrit etat/lot1_<nom>.txt ; le résumé est etat/resume_lot1.txt (Claude le lit par le connecteur).
-# Un chantier qui dépend d'un autre l'attend et s'arrête avec la cause si l'autre a échoué. Rien qui demande sudo ou ton oui.
+# Un chantier qui dépend d'un autre l'attend et s'arrête avec la cause si l'autre a échoué. Rien qui demande sudo. Le mode appliquer de GitOps tourne sur ton oui de 23:12.
 E=~/empire-ia/etat; C=~/.cache/empire-ia-gitops; mkdir -p "$E/inventaire"; RES="$E/resume_lot1.txt"
 git -C "$C" fetch -q origin main; R=$(mktemp -d); git -C "$C" archive origin/main | tar -x -C "$R"
 PORTE=~/empire-ia/porte/logs/porte.jsonl; D7="$E/diag_etape7d.txt"
@@ -124,13 +124,77 @@ prefect_etat() { local O="$E/lot1_prefect.txt" B
   { echo "binaire : $B"; timeout 60 "$B" version 2>&1 | head -3; timeout 60 "$B" work-pool ls 2>&1 | head -20
     echo "-- exécutions en retard (Late) --"; timeout 90 "$B" flow-run ls --state Late --limit 15 2>&1 | head -25; } > "$O" 2>&1; }
 
+# 7) faits des 105 changements décidés (inventory/verdicts.yml) : unités, processus et fichiers qui existent encore (lecture seule)
+faits_105() { local O="$E/lot1_faits_105.txt"
+  systemctl --user list-unit-files --no-legend > /tmp/lot1_u.txt 2>/dev/null; ls /etc/systemd/system >> /tmp/lot1_u.txt 2>/dev/null
+  ps -eo pid,etimes,args --no-headers > /tmp/lot1_p.txt
+  timeout 600 python3 - "$R/inventory/verdicts.json" > "$O" 2>&1 <<'PY'
+import sys, re, os, json
+v = json.load(open(sys.argv[1]))["changements"]
+units = open("/tmp/lot1_u.txt", errors="replace").read().split("\n"); procs = open("/tmp/lot1_p.txt", errors="replace").read().split("\n")
+racines = [os.path.expanduser(x) for x in ("~/empire-ia", "~/.hermes/plugins", "~/.hermes/skills", "~/.local/bin", "~/duet")]
+fichiers = []
+for r in racines:
+    for dp, dn, fn in os.walk(r):
+        dn[:] = [d for d in dn if d not in ("_venvs", ".git", "node_modules", "mem0_data", "logs", "__pycache__", ".venv-librosa")]
+        if dp.count(os.sep) - r.count(os.sep) > 3: dn[:] = []
+        fichiers += [os.path.join(dp, f) for f in fn] + [os.path.join(dp, d) for d in dn]
+def cles(m):
+    k = set(re.findall(r"[\w.-]+\.(?:py|sh|timer|service|json|md|ps1)", m))
+    k |= {w.lower() for w in re.findall(r"[A-Za-z][\w-]{3,}", m) if w.lower() not in ("plugin", "hermes", "minuteries", "registre", "module", "modules", "contrôle", "gratuit", "conteneur", "serveur")}
+    return sorted(k)[:6]
+print("ligne | action | module | clés | unités | processus | fichiers (3 premiers)")
+for e in v:
+    k = cles(e["module"]); kl = sorted({y for x in k for y in (x.lower().rsplit(".", 1)[0], x.lower().rsplit(".", 1)[0].replace("_", "-"))})
+    u = [x.split()[0] for x in units if x.strip() and any(c in x.lower() for c in kl)][:4]
+    p = [x.split(None, 2)[2][:70] for x in procs if x.strip() and len(x.split(None, 2)) == 3 and any(c in x.split(None, 2)[2].lower() for c in kl) and "lot1" not in x][:3]
+    f = [x.replace(os.path.expanduser("~"), "~") for x in fichiers if any(c in os.path.basename(x).lower() for c in kl)][:3]
+    print(f'{e["ligne"]} | {e["action"]} | {e["module"][:45]} | {",".join(k)[:60]} | {",".join(u) or "-"} | {" ; ".join(p) or "-"} | {" ; ".join(f) or "-"}')
+PY
+}
+
+# 8) priorités de l'audit (lecture seule) : Mem0 qui tourne encore, repli Gemini de rythme_kanban, OSS Insight, ADR, agentgateway
+priorites() { local O="$E/lot1_priorites.txt"
+  { echo "== Mem0 (retiré 21:24) : tourne encore ? =="; ps -eo pid,etimes,args --no-headers | grep -iE "mem0|5818" | grep -v grep
+    ss -ltnp 2>/dev/null | grep -E ":5818\b"; systemctl --user list-units --all --no-legend | grep -i mem0
+    echo "-- qui l'appelle encore --"; grep -rnE "5818|mem0" ~/empire-ia/jev* ~/.hermes/plugins ~/empire-ia/vole/*.py 2>/dev/null | grep -vE "\.bak|avant" | cut -c1-200 | head -15
+    echo "== rythme_kanban : repli Gemini ? =="; grep -rniE "gemini|fallback|repli" ~/empire-ia/vole/rythme_kanban 2>/dev/null | cut -c1-200 | head -15
+    systemctl --user list-units --all --no-legend | grep -i kanban
+    echo "== OSS Insight (fermé le 04/12/2026) : qui l'appelle ? =="; timeout 120 grep -rlI "ossinsight" ~/empire-ia ~/.hermes/skills --exclude-dir=_venvs --exclude-dir=.git 2>/dev/null | head
+    echo "== ADR : nombre et outil =="; ls ~/empire-ia/docs/adr 2>/dev/null | wc -l; command -v adr; ls ~/empire-ia/docs/adr 2>/dev/null | tail -3
+    echo "== agentgateway : fichiers de la dernière version (pour figer version et somme de contrôle) =="
+    curl -s -m 30 https://api.github.com/repos/agentgateway/agentgateway/releases?per_page=3 | python3 -c 'import sys,json
+for r in json.load(sys.stdin):
+    print(r["tag_name"], r["published_at"]); [print("  ", a["name"], a["size"]) for a in r["assets"] if "linux" in a["name"].lower() or "sha" in a["name"].lower() or "check" in a["name"].lower()]'
+  } > "$O" 2>&1; }
+
+# 9) GitOps en mode appliquer (oui d'Ocyan 23:12) : contrôle à blanc d'abord, puis application, VPS + tour, sans les plays sudo.
+#    S'arrête avec la cause si le contrôle à blanc échoue. Ne retire rien d'autre que ce que le dépôt décrit déjà (Mem0, tunnel tour-ollama).
+gitops() { local O="$E/lot1_gitops.txt" L="$E/lot1_gitops_journal.txt" AP=~/.local/bin/ansible-pull
+  local ARGS=(-U git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git -C main -d "$C" --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root)
+  : > "$L"; echo "== 1) contrôle à blanc (mode vérifier) ==" > "$O"
+  nice -n 10 "$AP" "${ARGS[@]}" --check --diff -e gitops_mode=verifier site.yml >> "$L" 2>&1; local c=$?
+  sed -n '/PLAY RECAP/,$p' "$L" >> "$O"; echo "code $c" >> "$O"
+  if [ $c -ne 0 ]; then echo "ARRÊT : le contrôle à blanc échoue, rien n'est appliqué. Cause :" >> "$O"; grep -E "fatal:|FAILED|UNREACHABLE|ERROR" "$L" | cut -c1-300 | head -8 >> "$O"; return 1; fi
+  echo "== 2) application (mode appliquer) ==" >> "$O"; echo "===== application =====" >> "$L"
+  nice -n 10 "$AP" "${ARGS[@]}" site.yml >> "$L" 2>&1; c=$?
+  sed -n '/===== application/,$p' "$L" | sed -n '/PLAY RECAP/,$p' >> "$O"; echo "code $c" >> "$O"
+  sed -n '/===== application/,$p' "$L" | grep -E "^changed:" | cut -c1-200 >> "$O"
+  [ $c -ne 0 ] && { echo "ÉCHEC pendant l'application. Cause :" >> "$O"; sed -n '/===== application/,$p' "$L" | grep -E "fatal:|FAILED|UNREACHABLE|ERROR" | cut -c1-300 | head -8 >> "$O"; return 1; }
+  echo "== 3) preuve : la minuterie tourne en mode appliquer ==" >> "$O"
+  systemctl --user cat empire-gitops.service | grep -E "^(Description|ExecStart)" | cut -c1-250 >> "$O"
+  systemctl --user list-timers empire-gitops.timer --no-legend >> "$O"
+  grep -q -- "--check" <(systemctl --user cat empire-gitops.service | grep ^ExecStart) && { echo "ÉCHEC : l'unité contient encore --check" >> "$O"; return 1; }
+  echo "mode appliquer EN SERVICE (prochain passage sur la minuterie ci-dessus)" >> "$O"; }
+
 T=$(date +%s)
-for j in hermes_nom inventaire options_litellm options_hermes appelants prefect_etat; do
+for j in hermes_nom inventaire options_litellm options_hermes appelants prefect_etat faits_105 priorites gitops; do
   ( s=$(date +%s); $j; c=$?; echo "$j : $([ $c = 0 ] && echo fini || echo "ARRÊT code $c") en $(( $(date +%s) - s )) s" >> "$RES" ) & done
 wait
 cp "$R/docs/REGISTRE_MODULES.md" "$E/registre_modules.md"
 { echo "lot 1 fini $(date -u +%FT%TZ) en $(( $(date +%s) - T )) s"
   echo "-- hors lot, attend ton oui ou sudo --"
   echo "  appelant « litellm » dans la liste de la porte (fichier root, sudo, change la règle de la porte)"
-  echo "  mode appliquer de GitOps ; retrait du conteneur honcho-ollama ; retrait des plugins qqbot et weixin de Hermes"; } >> "$RES"
+  echo "  plays sudo du GitOps (tag root : etckeeper, Nomad, ollama.service de la tour) : une ligne à part avec ton mot de passe"
+  echo "  les 56 retraits de l'audit ; retrait du conteneur honcho-ollama ; retrait des plugins qqbot et weixin de Hermes"; } >> "$RES"
 rm -rf -- "${R:?}"

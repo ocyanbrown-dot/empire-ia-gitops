@@ -1,7 +1,8 @@
 ---
 # "verifier" = ansible-pull --check --diff : il montre les écarts sans rien toucher.
-# "appliquer" = il corrige les écarts tout seul. On passe à "appliquer" seulement sur le oui d'Ocyan.
-gitops_mode: verifier
+# "appliquer" = il corrige les écarts tout seul.
+# 15/12 23:12 UTC, oui d'Ocyan : « oui, mode appliquer sur le VPS et la tour ». Les plays sudo (tag root) restent hors minuterie.
+gitops_mode: appliquer
 gitops_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
 gitops_branche: main
 gitops_frequence: "*:0/30"
