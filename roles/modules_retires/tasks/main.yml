@@ -1,0 +1,19 @@
+---
+- name: Modules retirés (unités utilisateur) arrêtés et désactivés
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    state: stopped
+    enabled: false
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ modules_retires_utilisateur }}"
+
+- name: Modules retirés (unités système) arrêtés et désactivés
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  become: true
+  loop: "{{ modules_retires_systeme }}"
+  tags: [root]

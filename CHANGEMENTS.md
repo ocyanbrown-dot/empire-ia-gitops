@@ -45,3 +45,14 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 ## 15/12 21:30 UTC : le dépôt s'aligne sur le maillage réel
 - Pourquoi : Headscale 0.29.8 tourne déjà (contrôle 10.77.0.1:8080, VPS 100.64.0.1, tour 100.64.0.2, portable 100.64.0.3), NATS 2.15.3 aussi. Le dépôt décrivait un serveur à créer.
 - Quoi : plays Headscale et Tailscale désactivés (commentés) jusqu'au réalignement ; maillage_url, adresse du serveur Nomad et du portable mis aux adresses réelles ; étape 4 lit la config Headscale, tailscale status et NATS.
+
+## 2026-12-15 21:40 : étape 5, modules retirés (décisions d'Ocyan 21:21 et 21:24)
+
+- **Mem0 retiré, souvenirs transférés dans Honcho** (`amorcage/etape5.sh`).
+  Export avec le SDK officiel mem0ai sur une copie (sauvegarde `~/sauvegardes/mem0-*`), import avec le SDK
+  officiel honcho-ai 2.11.0 dans l'espace empire-ia, pair Ocyan, session `import-mem0-20261215`, dates et
+  source gardées. Mem0 n'est arrêté que si le nombre et tous les textes concordent. Données gardées sur disque.
+- **Plus de LLM sur le processeur de la tour.** Ollama arrêté et désactivé sur la tour (modèles gardés),
+  tunnel `tour-ollama.service` désactivé sur le VPS. Les appels restants vers 11434 sont listés pour GLM.
+- **Rôle `modules_retires`** : garde ces unités arrêtées quand le mode appliquer sera actif
+  (listes par machine dans `inventory/hosts.yml`). Sondes Gatus l02 et l24 retirées.

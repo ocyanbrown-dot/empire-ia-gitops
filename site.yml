@@ -14,6 +14,8 @@
       tags: [derive]
     - role: etckeeper
       tags: [root]
+    - role: modules_retires
+      tags: [retires]
 
 - name: Tour (empire-ia-tour)
   hosts: tour
@@ -24,6 +26,8 @@
       tags: [derive]
     - role: etckeeper
       tags: [root]
+    - role: modules_retires
+      tags: [retires]
 
 # Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
 # 15/12 21:30 UTC : le maillage TOURNE DÉJÀ (Headscale 0.29.8, contrôle http://10.77.0.1:8080 ;

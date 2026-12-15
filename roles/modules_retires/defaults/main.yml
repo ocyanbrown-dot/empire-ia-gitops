@@ -1,0 +1,5 @@
+---
+# Modules retirés sur décision d'Ocyan : arrêtés et désactivés, données gardées sur disque.
+# La liste vit par machine dans inventory/hosts.yml. Le registre des modules les marque « retiré ».
+modules_retires_utilisateur: []   # unités systemd --user (godadmin)
+modules_retires_systeme: []       # unités systemd système (sudo, tag root)
