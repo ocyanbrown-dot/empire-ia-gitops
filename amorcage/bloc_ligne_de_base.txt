@@ -21,7 +21,7 @@ for D in ~/empire-ia ~/.hermes ~/.config/systemd/user; do
   if [ -z "$GL" ]; then git reset -q; echo "$D : PAS COMMITÉ ($N fichiers) : gitleaks absent" >> "$S"; continue; fi
   CFG=""; [ -f .gitleaks.toml ] && CFG="-c .gitleaks.toml"
   if nice -n 19 $GL $CFG </dev/null > "$E/gitleaks_$(basename "$D").txt" 2>&1; then
-    git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q --no-verify -m "$MSG" </dev/null \
+    git -c user.name="Hermes" -c user.email="hermes@empire.local" commit -q -m "$MSG" </dev/null \
       && echo "$D : COMMITÉ ($N fichiers) $(git rev-parse --short HEAD)" >> "$S"
   else
     git reset -q; echo "$D : BLOQUÉ, secret possible ($N fichiers), voir etat/gitleaks_$(basename "$D").txt" >> "$S"
