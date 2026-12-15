@@ -144,3 +144,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - amorcage/lot2.sh : 7 chantiers en lecture seule (RouteLLM, cron Perfection des skills, signes de travail, fonctions Hermes, modules équivalents, les 15 jamais installés) ; relance le connecteur de lecture s'il est une unité utilisateur.
 - audit-modules/reponses_ocyan.md : réponses en mots simples, avec ce qui est prouvé et ce qui reste à prouver.
 - Ligne 77 : raison « quota Codex » retirée. Lignes 171 claude-code-router et 179 instagram-account-mcp : plus proposées au retrait.
+
+## 16/12 00:05 UTC : décisions d'Ocyan de 23:50 et un MCP pour chaque service
+- Pourquoi : Ocyan 23:50 : « je dis OK » (171, 179) ; « TOUT services numérique que j'utilise je les veux en mpc d'une manière ou d'une autre ».
+- Décidé par Ocyan 23:50 : 171 claude-code-router et 179 instagram-account-mcp, à mettre en service (mode vérifier d'abord). Rejets 93 (jeton Claude sur GitHub) et 107 (compilateurs de traces) gardés, « tant que l'équivalent officiel fait le même travail ».
+- 103 cache Redis : part le jour où agentgateway remplace LiteLLM (agentgateway n'a pas de cache de réponses) ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes.
+- Registre 229 à 252 : un MCP par service (Instagram décidé ; les autres proposés par Claude, en attente d'Ocyan) + générateurs fastmcp et CLI-Anything. Détail : docs/audit/mcp_services.md.

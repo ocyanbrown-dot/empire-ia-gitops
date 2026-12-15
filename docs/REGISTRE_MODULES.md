@@ -5,14 +5,14 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 228 modules
+- Total : 252 modules
 - EN SERVICE : 51
-- DÉCIDÉ : 32
+- PROPOSÉ : 44
+- DÉCIDÉ : 33
 - MAISON À REMPLACER : 28
-- PROPOSÉ : 23
 - NON DISCUTÉ : 22
 - NON MESURÉ : 21
-- REJETÉ : 16
+- REJETÉ : 18
 - ROUGE : 14
 - À L'ÉTUDE : 8
 - RETIRÉ : 3
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - EN COURS : 2
 - AUTRE : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 126** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 127** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -130,7 +130,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 90 | Scripts nouvel_appareil.sh, portable_windows.ps1, rôle tailscale_client maison | maison | démarrage d'appareil | dépôt | REJETÉ (remplacés par artis3n.tailscale et ansible.windows, commit 6feb9c8) | 21:01 | s.o. | Ocyan 19:06, règle « rien de homemade » |
 | 91 | Tailscale Funnel, trycloudflare | tailscale/tailscale, cloudflare/cloudflared | exposition publique | VPS | REJETÉ par Claude (pas de cadenas) | 05:59 | s.o. | retirer : Ocyan 23:31 (« pour les choses que je n'ai pas répondu précisément considère que j'approuve ») |
 | 92 | Gemini gratuit (GEMINI_API_KEY) | Google | relais de quota | nuage | RETRAIT EN COURS : étape 7c repointe le nom gratuit-gemini vers GLM, Gemini sort de LiteLLM | 22:40 | à mesurer | retirer : Ocyan 23:31 (« pour les choses que je n'ai pas répondu précisément considère que j'approuve ») |
-| 93 | Jeton Claude dans GitHub (anthropics/claude-code-action) | anthropics/claude-code-action | Claude dans GitHub Actions | GitHub | PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D'OCYAN : REJETÉ pour l'instant | 08:09 | s.o. | rejet : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 93 | Jeton Claude dans GitHub (anthropics/claude-code-action) | anthropics/claude-code-action | Claude dans GitHub Actions | GitHub | REJETÉ (Ocyan 23:50 : d'accord tant que l'équivalent officiel fait le même travail) : REJETÉ pour l'instant | 08:09 | s.o. | rejet : Ocyan 23:50 (d'accord tant que l'équivalent officiel fait le même travail) |
 | 94 | Jeton Cloudflare à privilèges minimaux | Cloudflare | sécurité | Cloudflare | REJETÉ par Ocyan (« ça me convient tkt ») | 05:34 | s.o. | Ocyan 05:34 « ça me convient tkt » |
 | 95 | skipDangerousModePermissionPrompt | anthropics/claude-code | réglage Claude Code | VPS | REJETÉ par Ocyan (ne pas l'ajouter) | 01:15 | s.o. | Ocyan 15/12 (a choisi de ne pas l'ajouter) |
 | 96 | LLM sur la tour (Ollama / qwen 3B) | ollama/ollama | modèle local | tour | RETRAIT EN COURS : 4 programmes appellent encore qwen (routeur_modeles, crochet_fond, contradicteur, banc_refus) ; étape 7 les passe sur GLM | 22:04 | à mesurer | Ocyan 21:21 « pas de llm sur le processeur de la tour » |
@@ -140,11 +140,11 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 100 | ansible-core 2.21.7 (venv officiel pip) | ansible/ansible (★71 745) | moteur du GitOps | VPS | EN SERVICE (contrôle à blanc code 0) | 22:00 | à mesurer | s.o. |
 | 101 | Collection community.general 12.6.8 (git_config) | ansible-collections/community.general | filtre Git de Hermes en module officiel | VPS | EN SERVICE (installée) | 22:00 | à mesurer | s.o. |
 | 102 | Rôle modules_retires (arrêt et désactivation déclarés) | ansible/ansible | garde éteint ce qui est retiré | VPS, tour | DÉCIDÉ (dans le dépôt, mode vérifier) | 21:40 | à mesurer | non noté (à retrouver dans la conversation) |
-| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | BerriAI/litellm (★65 091), redis | 2e appel identique = 0 appel au modèle | VPS 127.0.0.1:6379 | EN SERVICE pour 3 classes seulement (traduction, classement, vérification) | 22:00 | à mesurer | garder tant que LiteLLM reste ; Ocyan a posé une question 23:31 |
+| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | BerriAI/litellm (★65 091), redis | 2e appel identique = 0 appel au modèle | VPS 127.0.0.1:6379 | EN SERVICE pour 3 classes seulement (traduction, classement, vérification) ; part le jour où agentgateway remplace LiteLLM (pas de cache de réponses dans agentgateway ; le travail « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes) | 22:00 | à mesurer | part le jour où agentgateway remplace LiteLLM (Ocyan 23:50 « à quoi bon ») ; garder jusque-là |
 | 104 | Détection des appels répétés dans Langfuse | langfuse/langfuse (★38 655) | repérer tout appel vu 2 fois | VPS | DÉCIDÉ | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 105 | Skills natives de Hermes (SKILL.md, revue tous les 10 tours) | NousResearch/hermes-agent (★272 949) | un travail répété devient une skill avec ses scripts | VPS | À PROUVER (fonction documentée, usage chez toi pas mesuré) | 22:10 | à mesurer | s.o. |
 | 106 | Cache des tâches Prefect (cache_policy) + flows en DAG | PrefectHQ/prefect (★24 332) | le squelette tourne en DAG, même entrée = pas recalculé | VPS, tour | DÉCIDÉ | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
-| 107 | Compilateurs de traces en code (etchplan, determinize, autocompile) | Egoist-Machines/etchplan (★32), iamdgarcia/determinize (★0), mirkokiefer/autocompile (★6) | appel répété transformé en code tout seul | aucun | PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D'OCYAN : REJETÉ (pas officiels, trop petits) | 22:10 | s.o. | rejet : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 107 | Compilateurs de traces en code (etchplan, determinize, autocompile) | Egoist-Machines/etchplan (★32), iamdgarcia/determinize (★0), mirkokiefer/autocompile (★6) | appel répété transformé en code tout seul | aucun | REJETÉ (Ocyan 23:50 : d'accord tant que l'équivalent officiel fait le même travail) : REJETÉ (pas officiels, trop petits) | 22:10 | s.o. | rejet : Ocyan 23:50 (d'accord tant que l'équivalent officiel fait le même travail) |
 | 108 | Sondes fonctionnelles Gatus (conditions sur le corps de la réponse) | TwiN/gatus (★13 144) | « en service » = fait son travail, pas juste vivant | VPS | DÉCIDÉ (une par module du registre) | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 109 | systemd Restart=on-failure (self-healing) | systemd | relance seule un module qui tombe | VPS, tour | DÉCIDÉ (fichier d'appoint par module, mode appliquer) | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 110 | Backstage, catalogue de logiciels | backstage/backstage (★35 055) | unit tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un catalogue | tour | DÉCIDÉ (après Nomad) | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
@@ -208,7 +208,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 168 | Kong AI Gateway | Kong/kong (★44 492) | passerelle API avec greffons IA | aucun | À L'ÉTUDE 22:40 | 22:40 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
 | 169 | agentgateway | agentgateway/agentgateway (★6 846) | passerelle LLM et agents (MCP, A2A) : une cible active par nom, bascule par une ligne Git, aucun repli | VPS | PROPOSÉ 22:46 (proposition prête : audit-modules/agentgateway ; mode vérifier après 7c ; rien sur le VPS sans ton oui) | 22:46 | s.o. | remplacer : proposé par Claude, en attente d'Ocyan |
 | 170 | new-api | QuantumNous/new-api (★53 561) | passerelle LLM | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
-| 171 | claude-code-router | musistudio/claude-code-router (★38 606) | aiguille Claude Code vers d'autres moteurs | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | plus proposé au retrait (23:45 : pourrait servir, voir reponses_ocyan.md) ; en attente d'Ocyan |
+| 171 | claude-code-router | musistudio/claude-code-router (★38 606) | aiguille Claude Code vers d'autres moteurs | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | Ocyan 23:50 « je dis OK » |
 | 172 | Higress | higress-group/higress (★9 969) | passerelle IA sur Envoy | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
 | 173 | MoneyPrinterTurbo (« Montage MPT ») | harry0703/MoneyPrinterTurbo (★149 292) | montage vidéo automatique | VPS (vole + venv mpt) | NON MESURÉ 22:46 (cloné, usage à confirmer) | 22:46 | à mesurer | s.o. |
 | 174 | Voyager | MineDojo/Voyager (★7 376, dernier envoi avril 2024) | agent qui apprend des compétences | VPS (vole) | NON MESURÉ 22:46 (cloné, plus suivi depuis 2024) | 22:46 | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
@@ -216,7 +216,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 176 | shopify-mcp | GeLi2001/shopify-mcp (★253) | boutique Shopify pour Hermes | VPS (vole + shopify-mcp-hermes.sh) | NON MESURÉ 22:46 | 22:46 | à mesurer | remplacer : proposé par Claude, en attente d'Ocyan |
 | 177 | DSers MCP | dsers/dsers-mcp-server (★23) | dropshipping DSers pour Hermes | VPS (vole) | NON MESURÉ 22:46 | 22:46 | à mesurer | s.o. |
 | 178 | Instaloader | instaloader/instaloader (★14 131) | téléchargement Instagram | VPS (vole + venv) | NON MESURÉ 22:46 | 22:46 | à mesurer | s.o. |
-| 179 | instagram-account-mcp | joinhackyard/instagram-account-mcp (★2) | compte Instagram pour Hermes | VPS (vole) | NON MESURÉ 22:46 (★2 : très jeune) | 22:46 | à mesurer | plus proposé au retrait (23:45 : pourrait servir, voir reponses_ocyan.md) ; en attente d'Ocyan |
+| 179 | instagram-account-mcp | joinhackyard/instagram-account-mcp (★2) | compte Instagram pour Hermes | VPS (vole) | NON MESURÉ 22:46 (★2 : très jeune) | 22:46 | à mesurer | Ocyan 23:50 « je dis OK » |
 | 180 | librosa | librosa/librosa (★10 126) | analyse audio (rythme des montages) | VPS (vole + 2 venvs) | NON MESURÉ 22:46 | 22:46 | à mesurer | s.o. |
 | 181 | auto-subtitle | m1guelpf/auto-subtitle (★2 302, dernier envoi juillet 2024) | sous-titres automatiques | VPS (vole + venv autosub) | NON MESURÉ 22:46 (plus suivi depuis 2024) | 22:46 | à mesurer | remplacer : proposé par Claude, en attente d'Ocyan |
 | 182 | ProactiveAgent | thunlp/ProactiveAgent (★702) | agent qui prend l'initiative | VPS (vole) | NON MESURÉ 22:46 | 22:46 | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
@@ -266,3 +266,27 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 226 | MADR (Markdown Architectural Decision Records) | adr/madr (★2 732) | format des décisions d'architecture, remplace adr-tools qui n'est plus suivi | dépôt | PROPOSÉ 23:10 (verdict de l'audit : adr-tools à remplacer) | 23:10 | s.o. | s.o. |
 | 227 | Backstage Tech Insights | backstage/community-plugins (★433, plugin tech-insights) | vérifie chaque composant du catalogue contre des règles (version, sonde, option) | Backstage | PROPOSÉ 23:10 (va avec Backstage) | 23:10 | s.o. | s.o. |
 | 228 | Nomad Autoscaler (mise à l'échelle des apps + du cluster) | hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026) | étend le travail partout où il y a des ressources libres (« comme l'eau ») : plus de copies d'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place | tour (dépend de Nomad) | DÉCIDÉ 23:12 (dépend de Nomad, rien installé tant que Nomad ne tourne pas) | 23:12 | à mesurer | non noté (à retrouver dans la conversation) |
+| 229 | MCP Instagram (compte pro) | joinhackyard/instagram-account-mcp (★2) ; comparé : mikusnuz/meta-mcp (★39, npm 2.2.2 du 19/10/2026) | publier Reels, stories, carrousels, répondre commentaires et DM, statistiques, par l'API officielle de Meta | VPS (Hermes) | DÉCIDÉ 23:50 (« je dis OK ») ; attend ton app Meta (ton étape) | 23:50 | à mesurer | Ocyan 23:50 « je dis OK » |
+| 230 | MCP Pages Facebook | HagaiHen/facebook-mcp-server (★242, push 14/12/2026) | publier, planifier, modérer les commentaires, statistiques de Page, par la Graph API | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 231 | MCP Meta Ads (officiel Meta) | mcp.facebook.com/ads (hébergé par Meta, sorti le 16/07/2026) | campagnes, pubs, rapports | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 232 | MCP TikTok (publication + statistiques) | IvanBBaev/tiktok-mcp (★2, push 07/12/2026) ; outils TikTok du connecteur Higgsfield officiel (non testés) | publier vidéos et carrousels, planifier, statistiques, par l'API officielle de TikTok | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 233 | MCP TikTok Ads (officiel TikTok) | business-api.tiktok.com/open_mcp (hébergé par TikTok) | pubs TikTok seulement | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 234 | MCP YouTube | pauling-ai/youtube-mcp-server (★44, PyPI youtube-studio-mcp 0.3.1 du 23/10/2026) | téléverser, miniatures, répondre aux commentaires, statistiques, par les API officielles de YouTube | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 235 | MCP Canva (officiel Canva) | api.canva.com/connect/v1/mcp (hébergé, annoncé le 27/10/2026) | créer, modifier, exporter des visuels et vidéos | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 236 | MCP Higgsfield (officiel Higgsfield) | mcp.higgsfield.ai/mcp (hébergé) | images, vidéos, Genjutsu, Soul ; consomme des crédits | Hermes (distant) | PROPOSÉ 23:50 (déjà branché dans Claude) | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 237 | MCP Whop (officiel Whop) | mcp.whop.com/mcp ; whopio/whop-mcp-server (★5) | produits, adhésions, paiements Whop | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 238 | MCP Amazon Creators (affiliation) | houtini-ai/amazon-creators-mcp (★4, npm 0.4.3 du 25/10/2026) | chercher des produits et faire les liens affiliés, par la Creators API officielle (demande 10 ventes en 30 jours) | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 239 | MCP Telegram | chigwell/telegram-mcp (★2 247, push 15/12/2026) | lire et envoyer tes messages Telegram | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 240 | MCP Google (Gmail, Drive, Docs, Sheets, Agenda), officiel Google | serveurs MCP distants de Google (developers.google.com/workspace) ; repli taylorwilsdon/google_workspace_mcp (★3 667) | courriel, fichiers, agenda | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 241 | MCP GitHub (officiel GitHub) | github/github-mcp-server (★35 301) | dépôts, demandes de changement, Actions | Hermes | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 242 | MCP Cloudflare (officiel) | mcp.cloudflare.com ; cloudflare/mcp (★1 269) | toute l'API Cloudflare (tunnels, DNS, Access) | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 243 | MCP Hostinger (officiel) | hostinger/mcp (★184, npm @hostinger/mcp 10.12.4 du 15/12/2026) | VPS, domaines, DNS, facturation Hostinger | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 244 | MCP Stripe (officiel) | mcp.stripe.com ; stripe/ai (★2 136) | lire et gérer Stripe (paiements du Défi du 1 $) | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 245 | MCP Shopify (officiel) | Shopify MCP (mcp.shopify.com, accès anticipé) | gérer la boutique : produits, données | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 246 | MCP Railway (officiel) | railway mcp dans railwayapp/cli (★638, @railway/cli 5.89.3) | projets, déploiements, journaux Railway | VPS | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 247 | MCP Langfuse (intégré) | point /api/public/mcp de langfuse/langfuse | prompts, traces, scores | VPS | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 248 | MCP Prefect (officiel, lecture seule) | PrefectHQ/prefect-mcp-server (★58, bêta) | surveiller flows et exécutions | VPS | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 249 | MCP Nomad | kocierik/mcp-nomad (★61) ; HashiCorp n'en publie pas pour Nomad | jobs, nœuds du cluster | tour | PROPOSÉ 23:50 (après Nomad) | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 250 | MCP Microsoft (Outlook, OneDrive) | Softeria/ms-365-mcp-server (★1 222, 0.206.0) | courriel, agenda, OneDrive Microsoft | Hermes | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 251 | Générateur MCP depuis une API officielle | PrefectHQ/fastmcp (★29 002, FastMCP.from_openapi, 4.2.10) | fabrique un MCP pour tout service qui a une API officielle mais pas de MCP | VPS | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 252 | CLI-Anything | HKUDS/CLI-Anything (★73 894) | fabrique une CLI pour un logiciel qui n'en a pas (pas un MCP) | aucun | PROPOSÉ 23:50 (seulement si un logiciel sans CLI ni API se présente) | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |

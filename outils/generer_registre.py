@@ -145,6 +145,30 @@ FIN=[
  ['MADR (Markdown Architectural Decision Records)','adr/madr (★2 732)','format des décisions d\'architecture, remplace adr-tools qui n\'est plus suivi','dépôt','PROPOSÉ 23:10 (verdict de l\'audit : adr-tools à remplacer)','23:10'],
  ['Backstage Tech Insights','backstage/community-plugins (★433, plugin tech-insights)','vérifie chaque composant du catalogue contre des règles (version, sonde, option)','Backstage','PROPOSÉ 23:10 (va avec Backstage)','23:10'],
  ['Nomad Autoscaler (mise à l\'échelle des apps + du cluster)','hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026)','étend le travail partout où il y a des ressources libres (« comme l\'eau ») : plus de copies d\'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place','tour (dépend de Nomad)','DÉCIDÉ 23:12 (dépend de Nomad, rien installé tant que Nomad ne tourne pas)','23:12'],
+ ['MCP Instagram (compte pro)','joinhackyard/instagram-account-mcp (★2) ; comparé : mikusnuz/meta-mcp (★39, npm 2.2.2 du 19/10/2026)',"publier Reels, stories, carrousels, répondre commentaires et DM, statistiques, par l'API officielle de Meta",'VPS (Hermes)','DÉCIDÉ 23:50 (« je dis OK ») ; attend ton app Meta (ton étape)','23:50'],
+ ['MCP Pages Facebook','HagaiHen/facebook-mcp-server (★242, push 14/12/2026)','publier, planifier, modérer les commentaires, statistiques de Page, par la Graph API','VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP Meta Ads (officiel Meta)','mcp.facebook.com/ads (hébergé par Meta, sorti le 16/07/2026)','campagnes, pubs, rapports','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP TikTok (publication + statistiques)','IvanBBaev/tiktok-mcp (★2, push 07/12/2026) ; outils TikTok du connecteur Higgsfield officiel (non testés)',"publier vidéos et carrousels, planifier, statistiques, par l'API officielle de TikTok",'VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP TikTok Ads (officiel TikTok)','business-api.tiktok.com/open_mcp (hébergé par TikTok)','pubs TikTok seulement','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP YouTube','pauling-ai/youtube-mcp-server (★44, PyPI youtube-studio-mcp 0.3.1 du 23/10/2026)','téléverser, miniatures, répondre aux commentaires, statistiques, par les API officielles de YouTube','VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP Canva (officiel Canva)','api.canva.com/connect/v1/mcp (hébergé, annoncé le 27/10/2026)','créer, modifier, exporter des visuels et vidéos','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP Higgsfield (officiel Higgsfield)','mcp.higgsfield.ai/mcp (hébergé)','images, vidéos, Genjutsu, Soul ; consomme des crédits','Hermes (distant)','PROPOSÉ 23:50 (déjà branché dans Claude)','23:50'],
+ ['MCP Whop (officiel Whop)','mcp.whop.com/mcp ; whopio/whop-mcp-server (★5)','produits, adhésions, paiements Whop','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP Amazon Creators (affiliation)','houtini-ai/amazon-creators-mcp (★4, npm 0.4.3 du 25/10/2026)','chercher des produits et faire les liens affiliés, par la Creators API officielle (demande 10 ventes en 30 jours)','VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP Telegram','chigwell/telegram-mcp (★2 247, push 15/12/2026)','lire et envoyer tes messages Telegram','VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP Google (Gmail, Drive, Docs, Sheets, Agenda), officiel Google','serveurs MCP distants de Google (developers.google.com/workspace) ; repli taylorwilsdon/google_workspace_mcp (★3 667)','courriel, fichiers, agenda','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP GitHub (officiel GitHub)','github/github-mcp-server (★35 301)','dépôts, demandes de changement, Actions','Hermes','PROPOSÉ 23:50','23:50'],
+ ['MCP Cloudflare (officiel)','mcp.cloudflare.com ; cloudflare/mcp (★1 269)',"toute l'API Cloudflare (tunnels, DNS, Access)",'Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP Hostinger (officiel)','hostinger/mcp (★184, npm @hostinger/mcp 10.12.4 du 15/12/2026)','VPS, domaines, DNS, facturation Hostinger','VPS (Hermes)','PROPOSÉ 23:50','23:50'],
+ ['MCP Stripe (officiel)','mcp.stripe.com ; stripe/ai (★2 136)','lire et gérer Stripe (paiements du Défi du 1 $)','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP Shopify (officiel)','Shopify MCP (mcp.shopify.com, accès anticipé)','gérer la boutique : produits, données','Hermes (distant)','PROPOSÉ 23:50','23:50'],
+ ['MCP Railway (officiel)','railway mcp dans railwayapp/cli (★638, @railway/cli 5.89.3)','projets, déploiements, journaux Railway','VPS','PROPOSÉ 23:50','23:50'],
+ ['MCP Langfuse (intégré)','point /api/public/mcp de langfuse/langfuse','prompts, traces, scores','VPS','PROPOSÉ 23:50','23:50'],
+ ['MCP Prefect (officiel, lecture seule)','PrefectHQ/prefect-mcp-server (★58, bêta)','surveiller flows et exécutions','VPS','PROPOSÉ 23:50','23:50'],
+ ['MCP Nomad',"kocierik/mcp-nomad (★61) ; HashiCorp n'en publie pas pour Nomad",'jobs, nœuds du cluster','tour','PROPOSÉ 23:50 (après Nomad)','23:50'],
+ ['MCP Microsoft (Outlook, OneDrive)','Softeria/ms-365-mcp-server (★1 222, 0.206.0)','courriel, agenda, OneDrive Microsoft','Hermes','PROPOSÉ 23:50','23:50'],
+ ['Générateur MCP depuis une API officielle','PrefectHQ/fastmcp (★29 002, FastMCP.from_openapi, 4.2.10)','fabrique un MCP pour tout service qui a une API officielle mais pas de MCP','VPS','PROPOSÉ 23:50','23:50'],
+ ['CLI-Anything','HKUDS/CLI-Anything (★73 894)',"fabrique une CLI pour un logiciel qui n'en a pas (pas un MCP)",'aucun','PROPOSÉ 23:50 (seulement si un logiciel sans CLI ni API se présente)','23:50'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -172,6 +196,10 @@ def decide(c):
     if k in OUI_2331:
         t='Ocyan 23:31 (« pour les choses que je n\'ai pas répondu précisément considère que j\'approuve »)'
         return ('rejet : ' if v.startswith('CONFIRMÉ') else 'retirer : ')+t
+    if k in ('171','179','229'): return 'Ocyan 23:50 « je dis OK »'
+    if k in ('93','107'): return 'rejet : Ocyan 23:50 (d\'accord tant que l\'équivalent officiel fait le même travail)'
+    if k=='103': return 'part le jour où agentgateway remplace LiteLLM (Ocyan 23:50 « à quoi bon ») ; garder jusque-là'
+    if k.isdigit() and int(k)>=230: return 'proposé par Claude 23:50, en attente d\'Ocyan'
     if k in ('171','179'): return 'plus proposé au retrait (23:45 : pourrait servir, voir reponses_ocyan.md) ; en attente d\'Ocyan'
     if k=='103': return 'garder tant que LiteLLM reste ; Ocyan a posé une question 23:31'
     if k=='218': return 'garder tel quel ; Ocyan 23:31 : module maison à remplacer par un module officiel, en attente'
@@ -182,7 +210,9 @@ def decide(c):
     if st.startswith(('DÉCIDÉ','REJETÉ','RETIRÉ','Mem0 RETIRÉ','RETRAIT EN COURS')): return 'non noté (à retrouver dans la conversation)'
     return 's.o.'
 for c in out:
-    if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE and c[0] not in OUI_2331:
+    if c[0] in ('93','107'): c[5]='REJETÉ (Ocyan 23:50 : d\'accord tant que l\'équivalent officiel fait le même travail) : '+c[5].split(' : ',1)[-1]
+    if c[0]=='103': c[5]+=' ; part le jour où agentgateway remplace LiteLLM (pas de cache de réponses dans agentgateway ; le travail « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes)'
+    if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE and c[0] not in OUI_2331 and c[0] not in ('93','107'):
         c[5]='PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D\'OCYAN : '+c[5]
 from collections import Counter
 cat=Counter(); 
