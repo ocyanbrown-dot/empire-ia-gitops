@@ -1,0 +1,25 @@
+cat > ~/empire-ia/etat/brancher_gitops.sh <<'BLOC'
+# Branche ansible-pull sur le dépôt empire-ia-gitops. Mode vérification : rien n'est appliqué.
+E=~/empire-ia/etat; mkdir -p "$E" ~/.ssh
+sudo apt-get update -qq && sudo apt-get install -y -qq ansible git
+[ -f ~/.ssh/empire_ia_gitops_deploy ] || ssh-keygen -q -t ed25519 -N "" -C "empire-ia-gitops-vps" -f ~/.ssh/empire_ia_gitops_deploy
+grep -q "Host github-empire-gitops" ~/.ssh/config 2>/dev/null || cat >> ~/.ssh/config <<'EOF'
+
+Host github-empire-gitops
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/empire_ia_gitops_deploy
+  IdentitiesOnly yes
+  StrictHostKeyChecking accept-new
+EOF
+chmod 600 ~/.ssh/config
+cp ~/.ssh/empire_ia_gitops_deploy.pub "$E/cle_deploy_gitops.pub"
+echo; echo "=== CLE PUBLIQUE (une ligne, a envoyer a Claude) ==="; cat ~/.ssh/empire_ia_gitops_deploy.pub; echo
+echo "En attente que Claude autorise la cle sur GitHub (30 min max)..."
+ok=0; for i in $(seq 1 90); do git ls-remote git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git </dev/null >/dev/null 2>&1 && { ok=1; break; }; sleep 20; done
+[ $ok = 1 ] || { echo "date: $(date -Is) cle pas autorisee apres 30 min" > "$E/diag_gitops_pull.txt"; cat "$E/diag_gitops_pull.txt"; exit 1; }
+nice -n 19 ansible-pull -U git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git -C main -d ~/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root --check --diff site.yml </dev/null > "$E/diag_gitops_pull_complet.log" 2>&1; rc=$?
+{ echo "date: $(date -Is)  code: $rc"; grep -E "^(fatal|failed|changed):|actuel :|voulu  :|fichier\(s\)|pas un d|PLAY RECAP|^(vps|tour) +:" "$E/diag_gitops_pull_complet.log" | cut -c1-200 | head -60; } > "$E/diag_gitops_pull.txt"
+cat "$E/diag_gitops_pull.txt"
+BLOC
+bash ~/empire-ia/etat/brancher_gitops.sh
