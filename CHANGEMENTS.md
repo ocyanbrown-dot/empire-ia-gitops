@@ -228,3 +228,6 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 ## 16/12 18:55 UTC : lot 8e
 - Règle d Ocyan 18:45 : réparer la cause, jamais supprimer pour faire taire une erreur ; méthode obra/superpowers systematic-debugging (registre 324, règle 325).
 - Portable : rôle portable_windows/bonjour.yml (tag bonjour). Diagnostic en lecture seule de la fenêtre « mdnsNSP.dll bloqué » ; réparation (désinscrire seulement le fournisseur de noms de Bonjour par regsvr32 /u, Bonjour et la protection LSA gardés) sur oui d Ocyan avec -e portable_bonjour_reparer=true.
+
+## 16/12 19:00 UTC : lot 8f
+- Bonjour : le lot 8e disait « fournisseur non inscrit » malgré 735 blocages ; la vérification par netsh à distance n est pas fiable. Diagnostic refait par le registre (NameSpace_Catalog5 64 et 32 bits), paquets LSA, détail et nombre des blocages par jour. Lecture seule. La réparation vérifie aussi par le registre.

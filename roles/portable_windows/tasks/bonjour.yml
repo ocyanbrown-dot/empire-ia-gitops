@@ -21,13 +21,31 @@
       $r.dll = ($dll | ForEach-Object { $s = Get-AuthenticodeSignature $_; "$_ version $((Get-Item $_).VersionInfo.FileVersion) signée par $($s.SignerCertificate.Subject -replace ',.*','') ($($s.Status))" }) -join ' ; '
       $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
       $r.protection_lsa = "RunAsPPL=$($lsa.RunAsPPL) RunAsPPLBoot=$($lsa.RunAsPPLBoot)"
-      $cat = (netsh winsock show catalog) -join "`n"
-      $r.fournisseur_de_noms_inscrit = [bool]($cat -match 'Bonjour')
+      # Catalogue des fournisseurs de noms lu dans le registre (netsh, lancé par SSH, ne l'a pas montré au lot 8e).
+      # Catalog_Entries64 = programmes 64 bits (dont LSASS), Catalog_Entries = programmes 32 bits.
+      $base = 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters\NameSpace_Catalog5'
+      $ins = foreach ($c in 'Catalog_Entries64','Catalog_Entries') {
+        Get-ChildItem "$base\$c" -ErrorAction SilentlyContinue | ForEach-Object {
+          $v = Get-ItemProperty $_.PSPath
+          if ("$($v.LibraryPath) $($v.DisplayString)" -match 'mdnsNSP|Bonjour') { "$c\$($_.PSChildName) : $($v.DisplayString) ; $($v.LibraryPath) ; actif=$($v.Enabled)" }
+        }
+      }
+      $r.fournisseur_de_noms_inscrit = [bool]$ins
+      $r.entrees_catalogue = if ($ins) { $ins -join ' | ' } else { 'aucune' }
+      $r.nombre_entrees = "64 bits $((Get-ItemProperty $base -ErrorAction SilentlyContinue).Num_Catalog_Entries64) ; 32 bits $((Get-ItemProperty $base -ErrorAction SilentlyContinue).Num_Catalog_Entries)"
+      # Autres façons d'entrer dans LSASS : paquets LSA et fournisseurs de sécurité.
+      $lsaP = foreach ($n in 'Authentication Packages','Notification Packages','Security Packages') { "$n=$(($lsa.$n) -join ',')" }
+      $r.paquets_lsa = $lsaP -join ' ; '
+      $r.paquets_osconfig = ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa\OSConfig' -ErrorAction SilentlyContinue).'Security Packages') -join ','
       $r.service_bonjour = (Get-Service 'Bonjour Service' -ErrorAction SilentlyContinue).Status
       $md = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue).EnableMDNS
       $r.mdns_de_windows = if ($md -eq 0) { 'coupé (EnableMDNS=0)' } else { 'actif' }
-      $ev = Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CodeIntegrity/Operational'; StartTime=(Get-Date).AddDays(-7)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'mdnsNSP' }
-      $r.blocages_7_jours = @($ev).Count
+      $ev = @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CodeIntegrity/Operational'; StartTime=(Get-Date).AddDays(-7)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'mdnsNSP' })
+      $r.blocages_7_jours = $ev.Count
+      $r.blocages_par_jour = ($ev | Group-Object { $_.TimeCreated.ToString('MM-dd') } | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '
+      $r.blocages_par_id = ($ev | Group-Object Id | ForEach-Object { "$($_.Name)=$($_.Count)" }) -join ' '
+      $r.dernier_blocage = if ($ev) { "$($ev[0].TimeCreated.ToString('s')) id $($ev[0].Id) : " + (($ev[0].Message -replace '\s+',' ').Substring(0, [Math]::Min(330, ($ev[0].Message -replace '\s+',' ').Length))) } else { '' }
+      $r.redemarrage = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('s')
       $r.GetEnumerator() | ForEach-Object { "$($_.Key) : $($_.Value)" }
       $Ansible.Changed = $false
   register: portable_bonjour_diag
@@ -43,7 +61,9 @@
   ansible.windows.win_powershell:
     script: |
       $ErrorActionPreference = 'Stop'
-      if (-not ((netsh winsock show catalog) -join "`n" -match 'Bonjour')) { Write-Output 'déjà réparé'; $Ansible.Changed = $false; return }
+      $base = 'HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters\NameSpace_Catalog5'
+      function Get-Bonjour { foreach ($c in 'Catalog_Entries64','Catalog_Entries') { Get-ChildItem "$base\$c" -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath).LibraryPath -match 'mdnsNSP' } } }
+      if (-not (Get-Bonjour)) { Write-Output 'déjà réparé'; $Ansible.Changed = $false; return }
       $md = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue).EnableMDNS
       if ($md -eq 0) { throw 'mDNS de Windows coupé : le fournisseur de Bonjour sert encore, rien touché' }
       try { Checkpoint-Computer -Description 'Empire IA avant Bonjour LSA' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Output 'point de restauration créé' }
@@ -51,7 +71,7 @@
       foreach ($d in @('C:\Program Files\Bonjour\mdnsNSP.dll','C:\Program Files (x86)\Bonjour\mdnsNSP.dll')) {
         if (Test-Path $d) { $p = Start-Process regsvr32.exe -ArgumentList '/s','/u',"`"$d`"" -Wait -PassThru; Write-Output "regsvr32 /u $d : code $($p.ExitCode)" }
       }
-      $reste = (netsh winsock show catalog) -join "`n" -match 'Bonjour'
+      $reste = Get-Bonjour
       if ($reste) { throw 'le fournisseur de Bonjour est encore inscrit' }
       Write-Output "fournisseur désinscrit ; service Bonjour : $((Get-Service 'Bonjour Service' -ErrorAction SilentlyContinue).Status) ; effet au prochain redémarrage"
       $Ansible.Changed = $true
