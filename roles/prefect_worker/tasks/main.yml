@@ -67,9 +67,8 @@
     that: >-
       prefect_version | string in (prefect_version_relue.stdout | default(''))
       or prefect_version | string not in (prefect_version_lue.stdout | default(''))
-    success_msg: >-
-      {{ 'Prefect déjà en ' ~ prefect_version if prefect_version | string in (prefect_version_relue.stdout | default(''))
-      else 'installation de Prefect ' ~ prefect_version ~ ' prévue au passage réel' }}
+    success_msg: "Prefect déjà à la version déclarée, ou installation prévue au passage réel"
+    fail_msg: "Prefect pas à la version déclarée et aucune installation prévue"
   when: ansible_check_mode
 
 - name: Le compte garde ses services sans session ouverte (linger)
