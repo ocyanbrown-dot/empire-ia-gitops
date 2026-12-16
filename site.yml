@@ -77,6 +77,16 @@
         - name: Échec de prefect_worker noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['prefect_worker'] }}"
+    - name: Module budget_glm
+      tags: [budget_glm]
+      block:
+        - name: Rôle budget_glm
+          ansible.builtin.import_role:
+            name: budget_glm
+      rescue:
+        - name: Échec de budget_glm noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['budget_glm'] }}"
     - name: Bilan, rouge si un module a échoué
       ansible.builtin.fail:
         msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"

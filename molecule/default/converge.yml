@@ -3,6 +3,22 @@
 - name: Convergence (comme le VPS)
   hosts: all
   vars_files: [vars/main.yml]
+  pre_tasks:
+    - name: Dossier de configuration comme sur le VPS
+      ansible.builtin.file:
+        path: "{{ dossier_empire }}/config"
+        state: directory
+        mode: "0755"
+      check_mode: false
+    - name: Table des prix GLM telle que le lot 8c l'a laissée (clé flash en double, la seconde au prix du gros modèle)
+      ansible.builtin.copy:
+        dest: "{{ dossier_empire }}/config/budget_glm.json"
+        force: false
+        mode: "0644"
+        content: |
+          {"budget_jour_usd": 0.63, "prix_usd_mtok": {"glm-5-3-flash-uncensored": [0.2, 0.8],
+           "glm-5-3-flash-uncensored": [3.0, 5.0], "defaut": [3.0, 5.0]}, "recharge_auto": false}
+      check_mode: false
   roles:
     - node_exporter
     - atop
@@ -11,3 +27,4 @@
     - prefect_worker
     - gitops_racine
     - falco
+    - budget_glm

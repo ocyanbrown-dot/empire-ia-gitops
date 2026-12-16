@@ -1,0 +1,12 @@
+---
+# Prix GLM par million de jetons (entrée, sortie), lus par scripts/suivi_budget_glm.py et le proxy.
+# Cause du 16/12 : le lot 8c a remplacé partout « glm-5-3-uncensored » par « glm-5-3-flash-uncensored », y compris
+# la clé du gros modèle dans cette table. Deux clés flash, la seconde (3 $ / 5 $) gagnait : le relevé comptait le
+# flash 15 fois trop cher (195,90 $ affichés pour la journée au lieu d'environ 12 $). Ce rôle remet la table.
+budget_glm_fichier: "{{ dossier_empire }}/config/budget_glm.json"
+budget_glm_prix:
+  glm-5-3-flash-uncensored: [0.2, 0.8]
+  glm-5-3-uncensored: [3.0, 5.0]
+  defaut: [3.0, 5.0]
+# Fichiers JSON de configuration où une clé en double est une erreur (le dernier gagne en silence).
+budget_glm_dossier_json: "{{ dossier_empire }}/config"

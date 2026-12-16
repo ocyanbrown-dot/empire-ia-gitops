@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 00:30 UTC : dépense GLM comptée 15 fois trop cher, table des prix remise
+- Constat : etat/budget_glm.json affichait 195,90 $ de GLM le 16/12 (journal de la porte, bascule_quota 195,61 $ en 1 142 appels),
+  alors que le proxy comptait 5,73 $ pour le même appelant.
+- Cause : le lot 8c (« GLM toujours flash ») a remplacé partout glm-5-3-uncensored par glm-5-3-flash-uncensored, y compris
+  la clé du gros modèle dans config/budget_glm.json. La table avait deux clés flash ; JSON garde la dernière (3 $ / 5 $), donc
+  chaque appel flash était compté au prix du gros modèle. Le contrôle du lot (json.tool) accepte les clés en double.
+- Correction : rôle budget_glm qui remet la table (flash 0,20 $ / 0,80 $, gros modèle 3 $ / 5 $) et refuse désormais toute
+  clé en double dans config/*.json. Molecule part de la table cassée du lot 8c et vérifie qu'elle est réparée.
+- Le relevé horaire (suivi_budget_glm.py) recalcule toute la journée au prochain passage avec les bons prix.
+
 ## 16/12 23:40 UTC : Falco sans fausse alerte, avec la raison en clair et le retour au vert
 - Cause des 2 rouges Falco (bilan du lot 9b4, tour, 3 h : 5 598 alertes) : 5 578 lectures de /etc/shadow par pg_isready
   (test de santé d'un conteneur Postgres, dans le /etc du conteneur) ; écritures des crochets NVIDIA dans le /etc de chaque

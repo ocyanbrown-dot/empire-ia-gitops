@@ -132,3 +132,20 @@
         name: empire-falco-bilan.timer
       register: fbt
       failed_when: fbt.status.UnitFileState != 'enabled' or fbt.status.ActiveState != 'active'
+
+    - name: Prix GLM remis (flash 0,20 $ / 0,80 $, gros modèle 3 $ / 5 $, aucune clé en double)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import collections, json, sys
+            def unique(kv):
+                c = collections.Counter(k for k, _ in kv)
+                assert max(c.values(), default=1) == 1, c
+                return dict(kv)
+            p = json.load(open(sys.argv[1]), object_pairs_hook=unique)["prix_usd_mtok"]
+            assert p["glm-5-3-flash-uncensored"] == [0.2, 0.8] and p["glm-5-3-uncensored"] == [3.0, 5.0], p
+            print(p)
+          - "{{ dossier_empire }}/config/budget_glm.json"
+      changed_when: false

@@ -1,0 +1,65 @@
+---
+- name: Recherche des clés en double dans les JSON de configuration (le dernier gagnerait en silence)
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import glob, json, os, sys
+        mal = []
+        def garde(paires, f):
+            vus = set()
+            for k, _ in paires:
+                if k in vus:
+                    mal.append("%s : clé %s en double" % (f, k))
+                vus.add(k)
+            return dict(paires)
+        for f in sorted(glob.glob(os.path.join(sys.argv[1], "*.json"))):
+            try:
+                json.load(open(f), object_pairs_hook=lambda p, f=f: garde(p, f))
+            except ValueError as e:
+                mal.append("%s : illisible (%s)" % (f, e))
+        print("\n".join(mal))
+      - "{{ budget_glm_dossier_json }}"
+  register: budget_glm_doublons
+  changed_when: false
+  check_mode: false
+
+- name: Table des prix GLM présente
+  ansible.builtin.stat:
+    path: "{{ budget_glm_fichier }}"
+  register: budget_glm_stat
+
+- name: Lecture de la table des prix GLM
+  ansible.builtin.slurp:
+    src: "{{ budget_glm_fichier }}"
+  register: budget_glm_brut
+  when: budget_glm_stat.stat.exists
+
+- name: Prix GLM justes (une clé par modèle, le flash au prix du flash)
+  ansible.builtin.copy:
+    dest: "{{ budget_glm_fichier }}"
+    content: >-
+      {{ (budget_glm_brut.content | b64decode | from_json)
+         | combine({'prix_usd_mtok': budget_glm_prix})
+         | to_nice_json(indent=1, sort_keys=false, ensure_ascii=false) }}
+    mode: "{{ budget_glm_stat.stat.mode }}"
+    backup: true
+  register: budget_glm_fixe
+  when:
+    - budget_glm_stat.stat.exists
+    - >-
+      ((budget_glm_brut.content | b64decode | from_json).prix_usd_mtok | default({})) != budget_glm_prix
+      or (budget_glm_fichier ~ ' :') in budget_glm_doublons.stdout
+
+- name: Plus aucune clé en double (le fichier des prix compte comme réglé s'il vient d'être réécrit)
+  ansible.builtin.assert:
+    that: budget_glm_restants | length == 0
+    fail_msg: "Clés en double : {{ budget_glm_restants | join(' ; ') }}"
+    quiet: true
+  vars:
+    budget_glm_restants: >-
+      {{ budget_glm_doublons.stdout_lines
+         | reject('match', '^' ~ (budget_glm_fichier | regex_escape) ~ ' :')
+         | list
+         if budget_glm_fixe is changed else budget_glm_doublons.stdout_lines }}
