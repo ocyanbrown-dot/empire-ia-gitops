@@ -5,9 +5,9 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 323 modules
+- Total : 325 modules
 - PROPOSÉ : 67
-- DÉCIDÉ : 62
+- DÉCIDÉ : 64
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
 - NON MESURÉ : 21
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 3
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 158** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 160** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -359,5 +359,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 319 | Windows-MCP (piloter le bureau Windows du portable) | CursorTouch/Windows-MCP (★12 989 relevé le 16/12 17:45) | Hermes pilote le portable (fenêtres, clavier, souris) par le maillage ; tâche planifiée à l'ouverture de session d'Ocyan, écoute réservée au VPS | portable | DÉCIDÉ 17:53 ; mise en service au lot 9 | 17:53 | à mesurer | Ocyan 16/12 17:53 UTC « GÉNIAL. met tout se qui faut en service dès que possible » |
 | 320 | icm-architect (compétence Hermes : carte du système + restructurer) | compétence Hermes icm-architect (dépôt et étoiles relevés le 16/12 17:45, non revérifié depuis) | mode « carte du système » en service ; mode « restructurer » seulement sur un oui d'Ocyan à chaque fois | VPS (Hermes) | DÉCIDÉ 17:53 ; mise en service au lot 9 | 17:53 | à mesurer | Ocyan 16/12 17:53 UTC « GOOD tiens moi au courant. (le mode restructurer est génial aussi » ; restructurer seulement sur son oui |
 | 321 | gpt-researcher (recherche approfondie obligatoire avant tout verdict de module) | assafelovic/gpt-researcher (★31 200 relevé le 16/12 17:45, Apache-2.0) | contre la fermeture prématurée : aucun verdict « module le plus qualifié du marché » sans un rapport gpt-researcher joint | VPS (sur GLM flash) | DÉCIDÉ 17:53 ; mise en service au lot 9 | 17:53 | à mesurer | Ocyan 16/12 17:53 UTC « OUI ABSOLUMENT » (obligatoire avant tout verdict de module) |
-| 322 | verification-before-completion (compétence Superpowers) | obra/superpowers, compétence verification-before-completion (étoiles non revérifiées) | rien n'est dit fini sans la preuve lancée et lue ; jumelée à gpt-researcher avant chaque verdict de module | VPS (Hermes) | DÉCIDÉ 17:53 ; mise en service au lot 9 | 17:53 | à mesurer | Ocyan 16/12 17:53 UTC « OUI ABSOLUMENT » (obligatoire avant tout verdict de module) |
+| 322 | verification-before-completion (compétence Superpowers) | obra/superpowers, compétence verification-before-completion (★339 109 relevé le 16/12 18:50, MIT) | rien n'est dit fini sans la preuve lancée et lue ; jumelée à gpt-researcher avant chaque verdict de module | VPS (Hermes) | DÉCIDÉ 17:53 ; mise en service au lot 9 | 17:53 | à mesurer | Ocyan 16/12 17:53 UTC « OUI ABSOLUMENT » (obligatoire avant tout verdict de module) |
 | 323 | Règle GLM = toujours flash (glm-5-3-flash-uncensored), sauf demande explicite d'Ocyan | agentgateway (agentgateway/agentgateway) sert les deux modèles ; règle de conduite, pas un module | le gros modèle (glm-5-3-uncensored) expirait et chargeait le VPS ; banc du repli sur refus, crochets et tâches cron passent au flash | VPS | DÉCIDÉ 17:57 ; lot 8c | 17:57 | à mesurer | Ocyan 16/12 17:57 UTC « ATTENTION a bien utiliser glm flash et non le gros modele » |
+| 324 | systematic-debugging (compétence Superpowers) : aucune correction sans cause racine trouvée | obra/superpowers, compétence systematic-debugging (★339 109 relevé le 16/12 18:50, MIT) | contre la réparation paresseuse : enquête de cause racine (reproduire, tracer, hypothèse, test) avant toute correction ; jumelée à verification-before-completion | VPS (Hermes) + lots GitOps | DÉCIDÉ 18:45 ; règle appliquée dès le lot 8e (Bonjour), compétence posée dans Hermes au lot 9 | 18:45 | à mesurer | Ocyan 16/12 18:45 UTC « une IA propose de supprimer quelque chose au lieu de bien réparer… comportement de lâche/lazy » |
+| 325 | Règle : face à une erreur, réparer la cause, jamais supprimer pour la faire taire | règle de conduite (méthode systematic-debugging), pas un module | une suppression n'est jamais une réparation ; seules restent les suppressions qu'Ocyan a demandées lui-même (LiteLLM, cli-gh) | partout | DÉCIDÉ 18:45 | 18:45 | à mesurer | Ocyan 16/12 18:45 UTC « une IA propose de supprimer quelque chose au lieu de bien réparer… comportement de lâche/lazy » |

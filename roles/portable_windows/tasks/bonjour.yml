@@ -1,0 +1,65 @@
+---
+# Bonjour et la protection LSA (fenêtre « mdnsNSP.dll bloqué » sur le portable, 16/12).
+# Cause racine (méthode systematic-debugging, Ocyan 16/12 18:45 : réparer, ne pas supprimer) :
+#  - Windows 11 a la protection LSA (RunAsPPL) : LSASS ne charge que des modules signés par Microsoft.
+#  - Bonjour inscrit mdnsNSP.dll comme « fournisseur de noms » Winsock ; LSASS résout des noms, donc tente de le
+#    charger, et Windows le bloque à chaque démarrage. Apple n'a sorti aucune version signée pour LSA (la dernière,
+#    3.1.0.1, garde un mdnsNSP.dll de 2015).
+#  - Ce fournisseur ne sert plus : Windows 10/11 résout lui-même les noms .local (mDNS intégré au client DNS).
+# Réparation : désinscrire SEULEMENT le fournisseur de noms par sa propre fonction officielle (regsvr32 /u),
+# garder Bonjour et son service, garder la protection LSA. Aucun fichier supprimé, aucun logiciel retiré.
+# Le diagnostic tourne toujours (lecture seule) ; la réparation seulement avec  -e portable_bonjour_reparer=true
+# (oui d'Ocyan : réglage système du portable).
+- name: Bonjour et protection LSA, diagnostic (lecture seule)
+  ansible.windows.win_powershell:
+    script: |
+      $r = [ordered]@{}
+      $app = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue
+      $r.bonjour = ($app | Where-Object DisplayName -like 'Bonjour*' | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }) -join ' ; '
+      $r.logiciels_apple_ou_qui_l_installent = ($app | Where-Object { $_.Publisher -match 'Apple|Adobe' } | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" } | Sort-Object -Unique) -join ' ; '
+      $dll = @('C:\Program Files\Bonjour\mdnsNSP.dll','C:\Program Files (x86)\Bonjour\mdnsNSP.dll') | Where-Object { Test-Path $_ }
+      $r.dll = ($dll | ForEach-Object { $s = Get-AuthenticodeSignature $_; "$_ version $((Get-Item $_).VersionInfo.FileVersion) signée par $($s.SignerCertificate.Subject -replace ',.*','') ($($s.Status))" }) -join ' ; '
+      $lsa = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction SilentlyContinue
+      $r.protection_lsa = "RunAsPPL=$($lsa.RunAsPPL) RunAsPPLBoot=$($lsa.RunAsPPLBoot)"
+      $cat = (netsh winsock show catalog) -join "`n"
+      $r.fournisseur_de_noms_inscrit = [bool]($cat -match 'Bonjour')
+      $r.service_bonjour = (Get-Service 'Bonjour Service' -ErrorAction SilentlyContinue).Status
+      $md = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue).EnableMDNS
+      $r.mdns_de_windows = if ($md -eq 0) { 'coupé (EnableMDNS=0)' } else { 'actif' }
+      $ev = Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CodeIntegrity/Operational'; StartTime=(Get-Date).AddDays(-7)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'mdnsNSP' }
+      $r.blocages_7_jours = @($ev).Count
+      $r.GetEnumerator() | ForEach-Object { "$($_.Key) : $($_.Value)" }
+      $Ansible.Changed = $false
+  register: portable_bonjour_diag
+  tags: [bonjour]
+
+- name: Bonjour, diagnostic affiché
+  ansible.builtin.debug:
+    var: portable_bonjour_diag.output
+  tags: [bonjour]
+
+- name: Bonjour, désinscrire seulement le fournisseur de noms de LSASS (Bonjour et la protection LSA restent)
+  when: portable_bonjour_reparer | default(false) | bool
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      if (-not ((netsh winsock show catalog) -join "`n" -match 'Bonjour')) { Write-Output 'déjà réparé'; $Ansible.Changed = $false; return }
+      $md = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue).EnableMDNS
+      if ($md -eq 0) { throw 'mDNS de Windows coupé : le fournisseur de Bonjour sert encore, rien touché' }
+      try { Checkpoint-Computer -Description 'Empire IA avant Bonjour LSA' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Output 'point de restauration créé' }
+      catch { Write-Output "point de restauration non créé : $($_.Exception.Message)" }
+      foreach ($d in @('C:\Program Files\Bonjour\mdnsNSP.dll','C:\Program Files (x86)\Bonjour\mdnsNSP.dll')) {
+        if (Test-Path $d) { $p = Start-Process regsvr32.exe -ArgumentList '/s','/u',"`"$d`"" -Wait -PassThru; Write-Output "regsvr32 /u $d : code $($p.ExitCode)" }
+      }
+      $reste = (netsh winsock show catalog) -join "`n" -match 'Bonjour'
+      if ($reste) { throw 'le fournisseur de Bonjour est encore inscrit' }
+      Write-Output "fournisseur désinscrit ; service Bonjour : $((Get-Service 'Bonjour Service' -ErrorAction SilentlyContinue).Status) ; effet au prochain redémarrage"
+      $Ansible.Changed = $true
+  register: portable_bonjour_reparation
+  tags: [bonjour]
+
+- name: Bonjour, réparation affichée
+  when: portable_bonjour_reparer | default(false) | bool
+  ansible.builtin.debug:
+    var: portable_bonjour_reparation.output
+  tags: [bonjour]

@@ -88,3 +88,7 @@
   register: portable_nomad_lance
   changed_when: portable_nomad_lance.rc == 0
   failed_when: false
+
+- name: Bonjour et la protection LSA (diagnostic ; réparation sur oui d'Ocyan)
+  ansible.builtin.import_tasks: bonjour.yml
+  tags: [bonjour]
