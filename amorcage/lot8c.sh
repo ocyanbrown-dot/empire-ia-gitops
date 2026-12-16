@@ -70,7 +70,7 @@ prefect() { local O="$E/lot8c_prefect.txt" U=prefect-server.service F N0 N1 H; :
   crontab -l 2>/dev/null | grep -n 'prefect' >> "$O"
   N0=$(journalctl --user -u $U --since -60min -o cat 2>/dev/null | grep -c '^Started')
   F=$(systemctl --user show $U -p FragmentPath --value)
-  [ -n "$F" ] && [ -f "$F" ] && [ ! -L "$F" ] && cp -n "$F" ~/sauvegardes/systemd/prefect-server.service.avant-8c
+  [ -n "$F" ] && [ -f "$F" ] && [ ! -L "$F" ] && { [ -e ~/sauvegardes/systemd/prefect-server.service.avant-8c ] || cp "$F" ~/sauvegardes/systemd/prefect-server.service.avant-8c; }
   systemctl --user disable --now $U >> "$O" 2>&1
   pkill -u "$(id -u)" -f 'prefect server start' 2>/dev/null
   if [ -f ~/sauvegardes/systemd/prefect-server.service.avant-8c ] && [ "${F#$HOME/.config/systemd/user/}" != "$F" ] && [ ! -L "$F" ]; then rm -f -- "$F"; fi
