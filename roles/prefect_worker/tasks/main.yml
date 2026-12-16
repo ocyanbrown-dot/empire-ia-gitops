@@ -38,7 +38,8 @@
     src: "{{ uv_venv }}/bin/uv"
     dest: "{{ uv_binaire }}"
     state: link
-  when: not uv_present.stat.exists
+  # En essai à blanc, pip n'a rien installé : le lien vers un uv qui n'existe pas encore n'est pas vérifiable.
+  when: not uv_present.stat.exists and not ansible_check_mode
 
 - name: Prefect installé par uv seulement s'il manque ou n'est pas à la bonne version, version {{ prefect_version }}
   ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }}"
