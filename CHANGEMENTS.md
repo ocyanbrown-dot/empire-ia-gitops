@@ -231,3 +231,6 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 
 ## 16/12 19:00 UTC : lot 8f
 - Bonjour : le lot 8e disait « fournisseur non inscrit » malgré 735 blocages ; la vérification par netsh à distance n est pas fiable. Diagnostic refait par le registre (NameSpace_Catalog5 64 et 32 bits), paquets LSA, détail et nombre des blocages par jour. Lecture seule. La réparation vérifie aussi par le registre.
+
+## 16/12 19:10 UTC : Renovate
+- Après l installation de l app Mend par Ocyan : aucune PR, aucun ticket, aucune branche Renovate sur le dépôt. Config posée directement (renovate.json) : mineures groupées une fois par semaine (lundi avant 6 h, heure de Toronto), majeures sur clic dans le tableau, alertes de sécurité tout de suite, 3 jours d attente après une sortie, jamais de fusion automatique (les lots appliquent). Versions figées des rôles annotées « # renovate: » (headscale, jq, rea, scrapling, prefect, nomad) ; requirements.yml lu par le gestionnaire ansible-galaxy. Validé par renovate-config-validator.

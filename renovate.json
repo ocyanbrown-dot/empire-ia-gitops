@@ -1,0 +1,38 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Empire IA : Renovate propose, les lots appliquent. Jamais de fusion automatique : chaque PR est lue, fusionnée, puis appliquée par ansible-pull (VPS, tour) ou par un lot (portable).",
+  "extends": ["config:recommended"],
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Renovate : tableau des mises à jour",
+  "timezone": "America/Toronto",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 0,
+  "automerge": false,
+  "labels": ["renovate"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": { "enabled": true, "schedule": ["at any time"], "minimumReleaseAge": null, "labels": ["renovate", "sécurité"] },
+  "packageRules": [
+    {
+      "description": "Toutes les mises à jour mineures et correctives ensemble, une seule PR par semaine",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "mises à jour de la semaine"
+    },
+    {
+      "description": "Versions majeures : une PR chacune, ouverte seulement sur clic dans le tableau",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Versions figées dans les rôles Ansible, annotées « # renovate: »",
+      "managerFilePatterns": ["/^roles/[^/]+/defaults/main\\.yml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n[a-z_]+: \"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ]
+}

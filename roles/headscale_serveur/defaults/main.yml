@@ -1,5 +1,6 @@
 ---
 headscale_deb: ""
+# renovate: datasource=github-releases depName=juanfont/headscale extractVersion=^v(?<version>.+)$
 headscale_version: "0.29.8"
 headscale_config: /etc/headscale/config.yaml
 # Seules ces clés sont imposées ; le reste garde les valeurs par défaut du paquet officiel.

@@ -11,6 +11,7 @@ modeles:
     default: opus
 
 # cron/jobs.json : Git garde la définition des tâches, pas leur état d'exécution (filtre clean de Git)
+# renovate: datasource=github-releases depName=jqlang/jq extractVersion=^jq-(?<version>.+)$
 jq_version: "1.8.1"
 jq_binaire: "/home/{{ utilisateur }}/.local/bin/jq"
 hermes_dossier: "/home/{{ utilisateur }}/.hermes"
@@ -28,6 +29,7 @@ hermes_filtre_jobs: >-
 # et bloquait l'ouverture de Hermes (session.create). Il est maintenant installé une seule fois
 # (npm i -g --prefix ~/.local rea-agents@7.1.0), lancé directement, et chargé seulement quand on l'appelle
 # (lazy, option officielle de Hermes, tools/mcp/models.py), avec plus de temps pour se connecter.
+# renovate: datasource=npm depName=rea-agents
 hermes_rea_version: "7.1.0"
 hermes_rea_binaire: "/home/{{ utilisateur }}/.local/bin/rea"
 hermes_mcp_serveurs:
