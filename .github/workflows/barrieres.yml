@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
@@ -37,7 +37,15 @@ jobs:
       - name: Syntaxe du playbook
         run: ansible-playbook --syntax-check site.yml
       - name: ansible-lint (profil production)
-        run: ansible-lint --profile production
+        shell: bash
+        run: |
+          set -o pipefail
+          ansible-lint --profile production -f pep8 2>&1 | tee /tmp/lint.log
+      - name: En cas d'échec, les défauts deviennent des annotations
+        if: failure()
+        shell: bash
+        run: |
+          tail -60 /tmp/lint.log 2>/dev/null | while IFS= read -r l; do echo "::error title=ansible-lint::$l"; done
 
   molecule:
     name: 2. Molecule sur Ubuntu 24.04
@@ -45,7 +53,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Ansible et Molecule (versions figées), dans le Python du système comme sur le VPS
         run: |
           python3 -m venv ~/ci
@@ -60,8 +68,24 @@ jobs:
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
           mkdir -p ~/empire-ia/etat ~/.config/systemd/user
-      - name: Molecule test (convergence, idempotence, sondes)
-        run: molecule test
+      - name: Molecule test (essai à blanc, convergence, idempotence, sondes)
+        shell: bash
+        run: |
+          set -o pipefail
+          molecule test 2>&1 | tee /tmp/molecule.log
+      - name: En cas d'échec, la fin du journal devient une annotation lisible sans ouvrir GitHub
+        if: failure()
+        shell: bash
+        run: |
+          f=/tmp/molecule.log; [ -s "$f" ] || f=/dev/null
+          grep -nE 'fatal:|FAILED|ERROR|failed=[1-9]|changed=[1-9]|CRITICAL' "$f" | tail -40 > /tmp/err.txt || true
+          tail -80 "$f" >> /tmp/err.txt
+          python3 - <<'EOP'
+          t = open("/tmp/err.txt", errors="replace").read()[-60000:]
+          for i in range(0, len(t), 4000):
+              part = t[i:i+4000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Molecule {i//4000 + 1}::{part}")
+          EOP
 
   valide:
     name: 3. La branche valide avance
@@ -70,7 +94,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: valide = ce commit (avance seulement, jamais de retour en arrière)
