@@ -3,10 +3,15 @@
 #     (4 cœurs, charge 1,3). Zéro perte : la base est copiée (l'original reste sur le VPS), on compte les exécutions avant
 #     et après ; si le compte diffère ou si quoi que ce soit échoue, retour automatique au serveur du VPS.
 #     Les appelants ne changent rien : 127.0.0.1:4200 du VPS mène à la tour par un tunnel autossh (-L).
-#  B. agentgateway : le seul modèle qui bloquait la bascule (glm-5-3-uncensored, pas de réponse en 90 s) est essayé
-#     avec 240 s des deux côtés, sa route et l'erreur exacte s'affichent (secrets masqués). Aucune bascule dans ce lot.
+#  B. agentgateway (en place depuis la relance du lot 6, 16/12 16:08) : chaque modèle répond-il encore, le repli sur refus
+#     de LiteLLM (content_policy_fallbacks) existe-t-il dans agentgateway, et que lit bascule_glm.py (retour de Claude jeudi).
+#     Lecture seule : rien ne redémarre LiteLLM.
 #  C. Portable : le maillage voit-il 100.64.0.3 ? Si SSH répond, Nomad client s'installe (secteur seulement).
 #  D. Mesure 60 s du VPS par unité systemd et par script, pour choisir les prochains déménagements. Lecture seule.
+#  E. Ootto : Hermes voit-il les compétences ootto- (liens) ? Sinon les liens deviennent des copies.
+#  F. Connecteur : un scan gitleaks prend 12 s sur le VPS chargé. Betterleaks (successeur annoncé par l'auteur de gitleaks,
+#     mêmes options) est mesuré sur le même fichier ; il remplace gitleaks seulement s'il est plus rapide ET s'il attrape
+#     un faux jeton de test. Sinon rien ne change. Retour automatique si le connecteur ne repart pas.
 E=~/empire-ia/etat; G=~/.cache/empire-ia-gitops; mkdir -p "$E" ~/.config/empire-ia
 git -C "$G" merge -q --ff-only origin/main 2>/dev/null
 masque() { sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g; s/((api[_-]?key|token|secret|password|authorization|bearer)["'"'"' :=]+)[^ ,"'"'"']+/\1***/Ig'; }
@@ -66,25 +71,24 @@ PY
   echo "VPS sans le serveur, 2 min après : charge $(sleep 100; cut -d' ' -f1-3 /proc/loadavg)" >> "$O"; rm -f "$B" "$B.compte"; }
 
 # ---------- B ----------
-passerelle() { local O="$E/lot7_agentgateway.txt" C=~/.config/agentgateway M=glm-5-3-uncensored; : > "$O"
-  local B; B=$(command -v agentgateway || ls ~/.local/bin/agentgateway 2>/dev/null)
-  [ -x "$B" ] && [ -f "$C/config_essai.yaml" ] || { echo "ÉCHEC : fichiers absents" >> "$O"; return; }
-  echo "== route de $M dans agentgateway (config_essai.yaml) ==" >> "$O"
-  grep -n -B3 -A14 "$M\b" "$C/config_essai.yaml" | grep -v "flash-uncensored" | head -40 | masque | cut -c1-180 >> "$O"
-  echo "== $M dans LiteLLM ==" >> "$O"; grep -n -A10 "model_name: *$M\b" ~/empire-ia/litellm-glm/*.yaml 2>/dev/null | head -14 | masque | cut -c1-180 >> "$O"
-  systemd-run --user --unit=agentgateway-essai7 --collect -p EnvironmentFile="$C/env" "$B" -f "$C/config_essai.yaml" >/dev/null 2>&1; sleep 6
-  local CLE; CLE=$(grep -E '^LITELLM_MASTER_KEY=' "$C/env" | cut -d= -f2-)
-  local q='{"model":"'"$M"'","messages":[{"role":"user","content":"Réponds seulement : ok"}],"max_tokens":5}'
-  for port in 5798 15798; do local R h=(); [ "$port" = 5798 ] && [ -n "$CLE" ] && h=(-H "Authorization: Bearer $CLE")
-    R=$(curl -s -m 240 -w '\n%{http_code} en %{time_total} s' "127.0.0.1:$port/v1/chat/completions" -H 'content-type: application/json' "${h[@]}" -H 'X-Porte-Appelant: tos_production' -d "$q" 2>&1)
-    echo "port $port : $(echo "$R" | tail -1) ; corps : $(echo "$R" | head -n -1 | tr '\n' ' ' | masque | cut -c1-220)" >> "$O"; done
-  echo "== journal de l'essai ==" >> "$O"; journalctl --user -u agentgateway-essai7 -n 12 --no-pager 2>/dev/null | grep -iE "error|timeout|$M|upstream" | masque | cut -c1-200 | tail -8 >> "$O"
-  systemctl --user stop agentgateway-essai7 2>/dev/null; }
+passerelle() { local O="$E/lot7_agentgateway.txt" C=~/.config/agentgateway; : > "$O"
+  echo "agentgateway : $(systemctl --user is-active agentgateway.service) ; LiteLLM : $(systemctl --user is-active litellm-glm.service) ($(systemctl --user is-enabled litellm-glm.service 2>&1))" >> "$O"
+  local n c; for n in $(tr ' ' '\n' < "$C/noms" | grep -v '\*' | grep .); do
+    c=$(curl -s -o /dev/null -w '%{http_code}' -m 90 127.0.0.1:5798/v1/chat/completions -H 'content-type: application/json' -H 'X-Porte-Appelant: tos_production' \
+      -d '{"model":"'"$n"'","messages":[{"role":"user","content":"Réponds seulement : ok"}],"max_tokens":5}'); echo "  $n | $c" >> "$O"; done
+  echo "== repli sur refus : agentgateway (config_prod.yaml) ==" >> "$O"
+  grep -n -iE 'fallback|repli|policy|refus|uncensored' "$C/config_prod.yaml" 2>/dev/null | head -12 | masque | cut -c1-160 >> "$O"
+  echo "== repli sur refus : LiteLLM (gardé sur disque) ==" >> "$O"
+  python3 -c "import yaml,sys;c=yaml.safe_load(open(sys.argv[1]));print((c.get('router_settings') or {}).get('content_policy_fallbacks'))" ~/empire-ia/litellm-glm/config.yaml 2>&1 | cut -c1-200 >> "$O"
+  local f; f=$(find ~/empire-ia ~/.local/bin -maxdepth 3 -name 'bascule_glm.py' -not -path '*/_venvs/*' 2>/dev/null | head -1)
+  echo "== bascule_glm.py ($f) : adresses et services ==" >> "$O"
+  [ -n "$f" ] && grep -n -E '5798|5799|litellm|LiteLLM|agentgateway|base_url|systemctl' "$f" | head -14 | masque | cut -c1-170 >> "$O"; }
 
 # ---------- C ----------
 portable() { local O="$E/lot7_portable.txt" K=~/.ssh/empire_portable; : > "$O"
   echo "maillage : $(tailscale status 2>/dev/null | grep '100.64.0.3' | tr -s ' ' | cut -c1-140)" >> "$O"
   echo "ping maillage : $(timeout 20 tailscale ping -c 3 100.64.0.3 2>&1 | tail -1 | cut -c1-140)" >> "$O"
+  echo "Headscale : $(timeout 20 headscale nodes list 2>&1 | grep -iE 'portable|100\.64\.0\.3|elitebook|desktop' | tr -s ' ' | cut -c1-160)" >> "$O"
   local R; R=$(ssh -i "$K" -o BatchMode=yes -o ConnectTimeout=12 -o StrictHostKeyChecking=accept-new ocyan@100.64.0.3 hostname 2>&1 | tr -d '\r' | tail -1)
   echo "SSH vers le portable : $R" >> "$O"
   ssh -i "$K" -o BatchMode=yes -o ConnectTimeout=12 ocyan@100.64.0.3 'whoami' >/dev/null 2>&1 || { echo "PORTABLE INJOIGNABLE : allumé, branché et réveillé ? Nomad pas installé" >> "$O"; return; }
@@ -106,12 +110,49 @@ mesure() { local O="$E/lot7_mesure.txt"; : > "$O"
   echo "== crontab ==" >> "$O"; crontab -l 2>/dev/null | grep -vE '^#|^$' | cut -c1-140 >> "$O"
   echo "charge à la fin : $(cut -d' ' -f1-3 /proc/loadavg)" >> "$O"; }
 
-prefect & passerelle & portable & mesure & wait
-for f in prefect agentgateway portable mesure; do echo "== $f ==" >> "$E/resume_lot7.txt"; cat "$E/lot7_$f.txt" >> "$E/resume_lot7.txt" 2>/dev/null; done
+# ---------- E ----------
+ootto() { local O="$E/lot7_ootto.txt" S=~/.hermes/skills; : > "$O"
+  local liens noms L vus=0 x; liens=$(find "$S" -maxdepth 1 -name 'ootto-*' -type l | wc -l); echo "liens ootto- : $liens" >> "$O"
+  L=$(timeout 180 ~/.local/bin/hermes skills list 2>&1); echo "Hermes liste $(echo "$L" | wc -l) lignes" >> "$O"
+  noms=$(find "$S" -maxdepth 1 -name 'ootto-*' -type l | head -5 | while read -r l; do grep -m1 -oP '^name:\s*\K.+' "$l/SKILL.md" 2>/dev/null; done)
+  for x in $noms; do echo "$L" | grep -qF "$x" && vus=$((vus+1)); done; echo "sur 5 compétences ootto prises au hasard, Hermes en voit $vus" >> "$O"
+  if [ "$vus" = 0 ] && [ "$liens" -gt 0 ] && [ "$(echo "$L" | wc -l)" -gt 10 ]; then
+    find "$S" -maxdepth 1 -name 'ootto-*' -type l | while read -r l; do t=$(readlink -f "$l"); [ -d "$t" ] && rm "$l" && cp -r "$t" "$l"; done
+    L=$(timeout 180 ~/.local/bin/hermes skills list 2>&1); vus=0; for x in $noms; do echo "$L" | grep -qF "$x" && vus=$((vus+1)); done
+    echo "liens changés en copies (sources gardées dans vole/ootto-ai) : Hermes en voit maintenant $vus sur 5" >> "$O"; fi; }
+
+# ---------- F ----------
+connecteur() { local O="$E/lot7_connecteur.txt" D=~/empire-ia/vole/mcp-duet V=1.10.0; : > "$O"
+  local F=$D/composite.py C=~/.cache/empire-outils/betterleaks-$V J tg tb rg rb fg fb
+  mkdir -p "$C"; J=$(curl -s -m 30 "https://api.github.com/repos/betterleaks/betterleaks/releases/tags/v$V")
+  local TU SU; TU=$(echo "$J" | grep -oE '"browser_download_url": *"[^"]+linux_(x64|amd64)\.tar\.gz"' | cut -d'"' -f4 | head -1)
+  SU=$(echo "$J" | grep -oE '"browser_download_url": *"[^"]+checksums\.txt"' | cut -d'"' -f4 | head -1)
+  [ -n "$TU" ] && [ -n "$SU" ] || { echo "Betterleaks v$V : archive ou sommes de contrôle introuvables, gitleaks gardé" >> "$O"; return; }
+  ( cd "$C" && curl -sLO -m 120 "$TU" && curl -sLO -m 60 "$SU" && grep " $(basename "$TU")\$" "$(basename "$SU")" | sha256sum -c --quiet && tar xzf "$(basename "$TU")" betterleaks ) \
+    || { echo "Betterleaks : somme de contrôle fausse ou téléchargement raté, gitleaks gardé" >> "$O"; return; }
+  local jeton="ghp_$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36)" A=(stdin --no-banner --no-color --redact -l error --exit-code 7)
+  mesure() { local t0 t1; t0=$(date +%s.%N); timeout 120 "$1" "${A[@]}" < "$2" >/dev/null 2>&1; echo "$? $(awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}')"; }
+  read -r rg tg < <(mesure "$D/outils/bin/gitleaks" "$E/resume_lot6.txt"); read -r rb tb < <(mesure "$C/betterleaks" "$E/resume_lot6.txt")
+  fg=$(echo "token = $jeton" | timeout 120 "$D/outils/bin/gitleaks" "${A[@]}" >/dev/null 2>&1; echo $?); fb=$(echo "token = $jeton" | timeout 120 "$C/betterleaks" "${A[@]}" >/dev/null 2>&1; echo $?)
+  echo "charge : $(cut -d' ' -f1-3 /proc/loadavg)" >> "$O"
+  echo "gitleaks : fichier ordinaire ${tg} s (code $rg), faux jeton code $fg ; betterleaks $V : ${tb} s (code $rb), faux jeton code $fb" >> "$O"
+  if [ "$rb" = 0 ] && [ "$fb" = 7 ] && awk -v a="$tb" -v b="$tg" 'BEGIN{exit !(a<b)}'; then
+    cp -p "$F" "$F.avant-lot7" && install -m 0755 "$C/betterleaks" "$D/outils/bin/betterleaks" \
+      && sed -i 's#^GITLEAKS = f"{ICI}/outils/bin/gitleaks".*#GITLEAKS = f"{ICI}/outils/bin/betterleaks"   # betterleaks/betterleaks v'"$V"' (sha256 verifie, lot 7) ; gitleaks garde a cote#' "$F"
+    systemctl --user restart mcp-duet.service; sleep 10
+    local h; h=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -X POST 127.0.0.1:8765/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"lot7","version":"1"}}}')
+    if [ "$(systemctl --user is-active mcp-duet.service)" = active ] && [ "$h" = 200 ]; then echo "CONNECTEUR : betterleaks en place (gitleaks gardé à côté)" >> "$O"
+    else cp -p "$F.avant-lot7" "$F"; systemctl --user restart mcp-duet.service; echo "RETOUR à gitleaks (connecteur muet, code $h)" >> "$O"; fi
+  else echo "CONNECTEUR : gitleaks gardé (betterleaks pas plus rapide ou n'attrape pas le faux jeton)" >> "$O"; fi; }
+
+prefect & passerelle & portable & mesure & ootto & connecteur & wait
+for f in prefect agentgateway portable mesure ootto connecteur; do echo "== $f ==" >> "$E/resume_lot7.txt"; cat "$E/lot7_$f.txt" >> "$E/resume_lot7.txt" 2>/dev/null; done
 echo "lot 7 fini $(date -u +%FT%TZ)" >> "$E/resume_lot7.txt"
 clear 2>/dev/null; echo "===== LOT 7 (copie tout ce qui est entre les deux barres) ====="
 grep -vE '^réglages' "$E/lot7_prefect.txt" | cut -c1-200
-grep -E '^port |^ÉCHEC' "$E/lot7_agentgateway.txt" | cut -c1-200
+grep -vE '^$' "$E/lot7_agentgateway.txt" | cut -c1-200
+cut -c1-200 "$E/lot7_ootto.txt" "$E/lot7_connecteur.txt"
 cut -c1-200 "$E/lot7_portable.txt"
 head -8 "$E/lot7_mesure.txt" | cut -c1-150
 echo "====="

@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 16:40 UTC : lot 7 revu après la bascule vers agentgateway, rôle des portables Ubuntu, registre 302
+- Pourquoi : Ocyan a relancé le lot 6 à 16:08 ; agentgateway a remplacé LiteLLM (14 sur 14 pareils). Le diagnostic du modèle muet ne sert plus.
+- Lot 7, partie B : vérifie chaque modèle sur agentgateway, cherche le repli sur refus (content_policy_fallbacks de LiteLLM) dans agentgateway et lit ce que bascule_glm.py appelle. Rien ne redémarre LiteLLM (arrêté, désactivé, fichiers gardés comme filet).
+- Lot 7, partie E : vérifie que Hermes voit les compétences ootto- (liens) ; sinon liens changés en copies.
+- Lot 7, partie F : Betterleaks mesuré contre gitleaks ; remplace seulement s'il est plus rapide et attrape un faux jeton ; retour automatique.
+- Portable : Headscale dit quand il a été vu la dernière fois.
+- Nouveau rôle alimentation_portable et groupe portables_ubuntu (vide) : portables du père d'Ocyan, clients Nomad seulement.
+- Registre : lignes 293 à 302 ; ligne 290 corrigée (le 3e serveur Nomad doit être toujours branché, pas un portable qui dort).
+
 ## 16/12 14:00 UTC : lot 7, serveur Prefect déménagé sur la tour (rôle prefect_serveur)
 - Pourquoi : le VPS (2 cœurs) refuse tous les départs depuis le 15/12 (charge 9 à 16) et Prefect y est injoignable ; la tour (4 cœurs) est à 1,3. Ocyan a dit oui aux services lourds sur la tour le 16/12 à 01:25 UTC.
 - Comment : amorcage/lot7.sh copie la base SQLite (l'original reste sur le VPS), lance le serveur sur la tour, relie 127.0.0.1:4200 du VPS à la tour par autossh -L, compare le nombre d'exécutions avant et après, et revient tout seul au serveur du VPS en cas d'écart.

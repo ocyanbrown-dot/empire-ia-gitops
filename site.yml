@@ -64,6 +64,14 @@
   roles:
     - nomad
 
+# Portables Ubuntu du père d'Ocyan (16/12 : « au moins 5 », à venir) : clients Nomad de classe portable,
+# secteur ou batterie publié à Nomad chaque minute, couvercle fermé sans mise en veille sur le secteur.
+- name: Portables Ubuntu (secteur ou batterie)
+  hosts: portables_ubuntu
+  tags: [root, nomad, portables_ubuntu]
+  roles:
+    - alimentation_portable
+
 # Les jobs Nomad sont soumis depuis le VPS au serveur de la tour, après l'installation.
 # Les workers Prefect sont dans nomad/brouillons/ (pas soumis) : le worker de la tour tourne déjà en service systemd.
 - name: Jobs Nomad (tout fichier de nomad/jobs, soumis seul toutes les 30 min par ansible-pull)

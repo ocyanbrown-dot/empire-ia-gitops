@@ -1,0 +1,9 @@
+#!/bin/sh
+# Géré par Ansible (rôle alimentation_portable). Dit à Nomad si ce portable est sur le secteur ou sur batterie.
+# Les travaux lourds demandent meta.alimentation = "secteur" : débranché, Nomad ne lui en donne plus de nouveaux.
+etat=batterie
+for f in /sys/class/power_supply/*; do
+  [ "$(cat "$f/type" 2>/dev/null)" = Mains ] && [ "$(cat "$f/online" 2>/dev/null)" = 1 ] && etat=secteur
+done
+[ "$(cat /run/nomad-alimentation 2>/dev/null)" = "$etat" ] && exit 0
+NOMAD_ADDR={{ nomad_adresse_locale }} /usr/bin/nomad node meta apply alimentation="$etat" && echo "$etat" > /run/nomad-alimentation

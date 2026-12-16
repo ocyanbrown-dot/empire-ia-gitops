@@ -1,0 +1,2 @@
+---
+nomad_adresse_locale: "http://{{ ansible_facts['tailscale0'].ipv4.address | default('127.0.0.1') }}:4646"
