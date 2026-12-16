@@ -36,15 +36,53 @@
     mode: "0644"
   become: true
 
-- name: Une seule empreinte forte par fichier (posé seulement après la preuve du lot sur une copie de la config)
-  ansible.builtin.copy:
-    dest: /etc/aide/aide.conf.d/00_empire_ia_empreintes
-    content: |
-      # Géré par GitOps (rôle aide_resserre, lot 9b4) : sha512 seul au lieu de 10 empreintes par fichier.
-      {{ aide_empreintes_conf }}
-    mode: "0644"
-  become: true
+- name: Une seule empreinte forte par fichier, la config d'avant remise si aide la refuse
   when: aide_empreintes_conf | length > 0
+  become: true
+  block:
+    - name: Empreintes de « Full » redéfinies (mêmes attributs qu'Ubuntu, sha512 seul comme empreinte)
+      ansible.builtin.copy:
+        dest: /etc/aide/aide.conf.d/00_empire_ia_empreintes
+        content: |
+          # Géré par GitOps (rôle aide_resserre, lot 9b4) : sha512 seul au lieu de 10 empreintes par fichier.
+          {{ aide_empreintes_conf }}
+        mode: "0644"
+        backup: true
+      register: aide_emp
+
+    - name: Aide accepte la config et ne calcule plus que sha512 sur /etc/passwd
+      ansible.builtin.shell: |
+        set -o pipefail
+        aide --config {{ aide_conf }} --config-check >/dev/null 2>&1 || { echo CONFIG-REFUSEE; exit 0; }
+        aide --config {{ aide_conf }} --path-check=f:/etc/passwd 2>&1 | head -2
+      args:
+        executable: /bin/bash
+      register: aide_emp_preuve
+      changed_when: false
+      failed_when: >-
+        'CONFIG-REFUSEE' in aide_emp_preuve.stdout
+        or 'sha512' not in aide_emp_preuve.stdout
+        or aide_emp_preuve.stdout is search('md5|sha1|rmd160|tiger|crc32|haval|gost|sha256|whirlpool')
+      when: aide_emp.changed and not ansible_check_mode
+
+  rescue:
+    - name: Config précédente remise (aide n'est jamais laissé avec une config refusée)
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ aide_emp.backup_file }}"
+        dest: /etc/aide/aide.conf.d/00_empire_ia_empreintes
+        mode: "0644"
+      when: aide_emp.backup_file is defined
+
+    - name: Fichier retiré s'il n'existait pas avant (retour exact à l'état d'avant)
+      ansible.builtin.file:
+        path: /etc/aide/aide.conf.d/00_empire_ia_empreintes
+        state: absent
+      when: aide_emp.backup_file is not defined
+
+    - name: Arrêt avec la raison (le passage root passe au rouge dans Gatus)
+      ansible.builtin.fail:
+        msg: "aide refuse « {{ aide_empreintes_conf }} » : {{ aide_emp_preuve.stdout | default('') | truncate(300) }}"
 
 - name: Base remise à jour après chaque passage (COPYNEWDB=yes) ; rien n'est filtré du rapport
   ansible.builtin.lineinfile:

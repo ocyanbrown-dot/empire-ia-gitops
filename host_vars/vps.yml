@@ -27,3 +27,9 @@ prefect_pool: vps
 prefect_nom_worker: vps-1
 prefect_limite: 1
 prefect_unite: prefect-worker-vps.service
+
+# aide (lot 9b4, Ocyan « en autant qu'elle ne rate rien ») : « Full » garde tous les attributs d'Ubuntu (InodeData = droits,
+# propriétaire, type, taille, blocs, inode, liens, ACL, SELinux, xattrs, attributs ext, capacités ; m = date, c = changement)
+# et ne calcule plus qu'une empreinte, sha512, au lieu de 10. Le lot a prouvé sur une copie que redéfinir « Full » est pris
+# en compte (redéfinir « H » ou « Checksums » ne l'est pas : Full est déjà calculé quand aide.conf.d est lu).
+aide_empreintes_conf: "Full = InodeData+m+c+sha512"
