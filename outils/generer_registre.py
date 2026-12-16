@@ -252,6 +252,11 @@ FIN=[
     ['models.dev (table des prix des modèles, sans LiteLLM)','anomalyco/models.dev (★7 958 relevé le 16/12, MIT)','prix et fenêtres de contexte à jour (dont GLM flash chez Z.ai) ; tâche Prefect quotidienne, dernière bonne copie gardée ; le routeur de modèles la lit, puis le paquet LiteLLM part au complet','VPS','DÉCIDÉ 19:21 ; lot 9b','19:21'],
     ['Gatus, 2e vérification « a-t-il produit quelque chose ? » pour chaque outil','TwiN/gatus (★13 154 relevé le 16/12, Apache-2.0), déjà en service','chaque outil : signe de vie (heartbeat) ET preuve de travail (ex. Renovate : tableau à jour, PR dans la fenêtre prévue) ; sinon rouge','VPS','DÉCIDÉ 19:21 ; lot 9b','19:21'],
     ['Guardrails AI, validateur de sortie (remplace la GARDE r25 maison)','guardrails-ai/guardrails (★7 600 relevé le 22/11, non revérifié depuis, Apache-2.0), validateur RegexMatch','vérifie que chaque réponse de Hermes à Ocyan finit par un identifiant de tâche ou un geste exact, par le crochet officiel transform_llm_output de Hermes ; les tests -z ne sont plus jugés ; la garde CoVe du même plugin part (ligne 145)','VPS (Hermes)','DÉCIDÉ 19:14 ; lot 9c','19:14'],
+    ['Horizon (veille IA en direct : collecte, note, doublons, résumé, MCP)','Thysrael/Horizon (★15 967 relevé le 16/12 19:40, MIT)','toutes les 4 h par Prefect sur la tour : Hacker News, Reddit, versions des dépôts suivis, blogues des fournisseurs ; filtre de règles et mémoire des liens déjà vus AVANT tout appel GLM flash (règle du squelette) ; sortie vers Hermes (MCP) et liste des modules candidats pour le registre','tour','DÉCIDÉ 19:31 ; lot 9c','19:31'],
+    ['RSSHub (flux pour les sites qui n\'en ont pas)','DIYgod/RSSHub (★47 695 relevé le 16/12 19:40, AGPL-3.0)','donne à Horizon les tendances GitHub et les sites sans flux','tour','DÉCIDÉ 19:31 ; lot 9c','19:31'],
+    ['changedetection.io (pages de nouveautés sans flux)','dgtlmoon/changedetection.io (★36 470 relevé le 16/12 19:40, Apache-2.0)','surveille toutes les 6 h les pages de nouveautés de Z.ai, OpenAI, Anthropic et NousResearch ; mode HTTP simple','tour','DÉCIDÉ 19:31 ; lot 9c','19:31'],
+    ['Claude Desktop avec l\'utilisation de l\'ordinateur (pilotage du portable quand Ocyan est devant)','Claude Desktop (Anthropic, app officielle, compris dans le forfait) + Windows-MCP (ligne 319)','pilote le portable avec Arrêt et Échap, permission par app ; accepte Windows-MCP comme serveur local','portable','DÉCIDÉ 19:31 ; réglage au lot 9c','19:31'],
+    ['Open WebUI (parler à Hermes à la voix)','open-webui/open-webui (★161 251 relevé le 16/12 19:40)','interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642)','tour','DÉCIDÉ 19:31 ; lot 9c','19:31'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -305,6 +310,7 @@ def decide(c):
     if k in ('324','325'): return 'Ocyan 16/12 18:45 UTC « une IA propose de supprimer quelque chose au lieu de bien réparer… comportement de lâche/lazy »'
     if k in ('326','327','328','329','330'): return 'Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT »'
     if k in ('331','332','333','334'): return 'Ocyan 16/12 19:21 UTC « OUI À TOUT »'
+    if k in ('336','337','338','339','340'): return 'Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure »'
     if k=='335': return 'Ocyan 16/12 19:14 UTC « si oui faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'
     if k=='131': return 'remplacer par Guardrails AI (ligne 335) : Ocyan 16/12 19:14 UTC « faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'
     if k=='323': return 'Ocyan 16/12 17:57 UTC « ATTENTION a bien utiliser glm flash et non le gros modele »'

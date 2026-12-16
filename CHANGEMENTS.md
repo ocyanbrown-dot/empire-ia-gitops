@@ -1,5 +1,9 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:50 UTC : registre 336 à 340 (Ocyan 19:31 « OKAY. prend le meilleure »)
+- Veille IA : Horizon (Thysrael/Horizon) sur la tour toutes les 4 h, avec RSSHub et changedetection.io ; filtre de règles et mémoire des liens vus avant tout appel GLM flash.
+- Pilotage du portable : Claude Desktop avec l'utilisation de l'ordinateur (+ Windows-MCP) ; voix vers Hermes par Open WebUI. Agent S n'est pas retenu (son app fait tourner Claude Code ou Codex, pas Agent S3).
+
 ## 16/12 19:45 UTC : lot 8g fini, lot 8h (restauration du système du portable)
 - Lot 8g, preuve : 0 refus de mdnsNSP en 15 min contre 37 l'heure d'avant ; 0 entrée Bonjour au catalogue ; ELITEBOOK840G8.local résolu avant et après ; service Bonjour en marche. Point de restauration non créé : « service désactivé ».
 - Lot 8h (rôle portable_windows, restauration.yml, tag restauration) : lit l'état de VSS, swprv, SDRSVC, la stratégie de groupe, l'événement 7040 (qui a changé le démarrage, quand) ; sans stratégie, remet VSS et swprv en manuel (réglage d'origine), active la protection de C:, plafond 5 %, crée un point s'il n'y en a aucun de moins de 7 jours, et le vérifie.

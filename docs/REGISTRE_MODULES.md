@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 335 modules
-- DÉCIDÉ : 74
+- Total : 340 modules
+- DÉCIDÉ : 79
 - PROPOSÉ : 67
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 3
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 170** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 175** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -373,3 +373,8 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 333 | models.dev (table des prix des modèles, sans LiteLLM) | anomalyco/models.dev (★7 958 relevé le 16/12, MIT) | prix et fenêtres de contexte à jour (dont GLM flash chez Z.ai) ; tâche Prefect quotidienne, dernière bonne copie gardée ; le routeur de modèles la lit, puis le paquet LiteLLM part au complet | VPS | DÉCIDÉ 19:21 ; lot 9b | 19:21 | à mesurer | Ocyan 16/12 19:21 UTC « OUI À TOUT » |
 | 334 | Gatus, 2e vérification « a-t-il produit quelque chose ? » pour chaque outil | TwiN/gatus (★13 154 relevé le 16/12, Apache-2.0), déjà en service | chaque outil : signe de vie (heartbeat) ET preuve de travail (ex. Renovate : tableau à jour, PR dans la fenêtre prévue) ; sinon rouge | VPS | DÉCIDÉ 19:21 ; lot 9b | 19:21 | à mesurer | Ocyan 16/12 19:21 UTC « OUI À TOUT » |
 | 335 | Guardrails AI, validateur de sortie (remplace la GARDE r25 maison) | guardrails-ai/guardrails (★7 600 relevé le 22/11, non revérifié depuis, Apache-2.0), validateur RegexMatch | vérifie que chaque réponse de Hermes à Ocyan finit par un identifiant de tâche ou un geste exact, par le crochet officiel transform_llm_output de Hermes ; les tests -z ne sont plus jugés ; la garde CoVe du même plugin part (ligne 145) | VPS (Hermes) | DÉCIDÉ 19:14 ; lot 9c | 19:14 | à mesurer | Ocyan 16/12 19:14 UTC « si oui faut le dégager pour le remplacer par le module officiel le plus qualifié du marché » |
+| 336 | Horizon (veille IA en direct : collecte, note, doublons, résumé, MCP) | Thysrael/Horizon (★15 967 relevé le 16/12 19:40, MIT) | toutes les 4 h par Prefect sur la tour : Hacker News, Reddit, versions des dépôts suivis, blogues des fournisseurs ; filtre de règles et mémoire des liens déjà vus AVANT tout appel GLM flash (règle du squelette) ; sortie vers Hermes (MCP) et liste des modules candidats pour le registre | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 337 | RSSHub (flux pour les sites qui n'en ont pas) | DIYgod/RSSHub (★47 695 relevé le 16/12 19:40, AGPL-3.0) | donne à Horizon les tendances GitHub et les sites sans flux | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 338 | changedetection.io (pages de nouveautés sans flux) | dgtlmoon/changedetection.io (★36 470 relevé le 16/12 19:40, Apache-2.0) | surveille toutes les 6 h les pages de nouveautés de Z.ai, OpenAI, Anthropic et NousResearch ; mode HTTP simple | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 339 | Claude Desktop avec l'utilisation de l'ordinateur (pilotage du portable quand Ocyan est devant) | Claude Desktop (Anthropic, app officielle, compris dans le forfait) + Windows-MCP (ligne 319) | pilote le portable avec Arrêt et Échap, permission par app ; accepte Windows-MCP comme serveur local | portable | DÉCIDÉ 19:31 ; réglage au lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 340 | Open WebUI (parler à Hermes à la voix) | open-webui/open-webui (★161 251 relevé le 16/12 19:40) | interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642) | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
