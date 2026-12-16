@@ -20,6 +20,8 @@
       tags: [ccr]
     - role: outils_utilisateur
       tags: [outils]
+    - role: prefect_serveur
+      tags: [prefect]
 
 - name: Tour (empire-ia-tour)
   hosts: tour
@@ -35,6 +37,8 @@
     - role: outils_utilisateur
       tags: [outils]
       vars: {scrapling_ici: true}
+    - role: prefect_serveur
+      tags: [prefect]
 
 # Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
 # 15/12 21:30 UTC : le maillage TOURNE DÉJÀ (Headscale 0.29.8, contrôle http://10.77.0.1:8080 ;

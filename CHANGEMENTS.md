@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 14:00 UTC : lot 7, serveur Prefect déménagé sur la tour (rôle prefect_serveur)
+- Pourquoi : le VPS (2 cœurs) refuse tous les départs depuis le 15/12 (charge 9 à 16) et Prefect y est injoignable ; la tour (4 cœurs) est à 1,3. Ocyan a dit oui aux services lourds sur la tour le 16/12 à 01:25 UTC.
+- Comment : amorcage/lot7.sh copie la base SQLite (l'original reste sur le VPS), lance le serveur sur la tour, relie 127.0.0.1:4200 du VPS à la tour par autossh -L, compare le nombre d'exécutions avant et après, et revient tout seul au serveur du VPS en cas d'écart.
+- Ensuite le rôle prefect_serveur garde cet état ; il ne fait rien tant que le lot 7 n'a pas posé ses marqueurs. L'ancien tunnel -R sort de host_vars/vps.yml (Ansible ne l'arrête pas, le lot 7 le fait).
+- Aussi dans le lot 7 : diagnostic de glm-5-3-uncensored sur agentgateway (240 s, sans bascule), nouvel essai du portable, mesure processeur du VPS par unité.
+
 ## 16/12 01:50 UTC : lot 6, outils officiels, portable dans l'inventaire, registre 292
 - Pourquoi : décisions d'Ocyan de 01:25 (« OUI » lot 6, « OK je veux tout », « il faut régler ça », Ootto MIT seulement, rea-unlimited) et laptop prêt à 01:32 (droits corrigés).
 - amorcage/lot6.sh : connecteur (délai cherché sous toutes ses formes, extrait du code affiché, temps réel d'un scan gitleaks, vraie lecture), bascule agentgateway refaite sans le motif « glm-* », portable (essai SSH puis Nomad), copie des dépôts MIT d'Ootto-AI, outils, mesures pour le lot 7.

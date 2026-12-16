@@ -1,0 +1,10 @@
+# Géré par Ansible (empire-ia-gitops, rôle prefect_serveur).
+[Unit]
+Description=Prefect serveur 127.0.0.1:4200 (déménagé du VPS le 16/12, base SQLite ~/.prefect/prefect.db)
+After=network-online.target
+[Service]
+ExecStart={{ prefect_serveur_binaire }} server start --host 127.0.0.1 --port 4200
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

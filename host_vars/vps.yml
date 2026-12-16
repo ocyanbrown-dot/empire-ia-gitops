@@ -2,11 +2,9 @@
 # Quel cerveau Hermes utilise. Jeudi 17 déc. (retour du quota Claude) : changer "glm" en "claude", commit, c'est tout.
 modele_actif: glm
 
-tunnels_autossh:
-  - nom: prefect-tunnel-tour
-    description: "autossh : Prefect du VPS (127.0.0.1:4200) visible sur la tour en 127.0.0.1:4200"
-    hote: tour
-    options: "-R 4200:127.0.0.1:4200"
+# Ancien tunnel prefect-tunnel-tour (-R 4200) retiré de la liste : le serveur Prefect part sur la tour (rôle prefect_serveur,
+# lot 7). Tant que le lot 7 n'a pas tourné, l'ancien tunnel continue de tourner tel quel (Ansible ne l'arrête pas).
+tunnels_autossh: []
 
 # Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
 nomad_classe: leger

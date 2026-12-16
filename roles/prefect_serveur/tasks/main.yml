@@ -1,0 +1,49 @@
+---
+- name: Le déménagement de Prefect est-il fait ? (marqueur posé par amorcage/lot7.sh)
+  ansible.builtin.stat:
+    path: "{{ prefect_serveur_marqueur_tour if inventory_hostname == 'tour' else prefect_serveur_marqueur_vps }}"
+  register: prefect_demenage
+
+- name: Tour - unité du serveur Prefect
+  ansible.builtin.template:
+    src: prefect-server.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-server.service"
+    mode: "0664"
+  register: prefect_unite_tour
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists
+
+- name: Tour - serveur Prefect actif
+  ansible.builtin.systemd_service:
+    name: prefect-server.service
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if prefect_unite_tour.changed else 'started' }}"
+    daemon_reload: "{{ prefect_unite_tour.changed }}"
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+
+- name: VPS - unité du passage vers la tour
+  ansible.builtin.template:
+    src: prefect-vers-tour.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-vers-tour.service"
+    mode: "0664"
+  register: prefect_unite_vps
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists
+
+- name: VPS - ancien serveur et ancien tunnel arrêtés (fichiers et base gardés)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    enabled: false
+    state: stopped
+  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  failed_when: false
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
+
+- name: VPS - passage vers la tour actif
+  ansible.builtin.systemd_service:
+    name: prefect-vers-tour.service
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if prefect_unite_vps.changed else 'started' }}"
+    daemon_reload: "{{ prefect_unite_vps.changed }}"
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode

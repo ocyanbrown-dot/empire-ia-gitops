@@ -1,0 +1,7 @@
+---
+# Serveur Prefect déménagé du VPS (2 cœurs, bridé) vers la tour (Ocyan 16/12 01:25 « OUI » aux services lourds sur la tour).
+# Rien ne bouge tant que amorcage/lot7.sh n'a pas fait le déménagement (copie de la base, preuve du même nombre
+# d'exécutions) et posé ses marqueurs : ce rôle ne fait ensuite que garder cet état.
+prefect_serveur_marqueur_tour: "{{ ansible_facts.env.HOME }}/.config/empire-ia/prefect_serveur_ici"
+prefect_serveur_marqueur_vps: "{{ ansible_facts.env.HOME }}/.config/empire-ia/prefect_sur_tour"
+prefect_serveur_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
