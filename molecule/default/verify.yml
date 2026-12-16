@@ -93,9 +93,10 @@
     - name: Les règles d'Empire IA et les exceptions sont bien chargées
       ansible.builtin.shell: |
         set -o pipefail
-        falco -L 2>/dev/null | grep -c \
+        # json_output est activé : falco -L sort tout sur une ligne, on compte donc les noms trouvés, pas les lignes.
+        falco -L 2>/dev/null | grep -o \
           -e "Ecriture dans un dossier systeme (Empire IA)" -e "Ecriture dans un dossier stable de godadmin (Empire IA)" \
-          -e "Read sensitive file untrusted" -e "Fileless execution via memfd_create"
+          -e "Read sensitive file untrusted" -e "Fileless execution via memfd_create" | sort -u | wc -l
       args:
         executable: /bin/bash
       register: falco_regles_vues
