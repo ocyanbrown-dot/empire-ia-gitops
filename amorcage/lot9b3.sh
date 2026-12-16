@@ -11,7 +11,7 @@
 #  4. aide passe maintenant après tout le reste (priorité la plus basse, plafond 20 % d'un cœur), sans rien vérifier de moins.
 E=~/empire-ia/etat; G=~/.cache/empire-ia-gitops
 # Barrières 1 et 2 : le lot ne lit que la branche « valide », que GitHub n'avance qu'après ansible-lint et Molecule verts.
-git -C "$G" fetch -q origin main valide 2>/dev/null
+git -C "$G" fetch -q origin +refs/heads/valide:refs/remotes/origin/valide +refs/heads/main:refs/remotes/origin/main 2>/dev/null
 if ! git -C "$G" rev-parse -q --verify origin/valide >/dev/null; then
   echo "ARRÊT : la branche valide n'existe pas encore (barrières GitHub pas encore vertes). Rien n'a été touché."; exit 1; fi
 git -C "$G" checkout -q --detach origin/valide
