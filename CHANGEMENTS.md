@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 01:50 UTC : lot 6, outils officiels, portable dans l'inventaire, registre 292
+- Pourquoi : décisions d'Ocyan de 01:25 (« OUI » lot 6, « OK je veux tout », « il faut régler ça », Ootto MIT seulement, rea-unlimited) et laptop prêt à 01:32 (droits corrigés).
+- amorcage/lot6.sh : connecteur (délai cherché sous toutes ses formes, extrait du code affiché, temps réel d'un scan gitleaks, vraie lecture), bascule agentgateway refaite sans le motif « glm-* », portable (essai SSH puis Nomad), copie des dépôts MIT d'Ootto-AI, outils, mesures pour le lot 7.
+- roles/outils_utilisateur : TruffleHog 3.100.1, Litestream 0.5.21, restic 0.20.0 depuis les versions officielles, somme SHA-256 vérifiée, dans ~/.local/bin sans sudo ; Scrapling 0.5.4 sur la tour seulement (attend python3-venv s'il manque). Testé en local : 2e passage changed=0.
+- roles/portable_windows : Tailscale installé et joint seulement s'il manque (le portable est déjà 100.64.0.3) ; Nomad démarré tout de suite après l'installation.
+- inventory/hosts.yml : portable décommenté (ocyan@100.64.0.3, clé empire_portable). La minuterie ne le touche jamais (--limit vps,tour).
+- Registre : 262, 263 réécrits ; zéro perte 267 à 272 et lot 6 275 à 278 décidés par Ocyan ; 281 à 292 ajoutés (rea original, exterminateur d'appels, auto-amélioration, Nomad 3 serveurs, NUT, Kingfisher).
+
 ## 16/12 01:05 UTC : appel sans nom impossible, Nomad seul, zéro perte, indexation, registre 280
 - Pourquoi : questions d'Ocyan de 00:52 (« appelait sans nom », Nomad autonome, « je veux rien perdre », Ootto, rea, réflexe de compétence) et de 01:00 et 01:03 (tout indexer, Scrapling).
 - Appel sans nom : clé par programme sur agentgateway testée en local (sans clé 401, programme non autorisé 403, bonne clé 200, nom écrit par la passerelle). docs/audit/agentgateway_cles_par_programme.md.

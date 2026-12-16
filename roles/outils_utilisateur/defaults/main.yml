@@ -1,0 +1,26 @@
+---
+# Outils officiels installés dans ~/.local/bin (sans sudo), versions et sommes SHA-256 figées.
+# Sommes lues le 16/12 01:40 UTC dans les fichiers de sommes officiels de chaque version GitHub.
+# Ocyan 16/12 01:25 « OK je veux tout » (zéro perte) et « OUI » (TruffleHog, Scrapling).
+outils_bin: "{{ ansible_facts.env.HOME }}/.local/bin"
+outils_cache: "{{ ansible_facts.env.HOME }}/.cache/empire-outils"
+outils_binaires:
+  - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
+    version: "3.100.1"
+    url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz"
+    sha256: "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+    format: tgz
+  - nom: litestream          # benbjohnson/litestream, copie continue des bases SQLite
+    version: "0.5.21"
+    url: "https://github.com/benbjohnson/litestream/releases/download/v0.5.21/litestream-0.5.21-linux-x86_64.tar.gz"
+    sha256: "c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c914cb6"
+    format: tgz
+  - nom: restic              # restic/restic, sauvegarde chiffrée des fichiers
+    version: "0.20.0"
+    url: "https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2"
+    sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7"
+    format: bz2
+# Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
+scrapling_version: "0.5.4"
+scrapling_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/scrapling"
+scrapling_ici: false

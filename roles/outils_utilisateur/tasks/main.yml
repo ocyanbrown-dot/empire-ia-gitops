@@ -1,0 +1,61 @@
+---
+- name: Dossiers des outils
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ outils_bin }}", "{{ outils_cache }}"]
+
+- name: Archive officielle téléchargée, somme SHA-256 vérifiée
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ outils_cache }}/{{ item.url | basename }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "0644"
+  loop: "{{ outils_binaires }}"
+  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+
+- name: Binaire extrait (archive tar.gz)
+  ansible.builtin.unarchive:
+    src: "{{ outils_cache }}/{{ item.url | basename }}"
+    dest: "{{ outils_cache }}"
+    remote_src: true
+    include: ["{{ item.nom }}"]
+    creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+  loop: "{{ outils_binaires | selectattr('format', 'equalto', 'tgz') | list }}"
+  loop_control: {label: "{{ item.nom }}"}
+
+- name: Binaire extrait (archive bz2)
+  ansible.builtin.shell:
+    cmd: "bzip2 -dc {{ outils_cache }}/{{ item.url | basename }} > {{ outils_cache }}/{{ item.nom }}"
+    creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+  loop: "{{ outils_binaires | selectattr('format', 'equalto', 'bz2') | list }}"
+  loop_control: {label: "{{ item.nom }}"}
+
+- name: Binaire copié dans ~/.local/bin, version marquée
+  ansible.builtin.shell:
+    cmd: "install -m 0755 {{ outils_cache }}/{{ item.nom }} {{ outils_bin }}/{{ item.nom }} && touch {{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+    creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+  loop: "{{ outils_binaires }}"
+  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+
+- name: Python sait créer un environnement (paquet python3-venv présent) ?
+  ansible.builtin.command: python3 -m venv {{ outils_cache }}/venv_essai
+  register: outils_venv_ok
+  changed_when: false
+  failed_when: false
+  when: scrapling_ici | bool
+
+- name: Scrapling attend le paquet python3-venv (ligne sudo), rien d'installé pour l'instant
+  ansible.builtin.debug:
+    msg: "python3-venv manque sur {{ inventory_hostname }} : Scrapling sera installé après la ligne sudo."
+  when: scrapling_ici | bool and outils_venv_ok.rc != 0
+
+# Lecteur seulement (Fetcher, analyse, robots d'exploration). Le mode StealthyFetcher qui contourne
+# les protections anti-robot reste ÉTEINT (Ocyan 16/12 01:25, archives/decisions_refus.md).
+- name: Scrapling dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "scrapling[fetchers]=={{ scrapling_version }}"
+    virtualenv: "{{ scrapling_venv }}"
+    virtualenv_command: python3 -m venv
+  when: scrapling_ici | bool and outils_venv_ok.rc == 0

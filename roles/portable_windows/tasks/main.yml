@@ -5,19 +5,27 @@
     that: nomad_version_windows | length > 0
     fail_msg: "Remplir nomad_version_windows (même version que la tour) avant de gérer le portable."
 
-- name: Tailscale installé (installeur officiel MSI)
+- name: Le portable est-il déjà dans le maillage ? (adresse 100.64.x)
+  ansible.windows.win_command: '"C:\Program Files\Tailscale\tailscale.exe" ip -4'
+  register: portable_ip_maillage
+  changed_when: false
+  failed_when: false
+
+- name: Tailscale installé (installeur officiel MSI), seulement s'il manque
   ansible.windows.win_package:
     path: "{{ tailscale_msi_url }}"
     state: present
     arguments: /quiet
+  when: portable_ip_maillage.rc != 0
 
-- name: Rejoindre le maillage (clé lue sur le VPS)
+- name: Rejoindre le maillage (clé lue sur le VPS), seulement s'il n'y est pas déjà
   ansible.windows.win_command: >-
     "C:\Program Files\Tailscale\tailscale.exe" up --login-server {{ maillage_url }}
     --auth-key {{ tailscale_authkey }} --hostname portable --unattended
   no_log: true
   register: portable_tailscale
   changed_when: portable_tailscale.rc == 0
+  when: portable_ip_maillage.stdout is not search('^100\\.64\\.', multiline=True)
 
 - name: Dossiers de Nomad
   ansible.windows.win_file:
@@ -70,3 +78,9 @@
     restart_interval: PT1M
     state: present
     enabled: true
+
+- name: Nomad démarré tout de suite (Windows refuse si le portable est sur batterie)
+  ansible.windows.win_command: schtasks /Run /TN EmpireIA-Nomad
+  register: portable_nomad_lance
+  changed_when: portable_nomad_lance.rc == 0
+  failed_when: false
