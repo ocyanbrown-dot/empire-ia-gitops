@@ -1,5 +1,9 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:20 UTC : Renovate sort du mode silencieux, lot 8g vérifie aussi le nom .local
+- Renovate : `"mode": "full"` dans renovate.json. L'app hébergée de Mend met les dépôts en mode silencieux par défaut (doc Renovate, hosted apps config) ; l'option du dépôt passe avant ce réglage du portail, sans clic chez Mend. Preuve attendue : le ticket « Renovate : tableau des mises à jour » apparaît au prochain passage.
+- Lot 8g : la preuve compte aussi les entrées Bonjour restantes au catalogue (attendu 0), résout le nom .local du portable avant et après, et vérifie que le service Bonjour tourne encore.
+
 ## 16/12 19:15 UTC : lot 8g (Bonjour, réparation de la cause, prête, appliquée seulement quand Ocyan la lance)
 - Cause prouvée par le lot 8f : mdnsNSP.dll est inscrite comme fournisseur de noms dans le catalogue Winsock (64 et 32 bits, actifs). Tout processus qui résout un nom la charge, dont des svchost protégés qui refusent le code non signé Microsoft : 741 refus (3033) en 7 jours, 536 le 16/12, depuis le redémarrage du 15/12. Notre rôle n'a pas touché la protection LSA (RunAsPPL déjà à 2).
 - Réparation : désinscription officielle de la DLL (regsvr32 /u) après un point de restauration ; Bonjour et son service restent ; mDNS de Windows prend les noms .local (déjà actif).

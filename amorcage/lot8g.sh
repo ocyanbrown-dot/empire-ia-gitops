@@ -5,7 +5,8 @@
 # 741 refus (événement 3033) en 7 jours, 536 le 16/12. Windows résout déjà les noms .local lui-même (mDNS actif).
 # Réparation : la fonction de désinscription officielle de la DLL (regsvr32 /u), précédée d'un point de restauration.
 # Bonjour, son service et la protection LSA restent en place. Retour arrière : regsvr32 sur la même DLL.
-# Preuve : 15 minutes après, on compte les refus 3033 depuis la réparation, à comparer aux ~28 par heure d'avant.
+# Preuve : 15 minutes après : refus 3033 depuis la réparation (contre l'heure d'avant), entrées Bonjour restantes au
+# catalogue (attendu 0), nom .local du portable résolu avant et après, service Bonjour toujours en marche.
 E=~/empire-ia/etat; G=~/.cache/empire-ia-gitops
 git -C "$G" merge -q --ff-only origin/main 2>/dev/null
 S="$E/resume_lot8g.txt"; echo "lot 8g lancé $(date -u +%FT%TZ)" > "$S"
@@ -30,6 +31,6 @@ grep -E '^fatal' -A2 "$E/lot8g_portable.log" | head -4 | cut -c1-200 >> "$S"
 T=$(date -u +%FT%TZ); echo "réparation finie $T, mesure dans 15 min" >> "$S"
 sleep 900
 ( cd "$G" && ~/.local/bin/ansible-playbook -i inventory/hosts.yml site.yml --limit portable --tags bonjour -e portable_bonjour_mesure_depuis="$T" 2>&1 ) > "$E/lot8g_mesure.log"
-M=$(grep -oE 'refus_depuis_reparation=[0-9]+ en [0-9]+ min ; refus_heure_avant=[0-9]+' "$E/lot8g_mesure.log" | head -1)
+M=$(grep -oE 'refus_depuis_reparation=[^"]*' "$E/lot8g_mesure.log" | head -1)
 echo "mesure : ${M:-absente, voir lot8g_mesure.log}" >> "$S"
 echo "lot 8g fini $(date -u +%FT%TZ)" >> "$S"; cat "$S"

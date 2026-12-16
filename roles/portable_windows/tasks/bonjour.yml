@@ -66,6 +66,7 @@
       if (-not (Get-Bonjour)) { Write-Output 'déjà réparé'; $Ansible.Changed = $false; return }
       $md = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters' -ErrorAction SilentlyContinue).EnableMDNS
       if ($md -eq 0) { throw 'mDNS de Windows coupé : le fournisseur de Bonjour sert encore, rien touché' }
+      $nom = "$env:COMPUTERNAME.local"; try { $ip = ([System.Net.Dns]::GetHostAddresses($nom) | Select-Object -First 1).IPAddressToString; Write-Output "resolution_local avant : $nom -> $ip" } catch { Write-Output "resolution_local avant : $nom -> échec" }
       try { Checkpoint-Computer -Description 'Empire IA avant Bonjour LSA' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Output 'point de restauration créé' }
       catch { Write-Output "point de restauration non créé : $($_.Exception.Message)" }
       foreach ($d in @('C:\Program Files\Bonjour\mdnsNSP.dll','C:\Program Files (x86)\Bonjour\mdnsNSP.dll')) {
@@ -96,7 +97,9 @@
       $apres = Compte $t (Get-Date)
       $avant = Compte $t.AddMinutes(-60) $t
       $min = [int]((Get-Date) - $t).TotalMinutes
-      Write-Output "refus_depuis_reparation=$apres en $min min ; refus_heure_avant=$avant"
+      $nom = "$env:COMPUTERNAME.local"; $res = try { ([System.Net.Dns]::GetHostAddresses($nom) | Select-Object -First 1).IPAddressToString } catch { 'échec' }
+      $restant = @(foreach ($c in 'Catalog_Entries64','Catalog_Entries') { Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Services\WinSock2\Parameters\NameSpace_Catalog5\$c" -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty $_.PSPath).LibraryPath -match 'mdnsNSP' } }).Count
+      Write-Output "refus_depuis_reparation=$apres en $min min ; refus_heure_avant=$avant ; entrees_bonjour_au_catalogue=$restant ; resolution_local=$nom -> $res ; service_bonjour=$((Get-Service 'Bonjour Service' -ErrorAction SilentlyContinue).Status)"
       $Ansible.Changed = $false
   register: portable_bonjour_mesure
   changed_when: false
