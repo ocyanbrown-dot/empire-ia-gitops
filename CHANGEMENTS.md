@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:30 UTC : Renovate, deux défauts réparés
+- Constat : Renovate travaille depuis 19:00 (PR d'accueil fermée seule à 19:02 parce que renovate.json était déjà dans main, tableau ouvert à 19:02). Le diagnostic « mode silencieux » de 19:01 était faux : la vérification est passée juste avant son premier passage. Le réglage « mode: full » reste, comme garde si le portail repasse en silencieux.
+- Défaut 1, « Config Migration Needed » : dependencyDashboardTitle est l'ancienne forme ; passé à dependencyDashboard { enabled, title } (forme que donne renovate-config-validator --strict, Renovate 45.39.1).
+- Défaut 2, 4 collections non trouvées : le commentaire en fin de ligne « name: x.y  # github.com/... » était lu comme nom du paquet. Commentaires mis sur leur propre ligne ; les noms redeviennent artis3n.tailscale, ansible.windows, community.windows, community.general (source Galaxy).
+- Preuve attendue : au prochain passage, le tableau n'a plus ni migration ni avertissement de recherche.
+
 ## 16/12 19:20 UTC : Renovate sort du mode silencieux, lot 8g vérifie aussi le nom .local
 - Renovate : `"mode": "full"` dans renovate.json. L'app hébergée de Mend met les dépôts en mode silencieux par défaut (doc Renovate, hosted apps config) ; l'option du dépôt passe avant ce réglage du portail, sans clic chez Mend. Preuve attendue : le ticket « Renovate : tableau des mises à jour » apparaît au prochain passage.
 - Lot 8g : la preuve compte aussi les entrées Bonjour restantes au catalogue (attendu 0), résout le nom .local du portable avant et après, et vérifie que le service Bonjour tourne encore.

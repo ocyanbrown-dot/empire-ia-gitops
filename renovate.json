@@ -5,8 +5,10 @@
   "extends": [
     "config:recommended"
   ],
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Renovate : tableau des mises à jour",
+  "dependencyDashboard": {
+    "enabled": true,
+    "title": "Renovate : tableau des mises à jour"
+  },
   "timezone": "America/Toronto",
   "schedule": [
     "before 6am on monday"
