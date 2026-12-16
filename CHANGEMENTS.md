@@ -1,5 +1,12 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 18:10 UTC : lot 8c (Prefect du VPS masqué, GLM toujours flash, LiteLLM, date énergie)
+- Pourquoi : le lot 8b a montré que prefect-server.service était relancé 36 fois par heure sur le VPS alors que le serveur Prefect est sur la tour depuis le lot 7 ; c'était la vraie source de la charge. Ocyan 17:57 : « ATTENTION a bien utiliser glm flash et non le gros modele » (le banc du repli sur refus était rouge parce que le gros modèle expirait).
+- prefect_serveur : sur le VPS, les anciennes unités Prefect sont copiées dans ~/sauvegardes/systemd puis masquées (systemd mask), à chaque passage.
+- hermes_config : MEMORY.md de Hermes à 4 000 caractères au lieu de 2 200 (rien effacé) ; clé fixe et publique pour les fournisseurs qui passent par agentgateway (pas un secret) ; la config est réécrite dès qu'un réglage déclaré diffère.
+- amorcage/lot8c.sh : mesure corrigée (une unité en boucle n'est plus comptée plusieurs fois), tout appel au gros modèle passe au flash, claude-empire lit agentgateway, LiteLLM supprimé si le banc flash est vert, date de reset de l'énergie au 17/12 avec report hebdomadaire, ligne de doctrine.
+- Registre 318 à 323 (décisions d'Ocyan 17:53 et 17:57) ; 306 et 307 portent ses mots de 17:53.
+
 ## 16/12 17:50 UTC : lot 8b, délestage du VPS, Hermes rouvert, réglages posés une seule fois
 - Pourquoi : Hermes ne s'ouvre plus (session.create coupé), charge 20 sur 2 cœurs, admis_total 0. Les minuteries qui tournent chaque minute ou toutes les 5 min et Hermes sont restés sur le VPS ; les lots 6 et 7 n'avaient déplacé que les gros services. rea passait par npx (30 s, tué) ; 3 tâches cron demandaient « sonnet », inconnu d'agentgateway (404).
 - amorcage/lot8b.sh : mesure du processeur par unité avant et après (systemd-cgtop, top, total « Consumed » du journal) ; 13 minuteries arrêtées jusqu'au jeudi 17/12 07:00 avec retour automatique (empire-reprise-jeudi.timer, Persistent) ; tâches métier et GitOps dans ouvriers.slice (CPUQuota 50 %, Nice 10) ; tout est écrit dans capa.jsonl ; preuve en arrière-plan (charge sous 2 pendant 15 min, admis_total > 0) ajoutée à JOURNAL.md.

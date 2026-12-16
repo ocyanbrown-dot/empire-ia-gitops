@@ -39,6 +39,43 @@
   failed_when: false
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
 
+# Lot 8c (16/12) : malgré l'arrêt du lot 7, prefect-server était relancé 36 fois par heure sur le VPS (c'était la vraie
+# source de la charge). Une unité « masquée » (lien vers /dev/null, mécanisme officiel de systemd) ne peut plus être
+# démarrée par rien. Le fichier de l'unité est d'abord copié dans ~/sauvegardes/systemd (gardé), puis retiré.
+- name: VPS - fichiers des anciennes unités Prefect
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  register: prefect_vieilles_unites
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists
+
+- name: VPS - copie gardée de chaque ancienne unité (jamais écrasée)
+  ansible.builtin.copy:
+    src: "{{ item.stat.path }}"
+    dest: "{{ ansible_facts.env.HOME }}/sauvegardes/systemd/{{ item.item }}.avant-8c"
+    remote_src: true
+    force: false
+    mode: "0644"
+  loop: "{{ prefect_vieilles_unites.results | default([]) }}"
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and item.stat is defined and item.stat.exists and not item.stat.islnk
+
+- name: VPS - ancien fichier retiré (la copie est gardée) pour pouvoir masquer
+  ansible.builtin.file:
+    path: "{{ item.stat.path }}"
+    state: absent
+  loop: "{{ prefect_vieilles_unites.results | default([]) }}"
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and item.stat is defined and item.stat.exists and not item.stat.islnk
+
+- name: VPS - anciennes unités Prefect masquées (plus rien ne peut les relancer)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    masked: true
+    daemon_reload: true
+  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  failed_when: false
+  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
+
 - name: VPS - passage vers la tour actif
   ansible.builtin.systemd_service:
     name: prefect-vers-tour.service

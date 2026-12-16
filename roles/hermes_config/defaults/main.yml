@@ -46,3 +46,16 @@ hermes_mcp_serveurs:
 hermes_reglages:
   skills:
     index_desc_limit: 200
+  # Lot 8c : MEMORY.md de Hermes faisait 2 521 caractères pour 2 200 permis, et Hermes bloquait tout ajout.
+  # On élargit la limite au lieu d'effacer : rien de ce que Hermes a retenu n'est perdu.
+  memory:
+    memory_char_limit: 4000
+  # Lot 8c : agentgateway (127.0.0.1:5798) ne demande aucune clé ; sans valeur, Hermes écrivait un avertissement
+  # « no resolvable api_key » à chaque appel. Valeur fixe et publique, ce n'est PAS un secret.
+  providers:
+    ghost:
+      api_key: "aucune-cle-agentgateway"
+    ghost-tos:
+      api_key: "aucune-cle-agentgateway"
+    gratuit:
+      api_key: "aucune-cle-agentgateway"

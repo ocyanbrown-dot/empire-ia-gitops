@@ -67,7 +67,7 @@
     (hermes_actuel.model.provider | default('')) != modeles[modele_actif].provider or
     (hermes_actuel.model.default | default('')) != modeles[modele_actif].default or
     (hermes_actuel.mcp_servers | default({})) != (hermes_voulu.mcp_servers | default({})) or
-    (hermes_actuel.skills | default({})) != (hermes_voulu.skills | default({}))
+    hermes_actuel != hermes_voulu
 
 # --- cron/jobs.json suivi sans son état d'exécution ---
 # Mécanisme officiel : attribut "filter" de Git (gitattributes, section "filter") + jq (github.com/jqlang/jq).

@@ -234,6 +234,12 @@ FIN=[
  ['skill-retrieval (greffon Hermes)','greffon tiers de la place de marché Hermes (auteur moonlight-lupin, non officiel)','recherche de compétences par ressemblance','aucun','ÉCARTÉ 17:45 par Claude (proposition) : pas officiel ; le natif de Hermes fait le travail','17:45'],
  ['Délestage (load shedding) + tranche systemd ouvriers.slice','systemd (systemd/systemd, ★15k+, LGPL-2.1) : timers, Slice=, CPUQuota=, Nice=','sous saturation : garde le chemin critique (Hermes, agentgateway, porte 5799, Gatus, connecteur, tunnel Prefect), coupe les minuteries non critiques jusqu\'au jeudi 17/12 07:00 (retour automatique) et bride les tâches métier ; trace dans capa.jsonl','VPS','DÉCIDÉ 17:13 (bloc d\'Ocyan) ; lot 8b ; le lot 9 déplace ce travail vers la tour','17:45'],
  ['Mesure du processeur par unité (systemd-cgtop + compte « Consumed » du journal)','systemd (systemd-cgtop, journald) + procps top','combien de processeur chaque service et chaque minuterie prend, avant et après','VPS','DÉCIDÉ 17:13 (bloc d\'Ocyan) ; lot 8b','17:45'],
+    ['CLI-Anything (une CLI et un MCP pour chaque logiciel qui n\'en a pas) + sa compétence Hermes','HKUDS/CLI-Anything (★74 100 relevé le 16/12 17:45, non revérifié depuis)','donne à Hermes une commande et un MCP pour chaque service numérique d\'Ocyan qui n\'a pas de MCP officiel ; remplace les any-cli-mcp-server faits à la main','VPS (Hermes)','DÉCIDÉ 17:53 ; mise en service au lot 9','17:53'],
+    ['Windows-MCP (piloter le bureau Windows du portable)','CursorTouch/Windows-MCP (★12 989 relevé le 16/12 17:45)','Hermes pilote le portable (fenêtres, clavier, souris) par le maillage ; tâche planifiée à l\'ouverture de session d\'Ocyan, écoute réservée au VPS','portable','DÉCIDÉ 17:53 ; mise en service au lot 9','17:53'],
+    ['icm-architect (compétence Hermes : carte du système + restructurer)','compétence Hermes icm-architect (dépôt et étoiles relevés le 16/12 17:45, non revérifié depuis)','mode « carte du système » en service ; mode « restructurer » seulement sur un oui d\'Ocyan à chaque fois','VPS (Hermes)','DÉCIDÉ 17:53 ; mise en service au lot 9','17:53'],
+    ['gpt-researcher (recherche approfondie obligatoire avant tout verdict de module)','assafelovic/gpt-researcher (★31 200 relevé le 16/12 17:45, Apache-2.0)','contre la fermeture prématurée : aucun verdict « module le plus qualifié du marché » sans un rapport gpt-researcher joint','VPS (sur GLM flash)','DÉCIDÉ 17:53 ; mise en service au lot 9','17:53'],
+    ['verification-before-completion (compétence Superpowers)','obra/superpowers, compétence verification-before-completion (étoiles non revérifiées)','rien n\'est dit fini sans la preuve lancée et lue ; jumelée à gpt-researcher avant chaque verdict de module','VPS (Hermes)','DÉCIDÉ 17:53 ; mise en service au lot 9','17:53'],
+    ['Règle GLM = toujours flash (glm-5-3-flash-uncensored), sauf demande explicite d\'Ocyan','agentgateway (agentgateway/agentgateway) sert les deux modèles ; règle de conduite, pas un module','le gros modèle (glm-5-3-uncensored) expirait et chargeait le VPS ; banc du repli sur refus, crochets et tâches cron passent au flash','VPS','DÉCIDÉ 17:57 ; lot 8c','17:57'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -280,7 +286,11 @@ def decide(c):
     if k in ('262','263','281'): return {'262':'Ocyan 16/12 01:25 « on va rien payer… cloner… le faire en mieux » ; licence MIT seulement','263':'Ocyan 16/12 01:25 « c\'est un module deja dans hermes »','281':'Ocyan 16/12 01:25'}[k]
     if k in ('290','291'): return 'Ocyan 16/12 01:25 « Il faut régler ça » (les 3 limites)'
     if k=='302': return 'Ocyan 16/12 16:11 « mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en »'
-    if k in ('306','307'): return 'Ocyan 16/12 17:13 UTC « assure toi juste qu\'il soit le module officiel le plus qualifié du marché » ; comparaison en chiffres remise 17:45'
+    if k in ('306','307'): return 'Ocyan 16/12 17:13 UTC « assure toi juste qu\'il soit le module officiel le plus qualifié du marché » ; comparaison en chiffres remise 17:45 ; 17:53 « bat les couilles tant que tout est mis en service »'
+    if k in ('318','319'): return 'Ocyan 16/12 17:53 UTC « GÉNIAL. met tout se qui faut en service dès que possible »'
+    if k=='320': return 'Ocyan 16/12 17:53 UTC « GOOD tiens moi au courant. (le mode restructurer est génial aussi » ; restructurer seulement sur son oui'
+    if k in ('321','322'): return 'Ocyan 16/12 17:53 UTC « OUI ABSOLUMENT » (obligatoire avant tout verdict de module)'
+    if k=='323': return 'Ocyan 16/12 17:57 UTC « ATTENTION a bien utiliser glm flash et non le gros modele »'
     if k=='303': return 'Ocyan 16/12 17:13 « GOOD JE PREND » ; 17:20 « les réglages doivent se faire un fois pour de bon »'
     if k in ('311','312','313','314','315'): return 'proposé par Claude 16/12 17:45 (besoin : Ocyan 17:13 « le module officiel le plus qualifié du marché »), en attente d\'Ocyan'
     if k in ('316','317'): return 'Ocyan 16/12 17:13 (bloc délestage collé) ; 17:28 « il faut tout arranger »'
