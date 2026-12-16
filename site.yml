@@ -56,18 +56,32 @@
     - nomad
 
 # Les jobs Nomad sont soumis depuis le VPS au serveur de la tour, après l'installation.
-# Les workers Prefect (nomad/jobs/prefect-worker*) restent hors liste : le worker de la tour tourne déjà en service systemd.
-- name: Jobs Nomad (Autoscaler)
+# Les workers Prefect sont dans nomad/brouillons/ (pas soumis) : le worker de la tour tourne déjà en service systemd.
+- name: Jobs Nomad (tout fichier de nomad/jobs, soumis seul toutes les 30 min par ansible-pull)
+  # Plus de tag root : « nomad job run » n'a pas besoin de sudo (pas d'ACL tant que le maillage
+  # Tailscale reste privé). Ajouter un fichier *.nomad.hcl dans nomad/jobs suffit : au prochain
+  # passage, Nomad le reçoit et décide seul où il tourne (spread, préemption, autoscaler).
   hosts: vps
-  tags: [root, nomad]
+  tags: [nomad, nomad_jobs]
   tasks:
-    - name: Job soumis au serveur Nomad de la tour
+    - name: Plan (0 = rien à changer, 1 = changement à appliquer)
       ansible.builtin.command:
-        cmd: "nomad job run -detach -address=http://{{ nomad_serveur_adresse }}:4646 {{ playbook_dir }}/nomad/jobs/{{ item }}"
-      loop: [autoscaler.nomad.hcl]
-      register: job_nomad
-      changed_when: "'Evaluation ID' in job_nomad.stdout"
+        cmd: "nomad job plan -address=http://{{ nomad_serveur_adresse }}:4646 {{ item }}"
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
+      register: plan_nomad
+      changed_when: false
+      failed_when: plan_nomad.rc not in [0, 1]
       when: not ansible_check_mode
+
+    - name: Job soumis seulement s'il a changé
+      ansible.builtin.command:
+        cmd: "nomad job run -detach -address=http://{{ nomad_serveur_adresse }}:4646 {{ item.item }}"
+      loop: "{{ plan_nomad.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item | default('') | basename }}"
+      when:
+        - not ansible_check_mode
+        - item.rc is defined and item.rc == 1
 
 - name: Découverte du système (osquery)
   hosts: vps:tour

@@ -1,5 +1,12 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 01:05 UTC : appel sans nom impossible, Nomad seul, zéro perte, indexation, registre 280
+- Pourquoi : questions d'Ocyan de 00:52 (« appelait sans nom », Nomad autonome, « je veux rien perdre », Ootto, rea, réflexe de compétence) et de 01:00 et 01:03 (tout indexer, Scrapling).
+- Appel sans nom : clé par programme sur agentgateway testée en local (sans clé 401, programme non autorisé 403, bonne clé 200, nom écrit par la passerelle). docs/audit/agentgateway_cles_par_programme.md.
+- Nomad : le play « Jobs Nomad » prend tout fichier de nomad/jobs et n'a plus le tag root : ansible-pull le soumet seul (plan puis run seulement si changé). Workers Prefect déplacés dans nomad/brouillons (le worker systemd de la tour tourne déjà).
+- Portable : amorcage/portable_cle.sh trouve la clé que le VPS utilise pour la tour (le lot 5 cherchait id_ed25519.pub, absent) et affiche la ligne PowerShell. Inventaire : ansible_ssh_private_key_file ~/.ssh/empire_portable.
+- Registre : 258 à 261 décidés par Ocyan à 00:52 ; 262 et 263 précisés ; 264 à 280 ajoutés (proposés).
+
 ## 2026-12-15 : déclaration des changements faits à la main aujourd'hui
 
 - **Hermes passe sur GLM** (`~/.hermes/config.yaml`, provider ghost, modèle glm-5-3-flash-uncensored).

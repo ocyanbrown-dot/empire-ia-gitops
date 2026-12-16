@@ -56,7 +56,7 @@ Une machine ne se modifie plus à la main par SSH : on modifie ce dépôt, et le
 | Pièce | Projet officiel | Rôle |
 |---|---|---|
 | Nomad | [hashicorp/nomad](https://github.com/hashicorp/nomad) | L'ordonnanceur. Un appareil qui lance le client Nomad s'inscrit tout seul, et le serveur lui donne du travail sans qu'on le dise. Serveur sur la tour (4 cœurs), pas sur le VPS bridé. |
-| Job Nomad de type `system` | hashicorp/nomad | `nomad/jobs/prefect-worker.nomad.hcl` : un worker Prefect sur CHAQUE appareil de classe `calcul`, y compris ceux qui arrivent plus tard. |
+| Job Nomad de type `system` | hashicorp/nomad | `nomad/brouillons/prefect-worker.nomad.hcl` (en attente) : un worker Prefect sur CHAQUE appareil de classe `calcul`, y compris ceux qui arrivent plus tard. |
 | Node pool `portable` | hashicorp/nomad | Le portable a son propre groupe, avec un job à priorité basse (20). |
 | Headscale | [juanfont/headscale](https://github.com/juanfont/headscale) | Serveur du réseau privé entre tous les appareils, où qu'ils soient. Version 0.29.8, paquet officiel déjà téléchargé sur le VPS. |
 | Tailscale | [tailscale/tailscale](https://github.com/tailscale/tailscale) | Le client du réseau privé sur chaque appareil (Linux, Windows, iPhone). |
