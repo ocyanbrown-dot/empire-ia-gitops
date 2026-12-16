@@ -1,5 +1,10 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:15 UTC : lot 8g (Bonjour, réparation de la cause, prête, appliquée seulement quand Ocyan la lance)
+- Cause prouvée par le lot 8f : mdnsNSP.dll est inscrite comme fournisseur de noms dans le catalogue Winsock (64 et 32 bits, actifs). Tout processus qui résout un nom la charge, dont des svchost protégés qui refusent le code non signé Microsoft : 741 refus (3033) en 7 jours, 536 le 16/12, depuis le redémarrage du 15/12. Notre rôle n'a pas touché la protection LSA (RunAsPPL déjà à 2).
+- Réparation : désinscription officielle de la DLL (regsvr32 /u) après un point de restauration ; Bonjour et son service restent ; mDNS de Windows prend les noms .local (déjà actif).
+- Preuve : tâche de mesure (refus depuis la réparation et l'heure d'avant), lancée 15 min après par amorcage/lot8g.sh.
+
 ## 16/12 19:00 UTC : lot 8d
 - Pourquoi : après le lot 8c, Prefect ne redémarre plus mais la charge reste à 18. La charge compte les processus qui attendent ; le lot 8c en a vu jusqu'à 9 « gh » et plusieurs « node » à la fois.
 - Mesure directe : 30 relevés sur 60 s des processus en attente, par unité, par commande, et qui lance « gh ».

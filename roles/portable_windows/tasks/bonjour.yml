@@ -56,7 +56,7 @@
     var: portable_bonjour_diag.output
   tags: [bonjour]
 
-- name: Bonjour, désinscrire seulement le fournisseur de noms de LSASS (Bonjour et la protection LSA restent)
+- name: Bonjour, désinscrire seulement son fournisseur de noms Winsock (Bonjour, son service et la protection LSA restent)
   when: portable_bonjour_reparer | default(false) | bool
   ansible.windows.win_powershell:
     script: |
@@ -82,4 +82,28 @@
   when: portable_bonjour_reparer | default(false) | bool
   ansible.builtin.debug:
     var: portable_bonjour_reparation.output
+  tags: [bonjour]
+
+- name: Bonjour, preuve après réparation (refus 3033 de mdnsNSP depuis l'heure donnée, et l'heure d'avant)
+  when: portable_bonjour_mesure_depuis is defined
+  ansible.windows.win_powershell:
+    parameters:
+      Depuis: "{{ portable_bonjour_mesure_depuis }}"
+    script: |
+      param([string]$Depuis)
+      $t = ([datetime]::Parse($Depuis)).ToLocalTime()
+      function Compte($debut, $fin) { @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-CodeIntegrity/Operational'; Id=3033; StartTime=$debut; EndTime=$fin} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'mdnsNSP' }).Count }
+      $apres = Compte $t (Get-Date)
+      $avant = Compte $t.AddMinutes(-60) $t
+      $min = [int]((Get-Date) - $t).TotalMinutes
+      Write-Output "refus_depuis_reparation=$apres en $min min ; refus_heure_avant=$avant"
+      $Ansible.Changed = $false
+  register: portable_bonjour_mesure
+  changed_when: false
+  tags: [bonjour]
+
+- name: Bonjour, preuve affichée
+  when: portable_bonjour_mesure_depuis is defined
+  ansible.builtin.debug:
+    var: portable_bonjour_mesure.output
   tags: [bonjour]
