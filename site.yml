@@ -24,17 +24,19 @@
       tags: [prefect]
     # Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
     # applique qu'une fois le lot 9b passé (fichier etat/lot9b_fait) : sinon Gatus sonnerait pour des outils pas encore là.
-    - role: prefect_worker
-      tags: [prefect]
-      when: &lot9b (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists)
     - role: onwatch
       tags: [onwatch]
-      when: *lot9b
+      when: &lot9b (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists)
     - role: models_dev
       tags: [modelsdev]
       when: *lot9b
     - role: gatus_preuves
       tags: [gatus]
+      when: *lot9b
+    # Lot 9b2 : le worker Prefect passe en DERNIER. Le 16/12 20:17 son échec (uv absent du VPS) a arrêté tout le jeu,
+    # onWatch, models.dev et les preuves Gatus n'avaient jamais tourné. Un module qui casse n'empêche plus les autres.
+    - role: prefect_worker
+      tags: [prefect]
       when: *lot9b
 
 - name: Tour (empire-ia-tour)

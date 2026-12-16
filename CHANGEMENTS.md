@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 20:45 UTC : lot 9b2, les 3 échecs du lot 9b réparés à leur cause (rien supprimé)
+- Prefect (VPS) : uv n'avait jamais été installé sur le VPS ; le rôle ne faisait que vérifier et son échec arrêtait tout le jeu du VPS
+  (onWatch, models.dev, preuves Gatus, Nomad spread jamais lancés, et la minuterie ansible-pull retombait dessus toutes les 30 min).
+  Le rôle installe maintenant uv 0.13.16 (paquet PyPI officiel, suivi par Renovate) dans son venv puis Prefect 3.9.8, et passe en dernier.
+- aide : le binaire d'Ubuntu n'a pas de config par défaut (« missing configuration », code 17) ; chaque appel nomme /etc/aide/aide.conf.
+- node_exporter : écoute sur 127.0.0.1 ET sur le maillage (la sonde l42 lit 127.0.0.1:9100), jamais sur l'IP publique.
+- Lot 9b2 : lit aussi la vraie sortie de GLM sur le processus de la porte 5799 (noms seulement) et mesure la charge processus par processus.
+
 ## 16/12 20:06 UTC : Open WebUI retiré du registre (ligne 340)
 - Ocyan 20:05 « oui » : Hermes Desktop (ligne 341) fait déjà la voix. Open WebUI n'avait jamais été installé ; il sort du lot 9c.
 

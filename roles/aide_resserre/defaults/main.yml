@@ -41,3 +41,6 @@ aide_temoins:
   - {chemin: /home/godadmin/.npm, type: d}
   - {chemin: /home/godadmin/.cache, type: d}
   - {chemin: /home/godadmin/.local/share, type: d}
+# Lot 9b2 : le binaire aide d'Ubuntu n'a aucun fichier de config par défaut (« missing configuration », code 17, 16/12 20:17).
+# Chaque appel direct d'aide nomme donc le fichier que dailyaidecheck utilise lui-même.
+aide_conf: /etc/aide/aide.conf

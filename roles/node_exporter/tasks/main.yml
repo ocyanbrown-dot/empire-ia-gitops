@@ -1,11 +1,13 @@
 ---
 # L'adresse d'écoute est posée AVANT l'installation (dpkg garde ce fichier) : jamais d'écoute sur l'IP publique.
-- name: Écoute seulement sur le maillage ({{ maillage_ip }})
+# Lot 9b2 : 127.0.0.1 en plus du maillage. Le 16/12 le lot 9b l'avait retiré et la sonde Gatus existante
+# l42-node-exporter-http (127.0.0.1:9100) est passée au rouge. --web.listen-address se répète (exporter-toolkit).
+- name: Écoute sur 127.0.0.1 et sur le maillage ({{ maillage_ip }}), jamais sur l'IP publique
   ansible.builtin.copy:
     dest: /etc/default/prometheus-node-exporter
     content: |
-      # Géré par GitOps (rôle node_exporter) : seulement l'adresse du maillage, jamais l'IP publique.
-      ARGS="--web.listen-address={{ maillage_ip }}:{{ node_exporter_port }}"
+      # Géré par GitOps (rôle node_exporter) : 127.0.0.1 et l'adresse du maillage, jamais l'IP publique.
+      ARGS="--web.listen-address=127.0.0.1:{{ node_exporter_port }} --web.listen-address={{ maillage_ip }}:{{ node_exporter_port }}"
     mode: "0644"
   become: true
   register: ne_reglage

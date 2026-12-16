@@ -1,6 +1,10 @@
 ---
 # renovate: datasource=pypi depName=prefect
 prefect_version: "3.9.8"
+# renovate: datasource=pypi depName=uv
+uv_version: "0.13.16"
+uv_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/uv"
+uv_venv: "{{ ansible_facts.env.HOME }}/.local/share/uv-outil"
 prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
 prefect_api_url: "http://127.0.0.1:4200/api"
 prefect_pool: tour

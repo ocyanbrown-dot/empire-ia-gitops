@@ -6,10 +6,44 @@
   check_mode: false
   failed_when: false
 
+# Lot 9b2 (cause du 16/12 20:17 : uv n'a jamais été installé sur le VPS, le rôle ne faisait que vérifier).
+# Le rôle installe maintenant lui-même ce qui manque : uv (astral-sh/uv, paquet PyPI officiel, version figée,
+# suivie par Renovate) dans son propre venv, puis Prefect à la version déclarée avec « uv tool install ».
+- name: uv présent ?
+  ansible.builtin.stat:
+    path: "{{ uv_binaire }}"
+  register: uv_present
+
+- name: uv {{ uv_version }} installé dans son venv (pip officiel, aucun script téléchargé)
+  ansible.builtin.pip:
+    name: "uv=={{ uv_version }}"
+    virtualenv: "{{ uv_venv }}"
+    virtualenv_command: python3 -m venv
+  when: not uv_present.stat.exists
+
+- name: Lien ~/.local/bin/uv vers le uv du venv
+  ansible.builtin.file:
+    src: "{{ uv_venv }}/bin/uv"
+    dest: "{{ uv_binaire }}"
+    state: link
+  when: not uv_present.stat.exists
+
+- name: Prefect {{ prefect_version }} installé par uv (seulement s'il manque ou n'est pas à la bonne version)
+  ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }}"
+  when: prefect_version | string not in (prefect_version_lue.stdout | default(''))
+  changed_when: true
+
+- name: Version de Prefect relue après installation
+  ansible.builtin.command: "{{ prefect_binaire }} version"
+  register: prefect_version_relue
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
 - name: Prefect est à la version déclarée
   ansible.builtin.assert:
-    that: prefect_version | string in prefect_version_lue.stdout | default('')
-    fail_msg: "Prefect absent ou pas en {{ prefect_version }} (uv tool install prefect=={{ prefect_version }})"
+    that: prefect_version | string in (prefect_version_relue.stdout | default(''))
+    fail_msg: "Prefect pas en {{ prefect_version }} après installation : {{ prefect_version_relue.stderr | default('') | truncate(200) }}"
   ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Le compte garde ses services sans session ouverte (linger)

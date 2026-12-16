@@ -17,7 +17,7 @@
   become: true
 
 - name: Sélection AVANT, chemin par chemin (aide --path-check)
-  ansible.builtin.command: "aide --path-check={{ item.type }}:{{ item.chemin }}"
+  ansible.builtin.command: "aide --config {{ aide_conf }} --path-check={{ item.type }}:{{ item.chemin }}"
   loop: "{{ aide_temoins }}"
   register: aide_avant
   changed_when: false
@@ -39,14 +39,14 @@
   become: true
 
 - name: Config d'aide valide
-  ansible.builtin.command: aide --config-check
+  ansible.builtin.command: "aide --config {{ aide_conf }} --config-check"
   register: aide_config
   changed_when: false
   failed_when: aide_config.rc != 0
   become: true
 
 - name: Sélection APRÈS, chemin par chemin
-  ansible.builtin.command: "aide --path-check={{ item.type }}:{{ item.chemin }}"
+  ansible.builtin.command: "aide --config {{ aide_conf }} --path-check={{ item.type }}:{{ item.chemin }}"
   loop: "{{ aide_temoins }}"
   register: aide_apres
   changed_when: false
