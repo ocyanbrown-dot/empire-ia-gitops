@@ -1,9 +1,17 @@
 ---
-- name: Dossier des programmes d'Empire IA
+# Prérequis vérifiés et créés par le rôle lui-même, jamais supposés (le CI part d'une machine neuve).
+# Créer un dossier vide ne change rien d'autre : fait aussi en essai à blanc, pour que l'essai voie la suite pour de vrai.
+- name: Dossiers de base de l'utilisateur
   ansible.builtin.file:
-    path: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+    path: "{{ item }}"
     state: directory
     mode: "0755"
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/bin"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    - "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+    - "{{ models_dev_fichier | dirname }}"
+  check_mode: false
 
 - name: Relève de models.dev
   ansible.builtin.template:

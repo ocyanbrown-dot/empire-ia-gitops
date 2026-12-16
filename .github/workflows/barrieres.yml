@@ -67,7 +67,7 @@ jobs:
           for i in $(seq 1 30); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
-          mkdir -p ~/empire-ia/etat ~/.config/systemd/user
+          mkdir -p ~/empire-ia/etat  # seulement le journal d'Ansible ; les rôles créent eux-mêmes ce dont ils ont besoin
       - name: Molecule test (essai à blanc, convergence, idempotence, sondes)
         shell: bash
         run: |

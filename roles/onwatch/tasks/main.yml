@@ -1,4 +1,16 @@
 ---
+# Prérequis vérifiés et créés par le rôle lui-même, jamais supposés (le CI part d'une machine neuve).
+# Créer un dossier vide ne change rien d'autre : fait aussi en essai à blanc, pour que l'essai voie la suite pour de vrai.
+- name: Dossiers de base de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/bin"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+  check_mode: false
+
 - name: Dossiers d'onWatch
   ansible.builtin.file:
     path: "{{ item }}"
@@ -7,6 +19,7 @@
   loop:
     - "{{ onwatch_maison }}"
     - "{{ ansible_facts.env.HOME }}/.config/onwatch"
+  check_mode: false
 
 - name: Binaire officiel onWatch de la version publiée {{ onwatch_version }}
   ansible.builtin.get_url:
