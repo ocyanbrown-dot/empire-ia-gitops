@@ -53,7 +53,7 @@ jobs:
         shell: bash
         run: |
           [ -s /tmp/lychee.md ] || exit 0
-          grep -v '^\s*$' /tmp/lychee.md | head -30 | while IFS= read -r l; do echo "::error title=lien mort::$l"; done
+          grep -E 'https?://' /tmp/lychee.md | grep -viE '\[(200|206|30[1278])\]|redirect' | head -8 | while IFS= read -r l; do echo "::error title=lien mort::$l"; done
       - name: ansible-lint (profil production)
         shell: bash
         run: |
