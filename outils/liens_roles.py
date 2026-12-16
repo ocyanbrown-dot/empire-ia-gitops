@@ -43,8 +43,19 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
 # C'est le seul contrôle qui ne se trompe pas : un dépôt peut ne publier qu'InRelease, ou changer d'adresse.
 depots = []
 valeurs["ansible_facts"]["distribution_release"] = "noble"
+def aplatir(liste):
+    """Tâches dans l'ordre d'exécution, y compris celles d'un block, rescue ou always (16/12 : le dépôt Falco passé dans
+    un block n'était plus vu comme un dépôt apt, et lychee le testait comme une page web)."""
+    for t in liste or []:
+        if isinstance(t, dict) and any(k in t for k in ("block", "rescue", "always")):
+            for k in ("block", "rescue", "always"):
+                yield from aplatir(t.get(k))
+        else:
+            yield t
+
+
 for f in sorted(glob.glob("roles/*/tasks/*.yml")):
-    taches = yaml.safe_load(open(f, encoding="utf-8")) or []
+    taches = list(aplatir(yaml.safe_load(open(f, encoding="utf-8"))))
     for i, t in enumerate(taches):
         r = t.get("ansible.builtin.deb822_repository") if isinstance(t, dict) else None
         if not r:
