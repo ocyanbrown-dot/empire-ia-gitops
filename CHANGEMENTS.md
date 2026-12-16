@@ -1,5 +1,8 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 20:06 UTC : Open WebUI retiré du registre (ligne 340)
+- Ocyan 20:05 « oui » : Hermes Desktop (ligne 341) fait déjà la voix. Open WebUI n'avait jamais été installé ; il sort du lot 9c.
+
 ## 16/12 20:05 UTC : registre 341 à 343 (Ocyan 19:59 « vas y!. tu as mon OK »)
 - Hermes Desktop + Webapp : ta seule app (écrit et voix), tes couleurs par ses thèmes officiels, sans thème de la communauté.
 - Glance (+ widgets Gatus et Beszel) : écran d'état dans le panneau de droite, verre dépoli par sa config officielle. Beszel : charge de chaque appareil.

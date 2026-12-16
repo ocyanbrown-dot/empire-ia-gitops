@@ -6,7 +6,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 
 ## Compte
 - Total : 343 modules
-- DÉCIDÉ : 82
+- DÉCIDÉ : 81
 - PROPOSÉ : 67
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -18,10 +18,10 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - À L'ÉTUDE : 8
 - RETRAIT EN COURS : 7
 - EN COURS : 4
-- RETIRÉ : 3
+- RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 178** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 177** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -377,7 +377,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 337 | RSSHub (flux pour les sites qui n'en ont pas) | DIYgod/RSSHub (★47 695 relevé le 16/12 19:40, AGPL-3.0) | donne à Horizon les tendances GitHub et les sites sans flux | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
 | 338 | changedetection.io (pages de nouveautés sans flux) | dgtlmoon/changedetection.io (★36 470 relevé le 16/12 19:40, Apache-2.0) | surveille toutes les 6 h les pages de nouveautés de Z.ai, OpenAI, Anthropic et NousResearch ; mode HTTP simple | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
 | 339 | Claude Desktop avec l'utilisation de l'ordinateur (pilotage du portable quand Ocyan est devant) | Claude Desktop (Anthropic, app officielle, compris dans le forfait) + Windows-MCP (ligne 319) | pilote le portable avec Arrêt et Échap, permission par app ; accepte Windows-MCP comme serveur local | portable | DÉCIDÉ 19:31 ; réglage au lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
-| 340 | Open WebUI (parler à Hermes à la voix) | open-webui/open-webui (★161 251 relevé le 16/12 19:40) | interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642) | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 340 | Open WebUI (parler à Hermes à la voix) | open-webui/open-webui (★161 251 relevé le 16/12 19:40) | interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642) | tour | RETIRÉ 20:05 (Ocyan : « oui ») : Hermes Desktop (ligne 341) fait déjà la voix ; jamais installé | 20:05 | s.o. | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
 | 341 | Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou à la voix) | NousResearch/hermes-agent (★273 491 relevé le 16/12 19:55, app officielle Windows par Microsoft Store, Webapp pour l'iPhone) | une seule fenêtre pour piloter tout par Hermes ; tes couleurs (noir obsidienne, bleu abyssal, bleu spectral, émeraude) par ses thèmes officiels, sans thème de la communauté ; l'écran d'état s'affiche dans son panneau de droite ; Webapp sur la passerelle Hermes déjà en marche ; demande Hermes v0.23 ou plus récent sur le VPS (à vérifier) | portable, iPhone, VPS | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
 | 342 | Glance (écran d'état « Obsidian Glassmorphism » dans le panneau de Hermes Desktop) | glanceapp/glance (★38 680 relevé le 16/12 19:55, AGPL-3.0) + glanceapp/community-widgets (★929, CC0 : widgets Gatus et Beszel) | Gatus, charge de chaque appareil, quotas (onWatch), veille (Horizon, changedetection.io), liens Prefect et Nomad ; thème HSL presque noir, bleu abyssal et spectral, émeraude, verre dépoli par custom-css-file officiel, aucun fork | tour | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
 | 343 | Beszel (charge de chaque appareil en direct, pour l'écran d'état) | henrygd/beszel (★28 177 relevé le 16/12 19:55, MIT) | hub sur la tour, petit agent sur le VPS, la tour et les portables ; lu par Glance | tour, VPS, portables | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
