@@ -1,5 +1,5 @@
 ---
-# On ne déclare QUE la section "model" de config.yaml.
+# On ne déclare QUE la section "model" et les serveurs MCP listés dans hermes_mcp_serveurs.
 # Le reste du fichier (dont les clés API) reste sur le VPS et n'entre jamais dans Git.
 
 - name: Lire config.yaml de Hermes
@@ -8,13 +8,40 @@
   register: hermes_brut
   no_log: true
 
-- name: Calculer la config voulue (seule la section model change)
+# Serveurs MCP déclarés dans Git (hermes_mcp_serveurs) : seulement ceux dont le programme requis est présent.
+- name: Version de Node.js (rea-agents demande Node 22.23.4+, 24.22.1+ ou 26.12.1+)
+  ansible.builtin.command: node --version
+  register: hermes_node
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Serveurs MCP retenus pour cette machine
+  ansible.builtin.set_fact:
+    # Tous les serveurs déclarés demandent Node (rea-agents) : sans Node à la bonne version, aucun n'est ajouté.
+    hermes_mcp_retenus: "{{ hermes_mcp_serveurs if (hermes_node_ok | bool) else {} }}"
+  vars:
+    hermes_node_v: "{{ (hermes_node.stdout | default('v0') | regex_replace('^v', '')) }}"
+    hermes_node_ok: >-
+      {{ hermes_node.rc | default(1) == 0 and (
+         (hermes_node_v is version('22.23.4', '>=') and hermes_node_v is version('23', '<')) or
+         (hermes_node_v is version('24.22.1', '>=') and hermes_node_v is version('25', '<')) or
+         hermes_node_v is version('26.12.1', '>=')) }}
+
+- name: Calculer la config voulue (section model, et les serveurs MCP déclarés dans Git)
   ansible.builtin.set_fact:
     hermes_actuel: "{{ hermes_brut.content | b64decode | from_yaml }}"
     hermes_voulu: >-
       {{ (hermes_brut.content | b64decode | from_yaml)
-         | combine({'model': modeles[modele_actif]}, recursive=True) }}
+         | combine({'model': modeles[modele_actif]}, recursive=True)
+         | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True) }}
   no_log: true
+
+- name: Montrer les serveurs MCP déclarés (présents ou non)
+  ansible.builtin.debug:
+    msg:
+      - "Node.js : {{ hermes_node.stdout | default('absent') }}"
+      - "MCP voulus : {{ hermes_mcp_retenus.keys() | list }} ; déjà là : {{ (hermes_actuel.mcp_servers | default({})).keys() | list }}"
 
 - name: Montrer l'écart sur le modèle seulement (sans secret)
   ansible.builtin.debug:
@@ -32,7 +59,8 @@
   no_log: true
   when: >-
     (hermes_actuel.model.provider | default('')) != modeles[modele_actif].provider or
-    (hermes_actuel.model.default | default('')) != modeles[modele_actif].default
+    (hermes_actuel.model.default | default('')) != modeles[modele_actif].default or
+    (hermes_actuel.mcp_servers | default({})) != (hermes_voulu.mcp_servers | default({}))
 
 # --- cron/jobs.json suivi sans son état d'exécution ---
 # Mécanisme officiel : attribut "filter" de Git (gitattributes, section "filter") + jq (github.com/jqlang/jq).

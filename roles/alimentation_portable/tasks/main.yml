@@ -56,6 +56,58 @@
       HandleLidSwitchDocked=ignore
   notify: relire logind
 
+# Réglages de l'appareil appliqués dès qu'il entre dans le système : rien ne doit le couper du réseau
+# sur le secteur (Wi-Fi en économie d'énergie, carte réseau USB mise en veille, mise en veille de GNOME).
+- name: Wi-Fi sans économie d'énergie (NetworkManager, si présent)
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/90-empire-ia-wifi.conf
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle alimentation_portable). 2 = économie d'énergie Wi-Fi désactivée.
+      [connection]
+      wifi.powersave = 2
+  when: "'/usr/sbin/NetworkManager' is file"
+  notify: relire NetworkManager
+
+- name: Cartes réseau jamais mises en veille par le noyau (udev)
+  ansible.builtin.copy:
+    dest: /etc/udev/rules.d/91-empire-ia-reseau.rules
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle alimentation_portable). Carte intégrée (PCI) et clé USB : alimentation toujours « on ».
+      ACTION=="add", SUBSYSTEM=="net", KERNEL=="wl*|en*|eth*", RUN+="/bin/sh -c 'for f in /sys/class/net/%k/device/power/control /sys/class/net/%k/device/../power/control; do [ -w $$f ] && echo on > $$f; done; true'"
+
+- name: Bureau GNOME présent ?
+  ansible.builtin.stat:
+    path: /usr/bin/dconf
+  register: dconf_present
+
+- name: Profil dconf qui lit les réglages système
+  ansible.builtin.copy:
+    dest: /etc/dconf/profile/user
+    mode: "0644"
+    force: false
+    content: |
+      user-db:user
+      system-db:local
+  when: dconf_present.stat.exists
+
+- name: GNOME ne met jamais le portable en veille sur le secteur
+  ansible.builtin.copy:
+    dest: /etc/dconf/db/local.d/90-empire-ia
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle alimentation_portable).
+      [org/gnome/settings-daemon/plugins/power]
+      sleep-inactive-ac-type='nothing'
+      power-button-action='nothing'
+  when: dconf_present.stat.exists
+  register: dconf_reglage
+
+- name: Base dconf recompilée
+  ansible.builtin.command: dconf update
+  when: dconf_present.stat.exists and dconf_reglage is changed
+
 - name: Minuterie active
   ansible.builtin.systemd_service:
     name: nomad-alimentation.timer

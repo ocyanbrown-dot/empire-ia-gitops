@@ -1,5 +1,9 @@
 ---
 # Portable Windows : seulement des modules officiels (ansible.windows, community.windows).
+- name: Réglages de l'appareil (veille, Wi-Fi, USB, cartes réseau), avant tout le reste
+  ansible.builtin.import_tasks: reglages.yml
+  tags: [reglages_appareil]
+
 - name: La version de Nomad est déclarée
   ansible.builtin.assert:
     that: nomad_version_windows | length > 0

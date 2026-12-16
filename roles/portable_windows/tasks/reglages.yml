@@ -1,0 +1,69 @@
+---
+# Réglages de l'appareil appliqués dès qu'il entre dans le système (gestion de configuration en état désiré,
+# Ansible + collection officielle ansible.windows). Rien ne doit couper le portable du réseau quand il est
+# sur le secteur. Sur batterie, Windows garde ses réglages d'économie : seul « secteur » (AC) est touché.
+- name: Sur le secteur, jamais de veille, jamais d'hibernation, couvercle fermé = rien
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      # powercfg /qh liste chaque réglage avec son sous-groupe : on retrouve le sous-groupe au lieu de le deviner.
+      function Get-SousGroupe([string]$reglage) {
+        $sg = $null
+        foreach ($l in (powercfg /qh SCHEME_CURRENT)) {
+          if ($l -match 'GUID du sous-groupe d''alimentation\s*:\s*([0-9a-f-]{36})|Subgroup GUID:\s*([0-9a-f-]{36})') {
+            $sg = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+          }
+          if ($l -match [regex]::Escape($reglage)) { return $sg }
+        }
+        return $null
+      }
+      function Get-ValeurAC([string]$sg, [string]$reglage) {
+        $q = powercfg /q SCHEME_CURRENT $sg $reglage
+        $ligne = $q | Where-Object { $_ -match '(courant alternatif|AC Power Setting Index)' } | Select-Object -First 1
+        if ($ligne -match '0x([0-9a-f]+)\s*$') { return [Convert]::ToInt32($Matches[1], 16) }
+        return $null
+      }
+      $voulu = @(
+        # veille (STANDBYIDLE), hibernation (HIBERNATEIDLE), couvercle (LIDACTION), sous-groupes nommés par alias
+        @{ sg = 'SUB_SLEEP';   r = 'STANDBYIDLE';   v = 0 },
+        @{ sg = 'SUB_SLEEP';   r = 'HIBERNATEIDLE'; v = 0 },
+        @{ sg = 'SUB_BUTTONS'; r = 'LIDACTION';     v = 0 },
+        # carte Wi-Fi : mode « performances maximales » (0) ; mise en veille sélective USB désactivée (0)
+        @{ sg = $null; r = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; v = 0 },
+        @{ sg = $null; r = '48e6b7a6-50f5-4782-a5d4-53bb8f07e226'; v = 0 }
+      )
+      $change = $false
+      foreach ($x in $voulu) {
+        $sg = if ($x.sg) { $x.sg } else { Get-SousGroupe $x.r }
+        if (-not $sg) { Write-Output "absent sur cet appareil : $($x.r)"; continue }
+        $actuel = Get-ValeurAC $sg $x.r
+        if ($actuel -ne $x.v) {
+          powercfg /setacvalueindex SCHEME_CURRENT $sg $x.r $x.v | Out-Null
+          $change = $true
+          Write-Output "réglé : $($x.r) = $($x.v) (avant : $actuel)"
+        }
+      }
+      if ($change) { powercfg /setactive SCHEME_CURRENT | Out-Null }
+      $Ansible.Changed = $change
+
+- name: Cartes réseau physiques, Windows ne les éteint jamais pour économiser
+  ansible.windows.win_powershell:
+    script: |
+      $change = $false
+      foreach ($c in (Get-NetAdapter -Physical -ErrorAction SilentlyContinue)) {
+        $pm = Get-NetAdapterPowerManagement -Name $c.Name -ErrorAction SilentlyContinue
+        if ($pm -and $pm.AllowComputerToTurnOffDevice -ne 'Disabled' -and $pm.AllowComputerToTurnOffDevice -ne 'Unsupported') {
+          Disable-NetAdapterPowerManagement -Name $c.Name -NoRestart -ErrorAction SilentlyContinue
+          $change = $true
+          Write-Output "réglé : $($c.Name)"
+        }
+      }
+      $Ansible.Changed = $change
+
+# Démarrage rapide de Windows : il fait une demi-hibernation qui peut empêcher le réveil par le réseau (UpSnap).
+- name: Démarrage rapide de Windows coupé
+  ansible.windows.win_regedit:
+    path: HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power
+    name: HiberbootEnabled
+    data: 0
+    type: dword

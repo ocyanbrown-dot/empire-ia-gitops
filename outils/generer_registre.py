@@ -219,6 +219,14 @@ FIN=[
  ['Temporal (exécution durable)','temporalio/temporal (★23.7k, MIT)','reprise exacte d\'un flux après une panne','aucun','ÉCARTÉ 16:30 par Claude (proposition) : doublon de Prefect (reprises, résultats gardés, transactions), demande un serveur et une base de plus','16:30'],
  ['Renovate « replacements » (remplaçants officiels)','renovatebot/renovate (★23.2k, AGPL-3.0) preset replacements:all','propose de passer à un module quand son projet le déclare remplacé ; rouvre l\'amélioration quand une nouvelle version sort','VPS','PROPOSÉ 16:30 (besoin : Ocyan 16:11 « le maximum ne doit pas rester figé ») ; la veille des concurrents reste un job maison, aucun module ne la fait','16:30'],
  ['alimentation_portable (portables Ubuntu)','rôle Ansible du dépôt + commande officielle nomad node meta apply','publie secteur ou batterie à Nomad chaque minute ; couvercle fermé sans veille sur le secteur','portables du père d\'Ocyan (à venir)','PRÉPARÉ 16:30 (Ocyan 16:11 « rappelle toi en »)','16:30'],
+ ['Réglages des appareils en état désiré (Ansible)','ansible/ansible (GPL-3.0) + collections officielles ansible.windows (win_powershell, win_regedit) ; rôles portable_windows (reglages.yml) et alimentation_portable','dès qu\'un appareil entre dans le système : sur le secteur jamais de veille ni d\'hibernation, couvercle fermé = rien, Wi-Fi et USB sans économie d\'énergie, cartes réseau jamais éteintes, démarrage rapide de Windows coupé ; Ubuntu : Wi-Fi NetworkManager, udev, GNOME','portable Windows, portables Ubuntu','PRÉPARÉ 17:05 : appliqué au portable dès que SSH répond (lot 8)','17:05'],
+ ['Fleet (gestion d\'appareils sur osquery)','fleetdm/fleet (★7.3k, MIT pour la version libre)','inventaire, règles et scripts sur les appareils','aucun','ÉCARTÉ 17:05 par Claude (proposition) : doublon d\'Ansible + osquery déjà retenus ; à revoir si une console de parc devient utile','17:05'],
+ ['Microsoft DSC v3','PowerShell/DSC (★540, MIT)','état désiré pour Windows et Linux','aucun','ÉCARTÉ 17:05 par Claude (proposition) : doublon d\'Ansible, peu adopté','17:05'],
+ ['vLLM Semantic Router (routage des modèles par tâche)','vllm-project/semantic-router (★6.1k, Apache-2.0, vllm-sr 0.5.0 du 02/12/2026)','lit chaque requête et choisit le modèle le plus qualifié ; agentgateway l\'appelle (intégration documentée), Hermes envoie le modèle « auto »','tour (petits modèles de classement, pas un LLM), appelé par agentgateway','PROPOSÉ 17:05 (besoin : Ocyan 16:51 « quel module officiel pointe chaque tâche vers le plus qualifié »)','17:05'],
+ ['Choix des compétences et outils par Hermes (natif)','NousResearch/hermes-agent : index des compétences + tool_search','Hermes lit le nom et la description de chaque compétence et charge la bonne ; les outils MCP passent par tool_search','VPS (Hermes)','GARDER (proposé 17:05) : aucun module officiel ne fait mieux ; levier : descriptions précises et skills.index_desc_limit plus haut que 60','17:05'],
+ ['semantic-router (Aurelio)','aurelio-labs/semantic-router (★4.0k, MIT, 1.3.1)','bibliothèque : classe une requête vers une route par ressemblance','aucun','ÉCARTÉ 17:05 par Claude (proposition) : doublon de vLLM Semantic Router, demande du code autour','17:05'],
+ ['RouteLLM','lm-sys/RouteLLM (★5.7k, Apache-2.0, dernière version 07/2024)','choisit entre un modèle fort et un faible','aucun','ÉCARTÉ 17:05 par Claude (proposition) : figé depuis 2024','17:05'],
+ ['Plano (ex archgw, Arch-Router)','katanemo/plano (★7.1k, Apache-2.0)','passerelle qui route par préférence','aucun','ÉCARTÉ 17:05 par Claude (proposition) : deuxième passerelle, doublon d\'agentgateway','17:05'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -265,6 +273,8 @@ def decide(c):
     if k in ('262','263','281'): return {'262':'Ocyan 16/12 01:25 « on va rien payer… cloner… le faire en mieux » ; licence MIT seulement','263':'Ocyan 16/12 01:25 « c\'est un module deja dans hermes »','281':'Ocyan 16/12 01:25'}[k]
     if k in ('290','291'): return 'Ocyan 16/12 01:25 « Il faut régler ça » (les 3 limites)'
     if k=='302': return 'Ocyan 16/12 16:11 « mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en »'
+    if k=='303': return 'Ocyan 16/12 16:47 « il faut un module qui met automatiquement tous les settings… dès qu\'un appareil fait partie du hive mind »'
+    if k in ('306','307'): return 'proposé par Claude 16/12 17:05 (besoin : Ocyan 16:51), en attente d\'Ocyan'
     if k=='293': return 'proposé par Claude 16/12 16:30 ; posé par le lot 7 seulement s\'il fait mieux que gitleaks (mode appliquer, Ocyan 15/12 23:12)'
     if k.isdigit() and int(k)>=293: return 'proposé par Claude 16/12 16:30, en attente d\'Ocyan (besoin : Ocyan 16:11 et 16:25)'
     if k.isdigit() and 282<=int(k)<=289: return 'proposé par Claude 16/12 01:45, en attente d\'Ocyan (besoin : Ocyan 01:25)'
@@ -290,6 +300,8 @@ for c in out:
     if c[0] in ('93','107'): c[5]='REJETÉ (Ocyan 23:50 : d\'accord tant que l\'équivalent officiel fait le même travail) : '+c[5].split(' : ',1)[-1]
     if c[0]=='103': c[5]+=' ; part ce soir avec LiteLLM (lot 4 : arrêté seulement si la bascule vers agentgateway réussit ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes)'
     if c[0]=='169': c[5]='EN COURS (Ocyan 16/12 00:04 « on fait tout ce soir ») : lot 4 sans bascule (essai sans nom d\'appelant, 403 partout) ; lot 5 refait l\'essai avec X-Porte-Appelant, bascule si mêmes réponses que LiteLLM, retour automatique sinon'
+    if c[0]=='263': c[5]='ARCHIVÉ DANS LES REFUS 16/12 16:55 (Ocyan 16:51 « juste rea-unlimited va dans les archives de refus ») : jamais branché ; copie exacte dans archives/refus/rea-unlimited'
+    if c[0]=='281': c[5]='DÉCIDÉ (Ocyan 16/12 16:51 « il faut l\'utiliser systématiquement comme n\'importe quel outil ») : serveur MCP de Hermes, paquet npm officiel rea-agents 7.1.0 (rôle hermes_config, lot 8)'
     if c[0]=='251': c[5]='DÉCIDÉ (Ocyan 16/12 00:18 « je prend fastmpc ») : sert à fabriquer un MCP pour chaque service qui a une API mais pas de MCP'
     if c[0]=='112': c[5]='DÉCIDÉ (Ocyan 16/12 00:04) : rôle osquery, ligne sudo (tag root)'
     if c[0]=='62': c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04) : lot 4, phoenix.service inactif ; données gardées ; Langfuse reste'

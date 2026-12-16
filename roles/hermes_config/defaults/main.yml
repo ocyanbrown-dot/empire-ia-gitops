@@ -18,3 +18,15 @@ hermes_filtre_jobs: >-
   {{ jq_binaire }} --indent 2 '.jobs |= map(with_entries(select(.key |
   (startswith("last_") or IN("state","monitor_state","next_run_at","failure_streak","fire_claim")) | not)) |
   if (.repeat | type) == "object" then del(.repeat.completed) else . end)'
+
+# Serveurs MCP de Hermes déclarés dans Git (ajoutés à mcp_servers de config.yaml, les autres entrées restent).
+# rea : l'original morluto/rea (paquet npm officiel rea-agents, MIT), outil normal de Hermes (Ocyan 16/12 16:51 :
+# « il faut l'utiliser systématiquement comme n'importe quel outil »). Version figée : Renovate la fera monter.
+# Ses outils web demandent un Chrome (REA_BROWSER_EXECUTABLE) : absent pour l'instant, les outils binaires et
+# JavaScript marchent sans. rea-unlimited n'est PAS déclaré (archivé dans les refus).
+hermes_mcp_serveurs:
+  rea:
+    command: npx
+    args: ["-y", "rea-agents@7.1.0", "mcp"]
+    enabled: true
+    timeout: 300
