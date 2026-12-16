@@ -9,47 +9,80 @@
   loop: [/etc/falco, /etc/falco/config.d, /etc/falco/rules.d]
   become: true
 
-- name: Config Falco d'Empire IA (pilote modern_ebpf, port 8767, alertes vers falcosidekick)
-  ansible.builtin.template:
-    src: empire-ia.yaml.j2
-    dest: /etc/falco/config.d/empire-ia.yaml
-    mode: "0644"
-  become: true
-  register: falco_config
+# Config et règles posées, puis vérifiées par Falco lui-même avant tout redémarrage. Si Falco les refuse, les fichiers
+# d'avant sont remis tout de suite : un Falco qui redémarre (mise à jour, reboot) ne tombe jamais sur des règles cassées.
+- name: Config, règles et paquet Falco, vérifiés avant tout redémarrage
+  block:
+    - name: Config Falco d'Empire IA (pilote modern_ebpf, port 8767, alertes vers falcosidekick)
+      ansible.builtin.template:
+        src: empire-ia.yaml.j2
+        dest: /etc/falco/config.d/empire-ia.yaml
+        backup: true
+        mode: "0644"
+      become: true
+      register: falco_config
 
-- name: Règles d'Empire IA (relais d'aide en temps réel)
-  ansible.builtin.template:
-    src: regles-empire-ia.yaml.j2
-    dest: /etc/falco/rules.d/empire-ia.yaml
-    mode: "0644"
-  become: true
-  register: falco_regles
+    - name: Règles d'Empire IA (relais d'aide en temps réel)
+      ansible.builtin.template:
+        src: regles-empire-ia.yaml.j2
+        dest: /etc/falco/rules.d/empire-ia.yaml
+        backup: true
+        mode: "0644"
+      become: true
+      register: falco_regles
 
-- name: Dépôt apt officiel de Falco
-  ansible.builtin.deb822_repository:
-    name: falcosecurity
-    uris: "{{ falco_depot }}"
-    suites: stable
-    components: main
-    signed_by: "{{ falco_cle }}"
-  become: true
+    - name: Dépôt apt officiel de Falco
+      ansible.builtin.deb822_repository:
+        name: falcosecurity
+        uris: "{{ falco_depot }}"
+        suites: stable
+        components: main
+        signed_by: "{{ falco_cle }}"
+      become: true
 
-- name: Falco installé (pilote modern_ebpf, sans question)
-  ansible.builtin.apt:
-    name: falco
-    update_cache: true
-  environment:
-    FALCO_FRONTEND: noninteractive
-    FALCO_DRIVER_CHOICE: modern_ebpf
-    FALCOCTL_ENABLED: "yes"
-  become: true
+    - name: Falco installé (pilote modern_ebpf, sans question)
+      ansible.builtin.apt:
+        name: falco
+        update_cache: true
+      environment:
+        FALCO_FRONTEND: noninteractive
+        FALCO_DRIVER_CHOICE: modern_ebpf
+        FALCOCTL_ENABLED: "yes"
+      become: true
 
-- name: Règles et config valides avant tout redémarrage
-  ansible.builtin.command: falco --dry-run
-  register: falco_dry
-  changed_when: false
-  failed_when: falco_dry.rc != 0
-  become: true
+    - name: Règles et config valides avant tout redémarrage
+      ansible.builtin.command: falco --dry-run
+      register: falco_dry
+      changed_when: false
+      failed_when: falco_dry.rc != 0
+      become: true
+
+  rescue:
+    - name: Config et règles d'avant remises (Falco a refusé les nouvelles)
+      ansible.builtin.copy:
+        src: "{{ item.backup_file }}"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        mode: "0644"
+      loop: "{{ [falco_config, falco_regles] | selectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      become: true
+
+    - name: Fichiers nouveaux retirés (pas de version d'avant à remettre)
+      ansible.builtin.file:
+        path: "{{ item.dest }}"
+        state: absent
+      loop: "{{ [falco_config, falco_regles] | selectattr('changed', 'defined') | selectattr('changed') | rejectattr('backup_file', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      become: true
+
+    - name: Arrêt, avec la raison donnée par Falco
+      ansible.builtin.fail:
+        msg: >-
+          Falco refuse la config ou les règles d'Empire IA, celles d'avant sont remises :
+          {{ ((falco_dry.stderr | default('')) ~ (falco_dry.stdout | default('')))[-800:] }}
 
 - name: Falco (modern_ebpf) actif et lancé au démarrage
   ansible.builtin.systemd_service:
@@ -118,3 +151,47 @@
     daemon_reload: "{{ sidekick_unite.changed }}"
     state: "{{ 'restarted' if (sidekick_unite.changed or sidekick_config.changed or sidekick_archive.changed) else 'started' }}"
   become: true
+
+# Bilan des alertes toutes les 5 min : la raison en clair dans Gatus, le détail dans etat/falco_bilan_<hôte>.txt,
+# et le vert remis quand plus rien n'arrive (falcosidekick ne fait que mettre le rouge).
+- name: Dossier des réglages privés d'Empire IA
+  ansible.builtin.file:
+    path: /etc/empire-ia
+    state: directory
+    mode: "0700"
+  become: true
+
+- name: Jeton Gatus du bilan Falco (lu sur l'hôte, jamais dans Git)
+  ansible.builtin.copy:
+    dest: /etc/empire-ia/falco-bilan.env
+    content: "EMPIRE_GATUS_TOKEN={{ falco_gatus_jeton }}\n"
+    mode: "0600"
+  become: true
+  no_log: true
+  when: falco_gatus_jeton | length > 0
+
+- name: Programme du bilan Falco
+  ansible.builtin.template:
+    src: empire-falco-bilan.py.j2
+    dest: /usr/local/sbin/empire-falco-bilan
+    mode: "0755"
+    validate: python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" %s
+  become: true
+
+- name: Unités du bilan Falco
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [empire-falco-bilan.service, empire-falco-bilan.timer]
+  become: true
+  register: bilan_unites
+
+- name: Minuterie du bilan Falco active
+  ansible.builtin.systemd_service:
+    name: empire-falco-bilan.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ bilan_unites.changed }}"
+  become: true
+  when: not (ansible_check_mode and bilan_unites.changed)

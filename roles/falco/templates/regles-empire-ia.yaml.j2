@@ -1,4 +1,6 @@
 # Géré par GitOps (rôle falco). Règles d'Empire IA : ce qu'aide vérifiait une fois par nuit, vu par Falco à l'instant.
+# Hôte seulement (container.id = host) : aide ne garde que les fichiers de la machine ; le /etc d'un conteneur est le sien
+# (16/12 : les crochets NVIDIA écrivent ld.so.conf.d dans chaque conteneur qui démarre sur la tour).
 # Les écritures faites par Ansible (GitOps, donc écrites dans Git) et par la gestion des paquets sont exclues :
 # etckeeper garde l'historique de /etc et apt garde celui des paquets.
 - list: empire_ecrivains_legitimes
@@ -16,8 +18,16 @@
 - macro: empire_renommage
   condition: (evt.type in (rename, renameat, renameat2) and evt.dir=< and evt.res=0)
 
+# Ansible reconnu de trois façons (16/12 : le pipelining d'ansible.cfg ne laisse plus "/.ansible/tmp/" dans la commande,
+# d'où les alertes du VPS et de la tour pendant les passages root) :
+#  - un ancêtre est ansible-playbook ou ansible-pull (passage local : minuteries root et utilisateur) ;
+#  - le parent est le "sh -c 'echo BECOME-SUCCESS-… ; python3'" qu'Ansible lance par ssh avec sudo ;
+#  - l'ancienne forme, sans pipelining.
 - macro: empire_ansible
-  condition: (proc.cmdline contains "/.ansible/tmp/" or proc.pcmdline contains "/.ansible/tmp/")
+  condition: >
+    (proc.aname in (ansible-playboo, ansible-pull)
+     or proc.pcmdline contains "BECOME-SUCCESS-"
+     or proc.cmdline contains "/.ansible/tmp/" or proc.pcmdline contains "/.ansible/tmp/")
 
 - rule: Ecriture dans un dossier systeme (Empire IA)
   desc: Ecriture ou renommage dans /etc, les dossiers de programmes, /boot ou /root/.ssh, hors paquets et Ansible.
@@ -25,6 +35,7 @@
     ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_systeme))
      or (empire_renommage and fs.path.target pmatch (empire_chemins_systeme)))
     and not proc.name in (empire_ecrivains_legitimes) and not empire_ansible
+    and container.id = host
   output: "Ecriture systeme fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
   priority: WARNING
   tags: [empire_ia, aide_relais, filesystem]
@@ -35,6 +46,7 @@
     ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_utilisateur))
      or (empire_renommage and fs.path.target pmatch (empire_chemins_utilisateur)))
     and not proc.name in (empire_ecrivains_legitimes) and not proc.name in (uv, uvx) and not empire_ansible
+    and container.id = host
   output: "Ecriture utilisateur fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
   priority: WARNING
   tags: [empire_ia, aide_relais, filesystem]
@@ -51,3 +63,18 @@
   output: "Ecriture code venv fichier=%fd.name programme=%proc.name commande=%proc.cmdline"
   priority: NOTICE
   tags: [empire_ia, aide_relais, filesystem]
+
+# --- Exceptions précises aux règles officielles (falcosecurity/rules), par leurs points d'extension prévus ---
+# 16/12, tour, 3 h : 5 578 lectures de /etc/shadow par pg_isready, le test de santé d'un conteneur Postgres officiel,
+# dans le /etc du conteneur ; et Ansible (python avec sudo) qui lit /etc/shadow pour gérer les comptes.
+- macro: user_known_read_sensitive_files_activities
+  condition: (empire_ansible or (container.id != host and proc.name = pg_isready))
+  override:
+    condition: replace
+
+# runc se recopie en mémoire (memfd) à chaque démarrage de conteneur : protection officielle contre la faille
+# CVE-2019-5736. La règle officielle l'exclut déjà sous un nom ; la version de runc de la tour en utilise un voisin.
+- macro: known_memfd_execution_processes
+  condition: or (proc.exepath startswith "memfd:runc_clone")
+  override:
+    condition: append

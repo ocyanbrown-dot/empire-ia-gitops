@@ -1,5 +1,18 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 23:40 UTC : Falco sans fausse alerte, avec la raison en clair et le retour au vert
+- Cause des 2 rouges Falco (bilan du lot 9b4, tour, 3 h : 5 598 alertes) : 5 578 lectures de /etc/shadow par pg_isready
+  (test de santé d'un conteneur Postgres, dans le /etc du conteneur) ; écritures des crochets NVIDIA dans le /etc de chaque
+  conteneur qui démarre ; runc qui se recopie en mémoire au démarrage d'un conteneur (protection officielle CVE-2019-5736) ;
+  et Ansible plus reconnu depuis le pipelining (la commande ne contient plus "/.ansible/tmp/").
+- Correction à la source, rien d'éteint : règles d'Empire IA limitées aux fichiers de l'hôte (ce qu'aide garde) ; Ansible
+  reconnu par son ancêtre ou son BECOME-SUCCESS ; exceptions précises par les points d'extension officiels de falcosecurity/rules.
+- Nouveau bilan root toutes les 5 min : détail des 3 dernières heures dans etat/falco_bilan_<hôte>.txt, raison en clair dans
+  Gatus, vert remis quand plus rien n'arrive (falcosidekick ne savait que mettre le rouge), battement 20 min.
+- Si Falco refuse un jour une règle, l'ancienne est remise tout de suite. Molecule installe le vrai Falco et charge toutes les règles.
+- Réconciliation root : plus de passage Ansible complet si valide n'a pas bougé (sauf toutes les 6 h contre les retouches à la
+  main). Le premier passage du VPS avait pris 21 min.
+
 ## 16/12 22:45 UTC : réconciliation root, plus de mot de passe sudo à chaque lot
 - Rôle gitops_racine (registre 354) : minuterie systemd de root sur le VPS et la tour, toutes les 30 min, décalée de 15 min
   sur celle de godadmin. Même modèle qu'ansible-pull, avec des contrôles en plus : branche valide seulement, commit présent dans

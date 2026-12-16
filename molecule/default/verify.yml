@@ -82,3 +82,52 @@
         executable: /bin/bash
       changed_when: false
       become: true
+
+    # Falco : le vrai paquet officiel charge les règles officielles PUIS celles d'Empire IA (exceptions par override) ;
+    # une règle refusée ici n'arrive jamais sur le VPS ni la tour.
+    - name: Falco accepte la config et toutes les règles
+      ansible.builtin.command: falco --dry-run
+      changed_when: false
+      become: true
+
+    - name: Les règles d'Empire IA et les exceptions sont bien chargées
+      ansible.builtin.shell: |
+        set -o pipefail
+        falco -L 2>/dev/null | grep -c \
+          -e "Ecriture dans un dossier systeme (Empire IA)" -e "Ecriture dans un dossier stable de godadmin (Empire IA)" \
+          -e "Read sensitive file untrusted" -e "Fileless execution via memfd_create"
+      args:
+        executable: /bin/bash
+      register: falco_regles_vues
+      changed_when: false
+      failed_when: falco_regles_vues.stdout | int < 4
+      become: true
+
+    - name: Falco tourne vraiment (pilote modern_ebpf)
+      ansible.builtin.systemd_service:
+        name: falco-modern-bpf.service
+      register: fs
+      failed_when: fs.status.ActiveState != 'active'
+
+    - name: Bilan Falco lisible par Python
+      ansible.builtin.command: python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/local/sbin/empire-falco-bilan
+      changed_when: false
+      become: true
+
+    - name: Bilan Falco lancé une fois, sans jeton Gatus en CI (il écrit son fichier et s'arrête proprement)
+      ansible.builtin.command: /usr/local/sbin/empire-falco-bilan
+      changed_when: false
+      become: true
+
+    - name: Fichier de bilan Falco écrit
+      ansible.builtin.stat:
+        path: /var/log/empire-falco/bilan.txt
+      register: fb
+      failed_when: not fb.stat.exists
+      become: true
+
+    - name: Minuterie du bilan Falco activée
+      ansible.builtin.systemd_service:
+        name: empire-falco-bilan.timer
+      register: fbt
+      failed_when: fbt.status.UnitFileState != 'enabled' or fbt.status.ActiveState != 'active'

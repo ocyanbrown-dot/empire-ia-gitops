@@ -1,0 +1,13 @@
+# Géré par GitOps (rôle falco). Bilan des alertes Falco, voir /usr/local/sbin/empire-falco-bilan.
+[Unit]
+Description=Empire IA : bilan des alertes Falco vers Gatus
+After=falco-modern-bpf.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/empire-ia/falco-bilan.env
+ExecStart=/usr/local/sbin/empire-falco-bilan
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=10%
+TimeoutStartSec=2min

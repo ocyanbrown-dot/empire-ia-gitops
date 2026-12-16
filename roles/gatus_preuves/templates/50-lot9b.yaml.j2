@@ -11,9 +11,10 @@ endpoints:
   - {name: prefect-worker-tour, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/tour/workers/filter", method: POST, body: '{}', headers: {Content-Type: application/json}, interval: 2m, conditions: ["[STATUS] == 200", "[BODY] == pat(*ONLINE*)"], alerts: [{type: custom}]}
   - {name: prefect-worker-vps, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/vps/workers/filter", method: POST, body: '{}', headers: {Content-Type: application/json}, interval: 2m, conditions: ["[STATUS] == 200", "[BODY] == pat(*ONLINE*)"], alerts: [{type: custom}]}
 external-endpoints:
-  # Rouge dès qu'une alerte Falco WARNING ou plus arrive (poussé par falcosidekick).
-  - {name: falco-alerte-vps, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
-  - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
+  # Rouge dès qu'une alerte Falco WARNING ou plus arrive (falcosidekick, à l'instant). Le bilan root toutes les 5 min
+  # redit la raison en clair, remet le vert quand plus rien n'arrive, et sert de battement : 20 min sans bilan = rouge.
+  - {name: falco-alerte-vps, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 20m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 20m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Réconciliation root (rôle gitops_racine) : rouge si un passage échoue, ou si aucun passage réussi depuis 75 min.
   - {name: racine-vps, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: racine-tour, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}

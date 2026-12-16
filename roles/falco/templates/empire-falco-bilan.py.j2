@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+# Géré par GitOps (rôle falco). Bilan des alertes Falco de {{ inventory_hostname }}, toutes les 5 min (minuterie root).
+#  - écrit le détail des 3 dernières heures (règle, programme, fichier, image du conteneur) dans un fichier lisible ;
+#  - Gatus : rouge avec la raison en clair s'il y a eu une alerte WARNING ou plus dans les 6 dernières minutes,
+#    vert sinon. falcosidekick met déjà le rouge à l'instant ; ce bilan dit pourquoi, et remet le vert quand c'est fini.
+import collections, json, os, pathlib, subprocess, sys, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
+
+H = "{{ inventory_hostname }}"
+GRAVES = {"Warning", "Error", "Critical", "Alert", "Emergency"}
+JOURNAL = pathlib.Path("/var/log/empire-falco")
+ETAT = pathlib.Path("{{ dossier_empire }}/etat")
+maintenant = datetime.now(timezone.utc)
+
+
+def alertes(depuis):
+    sortie = subprocess.run(["journalctl", "-u", "falco-modern-bpf.service", "--since", depuis, "-o", "cat", "--no-pager"],
+                            capture_output=True, text=True, check=False).stdout
+    for ligne in sortie.splitlines():
+        try:
+            a = json.loads(ligne)
+        except ValueError:
+            continue
+        if a.get("priority") in GRAVES:
+            yield a
+
+
+def cle(a):
+    f = a.get("output_fields") or {}
+    image = f.get("container.image.repository") or ("hôte" if f.get("container.id") in (None, "host") else f.get("container.id"))
+    return (a.get("priority"), a.get("rule"), f.get("proc.name") or "?", f.get("proc.exepath") or f.get("proc.pname") or "?",
+            f.get("fd.name") or f.get("fs.path.target") or "", image)
+
+
+trois_h = collections.Counter(cle(a) for a in alertes("-3h"))
+recentes = collections.Counter(cle(a) for a in alertes("-6min"))
+lignes = [f"Falco {H}, bilan {maintenant:%Y-%m-%dT%H:%M:%SZ} : {sum(recentes.values())} alerte(s) en 6 min, "
+          f"{sum(trois_h.values())} en 3 h (WARNING ou plus)",
+          "nombre | priorité | règle | programme | exécutable ou parent | fichier | conteneur"]
+lignes += [f"{n:6d} | " + " | ".join(str(x) for x in k) for k, n in trois_h.most_common(30)]
+texte = "\n".join(lignes) + "\n"
+JOURNAL.mkdir(mode=0o750, exist_ok=True)
+(JOURNAL / "bilan.txt").write_text(texte)
+if ETAT.is_dir():
+    cible = ETAT / f"falco_bilan_{H}.txt"
+    cible.write_text(texte)
+    os.chown(cible, ETAT.stat().st_uid, ETAT.stat().st_gid)
+
+jeton = os.environ.get("EMPIRE_GATUS_TOKEN", "")
+if not jeton:
+    print("jeton Gatus absent : bilan écrit, Gatus non prévenu", file=sys.stderr)
+    sys.exit(0)
+if recentes:
+    (prio, regle, prog, exe, fichier, image), n = recentes.most_common(1)[0]
+    raison = f"{sum(recentes.values())} alerte(s) : {n} x {regle} | {prog} | {fichier} | {image}"[:180]
+    params = {"success": "false", "error": raison}
+else:
+    params = {"success": "true", "error": ""}
+url = "{{ falco_gatus_url }}/api/v1/endpoints/garde_falco-alerte-" + H + "/external?" + urllib.parse.urlencode(params)
+req = urllib.request.Request(url, method="POST", headers={"Authorization": "Bearer " + jeton})
+try:
+    urllib.request.urlopen(req, timeout=10).close()
+except OSError as e:
+    print(f"Gatus injoignable : {e}", file=sys.stderr)
+    sys.exit(1)

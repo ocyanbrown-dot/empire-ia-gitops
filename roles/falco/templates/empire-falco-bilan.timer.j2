@@ -1,0 +1,11 @@
+# Géré par GitOps (rôle falco).
+[Unit]
+Description=Empire IA : bilan des alertes Falco toutes les 5 min
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
