@@ -38,18 +38,35 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
             u = u.rstrip(".,)")
             if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire)", u):
                 liens.add(u)
-# Dépôts apt (deb822_repository) : on vérifie leur fichier Release, celui qu'apt lit vraiment (noble = Ubuntu 24.04).
+# Dépôts apt (deb822_repository) : pas vérifiés par lychee, mais par apt lui-même (option --apt), sur Ubuntu 24.04
+# comme le VPS : même fichier source, même clé, même « apt-get update », et le paquet doit exister dans le dépôt.
+# C'est le seul contrôle qui ne se trompe pas : un dépôt peut ne publier qu'InRelease, ou changer d'adresse.
+depots = []
+valeurs["ansible_facts"]["distribution_release"] = "noble"
 for f in sorted(glob.glob("roles/*/tasks/*.yml")):
-    for t in yaml.safe_load(open(f, encoding="utf-8")) or []:
+    taches = yaml.safe_load(open(f, encoding="utf-8")) or []
+    for i, t in enumerate(taches):
         r = t.get("ansible.builtin.deb822_repository") if isinstance(t, dict) else None
         if not r:
             continue
-        valeurs["ansible_facts"]["distribution_release"] = "noble"
         base = rendre(str(r["uris"])).rstrip("/")
+        cle = rendre(str(r.get("signed_by", "")))
         liens.discard(base)
-        liens.add(f"{base}/dists/{rendre(str(r['suites']))}/Release")
-        if "signed_by" in r and str(r["signed_by"]).startswith(("http", "{{")):
-            liens.add(rendre(str(r["signed_by"])))
+        liens.discard(cle)
+        paquets = []
+        for t2 in taches[i + 1:]:
+            a = t2.get("ansible.builtin.apt") if isinstance(t2, dict) else None
+            if a and a.get("name"):
+                n = a["name"]
+                paquets = [rendre(str(x)) for x in (n if isinstance(n, list) else [n])]
+                break
+        depots.append({"nom": rendre(str(r["name"])), "uri": base, "suite": rendre(str(r["suites"])),
+                       "comp": rendre(str(r.get("components", "main"))), "arch": str(r.get("architectures", "amd64")),
+                       "cle": cle, "paquets": paquets, "role": f})
+if "--apt" in sys.argv:
+    for d in depots:
+        print("\t".join([d["nom"], d["uri"], d["suite"], d["comp"], d["arch"], d["cle"], " ".join(d["paquets"])]))
+    sys.exit(0)
 # Listes de téléchargements dans defaults/ (ex. outils_utilisateur : url + sha256 par outil)
 for f in sorted(glob.glob("roles/*/defaults/main.yml")):
     d = yaml.safe_load(open(f, encoding="utf-8")) or {}

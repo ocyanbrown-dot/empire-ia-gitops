@@ -54,6 +54,28 @@ jobs:
         run: |
           [ -s /tmp/lychee.md ] || exit 0
           python3 -c "import sys;t=open('/tmp/lychee.md').read()[-3800:];print('::error title=lien mort::'+t.replace('%','%25').replace('\n','%0A'))"
+      - name: Chaque dépôt apt des rôles vérifié par apt lui-même sur Ubuntu 24.04, et chaque paquet présent
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 outils/liens_roles.py --apt | tee /tmp/depots.tsv
+          sudo install -d -m 0755 /etc/apt/keyrings
+          while IFS=$'\t' read -r nom uri suite comp arch cle paquets; do
+            curl -fsSL --retry 4 "$cle" -o /tmp/cle_"$nom" || { echo "::error title=dépôt apt::$nom : clé introuvable $cle"; exit 1; }
+            if head -c 20 /tmp/cle_"$nom" | grep -q 'BEGIN PGP'; then ext=asc; else ext=gpg; fi
+            sudo install -m 0644 /tmp/cle_"$nom" /etc/apt/keyrings/"$nom"."$ext"
+            printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/%s.%s\n' \
+              "$uri" "$suite" "$comp" "$arch" "$nom" "$ext" | sudo tee /etc/apt/sources.list.d/"$nom".sources
+          done < /tmp/depots.tsv
+          sudo apt-get update -o APT::Update::Error-Mode=any 2>&1 | tee /tmp/apt.log \
+            || { echo "::error title=dépôt apt::$(grep -E '^(E|W):' /tmp/apt.log | tr '\n' ' ')"; exit 1; }
+          while IFS=$'\t' read -r nom uri suite comp arch cle paquets; do
+            for p in $paquets; do
+              v=$(apt-cache policy "$p" | awk '/Candidate:/{print $2}')
+              [ -n "$v" ] && [ "$v" != "(none)" ] || { echo "::error title=dépôt apt::$nom : paquet $p absent du dépôt"; exit 1; }
+              echo "$nom : $p $v disponible"
+            done
+          done < /tmp/depots.tsv
       - name: ansible-lint (profil production)
         shell: bash
         run: |
