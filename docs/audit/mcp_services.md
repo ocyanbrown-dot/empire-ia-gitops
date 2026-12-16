@@ -66,3 +66,4 @@ Services personnels vus dans ton courriel et laissés de côté (dis-le si tu le
 |---|---|
 | 15/12 23:50 | 23 services inventoriés, un module retenu par service, inscrits au registre 229 à 252 |
 | 16/12 00:20 | Instagram (179, 229) : décidé par Ocyan ; attend son app Meta (son étape). Les autres : en attente de son oui |
+| 16/12 00:45 | fastmcp (251) décidé par Ocyan 00:18. Apps Meta et TikTok : Ocyan 00:18 OK pour les créer et cliquer « Autoriser » (étapes données quand on y arrive). |
