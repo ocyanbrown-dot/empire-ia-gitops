@@ -1,0 +1,6 @@
+[Unit]
+Description=Gatus, 2e vérification : chaque outil a-t-il produit quelque chose ?
+[Service]
+Type=oneshot
+ExecStart=/bin/sh {{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/preuves.sh
+Nice=10

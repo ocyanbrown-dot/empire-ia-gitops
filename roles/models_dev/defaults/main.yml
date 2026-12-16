@@ -1,0 +1,7 @@
+---
+# 333 models.dev (anomalyco/models.dev ★7 958 relevé le 16/12, MIT) : Ocyan 16/12 19:21 UTC « OUI À TOUT ».
+# Table des prix et des fenêtres de contexte des modèles, relue une fois par jour. La dernière bonne copie est gardée.
+# Remplace la table de LiteLLM (litellm.model_cost) dans le routeur de modèles ; LiteLLM part ensuite en entier.
+models_dev_url: https://models.dev/api.json
+models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"
+models_dev_heure: "*-*-* 06:17:00"

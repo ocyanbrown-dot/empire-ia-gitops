@@ -1,0 +1,7 @@
+[Unit]
+Description=models.dev une fois par jour
+[Timer]
+OnCalendar={{ models_dev_heure }}
+Persistent=true
+[Install]
+WantedBy=timers.target

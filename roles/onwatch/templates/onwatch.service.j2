@@ -1,0 +1,14 @@
+[Unit]
+Description=onWatch (quota GLM en direct chez Z.ai, 127.0.0.1:{{ onwatch_port }})
+After=network-online.target
+[Service]
+# Maison à part : pas de ~/.claude ici, donc aucun jeton Claude lu ni rafraîchi.
+Environment=HOME={{ onwatch_maison }}
+WorkingDirectory={{ onwatch_maison }}
+EnvironmentFile={{ ansible_facts.env.HOME }}/.config/onwatch/env
+ExecStart={{ ansible_facts.env.HOME }}/.local/bin/onwatch --debug
+Restart=always
+RestartSec=10
+Nice=10
+[Install]
+WantedBy=default.target

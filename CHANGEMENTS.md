@@ -1,5 +1,17 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 20:40 UTC : lot 8h fini (vert), lot 9b écrit (sudo une seule fois)
+- Lot 8h : protection système de C: active, point de restauration créé et vérifié.
+- Lot 9b, accords d'Ocyan 18:53 « GÉNIAL JE VEUX TOUT » et 19:21 « OUI À TOUT » :
+  - Falco (modern_ebpf, port 8767 car 8765 est le connecteur) + falcosidekick 2.x vérifié par sa somme : règles d'Empire IA (écritures dans /etc, programmes, /boot, ~/.ssh, ~/.local/bin, unités), écritures d'Ansible et des paquets exclues ; alerte vers Gatus (tour par le tunnel gatus-vers-tour). Vraie alerte de test de bout en bout, puis remise au vert.
+  - bpftune (seulement si la version d'Ubuntu le propose), atop une photo par minute 28 jours + atopacct, node_exporter sur le maillage seulement (100.64.0.x:9100), osquery (VPS et tour).
+  - aide resserré : ~/empire-ia, ~/.hermes (Git + dérive), ~/.npm, ~/.cache, ~/.local/share, ~/.local/state sortis ; preuve aide --path-check avant et après sur 16 chemins témoins ; base remise à jour après chaque passage (COPYNEWDB=yes), rien de filtré ; preuve écrite par le service lui-même après chaque passage.
+  - onWatch v2.15.1 (127.0.0.1:9211, maison séparée, jamais le jeton Claude), démarré seulement si une clé Z.ai existe sur le VPS.
+  - Prefect pull : worker VPS (pool vps, 1 tâche) et tour (4 tâches), résultats gardés par défaut (cache). Nomad : ordonnanceur en spread.
+  - models.dev relu chaque jour (minuterie jusqu'au lot 9c) ; le routeur de modèles y lit ses prix ; LiteLLM supprimé en entier seulement si le routeur a ses 3 prix et qu'aucune référence active ne reste, après archive vérifiée dans ~/sauvegardes.
+  - Gatus : sonde « vivant » + battement « a produit » pour chaque module (script empire-preuves toutes les 5 min). Renovate s'ajoute quand un jeton GitHub en lecture seule est posé dans ~/.config/empire/github_lecture.token.
+  - La minuterie ansible-pull n'applique ces rôles qu'après le passage du lot (fichier etat/lot9b_fait), pour ne pas faire sonner Gatus avant.
+
 ## 16/12 19:50 UTC : registre 336 à 340 (Ocyan 19:31 « OKAY. prend le meilleure »)
 - Veille IA : Horizon (Thysrael/Horizon) sur la tour toutes les 4 h, avec RSSHub et changedetection.io ; filtre de règles et mémoire des liens vus avant tout appel GLM flash.
 - Pilotage du portable : Claude Desktop avec l'utilisation de l'ordinateur (+ Windows-MCP) ; voix vers Hermes par Open WebUI. Agent S n'est pas retenu (son app fait tourner Claude Code ou Codex, pas Agent S3).

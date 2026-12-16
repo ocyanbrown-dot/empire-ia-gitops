@@ -1,0 +1,10 @@
+---
+# 334 Gatus, 2e vérification « a-t-il produit quelque chose ? » (TwiN/gatus ★13 154, déjà en service) :
+# Ocyan 16/12 19:21 UTC « OUI À TOUT ». Chaque outil du lot 9b a une sonde « vivant ET fait son travail ».
+gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+gatus_pointeur: "{{ ansible_facts.env.HOME }}/.config/empire/gatus_pointer.sh"
+# Jeton GitHub en lecture seule (issues de ce dépôt) : fichier posé par Ocyan, jamais dans Git. Absent = pas de sonde Renovate.
+renovate_jeton_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/github_lecture.token"
+renovate_depot: ocyanbrown-dot/empire-ia-gitops
+renovate_tableau: 2
+models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"

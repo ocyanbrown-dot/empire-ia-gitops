@@ -1,0 +1,49 @@
+---
+# L'adresse d'écoute est posée AVANT l'installation (dpkg garde ce fichier) : jamais d'écoute sur l'IP publique.
+- name: Écoute seulement sur le maillage ({{ maillage_ip }})
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Géré par GitOps (rôle node_exporter) : seulement l'adresse du maillage, jamais l'IP publique.
+      ARGS="--web.listen-address={{ maillage_ip }}:{{ node_exporter_port }}"
+    mode: "0644"
+  become: true
+  register: ne_reglage
+
+- name: Dossier des réglages de l'unité
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Démarre après le maillage et se relance seul
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/empire-ia.conf
+    content: |
+      [Unit]
+      After=tailscaled.service
+      Wants=tailscaled.service
+      [Service]
+      Restart=always
+      RestartSec=10
+    mode: "0644"
+  become: true
+  register: ne_dropin
+
+- name: node_exporter installé (paquet Ubuntu, sans les collecteurs annexes)
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    update_cache: true
+    install_recommends: false
+    dpkg_options: force-confdef,force-confold
+  become: true
+
+- name: node_exporter actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    enabled: true
+    daemon_reload: "{{ ne_dropin.changed }}"
+    state: "{{ 'restarted' if (ne_reglage.changed or ne_dropin.changed) else 'started' }}"
+  become: true
+  when: not ansible_check_mode

@@ -1,0 +1,66 @@
+---
+- name: Dossiers d'onWatch
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ onwatch_maison }}"
+    - "{{ ansible_facts.env.HOME }}/.config/onwatch"
+
+- name: onWatch {{ onwatch_version }} (binaire officiel de la version publiée)
+  ansible.builtin.get_url:
+    url: "{{ onwatch_url }}"
+    dest: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch-{{ onwatch_version }}"
+    mode: "0755"
+  register: onwatch_binaire
+
+- name: Lien vers la version figée
+  ansible.builtin.file:
+    src: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch-{{ onwatch_version }}"
+    dest: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch"
+    state: link
+    force: true
+
+- name: Mot de passe du tableau de bord (créé une fois sur l'hôte, jamais dans Git)
+  ansible.builtin.set_fact:
+    onwatch_mdp: "{{ lookup('ansible.builtin.password', ansible_facts.env.HOME ~ '/.config/onwatch/admin_pass', length=32, chars=['ascii_letters', 'digits']) }}"
+  no_log: true
+
+- name: Config d'onWatch (clé Z.ai et mot de passe, droits 600), écrite seulement quand le lot fournit la clé
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/.config/onwatch/env"
+    mode: "0600"
+    content: |
+      ZAI_API_KEY={{ onwatch_cle_zai }}
+      ONWATCH_HOST=127.0.0.1
+      ONWATCH_PORT={{ onwatch_port }}
+      ONWATCH_POLL_INTERVAL={{ onwatch_intervalle }}
+      ONWATCH_ADMIN_USER=ocyan
+      ONWATCH_ADMIN_PASS={{ onwatch_mdp }}
+      ONWATCH_DB_PATH={{ onwatch_maison }}/onwatch.db
+      ANTHROPIC_AUTO_START_5H=false
+  no_log: true
+  when: onwatch_cle_zai | length > 0
+  register: onwatch_env
+
+- name: La config existe ?
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/onwatch/env"
+  register: onwatch_env_present
+
+- name: Unité d'onWatch
+  ansible.builtin.template:
+    src: onwatch.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/onwatch.service"
+    mode: "0664"
+  register: onwatch_unite
+
+- name: onWatch actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: onwatch.service
+    scope: user
+    enabled: true
+    daemon_reload: "{{ onwatch_unite.changed }}"
+    state: "{{ 'restarted' if (onwatch_unite.changed or onwatch_binaire.changed or onwatch_env.changed) else 'started' }}"
+  when: onwatch_env_present.stat.exists and not ansible_check_mode

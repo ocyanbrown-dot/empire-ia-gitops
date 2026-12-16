@@ -1,0 +1,6 @@
+# Géré par GitOps (rôle aide_resserre, lot 9b). Dossiers qui changent par conception, sortis d'aide.
+# Chaque ligne dit quelle autre garde couvre le dossier (preuve chemin par chemin : etat/lot9b_aide_preuve.txt).
+{% for s in aide_sorties %}
+# {{ s.chemin }} : {{ s.garde }}
+{{ s.regle }}
+{% endfor %}

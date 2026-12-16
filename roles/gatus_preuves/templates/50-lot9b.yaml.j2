@@ -1,0 +1,28 @@
+# Géré par GitOps (rôle gatus_preuves, lot 9b). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Vivant ET fait son travail : chaque module du lot 9b a sa sonde. Les battements « preuve-* » sont pointés par
+# ~/.local/libexec/empire-ia/preuves.sh (toutes les 5 min) seulement quand le module a vraiment produit.
+endpoints:
+  - {name: falco-vps, group: garde, url: "http://127.0.0.1:8767/healthz", interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
+  - {name: falcosidekick-vps, group: garde, url: "http://127.0.0.1:2801/healthz", interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
+  - {name: falco-tour, group: garde, url: "http://100.64.0.2:8767/healthz", interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
+  - {name: onwatch-quota-glm, group: quotas, url: "http://127.0.0.1:9211/api/menubar/summary", interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
+  - {name: node-exporter-vps, group: charge, url: "http://100.64.0.1:9100/metrics", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == pat(*node_load1*)"], alerts: [{type: custom}]}
+  - {name: node-exporter-tour, group: charge, url: "http://100.64.0.2:9100/metrics", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == pat(*node_load1*)"], alerts: [{type: custom}]}
+  - {name: prefect-worker-tour, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/tour/workers/filter", method: POST, body: '{}', headers: {Content-Type: application/json}, interval: 2m, conditions: ["[STATUS] == 200", "[BODY] == pat(*ONLINE*)"], alerts: [{type: custom}]}
+  - {name: prefect-worker-vps, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/vps/workers/filter", method: POST, body: '{}', headers: {Content-Type: application/json}, interval: 2m, conditions: ["[STATUS] == 200", "[BODY] == pat(*ONLINE*)"], alerts: [{type: custom}]}
+external-endpoints:
+  # Rouge dès qu'une alerte Falco WARNING ou plus arrive (poussé par falcosidekick).
+  - {name: falco-alerte-vps, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-atop-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-atop-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-osquery-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-osquery-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-bpftune-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-bpftune-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-aide-rapport, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 30h}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-models-dev, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: preuve-onwatch-releve, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+{% if renovate_jeton_present %}
+  - {name: preuve-renovate-tableau, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+{% endif %}

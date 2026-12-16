@@ -1,0 +1,53 @@
+# Géré par GitOps (rôle falco). Règles d'Empire IA : ce qu'aide vérifiait une fois par nuit, vu par Falco à l'instant.
+# Les écritures faites par Ansible (GitOps, donc écrites dans Git) et par la gestion des paquets sont exclues :
+# etckeeper garde l'historique de /etc et apt garde celui des paquets.
+- list: empire_ecrivains_legitimes
+  items: [{{ falco_ecrivains_legitimes | join(', ') }}]
+
+- list: empire_chemins_systeme
+  items: [{{ falco_chemins_systeme | join(', ') }}]
+
+- list: empire_chemins_utilisateur
+  items: [{{ falco_chemins_utilisateur | join(', ') }}]
+
+- macro: empire_ouverture_ecriture
+  condition: (evt.type in (open, openat, openat2) and evt.is_open_write=true and fd.typechar='f' and fd.num>=0)
+
+- macro: empire_renommage
+  condition: (evt.type in (rename, renameat, renameat2) and evt.dir=< and evt.res=0)
+
+- macro: empire_ansible
+  condition: (proc.cmdline contains "/.ansible/tmp/" or proc.pcmdline contains "/.ansible/tmp/")
+
+- rule: Ecriture dans un dossier systeme (Empire IA)
+  desc: Ecriture ou renommage dans /etc, les dossiers de programmes, /boot ou /root/.ssh, hors paquets et Ansible.
+  condition: >
+    ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_systeme))
+     or (empire_renommage and fs.path.target pmatch (empire_chemins_systeme)))
+    and not proc.name in (empire_ecrivains_legitimes) and not empire_ansible
+  output: "Ecriture systeme fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
+  priority: WARNING
+  tags: [empire_ia, aide_relais, filesystem]
+
+- rule: Ecriture dans un dossier stable de godadmin (Empire IA)
+  desc: Ecriture dans ~/.ssh, ~/.local/bin, ~/.config/systemd, .bashrc ou .profile de godadmin, hors Ansible.
+  condition: >
+    ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_utilisateur))
+     or (empire_renommage and fs.path.target pmatch (empire_chemins_utilisateur)))
+    and not proc.name in (empire_ecrivains_legitimes) and not proc.name in (uv, uvx) and not empire_ansible
+  output: "Ecriture utilisateur fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
+  priority: WARNING
+  tags: [empire_ia, aide_relais, filesystem]
+
+# Code des environnements Python (sortis d'aide, reconstruits par uv et pip) : trace dans le journal, sans alerte.
+- rule: Ecriture dans le code d un environnement Python (Empire IA)
+  desc: Ecriture dans site-packages ou bin d'un environnement sous /home/godadmin, hors pip, uv et caches .pyc.
+  condition: >
+    empire_ouverture_ecriture and fd.name startswith /home/godadmin/
+    and (fd.name contains "/site-packages/" or fd.name contains "/_venvs/")
+    and not fd.name contains "/__pycache__/"
+    and not proc.name in (pip, pip3, uv, uvx)
+    and not proc.cmdline contains " -m pip "
+  output: "Ecriture code venv fichier=%fd.name programme=%proc.name commande=%proc.cmdline"
+  priority: NOTICE
+  tags: [empire_ia, aide_relais, filesystem]

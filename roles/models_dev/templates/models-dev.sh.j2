@@ -1,0 +1,11 @@
+#!/bin/sh
+# Géré par GitOps (rôle models_dev). Un seul appel HTTP par jour ; la copie n'est remplacée que si la nouvelle est valide.
+F="{{ models_dev_fichier }}"; T="$F.nouveau"
+if curl -fsS --max-time 60 "{{ models_dev_url }}" -o "$T" \
+   && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert "anthropic" in d and len(d) > 20' "$T"; then
+  mv "$T" "$F"
+  sh "$HOME/.config/empire/gatus_pointer.sh" preuve-models-dev true >/dev/null 2>&1
+  echo "models.dev relu : $(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$F") fournisseurs"
+else
+  rm -f "$T"; echo "ECHEC models.dev : copie précédente gardée ($(stat -c %y "$F" 2>/dev/null || echo aucune))"; exit 1
+fi

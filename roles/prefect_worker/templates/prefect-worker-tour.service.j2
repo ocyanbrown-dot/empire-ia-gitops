@@ -3,7 +3,9 @@ Description=Prefect worker du pool {{ prefect_pool }}
 After=network-online.target
 [Service]
 Environment=PREFECT_API_URL={{ prefect_api_url }}
-ExecStart=%h/.local/bin/prefect worker start --pool {{ prefect_pool }} --name {{ prefect_nom_worker }}
+# Cache Prefect : un même appel avec les mêmes entrées n'est pas refait (résultats gardés sur disque).
+Environment=PREFECT_RESULTS_PERSIST_BY_DEFAULT=true
+ExecStart=%h/.local/bin/prefect worker start --pool {{ prefect_pool }} --name {{ prefect_nom_worker }} --type process --limit {{ prefect_limite }}
 Restart=always
 RestartSec=10
 [Install]

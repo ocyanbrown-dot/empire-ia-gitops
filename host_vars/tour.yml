@@ -6,3 +6,8 @@ prefect_pool: tour
 prefect_nom_worker: tour-1
 derive_depots:
   - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+prefect_limite: 4
+maillage_ip: 100.64.0.2
+# Falco de la tour : santé lisible par le Gatus du VPS sur le maillage, alertes poussées par le tunnel gatus-vers-tour.
+falco_web_adresse: 100.64.0.2
+falco_gatus_url: http://127.0.0.1:18090

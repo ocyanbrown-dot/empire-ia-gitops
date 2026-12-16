@@ -1,0 +1,66 @@
+---
+# 327 Falco (falcosecurity/falco ★9 704 relevé le 16/12, Apache-2.0) + falcosidekick (falcosecurity/falcosidekick,
+# étoiles non revérifiées, branche 2.x stable). Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT ».
+# Rôle : voir à l'instant chaque écriture dans les dossiers système et dans les dossiers qu'aide ne surveille plus.
+falco_depot: https://download.falco.org/packages/deb
+falco_cle: https://falco.org/repo/falcosecurity-packages.asc
+# Le port 8765 (défaut du serveur web de Falco) est déjà pris par le connecteur MCP du VPS : Falco répond sur 8767.
+falco_web_port: 8767
+falco_web_adresse: 127.0.0.1
+# Dernière 2.x stable : le lot la lit sur GitHub (liste des versions) et passe les deux adresses ci-dessous.
+falcosidekick_url_archive: ""
+falcosidekick_url_sommes: ""
+falcosidekick_port: 2801
+# Gatus du VPS (la tour passe par le tunnel gatus-vers-tour, 127.0.0.1:18090).
+falco_gatus_url: http://127.0.0.1:8090
+# Jeton Gatus : lu sur l'hôte par le lot et passé en variable d'environnement, jamais dans Git.
+falco_gatus_jeton: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
+# Programmes qui écrivent légitimement dans les dossiers système (gestion des paquets, etckeeper, systemd).
+falco_ecrivains_legitimes:
+  - dpkg
+  - dpkg-preconfigu
+  - dpkg-trigger
+  - apt
+  - apt-get
+  - unattended-upgr
+  - etckeeper
+  - git
+  - needrestart
+  - update-alternat
+  - ldconfig
+  - ldconfig.real
+  - depmod
+  - update-initramf
+  - mkinitramfs
+  - update-ca-certi
+  - systemd
+  - systemd-tmpfile
+  - systemd-sysuser
+  - ucf
+  - debconf
+  - run-parts
+  - mandb
+  - snapd
+  - cloud-init
+  - tailscaled
+  - falcoctl
+# Dossiers système (ce qu'aide garde la nuit, vu ici à l'instant).
+falco_chemins_systeme:
+  - /etc/
+  - /bin/
+  - /sbin/
+  - /usr/bin/
+  - /usr/sbin/
+  - /usr/local/bin/
+  - /usr/local/sbin/
+  - /usr/lib/systemd/
+  - /lib/systemd/
+  - /boot/
+  - /root/.ssh/
+# Dossiers de godadmin qui doivent rester stables (aide les garde aussi ; Falco les voit à l'instant).
+falco_chemins_utilisateur:
+  - /home/godadmin/.ssh/
+  - /home/godadmin/.local/bin/
+  - /home/godadmin/.config/systemd/
+  - /home/godadmin/.bashrc
+  - /home/godadmin/.profile

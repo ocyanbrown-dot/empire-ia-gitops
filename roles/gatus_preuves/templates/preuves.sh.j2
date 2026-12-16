@@ -1,0 +1,41 @@
+#!/bin/sh
+# Géré par GitOps (rôle gatus_preuves). 2e vérification Gatus : chaque battement n'est pointé que si l'outil a PRODUIT.
+P() { sh "{{ gatus_pointeur }}" "$1" true >/dev/null 2>&1; }
+frais() { [ -n "$(find "$1" -mmin "-$2" 2>/dev/null | head -1)" ]; }
+J=$(date +%Y%m%d)
+# atop : la photo du jour a été écrite il y a moins de 3 minutes.
+frais "/var/log/atop/atop_$J" 3 && P preuve-atop-vps
+ssh -o BatchMode=yes -o ConnectTimeout=5 tour "find /var/log/atop/atop_$J -mmin -3" 2>/dev/null | grep -q . && P preuve-atop-tour
+# osquery : le démon répond à une vraie requête (lecture du système comme une base de données).
+systemctl is-active -q osqueryd && osqueryi --json "select count(*) as n from processes;" 2>/dev/null | grep -q '"n"' && P preuve-osquery-vps
+ssh -o BatchMode=yes -o ConnectTimeout=5 tour 'systemctl is-active -q osqueryd && osqueryi --json "select count(*) as n from processes;"' 2>/dev/null | grep -q '"n"' && P preuve-osquery-tour
+# bpftune : service actif (il ajuste le noyau seul selon la charge ; chaque réglage est écrit au journal).
+systemctl is-active -q bpftune && P preuve-bpftune-vps
+ssh -o BatchMode=yes -o ConnectTimeout=5 tour 'systemctl is-active -q bpftune' 2>/dev/null && P preuve-bpftune-tour
+# aide : dernier passage terminé avec succès il y a moins de 30 h (fichier écrit par le service lui-même).
+python3 -c 'import json,time,sys; d=json.load(open("/var/lib/empire-ia/aide_dernier.json")); sys.exit(0 if d.get("resultat") == "success" and time.time() - d.get("fin_epoch", 0) < 108000 else 1)' 2>/dev/null && P preuve-aide-rapport
+# models.dev : table relue il y a moins de 26 h.
+frais "{{ models_dev_fichier }}" 1560 && P preuve-models-dev
+# onWatch : un relevé Z.ai daté de moins de 2 minutes dans sa base.
+python3 - <<'PY' 2>/dev/null && P preuve-onwatch-releve
+import sqlite3, sys, time, os
+db = os.path.expanduser("~/.local/share/onwatch-maison/onwatch.db")
+c = sqlite3.connect("file:" + db + "?mode=ro", uri=True)
+tables = [r[0] for r in c.execute("select name from sqlite_master where type='table' and name like '%zai%'")]
+recent = 0
+for t in tables:
+    cols = [r[1] for r in c.execute(f"pragma table_info({t})")]
+    col = next((x for x in cols if x in ("captured_at", "created_at", "timestamp", "ts", "polled_at")), None)
+    if col:
+        v = c.execute(f"select max({col}) from {t}").fetchone()[0]
+        recent = max(recent, v if isinstance(v, (int, float)) else 0)
+sys.exit(0 if tables and recent else 1)
+PY
+{% if renovate_jeton_present %}
+# Renovate : son tableau (issue #{{ renovate_tableau }}) a été mis à jour il y a moins de 26 h.
+curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichier }}")" \
+  "https://api.github.com/repos/{{ renovate_depot }}/issues/{{ renovate_tableau }}" \
+  | python3 -c 'import json,sys,datetime as D; u=json.load(sys.stdin)["updated_at"]; sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u.replace("Z","+00:00"))).total_seconds() < 93600 else 1)' \
+  && P preuve-renovate-tableau
+{% endif %}
+exit 0

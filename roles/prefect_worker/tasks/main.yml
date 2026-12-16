@@ -21,13 +21,13 @@
 - name: Unité du worker
   ansible.builtin.template:
     src: prefect-worker-tour.service.j2
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-worker-tour.service"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_unite }}"
     mode: "0664"
   register: unite_worker
 
 - name: Worker actif et lancé au démarrage
   ansible.builtin.systemd_service:
-    name: prefect-worker-tour.service
+    name: "{{ prefect_unite }}"
     scope: user
     enabled: true
     state: "{{ 'restarted' if unite_worker.changed else 'started' }}"

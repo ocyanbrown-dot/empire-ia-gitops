@@ -22,6 +22,20 @@
       tags: [outils]
     - role: prefect_serveur
       tags: [prefect]
+    # Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
+    # applique qu'une fois le lot 9b passé (fichier etat/lot9b_fait) : sinon Gatus sonnerait pour des outils pas encore là.
+    - role: prefect_worker
+      tags: [prefect]
+      when: &lot9b (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists)
+    - role: onwatch
+      tags: [onwatch]
+      when: *lot9b
+    - role: models_dev
+      tags: [modelsdev]
+      when: *lot9b
+    - role: gatus_preuves
+      tags: [gatus]
+      when: *lot9b
 
 - name: Tour (empire-ia-tour)
   hosts: tour
@@ -91,6 +105,15 @@
       failed_when: plan_nomad.rc not in [0, 1]
       when: not ansible_check_mode
 
+    - name: Ordonnanceur Nomad en mode « spread » (lu d'abord, changé seulement s'il ne l'est pas)
+      ansible.builtin.shell: |
+        a="http://{{ nomad_serveur_adresse }}:4646"
+        if nomad operator scheduler get-config -address="$a" | grep -qi 'Scheduler Algorithm *= *spread'; then echo deja
+        else nomad operator scheduler set-config -address="$a" -scheduler-algorithm=spread >/dev/null && echo change; fi
+      register: spread_nomad
+      changed_when: "'change' in spread_nomad.stdout"
+      when: not ansible_check_mode
+
     - name: Job soumis seulement s'il a changé
       ansible.builtin.command:
         cmd: "nomad job run -detach -address=http://{{ nomad_serveur_adresse }}:4646 {{ item.item }}"
@@ -100,6 +123,24 @@
       when:
         - not ansible_check_mode
         - item.rc is defined and item.rc == 1
+
+- name: Garde et mesure du noyau (Falco, bpftune, atop, node_exporter)
+  # Lot 9b, sudo une fois. Falco = alerte en direct sur les écritures système ; bpftune = réglage réseau
+  # automatique selon la charge ; atop = historique de charge par processus ; node_exporter = charge lisible
+  # par machine (base de la répartition « eau »).
+  hosts: vps:tour
+  tags: [root, garde9b]
+  roles:
+    - falco
+    - bpftune
+    - atop
+    - node_exporter
+
+- name: aide resserré (VPS) avec preuve de couverture chemin par chemin
+  hosts: vps
+  tags: [root, aide]
+  roles:
+    - aide_resserre
 
 - name: Découverte du système (osquery)
   hosts: vps:tour

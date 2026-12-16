@@ -1,0 +1,120 @@
+---
+# Demande sudo : tag "root", lancé à la main avec -K (lot 9b), jamais par la minuterie.
+# Ordre voulu : la config (port 8767) est posée AVANT l'installation, pour que Falco ne prenne jamais le 8765 du connecteur.
+- name: Dossiers de configuration de Falco
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [/etc/falco, /etc/falco/config.d, /etc/falco/rules.d]
+  become: true
+
+- name: Config Falco d'Empire IA (pilote modern_ebpf, port 8767, alertes vers falcosidekick)
+  ansible.builtin.template:
+    src: empire-ia.yaml.j2
+    dest: /etc/falco/config.d/empire-ia.yaml
+    mode: "0644"
+  become: true
+  register: falco_config
+
+- name: Règles d'Empire IA (relais d'aide en temps réel)
+  ansible.builtin.template:
+    src: regles-empire-ia.yaml.j2
+    dest: /etc/falco/rules.d/empire-ia.yaml
+    mode: "0644"
+  become: true
+  register: falco_regles
+
+- name: Dépôt apt officiel de Falco
+  ansible.builtin.deb822_repository:
+    name: falcosecurity
+    uris: "{{ falco_depot }}"
+    suites: stable
+    components: main
+    signed_by: "{{ falco_cle }}"
+  become: true
+
+- name: Falco installé (pilote modern_ebpf, sans question)
+  ansible.builtin.apt:
+    name: falco
+    update_cache: true
+  environment:
+    FALCO_FRONTEND: noninteractive
+    FALCO_DRIVER_CHOICE: modern_ebpf
+    FALCOCTL_ENABLED: "yes"
+  become: true
+
+- name: Règles et config valides avant tout redémarrage
+  ansible.builtin.command: falco --dry-run
+  register: falco_dry
+  changed_when: false
+  failed_when: falco_dry.rc != 0
+  become: true
+
+- name: Falco (modern_ebpf) actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: falco-modern-bpf.service
+    enabled: true
+    state: "{{ 'restarted' if (falco_config.changed or falco_regles.changed) else 'started' }}"
+  become: true
+
+- name: falcosidekick, archive officielle (dernière 2.x) vérifiée par sa somme publiée
+  ansible.builtin.get_url:
+    url: "{{ falcosidekick_url_archive }}"
+    dest: /var/tmp/falcosidekick.tar.gz
+    checksum: "sha256:{{ falcosidekick_url_sommes }}"
+    mode: "0644"
+  become: true
+  when: falcosidekick_url_archive | length > 0
+  register: sidekick_archive
+
+- name: falcosidekick dans /usr/local/bin
+  ansible.builtin.unarchive:
+    src: /var/tmp/falcosidekick.tar.gz
+    dest: /usr/local/bin
+    remote_src: true
+    include: [falcosidekick]
+    mode: "0755"
+  become: true
+  when: sidekick_archive is changed
+
+- name: Dossier de config falcosidekick
+  ansible.builtin.file:
+    path: /etc/falcosidekick
+    state: directory
+    mode: "0700"
+  become: true
+
+- name: Config falcosidekick (webhook vers Gatus, jeton lu sur l'hôte)
+  ansible.builtin.template:
+    src: falcosidekick.yaml.j2
+    dest: /etc/falcosidekick/config.yaml
+    mode: "0600"
+  become: true
+  no_log: true
+  when: falco_gatus_jeton | length > 0
+  register: sidekick_config
+
+- name: Unité falcosidekick
+  ansible.builtin.template:
+    src: falcosidekick.service.j2
+    dest: /etc/systemd/system/falcosidekick.service
+    mode: "0644"
+  become: true
+  register: sidekick_unite
+
+- name: falcosidekick prêt (programme et config présents)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: [/usr/local/bin/falcosidekick, /etc/falcosidekick/config.yaml]
+  register: sidekick_fichiers
+  become: true
+
+- name: falcosidekick actif et lancé au démarrage
+  when: sidekick_fichiers.results | map(attribute='stat.exists') | min
+  ansible.builtin.systemd_service:
+    name: falcosidekick.service
+    enabled: true
+    daemon_reload: "{{ sidekick_unite.changed }}"
+    state: "{{ 'restarted' if (sidekick_unite.changed or sidekick_config.changed or sidekick_archive.changed) else 'started' }}"
+  become: true

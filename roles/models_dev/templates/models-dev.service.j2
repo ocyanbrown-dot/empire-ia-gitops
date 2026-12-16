@@ -1,0 +1,6 @@
+[Unit]
+Description=models.dev : table des prix des modèles (1 appel par jour)
+[Service]
+Type=oneshot
+ExecStart=/bin/sh {{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/models-dev.sh
+Nice=10

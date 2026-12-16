@@ -1,0 +1,106 @@
+---
+# Demande sudo : tag "root", lancé à la main avec -K (lot 9b), jamais par la minuterie.
+- name: Durées réelles des passages d'aide sur 14 jours (journal, lisible seulement en root)
+  ansible.builtin.shell: >-
+    journalctl -u dailyaidecheck.service --since "-14 days" -o short-iso --no-pager
+    | grep -E 'Started|Finished|Deactivated|Consumed|Failed' | tail -60
+  register: aide_journal
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Taille de la base actuelle et date de la ligne de base
+  ansible.builtin.shell: ls -la --time-style=full-iso /var/lib/aide/ /var/log/aide/ 2>&1 | head -20
+  register: aide_base
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Sélection AVANT, chemin par chemin (aide --path-check)
+  ansible.builtin.command: "aide --path-check={{ item.type }}:{{ item.chemin }}"
+  loop: "{{ aide_temoins }}"
+  register: aide_avant
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Dossiers qui changent par conception, sortis d'aide (fichier de config officiel aide.conf.d)
+  ansible.builtin.template:
+    src: 99_empire_ia_resserrer.j2
+    dest: /etc/aide/aide.conf.d/99_empire_ia_resserrer
+    mode: "0644"
+  become: true
+
+- name: Base remise à jour après chaque passage (COPYNEWDB=yes) ; rien n'est filtré du rapport
+  ansible.builtin.lineinfile:
+    path: /etc/default/aide
+    regexp: "^COPYNEWDB="
+    line: "COPYNEWDB=yes"
+  become: true
+
+- name: Config d'aide valide
+  ansible.builtin.command: aide --config-check
+  register: aide_config
+  changed_when: false
+  failed_when: aide_config.rc != 0
+  become: true
+
+- name: Sélection APRÈS, chemin par chemin
+  ansible.builtin.command: "aide --path-check={{ item.type }}:{{ item.chemin }}"
+  loop: "{{ aide_temoins }}"
+  register: aide_apres
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Programme de preuve (après chaque passage, écrit /var/lib/empire-ia/aide_dernier.json)
+  ansible.builtin.template:
+    src: empire-aide-preuve.j2
+    dest: /usr/local/sbin/empire-aide-preuve
+    mode: "0755"
+  become: true
+
+- name: Dossier des réglages de dailyaidecheck
+  ansible.builtin.file:
+    path: /etc/systemd/system/dailyaidecheck.service.d
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Preuve écrite après chaque passage (le « + » donne les droits root à cette seule commande)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/dailyaidecheck.service.d/60-empire-ia-preuve.conf
+    content: |
+      # Géré par GitOps (rôle aide_resserre) : durée, résultat et résumé du rapport après chaque passage.
+      [Service]
+      ExecStopPost=+/usr/local/sbin/empire-aide-preuve
+    mode: "0644"
+  become: true
+  register: aide_dropin
+
+- name: systemd relit la config de dailyaidecheck
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+  when: aide_dropin.changed
+
+- name: Preuve écrite dans l'état (lue par le lot, sans sudo)
+  ansible.builtin.copy:
+    dest: "{{ dossier_empire }}/etat/lot9b_aide_preuve.txt"
+    mode: "0644"
+    owner: "{{ utilisateur }}"
+    content: |
+      == passages des 14 derniers jours (journal)
+      {{ aide_journal.stdout }}
+      == base et rapports
+      {{ aide_base.stdout }}
+      == config : {{ 'valide' if aide_config.rc == 0 else 'INVALIDE' }}
+      == chemin par chemin : AVANT | APRÈS | autre garde si sorti d'aide
+      {% for i in range(aide_temoins | length) %}
+      {% set t = aide_temoins[i] %}
+      {% set av = (aide_avant.results[i].stdout ~ ' ' ~ aide_avant.results[i].stderr) | replace('\n', ' ') | trim %}
+      {% set ap = (aide_apres.results[i].stdout ~ ' ' ~ aide_apres.results[i].stderr) | replace('\n', ' ') | trim %}
+      {% set g = aide_sorties | selectattr('chemin', 'in', t.chemin) | map(attribute='garde') | list %}
+      {{ t.chemin }} | {{ av[:140] }} | {{ ap[:140] }} | {{ g | first if g else 'reste dans aide (et Falco pour les dossiers système)' }}
+      {% endfor %}
+  become: true

@@ -1,0 +1,43 @@
+---
+# aide (AIDE 0.18.6, paquet Ubuntu) : cause prouvée au lot 9a (méthode systematic-debugging). Il vérifiait tout le disque,
+# /home compris (plus de 700 000 fichiers qui changent par conception), contre une base jamais remise à jour depuis
+# le 30/08 (COPYNEWDB=no) : le rapport grossit chaque nuit et le passage durait environ 10 h.
+# Ocyan 16/12 19:08 UTC : « en autant qu'elle ne rate rien OKAY ». Rien n'est supprimé : on resserre le périmètre,
+# et chaque dossier sorti d'aide garde une autre garde, prouvée chemin par chemin par le lot 9b.
+aide_sorties:
+  - chemin: /home/godadmin/empire-ia
+    regle: '!/home/godadmin/empire-ia(/|$)'
+    garde: "dépôt Git ~/empire-ia, vu toutes les 30 min (ansible-pull, rôle derive) et chaque heure (derive-check)"
+  - chemin: /home/godadmin/.hermes
+    regle: '!/home/godadmin/\.hermes(/|$)'
+    garde: "dépôt Git ~/.hermes et rôle hermes_config (GitOps), vus par derive"
+  - chemin: /home/godadmin/.npm
+    regle: '!/home/godadmin/\.npm(/|$)'
+    garde: "cache npm, chaque paquet vérifié par son empreinte sha512 à l'usage"
+  - chemin: /home/godadmin/.cache
+    regle: '!/home/godadmin/\.cache(/|$)'
+    garde: "caches reconstruits à la demande (rien d'exécuté qui ne soit vérifié ailleurs)"
+  - chemin: /home/godadmin/.local/share
+    regle: '!/home/godadmin/\.local/share(/|$)'
+    garde: "environnements uv et pipx reconstruits depuis les versions figées ; écritures de code tracées par Falco (journal)"
+  - chemin: /home/godadmin/.local/state
+    regle: '!/home/godadmin/\.local/state(/|$)'
+    garde: "état d'exécution (journaux), rien d'exécutable"
+# Chemins témoins : un par catégorie, vérifiés avant et après avec « aide --path-check ».
+aide_temoins:
+  - {chemin: /etc/passwd, type: f}
+  - {chemin: /etc/sudoers, type: f}
+  - {chemin: /usr/bin/sudo, type: f}
+  - {chemin: /usr/sbin/sshd, type: f}
+  - {chemin: /boot, type: d}
+  - {chemin: /root/.ssh, type: d}
+  - {chemin: /home/godadmin/.ssh/authorized_keys, type: f}
+  - {chemin: /home/godadmin/.bashrc, type: f}
+  - {chemin: /home/godadmin/.local/bin/ansible-playbook, type: f}
+  - {chemin: /home/godadmin/.config/systemd/user, type: d}
+  - {chemin: /home/godadmin/empire-ia/scripts/routeur_modeles.py, type: f}
+  - {chemin: /home/godadmin/empire-ia/etat, type: d}
+  - {chemin: /home/godadmin/.hermes/config.yaml, type: f}
+  - {chemin: /home/godadmin/.npm, type: d}
+  - {chemin: /home/godadmin/.cache, type: d}
+  - {chemin: /home/godadmin/.local/share, type: d}

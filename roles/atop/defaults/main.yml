@@ -1,0 +1,5 @@
+---
+# 331 atop + atopacctd (Atoptool/atop ★1 097 relevé le 16/12, GPL-2.0, paquet Ubuntu) : Ocyan 16/12 19:21 UTC « OUI À TOUT ».
+# Une photo par minute, gardée 28 jours : quel processus, quelle commande, quelle unité a pris le processeur.
+atop_intervalle: 60
+atop_jours: 28

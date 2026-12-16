@@ -1,0 +1,16 @@
+# Géré par GitOps (rôle falco). Fusionné par Falco après /etc/falco/falco.yaml (config_files = /etc/falco/config.d).
+engine:
+  kind: modern_ebpf
+base_syscalls:
+  repair: true
+json_output: true
+json_include_output_property: true
+# Chaque alerte part à falcosidekick (même machine), qui la pousse à Gatus.
+http_output:
+  enabled: true
+  url: "http://127.0.0.1:{{ falcosidekick_port }}/"
+# 8765 est pris par le connecteur MCP : Falco répond sur {{ falco_web_port }} (sonde Gatus /healthz).
+webserver:
+  enabled: true
+  listen_address: "{{ falco_web_adresse }}"
+  listen_port: {{ falco_web_port }}

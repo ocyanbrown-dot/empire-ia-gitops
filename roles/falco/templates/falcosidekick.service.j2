@@ -1,0 +1,13 @@
+[Unit]
+Description=falcosidekick (alertes de Falco vers Gatus)
+After=network-online.target
+[Service]
+ExecStart=/usr/local/bin/falcosidekick -c /etc/falcosidekick/config.yaml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# Géré par GitOps (rôle falco). Droits 600 : contient le jeton Gatus, lu sur l'hôte, jamais dans Git.
+listenaddress: "127.0.0.1"
+listenport: {{ falcosidekick_port }}
+webhook:
+  # Toute alerte WARNING ou plus met le point externe garde_falco-alerte-{{ inventory_hostname }} au rouge dans Gatus.
+  address: "{{ falco_gatus_url }}/api/v1/endpoints/garde_falco-alerte-{{ inventory_hostname }}/external?success=false&error=alerte-falco"
+  method: POST
+  customHeaders:
+    Authorization: "Bearer {{ falco_gatus_jeton }}"
+  minimumpriority: warning

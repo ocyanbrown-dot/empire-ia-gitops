@@ -1,0 +1,36 @@
+---
+- name: atop installé (comptabilité des processus atopacctd comprise)
+  ansible.builtin.apt:
+    name: atop
+    update_cache: true
+    install_recommends: false
+  become: true
+
+- name: Une photo par minute, gardée {{ atop_jours }} jours
+  ansible.builtin.lineinfile:
+    path: /etc/default/atop
+    regexp: "^{{ item.cle }}="
+    line: "{{ item.cle }}={{ item.valeur }}"
+    create: true
+    mode: "0644"
+  loop:
+    - {cle: LOGINTERVAL, valeur: "{{ atop_intervalle }}"}
+    - {cle: LOGGENERATIONS, valeur: "{{ atop_jours }}"}
+  become: true
+  register: atop_reglage
+
+- name: atopacct (processus même très courts) actif
+  ansible.builtin.systemd_service:
+    name: atopacct.service
+    enabled: true
+    state: started
+  become: true
+  when: not ansible_check_mode
+
+- name: atop actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: atop.service
+    enabled: true
+    state: "{{ 'restarted' if atop_reglage.changed else 'started' }}"
+  become: true
+  when: not ansible_check_mode

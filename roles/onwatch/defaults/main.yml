@@ -1,0 +1,12 @@
+---
+# 326 onWatch (onllm-dev/onWatch ★784 relevé le 16/12, GPL-3.0) : Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT ».
+# Quota GLM lu chez Z.ai même, toutes les 10 s (le plus court permis). Écoute sur 127.0.0.1 seulement.
+# renovate: datasource=github-releases depName=onllm-dev/onWatch
+onwatch_version: "v2.15.1"
+onwatch_url: "https://github.com/onllm-dev/onWatch/releases/download/{{ onwatch_version }}/onwatch-linux-amd64"
+onwatch_port: 9211
+onwatch_intervalle: 10
+# Maison à part : onWatch ne voit jamais ~/.claude, donc jamais le jeton Claude (décision du 16/12).
+onwatch_maison: "{{ ansible_facts.env.HOME }}/.local/share/onwatch-maison"
+# Clé Z.ai : trouvée sur l'hôte par le lot et passée en variable d'environnement, jamais dans Git.
+onwatch_cle_zai: "{{ lookup('ansible.builtin.env', 'EMPIRE_ZAI_KEY') }}"

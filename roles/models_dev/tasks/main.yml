@@ -1,0 +1,35 @@
+---
+- name: Dossier des programmes d'Empire IA
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+    state: directory
+    mode: "0755"
+
+- name: Relève de models.dev
+  ansible.builtin.template:
+    src: models-dev.sh.j2
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/models-dev.sh"
+    mode: "0755"
+
+- name: Unités (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [models-dev.service, models-dev.timer]
+  register: models_dev_unites
+
+- name: Minuterie active
+  ansible.builtin.systemd_service:
+    name: models-dev.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ models_dev_unites.changed }}"
+  when: not ansible_check_mode
+
+- name: Première relève si la table manque
+  ansible.builtin.command: "sh {{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/models-dev.sh"
+  args:
+    creates: "{{ models_dev_fichier }}"
+  when: not ansible_check_mode

@@ -1,0 +1,4 @@
+---
+# 332 node_exporter (prometheus/node_exporter ★14 052 relevé le 16/12, Apache-2.0), paquet Ubuntu
+# prometheus-node-exporter : Ocyan 16/12 19:21 UTC « OUI À TOUT ». Écoute seulement sur l'adresse du maillage.
+node_exporter_port: 9100

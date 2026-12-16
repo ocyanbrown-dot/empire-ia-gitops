@@ -4,7 +4,13 @@ modele_actif: glm
 
 # Ancien tunnel prefect-tunnel-tour (-R 4200) retiré de la liste : le serveur Prefect part sur la tour (rôle prefect_serveur,
 # lot 7). Tant que le lot 7 n'a pas tourné, l'ancien tunnel continue de tourner tel quel (Ansible ne l'arrête pas).
-tunnels_autossh: []
+# Lot 9b : falcosidekick de la tour pousse ses alertes au Gatus du VPS par ce tunnel inverse
+# (la tour voit 127.0.0.1:18090 = Gatus du VPS), sans ouvrir Gatus sur le maillage.
+tunnels_autossh:
+  - nom: gatus-vers-tour
+    description: "Gatus du VPS visible sur la tour en 127.0.0.1:18090 (alertes Falco de la tour)"
+    options: "-R 127.0.0.1:18090:127.0.0.1:8090"
+    hote: tour
 
 # Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
 nomad_classe: leger
@@ -12,3 +18,12 @@ nomad_cpu_reserve: 1500
 nomad_memoire_reserve: 2048
 # Paquet officiel déjà téléchargé et vérifié (checksums.txt) le 15 déc.
 headscale_deb: "/home/godadmin/empire-ia/travail/maillage-dl/headscale.deb"
+
+# Adresse du VPS sur le maillage Headscale (node_exporter n'écoute que là).
+maillage_ip: 100.64.0.1
+
+# Lot 9b : le VPS prend 1 tâche Prefect à la fois (Ocyan 16/12 18:53 UTC : VPS 1, tour 4, portables 2).
+prefect_pool: vps
+prefect_nom_worker: vps-1
+prefect_limite: 1
+prefect_unite: prefect-worker-vps.service
