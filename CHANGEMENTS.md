@@ -1,5 +1,10 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 20:05 UTC : registre 341 à 343 (Ocyan 19:59 « vas y!. tu as mon OK »)
+- Hermes Desktop + Webapp : ta seule app (écrit et voix), tes couleurs par ses thèmes officiels, sans thème de la communauté.
+- Glance (+ widgets Gatus et Beszel) : écran d'état dans le panneau de droite, verre dépoli par sa config officielle. Beszel : charge de chaque appareil.
+- Prévus au lot 9c. À vérifier : Hermes v0.23 ou plus sur le VPS, et que le panneau de droite accepte Glance.
+
 ## 16/12 20:40 UTC : lot 8h fini (vert), lot 9b écrit (sudo une seule fois)
 - Lot 8h : protection système de C: active, point de restauration créé et vérifié.
 - Lot 9b, accords d'Ocyan 18:53 « GÉNIAL JE VEUX TOUT » et 19:21 « OUI À TOUT » :
