@@ -271,6 +271,7 @@ FIN=[
     ['CrowdSec (bloque les attaques, Falco les voit seulement)','crowdsecurity/crowdsec (★16 135 relevé le 16/12 22:10, MIT, v1.8.3)','lit les journaux (SSH, web) et bloque les adresses qui attaquent, avec la liste partagée de la communauté','VPS et tour','DÉCIDÉ 16/12 21:59 ; lot 9b5','16/12 21:59'],
     ['Netdata, journaux des 3 machines au même endroit','netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; déjà en service, fonction à allumer)','les journaux systemd du VPS, de la tour et du portable lisibles et cherchables au même endroit (journal centralisé officiel de Netdata)','VPS (Netdata)','DÉCIDÉ 16/12 21:59 ; lot 9b5','16/12 21:59'],
     ['Netdata, état SMART des disques (portables du père compris)','netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; collecteur smartctl intégré)','santé de chaque disque lue par smartctl : un disque qui faiblit alerte avant de perdre des données','chaque machine Linux','DÉCIDÉ 16/12 21:59 ; lot 9b5','16/12 21:59'],
+    ['Réconciliation root (modèle ansible-pull, minuterie systemd de root)','ansible/ansible (★71 757 relevé le 16/12 22:40, GPL-3.0 ; ansible-core 2.21.7 figé avec empreintes)','les plays root (Nomad, Falco, bpftune, atop, node_exporter, aide, osquery) s\'appliquent seuls toutes les 30 min sans mot de passe : branche valide seulement, commit présent dans main et jamais en recul, verrou, essai à blanc propre sinon rien, alerte Gatus puis ntfy ; Semaphore UI (★14 571) et AWX (★15 686) écartés : serveur et identifiants stockés en plus pour le même résultat','VPS et tour','DÉCIDÉ 16/12 22:11 ; lot 9b4','16/12 22:11'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -328,6 +329,7 @@ def decide(c):
     if k in ('336','337','338','339'): return 'Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure »'
     if k in ('344','345'): return 'Ocyan 16/12 20:35 UTC « okay pour molecule »'
     if k in ('346','348','74'): return 'Ocyan 16/12 21:03 UTC « OKAY a tout. moi je veux juste être satisfait »'
+    if k=='354': return 'proposé par le coordinateur 16/12 22:11 UTC, Ocyan : « je met où mon mot de passe? » ; 22:04 « OK pour tout »'
     if k in ('349','350','351','352','353'): return 'Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout »'
     if k in ('158','347'): return 'Ocyan 16/12 21:45 UTC « Je veux tout en service avec toutes les fonctionnalités en service » ; « on ne veut pas d\'erreurs du tout »'
     if k in ('341','342','343'): return 'Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK »'

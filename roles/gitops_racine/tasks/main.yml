@@ -1,0 +1,122 @@
+---
+- name: Paquets de base (venv Python, git, curl)
+  ansible.builtin.apt:
+    name: [python3-venv, git, curl]
+    state: present
+  become: true
+
+- name: Dossiers de root (réglages 700, journal 750)
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - {chemin: /etc/empire-ia, mode: "0700"}
+    - {chemin: /root/.ssh, mode: "0700"}
+    - {chemin: "{{ gitops_racine_journal }}", mode: "0750"}
+  loop_control:
+    label: "{{ item.chemin }}"
+  become: true
+
+- name: Liste figée d'ansible-core et de ses dépendances (empreintes sha256)
+  ansible.builtin.copy:
+    src: requirements-racine.txt
+    dest: "{{ gitops_racine_venv }}-requirements.txt"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Ansible-core 2.21.7 pour root, dans son propre venv, installé seulement si chaque empreinte correspond
+  ansible.builtin.pip:
+    requirements: "{{ gitops_racine_venv }}-requirements.txt"
+    virtualenv: "{{ gitops_racine_venv }}"
+    virtualenv_command: python3 -m venv
+    extra_args: --require-hashes
+  become: true
+
+- name: Clé publiée de GitHub (empreinte SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU), jamais acceptée à l'aveugle
+  ansible.builtin.copy:
+    src: github_known_hosts
+    dest: /root/.ssh/known_hosts_github
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Alias SSH de root vers le dépôt (même nom que pour godadmin)
+  ansible.builtin.blockinfile:
+    path: /root/.ssh/config
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+    marker: "# {mark} empire-ia-gitops (rôle gitops_racine)"
+    block: |
+      Host github-empire-gitops
+        HostName github.com
+        User git
+        IdentityFile /root/.ssh/empire_ia_gitops_deploy
+        IdentitiesOnly yes
+        UserKnownHostsFile /root/.ssh/known_hosts_github
+        StrictHostKeyChecking yes
+  become: true
+
+# Lue sur la machine qui lance le lot (le VPS). Absente ailleurs (passage root de la tour, runner GitHub) : rien à copier,
+# la copie de root posée au premier lot reste.
+- name: Clé de déploiement copiée pour root (600), sans jamais passer par Git
+  ansible.builtin.copy:
+    src: "{{ gitops_racine_cle_source }}"
+    dest: /root/.ssh/empire_ia_gitops_deploy
+    owner: root
+    group: root
+    mode: "0600"
+  when: gitops_racine_cle_source is file
+  no_log: true
+  become: true
+
+- name: Jeton Gatus pour les alertes du passage root (600), jamais affiché
+  ansible.builtin.copy:
+    dest: /etc/empire-ia/gitops-racine.env
+    content: |
+      EMPIRE_GATUS_TOKEN={{ gitops_racine_jeton }}
+    owner: root
+    group: root
+    mode: "0600"
+  when: gitops_racine_jeton | length > 0
+  no_log: true
+  become: true
+
+- name: Script de réconciliation root (vérifié par bash -n avant d'être posé)
+  ansible.builtin.template:
+    src: empire-gitops-racine.sh.j2
+    dest: /usr/local/sbin/empire-gitops-racine
+    owner: root
+    group: root
+    mode: "0750"
+    validate: bash -n %s
+  become: true
+
+- name: Unités systemd du passage root (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - empire-gitops-racine.service
+    - empire-gitops-racine.timer
+  register: unites_racine
+  become: true
+
+- name: Minuterie root active
+  ansible.builtin.systemd_service:
+    name: empire-gitops-racine.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ unites_racine.changed }}"
+  when: not (ansible_check_mode and unites_racine.changed)
+  become: true

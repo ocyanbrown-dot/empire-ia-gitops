@@ -1,0 +1,70 @@
+#!/bin/bash
+# Géré par Ansible (empire-ia-gitops, rôle gitops_racine). Ne pas modifier ici : changer le dépôt.
+# Réconciliation root de {{ inventory_hostname }} :
+#  1. un seul passage à la fois (verrou) ;
+#  2. ne prend que la branche {{ gitops_racine_branche }}, et seulement si ce commit est aussi dans main
+#     et ne recule pas par rapport au dernier commit appliqué ;
+#  3. essai à blanc d'abord : la moindre tâche en échec, injoignable ou ignorée = rien n'est appliqué ;
+#  4. applique, écrit le résumé, et prévient Gatus (vert ou rouge, avec la raison). Gatus relaie à ntfy.
+set -uo pipefail
+H={{ inventory_hostname }}
+D={{ gitops_racine_clone }}
+V={{ gitops_racine_venv }}
+J={{ gitops_racine_journal }}
+mkdir -p "$J"
+R="$J/dernier.txt"
+exec 9>/run/lock/empire-gitops-racine.lock
+if ! flock -n 9; then echo "$(date -u +%FT%TZ) passage déjà en cours, rien fait" >> "$J/historique.log"; exit 0; fi
+: > "$R"
+r() { echo "$*" >> "$R"; }
+alerte() {
+  if [ -z "${EMPIRE_GATUS_TOKEN:-}" ]; then r "jeton Gatus absent : alerte non envoyée"; return 0; fi
+  curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $EMPIRE_GATUS_TOKEN" \
+    "{{ gitops_racine_gatus_url }}/api/v1/endpoints/gitops_racine-$H/external?success=$1&error=$2" || r "Gatus injoignable"
+}
+fin() {
+  r "fin $(date -u +%FT%TZ) : $1"
+  cat "$R" >> "$J/historique.log"
+{% if dossier_empire is defined %}
+  if [ -d "{{ dossier_empire }}/etat" ]; then install -o {{ utilisateur }} -m 0644 "$R" "{{ dossier_empire }}/etat/resume_gitops_racine_$H.txt"; fi
+{% endif %}
+}
+echec() { r "ÉCHEC : $1"; alerte false "$2"; fin "rien appliqué"; exit 1; }
+r "réconciliation root de $H, début $(date -u +%FT%TZ)"
+
+if [ ! -d "$D/.git" ]; then
+  git clone -q --no-checkout {{ gitops_racine_url }} "$D" >> "$J/git.log" 2>&1 || echec "clone du dépôt impossible" clone
+fi
+git -C "$D" fetch -q origin +refs/heads/{{ gitops_racine_branche }}:refs/remotes/origin/{{ gitops_racine_branche }} \
+  +refs/heads/main:refs/remotes/origin/main >> "$J/git.log" 2>&1 || echec "GitHub injoignable" github
+N=$(git -C "$D" rev-parse origin/{{ gitops_racine_branche }})
+git -C "$D" merge-base --is-ancestor "$N" origin/main || echec "{{ gitops_racine_branche }} ($N) absent de main : poussé hors des barrières" hors-main
+P=$(cat "$J/dernier_applique" 2>/dev/null || true)
+if [ -n "$P" ] && ! git -C "$D" merge-base --is-ancestor "$P" "$N"; then echec "{{ gitops_racine_branche }} a reculé (dernier appliqué $P)" recul; fi
+git -C "$D" checkout -q -f --detach "$N" && git -C "$D" clean -q -fdx || echec "checkout impossible" checkout
+r "commit $N"
+cd "$D" || echec "dossier du dépôt absent" dossier
+
+"$V/bin/ansible-galaxy" collection install -r requirements.yml -p "$V/collections" >> "$J/galaxy.log" 2>&1 \
+  || echec "collections figées non installées" collections
+export ANSIBLE_COLLECTIONS_PATH="$V/collections" ANSIBLE_ROLES_PATH="$D/roles" ANSIBLE_NOCOLOR=1 ANSIBLE_LOG_PATH="$J/ansible.log"
+A() { "$V/bin/ansible-playbook" -i inventory/hosts.yml site.yml --tags root --limit "$H" -e ansible_connection=local "$@"; }
+propre() { grep -qE "^$H +: ok=" "$1" && ! grep -qE "^$H +: .*(failed|unreachable|ignored)=[1-9]" "$1"; }
+bilan() { grep -E "^$H +: " "$1" | tr -s ' '; }
+
+A --check --diff > "$J/essai.log" 2>&1
+if ! propre "$J/essai.log"; then
+  r "essai à blanc : $(bilan "$J/essai.log")"
+  grep -E "fatal:|FAILED|ERROR" "$J/essai.log" | head -5 | cut -c1-300 >> "$R"
+  echec "essai à blanc pas propre" essai
+fi
+r "essai à blanc : $(bilan "$J/essai.log")"
+A > "$J/application.log" 2>&1
+r "application : $(bilan "$J/application.log")"
+if ! propre "$J/application.log"; then
+  grep -E "fatal:|FAILED|ERROR" "$J/application.log" | head -5 | cut -c1-300 >> "$R"
+  echec "application en échec" application
+fi
+echo "$N" > "$J/dernier_applique"
+alerte true ""
+fin "appliqué"

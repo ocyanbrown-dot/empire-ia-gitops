@@ -14,6 +14,9 @@ external-endpoints:
   # Rouge dès qu'une alerte Falco WARNING ou plus arrive (poussé par falcosidekick).
   - {name: falco-alerte-vps, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
   - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
+  # Réconciliation root (rôle gitops_racine) : rouge si un passage échoue, ou si aucun passage réussi depuis 75 min.
+  - {name: racine-vps, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: racine-tour, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-osquery-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}

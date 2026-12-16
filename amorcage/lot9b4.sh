@@ -12,6 +12,8 @@
 #  5. GLM passe par thesapientdirective.com/ghost (Ocyan 22:02 UTC), pas par Z.ai, donc onWatch ne peut pas lire ce
 #     quota. Le lot cherche la source officielle du quota en direct : en-têtes de réponse et adresses de compte du fournisseur.
 #  6. Ocyan a levé la limite de processeur chez Hostinger (22:04 UTC) : le lot mesure si c'est déjà effectif.
+#  7. Réconciliation root (Ocyan 22:11 UTC « je met où mon mot de passe? ») : le mot de passe se tape une dernière fois ici,
+#     dans cette fenêtre ; ensuite une minuterie de root applique seule les plays root qui ont passé les barrières.
 E=~/empire-ia/etat; G=~/.cache/empire-ia-gitops
 git -C "$G" fetch -q origin +refs/heads/valide:refs/remotes/origin/valide +refs/heads/main:refs/remotes/origin/main 2>/dev/null
 if ! git -C "$G" rev-parse -q --verify origin/valide >/dev/null; then
@@ -113,6 +115,8 @@ AIDE_X=$(python3 -c 'import json,sys; print(json.dumps({"aide_empreintes_conf": 
 r "barrière 3, essai à blanc sur le VPS et la tour (rien n'est changé) :"
 A --limit vps,tour --tags modelsdev,gatus,prefect --skip-tags root -e lot9b_actif=true --check --diff > "$E/lot9b4_essai.log"
 A --limit vps --tags aide --become-password-file /dev/shm/empire-lot9b4-sudo -e "$AIDE_X" --check --diff >> "$E/lot9b4_essai.log"
+A --limit vps --tags gitops_racine --become-password-file /dev/shm/empire-lot9b4-sudo --check --diff >> "$E/lot9b4_essai.log"
+A --limit tour --tags gitops_racine --become-password-file /dev/shm/empire-lot9b4-sudo-tour --check --diff >> "$E/lot9b4_essai.log"
 recap "$E/lot9b4_essai.log"
 if grep -qE '^(vps|tour) +: .*(failed|unreachable|ignored)=[1-9]' "$E/lot9b4_essai.log"; then
   r "ARRÊT : l'essai à blanc n'est pas vert (échec, injoignable ou erreur ignorée), rien n'a été appliqué (etat/lot9b4_essai.log)"; charge après; cat "$S"; exit 1; fi
@@ -125,6 +129,22 @@ r "partie root VPS (aide) :"
 A --limit vps --tags aide --become-password-file /dev/shm/empire-lot9b4-sudo -e "$AIDE_X" > "$E/lot9b4_root_vps.log"
 cat "$E/lot9b4_root_vps.log" >> "$L"; recap "$E/lot9b4_root_vps.log"
 r "   aide : $(SU aide --config /etc/aide/aide.conf --path-check=f:/etc/passwd 2>&1 | head -1 | grep -oE '(md5|sha1|rmd160|tiger|crc32b?|haval|gost|sha256|sha512)' | tr '\n' '+' ) sur /etc/passwd ; config $(SU aide --config /etc/aide/aide.conf --config-check >/dev/null 2>&1 && echo valide || echo INVALIDE)"
+
+# --- 7. Réconciliation root : sudo une dernière fois pour l'installer, ensuite plus jamais de mot de passe ---
+# Minuterie systemd de root (VPS et tour, toutes les 30 min, décalée de 15 min sur celle de godadmin) : branche valide
+# seulement, commit présent dans main et jamais en recul, verrou, essai à blanc propre sinon rien, alerte Gatus puis ntfy.
+r "réconciliation root (installation, puis premier passage sur chaque machine) :"
+A --limit vps --tags gitops_racine --become-password-file /dev/shm/empire-lot9b4-sudo > "$E/lot9b4_racine_vps.log"
+cat "$E/lot9b4_racine_vps.log" >> "$L"; recap "$E/lot9b4_racine_vps.log"
+A --limit tour --tags gitops_racine --become-password-file /dev/shm/empire-lot9b4-sudo-tour > "$E/lot9b4_racine_tour.log"
+cat "$E/lot9b4_racine_tour.log" >> "$L"; recap "$E/lot9b4_racine_tour.log"
+ssh -o BatchMode=yes tour "sudo -S -p '' systemctl start empire-gitops-racine.service" < /dev/shm/empire-lot9b4-sudo-tour > /dev/null 2>&1 &
+PT=$!
+SU systemctl start empire-gitops-racine.service
+wait "$PT"
+r "   VPS : $(SU cat /var/log/empire-gitops-racine/dernier.txt 2>/dev/null | tr '\n' '|' | cut -c1-900)"
+r "   tour : $(ssh -o BatchMode=yes tour "sudo -S -p '' cat /var/log/empire-gitops-racine/dernier.txt" < /dev/shm/empire-lot9b4-sudo-tour 2>/dev/null | tr '\n' '|' | cut -c1-900)"
+r "   minuteries : VPS $(systemctl is-enabled empire-gitops-racine.timer 2>&1)/$(systemctl is-active empire-gitops-racine.timer 2>&1), tour $(ssh -o BatchMode=yes tour 'echo $(systemctl is-enabled empire-gitops-racine.timer 2>&1)/$(systemctl is-active empire-gitops-racine.timer 2>&1)' 2>/dev/null)"
 
 # --- 1. models.dev : les 3 prix du routeur, puis fin de LiteLLM ---
 r "models.dev et fin de LiteLLM :"
@@ -189,7 +209,7 @@ sleep 120
 r "Gatus (2 minutes après) :"
 curl -fsS --max-time 15 127.0.0.1:8090/api/v1/endpoints/statuses 2>/dev/null | python3 -c '
 import json, sys
-noms = ("falco", "onwatch", "prefect-worker", "preuve-", "quota", "models")
+noms = ("falco", "onwatch", "prefect-worker", "preuve-", "quota", "models", "racine-")
 for e in json.load(sys.stdin):
     if not any(n in e.get("name", "") for n in noms): continue
     r = e.get("results") or []

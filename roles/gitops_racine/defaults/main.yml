@@ -1,0 +1,16 @@
+---
+# Réconciliation root (16/12, proposée par Claude, Ocyan : « je met où mon mot de passe? ») : même modèle
+# qu'ansible-pull (la machine tire le dépôt et s'applique elle-même), mais par root, pour les plays « root »
+# qui demandaient jusqu'ici le mot de passe sudo à chaque lot. Sudo une dernière fois pour l'installer.
+gitops_racine_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
+gitops_racine_branche: valide
+gitops_racine_clone: /var/lib/empire-ia-gitops
+gitops_racine_venv: /opt/empire-ansible
+gitops_racine_journal: /var/log/empire-gitops-racine
+# Décalée de 15 min sur la minuterie utilisateur (*:0/30) : jamais les deux en même temps.
+gitops_racine_frequence: "*:15/30"
+gitops_racine_cpu_max: "20%"
+# Clé de déploiement déjà posée pour godadmin sur le VPS (bloc_vps). Copiée pour root sur le VPS et sur la tour.
+gitops_racine_cle_source: "/home/{{ utilisateur }}/.ssh/empire_ia_gitops_deploy"
+gitops_racine_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
+gitops_racine_jeton: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"

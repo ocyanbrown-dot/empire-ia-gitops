@@ -1,5 +1,16 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 22:45 UTC : réconciliation root, plus de mot de passe sudo à chaque lot
+- Rôle gitops_racine (registre 354) : minuterie systemd de root sur le VPS et la tour, toutes les 30 min, décalée de 15 min
+  sur celle de godadmin. Même modèle qu'ansible-pull, avec des contrôles en plus : branche valide seulement, commit présent dans
+  main et jamais en recul, verrou contre deux passages, essai à blanc propre sinon rien, alerte Gatus (puis ntfy) en cas d'échec
+  ou sans passage réussi depuis 75 min. Résumé dans etat/resume_gitops_racine_vps.txt.
+- ansible-core 2.21.7 et ses 8 dépendances figés avec empreintes sha256 (--require-hashes) ; clé GitHub épinglée, jamais
+  acceptée à l'aveugle (Molecule la compare à celle que GitHub présente vraiment).
+- Installée par le lot 9b4 avec le mot de passe tapé une dernière fois dans la fenêtre du VPS.
+- Limite connue : GitHub Free ne protège pas une branche d'un dépôt privé. Les machines refusent donc elles-mêmes un commit de
+  valide absent de main ou en recul ; un commit poussé directement dans main ET valide ne serait pas arrêté par elles.
+
 ## 16/12 22:20 UTC : lot 9b4, chaque reste du 9b3 réglé à la source
 - models.dev : le routeur visait claude-sonnet-4-5 écrit en dur. Il lit le plus récent de chaque famille, comme les alias de
   Claude Code ; le modèle retenu est écrit dans etat/prix_modelsdev_choix.json. Avec ses 3 prix, LiteLLM part (16:25, 19:21).

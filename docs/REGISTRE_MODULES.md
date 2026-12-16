@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 353 modules
-- DÉCIDÉ : 93
+- Total : 354 modules
+- DÉCIDÉ : 94
 - PROPOSÉ : 66
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 188** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 189** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -395,3 +395,4 @@ Une option lourde reste ON et travaille sur la tour : ce n'est jamais un OFF dé
 | 351 | CrowdSec (bloque les attaques, Falco les voit seulement) | crowdsecurity/crowdsec (★16 135 relevé le 16/12 22:10, MIT, v1.8.3) | lit les journaux (SSH, web) et bloque les adresses qui attaquent, avec la liste partagée de la communauté | VPS et tour | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
 | 352 | Netdata, journaux des 3 machines au même endroit | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; déjà en service, fonction à allumer) | les journaux systemd du VPS, de la tour et du portable lisibles et cherchables au même endroit (journal centralisé officiel de Netdata) | VPS (Netdata) | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
 | 353 | Netdata, état SMART des disques (portables du père compris) | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; collecteur smartctl intégré) | santé de chaque disque lue par smartctl : un disque qui faiblit alerte avant de perdre des données | chaque machine Linux | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
+| 354 | Réconciliation root (modèle ansible-pull, minuterie systemd de root) | ansible/ansible (★71 757 relevé le 16/12 22:40, GPL-3.0 ; ansible-core 2.21.7 figé avec empreintes) | les plays root (Nomad, Falco, bpftune, atop, node_exporter, aide, osquery) s'appliquent seuls toutes les 30 min sans mot de passe : branche valide seulement, commit présent dans main et jamais en recul, verrou, essai à blanc propre sinon rien, alerte Gatus puis ntfy ; Semaphore UI (★14 571) et AWX (★15 686) écartés : serveur et identifiants stockés en plus pour le même résultat | VPS et tour | DÉCIDÉ 16/12 22:11 ; lot 9b4 | 16/12 22:11 | à mesurer | aucune | proposé par le coordinateur 16/12 22:11 UTC, Ocyan : « je met où mon mot de passe? » ; 22:04 « OK pour tout » |

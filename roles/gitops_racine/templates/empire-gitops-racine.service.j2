@@ -1,0 +1,14 @@
+# Géré par Ansible (empire-ia-gitops, rôle gitops_racine).
+[Unit]
+Description=Réconciliation root : applique la branche {{ gitops_racine_branche }} (plays root) après essai à blanc
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+CPUQuota={{ gitops_racine_cpu_max }}
+TimeoutStartSec=2h
+EnvironmentFile=-/etc/empire-ia/gitops-racine.env
+ExecStart=/usr/local/sbin/empire-gitops-racine

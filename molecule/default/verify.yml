@@ -51,3 +51,34 @@
         scope: user
       register: pw
       failed_when: pw.status.UnitFileState != 'enabled'
+
+    - name: Ansible-core de root à la version figée
+      ansible.builtin.command: /opt/empire-ansible/bin/ansible-playbook --version
+      register: ar
+      changed_when: false
+      failed_when: "'2.21.7' not in ar.stdout"
+
+    - name: Script de réconciliation root lisible par bash
+      ansible.builtin.command: bash -n /usr/local/sbin/empire-gitops-racine
+      changed_when: false
+      become: true
+
+    - name: Minuterie root activée
+      ansible.builtin.systemd_service:
+        name: empire-gitops-racine.timer
+      register: mr
+      failed_when: mr.status.UnitFileState != 'enabled' or mr.status.ActiveState != 'active'
+
+    - name: Unités root sans erreur pour systemd
+      ansible.builtin.command: systemd-analyze verify /etc/systemd/system/empire-gitops-racine.service /etc/systemd/system/empire-gitops-racine.timer
+      changed_when: false
+      become: true
+
+    - name: La clé GitHub posée pour root est celle que GitHub présente vraiment
+      ansible.builtin.shell: |
+        set -o pipefail
+        ssh-keyscan -t ed25519 github.com 2>/dev/null | grep -F "$(cut -d' ' -f2- /root/.ssh/known_hosts_github)"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      become: true

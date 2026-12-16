@@ -198,6 +198,14 @@
   roles:
     - osquery
 
+- name: Réconciliation root (minuterie systemd de root, essai à blanc puis application de la branche valide)
+  # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
+  # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.
+  hosts: vps:tour
+  tags: [root, gitops_racine]
+  roles:
+    - gitops_racine
+
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
   tags: [root, portable]
