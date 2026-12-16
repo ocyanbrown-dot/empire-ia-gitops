@@ -39,6 +39,7 @@
         components: main
         signed_by: "{{ falco_cle }}"
       become: true
+      register: falco_depot_pose
 
     - name: Falco installé (pilote modern_ebpf, sans question)
       ansible.builtin.apt:
@@ -49,6 +50,9 @@
         FALCO_DRIVER_CHOICE: modern_ebpf
         FALCOCTL_ENABLED: "yes"
       become: true
+      # À blanc sur une machine neuve, le dépôt n'est pas encore posé : apt ne peut pas encore voir le paquet.
+      when: not (ansible_check_mode and falco_depot_pose.changed)
+      register: falco_paquet
 
     - name: Règles et config valides avant tout redémarrage
       ansible.builtin.command: falco --dry-run
@@ -58,24 +62,18 @@
       become: true
 
   rescue:
-    - name: Config et règles d'avant remises (Falco a refusé les nouvelles)
-      ansible.builtin.copy:
-        src: "{{ item.backup_file }}"
-        dest: "{{ item.dest }}"
-        remote_src: true
-        mode: "0644"
-      loop: "{{ [falco_config, falco_regles] | selectattr('backup_file', 'defined') | list }}"
+    - name: Config et règles d'avant remises, ou nouvelles retirées (Falco a refusé)
+      ansible.builtin.shell: |
+        if [ -n "{{ item.avant }}" ] && [ -f "{{ item.avant }}" ]; then cp -p "{{ item.avant }}" "{{ item.dest }}"; else rm -f "{{ item.dest }}"; fi
+      loop:
+        - {dest: /etc/falco/config.d/empire-ia.yaml, avant: "{{ (falco_config | default({})).backup_file | default('') }}",
+           change: "{{ (falco_config | default({})).changed | default(false) }}"}
+        - {dest: /etc/falco/rules.d/empire-ia.yaml, avant: "{{ (falco_regles | default({})).backup_file | default('') }}",
+           change: "{{ (falco_regles | default({})).changed | default(false) }}"}
       loop_control:
         label: "{{ item.dest }}"
-      become: true
-
-    - name: Fichiers nouveaux retirés (pas de version d'avant à remettre)
-      ansible.builtin.file:
-        path: "{{ item.dest }}"
-        state: absent
-      loop: "{{ [falco_config, falco_regles] | selectattr('changed', 'defined') | selectattr('changed') | rejectattr('backup_file', 'defined') | list }}"
-      loop_control:
-        label: "{{ item.dest }}"
+      when: item.change | bool and not ansible_check_mode
+      changed_when: true
       become: true
 
     - name: Arrêt, avec la raison donnée par Falco
@@ -90,6 +88,8 @@
     enabled: true
     state: "{{ 'restarted' if (falco_config.changed or falco_regles.changed) else 'started' }}"
   become: true
+  # À blanc sur une machine neuve, Falco n'est pas encore installé : son service n'existe pas encore.
+  when: not (ansible_check_mode and (falco_depot_pose.changed or falco_paquet is changed or falco_paquet is skipped))
 
 - name: Falcosidekick, archive officielle (dernière 2.x) vérifiée par sa somme publiée
   ansible.builtin.get_url:
