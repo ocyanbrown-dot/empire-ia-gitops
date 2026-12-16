@@ -41,6 +41,12 @@ N=$(git -C "$D" rev-parse origin/{{ gitops_racine_branche }})
 git -C "$D" merge-base --is-ancestor "$N" origin/main || echec "{{ gitops_racine_branche }} ($N) absent de main : poussé hors des barrières" hors-main
 P=$(cat "$J/dernier_applique" 2>/dev/null || true)
 if [ -n "$P" ] && ! git -C "$D" merge-base --is-ancestor "$P" "$N"; then echec "{{ gitops_racine_branche }} a reculé (dernier appliqué $P)" recul; fi
+# Rien de neuf sur valide et un passage complet il y a moins de {{ (gitops_racine_plein_toutes_s // 3600) | int }} h : on ne relance pas Ansible
+# (un passage complet coûte 10 à 20 min de processeur bridé). Gatus reçoit quand même son battement vert.
+A_FAIT=$(( $(date +%s) - $(stat -c %Y "$J/dernier_applique" 2>/dev/null || echo 0) ))
+if [ "$N" = "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
+  r "rien de neuf : $N déjà appliqué il y a $((A_FAIT / 60)) min"; alerte true ""; fin "rien à faire"; exit 0
+fi
 git -C "$D" checkout -q -f --detach "$N" && git -C "$D" clean -q -fdx || echec "checkout impossible" checkout
 r "commit $N"
 cd "$D" || echec "dossier du dépôt absent" dossier
