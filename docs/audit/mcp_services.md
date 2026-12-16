@@ -60,3 +60,9 @@ Services personnels vus dans ton courriel et laissés de côté (dis-le si tu le
 1. **Instagram** : tu as dit OK pour instagram-account-mcp (★2). J'ai trouvé mikusnuz/meta-mcp (★39), qui passe aussi par l'API officielle et fait aussi Threads. Les deux sont de petits projets. Je garde ton choix et je mets les deux en mode vérifier côte à côte.
 2. **Ton étape pour Instagram, Facebook et TikTok** : ces API demandent que tu crées une app chez Meta et chez TikTok (création de compte développeur, conditions, bouton Autoriser). Pour lire et envoyer des DM Instagram, Meta doit aussi approuver la permission instagram_manage_messages, peu importe le module.
 3. **Le cache Redis (ligne 103)** : il part le jour où agentgateway remplace LiteLLM. agentgateway n'a pas de cache de réponses (lu dans sa doc à 22:46). Le travail « même appel deux fois » va alors au cache_policy de Prefect (décidé) et aux skills de Hermes.
+
+## Suivi (Ocyan 16/12 00:04 : « je veux un suivi là-dessus »)
+| Date | Avancée |
+|---|---|
+| 15/12 23:50 | 23 services inventoriés, un module retenu par service, inscrits au registre 229 à 252 |
+| 16/12 00:20 | Instagram (179, 229) : décidé par Ocyan ; attend son app Meta (son étape). Les autres : en attente de son oui |

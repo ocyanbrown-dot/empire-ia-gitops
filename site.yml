@@ -55,6 +55,26 @@
   roles:
     - nomad
 
+# Les jobs Nomad sont soumis depuis le VPS au serveur de la tour, après l'installation.
+# Les workers Prefect (nomad/jobs/prefect-worker*) restent hors liste : le worker de la tour tourne déjà en service systemd.
+- name: Jobs Nomad (Autoscaler)
+  hosts: vps
+  tags: [root, nomad]
+  tasks:
+    - name: Job soumis au serveur Nomad de la tour
+      ansible.builtin.command:
+        cmd: "nomad job run -detach -address=http://{{ nomad_serveur_adresse }}:4646 {{ playbook_dir }}/nomad/jobs/{{ item }}"
+      loop: [autoscaler.nomad.hcl]
+      register: job_nomad
+      changed_when: "'Evaluation ID' in job_nomad.stdout"
+      when: not ansible_check_mode
+
+- name: Découverte du système (osquery)
+  hosts: vps:tour
+  tags: [root, osquery]
+  roles:
+    - osquery
+
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
   tags: [root, portable]

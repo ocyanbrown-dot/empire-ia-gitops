@@ -1,0 +1,3 @@
+# 112 osquery (osquery/osquery ★23 879) : Ocyan 16/12 00:04 « je veux osquery ».
+# Dépôt apt officiel publié par le projet osquery (pkg.osquery.io), clé signée par le projet.
+osquery_depot: https://pkg.osquery.io/deb

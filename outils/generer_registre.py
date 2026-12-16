@@ -169,6 +169,11 @@ FIN=[
  ['MCP Microsoft (Outlook, OneDrive)','Softeria/ms-365-mcp-server (★1 222, 0.206.0)','courriel, agenda, OneDrive Microsoft','Hermes','PROPOSÉ 23:50','23:50'],
  ['Générateur MCP depuis une API officielle','PrefectHQ/fastmcp (★29 002, FastMCP.from_openapi, 4.2.10)','fabrique un MCP pour tout service qui a une API officielle mais pas de MCP','VPS','PROPOSÉ 23:50','23:50'],
  ['CLI-Anything','HKUDS/CLI-Anything (★73 894)',"fabrique une CLI pour un logiciel qui n'en a pas (pas un MCP)",'aucun','PROPOSÉ 23:50 (seulement si un logiciel sans CLI ni API se présente)','23:50'],
+ ['ruff --fix','astral-sh/ruff (★51 9xx, 0.17.7)','répare le code Python sans aucun appel LLM','VPS (pre-commit)','PROPOSÉ 00:20 (couche à 0 appel avant tout agent)','00:20'],
+ ['ansible-lint --fix','ansible/ansible-lint (★3 9xx, 26.11.1)','répare les fichiers Ansible sans aucun appel LLM','VPS (pre-commit)','PROPOSÉ 00:20 (couche à 0 appel)','00:20'],
+ ['shellcheck + shfmt','koalaman/shellcheck (★40 5xx, v0.12.0) + mvdan/sh (★9 3xx, v3.15.0)','répare les scripts shell sans aucun appel LLM','VPS (pre-commit)','PROPOSÉ 00:20 (couche à 0 appel)','00:20'],
+ ['Aider (mode un seul coup)','Aider-AI/aider (★50 5xx, 0.86.2)','répare ce qui reste en 1 appel (jusqu\'à 3 si lint ou test échoue), branché sur GLM','VPS','PROPOSÉ 00:20 pour remplacer OpenHands (65) : 1 à 4 appels au lieu de 20 à 100','00:20'],
+ ['mini-swe-agent (secours, plafond de pas)','SWE-agent/mini-swe-agent (★10 6xx, 2.4.6)','seulement si Aider échoue, avec un plafond bas','VPS','PROPOSÉ 00:20 (secours)','00:20'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -196,10 +201,17 @@ def decide(c):
     if k in OUI_2331:
         t='Ocyan 23:31 (« pour les choses que je n\'ai pas répondu précisément considère que j\'approuve »)'
         return ('rejet : ' if v.startswith('CONFIRMÉ') else 'retirer : ')+t
+    if k=='169': return 'Ocyan 16/12 00:04 « on fait tout ce soir » (remplace LiteLLM ce soir, aucun repli)'
+    if k=='112': return 'Ocyan 16/12 00:04 « je veux osquery »'
+    if k in ('60','62'): return 'retirer : Ocyan 16/12 00:04 (« on garde langfuse »)'
+    if k in ('63','68'): return 'retirer si la preuve est sûre : Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve en cours (lot 4)'
+    if k=='65': return 'Ocyan 16/12 00:04 : pas OpenHands si un module fait mieux avec moins d\'appels ; Claude propose Aider (256), en attente'
+    if k=='228': return 'Ocyan 15/12 23:12 (« comme l\'eau ») ; 16/12 00:04 « le plus vite possible »'
+    if k.isdigit() and int(k)>=253: return 'proposé par Claude 16/12 00:20, en attente d\'Ocyan'
     if k in ('171','179','229'): return 'Ocyan 23:50 « je dis OK »'
     if k in ('93','107'): return 'rejet : Ocyan 23:50 (d\'accord tant que l\'équivalent officiel fait le même travail)'
-    if k=='103': return 'part le jour où agentgateway remplace LiteLLM (Ocyan 23:50 « à quoi bon ») ; garder jusque-là'
-    if k.isdigit() and int(k)>=230: return 'proposé par Claude 23:50, en attente d\'Ocyan'
+    if k=='103': return 'part avec LiteLLM ce soir (Ocyan 23:50 « à quoi bon » et 16/12 00:04 « on fait tout ce soir »)'
+    if k.isdigit() and 230<=int(k)<253: return 'proposé par Claude 23:50, en attente d\'Ocyan'
     if k in ('171','179'): return 'plus proposé au retrait (23:45 : pourrait servir, voir reponses_ocyan.md) ; en attente d\'Ocyan'
     if k=='103': return 'garder tant que LiteLLM reste ; Ocyan a posé une question 23:31'
     if k=='218': return 'garder tel quel ; Ocyan 23:31 : module maison à remplacer par un module officiel, en attente'
@@ -211,7 +223,11 @@ def decide(c):
     return 's.o.'
 for c in out:
     if c[0] in ('93','107'): c[5]='REJETÉ (Ocyan 23:50 : d\'accord tant que l\'équivalent officiel fait le même travail) : '+c[5].split(' : ',1)[-1]
-    if c[0]=='103': c[5]+=' ; part le jour où agentgateway remplace LiteLLM (pas de cache de réponses dans agentgateway ; le travail « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes)'
+    if c[0]=='103': c[5]+=' ; part ce soir avec LiteLLM (lot 4 : arrêté seulement si la bascule vers agentgateway réussit ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes)'
+    if c[0]=='169': c[5]='EN COURS (Ocyan 16/12 00:04 « on fait tout ce soir ») : lot 4 = import officiel de la config LiteLLM, essai à blanc sur 15798, bascule sur 5798 si chaque nom passe, retour automatique sinon'
+    if c[0]=='112': c[5]='DÉCIDÉ (Ocyan 16/12 00:04) : rôle osquery, ligne sudo (tag root)'
+    if c[0] in ('60','62'): c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04) : arrêté et désactivé par le lot 4, données gardées ; Langfuse reste'
+    if c[0]=='228': c[5]='EN COURS (job nomad/jobs/autoscaler.nomad.hcl, binaire 0.6.0 à somme vérifiée ; ligne sudo tag root)'
     if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE and c[0] not in OUI_2331 and c[0] not in ('93','107'):
         c[5]='PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D\'OCYAN : '+c[5]
 from collections import Counter

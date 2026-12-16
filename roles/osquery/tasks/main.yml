@@ -1,0 +1,25 @@
+# osquery : le système vu comme une base de données (processus, ports, unités, paquets, crontab, conteneurs).
+# Sert à la découverte (« rien d'installé sans le savoir ») et aux sondes de l'audit des options éteintes.
+- name: Dépôt apt officiel d'osquery
+  ansible.builtin.deb822_repository:
+    name: osquery
+    uris: "{{ osquery_depot }}"
+    suites: deb
+    components: main
+    architectures: amd64
+    signed_by: "{{ osquery_depot }}/pubkey.gpg"
+  become: true
+
+- name: osquery installé
+  ansible.builtin.apt:
+    name: osquery
+    update_cache: true
+  become: true
+
+- name: Démon osqueryd actif (requêtes planifiées, journal dans /var/log/osquery)
+  ansible.builtin.systemd_service:
+    name: osqueryd
+    enabled: true
+    state: started
+  become: true
+  when: not ansible_check_mode

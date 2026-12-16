@@ -156,3 +156,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - roles/claude_code_router : installe le paquet npm et pointe Claude Code vers GLM par LiteLLM (nom d'appelant claude_code_router, aucun repli). Éteint (ccr_actif: false) jusqu'à ce que le mode vérifier passe et que la porte accepte ce nom.
 - 179 instagram-account-mcp : rien à installer avant l'app Meta d'Ocyan (son étape).
 - amorcage/lot3.sh : cause de la panne de lecture du connecteur, lecture seule.
+
+## 16/12 00:30 UTC : « on fait tout ce soir » (Ocyan 00:04)
+- agentgateway remplace LiteLLM ce soir (169) : amorcage/lot4.sh traduit la config LiteLLM avec l'outil officiel (agentgateway import --from litellm), essaie chaque nom sur 15798, bascule sur 5798 seulement si tout passe, revient seul à LiteLLM sinon. LiteLLM gardé sur disque ; retour : amorcage/retour_litellm.sh. Redis (103) s'arrête avec la bascule.
+- osquery (112) : rôle osquery, dépôt apt officiel, tag root. Nomad Autoscaler (228) : nomad/jobs/autoscaler.nomad.hcl, binaire 0.6.0 à somme vérifiée, soumis par le play « Jobs Nomad ».
+- promptfoo (60) et Phoenix (62) arrêtés par le lot 4, données gardées. Langfuse reste.
+- OpenHands (65) : Claude propose ruff, ansible-lint, shellcheck/shfmt (0 appel) puis Aider en un seul coup (256), mini-swe-agent en secours (257).

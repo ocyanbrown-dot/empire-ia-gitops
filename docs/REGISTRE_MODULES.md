@@ -5,23 +5,23 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 252 modules
+- Total : 257 modules
 - EN SERVICE : 51
-- PROPOSÉ : 44
-- DÉCIDÉ : 33
+- PROPOSÉ : 48
+- DÉCIDÉ : 32
 - MAISON À REMPLACER : 28
-- NON DISCUTÉ : 22
 - NON MESURÉ : 21
+- NON DISCUTÉ : 20
 - REJETÉ : 18
 - ROUGE : 14
 - À L'ÉTUDE : 8
+- RETRAIT EN COURS : 5
+- EN COURS : 4
 - RETIRÉ : 3
-- RETRAIT EN COURS : 3
 - PAUSE : 3
-- EN COURS : 2
 - AUTRE : 1
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 127** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 128** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -97,15 +97,15 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 57 | Mem0 (sondes l02) | mem0ai/mem0 (à confirmer) | mémoire | VPS :5818 | RETIRÉ (décision Ocyan 21:24 ; 40/40 souvenirs dans Honcho ; sauvegarde ~/sauvegardes/mem0-20261215-1645 ; mem0-memoire.service arrêté) | 21:49 | s.o. | Ocyan 21:24 « Oui, arrête Mem0 » |
 | 58 | LangGraph (l04) | langchain-ai/langgraph (à confirmer) | DAG d'agents | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | s.o. |
 | 59 | Montage MPT (l05) | inconnu | montage vidéo | VPS | NON DISCUTÉ (vert à 21:15, rouge à 09:31) | 09:31 | à mesurer | s.o. |
-| 60 | promptfoo (l06) | promptfoo/promptfoo (à confirmer) | juge des sorties | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 60 | promptfoo (l06) | promptfoo/promptfoo (à confirmer) | juge des sorties | VPS | RETRAIT EN COURS (Ocyan 16/12 00:04) : arrêté et désactivé par le lot 4, données gardées ; Langfuse reste | aucun | à mesurer | retirer : Ocyan 16/12 00:04 (« on garde langfuse ») |
 | 61 | DSPy (l07, juge_consignes_dspy) | stanfordnlp/dspy (à confirmer) | optimisation des consignes | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | s.o. |
-| 62 | Arize Phoenix (l09) | Arize-ai/phoenix (à confirmer) | traces | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
-| 63 | CrewAI (l10, etat/agents_crewai) | crewAIInc/crewAI (à confirmer) | rôles d'agents | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 62 | Arize Phoenix (l09) | Arize-ai/phoenix (à confirmer) | traces | VPS | RETRAIT EN COURS (Ocyan 16/12 00:04) : arrêté et désactivé par le lot 4, données gardées ; Langfuse reste | aucun | à mesurer | retirer : Ocyan 16/12 00:04 (« on garde langfuse ») |
+| 63 | CrewAI (l10, etat/agents_crewai) | crewAIInc/crewAI (à confirmer) | rôles d'agents | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | retirer si la preuve est sûre : Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve en cours (lot 4) |
 | 64 | Caliper (l21-capacites-caliper) | inconnu | capacités mesurées | VPS | NON DISCUTÉ (vert à 21:15, rouge à 08:53) | 08:53 | à mesurer | remplacer : proposé par Claude, en attente d'Ocyan |
-| 65 | OpenHands (l22) | All-Hands-AI/OpenHands (à confirmer) | réparation par agent | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 65 | OpenHands (l22) | All-Hands-AI/OpenHands (à confirmer) | réparation par agent | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | Ocyan 16/12 00:04 : pas OpenHands si un module fait mieux avec moins d'appels ; Claude propose Aider (256), en attente |
 | 66 | Ollama « libre abliterate » (l24) | ollama/ollama (à confirmer) | modèle local | à confirmer (tour interdite au LLM) | RETRAIT EN COURS (décision 21:21) : tunnel tour-ollama arrêté ; le conteneur honcho-ollama de la tour tourne encore, il sert les embeddings nomic de Honcho et a chargé qwen | 22:04 | à mesurer | Ocyan 21:21 « pas de llm sur le processeur de la tour » |
 | 67 | Open Policy Agent (l26, garde-opa) | open-policy-agent/opa (à confirmer) | politique en code | VPS | NON DISCUTÉ (vert) | 19:23 | à mesurer | s.o. |
-| 68 | smolagents (l27) | huggingface/smolagents (à confirmer) | outils d'agents | VPS | ROUGE | 21:15 lu | à mesurer | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
+| 68 | smolagents (l27) | huggingface/smolagents (à confirmer) | outils d'agents | VPS | ROUGE | 21:15 lu | à mesurer | retirer si la preuve est sûre : Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve en cours (lot 4) |
 | 69 | STORM (l34) + contradicteur (l32) | stanford-oval/storm (à confirmer) | angles de recherche | tour (qwen) puis GLM | NON DISCUTÉ aujourd'hui (vert) | 01:10 | à mesurer | remplacer : proposé par Claude, en attente d'Ocyan |
 | 70 | GraphRAG (l35) | microsoft/graphrag (à confirmer) | graphe de connaissances | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | s.o. |
 | 71 | node-exporter (l42) | prometheus/node_exporter (à confirmer) | conscience disque | VPS | NON DISCUTÉ (vert) | aucun | à mesurer | s.o. |
@@ -140,7 +140,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 100 | ansible-core 2.21.7 (venv officiel pip) | ansible/ansible (★71 745) | moteur du GitOps | VPS | EN SERVICE (contrôle à blanc code 0) | 22:00 | à mesurer | s.o. |
 | 101 | Collection community.general 12.6.8 (git_config) | ansible-collections/community.general | filtre Git de Hermes en module officiel | VPS | EN SERVICE (installée) | 22:00 | à mesurer | s.o. |
 | 102 | Rôle modules_retires (arrêt et désactivation déclarés) | ansible/ansible | garde éteint ce qui est retiré | VPS, tour | DÉCIDÉ (dans le dépôt, mode vérifier) | 21:40 | à mesurer | non noté (à retrouver dans la conversation) |
-| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | BerriAI/litellm (★65 091), redis | 2e appel identique = 0 appel au modèle | VPS 127.0.0.1:6379 | EN SERVICE pour 3 classes seulement (traduction, classement, vérification) ; part le jour où agentgateway remplace LiteLLM (pas de cache de réponses dans agentgateway ; le travail « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes) | 22:00 | à mesurer | part le jour où agentgateway remplace LiteLLM (Ocyan 23:50 « à quoi bon ») ; garder jusque-là |
+| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | BerriAI/litellm (★65 091), redis | 2e appel identique = 0 appel au modèle | VPS 127.0.0.1:6379 | EN SERVICE pour 3 classes seulement (traduction, classement, vérification) ; part ce soir avec LiteLLM (lot 4 : arrêté seulement si la bascule vers agentgateway réussit ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes) | 22:00 | à mesurer | part avec LiteLLM ce soir (Ocyan 23:50 « à quoi bon » et 16/12 00:04 « on fait tout ce soir ») |
 | 104 | Détection des appels répétés dans Langfuse | langfuse/langfuse (★38 655) | repérer tout appel vu 2 fois | VPS | DÉCIDÉ | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 105 | Skills natives de Hermes (SKILL.md, revue tous les 10 tours) | NousResearch/hermes-agent (★272 949) | un travail répété devient une skill avec ses scripts | VPS | À PROUVER (fonction documentée, usage chez toi pas mesuré) | 22:10 | à mesurer | s.o. |
 | 106 | Cache des tâches Prefect (cache_policy) + flows en DAG | PrefectHQ/prefect (★24 332) | le squelette tourne en DAG, même entrée = pas recalculé | VPS, tour | DÉCIDÉ | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
@@ -149,7 +149,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 109 | systemd Restart=on-failure (self-healing) | systemd | relance seule un module qui tombe | VPS, tour | DÉCIDÉ (fichier d'appoint par module, mode appliquer) | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 110 | Backstage, catalogue de logiciels | backstage/backstage (★35 055) | unit tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un catalogue | tour | DÉCIDÉ (après Nomad) | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
 | 111 | Consul, registre de services + contrôles de santé | hashicorp/consul (★30 154) | chaque service vivant s'inscrit et se fait vérifier | tous | REJETÉ 22:11 (la découverte native de Nomad, avec contrôles de santé, suffit pour 3 machines ; seulement si un maillage de services devient nécessaire) | 22:15 | s.o. | retirer : Ocyan 23:31 (« pour les choses que je n'ai pas répondu précisément considère que j'approuve ») |
-| 112 | osquery, découverte sur chaque machine | osquery/osquery (★23 879) | déniche processus, ports, unités, conteneurs, paquets, crontab | VPS, tour, portable | DÉCIDÉ | 22:10 | à mesurer | non noté (à retrouver dans la conversation) |
+| 112 | osquery, découverte sur chaque machine | osquery/osquery (★23 879) | déniche processus, ports, unités, conteneurs, paquets, crontab | VPS, tour, portable | DÉCIDÉ (Ocyan 16/12 00:04) : rôle osquery, ligne sudo (tag root) | 22:10 | à mesurer | Ocyan 16/12 00:04 « je veux osquery » |
 | 113 | Syft, inventaire des bibliothèques (SBOM) | anchore/syft (★10 068) | déniche chaque SDK et bibliothèque | aucun | REJETÉ 22:15 (Trivy fait la même chose et vérifie aussi les failles) | 22:15 | s.o. | retirer : Ocyan 23:31 (« pour les choses que je n'ai pas répondu précisément considère que j'approuve ») |
 | 114 | Trivy, inventaire des bibliothèques (SBOM) + failles connues | aquasecurity/trivy (★40 269) | déniche chaque SDK et bibliothèque dans les venvs et conteneurs | VPS, tour | DÉCIDÉ | 22:15 | à mesurer | non noté (à retrouver dans la conversation) |
 | 115 | Découverte de services native de Nomad (provider nomad, contrôles de santé) | hashicorp/nomad (★17 170) | chaque service lancé par Nomad s'inscrit et se fait vérifier | tour, VPS, portable | DÉCIDÉ (avec Nomad) | 22:15 | à mesurer | non noté (à retrouver dans la conversation) |
@@ -206,7 +206,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 166 | Agent Router (ex Envoy AI Gateway) | theagentrouter/agent-router (★2 526, bâti sur Envoy Gateway) | passerelle LLM sur Envoy | aucun | À L'ÉTUDE 22:46 (dépôt confirmé) | 22:46 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
 | 167 | TensorZero | tensorzero/tensorzero (★11 704) | passerelle LLM + optimisation | aucun | À L'ÉTUDE 22:40 (dernier envoi juin 2026) | 22:40 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
 | 168 | Kong AI Gateway | Kong/kong (★44 492) | passerelle API avec greffons IA | aucun | À L'ÉTUDE 22:40 | 22:40 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
-| 169 | agentgateway | agentgateway/agentgateway (★6 846) | passerelle LLM et agents (MCP, A2A) : une cible active par nom, bascule par une ligne Git, aucun repli | VPS | PROPOSÉ 22:46 (proposition prête : audit-modules/agentgateway ; mode vérifier après 7c ; rien sur le VPS sans ton oui) | 22:46 | s.o. | remplacer : proposé par Claude, en attente d'Ocyan |
+| 169 | agentgateway | agentgateway/agentgateway (★6 846) | passerelle LLM et agents (MCP, A2A) : une cible active par nom, bascule par une ligne Git, aucun repli | VPS | EN COURS (Ocyan 16/12 00:04 « on fait tout ce soir ») : lot 4 = import officiel de la config LiteLLM, essai à blanc sur 15798, bascule sur 5798 si chaque nom passe, retour automatique sinon | 22:46 | à mesurer | Ocyan 16/12 00:04 « on fait tout ce soir » (remplace LiteLLM ce soir, aucun repli) |
 | 170 | new-api | QuantumNous/new-api (★53 561) | passerelle LLM | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
 | 171 | claude-code-router | musistudio/claude-code-router (★38 606) | aiguille Claude Code vers d'autres moteurs | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | Ocyan 23:50 « je dis OK » |
 | 172 | Higress | higress-group/higress (★9 969) | passerelle IA sur Envoy | aucun | À L'ÉTUDE 22:46 | 22:46 | s.o. | retirer : proposé par Claude ; Ocyan a posé une question 23:31, réponse dans audit-modules/reponses_ocyan.md |
@@ -265,7 +265,7 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 225 | verif_modules.py (fichier ou dossier maison) | à identifier | rôle à lire dans le code | VPS (~/empire-ia/vole) | MAISON À REMPLACER (trouvé par l'inventaire, module officiel à trouver) | inventaire | à mesurer | retirer : Ocyan 23:31 (« pour les choses que je n'ai pas répondu précisément considère que j'approuve ») |
 | 226 | MADR (Markdown Architectural Decision Records) | adr/madr (★2 732) | format des décisions d'architecture, remplace adr-tools qui n'est plus suivi | dépôt | PROPOSÉ 23:10 (verdict de l'audit : adr-tools à remplacer) | 23:10 | s.o. | s.o. |
 | 227 | Backstage Tech Insights | backstage/community-plugins (★433, plugin tech-insights) | vérifie chaque composant du catalogue contre des règles (version, sonde, option) | Backstage | PROPOSÉ 23:10 (va avec Backstage) | 23:10 | s.o. | s.o. |
-| 228 | Nomad Autoscaler (mise à l'échelle des apps + du cluster) | hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026) | étend le travail partout où il y a des ressources libres (« comme l'eau ») : plus de copies d'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place | tour (dépend de Nomad) | DÉCIDÉ 23:12 (dépend de Nomad, rien installé tant que Nomad ne tourne pas) | 23:12 | à mesurer | non noté (à retrouver dans la conversation) |
+| 228 | Nomad Autoscaler (mise à l'échelle des apps + du cluster) | hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026) | étend le travail partout où il y a des ressources libres (« comme l'eau ») : plus de copies d'une app quand elle est chargée, et un appareil de plus quand le cluster manque de place | tour (dépend de Nomad) | EN COURS (job nomad/jobs/autoscaler.nomad.hcl, binaire 0.6.0 à somme vérifiée ; ligne sudo tag root) | 23:12 | à mesurer | Ocyan 15/12 23:12 (« comme l'eau ») ; 16/12 00:04 « le plus vite possible » |
 | 229 | MCP Instagram (compte pro) | joinhackyard/instagram-account-mcp (★2) ; comparé : mikusnuz/meta-mcp (★39, npm 2.2.2 du 19/10/2026) | publier Reels, stories, carrousels, répondre commentaires et DM, statistiques, par l'API officielle de Meta | VPS (Hermes) | DÉCIDÉ 23:50 (« je dis OK ») ; attend ton app Meta (ton étape) | 23:50 | à mesurer | Ocyan 23:50 « je dis OK » |
 | 230 | MCP Pages Facebook | HagaiHen/facebook-mcp-server (★242, push 14/12/2026) | publier, planifier, modérer les commentaires, statistiques de Page, par la Graph API | VPS (Hermes) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
 | 231 | MCP Meta Ads (officiel Meta) | mcp.facebook.com/ads (hébergé par Meta, sorti le 16/07/2026) | campagnes, pubs, rapports | Hermes (distant) | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
@@ -290,3 +290,8 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 250 | MCP Microsoft (Outlook, OneDrive) | Softeria/ms-365-mcp-server (★1 222, 0.206.0) | courriel, agenda, OneDrive Microsoft | Hermes | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
 | 251 | Générateur MCP depuis une API officielle | PrefectHQ/fastmcp (★29 002, FastMCP.from_openapi, 4.2.10) | fabrique un MCP pour tout service qui a une API officielle mais pas de MCP | VPS | PROPOSÉ 23:50 | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
 | 252 | CLI-Anything | HKUDS/CLI-Anything (★73 894) | fabrique une CLI pour un logiciel qui n'en a pas (pas un MCP) | aucun | PROPOSÉ 23:50 (seulement si un logiciel sans CLI ni API se présente) | 23:50 | s.o. | proposé par Claude 23:50, en attente d'Ocyan |
+| 253 | ruff --fix | astral-sh/ruff (★51 9xx, 0.17.7) | répare le code Python sans aucun appel LLM | VPS (pre-commit) | PROPOSÉ 00:20 (couche à 0 appel avant tout agent) | 00:20 | s.o. | proposé par Claude 16/12 00:20, en attente d'Ocyan |
+| 254 | ansible-lint --fix | ansible/ansible-lint (★3 9xx, 26.11.1) | répare les fichiers Ansible sans aucun appel LLM | VPS (pre-commit) | PROPOSÉ 00:20 (couche à 0 appel) | 00:20 | s.o. | proposé par Claude 16/12 00:20, en attente d'Ocyan |
+| 255 | shellcheck + shfmt | koalaman/shellcheck (★40 5xx, v0.12.0) + mvdan/sh (★9 3xx, v3.15.0) | répare les scripts shell sans aucun appel LLM | VPS (pre-commit) | PROPOSÉ 00:20 (couche à 0 appel) | 00:20 | s.o. | proposé par Claude 16/12 00:20, en attente d'Ocyan |
+| 256 | Aider (mode un seul coup) | Aider-AI/aider (★50 5xx, 0.86.2) | répare ce qui reste en 1 appel (jusqu'à 3 si lint ou test échoue), branché sur GLM | VPS | PROPOSÉ 00:20 pour remplacer OpenHands (65) : 1 à 4 appels au lieu de 20 à 100 | 00:20 | s.o. | proposé par Claude 16/12 00:20, en attente d'Ocyan |
+| 257 | mini-swe-agent (secours, plafond de pas) | SWE-agent/mini-swe-agent (★10 6xx, 2.4.6) | seulement si Aider échoue, avec un plafond bas | VPS | PROPOSÉ 00:20 (secours) | 00:20 | s.o. | proposé par Claude 16/12 00:20, en attente d'Ocyan |
