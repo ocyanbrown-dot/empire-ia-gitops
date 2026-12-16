@@ -33,13 +33,29 @@
          (hermes_node_v is version('24.22.1', '>=') and hermes_node_v is version('25', '<')) or
          hermes_node_v is version('26.12.1', '>=')) }}
 
+# Lot 8d : serveurs MCP retirés sur décision d'Ocyan (hermes_mcp_retires) et serveurs lancés par npx chargés
+# seulement à la demande (hermes_mcp_a_la_demande), pour qu'une session de Hermes n'en lance plus à son ouverture.
+- name: Serveurs MCP gardés et serveurs chargés à la demande
+  ansible.builtin.set_fact:
+    hermes_mcp_garde: >-
+      {{ ((hermes_brut.content | b64decode | from_yaml).mcp_servers | default({}, true))
+         | dict2items | rejectattr('key', 'in', hermes_mcp_retires) | items2dict }}
+  no_log: true
+
+- name: Serveurs MCP à charger seulement quand un outil est demandé
+  ansible.builtin.set_fact:
+    hermes_mcp_paresseux: >-
+      {% set r = {} %}{% for k in hermes_mcp_a_la_demande if k in hermes_mcp_garde %}{% set _ = r.update({k: {'lazy': true}}) %}{% endfor %}{{ r }}
+
 - name: Calculer la config voulue (section model, et les serveurs MCP déclarés dans Git)
   ansible.builtin.set_fact:
     hermes_actuel: "{{ hermes_brut.content | b64decode | from_yaml }}"
     hermes_voulu: >-
       {{ (hermes_brut.content | b64decode | from_yaml)
          | combine({'model': modeles[modele_actif]}, recursive=True)
+         | combine({'mcp_servers': hermes_mcp_garde})
          | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True)
+         | combine({'mcp_servers': hermes_mcp_paresseux}, recursive=True)
          | combine(hermes_reglages, recursive=True) }}
   no_log: true
 

@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:00 UTC : lot 8d
+- Pourquoi : après le lot 8c, Prefect ne redémarre plus mais la charge reste à 18. La charge compte les processus qui attendent ; le lot 8c en a vu jusqu'à 9 « gh » et plusieurs « node » à la fois.
+- Mesure directe : 30 relevés sur 60 s des processus en attente, par unité, par commande, et qui lance « gh ».
+- Hermes : cli-gh retiré (OK Ocyan 16/12 17:13) ; MCP lancés par npx chargés à la demande (`lazy`) ; passerelle de Hermes redémarrée pour lire la config du lot 8c.
+- LiteLLM : recherche des dépendances corrigée (les copies de litellm dans vole/_venvs et les dépôts clonés ne comptent plus). Si banc flash VERT et aucune dépendance : copie datée puis suppression du dossier, du venv et de l'unité (oui d'Ocyan 16/12 16:25).
+
 ## 16/12 18:10 UTC : lot 8c (Prefect du VPS masqué, GLM toujours flash, LiteLLM, date énergie)
 - Pourquoi : le lot 8b a montré que prefect-server.service était relancé 36 fois par heure sur le VPS alors que le serveur Prefect est sur la tour depuis le lot 7 ; c'était la vraie source de la charge. Ocyan 17:57 : « ATTENTION a bien utiliser glm flash et non le gros modele » (le banc du repli sur refus était rouge parce que le gros modèle expirait).
 - prefect_serveur : sur le VPS, les anciennes unités Prefect sont copiées dans ~/sauvegardes/systemd puis masquées (systemd mask), à chaque passage.

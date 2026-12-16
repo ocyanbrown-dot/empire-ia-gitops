@@ -43,6 +43,11 @@ hermes_mcp_serveurs:
 # skills.index_desc_limit : longueur de la description de chaque skill dans l'index que le modèle lit pour
 # choisir la bonne skill (défaut 60, permis 60 à 1024). Plus long = meilleur choix de la skill la plus experte
 # (registre 307, décidé Ocyan 16/12 17:13 UTC).
+# Lot 8d : cli-gh retiré (Ocyan 16/12 17:13, OK aux 4 remplacements de l'audit, dont « cli-gh removed »).
+hermes_mcp_retires: [cli-gh]
+# Lot 8d : lancés par npx à chaque ouverture de session ; chargés seulement quand un de leurs outils est demandé.
+# Le lot 9 les remplace par CLI-Anything (décision d'Ocyan 17:53).
+hermes_mcp_a_la_demande: [cli-ffmpeg, api-anything, instagram, github]
 hermes_reglages:
   skills:
     index_desc_limit: 200
