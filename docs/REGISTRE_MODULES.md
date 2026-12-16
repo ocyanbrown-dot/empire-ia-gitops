@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 348 modules
-- DÉCIDÉ : 88
+- Total : 353 modules
+- DÉCIDÉ : 93
 - PROPOSÉ : 66
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 183** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 188** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -390,3 +390,8 @@ Une option lourde reste ON et travaille sur la tour : ce n'est jamais un OFF dé
 | 346 | healthchecks (veilleur externe : crie si Gatus, le relais ou ntfy se taisent) | healthchecks/healthchecks (★10 625 relevé le 16/12 21:50, BSD-3-Clause) | Gatus, le relais d'alertes et ntfy envoient un battement chaque minute ; un battement manquant envoie l'alerte par un autre chemin | tour | DÉCIDÉ 16/12 21:03 ; lot des alertes | 16/12 21:03 | à mesurer | aucune | Ocyan 16/12 21:03 UTC « OKAY a tout. moi je veux juste être satisfait » |
 | 347 | lychee (chaque lien de téléchargement des rôles vérifié avant les machines) | lycheeverse/lychee (★4 210 relevé le 16/12 21:50, Apache-2.0) | barrière du CI : un lien mort dans un rôle (comme onWatch au lot 9b2) rend GitHub rouge avant que rien n'atteigne le VPS ou la tour | GitHub Actions | DÉCIDÉ 16/12 21:45 ; branché avec les barrières | 16/12 21:45 | à mesurer | aucune | Ocyan 16/12 21:45 UTC « Je veux tout en service avec toutes les fonctionnalités en service » ; « on ne veut pas d'erreurs du tout » |
 | 348 | Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard) | PrefectHQ/prefect (fonction intégrée de Prefect) | une tâche en échec ou en retard part vers ntfy tout de suite | tour | DÉCIDÉ 16/12 21:03 ; lot des alertes | 16/12 21:03 | à mesurer | aucune | Ocyan 16/12 21:03 UTC « OKAY a tout. moi je veux juste être satisfait » |
+| 349 | Lecture des ventes Amazon Associates (un identifiant de suivi par compte et par emplacement, rapport téléchargé chaque jour) | microsoft/playwright-python (★15 180 relevé le 16/12 22:10, Apache-2.0 ; déjà au registre) | Amazon ne donne pas d'API de ventes aux petits comptes : Playwright télécharge chaque jour le rapport d'Associates Central ; chaque compte (Grace, Nicole) et chaque emplacement a son identifiant de suivi, donc chaque vente est rattachée à sa source ; aucun raccourcisseur devant les liens (Amazon ne paie pas la commission après une redirection) ; seule étape d'Ocyan : se connecter une fois | VPS | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
+| 350 | healthchecks.io hébergé (surveille le VPS depuis l'extérieur) | healthchecks/healthchecks (★10 625 relevé le 16/12 22:10, BSD-3-Clause ; version hébergée par le même projet) | si le VPS tombe, Gatus, Netdata et Headscale tombent avec lui : healthchecks.io, hors du VPS, crie vers l'iPhone quand les battements s'arrêtent ; seule étape d'Ocyan : créer le compte | extérieur (healthchecks.io) | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
+| 351 | CrowdSec (bloque les attaques, Falco les voit seulement) | crowdsecurity/crowdsec (★16 135 relevé le 16/12 22:10, MIT, v1.8.3) | lit les journaux (SSH, web) et bloque les adresses qui attaquent, avec la liste partagée de la communauté | VPS et tour | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
+| 352 | Netdata, journaux des 3 machines au même endroit | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; déjà en service, fonction à allumer) | les journaux systemd du VPS, de la tour et du portable lisibles et cherchables au même endroit (journal centralisé officiel de Netdata) | VPS (Netdata) | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
+| 353 | Netdata, état SMART des disques (portables du père compris) | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; collecteur smartctl intégré) | santé de chaque disque lue par smartctl : un disque qui faiblit alerte avant de perdre des données | chaque machine Linux | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |

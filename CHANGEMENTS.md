@@ -1,5 +1,18 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 22:20 UTC : lot 9b4, chaque reste du 9b3 réglé à la source
+- models.dev : le routeur visait claude-sonnet-4-5 écrit en dur. Il lit le plus récent de chaque famille, comme les alias de
+  Claude Code ; le modèle retenu est écrit dans etat/prix_modelsdev_choix.json. Avec ses 3 prix, LiteLLM part (16:25, 19:21).
+- Essai à blanc honnête : l'assertion de version de Prefect ne tourne plus à blanc ; à blanc, on vérifie que l'installation est
+  prévue. Le lot s'arrête maintenant aussi sur une erreur ignorée.
+- aide : sha512 seul au lieu de 10 empreintes par fichier (tous les autres contrôles gardés), posé seulement si la copie de
+  la config le prouve.
+- Le lot compte les vraies alertes Falco de la tour, cherche la source du quota GLM chez thesapientdirective (Ocyan 22:02),
+  et mesure si la limite de processeur levée chez Hostinger (Ocyan 22:04) est effective.
+- Barrière 1 : les dépôts apt vérifiés par apt sur Ubuntu 24.04, paquet compris (lychee signalait à tort le dépôt d'osquery).
+- Registre : 349 à 353 décidés par Ocyan (21:59 « je dis oui! », 22:04 « OK pour tout ») : ventes Amazon Associates,
+  healthchecks.io, CrowdSec, journaux et disques dans Netdata.
+
 ## 16/12 22:00 UTC : liens vérifiés avant les machines, Conftest décidé
 - Ocyan 21:45 « on ne veut pas d'erreurs du tout » : chaque lien que les rôles téléchargent (15 aujourd'hui, variables remplacées
   par leur vraie valeur, dépôts apt par leur fichier Release) est vérifié par lychee (lycheeverse/lychee, ★4 210) dans la barrière 1.

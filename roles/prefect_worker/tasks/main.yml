@@ -53,11 +53,24 @@
   check_mode: false
   failed_when: false
 
+# Lot 9b4 : en essai à blanc, l'installation ne tourne pas, donc la version relue est encore l'ancienne. L'assertion
+# « après installation » n'a de sens qu'en vrai ; en essai à blanc, on vérifie ce qui est vérifiable : l'installation
+# est bien prévue si la version n'est pas la bonne. Aucune erreur ignorée, ni d'un côté ni de l'autre.
 - name: Prefect est à la version déclarée
   ansible.builtin.assert:
     that: prefect_version | string in (prefect_version_relue.stdout | default(''))
     fail_msg: "Prefect pas en {{ prefect_version }} après installation : {{ prefect_version_relue.stderr | default('') | truncate(200) }}"
-  ignore_errors: "{{ ansible_check_mode }}"
+  when: not ansible_check_mode
+
+- name: Essai à blanc, l'installation de Prefect est prévue si la version n'est pas la bonne
+  ansible.builtin.assert:
+    that: >-
+      prefect_version | string in (prefect_version_relue.stdout | default(''))
+      or prefect_version | string not in (prefect_version_lue.stdout | default(''))
+    success_msg: >-
+      {{ 'Prefect déjà en ' ~ prefect_version if prefect_version | string in (prefect_version_relue.stdout | default(''))
+      else 'installation de Prefect ' ~ prefect_version ~ ' prévue au passage réel' }}
+  when: ansible_check_mode
 
 - name: Le compte garde ses services sans session ouverte (linger)
   ansible.builtin.stat:

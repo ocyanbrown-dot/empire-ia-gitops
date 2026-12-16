@@ -19,7 +19,7 @@ def fin(code):
 # 1) Bascule du routeur (chaque remplacement doit trouver son texte exactement une fois).
 REMPLACEMENTS = [
     ('LITELLM_CLES = {"haiku": "claude-haiku-4-5", "sonnet": "claude-sonnet-4-5", "opus": "claude-opus-4-5"}   # id routeur -> cle litellm.model_cost',
-     'MODELSDEV_CLES = {"haiku": "anthropic/claude-haiku-4-5", "sonnet": "anthropic/claude-sonnet-4-5", "opus": "anthropic/claude-opus-4-5"}   # id routeur -> fournisseur/modele chez models.dev (lot 9b)'),
+     'MODELSDEV_CLES = {"haiku": "anthropic/@haiku", "sonnet": "anthropic/@sonnet", "opus": "anthropic/@opus"}   # id routeur -> le plus récent de la famille chez models.dev, comme les alias de Claude Code (lot 9b4)'),
     ('''    """{id: (entree, sortie) $/Mtok} lus dans litellm.model_cost (venv litellm) ; {} si litellm absent (repli : prix en dur de MODELES)."""
     if not os.path.exists(V + "/_venvs/litellm/bin/python"):
         return {}

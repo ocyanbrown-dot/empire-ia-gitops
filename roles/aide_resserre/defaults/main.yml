@@ -46,3 +46,9 @@ aide_temoins:
 aide_conf: /etc/aide/aide.conf
 # Lot 9b3 : plafond de processeur d'aide (part d'un cœur). Ocyan veut le VPS sous 25 % au total.
 aide_cpu_max: "20%"
+# Lot 9b4 : cause prouvée de la durée d'aide (journal : 1 h 20 à 1 h 50 de processeur par passage). Chaque fichier
+# reçoit 10 empreintes (md5, sha1, rmd160, tiger, crc32, haval, gost, crc32b, sha256, sha512 : voir lot9b_aide_preuve.txt).
+# Une seule empreinte forte (sha512) voit toute modification du contenu ; propriétaire, droits, taille, dates, inode,
+# ACL et attributs restent tous vérifiés. Le lot essaie la redéfinition sur une copie de la config d'aide, et ne la
+# pose ici (fichier 00_empire_ia_empreintes) que si « aide --path-check » prouve sha512 seul et la config valide.
+aide_empreintes_conf: ""

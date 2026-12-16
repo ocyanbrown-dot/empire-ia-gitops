@@ -36,6 +36,16 @@
     mode: "0644"
   become: true
 
+- name: Une seule empreinte forte par fichier (posé seulement après la preuve du lot sur une copie de la config)
+  ansible.builtin.copy:
+    dest: /etc/aide/aide.conf.d/00_empire_ia_empreintes
+    content: |
+      # Géré par GitOps (rôle aide_resserre, lot 9b4) : sha512 seul au lieu de 10 empreintes par fichier.
+      {{ aide_empreintes_conf }}
+    mode: "0644"
+  become: true
+  when: aide_empreintes_conf | length > 0
+
 - name: Base remise à jour après chaque passage (COPYNEWDB=yes) ; rien n'est filtré du rapport
   ansible.builtin.lineinfile:
     path: /etc/default/aide
