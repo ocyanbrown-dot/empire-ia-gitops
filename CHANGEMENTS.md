@@ -150,3 +150,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - Décidé par Ocyan 23:50 : 171 claude-code-router et 179 instagram-account-mcp, à mettre en service (mode vérifier d'abord). Rejets 93 (jeton Claude sur GitHub) et 107 (compilateurs de traces) gardés, « tant que l'équivalent officiel fait le même travail ».
 - 103 cache Redis : part le jour où agentgateway remplace LiteLLM (agentgateway n'a pas de cache de réponses) ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes.
 - Registre 229 à 252 : un MCP par service (Instagram décidé ; les autres proposés par Claude, en attente d'Ocyan) + générateurs fastmcp et CLI-Anything. Détail : docs/audit/mcp_services.md.
+
+## 16/12 00:20 UTC : rôle claude_code_router (171) et lot 3
+- Pourquoi : Ocyan 23:50 « je dis OK » pour claude-code-router.
+- roles/claude_code_router : installe le paquet npm et pointe Claude Code vers GLM par LiteLLM (nom d'appelant claude_code_router, aucun repli). Éteint (ccr_actif: false) jusqu'à ce que le mode vérifier passe et que la porte accepte ce nom.
+- 179 instagram-account-mcp : rien à installer avant l'app Meta d'Ocyan (son étape).
+- amorcage/lot3.sh : cause de la panne de lecture du connecteur, lecture seule.

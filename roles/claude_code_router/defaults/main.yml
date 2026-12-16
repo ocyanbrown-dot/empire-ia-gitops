@@ -1,0 +1,9 @@
+# 171 claude-code-router (musistudio/claude-code-router, ★38 605) : décidé par Ocyan 15/12 23:50 « je dis OK ».
+# Sert à garder Claude Code au travail sur GLM quand le quota Claude est plein (règle quota : bascule à 98-99 %).
+# Reste éteint (ccr_actif: false) tant que le mode vérifier n'a pas montré le plan sans erreur.
+ccr_actif: false
+ccr_paquet: "@musistudio/claude-code-router"
+ccr_url_litellm: "http://127.0.0.1:5798/v1/chat/completions"
+ccr_modele_glm: "glm-5-3-flash-uncensored"
+ccr_fichier_cle: "{{ ansible_env.HOME }}/.config/empire-ia/litellm_cle_ccr"   # lue sur l'hôte, jamais dans le dépôt
+ccr_appelant: "claude_code_router"   # nom envoyé à la porte (X-Porte-Appelant)

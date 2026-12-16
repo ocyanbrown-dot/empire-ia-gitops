@@ -1,0 +1,15 @@
+{
+  "LOG": true,
+  "Providers": [
+    {
+      "name": "litellm",
+      "api_base_url": "{{ ccr_url_litellm }}",
+      "api_key": "{{ ccr_cle.content | b64decode | trim }}",
+      "models": ["{{ ccr_modele_glm }}"],
+      "headers": {"X-Porte-Appelant": "{{ ccr_appelant }}"}
+    }
+  ],
+  "Router": {
+    "default": "litellm,{{ ccr_modele_glm }}"
+  }
+}
