@@ -24,6 +24,8 @@
 - name: Binaire officiel onWatch de la version publiée {{ onwatch_version }}
   ansible.builtin.get_url:
     url: "{{ onwatch_url }}"
+    # Empreinte publiée par onWatch avec chaque version (SHA256SUMS) : suit la version que Renovate fait avancer.
+    checksum: "sha256:https://github.com/onllm-dev/onWatch/releases/download/{{ onwatch_version }}/SHA256SUMS"
     dest: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch-{{ onwatch_version }}"
     mode: "0755"
   register: onwatch_binaire

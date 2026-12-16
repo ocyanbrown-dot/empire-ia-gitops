@@ -1,7 +1,9 @@
 ---
-# Barrières obligatoires (Ocyan 16/12 20:35 UTC « okay pour molecule », 21:03 UTC « OKAY a tout »).
+# Barrières obligatoires (Ocyan 16/12 20:35 UTC « okay pour molecule », 21:03 UTC « OKAY a tout »,
+# 21:45 UTC « on ne veut pas d'erreurs du tout »).
 # Un commit sur main n'atteint JAMAIS les machines tant que les deux barrières ne sont pas vertes :
-#   1. ansible-lint + vérification de syntaxe (ansible/ansible-lint, outil officiel d'Ansible)
+#   1. ansible-lint + vérification de syntaxe (ansible/ansible-lint, outil officiel d'Ansible), et chaque lien que les rôles
+#      téléchargent vérifié par lychee (lycheeverse/lychee) : un lien mort ne peut plus atteindre une machine
 #   2. Molecule (ansible/molecule, cadre de test officiel d'Ansible) sur Ubuntu 24.04, la même version que le VPS :
 #      les rôles sont appliqués, appliqués une 2e fois sans aucun changement (idempotence), puis les sondes rejouées.
 # Si tout est vert, la branche « valide » avance sur ce commit. La minuterie ansible-pull et les lots ne lisent que « valide ».
@@ -29,13 +31,29 @@ jobs:
         with:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
       - name: Outils officiels d'Ansible (versions figées)
-        run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1"  # même ansible-core que le VPS
+        run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1" jinja2 pyyaml  # même ansible-core que le VPS
       - name: Collections figées dans requirements.yml
         run: ansible-galaxy collection install -r requirements.yml
       - name: Dossier du journal d'Ansible (ansible.cfg y écrit)
         run: mkdir -p ~/empire-ia/etat
       - name: Syntaxe du playbook
         run: ansible-playbook --syntax-check site.yml
+      - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
+        shell: bash
+        run: python3 outils/liens_roles.py | tee /tmp/liens.txt
+      - name: Aucun lien mort (lycheeverse/lychee, ★4 210) ; un 404 comme celui d'onWatch au lot 9b2 rend GitHub rouge
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 4 --retry-wait-time 10 --timeout 60 /tmp/liens.txt
+          fail: true
+          format: detailed
+          output: /tmp/lychee.md
+      - name: En cas de lien mort, le détail devient une annotation
+        if: failure()
+        shell: bash
+        run: |
+          [ -s /tmp/lychee.md ] || exit 0
+          grep -v '^\s*$' /tmp/lychee.md | head -30 | while IFS= read -r l; do echo "::error title=lien mort::$l"; done
       - name: ansible-lint (profil production)
         shell: bash
         run: |

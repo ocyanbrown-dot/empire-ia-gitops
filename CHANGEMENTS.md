@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 22:00 UTC : liens vérifiés avant les machines, Conftest décidé
+- Ocyan 21:45 « on ne veut pas d'erreurs du tout » : chaque lien que les rôles téléchargent (15 aujourd'hui, variables remplacées
+  par leur vraie valeur, dépôts apt par leur fichier Release) est vérifié par lychee (lycheeverse/lychee, ★4 210) dans la barrière 1.
+- onWatch : le binaire est vérifié par l'empreinte publiée avec chaque version (SHA256SUMS), comme jq, falcosidekick et les outils.
+- Registre : Conftest (158) passe à DÉCIDÉ (Ocyan 21:45 « Je veux tout en service avec toutes les fonctionnalités en service ») ;
+  nouvelle colonne « Options décidées OFF par Ocyan », vide : seuls ses mots la remplissent. ntfy (74), healthchecks (346),
+  lychee (347), Prefect Automations (348) DÉCIDÉS ; étoiles revérifiées le 16/12 21:50 (Molecule 4 177, ansible-lint 3 944).
+
 ## 16/12 21:40 UTC : barrières obligatoires et lot 9b3
 - Nom officiel des erreurs du jour : dérive de configuration et changements non testés. Réparation : 3 barrières avant que rien
   n'atteigne une machine (Ocyan 20:35 « okay pour molecule », 21:03 « OKAY a tout »).

@@ -2,6 +2,7 @@ import re,sys
 src=open('/mnt/project-files/audit-modules/registre_conversation_15-12.md').read()
 rows=[l for l in src.splitlines() if re.match(r'^\| \d+ \|',l)]
 maj={
+ '74':('DÉCIDÉ 16/12 21:03 : alerte directe de Gatus vers ton téléphone, en plus du relais ; sonde ntfy avec alerte','16/12 21:03'),
  '77':('À VÉRIFIER (lot 2) : ce que la tâche cron appelle vraiment ; Ocyan a résilié ChatGPT, la raison « quota Codex » est retirée 23:45','23:45'),
  '23':('ROUGE (connexion refusée depuis le redémarrage de l\'étape 6, 22:00 ; ancienne config remise)','22:04'),
  '57':('RETIRÉ (décision Ocyan 21:24 ; 40/40 souvenirs dans Honcho ; sauvegarde ~/sauvegardes/mem0-20261215-1645 ; mem0-memoire.service arrêté)','21:49'),
@@ -80,7 +81,7 @@ nouveaux=[
  ['Plugin Tech Radar de Backstage','backstage/community-plugins (★433)','montre pour chaque module : adopter, essayer, évaluer, retirer','tour (avec Backstage)','DÉCIDÉ 22:30 (après Backstage)','22:30'],
  ['Build Your Own Radar','thoughtworks/build-your-own-radar (★2 601)','radar des technologies à partir d\'un fichier','tour','PROPOSÉ 22:30 (le plugin Backstage fait la même chose dans le catalogue)','22:30'],
  ['Dates de revue des ADR','npryce/adr-tools (★5 806)','chaque décision porte une date de revue pour être revérifiée','VPS','DÉCIDÉ 22:30','22:30'],
- ['Conftest (règles OPA appliquées au dépôt)','open-policy-agent/conftest (★3 319)','chasse au fait maison : la CI refuse tout composant absent du registre ou marqué REJETÉ','GitHub Actions','PROPOSÉ 22:40 (1re pièce de la chasse au fait maison)','22:40'],
+ ['Conftest (règles OPA appliquées au dépôt)','open-policy-agent/conftest (★3 320 relevé le 16/12 21:50)','la CI refuse tout composant absent du registre ou marqué REJETÉ, et toute option à OFF absente de la colonne « Options décidées OFF par Ocyan » ; un lot qui en éteint une est bloqué avant les machines','GitHub Actions','DÉCIDÉ 16/12 21:45 (barrière 4 du CI)','16/12 21:45'],
  ['Règles Semgrep « fait maison »','semgrep/semgrep (★18 348)','chasse au fait maison : repère dans le code les copies maison de fonctions qu\'un module officiel fait déjà (proxy, liste d\'appelants, file d\'attente)','GitHub Actions','PROPOSÉ 22:40 (Semgrep déjà au registre, ligne 53 ; ici ses règles dédiées)','22:40'],
  ['Renovate replacement rules (replacementName)','renovatebot/renovate (★23 518)','chasse au fait maison : remplace un paquet abandonné ou maison par son successeur officiel, par pull request','GitHub','PROPOSÉ 22:40 (dépend de Renovate, attend ton clic OAuth)','22:40'],
  ['OpenRewrite','openrewrite/rewrite (★4 039)','réécriture automatique de code (migrations)','aucun','REJETÉ 22:40 pour Python (fait pour Java ; rewrite-python ★33 trop jeune) ; gardé comme référence','22:40'],
@@ -260,8 +261,11 @@ FIN=[
     ['Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou à la voix)','NousResearch/hermes-agent (★273 491 relevé le 16/12 19:55, app officielle Windows par Microsoft Store, Webapp pour l\'iPhone)','une seule fenêtre pour piloter tout par Hermes ; tes couleurs (noir obsidienne, bleu abyssal, bleu spectral, émeraude) par ses thèmes officiels, sans thème de la communauté ; l\'écran d\'état s\'affiche dans son panneau de droite ; Webapp sur la passerelle Hermes déjà en marche ; demande Hermes v0.23 ou plus récent sur le VPS (à vérifier)','portable, iPhone, VPS','DÉCIDÉ 19:59 ; lot 9c','19:59'],
     ['Glance (écran d\'état « Obsidian Glassmorphism » dans le panneau de Hermes Desktop)','glanceapp/glance (★38 680 relevé le 16/12 19:55, AGPL-3.0) + glanceapp/community-widgets (★929, CC0 : widgets Gatus et Beszel)','Gatus, charge de chaque appareil, quotas (onWatch), veille (Horizon, changedetection.io), liens Prefect et Nomad ; thème HSL presque noir, bleu abyssal et spectral, émeraude, verre dépoli par custom-css-file officiel, aucun fork','tour','DÉCIDÉ 19:59 ; lot 9c','19:59'],
     ['Beszel (charge de chaque appareil en direct, pour l\'écran d\'état)','henrygd/beszel (★28 177 relevé le 16/12 19:55, MIT)','hub sur la tour, petit agent sur le VPS, la tour et les portables ; lu par Glance','tour, VPS, portables','DÉCIDÉ 19:59 ; lot 9c','19:59'],
-    ['Molecule (test de chaque rôle sur une machine Ubuntu 24.04 neuve avant le VPS et la tour)','ansible/molecule (★4,2 k sur une copie GitHub du 14/12, MIT, cadre de test officiel d\'Ansible)','à chaque envoi : applique les rôles, les réapplique (rien ne doit bouger), rejoue les sondes Gatus ; les machines ne prennent que ce qui est vert','GitHub Actions','DÉCIDÉ 20:35 ; branché après le lot 9b2','20:35'],
-    ['ansible-lint (relecture de chaque rôle avant le test)','ansible/ansible-lint (★3,9 k sur une copie GitHub du 28/09, non revérifié)','refuse un rôle mal écrit avant même le test Molecule','GitHub Actions','DÉCIDÉ 20:35 ; branché avec Molecule','20:35'],
+    ['Molecule (test de chaque rôle sur une machine Ubuntu 24.04 neuve avant le VPS et la tour)','ansible/molecule (★4 177 relevé le 16/12 21:50, MIT, cadre de test officiel d\'Ansible)','à chaque envoi : applique les rôles, les réapplique (rien ne doit bouger), rejoue les sondes Gatus ; les machines ne prennent que ce qui est vert','GitHub Actions','DÉCIDÉ 20:35 ; branché après le lot 9b2','20:35'],
+    ['ansible-lint (relecture de chaque rôle avant le test)','ansible/ansible-lint (★3 944 relevé le 16/12 21:50, GPL-3.0)','refuse un rôle mal écrit avant même le test Molecule','GitHub Actions','DÉCIDÉ 20:35 ; branché avec Molecule','20:35'],
+    ['healthchecks (veilleur externe : crie si Gatus, le relais ou ntfy se taisent)','healthchecks/healthchecks (★10 625 relevé le 16/12 21:50, BSD-3-Clause)','Gatus, le relais d\'alertes et ntfy envoient un battement chaque minute ; un battement manquant envoie l\'alerte par un autre chemin','tour','DÉCIDÉ 16/12 21:03 ; lot des alertes','16/12 21:03'],
+    ['lychee (chaque lien de téléchargement des rôles vérifié avant les machines)','lycheeverse/lychee (★4 210 relevé le 16/12 21:50, Apache-2.0)','barrière du CI : un lien mort dans un rôle (comme onWatch au lot 9b2) rend GitHub rouge avant que rien n\'atteigne le VPS ou la tour','GitHub Actions','DÉCIDÉ 16/12 21:45 ; branché avec les barrières','16/12 21:45'],
+    ['Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)','PrefectHQ/prefect (fonction intégrée de Prefect)','une tâche en échec ou en retard part vers ntfy tout de suite','tour','DÉCIDÉ 16/12 21:03 ; lot des alertes','16/12 21:03'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -318,6 +322,8 @@ def decide(c):
     if k=='340': return 'Ocyan 16/12 20:05 UTC « oui » (retrait, Hermes Desktop fait la voix)'
     if k in ('336','337','338','339'): return 'Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure »'
     if k in ('344','345'): return 'Ocyan 16/12 20:35 UTC « okay pour molecule »'
+    if k in ('346','348','74'): return 'Ocyan 16/12 21:03 UTC « OKAY a tout. moi je veux juste être satisfait »'
+    if k in ('158','347'): return 'Ocyan 16/12 21:45 UTC « Je veux tout en service avec toutes les fonctionnalités en service » ; « on ne veut pas d\'erreurs du tout »'
     if k in ('341','342','343'): return 'Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK »'
     if k=='335': return 'Ocyan 16/12 19:14 UTC « si oui faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'
     if k=='131': return 'remplacer par Guardrails AI (ligne 335) : Ocyan 16/12 19:14 UTC « faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'
@@ -368,6 +374,9 @@ def classe(s):
     return 'AUTRE'
 OPTIONS={'23':'fallbacks éteints avec raison écrite (règle d\'Ocyan : aucun repli) ; le reste à mesurer',
          '1':'plugins qqbot et weixin allumés sans usage connu ; empire-parler éteint sans raison écrite ; le reste à mesurer'}
+# Seuls les mots d'Ocyan remplissent cette colonne (Ocyan 16/12 21:45 « Je veux tout en service avec toutes les
+# fonctionnalités en service ») : module -> « option, date, ses mots exacts ». Vide = tout doit être à ON.
+OFF_OCYAN={}
 def options(c):
     st=classe(c[5])
     if st in ('REJETÉ','RETIRÉ','À L\'ÉTUDE','PROPOSÉ'): return 's.o.'
@@ -399,10 +408,14 @@ La colonne « Décidé par » dit « Ocyan » seulement quand un message de lui 
 Chaque option d'un module doit être allumée, ou éteinte avec une raison écrite (ligne dans CHANGEMENTS.md ou un ADR). Une option éteinte sans raison écrite compte comme un défaut.
 Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma complet des options d'un module à notre config ; Conftest refuse une option éteinte sans raison ; OpenFeature + flagd pour les interrupteurs de notre propre code ; une sonde Gatus par fonction importante. Ordre : LiteLLM ou agentgateway, Hermes, Honcho, Prefect, Gatus.
 
+## Options décidées OFF par Ocyan (Ocyan 16/12 21:45 « Je veux tout en service avec toutes les fonctionnalités en service »)
+Seuls ses mots remplissent cette colonne : option, date, ses mots exacts. Conftest (ligne 158) rend le CI rouge pour toute option à OFF absente de cette colonne.
+Une option lourde reste ON et travaille sur la tour : ce n'est jamais un OFF décidé à sa place.
+
 ## Modules
-| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) | Options éteintes sans raison | Décidé par |
-|---|---|---|---|---|---|---|---|---|
+| # | Module officiel | Dépôt officiel | Rôle | Hôte | Statut | Dernière décision (UTC 15/12) | Options éteintes sans raison | Options décidées OFF par Ocyan | Décidé par |
+|---|---|---|---|---|---|---|---|---|---|
 """
-body="\n".join("| "+" | ".join(c+[options(c),decide(c)])+" |" for c in out)
+body="\n".join("| "+" | ".join(c+[options(c),OFF_OCYAN.get(c[0],'aucune'),decide(c)])+" |" for c in out)
 open(sys.argv[1],'w').write(h+body+"\n")
 print(len(out),dict(cat),pas)
