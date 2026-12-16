@@ -1,5 +1,10 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 19:35 UTC : registre 326 à 335
+- 326 à 330 (Ocyan 18:53 « GÉNIAL JE VEUX TOUT ») : onWatch, Falco + falcosidekick, Prefect pull, cache Prefect, bpftune.
+- 331 à 334 (Ocyan 19:21 « OUI À TOUT ») : atop + atopacctd, node_exporter, models.dev (fin complète de LiteLLM), 2e vérification Gatus « a-t-il produit quelque chose ».
+- 335 (Ocyan 19:14) : Guardrails AI remplace la GARDE r25, plugin Hermes maison du 14/12 (regex dans ~/empire-ia/vole/garde_sortie) ; la ligne 131 pointe vers 335. L'ancienne cible (filtre de contenu de LiteLLM) n'a plus de sens, LiteLLM part.
+
 ## 16/12 19:30 UTC : Renovate, deux défauts réparés
 - Constat : Renovate travaille depuis 19:00 (PR d'accueil fermée seule à 19:02 parce que renovate.json était déjà dans main, tableau ouvert à 19:02). Le diagnostic « mode silencieux » de 19:01 était faux : la vérification est passée juste avant son premier passage. Le réglage « mode: full » reste, comme garde si le portail repasse en silencieux.
 - Défaut 1, « Config Migration Needed » : dependencyDashboardTitle est l'ancienne forme ; passé à dependencyDashboard { enabled, title } (forme que donne renovate-config-validator --strict, Renovate 45.39.1).
