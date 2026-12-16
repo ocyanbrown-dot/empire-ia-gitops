@@ -5,4 +5,4 @@ ansible_connection: ssh
 prefect_pool: tour
 prefect_nom_worker: tour-1
 derive_depots:
-  - "{{ ansible_env.HOME }}/.config/systemd/user"
+  - "{{ ansible_facts.env.HOME }}/.config/systemd/user"

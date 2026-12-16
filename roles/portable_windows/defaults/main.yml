@@ -2,5 +2,5 @@
 # Installeur officiel de Tailscale pour Windows (pkgs.tailscale.com).
 tailscale_msi_url: https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi
 # Même version de Nomad que la tour (commande "nomad version" sur la tour). À remplir avant le premier passage.
-nomad_version_windows: ""
+nomad_version_windows: "2.1.1"   # dernière version publiée le 16/12 ; le lot 5 affiche celle de la tour pour comparer
 nomad_dossier: 'C:\nomad'

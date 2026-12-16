@@ -14,14 +14,14 @@
 
 - name: Le compte garde ses services sans session ouverte (linger)
   ansible.builtin.stat:
-    path: "/var/lib/systemd/linger/{{ ansible_user_id }}"
+    path: "/var/lib/systemd/linger/{{ ansible_facts.user_id }}"
   register: linger
   failed_when: not linger.stat.exists
 
 - name: Unité du worker
   ansible.builtin.template:
     src: prefect-worker-tour.service.j2
-    dest: "{{ ansible_env.HOME }}/.config/systemd/user/prefect-worker-tour.service"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-worker-tour.service"
     mode: "0664"
   register: unite_worker
 

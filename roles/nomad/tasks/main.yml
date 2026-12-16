@@ -5,7 +5,7 @@
   ansible.builtin.deb822_repository:
     name: hashicorp
     uris: "{{ hashicorp_depot }}"
-    suites: "{{ ansible_distribution_release }}"
+    suites: "{{ ansible_facts.distribution_release }}"
     components: main
     signed_by: "{{ hashicorp_depot }}/gpg"
   become: true

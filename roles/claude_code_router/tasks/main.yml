@@ -15,7 +15,7 @@
 - name: configuration ~/.claude-code-router/config.json (GLM par LiteLLM, sans repli)
   ansible.builtin.template:
     src: config.json.j2
-    dest: "{{ ansible_env.HOME }}/.claude-code-router/config.json"
+    dest: "{{ ansible_facts.env.HOME }}/.claude-code-router/config.json"
     mode: "0600"
   when: ccr_actif | bool
   no_log: true

@@ -174,6 +174,12 @@ FIN=[
  ['shellcheck + shfmt','koalaman/shellcheck (★40 5xx, v0.12.0) + mvdan/sh (★9 3xx, v3.15.0)','répare les scripts shell sans aucun appel LLM','VPS (pre-commit)','PROPOSÉ 00:20 (couche à 0 appel)','00:20'],
  ['Aider (mode un seul coup)','Aider-AI/aider (★50 5xx, 0.86.2)','répare ce qui reste en 1 appel (jusqu\'à 3 si lint ou test échoue), branché sur GLM','VPS','PROPOSÉ 00:20 pour remplacer OpenHands (65) : 1 à 4 appels au lieu de 20 à 100','00:20'],
  ['mini-swe-agent (secours, plafond de pas)','SWE-agent/mini-swe-agent (★10 6xx, 2.4.6)','seulement si Aider échoue, avec un plafond bas','VPS','PROPOSÉ 00:20 (secours)','00:20'],
+ ['Agent Skills (standard ouvert), une compétence par rôle','agentskills/agentskills (★28 172), lu nativement par Hermes Agent v0.23.2',"donne à chaque agent (montage, publication, recherche, boutique…) ses règles écrites, ses exemples gagnants et l'obligation de relire ses sources avant d'agir",'VPS (Hermes)','PROPOSÉ 00:40 (équipes d\'agents expertes)','00:40'],
+ ['Juge LLM calibré dans Langfuse (porte de qualité)','langfuse/langfuse (★38 657, évaluateurs LLM-as-a-judge) ; méthode de Hamel Husain (accord > 90 % en environ 3 tours)',"bloque le travail médiocre avant publication ; calibré sur 30 à 50 verdicts réussi/raté donnés par Ocyan",'VPS (Langfuse)','PROPOSÉ 00:40 (équipes d\'agents expertes)','00:40'],
+ ['Jeux de tests et expériences Langfuse (non-régression)','langfuse/langfuse (datasets + experiments, déjà en service)',"rejoue les mêmes cas après chaque changement de compétence ou de modèle ; remplace promptfoo, retiré le 16/12 00:04",'VPS (Langfuse)','PROPOSÉ 00:40','00:40'],
+ ['DSPy + GEPA (amélioration automatique des consignes)','stanfordnlp/dspy (★39 540, 3.5.0) + gepa-ai/gepa (★7 852, 0.1.4)',"réécrit les consignes de chaque rôle à partir des verdicts du juge ; plus tard, une fois le juge calibré",'tour (sans LLM local : appels GLM)','PROPOSÉ 00:40 (plus tard)','00:40'],
+ ['Ootto (paquets de consignes Instagram)','Ootto-AI/claude-content-skills (★707) et Ootto-AI/claude-instagram-autopilot (★34, mis à jour le 02/07/2026) ; chez toi : etat/ootto_ugc_bak (ootto_nuit.sh, ottoo.db, agents/*.md)',"consignes de contenu et d'automatisation Instagram, sans évaluation ni porte de qualité",'VPS','NON MESURÉ (Ocyan 00:18 : aucun résultat encore ; lot 5 lit ce qu\'il produit)','00:18'],
+ ['rea-unlimited','introuvable en public (le plus proche, morluto/rea, n\'a rien à voir) ; chez toi : ~/empire-ia/rea (rea_hebdo.py, concurrents.json, Dockerfile)','veille hebdomadaire des concurrents','VPS','NON MESURÉ (Ocyan 00:18 : aucun résultat encore ; lot 5 lit ce qu\'il produit)','00:18'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -204,11 +210,16 @@ def decide(c):
     if k=='169': return 'Ocyan 16/12 00:04 « on fait tout ce soir » (remplace LiteLLM ce soir, aucun repli)'
     if k=='112': return 'Ocyan 16/12 00:04 « je veux osquery »'
     if k in ('60','62'): return 'retirer : Ocyan 16/12 00:04 (« on garde langfuse »)'
-    if k in ('63','68'): return 'retirer si la preuve est sûre : Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve en cours (lot 4)'
+    if k in ('63','68'): return 'retirer : Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve lot 4 : Hermes « Task Delegation » activé'
     if k=='65': return 'Ocyan 16/12 00:04 : pas OpenHands si un module fait mieux avec moins d\'appels ; Claude propose Aider (256), en attente'
     if k=='228': return 'Ocyan 15/12 23:12 (« comme l\'eau ») ; 16/12 00:04 « le plus vite possible »'
+    if k=='251': return 'Ocyan 16/12 00:18 « je prend fastmpc »'
+    if k=='232': return 'proposé par Claude 23:50 ; Ocyan 16/12 00:18 OK pour créer l\'app TikTok et cliquer « Autoriser »'
+    if k in ('262','263'): return 'déjà chez Ocyan (00:18 « j\'ai deja ootto et rea-unlimited mais aucun résultat ») ; garder ou remplacer : en attente d\'Ocyan'
+    if k.isdigit() and int(k)>=258: return 'proposé par Claude 16/12 00:40, en attente d\'Ocyan'
     if k.isdigit() and int(k)>=253: return 'proposé par Claude 16/12 00:20, en attente d\'Ocyan'
-    if k in ('171','179','229'): return 'Ocyan 23:50 « je dis OK »'
+    if k=='229': return 'Ocyan 23:50 « je dis OK » ; 16/12 00:18 OK pour créer l\'app Meta et cliquer « Autoriser »'
+    if k in ('171','179'): return 'Ocyan 23:50 « je dis OK »'
     if k in ('93','107'): return 'rejet : Ocyan 23:50 (d\'accord tant que l\'équivalent officiel fait le même travail)'
     if k=='103': return 'part avec LiteLLM ce soir (Ocyan 23:50 « à quoi bon » et 16/12 00:04 « on fait tout ce soir »)'
     if k.isdigit() and 230<=int(k)<253: return 'proposé par Claude 23:50, en attente d\'Ocyan'
@@ -224,9 +235,12 @@ def decide(c):
 for c in out:
     if c[0] in ('93','107'): c[5]='REJETÉ (Ocyan 23:50 : d\'accord tant que l\'équivalent officiel fait le même travail) : '+c[5].split(' : ',1)[-1]
     if c[0]=='103': c[5]+=' ; part ce soir avec LiteLLM (lot 4 : arrêté seulement si la bascule vers agentgateway réussit ; « même appel deux fois » va au cache_policy de Prefect et aux skills Hermes)'
-    if c[0]=='169': c[5]='EN COURS (Ocyan 16/12 00:04 « on fait tout ce soir ») : lot 4 = import officiel de la config LiteLLM, essai à blanc sur 15798, bascule sur 5798 si chaque nom passe, retour automatique sinon'
+    if c[0]=='169': c[5]='EN COURS (Ocyan 16/12 00:04 « on fait tout ce soir ») : lot 4 sans bascule (essai sans nom d\'appelant, 403 partout) ; lot 5 refait l\'essai avec X-Porte-Appelant, bascule si mêmes réponses que LiteLLM, retour automatique sinon'
+    if c[0]=='251': c[5]='DÉCIDÉ (Ocyan 16/12 00:18 « je prend fastmpc ») : sert à fabriquer un MCP pour chaque service qui a une API mais pas de MCP'
     if c[0]=='112': c[5]='DÉCIDÉ (Ocyan 16/12 00:04) : rôle osquery, ligne sudo (tag root)'
-    if c[0] in ('60','62'): c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04) : arrêté et désactivé par le lot 4, données gardées ; Langfuse reste'
+    if c[0]=='62': c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04) : lot 4, phoenix.service inactif ; données gardées ; Langfuse reste'
+    if c[0]=='60': c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04) : lot 4, aucune unité promptfoo trouvée en marche ; données gardées ; non-régression → jeux de tests Langfuse'
+    if c[0] in ('63','68'): c[5]='RETRAIT EN COURS (Ocyan 16/12 00:04 « si tu es sur à 200% OK » ; preuve lot 4 : Hermes « Task Delegation ») : lot 5 arrête et désactive, fichiers gardés, appelants listés'
     if c[0]=='228': c[5]='EN COURS (job nomad/jobs/autoscaler.nomad.hcl, binaire 0.6.0 à somme vérifiée ; ligne sudo tag root)'
     if c[5].startswith('REJETÉ') and c[0] not in OCYAN and c[0] not in SECURITE and c[0] not in OUI_2331 and c[0] not in ('93','107'):
         c[5]='PROPOSÉ PAR CLAUDE (rejet), EN ATTENTE D\'OCYAN : '+c[5]

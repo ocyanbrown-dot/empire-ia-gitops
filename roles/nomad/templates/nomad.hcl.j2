@@ -10,6 +10,20 @@ bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
 server {
   enabled          = true
   bootstrap_expect = {{ groups['nomad_serveurs'] | length }}
+
+  # Le modèle de l'eau : chaque travail va sur l'appareil le moins chargé (spread),
+  # un travail urgent peut pousser un travail moins urgent (preemption),
+  # et un travail peut emprunter la mémoire libre au-delà de sa part (memory_max).
+  default_scheduler_config {
+    scheduler_algorithm             = "spread"
+    memory_oversubscription_enabled = true
+    preemption_config {
+      batch_scheduler_enabled    = true
+      system_scheduler_enabled   = true
+      sysbatch_scheduler_enabled = true
+      service_scheduler_enabled  = true
+    }
+  }
 }
 {% endif %}
 
@@ -27,6 +41,22 @@ client {
   meta {
     appareil = "{{ inventory_hostname }}"
   }
+
+  # Avant un arrêt de l'appareil (redémarrage, portable débranché), Nomad déplace d'abord son travail ailleurs.
+  drain_on_shutdown {
+    deadline           = "2m"
+    force              = true
+    ignore_system_jobs = false
+  }
+}
+
+# Mesures de chaque appareil et de chaque travail : c'est ce que lit le Nomad Autoscaler (nomad-apm)
+# pour décider d'ajouter ou d'enlever des copies, et ce que Prometheus peut lire.
+telemetry {
+  collection_interval        = "10s"
+  publish_allocation_metrics = true
+  publish_node_metrics       = true
+  prometheus_metrics         = true
 }
 
 plugin "raw_exec" {

@@ -162,3 +162,11 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - osquery (112) : rôle osquery, dépôt apt officiel, tag root. Nomad Autoscaler (228) : nomad/jobs/autoscaler.nomad.hcl, binaire 0.6.0 à somme vérifiée, soumis par le play « Jobs Nomad ».
 - promptfoo (60) et Phoenix (62) arrêtés par le lot 4, données gardées. Langfuse reste.
 - OpenHands (65) : Claude propose ruff, ansible-lint, shellcheck/shfmt (0 appel) puis Aider en un seul coup (256), mini-swe-agent en secours (257).
+
+## 16/12 00:45 UTC : lot 5, Nomad tout allumé, portable Windows, équipes d'agents expertes
+- Pourquoi : lot 4 (00:25) a montré la cause de la panne du connecteur (scan gitleaks hors délai, échec fermé) et un essai agentgateway sans nom d'appelant (403 partout). Ocyan 00:23 : Nomad avec toutes ses fonctions, la charge partagée avec le portable et la tour.
+- amorcage/lot5.sh : délai du scan gitleaks porté à 60 s (scan gardé, copie .avant-lot5) ; essai agentgateway refait avec X-Porte-Appelant, bascule seulement si mêmes réponses que LiteLLM (refus compris) ; arrêt de CrewAI (63) et smolagents (68), fichiers gardés ; lecture d'Ootto et REA ; état de Nomad et des gros consommateurs du VPS ; commande PowerShell du portable.
+- roles/nomad : placement par charge, préemption, mémoire empruntée, vidage avant arrêt, mesures Prometheus pour l'Autoscaler. Validé avec Nomad 2.1.1. Liste allumé/éteint : docs/audit/nomad_options.md.
+- roles/portable_windows : relance au rebranchement (événement 105 de Kernel-Power), vidage avant arrêt, mesures ; version 2.1.1.
+- Faits Ansible lus par ansible_facts (inject_facts_as_vars = False) : prêt pour ansible-core 2.24.
+- Registre 263 : 251 fastmcp décidé (Ocyan 00:18) ; 229 et 232 apps Meta et TikTok acceptées (00:18) ; 258 à 263 (Agent Skills, juge Langfuse, jeux de tests Langfuse, DSPy + GEPA, Ootto, rea-unlimited). Rapport : docs/audit/equipes_agents_expertes.md.

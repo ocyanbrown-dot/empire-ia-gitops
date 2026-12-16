@@ -44,15 +44,23 @@
     src: nomad.hcl.j2
     dest: "{{ nomad_dossier }}\\config\\nomad.hcl"
 
+# Tâche planifiée plutôt que service Windows : seul le Planificateur de tâches de Windows sait « secteur seulement »
+# et « relancer au rebranchement » nativement ; un service Windows n'a pas ces conditions.
 - name: Nomad tourne seulement sur le secteur (tâche planifiée Windows)
   community.windows.win_scheduled_task:
     name: EmpireIA-Nomad
     actions:
       - path: "{{ nomad_dossier }}\\bin\\nomad.exe"
         arguments: "agent -config {{ nomad_dossier }}\\config"
+    # Démarre au démarrage, à l'ouverture de session, et à chaque changement de source d'alimentation
+    # (journal Système, Microsoft-Windows-Kernel-Power, événement 105) : rebranché = relancé.
+    # Débranché : Windows arrête la tâche (stop_if_going_on_batteries) et refuse de la relancer sur batterie.
     triggers:
       - type: boot
       - type: logon
+      - type: event
+        subscription: >-
+          <QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=105]]</Select></Query></QueryList>
     username: SYSTEM
     run_level: highest
     disallow_start_if_on_batteries: true
