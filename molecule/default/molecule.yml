@@ -1,0 +1,27 @@
+---
+# Le runner GitHub (Ubuntu 24.04) joue le rôle du VPS : les rôles s'y appliquent pour de vrai.
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: instance
+provisioner:
+  name: ansible
+  inventory:
+    hosts:
+      all:
+        hosts:
+          instance:
+            ansible_connection: local
+  env:
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/roles
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - syntax
+    - check        # essai à blanc sur une machine neuve : la barrière 3 des lots ne doit jamais casser à tort
+    - converge
+    - idempotence
+    - verify

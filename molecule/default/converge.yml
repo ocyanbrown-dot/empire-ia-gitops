@@ -1,0 +1,11 @@
+---
+# Les rôles du lot 9b qui tournent sur le VPS sans dépendre d'un autre hôte.
+- name: Convergence (comme le VPS)
+  hosts: all
+  vars_files: [vars/main.yml]
+  roles:
+    - node_exporter
+    - atop
+    - onwatch
+    - models_dev
+    - prefect_worker

@@ -18,8 +18,12 @@
     set -e
     cd "{{ dossier_empire }}"
     git add services/gatus/conf.d/50-lot9b.yaml
-    git diff --cached --quiet || git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
       commit -q -m "Gatus : sondes du lot 9b (vivant + a produit), écrites par le rôle gatus_preuves du dépôt GitOps"
+    echo commite
+  register: commit_gatus
+  changed_when: "'commite' in commit_gatus.stdout"
   when: conf_gatus.changed and not ansible_check_mode
 
 - name: Dossier des scripts

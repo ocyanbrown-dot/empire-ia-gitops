@@ -1,18 +1,18 @@
-- name: claude-code-router installé (npm, espace utilisateur)
+- name: Claude-code-router installé (npm, espace utilisateur)
   community.general.npm:
     name: "{{ ccr_paquet }}"
     global: true
     state: present
   when: ccr_actif | bool
 
-- name: clé LiteLLM lue sur l'hôte
+- name: Clé LiteLLM lue sur l'hôte
   ansible.builtin.slurp:
     src: "{{ ccr_fichier_cle }}"
   register: ccr_cle
   when: ccr_actif | bool
   no_log: true
 
-- name: configuration ~/.claude-code-router/config.json (GLM par LiteLLM, sans repli)
+- name: Configuration ~/.claude-code-router/config.json (GLM par LiteLLM, sans repli)
   ansible.builtin.template:
     src: config.json.j2
     dest: "{{ ansible_facts.env.HOME }}/.claude-code-router/config.json"

@@ -1,12 +1,12 @@
 ---
-- name: recharger systemd
+- name: Recharger systemd
   ansible.builtin.systemd_service:
     daemon_reload: true
-- name: relire logind
+- name: Relire logind
   ansible.builtin.systemd_service:
     name: systemd-logind
     state: reloaded
-- name: relire NetworkManager
+- name: Relire NetworkManager
   ansible.builtin.systemd_service:
     name: NetworkManager
     state: reloaded

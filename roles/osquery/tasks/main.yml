@@ -10,7 +10,7 @@
     signed_by: "{{ osquery_depot }}/pubkey.gpg"
   become: true
 
-- name: osquery installé
+- name: Osquery installé
   ansible.builtin.apt:
     name: osquery
     update_cache: true

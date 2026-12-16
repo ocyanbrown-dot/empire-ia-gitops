@@ -58,7 +58,7 @@
     state: "{{ 'restarted' if (falco_config.changed or falco_regles.changed) else 'started' }}"
   become: true
 
-- name: falcosidekick, archive officielle (dernière 2.x) vérifiée par sa somme publiée
+- name: Falcosidekick, archive officielle (dernière 2.x) vérifiée par sa somme publiée
   ansible.builtin.get_url:
     url: "{{ falcosidekick_url_archive }}"
     dest: /var/tmp/falcosidekick.tar.gz
@@ -68,7 +68,7 @@
   when: falcosidekick_url_archive | length > 0
   register: sidekick_archive
 
-- name: falcosidekick dans /usr/local/bin
+- name: Falcosidekick dans /usr/local/bin  # noqa: no-handler (le service démarre plus bas dans ce rôle, il faut le binaire avant)
   ansible.builtin.unarchive:
     src: /var/tmp/falcosidekick.tar.gz
     dest: /usr/local/bin
@@ -103,14 +103,14 @@
   become: true
   register: sidekick_unite
 
-- name: falcosidekick prêt (programme et config présents)
+- name: Falcosidekick prêt (programme et config présents)
   ansible.builtin.stat:
     path: "{{ item }}"
   loop: [/usr/local/bin/falcosidekick, /etc/falcosidekick/config.yaml]
   register: sidekick_fichiers
   become: true
 
-- name: falcosidekick actif et lancé au démarrage
+- name: Falcosidekick actif et lancé au démarrage
   when: sidekick_fichiers.results | map(attribute='stat.exists') | min
   ansible.builtin.systemd_service:
     name: falcosidekick.service

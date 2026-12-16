@@ -1,0 +1,53 @@
+---
+# Les mêmes sondes que Gatus et que les preuves des lots, rejouées sur le runner.
+- name: Sondes rejouées
+  hosts: all
+  vars_files: [vars/main.yml]
+  tasks:
+    - name: Sonde l42 node_exporter sur 127.0.0.1
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9100/metrics"
+        return_content: true
+      register: ne_local
+      failed_when: "'node_cpu_seconds_total' not in ne_local.content"
+
+    - name: Node_exporter sur l'adresse du maillage
+      ansible.builtin.uri:
+        url: "http://{{ maillage_ip }}:9100/metrics"
+        status_code: 200
+
+    - name: État des services du système
+      ansible.builtin.service_facts:
+
+    - name: Atop actif
+      ansible.builtin.assert:
+        that: ansible_facts.services['atop.service'].state == 'running'
+
+    - name: Binaire onWatch téléchargé et exécutable
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch"
+      register: ow
+      failed_when: not (ow.stat.exists and ow.stat.executable)
+
+    - name: Table models.dev lisible avec les modèles anthropic
+      ansible.builtin.command: >-
+        python3 -c "import json; d=json.load(open('{{ dossier_empire }}/etat/models_dev.json'));
+        assert len(d['anthropic']['models']) > 0; print(len(d))"
+      changed_when: false
+
+    - name: Version de uv
+      ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/uv --version"
+      changed_when: false
+
+    - name: Prefect à la version déclarée
+      ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/prefect version"
+      register: pv
+      changed_when: false
+      failed_when: "'3.9.8' not in pv.stdout"
+
+    - name: Worker Prefect activé dans la session systemd de l'utilisateur
+      ansible.builtin.systemd_service:
+        name: prefect-worker-vps.service
+        scope: user
+      register: pw
+      failed_when: pw.status.UnitFileState != 'enabled'

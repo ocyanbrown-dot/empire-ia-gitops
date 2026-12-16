@@ -1,0 +1,26 @@
+---
+# Règles de style YAML lues par ansible-lint (barrière 1 du CI).
+extends: default
+rules:
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  truthy:
+    allowed-values: ["true", "false"]
+  document-start: disable
+  line-length:
+    max: 160
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+    # Ces fichiers portent du PowerShell, du XML d'observateur d'évènements et une règle udev :
+    # une commande par ligne, qu'on ne peut pas couper sans changer ce qu'elle fait.
+    ignore: |
+      roles/portable_windows/tasks/bonjour.yml
+      roles/portable_windows/tasks/restauration.yml
+      roles/portable_windows/tasks/main.yml
+      roles/alimentation_portable/tasks/main.yml

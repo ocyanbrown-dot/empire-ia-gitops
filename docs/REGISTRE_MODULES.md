@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 343 modules
-- DÉCIDÉ : 81
+- Total : 345 modules
+- DÉCIDÉ : 83
 - PROPOSÉ : 67
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 177** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 179** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -377,7 +377,9 @@ Méthode, en mode vérifier seulement : CUE (cue-lang/cue) compare le schéma co
 | 337 | RSSHub (flux pour les sites qui n'en ont pas) | DIYgod/RSSHub (★47 695 relevé le 16/12 19:40, AGPL-3.0) | donne à Horizon les tendances GitHub et les sites sans flux | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
 | 338 | changedetection.io (pages de nouveautés sans flux) | dgtlmoon/changedetection.io (★36 470 relevé le 16/12 19:40, Apache-2.0) | surveille toutes les 6 h les pages de nouveautés de Z.ai, OpenAI, Anthropic et NousResearch ; mode HTTP simple | tour | DÉCIDÉ 19:31 ; lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
 | 339 | Claude Desktop avec l'utilisation de l'ordinateur (pilotage du portable quand Ocyan est devant) | Claude Desktop (Anthropic, app officielle, compris dans le forfait) + Windows-MCP (ligne 319) | pilote le portable avec Arrêt et Échap, permission par app ; accepte Windows-MCP comme serveur local | portable | DÉCIDÉ 19:31 ; réglage au lot 9c | 19:31 | à mesurer | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
-| 340 | Open WebUI (parler à Hermes à la voix) | open-webui/open-webui (★161 251 relevé le 16/12 19:40) | interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642) | tour | RETIRÉ 20:05 (Ocyan : « oui ») : Hermes Desktop (ligne 341) fait déjà la voix ; jamais installé | 20:05 | s.o. | Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure » |
+| 340 | Open WebUI (parler à Hermes à la voix) | open-webui/open-webui (★161 251 relevé le 16/12 19:40) | interface avec mode voix, branchée sur Hermes par son guide officiel (API Server, port 8642) | tour | RETIRÉ 20:05 (Ocyan : « oui ») : Hermes Desktop (ligne 341) fait déjà la voix ; jamais installé | 20:05 | s.o. | Ocyan 16/12 20:05 UTC « oui » (retrait, Hermes Desktop fait la voix) |
 | 341 | Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou à la voix) | NousResearch/hermes-agent (★273 491 relevé le 16/12 19:55, app officielle Windows par Microsoft Store, Webapp pour l'iPhone) | une seule fenêtre pour piloter tout par Hermes ; tes couleurs (noir obsidienne, bleu abyssal, bleu spectral, émeraude) par ses thèmes officiels, sans thème de la communauté ; l'écran d'état s'affiche dans son panneau de droite ; Webapp sur la passerelle Hermes déjà en marche ; demande Hermes v0.23 ou plus récent sur le VPS (à vérifier) | portable, iPhone, VPS | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
 | 342 | Glance (écran d'état « Obsidian Glassmorphism » dans le panneau de Hermes Desktop) | glanceapp/glance (★38 680 relevé le 16/12 19:55, AGPL-3.0) + glanceapp/community-widgets (★929, CC0 : widgets Gatus et Beszel) | Gatus, charge de chaque appareil, quotas (onWatch), veille (Horizon, changedetection.io), liens Prefect et Nomad ; thème HSL presque noir, bleu abyssal et spectral, émeraude, verre dépoli par custom-css-file officiel, aucun fork | tour | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
 | 343 | Beszel (charge de chaque appareil en direct, pour l'écran d'état) | henrygd/beszel (★28 177 relevé le 16/12 19:55, MIT) | hub sur la tour, petit agent sur le VPS, la tour et les portables ; lu par Glance | tour, VPS, portables | DÉCIDÉ 19:59 ; lot 9c | 19:59 | à mesurer | Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK » |
+| 344 | Molecule (test de chaque rôle sur une machine Ubuntu 24.04 neuve avant le VPS et la tour) | ansible/molecule (★4,2 k sur une copie GitHub du 14/12, MIT, cadre de test officiel d'Ansible) | à chaque envoi : applique les rôles, les réapplique (rien ne doit bouger), rejoue les sondes Gatus ; les machines ne prennent que ce qui est vert | GitHub Actions | DÉCIDÉ 20:35 ; branché après le lot 9b2 | 20:35 | à mesurer | Ocyan 16/12 20:35 UTC « okay pour molecule » |
+| 345 | ansible-lint (relecture de chaque rôle avant le test) | ansible/ansible-lint (★3,9 k sur une copie GitHub du 28/09, non revérifié) | refuse un rôle mal écrit avant même le test Molecule | GitHub Actions | DÉCIDÉ 20:35 ; branché avec Molecule | 20:35 | à mesurer | Ocyan 16/12 20:35 UTC « okay pour molecule » |

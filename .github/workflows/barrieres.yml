@@ -1,0 +1,82 @@
+---
+# Barrières obligatoires (Ocyan 16/12 20:35 UTC « okay pour molecule », 21:03 UTC « OKAY a tout »).
+# Un commit sur main n'atteint JAMAIS les machines tant que les deux barrières ne sont pas vertes :
+#   1. ansible-lint + vérification de syntaxe (ansible/ansible-lint, outil officiel d'Ansible)
+#   2. Molecule (ansible/molecule, cadre de test officiel d'Ansible) sur Ubuntu 24.04, la même version que le VPS :
+#      les rôles sont appliqués, appliqués une 2e fois sans aucun changement (idempotence), puis les sondes rejouées.
+# Si tout est vert, la branche « valide » avance sur ce commit. La minuterie ansible-pull et les lots ne lisent que « valide ».
+# La 3e barrière (essai à blanc --check --diff sur les vraies machines) tourne dans chaque lot, juste avant d'appliquer.
+name: Barrières
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: barrieres
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+jobs:
+  lint:
+    name: 1. ansible-lint et syntaxe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
+      - name: Outils officiels d'Ansible (versions figées)
+        run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1"  # même ansible-core que le VPS
+      - name: Collections figées dans requirements.yml
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Dossier du journal d'Ansible (ansible.cfg y écrit)
+        run: mkdir -p ~/empire-ia/etat
+      - name: Syntaxe du playbook
+        run: ansible-playbook --syntax-check site.yml
+      - name: ansible-lint (profil production)
+        run: ansible-lint --profile production
+
+  molecule:
+    name: 2. Molecule sur Ubuntu 24.04
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ansible et Molecule (versions figées), dans le Python du système comme sur le VPS
+        run: |
+          python3 -m venv ~/ci
+          ~/ci/bin/pip install "ansible-core==2.21.7" "molecule==26.12.0"  # même ansible-core que le VPS
+          echo "$HOME/ci/bin" >> "$GITHUB_PATH"
+      - name: Collections figées dans requirements.yml
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Session systemd de l'utilisateur gardée sans connexion (linger), comme godadmin
+        run: |
+          sudo loginctl enable-linger "$USER"
+          for i in $(seq 1 30); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          mkdir -p ~/empire-ia/etat ~/.config/systemd/user
+      - name: Molecule test (convergence, idempotence, sondes)
+        run: molecule test
+
+  valide:
+    name: 3. La branche valide avance
+    needs: [lint, molecule]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: valide = ce commit (avance seulement, jamais de retour en arrière)
+        run: |
+          git fetch origin valide 2>/dev/null || true
+          if git rev-parse -q --verify origin/valide >/dev/null; then
+            git merge-base --is-ancestor origin/valide "$GITHUB_SHA" || { echo "valide n'est pas un ancêtre de ce commit, refus"; exit 1; }
+          fi
+          git push origin "$GITHUB_SHA:refs/heads/valide"

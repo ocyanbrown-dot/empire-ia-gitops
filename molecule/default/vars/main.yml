@@ -1,0 +1,9 @@
+---
+# Mêmes réglages que le VPS (host_vars/vps.yml), sauf les adresses propres au runner.
+utilisateur: "{{ lookup('ansible.builtin.env', 'USER') }}"
+dossier_empire: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia"
+maillage_ip: 127.0.0.2          # le runner n'a pas de maillage ; 127.0.0.2 est une 2e adresse locale réelle
+prefect_pool: vps
+prefect_nom_worker: ci-1
+prefect_limite: 1
+prefect_unite: prefect-worker-vps.service

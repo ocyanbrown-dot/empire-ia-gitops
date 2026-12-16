@@ -1,5 +1,21 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 21:40 UTC : barrières obligatoires et lot 9b3
+- Nom officiel des erreurs du jour : dérive de configuration et changements non testés. Réparation : 3 barrières avant que rien
+  n'atteigne une machine (Ocyan 20:35 « okay pour molecule », 21:03 « OKAY a tout »).
+  1. ansible-lint (ansible/ansible-lint) en profil production + syntaxe ; les 73 défauts existants sont réparés, pas masqués.
+  2. Molecule (ansible/molecule) sur Ubuntu 24.04 avec le même ansible-core que le VPS (2.21.7) : essai à blanc, application,
+     2e application sans aucun changement (idempotence), puis les sondes de Gatus rejouées (l42, onWatch, models.dev, uv, Prefect).
+  3. Essai à blanc --check --diff sur les vraies machines au début de chaque lot ; un échec arrête le lot avant tout changement.
+  Si 1 et 2 sont verts, GitHub avance la branche « valide ». La minuterie ansible-pull et les lots ne lisent plus que « valide ».
+- Un module en échec n'arrête plus les autres : chaque module du lot 9b est isolé (block/rescue), le jeu finit rouge en les nommant.
+  Cause du lot 9b2 : le lien d'onWatch en 404 a empêché models.dev, les preuves Gatus et Prefect (donc uv) de tourner.
+- onWatch : v2.15.1 n'existe pas, v2.15.0 est la dernière publiée (proxy Go). Molecule télécharge le binaire : un lien mort casse le CI.
+- aide : passe après tout le reste (priorité la plus basse, plafond 20 % d'un cœur), sans vérifier un seul chemin de moins.
+- Registre : 344 Molecule et 345 ansible-lint (Ocyan 20:35) ; correction de la ligne 340 (décision masquée par une autre règle).
+- Lot 9b3 : vraie mesure de la charge (vmstat avec le temps volé, top sur 10 s, systemd-cgtop, atop sur la dernière heure),
+  vrai fournisseur de GLM lu dans /opt/porte, puis uv, Prefect, models.dev, preuves Gatus, essai Falco de bout en bout.
+
 ## 16/12 20:45 UTC : lot 9b2, les 3 échecs du lot 9b réparés à leur cause (rien supprimé)
 - Prefect (VPS) : uv n'avait jamais été installé sur le VPS ; le rôle ne faisait que vérifier et son échec arrêtait tout le jeu du VPS
   (onWatch, models.dev, preuves Gatus, Nomad spread jamais lancés, et la minuterie ansible-pull retombait dessus toutes les 30 min).

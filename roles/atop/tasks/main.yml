@@ -1,12 +1,12 @@
 ---
-- name: atop installé (comptabilité des processus atopacctd comprise)
+- name: Atop installé (comptabilité des processus atopacctd comprise)
   ansible.builtin.apt:
     name: atop
     update_cache: true
     install_recommends: false
   become: true
 
-- name: Une photo par minute, gardée {{ atop_jours }} jours
+- name: Une photo par minute, jours gardés {{ atop_jours }}
   ansible.builtin.lineinfile:
     path: /etc/default/atop
     regexp: "^{{ item.cle }}="
@@ -19,7 +19,7 @@
   become: true
   register: atop_reglage
 
-- name: atopacct (processus même très courts) actif
+- name: Atopacct (processus même très courts) actif
   ansible.builtin.systemd_service:
     name: atopacct.service
     enabled: true
@@ -27,7 +27,7 @@
   become: true
   when: not ansible_check_mode
 
-- name: atop actif et lancé au démarrage
+- name: Atop actif et lancé au démarrage
   ansible.builtin.systemd_service:
     name: atop.service
     enabled: true

@@ -1,7 +1,7 @@
 ---
 # 330 bpftune (oracle/bpftune ★1 902 relevé le 16/12, GPL-2.0) : Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT ».
 # Paquet officiel d'Ubuntu (universe) quand cette version d'Ubuntu l'a. Sinon rien n'est bricolé : le lot le dit.
-- name: bpftune proposé par les dépôts de cette version d'Ubuntu ?
+- name: Bpftune proposé par les dépôts de cette version d'Ubuntu ?
   ansible.builtin.command: apt-cache policy bpftune
   register: bpftune_policy
   changed_when: false
@@ -11,14 +11,14 @@
   ansible.builtin.set_fact:
     bpftune_candidat: "{{ bpftune_policy.stdout | regex_search('Candidate: (\\S+)', '\\1') | default(['(none)'], true) | first }}"
 
-- name: bpftune installé (paquet Ubuntu)
+- name: Bpftune installé (paquet Ubuntu)
   ansible.builtin.apt:
     name: bpftune
     update_cache: true
   become: true
   when: bpftune_candidat != '(none)'
 
-- name: bpftune actif et lancé au démarrage
+- name: Bpftune actif et lancé au démarrage
   ansible.builtin.systemd_service:
     name: bpftune.service
     enabled: true
@@ -26,7 +26,7 @@
   become: true
   when: bpftune_candidat != '(none)' and not ansible_check_mode
 
-- name: bpftune absent des dépôts de cette version
+- name: Bpftune absent des dépôts de cette version
   ansible.builtin.debug:
     msg: "bpftune_absent={{ ansible_facts['distribution_release'] }}"
   when: bpftune_candidat == '(none)'

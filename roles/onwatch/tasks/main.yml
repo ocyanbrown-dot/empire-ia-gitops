@@ -8,7 +8,7 @@
     - "{{ onwatch_maison }}"
     - "{{ ansible_facts.env.HOME }}/.config/onwatch"
 
-- name: onWatch {{ onwatch_version }} (binaire officiel de la version publiée)
+- name: Binaire officiel onWatch de la version publiée {{ onwatch_version }}
   ansible.builtin.get_url:
     url: "{{ onwatch_url }}"
     dest: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch-{{ onwatch_version }}"
@@ -24,7 +24,9 @@
 
 - name: Mot de passe du tableau de bord (créé une fois sur l'hôte, jamais dans Git)
   ansible.builtin.set_fact:
-    onwatch_mdp: "{{ lookup('ansible.builtin.password', ansible_facts.env.HOME ~ '/.config/onwatch/admin_pass', length=32, chars=['ascii_letters', 'digits']) }}"
+    onwatch_mdp: >-
+      {{ lookup('ansible.builtin.password', ansible_facts.env.HOME ~ '/.config/onwatch/admin_pass',
+                length=32, chars=['ascii_letters', 'digits']) }}
   no_log: true
 
 - name: Config d'onWatch (clé Z.ai et mot de passe, droits 600), écrite seulement quand le lot fournit la clé
@@ -56,7 +58,7 @@
     mode: "0664"
   register: onwatch_unite
 
-- name: onWatch actif et lancé au démarrage
+- name: OnWatch actif et lancé au démarrage
   ansible.builtin.systemd_service:
     name: onwatch.service
     scope: user

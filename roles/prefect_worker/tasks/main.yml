@@ -9,12 +9,12 @@
 # Lot 9b2 (cause du 16/12 20:17 : uv n'a jamais été installé sur le VPS, le rôle ne faisait que vérifier).
 # Le rôle installe maintenant lui-même ce qui manque : uv (astral-sh/uv, paquet PyPI officiel, version figée,
 # suivie par Renovate) dans son propre venv, puis Prefect à la version déclarée avec « uv tool install ».
-- name: uv présent ?
+- name: Uv présent ?
   ansible.builtin.stat:
     path: "{{ uv_binaire }}"
   register: uv_present
 
-- name: uv {{ uv_version }} installé dans son venv (pip officiel, aucun script téléchargé)
+- name: Uv installé dans son venv par pip officiel, aucun script téléchargé, version {{ uv_version }}
   ansible.builtin.pip:
     name: "uv=={{ uv_version }}"
     virtualenv: "{{ uv_venv }}"
@@ -28,7 +28,7 @@
     state: link
   when: not uv_present.stat.exists
 
-- name: Prefect {{ prefect_version }} installé par uv (seulement s'il manque ou n'est pas à la bonne version)
+- name: Prefect installé par uv seulement s'il manque ou n'est pas à la bonne version, version {{ prefect_version }}
   ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }}"
   when: prefect_version | string not in (prefect_version_lue.stdout | default(''))
   changed_when: true

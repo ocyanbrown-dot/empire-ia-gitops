@@ -92,15 +92,15 @@
 
 # --- SSH du portable : la panne du 16/12 (sshd n'écoutait que 127.0.0.1 et 10.77.0.2) ne doit plus revenir.
 # OpenSSH Server de Windows (PowerShell/Win32-OpenSSH, composant officiel de Windows).
-- name: sshd n'est limité à aucune adresse (on retire toute ligne ListenAddress)
+- name: Sshd n'est limité à aucune adresse (on retire toute ligne ListenAddress)
   community.windows.win_lineinfile:
     path: C:\ProgramData\ssh\sshd_config
     regexp: '^\s*ListenAddress\s'
     state: absent
     backup: true
-  notify: redémarrer sshd
+  notify: Redémarrer sshd
 
-- name: sshd démarre seul avec Windows et redémarre s'il tombe
+- name: Sshd démarre seul avec Windows et redémarre s'il tombe
   ansible.windows.win_service:
     name: sshd
     start_mode: auto

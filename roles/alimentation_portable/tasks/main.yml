@@ -35,7 +35,7 @@
         WantedBy=timers.target
   loop_control:
     label: "{{ item.nom }}"
-  notify: recharger systemd
+  notify: Recharger systemd
 
 - name: Branchement ou débranchement détecté tout de suite (udev)
   ansible.builtin.copy:
@@ -54,7 +54,7 @@
       [Login]
       HandleLidSwitchExternalPower=ignore
       HandleLidSwitchDocked=ignore
-  notify: relire logind
+  notify: Relire logind
 
 # Réglages de l'appareil appliqués dès qu'il entre dans le système : rien ne doit le couper du réseau
 # sur le secteur (Wi-Fi en économie d'énergie, carte réseau USB mise en veille, mise en veille de GNOME).
@@ -67,7 +67,7 @@
       [connection]
       wifi.powersave = 2
   when: "'/usr/sbin/NetworkManager' is file"
-  notify: relire NetworkManager
+  notify: Relire NetworkManager
 
 - name: Cartes réseau jamais mises en veille par le noyau (udev)
   ansible.builtin.copy:
@@ -107,6 +107,7 @@
 - name: Base dconf recompilée
   ansible.builtin.command: dconf update
   when: dconf_present.stat.exists and dconf_reglage is changed
+  changed_when: true  # ne tourne que si le réglage vient de changer
 
 - name: Minuterie active
   ansible.builtin.systemd_service:
@@ -131,7 +132,7 @@
     name: openssh-server
     state: present
 
-- name: sshd n'est limité à aucune adresse
+- name: Sshd n'est limité à aucune adresse
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
     regexp: '^\s*ListenAddress\s'
@@ -139,7 +140,7 @@
     backup: true
   register: sshd_ecoute
 
-- name: sshd démarre seul (service ssh d'Ubuntu)
+- name: Sshd démarre seul (service ssh d'Ubuntu)
   ansible.builtin.systemd_service:
     name: ssh
     enabled: true

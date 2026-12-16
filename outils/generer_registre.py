@@ -260,6 +260,8 @@ FIN=[
     ['Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou à la voix)','NousResearch/hermes-agent (★273 491 relevé le 16/12 19:55, app officielle Windows par Microsoft Store, Webapp pour l\'iPhone)','une seule fenêtre pour piloter tout par Hermes ; tes couleurs (noir obsidienne, bleu abyssal, bleu spectral, émeraude) par ses thèmes officiels, sans thème de la communauté ; l\'écran d\'état s\'affiche dans son panneau de droite ; Webapp sur la passerelle Hermes déjà en marche ; demande Hermes v0.23 ou plus récent sur le VPS (à vérifier)','portable, iPhone, VPS','DÉCIDÉ 19:59 ; lot 9c','19:59'],
     ['Glance (écran d\'état « Obsidian Glassmorphism » dans le panneau de Hermes Desktop)','glanceapp/glance (★38 680 relevé le 16/12 19:55, AGPL-3.0) + glanceapp/community-widgets (★929, CC0 : widgets Gatus et Beszel)','Gatus, charge de chaque appareil, quotas (onWatch), veille (Horizon, changedetection.io), liens Prefect et Nomad ; thème HSL presque noir, bleu abyssal et spectral, émeraude, verre dépoli par custom-css-file officiel, aucun fork','tour','DÉCIDÉ 19:59 ; lot 9c','19:59'],
     ['Beszel (charge de chaque appareil en direct, pour l\'écran d\'état)','henrygd/beszel (★28 177 relevé le 16/12 19:55, MIT)','hub sur la tour, petit agent sur le VPS, la tour et les portables ; lu par Glance','tour, VPS, portables','DÉCIDÉ 19:59 ; lot 9c','19:59'],
+    ['Molecule (test de chaque rôle sur une machine Ubuntu 24.04 neuve avant le VPS et la tour)','ansible/molecule (★4,2 k sur une copie GitHub du 14/12, MIT, cadre de test officiel d\'Ansible)','à chaque envoi : applique les rôles, les réapplique (rien ne doit bouger), rejoue les sondes Gatus ; les machines ne prennent que ce qui est vert','GitHub Actions','DÉCIDÉ 20:35 ; branché après le lot 9b2','20:35'],
+    ['ansible-lint (relecture de chaque rôle avant le test)','ansible/ansible-lint (★3,9 k sur une copie GitHub du 28/09, non revérifié)','refuse un rôle mal écrit avant même le test Molecule','GitHub Actions','DÉCIDÉ 20:35 ; branché avec Molecule','20:35'],
 ]
 for r in FIN:
     n+=1; out.append([str(n)]+r)
@@ -313,8 +315,9 @@ def decide(c):
     if k in ('324','325'): return 'Ocyan 16/12 18:45 UTC « une IA propose de supprimer quelque chose au lieu de bien réparer… comportement de lâche/lazy »'
     if k in ('326','327','328','329','330'): return 'Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT »'
     if k in ('331','332','333','334'): return 'Ocyan 16/12 19:21 UTC « OUI À TOUT »'
-    if k in ('336','337','338','339','340'): return 'Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure »'
     if k=='340': return 'Ocyan 16/12 20:05 UTC « oui » (retrait, Hermes Desktop fait la voix)'
+    if k in ('336','337','338','339'): return 'Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure »'
+    if k in ('344','345'): return 'Ocyan 16/12 20:35 UTC « okay pour molecule »'
     if k in ('341','342','343'): return 'Ocyan 16/12 19:59 UTC « vas y!. tu as mon OK »'
     if k=='335': return 'Ocyan 16/12 19:14 UTC « si oui faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'
     if k=='131': return 'remplacer par Guardrails AI (ligne 335) : Ocyan 16/12 19:14 UTC « faut le dégager pour le remplacer par le module officiel le plus qualifié du marché »'

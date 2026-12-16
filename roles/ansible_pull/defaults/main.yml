@@ -4,7 +4,9 @@
 # 15/12 23:12 UTC, oui d'Ocyan : « oui, mode appliquer sur le VPS et la tour ». Les plays sudo (tag root) restent hors minuterie.
 gitops_mode: appliquer
 gitops_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
-gitops_branche: main
+# Lot 9b3 (Ocyan 21:03 UTC « OKAY a tout ») : les machines ne prennent que ce qui a passé les barrières GitHub
+# (ansible-lint, puis Molecule sur Ubuntu 24.04) ; la branche « valide » n'avance que sur un commit vert.
+gitops_branche: valide
 gitops_frequence: "*:0/30"
 gitops_cpu_max: "20%"
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,

@@ -22,22 +22,66 @@
       tags: [outils]
     - role: prefect_serveur
       tags: [prefect]
-    # Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
-    # applique qu'une fois le lot 9b passé (fichier etat/lot9b_fait) : sinon Gatus sonnerait pour des outils pas encore là.
-    - role: onwatch
+
+# Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
+# applique qu'une fois le lot 9b passé (fichier etat/lot9b_fait) : sinon Gatus sonnerait pour des outils pas encore là.
+# Lot 9b3 (cause des lots 9b et 9b2 : un module en échec arrêtait tous les suivants, Ansible retire l'hôte au premier échec).
+# Chaque module est maintenant isolé (block/rescue) : il est tenté même si un autre a échoué, et la fin du jeu échoue
+# quand même en nommant chaque module tombé. Rien n'est caché : rouge à la fin, avec la liste.
+- name: VPS, modules du lot 9b (chacun isolé)
+  hosts: vps
+  vars:
+    lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists) }}"
+  tasks:
+    - name: Module onwatch
+      when: lot9b_ici | bool
       tags: [onwatch]
-      when: &lot9b (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists)
-    - role: models_dev
+      block:
+        - name: Rôle onwatch
+          ansible.builtin.import_role:
+            name: onwatch
+      rescue:
+        - name: Échec de onwatch noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['onwatch'] }}"
+    - name: Module models_dev
+      when: lot9b_ici | bool
       tags: [modelsdev]
-      when: *lot9b
-    - role: gatus_preuves
+      block:
+        - name: Rôle models_dev
+          ansible.builtin.import_role:
+            name: models_dev
+      rescue:
+        - name: Échec de models_dev noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['models_dev'] }}"
+    - name: Module gatus_preuves
+      when: lot9b_ici | bool
       tags: [gatus]
-      when: *lot9b
-    # Lot 9b2 : le worker Prefect passe en DERNIER. Le 16/12 20:17 son échec (uv absent du VPS) a arrêté tout le jeu,
-    # onWatch, models.dev et les preuves Gatus n'avaient jamais tourné. Un module qui casse n'empêche plus les autres.
-    - role: prefect_worker
+      block:
+        - name: Rôle gatus_preuves
+          ansible.builtin.import_role:
+            name: gatus_preuves
+      rescue:
+        - name: Échec de gatus_preuves noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['gatus_preuves'] }}"
+    - name: Module prefect_worker
+      when: lot9b_ici | bool
       tags: [prefect]
-      when: *lot9b
+      block:
+        - name: Rôle prefect_worker
+          ansible.builtin.import_role:
+            name: prefect_worker
+      rescue:
+        - name: Échec de prefect_worker noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['prefect_worker'] }}"
+    - name: Bilan, rouge si un module a échoué
+      ansible.builtin.fail:
+        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
+      when: modules_en_echec | default([]) | length > 0
+      tags: [always]
 
 - name: Tour (empire-ia-tour)
   hosts: tour
@@ -110,8 +154,11 @@
     - name: Ordonnanceur Nomad en mode « spread » (lu d'abord, changé seulement s'il ne l'est pas)
       ansible.builtin.shell: |
         a="http://{{ nomad_serveur_adresse }}:4646"
+        set -o pipefail
         if nomad operator scheduler get-config -address="$a" | grep -qi 'Scheduler Algorithm *= *spread'; then echo deja
         else nomad operator scheduler set-config -address="$a" -scheduler-algorithm=spread >/dev/null && echo change; fi
+      args:
+        executable: /bin/bash
       register: spread_nomad
       changed_when: "'change' in spread_nomad.stdout"
       when: not ansible_check_mode
@@ -125,6 +172,7 @@
       when:
         - not ansible_check_mode
         - item.rc is defined and item.rc == 1
+      changed_when: true  # ne tourne que si « nomad job plan » a vu un changement (rc 1)
 
 - name: Garde et mesure du noyau (Falco, bpftune, atop, node_exporter)
   # Lot 9b, sudo une fois. Falco = alerte en direct sur les écritures système ; bpftune = réglage réseau
@@ -138,7 +186,7 @@
     - atop
     - node_exporter
 
-- name: aide resserré (VPS) avec preuve de couverture chemin par chemin
+- name: Aide resserré (VPS) avec preuve de couverture chemin par chemin
   hosts: vps
   tags: [root, aide]
   roles:

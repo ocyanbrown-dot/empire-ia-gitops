@@ -2,3 +2,7 @@
 # Les variables partagées (utilisateur, modele_actif...) sont voulues sans préfixe de rôle.
 skip_list:
   - var-naming[no-role-prefix]
+# inventory/verdicts.yml : données de l'audit (pas un fichier Ansible, jamais chargé comme inventaire).
+exclude_paths:
+  - inventory/verdicts.yml
+  - .github/

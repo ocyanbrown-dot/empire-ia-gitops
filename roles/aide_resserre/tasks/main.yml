@@ -2,15 +2,20 @@
 # Demande sudo : tag "root", lancé à la main avec -K (lot 9b), jamais par la minuterie.
 - name: Durées réelles des passages d'aide sur 14 jours (journal, lisible seulement en root)
   ansible.builtin.shell: >-
+    set -o pipefail;
     journalctl -u dailyaidecheck.service --since "-14 days" -o short-iso --no-pager
     | grep -E 'Started|Finished|Deactivated|Consumed|Failed' | tail -60
+  args:
+    executable: /bin/bash
   register: aide_journal
   changed_when: false
   failed_when: false
   become: true
 
 - name: Taille de la base actuelle et date de la ligne de base
-  ansible.builtin.shell: ls -la --time-style=full-iso /var/lib/aide/ /var/log/aide/ 2>&1 | head -20
+  ansible.builtin.shell: set -o pipefail; ls -la --time-style=full-iso /var/lib/aide/ /var/log/aide/ 2>&1 | head -20
+  args:
+    executable: /bin/bash
   register: aide_base
   changed_when: false
   failed_when: false
@@ -78,11 +83,28 @@
   become: true
   register: aide_dropin
 
-- name: systemd relit la config de dailyaidecheck
+# Lot 9b3 : aide vérifie tout ce qu'il vérifiait (rien de retiré), mais ne passe plus devant le travail d'Empire IA :
+# processeur et disque en dernier, et au plus {{ aide_cpu_max }} d'un cœur. Le passage dure plus longtemps, il ne rate rien.
+- name: Aide passe après tout le reste (processeur et disque au repos seulement)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/dailyaidecheck.service.d/70-empire-ia-doux.conf
+    content: |
+      # Géré par GitOps (rôle aide_resserre, lot 9b3) : priorité la plus basse, plafond {{ aide_cpu_max }}.
+      [Service]
+      Nice=19
+      CPUSchedulingPolicy=idle
+      IOSchedulingClass=idle
+      CPUWeight=idle
+      CPUQuota={{ aide_cpu_max }}
+    mode: "0644"
+  become: true
+  register: aide_doux
+
+- name: Systemd relit la config de dailyaidecheck (le plafond s'applique aussi au passage en cours)
   ansible.builtin.systemd_service:
     daemon_reload: true
   become: true
-  when: aide_dropin.changed
+  when: aide_dropin.changed or aide_doux.changed
 
 - name: Preuve écrite dans l'état (lue par le lot, sans sudo)
   ansible.builtin.copy:
