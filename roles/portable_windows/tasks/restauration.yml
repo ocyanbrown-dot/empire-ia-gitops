@@ -1,0 +1,49 @@
+# Restauration du système du portable (16/12, lot 8h). Le lot 8g n'a pas pu créer de point de restauration :
+# « le service ne peut pas démarrer car il est désactivé ». Méthode systematic-debugging : on lit d'abord quel
+# service est désactivé, depuis quand et par qui (journal Système, événement 7040), et si une stratégie de groupe
+# l'impose. On ne répare que si aucune stratégie ne l'impose : on remet le réglage d'origine de Windows
+# (VSS et swprv en démarrage manuel), on active la protection du disque C: avec un plafond de 5 % du disque,
+# puis on crée un point de restauration et on vérifie qu'il existe. Réglage posé une fois (règle d'Ocyan 17:20).
+- name: Restauration du système, diagnostic puis réparation de la cause
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Continue'
+      $r = [ordered]@{}
+      $svc = 'VSS','swprv','SDRSVC'
+      foreach ($s in $svc) { $o = Get-CimInstance Win32_Service -Filter "Name='$s'" ; $r["service_$s"] = if ($o) { "$($o.StartMode) / $($o.State)" } else { 'absent' } }
+      $pol = Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' -ErrorAction SilentlyContinue
+      $r.strategie_de_groupe = if ($pol) { "DisableSR=$($pol.DisableSR) DisableConfig=$($pol.DisableConfig)" } else { 'aucune' }
+      $sr = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -ErrorAction SilentlyContinue
+      $r.reglage_windows = "RPSessionInterval=$($sr.RPSessionInterval) DisableSR=$($sr.DisableSR)"
+      $ev = Get-WinEvent -FilterHashtable @{LogName='System'; Id=7040} -MaxEvents 400 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Volume Shadow Copy|Cliché instantané|Shadow Copy Provider|swprv|VSS' } | Select-Object -First 5
+      $r.changements_7040 = if ($ev) { ($ev | ForEach-Object { "$($_.TimeCreated.ToString('s')) par $($_.UserId) : $(($_.Message -replace '\s+',' ').Substring(0,[Math]::Min(160,($_.Message -replace '\s+',' ').Length)))" }) -join ' | ' } else { 'aucun dans le journal' }
+      $r.points_avant = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count
+      if ($pol -and ($pol.DisableSR -eq 1 -or $pol.DisableConfig -eq 1)) {
+        $r.reparation = 'rien touché : une stratégie de groupe coupe la restauration, à décider par Ocyan'
+      } else {
+        foreach ($s in 'VSS','swprv') { $o = Get-CimInstance Win32_Service -Filter "Name='$s'"; if ($o -and $o.StartMode -eq 'Disabled') { Set-Service -Name $s -StartupType Manual; $r["remis_$s"] = 'Disabled -> Manual (réglage d''origine)'; $Ansible.Changed = $true } }
+        try { Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop; $r.protection_c = 'activée (sans effet si elle l''était déjà)' } catch { $r.protection_c = "échec : $($_.Exception.Message)" }
+        $v = & vssadmin.exe Resize ShadowStorage /For=C: /On=C: /MaxSize=5% 2>&1 | Out-String
+        $r.plafond = (($v -split "`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 1) -replace '\s+',' ').Trim()
+        $recent = Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Where-Object { $_.ConvertToDateTime($_.CreationTime) -gt (Get-Date).AddDays(-7) }
+        if ($recent) { $r.point = 'déjà un point de moins de 7 jours, aucun nouveau' } else {
+        # Windows refuse plus d'un point par 24 h par défaut : on passe la fréquence à 0 pour ce point seulement, puis on remet.
+        $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+        $ancien = (Get-ItemProperty $k -ErrorAction SilentlyContinue).SystemRestorePointCreationFrequency
+        Set-ItemProperty $k -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord
+        try { Checkpoint-Computer -Description 'Empire IA, après Bonjour (lot 8h)' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; $r.point = 'créé' } catch { $r.point = "échec : $($_.Exception.Message)" }
+        if ($null -eq $ancien) { Remove-ItemProperty $k -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue } else { Set-ItemProperty $k -Name SystemRestorePointCreationFrequency -Value $ancien -Type DWord }
+        if ($r.point -eq 'créé') { $Ansible.Changed = $true } }
+        $dernier = Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber | Select-Object -Last 1
+        $r.points_apres = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue).Count
+        $r.dernier_point = if ($dernier) { "$($dernier.Description) ; $($dernier.ConvertToDateTime($dernier.CreationTime).ToString('s'))" } else { 'aucun' }
+        foreach ($s in 'VSS','swprv') { $o = Get-CimInstance Win32_Service -Filter "Name='$s'"; $r["service_${s}_apres"] = "$($o.StartMode) / $($o.State)" }
+      }
+      $r.GetEnumerator() | ForEach-Object { "$($_.Key) : $($_.Value)" }
+  register: portable_restauration
+  tags: [restauration]
+
+- name: Restauration du système, résultat
+  ansible.builtin.debug:
+    var: portable_restauration.output
+  tags: [restauration]

@@ -92,3 +92,7 @@
 - name: Bonjour et la protection LSA (diagnostic ; réparation sur oui d'Ocyan)
   ansible.builtin.import_tasks: bonjour.yml
   tags: [bonjour]
+
+- name: Restauration du système (VSS, protection de C:, point de restauration)
+  ansible.builtin.import_tasks: restauration.yml
+  tags: [restauration]
