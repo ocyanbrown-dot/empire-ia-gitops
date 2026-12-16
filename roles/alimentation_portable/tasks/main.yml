@@ -115,3 +115,46 @@
     state: started
     daemon_reload: true
   when: not ansible_check_mode
+
+# --- Posé UNE SEULE FOIS à l'entrée (Ocyan 16/12 17:20 : « les réglages doivent se faire un fois pour de bon »).
+# Aucun passage programmé ne revient sur ces portables : ce sont des fichiers de configuration et des unités
+# masquées, que les mises à jour d'Ubuntu ne réécrivent pas.
+- name: Mise en veille et hibernation impossibles (cibles systemd masquées, méthode officielle de systemd)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: true
+  loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+
+# SSH : la panne du portable Windows du 16/12 (sshd limité à une adresse) ne doit pas arriver ici non plus.
+- name: Serveur OpenSSH présent
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+
+- name: sshd n'est limité à aucune adresse
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^\s*ListenAddress\s'
+    state: absent
+    backup: true
+  register: sshd_ecoute
+
+- name: sshd démarre seul (service ssh d'Ubuntu)
+  ansible.builtin.systemd_service:
+    name: ssh
+    enabled: true
+    state: "{{ 'restarted' if sshd_ecoute is changed else 'started' }}"
+
+- name: Pare-feu ufw présent ?
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: ufw_present
+
+- name: SSH ouvert au maillage dans ufw (Headscale 100.64.0.0/10)
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    from_ip: "{{ item }}"
+  loop: [100.64.0.0/10, 10.77.0.0/24]
+  when: ufw_present.stat.exists

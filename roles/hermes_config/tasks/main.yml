@@ -16,10 +16,15 @@
   failed_when: false
   check_mode: false
 
+- name: Le programme rea installé une fois (paquet npm officiel rea-agents, MIT) est-il là ?
+  ansible.builtin.stat:
+    path: "{{ hermes_rea_binaire }}"
+  register: hermes_rea_stat
+
 - name: Serveurs MCP retenus pour cette machine
   ansible.builtin.set_fact:
-    # Tous les serveurs déclarés demandent Node (rea-agents) : sans Node à la bonne version, aucun n'est ajouté.
-    hermes_mcp_retenus: "{{ hermes_mcp_serveurs if (hermes_node_ok | bool) else {} }}"
+    # rea demande Node à la bonne version ET le programme installé : sinon il n'est pas ajouté (Hermes s'ouvre quand même).
+    hermes_mcp_retenus: "{{ hermes_mcp_serveurs if ((hermes_node_ok | bool) and hermes_rea_stat.stat.exists) else {} }}"
   vars:
     hermes_node_v: "{{ (hermes_node.stdout | default('v0') | regex_replace('^v', '')) }}"
     hermes_node_ok: >-
@@ -34,7 +39,8 @@
     hermes_voulu: >-
       {{ (hermes_brut.content | b64decode | from_yaml)
          | combine({'model': modeles[modele_actif]}, recursive=True)
-         | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True) }}
+         | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True)
+         | combine(hermes_reglages, recursive=True) }}
   no_log: true
 
 - name: Montrer les serveurs MCP déclarés (présents ou non)
@@ -60,7 +66,8 @@
   when: >-
     (hermes_actuel.model.provider | default('')) != modeles[modele_actif].provider or
     (hermes_actuel.model.default | default('')) != modeles[modele_actif].default or
-    (hermes_actuel.mcp_servers | default({})) != (hermes_voulu.mcp_servers | default({}))
+    (hermes_actuel.mcp_servers | default({})) != (hermes_voulu.mcp_servers | default({})) or
+    (hermes_actuel.skills | default({})) != (hermes_voulu.skills | default({}))
 
 # --- cron/jobs.json suivi sans son état d'exécution ---
 # Mécanisme officiel : attribut "filter" de Git (gitattributes, section "filter") + jq (github.com/jqlang/jq).

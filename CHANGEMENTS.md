@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 16/12 17:50 UTC : lot 8b, délestage du VPS, Hermes rouvert, réglages posés une seule fois
+- Pourquoi : Hermes ne s'ouvre plus (session.create coupé), charge 20 sur 2 cœurs, admis_total 0. Les minuteries qui tournent chaque minute ou toutes les 5 min et Hermes sont restés sur le VPS ; les lots 6 et 7 n'avaient déplacé que les gros services. rea passait par npx (30 s, tué) ; 3 tâches cron demandaient « sonnet », inconnu d'agentgateway (404).
+- amorcage/lot8b.sh : mesure du processeur par unité avant et après (systemd-cgtop, top, total « Consumed » du journal) ; 13 minuteries arrêtées jusqu'au jeudi 17/12 07:00 avec retour automatique (empire-reprise-jeudi.timer, Persistent) ; tâches métier et GitOps dans ouvriers.slice (CPUQuota 50 %, Nice 10) ; tout est écrit dans capa.jsonl ; preuve en arrière-plan (charge sous 2 pendant 15 min, admis_total > 0) ajoutée à JOURNAL.md.
+- hermes_config : rea installé une fois (~/.local/bin/rea), chargé à la demande (lazy), connect_timeout 180 ; rea n'est ajouté que si le programme est là ; skills.index_desc_limit 200 (registre 307).
+- LiteLLM : banc lu sur la ligne VERT/ROUGE ; seules les dépendances vivantes comptent (pas les commentaires, copies de travail, journaux) ; suppression avec copie datée si rien de vivant.
+- Réglages des appareils posés UNE fois (Ocyan 17:20) : Windows en stratégies (clés Policies), sshd automatique et relancé, plus de ListenAddress, pare-feu 22 pour le maillage ; Ubuntu : veille masquée, openssh-server actif sans ListenAddress, ufw 22 pour le maillage.
+- Registre : 303, 306, 307 DÉCIDÉ (Ocyan 17:13) avec les chiffres ; 311 à 315 écartés (NeMo Switchyard, Portkey, langgraph-bigtool, MCP-Zero, skill-retrieval) ; 316 délestage, 317 mesure par unité.
+
 ## 16/12 16:40 UTC : lot 7 revu après la bascule vers agentgateway, rôle des portables Ubuntu, registre 302
 - Pourquoi : Ocyan a relancé le lot 6 à 16:08 ; agentgateway a remplacé LiteLLM (14 sur 14 pareils). Le diagnostic du modèle muet ne sert plus.
 - Lot 7, partie B : vérifie chaque modèle sur agentgateway, cherche le repli sur refus (content_policy_fallbacks de LiteLLM) dans agentgateway et lit ce que bascule_glm.py appelle. Rien ne redémarre LiteLLM (arrêté, désactivé, fichiers gardés comme filet).

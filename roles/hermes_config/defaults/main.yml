@@ -24,9 +24,25 @@ hermes_filtre_jobs: >-
 # « il faut l'utiliser systématiquement comme n'importe quel outil »). Version figée : Renovate la fera monter.
 # Ses outils web demandent un Chrome (REA_BROWSER_EXECUTABLE) : absent pour l'instant, les outils binaires et
 # JavaScript marchent sans. rea-unlimited n'est PAS déclaré (archivé dans les refus).
+# Lot 8b (16/12) : rea passait par npx, qui retélécharge et démarre lentement ; sous charge il dépassait 30 s
+# et bloquait l'ouverture de Hermes (session.create). Il est maintenant installé une seule fois
+# (npm i -g --prefix ~/.local rea-agents@7.1.0), lancé directement, et chargé seulement quand on l'appelle
+# (lazy, option officielle de Hermes, tools/mcp/models.py), avec plus de temps pour se connecter.
+hermes_rea_version: "7.1.0"
+hermes_rea_binaire: "/home/{{ utilisateur }}/.local/bin/rea"
 hermes_mcp_serveurs:
   rea:
-    command: npx
-    args: ["-y", "rea-agents@7.1.0", "mcp"]
+    command: "{{ hermes_rea_binaire }}"
+    args: ["mcp"]
     enabled: true
+    lazy: true
+    connect_timeout: 180
     timeout: 300
+
+# Réglages de Hermes déclarés dans Git (fusionnés dans config.yaml, le reste du fichier reste tel quel).
+# skills.index_desc_limit : longueur de la description de chaque skill dans l'index que le modèle lit pour
+# choisir la bonne skill (défaut 60, permis 60 à 1024). Plus long = meilleur choix de la skill la plus experte
+# (registre 307, décidé Ocyan 16/12 17:13 UTC).
+hermes_reglages:
+  skills:
+    index_desc_limit: 200
