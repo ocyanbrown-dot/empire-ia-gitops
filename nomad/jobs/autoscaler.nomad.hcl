@@ -13,6 +13,32 @@ job "autoscaler" {
   group "autoscaler" {
     count = 1
 
+    # Couche 3 de l'anti-glissement (Ocyan 17/12 17:15 « Oui, tout », coordinateur 20:12Z) : port de l'API HTTP de
+    # l'autoscaler (/v1/health), choisi par Nomad pour ne heurter aucun service de la tour.
+    network {
+      port "http" {}
+    }
+
+    # Découverte de services intégrée à Nomad (provider nomad, sans Consul, rejeté). check_restart : 3 échecs de
+    # /v1/health d'affilée et Nomad relance la tâche seul, selon le bloc restart ci-dessous.
+    service {
+      name     = "nomad-autoscaler"
+      provider = "nomad"
+      port     = "http"
+
+      check {
+        type     = "http"
+        path     = "/v1/health"
+        interval = "30s"
+        timeout  = "5s"
+
+        check_restart {
+          limit = 3
+          grace = "60s"
+        }
+      }
+    }
+
     restart {
       attempts = 5
       interval = "10m"
@@ -36,6 +62,10 @@ job "autoscaler" {
         data        = <<EOT
 nomad {
   address = "http://{{ env "attr.unique.network.ip-address" }}:4646"
+}
+http {
+  bind_address = "{{ env "NOMAD_IP_http" }}"
+  bind_port    = {{ env "NOMAD_PORT_http" }}
 }
 apm "nomad-apm" {
   driver = "nomad-apm"

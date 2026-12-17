@@ -49,6 +49,26 @@
   failed_when: false
   check_mode: false
 
+# Couche 3 (correction seule) : lue dans l'API de Nomad (serveur de la tour), lecture seule. Allocations de
+# l'autoscaler (état, relances faites par check_restart) et politiques de mise à l'échelle déclarées dans les jobs.
+- name: Anti-glissement couche 3, allocations du Nomad Autoscaler
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/autoscaler/allocations"
+    return_content: true
+    timeout: 15
+  register: verite_couche3_allocs
+  failed_when: false
+  check_mode: false
+
+- name: Anti-glissement couche 3, politiques de mise à l'échelle dans Nomad
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/scaling/policies"
+    return_content: true
+    timeout: 15
+  register: verite_couche3_politiques
+  failed_when: false
+  check_mode: false
+
 - name: Anti-glissement, preuve etat/garde_derive.txt
   ansible.builtin.template:
     src: garde_derive.txt.j2
