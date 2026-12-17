@@ -77,7 +77,8 @@ hermes_reglages:
 hermes_regles_source: docs/REGLES_PRODUCTION.md
 hermes_focus_source: docs/FOCUS.md  # Ocyan 17/12 15:22 : le focus passe avant tout le reste
 hermes_charte_source: docs/CHARTE_STATUTS.md
-hermes_charte_texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_focus_source) }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_charte_source) }}"
+hermes_focus_texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_focus_source) }}"
+hermes_charte_texte: "{{ hermes_focus_texte }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_charte_source) }}"
 hermes_regles_texte: "{{ hermes_charte_texte }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}"
 # Fichiers de règles des autres agents (Claude Code du pont dans ~/duet, agents qui travaillent dans ~/empire-ia).
 hermes_agents_regles:
