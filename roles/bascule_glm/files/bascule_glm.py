@@ -196,10 +196,16 @@ def etat(pct_force=None):
     return 0
 
 
+def voie(prec, lec, now, coupure):
+    """Pur, testé par « essai » : la voie de Hermes suit la MÊME règle que le drapeau (bascule puis garde).
+    17/12 (squelette) : sans la garde, la voie restait « glm » quand la garde coupe Ghost ; la porte refusait alors
+    chaque appel de Hermes et le répartiteur kanban les renvoyait toutes les 60 s (3 appels refusés par minute)."""
+    return "glm" if appliquer_garde(decider(prec, lec, now), coupure)[0] else "claude"
+
+
 def voie_hermes():
     now = maintenant()
-    actif = decider(lire(os.path.join(E, "etat/bascule_glm.json")), lecture(now), now)[0]
-    print("glm" if actif else "claude")
+    print(voie(lire(os.path.join(E, "etat/bascule_glm.json")), lecture(now), now, coupure_garde(now)))
     return 0
 
 
@@ -236,6 +242,12 @@ def essai(sortie=None):
         L.append("%s %s : %s (attendu %s)" % ("OK  " if a == attendu else "FAUX", nom, "GLM" if a else "Claude", "GLM" if attendu else "Claude"))
     g = appliquer_garde((True, "100", "refus réel", None), "plafond du jour atteint (essai)")[0]
     ok &= g is False
+    plein = lecture(t(15), {"pct": 100.0, "mode": "mesure", "mesure_t": t(14, 58).isoformat()}, {})
+    for nom, coupure, attendu in [("quota Claude à 100 %, Ghost ouvert", None, "glm"),
+                                  ("quota Claude à 100 %, garde a coupé Ghost", "plafond du jour atteint (essai)", "claude")]:
+        v = voie({"actif": False}, plein, t(15), coupure)
+        ok &= v == attendu
+        L.append("%s voie de Hermes, %s : %s (attendu %s)" % ("OK  " if v == attendu else "FAUX", nom, v, attendu))
     L.append("%s garde GLM au plafond alors que la bascule tient : %s (attendu Claude, bascule_quota coupé)" % ("OK  " if not g else "FAUX", "GLM" if g else "Claude"))
     # projection réelle : le drapeau et le cache tels qu'ils sont, une minute après le reset annoncé
     prec = lire(os.path.join(E, "etat/bascule_glm.json"))

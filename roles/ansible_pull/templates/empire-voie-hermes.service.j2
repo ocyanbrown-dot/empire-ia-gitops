@@ -1,0 +1,15 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+# Lancé par empire-voie-hermes.path : seulement le rôle hermes_config (étiquette « hermes »), depuis le clone que
+# ansible-pull tient à jour. Verrou à part : il ne fait pas attendre 30 min derrière un passage complet en cours,
+# et deux changements rapprochés ne lancent pas deux copies.
+[Unit]
+Description=Applique la voie de Hermes (rôle hermes_config seulement)
+
+[Service]
+Type=oneshot
+Nice=10
+WorkingDirectory=%h/.cache/empire-ia-gitops
+ExecStart=/usr/bin/flock -w 120 %h/.cache/empire-voie-hermes.lock {{ ansible_bin }}/ansible-playbook -i inventory/hosts.yml --limit vps --tags hermes site.yml
+TimeoutStartSec=600
+StandardOutput=append:%h/empire-ia/etat/voie_hermes.log
+StandardError=append:%h/empire-ia/etat/voie_hermes.log
