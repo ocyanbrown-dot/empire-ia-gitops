@@ -1,5 +1,10 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 00:40 UTC : la raison de chaque rouge Gatus écrite en clair
+- Certaines sondes rouges (transaction-glm) n'ont aucun message : c'est une condition qui échoue (réponse sans PONG,
+  délai), invisible de l'extérieur. Le script des preuves (toutes les 5 min) écrit maintenant etat/gatus_rouges.txt :
+  pour chaque rouge, la condition en échec, le statut, la durée et l'erreur. Lu directement, sans rien demander à Ocyan.
+
 ## 17/12 00:30 UTC : dépense GLM comptée 15 fois trop cher, table des prix remise
 - Constat : etat/budget_glm.json affichait 195,90 $ de GLM le 16/12 (journal de la porte, bascule_quota 195,61 $ en 1 142 appels),
   alors que le proxy comptait 5,73 $ pour le même appelant.

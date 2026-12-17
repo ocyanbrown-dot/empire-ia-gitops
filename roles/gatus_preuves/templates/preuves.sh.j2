@@ -38,4 +38,25 @@ curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichi
   | python3 -c 'import json,sys,datetime as D; u=json.load(sys.stdin)["updated_at"]; sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u.replace("Z","+00:00"))).total_seconds() < 93600 else 1)' \
   && P preuve-renovate-tableau
 {% endif %}
+# Rouges de Gatus en clair : pour chaque sonde dont le dernier résultat a échoué, la condition qui échoue, le statut,
+# la durée et le message. Lu par Claude (connecteur en lecture) au lieu de demander une sortie à Ocyan.
+curl -fsS --max-time 20 "{{ gatus_url }}/api/v1/endpoints/statuses?page=1&pageSize=3" 2>/dev/null | python3 -c '
+import json, sys, os, time
+e = json.load(sys.stdin)
+lignes = []
+for p in sorted(e, key=lambda x: (x.get("group") or "", x.get("name") or "")):
+    r = (p.get("results") or [])[-1:] or [None]
+    r = r[0]
+    if not r or r.get("success"):
+        continue
+    ko = [c.get("condition") for c in r.get("conditionResults") or [] if not c.get("success")]
+    lignes.append("%s/%s | %s | statut %s | %.1f s | conditions en échec : %s | erreurs : %s" % (
+        p.get("group") or "-", p.get("name"), r.get("timestamp", "")[:19], r.get("status", "-"),
+        (r.get("duration") or 0) / 1e9, " ; ".join(ko) or "-", " ; ".join(r.get("errors") or []) or "-"))
+f = sys.argv[1]
+with open(f + ".tmp", "w") as o:
+    o.write("relevé %s ; %d rouges sur %d sondes\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), len(lignes), len(e)))
+    o.write("\n".join(lignes) + "\n")
+os.replace(f + ".tmp", f)
+' "{{ dossier_empire }}/etat/gatus_rouges.txt"
 exit 0

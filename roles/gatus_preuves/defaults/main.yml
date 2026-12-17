@@ -8,3 +8,4 @@ renovate_jeton_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/github_lect
 renovate_depot: ocyanbrown-dot/empire-ia-gitops
 renovate_tableau: 2
 models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"
+gatus_url: http://127.0.0.1:8090
