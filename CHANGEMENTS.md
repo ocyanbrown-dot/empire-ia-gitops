@@ -8,6 +8,15 @@
   commit 7a23e01 juste après le relevé des pièces ; pièce maison déjà au registre (ligne 131), remplaçant décidé
   Guardrails AI (ligne 335), comme le dit l'entrée ADR 0013 plus bas.
 
+## 17/12 : ansible-pull de nouveau à 0, commit hermes_plugins réparé, bilan du lot 9b en dernier (ADR 0014, FOCUS points 4 et 5)
+- Cause (mesurée 13:39 ET, reproduite) : depuis 7a23e01, la tâche de commit de hermes_plugins sortait rc 1 sur les
+  fichiers du canari sous `~/empire-ia/vole/` (dossier ignoré, fichier déjà suivi : check-ignore dit « pas ignoré »,
+  git add refuse). Elle travaille maintenant depuis la racine du dépôt : suivi = `git add -u`, ignoré = laissé hors git.
+- Le bilan rouge du lot 9b retirait le VPS, seul hôte du jeu, et Ansible arrêtait alors tout le passage (tour, sondes
+  vérité, Nomad jamais joués ; deployment du canari garde-final-kanban jamais réenregistré). Il est dans un dernier
+  jeu : tout est joué, puis le passage finit rouge en nommant les modules tombés.
+- Hors de ce dépôt : gitops-horaire (gitleaks, sortie 3) attend le nom du fichier fautif lu dans son journal.
+
 ## 17/12 18:45Z : intégration, fusion automatique des PR de session
 - Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge ». La fusion automatique native de GitHub est grisée
   (dépôt privé, compte gratuit) et la protection de branche aussi. Voie officielle qui reste : GitHub Actions.
@@ -72,7 +81,12 @@ Décidé par : Ocyan 17/12 18:18Z. Focus : point 6 (module livré avec sa preuve
   près), le fait Beta valide, et la recherche temporelle invalid_at_after retrouve le fait Alpha. Battement Gatus
   graphiti-preuve (7 h, rouge tout de suite avec la raison) ; sonde graphiti-sante (/health par le maillage). Coût : deux
   épisodes par passage sur GLM flash. Règles de jugement essayées sans réseau dans ci/verifs.sh (--tester).
-- Registre : ligne 362 (la fiche 360 du budget bascule n'a pas encore de ligne dans le registre, rien changé à ce sujet) ;
+- Fusion avec main : le test pieces_depot_listees a attrapé 5 scripts arrivés par les PR #5 et #7 sans ligne dans
+  ci/regles/pieces_depot.txt. Ajoutés, car ils ne font que brancher des fonctions officielles : gate_heartbeat.sh et
+  approfondissement_sujet.sh sont les entrées « script » et « --monitor-script » des tâches cron de Hermes (aucun module
+  officiel ne connaît nos sondes), leurs deux essais tournent en CI, canari_prefect.py lance la file vide officielle de
+  Prefect pour la charte (condition d). Remplaçant : les règles d'alerte de Prometheus quand Hermes saura les lire.
+- Registre : ligne 364 (renumérotée à la fusion : 362 et 363 pris par le lot service 3 ; la fiche 360 du budget bascule n'a pas encore de ligne dans le registre, rien changé à ce sujet) ;
   fiche complète dans docs/SLO_MODULES.json (type garde, canari = le faux fait remplacé). Pas de fichier slo/ : la
   politique n'en exige pas pour un nouveau module, le vérificateur est la sonde externe Gatus comme pour restic.
 - Renovate : nouveau motif « étiquette@sha256 » pour faire monter l'étiquette et l'empreinte d'une image ensemble ; le

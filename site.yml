@@ -147,11 +147,8 @@
         - name: Échec de eau noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['eau'] }}"
-    - name: Bilan, rouge si un module a échoué
-      ansible.builtin.fail:
-        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
-      when: modules_en_echec | default([]) | length > 0
-      tags: [always]
+    # Le bilan rouge est dans le DERNIER play (ADR 0014) : un échec ici retirait le VPS, seul hôte du play, et Ansible
+    # arrête alors tout le passage (plays de la tour, sondes vérité, Nomad… jamais joués, sondes Gatus rouges).
 
 - name: Tour (empire-ia-tour)
   hosts: tour
@@ -331,3 +328,16 @@
   tags: [root, portable]
   roles:
     - portable_windows
+
+# Bilan du lot 9b, toujours en dernier (ADR 0014). Avant, il était à la fin du play du lot 9b : un module tombé y
+# retirait le VPS, seul hôte du play, et Ansible arrêtait alors tout le passage (tour, sondes vérité, Nomad… jamais
+# joués). Maintenant tout le reste est joué, puis le passage finit quand même rouge en nommant chaque module tombé.
+- name: VPS, bilan du lot 9b (rouge si un module a échoué)
+  hosts: vps
+  gather_facts: false
+  tasks:
+    - name: Bilan, rouge si un module a échoué
+      ansible.builtin.fail:
+        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
+      when: modules_en_echec | default([]) | length > 0
+      tags: [always]

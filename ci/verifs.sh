@@ -29,6 +29,8 @@ conftest() {
   python3 roles/eau_top/files/eau_cause.py --tester
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
+  bash roles/production_flux/files/essai_gate_heartbeat.sh
+  bash roles/production_flux/files/essai_approfondissement_sujet.sh
   # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
   # est refusée ; chaque test statique est joué ; chaque échantillon volontairement fautif doit être refusé.
   "$d/conftest" test --policy policy/hermes_vps site.yml
