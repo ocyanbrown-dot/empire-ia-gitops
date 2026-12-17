@@ -132,6 +132,26 @@
       delay: 5
       when: not ansible_check_mode
 
+- name: Port publié du web Langfuse, lu sur son conteneur (étiquette officielle de Docker Compose)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_web }}"
+      - --format
+      - "{{ '{{' }}.Ports{{ '}}' }}"
+  register: langfuse_tour_web_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Adresse du web Langfuse pour le canari (127.0.0.1 si le port est publié sur toutes les adresses)
+  ansible.builtin.set_fact:
+    langfuse_web_url: >-
+      {%- set p = (langfuse_tour_web_ps.stdout | default('')) | regex_search('(?:([0-9.]+):)?([0-9]+)->3000/tcp', '\\1', '\\2') -%}
+      {%- if p -%}http://{{ '127.0.0.1' if (p[0] in ['', '0.0.0.0', None]) else p[0] }}:{{ p[1] }}{%- endif -%}
+
 # Canari de Langfuse (lu par le rôle verite) : les clés du projet initial du compose officiel (.env de Langfuse,
 # LANGFUSE_INIT_PROJECT_PUBLIC_KEY et LANGFUSE_INIT_PROJECT_SECRET_KEY), lues sur la tour, jamais dans Git ni le journal.
 - name: Fichier .env du compose Langfuse

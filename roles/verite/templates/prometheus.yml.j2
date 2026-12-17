@@ -71,7 +71,7 @@ scrape_configs:
     metrics_path: /probe
     params: {module: [langfuse_canari]}
     static_configs:
-      - targets: ["{{ verite_langfuse_url }}/api/public/ingestion"]
+      - targets: ["{{ (langfuse_web_url | default('', true)) or verite_langfuse_url }}/api/public/ingestion"]
         labels: {module: langfuse}
     relabel_configs:
       - {source_labels: [__address__], target_label: __param_target}

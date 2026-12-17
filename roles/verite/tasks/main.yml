@@ -176,6 +176,16 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0
 
+- name: Santé de ntfy par le maillage rejouée en mode debug (raison de l'échec)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ blackbox_port }}/probe?module=ntfy_sante_maillage&debug=true&target={{
+      ('https://' ~ verite_vps_maillage ~ '/v1/health') | urlencode }}"
+    return_content: true
+  register: verite_diag_maillage
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.url | length > 0
+
 - name: Journal d'Alertmanager (dernières erreurs d'envoi)
   ansible.builtin.command:
     argv: [journalctl, --user, -u, verite-alertmanager.service, -n, "40", --no-pager, -o, cat]
@@ -201,6 +211,12 @@
       {{ r.item.nom }} : {{ 'réussi' if ((r.content | default('')) is search('(?m)^probe_success 1')) else 'échoué' }}
       {% endfor %}
 
+      == Santé de ntfy par le maillage, lignes utiles ==
+      {% for l in (verite_diag_maillage.content | default('non rejoué')).splitlines()
+         | select('search', 'level=ERROR|status|Received HTTP response|Probe') %}
+      {{ l | replace(verite_ntfy_hote | default('§aucun§'), '<hôte ntfy>') }}
+      {% endfor %}
+
       == blackbox_exporter, canari ntfy en mode debug ==
       {{ (verite_diag_ntfy.content | default('non rejoué'))
          | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
@@ -208,10 +224,10 @@
          | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
 
       == Alertmanager, journal (lignes d'erreur) ==
-      {{ ((verite_diag_am.stdout_lines | default([])) | select('search', '(?i)err|fail|notify') | list | join('\n'))
-         | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
-         | replace(verite_ntfy.user or '§aucun§', '<utilisateur>')
-         | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
+      {% for l in (verite_diag_am.stdout_lines | default([])) | select('search', '(?i)err|fail|notify') %}
+      {{ l | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
+         | replace(verite_ntfy.user or '§aucun§', '<utilisateur>') | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
+      {% endfor %}
   delegate_to: localhost
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
@@ -224,6 +240,7 @@
     - {nom: "Cibles langfuse (statsd-exporter) en marche", requete: 'sum(up{job="langfuse"})'}
     - {nom: "Échantillons statsd reçus du worker (1 h)", requete: 'sum(increase(statsd_exporter_samples_total{job="langfuse"}[1h]))'}
     - {nom: "Séries langfuse_queue_jobs_total", requete: 'count(langfuse_queue_jobs_total)'}
+    - {nom: "Files et types vus (queue/type)", requete: 'count by (queue, type) (langfuse_queue_jobs_total)', etiquettes: true}
     - {nom: "Jobs ingestion terminés (1 h)", requete: 'sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h]))'}
     - {nom: "Canari langfuse réussi (dernier essai)", requete: 'probe_success{job="canari-langfuse"}'}
     - {nom: "Code HTTP du canari langfuse", requete: 'probe_http_status_code{job="canari-langfuse"}'}
@@ -244,11 +261,15 @@
         if (langfuse_canari_cles | default({})).public | default('') | length > 0 else 'absente' }}
       Clé secrète du projet (LANGFUSE_INIT_PROJECT_SECRET_KEY) dans son .env : {{ 'présente'
         if (langfuse_canari_cles | default({})).secret | default('') | length > 0 else 'absente' }}
+      Ports publiés du conteneur langfuse-web : {{ (langfuse_tour_web_ps | default({})).stdout | default('') or 'conteneur non trouvé' }}
+      Adresse visée par le canari : {{ (langfuse_web_url | default('', true)) or verite_langfuse_url }}/api/public/ingestion
 
       == Mesures Prometheus de la tour ==
       {% for r in (verite_diag_langfuse.results | default([])) %}
-      {{ r.item.nom }} : {{ ((r.json | default({})).data | default({})).result | default([])
-         | map(attribute='value') | map('last') | list | join(', ') or 'aucune donnée' }}
+      {% set res = ((r.json | default({})).data | default({})).result | default([]) %}
+      {{ r.item.nom }} : {{ (res | map(attribute='metric') | map('dict2items') | map('map', attribute='value')
+         | map('join', '/') | list | join(', ')) if r.item.etiquettes | default(false)
+         else (res | map(attribute='value') | map('last') | list | join(', ')) or 'aucune donnée' }}
       {% endfor %}
   delegate_to: localhost
   when: not ansible_check_mode

@@ -32,6 +32,8 @@ langfuse_tour_journaux_coupes:
 # docs Langfuse « scaling ») ; statsd_exporter (prometheus/statsd_exporter, officiel) les traduit pour Prometheus.
 # Surcouche ajoutée au compose officiel, jamais le compose lui-même.
 langfuse_tour_service_worker: langfuse-worker
+# Service web officiel de Langfuse (docker-compose.yml de langfuse/langfuse) : son port publié donne l'adresse du canari.
+langfuse_tour_service_web: langfuse-web
 langfuse_tour_surcouche_metriques: langfuse-metriques.yml
 langfuse_tour_statsd_correspondances: statsd-correspondances.yml
 # renovate: datasource=docker depName=prom/statsd-exporter
