@@ -29,6 +29,30 @@ conftest() {
   python3 roles/eau_top/files/eau_cause.py --tester
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
+  # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
+  # est refusée ; chaque test statique est joué ; chaque échantillon volontairement fautif doit être refusé.
+  "$d/conftest" test --policy policy/hermes_vps site.yml
+  python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
+  "$d/conftest" test --policy policy/regles "$d/regles.json"
+  python3 ci/regles/regles.py verifier
+  python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"
+  local a
+  for a in "$d"/fautifs/*.attendu; do refuse "$a"; done
+}
+
+refuse() {
+  # Échantillon fautif fabriqué par ci/regles/regles.py fixtures : Conftest doit le refuser avec le message attendu,
+  # sinon la politique ne teste rien et la CI est rouge.
+  local a="$1" pol att f sortie
+  pol=$(sed -n 1p "$a"); att=$(sed -n 2p "$a")
+  f=$(find "$(dirname "$a")" -maxdepth 1 -name "$(basename "${a%.attendu}").*" ! -name '*.attendu')
+  if sortie=$("$d/conftest" test --policy "$pol" "$f" 2>&1); then
+    echo "::error title=échantillon fautif accepté::$(basename "$f") passe $pol : la politique ne teste rien"; return 1
+  fi
+  if ! grep -qF -- "$att" <<<"$sortie"; then
+    echo "::error title=échantillon fautif::$(basename "$f") refusé sans le message attendu « $att »"; echo "$sortie"; return 1
+  fi
+  echo "ATTRAPÉ  $(basename "$f") par $pol : $att"
 }
 
 budget_bascule() {

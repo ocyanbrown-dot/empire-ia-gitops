@@ -9,6 +9,22 @@
 - Gatus : garde-final-kanban (battement 2 h, rôle gatus_preuves) ; fiche SLO 361 (type garde) ; essai du canari sur un faux
   Hermes dans le rôle et dans Molecule.
 
+## 17/12 : chaque règle d'Ocyan a son test en CI (lot-regles-tests, FOCUS point 4)
+- Quoi : chaque règle de docs/FOCUS.md et docs/RAPPELS.md porte un identifiant ([F-00] à [F-11], [R-00] à [R-03]) ;
+  aucun mot des règles n'a changé. docs/REGLES_TESTS.md dit, pour chaque identifiant, quel test la vérifie.
+- Tests statiques (ci/regles/regles.py) : focus_par_lot (chaque nouvelle entrée de lot ici cite « FOCUS point N »),
+  hermes_charge_focus_rappels, pieces_depot_listees (aucun nouveau script maison hors de ci/regles/pieces_depot.txt),
+  retraits_suivis, charte_vue_par_tous ; Conftest : policy/hermes_vps (un rôle hermes* ne vise que le VPS), plus les
+  politiques déjà là (registre, slo, eau).
+- Règles d'exécution liées au vérificateur qui existe (sondes Gatus squelette, eau-vps-sous-25, eau-ecart,
+  charte-chargee, zero-maison ; essais de compte_modules.py, squelette.py, eau_cause.py) : la CI vérifie qu'il est là.
+- Sans test, dit en avertissement à chaque CI : F-07, F-11, R-02, R-03 (aucun vérificateur n'existe, aucun inventé).
+- policy/regles (Conftest) refuse une règle sans identifiant, un identifiant sans test, un test introuvable.
+- Chaque test a son échantillon volontairement fautif, fabriqué à chaque CI depuis une copie du dépôt : la CI exige
+  qu'il soit refusé, donc aucun test ne peut être vert sans rien vérifier.
+- Pourquoi (Ocyan 17/12 18:18Z) : une règle écrite en texte peut être oubliée par un agent ; une règle vérifiée par la CI
+  ne peut être brisée par aucun commit. Tout passe par ci/verifs.sh conftest : le workflow ne change pas.
+
 ## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
 - lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
 - Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).

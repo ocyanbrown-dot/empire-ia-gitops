@@ -1,0 +1,31 @@
+# Pièces maison livrées par le dépôt (scripts sous roles/*/files et roles/*/templates), relevé du 17/12/2026.
+# Règle [F-05] (docs/FOCUS.md, zéro maison) : le test « pieces_depot_listees » de ci/regles/regles.py refuse tout nouveau
+# script qui n'est pas dans cette liste. En ajouter un ici est un choix écrit, visible dans le commit : dire dans
+# CHANGEMENTS.md pourquoi aucun module officiel ne fait ce travail, et quel module le remplacera.
+roles/alimentation_portable/templates/nomad-alimentation.sh.j2
+roles/ansible_pull/files/compte_modules.py
+roles/ansible_pull/files/delais.py
+roles/ansible_pull/files/suivi_pieces.py
+roles/bascule_glm/files/bascule_glm.py
+roles/bascule_glm/files/budget_passerelle.py
+roles/bascule_glm/files/diag_chaine.py
+roles/bascule_glm/files/garde_ghost.py
+roles/bascule_glm/files/glm_consommation.py
+roles/bascule_glm/files/pret_7h.py
+roles/eau/files/eau_mesure.py
+roles/eau_top/files/eau_cause.py
+roles/falco/templates/empire-falco-bilan.py.j2
+roles/gatus_preuves/files/releve_gatus_ntfy.sh
+roles/gatus_preuves/templates/preuves.sh.j2
+roles/gitops_racine/templates/empire-gitops-racine.sh.j2
+roles/models_dev/templates/models-dev.sh.j2
+roles/production_flux/files/appels_repetes.py
+roles/production_flux/files/controle_visages.py
+roles/production_flux/files/deployer_flux.py
+roles/production_flux/files/flux_reel.py
+roles/production_flux/files/hermes/chaine_reel_lancer.sh
+roles/production_flux/files/hermes/chaine_reel_rouges.sh
+roles/production_flux/files/hermes/squelette_compte.sh
+roles/production_flux/files/squelette.py
+roles/production_juge/files/juge_fiabilite.py
+roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
