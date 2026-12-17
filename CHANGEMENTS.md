@@ -659,3 +659,12 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
 - Preuve : etat/garde_derive.txt (objectif, niveau de la charte, dernière alerte), réécrite à chaque passage.
 - SLO gitops (Sloth) pas encore posé : la charte exige un canari pour un SLO événementiel, à construire d'abord.
 - HolmesGPT : pas posé. Il ne peut pas utiliser l'abonnement Claude (conditions d'Anthropic), choix en attente d'Ocyan.
+
+## 17/12, intégration : « valide » débloquée et main de nouveau verte
+
+- « valide » refusait d'avancer sur 7cff2ee : GitHub refuse au jeton du CI tout commit qui change `.github/workflows`
+  (permission « workflows », qu'aucun jeton d'Actions ne peut recevoir). 7cff2ee (lint et Molecule verts) promu à la main.
+- Les vérifications de la barrière 1 vivent maintenant dans `ci/verifs.sh` : en ajouter une ne touche plus le workflow,
+  donc « valide » avance seule. Le job 3 dit clairement quand un commit change le workflow et demande la promotion.
+- 8a61b58 (budget bascule_quota) cassait Molecule : machine neuve sans agentgateway (posé au lot 4). L'inclusion est
+  marquée `molecule-notest` ; le même budget reste prouvé sur le vrai binaire par `ci/verifs.sh budget_bascule`.

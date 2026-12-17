@@ -45,60 +45,14 @@ jobs:
         run: mkdir -p ~/empire-ia/etat
       - name: Syntaxe du playbook
         run: ansible-playbook --syntax-check site.yml
-      - name: Charte des statuts (Conftest, open-policy-agent/conftest) ; fiche SLO incomplète ou statut écrit à la main = rouge
-        shell: bash
-        env:
-          CONFTEST_VERSION: "0.71.0"  # renovate: datasource=github-releases depName=open-policy-agent/conftest
-        run: |
-          set -euo pipefail
-          d=$(mktemp -d)
-          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
-          curl -sSfL --retry 4 -o "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" "$base/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
-          curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
-          (cd "$d" && grep " conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz$" checksums.txt | sha256sum -c -)
-          tar -xzf "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" -C "$d" conftest
-          "$d/conftest" test --policy policy/slo slo/*.yaml
-          "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
-          # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
-          "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
-          python3 roles/ansible_pull/files/compte_modules.py --tester
-          python3 roles/eau_top/files/eau_cause.py --tester
-      # 17/12 : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12. Rouge si le vrai binaire agentgateway, avec les
-      # budgets de roles/bascule_glm/defaults/main.yml, laisse passer bascule_quota au-delà de sa part ou bloque la production.
+      # Les vérifications vivent dans ci/verifs.sh : en ajouter une là ne change pas ce fichier, donc « valide » avance
+      # seule (GitHub refuse au jeton du CI tout commit qui modifie .github/workflows, voir le job 3).
+      - name: Charte des statuts (Conftest) ; fiche SLO incomplète, statut écrit à la main, apt sans cache = rouge
+        run: bash ci/verifs.sh conftest
       - name: Preuve du budget bascule_quota (agentgateway officiel, même version et même somme que le lot 4 du VPS)
-        shell: bash
-        env:
-          AGENTGATEWAY_VERSION: "v1.8.1"
-          AGENTGATEWAY_SHA256: "69ed119d794b772eaeab84e7384043a8557c3b336c7a1988284ad682549bb191"
-        run: |
-          set -euo pipefail
-          d=$(mktemp -d)
-          curl -sSfL --retry 4 -o "$d/agentgateway" \
-            "https://github.com/agentgateway/agentgateway/releases/download/${AGENTGATEWAY_VERSION}/agentgateway-linux-amd64"
-          echo "${AGENTGATEWAY_SHA256}  $d/agentgateway" | sha256sum -c -
-          chmod +x "$d/agentgateway"
-          python3 roles/bascule_glm/files/budget_passerelle.py preuve \
-            --reglages roles/bascule_glm/defaults/main.yml --binaire "$d/agentgateway"
-          GARDE_PLAFOND_JOUR_JETONS=$(sed -n 's/^bascule_glm_plafond_jour_jetons: //p' roles/bascule_glm/defaults/main.yml) \
-          GARDE_COUPURE_SEMAINE_PCT=$(sed -n 's/^bascule_glm_coupure_semaine_pct: //p' roles/bascule_glm/defaults/main.yml) \
-            python3 roles/bascule_glm/files/garde_ghost.py essai-regles --sortie "$d/essai_regles.txt"
+        run: bash ci/verifs.sh budget_bascule
       - name: Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine
-        shell: bash
-        env:
-          PROMETHEUS_VERSION: "3.17.0"  # renovate: datasource=github-releases depName=prometheus/prometheus
-        run: |
-          set -euo pipefail
-          d=$(mktemp -d)
-          f="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
-          base="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
-          curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
-          curl -sSfL --retry 4 -o "$d/sha256sums.txt" "$base/sha256sums.txt"
-          (cd "$d" && grep " $f$" sha256sums.txt | sha256sum -c -)
-          tar -xzf "$d/$f" -C "$d" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
-          python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
-            > /tmp/regles_verite.yml
-          "$d/promtool" check rules /tmp/regles_verite.yml
-          "$d/promtool" test rules outils/tests_prometheus/garde_derive.yml
+        run: bash ci/verifs.sh promtool
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
         shell: bash
         run: python3 outils/liens_roles.py | tee /tmp/liens.txt
@@ -227,7 +181,14 @@ jobs:
           if git rev-parse -q --verify origin/valide >/dev/null; then
             git merge-base --is-ancestor origin/valide "$GITHUB_SHA" || { echo "valide n'est pas un ancêtre de ce commit, refus"; exit 1; }
           fi
-          git push origin "$GITHUB_SHA:refs/heads/valide"
+          git push origin "$GITHUB_SHA:refs/heads/valide" 2>&1 | tee /tmp/push.log || true
+          if grep -q "without .workflows. permission" /tmp/push.log; then
+            # Le jeton d'Actions ne peut jamais recevoir la permission « workflows ». Un commit qui change ce workflow
+            # est promu par la session intégratrice (git push SHA:valide, après ces mêmes barrières vertes).
+            echo "::error title=valide::ce commit change .github/workflows : promotion manuelle par l'intégrateur requise (lint et Molecule sont verts)"
+            exit 1
+          fi
+          git ls-remote origin refs/heads/valide | grep -q "^$GITHUB_SHA" || { echo "::error title=valide::valide n'a pas avancé"; exit 1; }
       - name: Durée des barrières notée sur le commit (git notes, lue par la machine pour etat/delais.txt)
         env:
           GH_TOKEN: ${{ github.token }}
