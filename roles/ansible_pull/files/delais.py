@@ -67,7 +67,47 @@ def metriques(etat_compteurs, secondes, applique_ts, code):
     for s in SEUILS_S:
         seaux[str(s)] = int(seaux.get(str(s), 0)) + (1 if secondes <= s else 0)
     c["somme_s"] = int(c.get("somme_s", 0)) + int(secondes)
-    lignes = [
+    c["dernier_s"], c["dernier_ts"] = int(secondes), int(applique_ts)
+    c["dernier_code"] = int(code) if str(code).isdigit() else -1
+    return rendu(c)
+
+
+def passage(c, fin_ts, code):
+    """Module 16 : chaque passage terminé (complet ou rapide, sauf 75 = verrou pris, rien fait) met à jour ses compteurs.
+    Le code vient de systemd ($EXIT_STATUS de l'unité), jamais d'ansible-pull lui-même. Renvoie le texte complet."""
+    c["passages"] = int(c.get("passages", 0)) + 1
+    c["passage_fin"] = int(fin_ts)
+    c["passage_code"] = int(code) if str(code).isdigit() else -1
+    if c["passage_code"] == 0:
+        c["passages_reussis"] = int(c.get("passages_reussis", 0)) + 1
+        c["passage_reussi_fin"] = int(fin_ts)
+    return rendu(c)
+
+
+def rendu(c):
+    """Texte au format d'exposition Prometheus, depuis les compteurs gardés dans etat/delais_compteurs.json."""
+    lignes = []
+    if "passage_fin" in c:
+        lignes += [
+            "# HELP empire_gitops_passages_total Passages ansible-pull terminés (complets et rapides, sauf verrou pris).",
+            "# TYPE empire_gitops_passages_total counter",
+            "empire_gitops_passages_total %d" % c["passages"],
+            "# HELP empire_gitops_passages_reussis_total Passages ansible-pull sortis à 0 (code de systemd).",
+            "# TYPE empire_gitops_passages_reussis_total counter",
+            "empire_gitops_passages_reussis_total %d" % c.get("passages_reussis", 0),
+            "# HELP empire_gitops_passage_fin_timestamp_secondes Heure (epoch) de la fin du dernier passage.",
+            "# TYPE empire_gitops_passage_fin_timestamp_secondes gauge",
+            "empire_gitops_passage_fin_timestamp_secondes %d" % c["passage_fin"],
+            "# HELP empire_gitops_passage_code_sortie Code de sortie (systemd) du dernier passage.",
+            "# TYPE empire_gitops_passage_code_sortie gauge",
+            "empire_gitops_passage_code_sortie %d" % c["passage_code"],
+            "# HELP empire_gitops_passage_reussi_timestamp_secondes Heure (epoch) de la fin du dernier passage sorti à 0.",
+            "# TYPE empire_gitops_passage_reussi_timestamp_secondes gauge",
+            "empire_gitops_passage_reussi_timestamp_secondes %d" % c.get("passage_reussi_fin", 0),
+        ]
+    if "dernier_ts" not in c:  # compteurs d'avant le 17/12 22:40Z : les gauges du commit attendent le prochain commit
+        return "\n".join(lignes) + "\n"
+    lignes += [
         "# HELP empire_gitops_commits_appliques_total Commits verts appliqués sur la machine.",
         "# TYPE empire_gitops_commits_appliques_total counter",
         "empire_gitops_commits_appliques_total %d" % c["appliques"],
@@ -76,13 +116,13 @@ def metriques(etat_compteurs, secondes, applique_ts, code):
         "empire_gitops_commits_appliques_sous_5min_total %d" % c["sous_objectif"],
         "# HELP empire_gitops_dernier_valide_a_applique_secondes Secondes entre « valide » et l'application, dernier commit.",
         "# TYPE empire_gitops_dernier_valide_a_applique_secondes gauge",
-        "empire_gitops_dernier_valide_a_applique_secondes %d" % secondes,
+        "empire_gitops_dernier_valide_a_applique_secondes %d" % c["dernier_s"],
         "# HELP empire_gitops_dernier_applique_timestamp_secondes Heure (epoch) du dernier commit appliqué.",
         "# TYPE empire_gitops_dernier_applique_timestamp_secondes gauge",
-        "empire_gitops_dernier_applique_timestamp_secondes %d" % applique_ts,
+        "empire_gitops_dernier_applique_timestamp_secondes %d" % c["dernier_ts"],
         "# HELP empire_gitops_dernier_code_sortie Code de sortie du passage qui a appliqué le dernier commit.",
         "# TYPE empire_gitops_dernier_code_sortie gauge",
-        "empire_gitops_dernier_code_sortie %s" % (code if str(code).isdigit() else "-1"),
+        "empire_gitops_dernier_code_sortie %d" % c["dernier_code"],
         "# HELP empire_gitops_valide_a_applique_secondes Délai de changement DORA : de « valide » à appliqué.",
         "# TYPE empire_gitops_valide_a_applique_secondes histogram",
     ]
@@ -93,13 +133,14 @@ def metriques(etat_compteurs, secondes, applique_ts, code):
     return "\n".join(lignes) + "\n"
 
 
-def ecrire_metriques(secondes, applique, code):
+def ecrire_metriques(maj):
+    """maj(compteurs) -> texte ; relit et réécrit etat/delais_compteurs.json, puis le fichier lu par node_exporter."""
     chemin_c = os.path.join(ETAT, "delais_compteurs.json")
     try:
         c = json.load(open(chemin_c, encoding="utf-8"))
     except (OSError, ValueError):
         c = {}
-    texte = metriques(c, secondes, int(applique.timestamp()), code)
+    texte = maj(c)
     with open(chemin_c, "w", encoding="utf-8") as f:
         json.dump(c, f)
     with open(os.path.join(ETAT, "empire_gitops.prom"), "w", encoding="utf-8") as f:
@@ -113,6 +154,9 @@ def principal(clone, code, compte=None):
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
     if str(code) == "75":  # verrou pris par le passage complet : rien appliqué, le clone peut être en pleine mise à jour
         return 0
+    os.makedirs(ETAT, exist_ok=True)
+    fin = datetime.datetime.now(datetime.timezone.utc)
+    ecrire_metriques(lambda cpt: passage(cpt, fin.timestamp(), code))
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
     if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):
@@ -129,7 +173,8 @@ def principal(clone, code, compte=None):
         f.write("%s commit %s appliqué %d s après sa création (barrières GitHub comprises), code de sortie %s\n"
                 % (maintenant.astimezone().strftime("%d/%m %H:%M:%S"), c, (maintenant - cree).total_seconds(), code))
     open(dernier, "w").write(c + "\n")
-    ecrire_metriques(duree_valide_applique(cree, note, maintenant), maintenant, code)
+    ecrire_metriques(lambda cpt: metriques(cpt, duree_valide_applique(cree, note, maintenant),
+                                           int(maintenant.timestamp()), code))
     if compte and os.path.exists(compte):
         subprocess.run([sys.executable, compte], capture_output=True, timeout=300)
     return 0
@@ -158,6 +203,17 @@ def tester():
               '_bucket{le="+Inf"} 3', "_sum 593", "_count 3"):
         if "empire_gitops_valide_a_applique_secondes" + x + "\n" not in t2:
             ko.append("histogramme " + x)
+    # Module 16 : un passage en échec ne bouge pas l'heure du dernier passage réussi ; les gauges du commit restent.
+    t3 = passage(c, 100, 2)
+    t4 = passage(c, 200, 0)
+    for x, t in (("empire_gitops_passage_code_sortie 2", t3), ("empire_gitops_passage_reussi_timestamp_secondes 0", t3),
+                 ("empire_gitops_passages_total 2", t4), ("empire_gitops_passages_reussis_total 1", t4),
+                 ("empire_gitops_passage_reussi_timestamp_secondes 200", t4), ("empire_gitops_dernier_code_sortie 0", t4),
+                 ("empire_gitops_dernier_applique_timestamp_secondes 3", t4)):
+        if x + "\n" not in t:
+            ko.append("passage " + x)
+    if "empire_gitops_commits_appliques_total" in passage({}, 5, 0):
+        ko.append("passage seul sans commit")
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
