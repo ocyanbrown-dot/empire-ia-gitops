@@ -22,7 +22,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/hermes', '/usr/local/bin/hermes', '/usr/sbin/hermes', '/opt/empire-ansible/bin/hermes') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/hermes'",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%/.local/bin/hermes%'"
+   }
   },
   {
    "numero": 2,
@@ -91,7 +98,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/adr', '/usr/local/bin/adr', '/usr/sbin/adr', '/opt/empire-ansible/bin/adr') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/adr'"
+   }
   },
   {
    "numero": 5,
@@ -160,7 +174,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/cloudflared', '/usr/local/bin/cloudflared', '/usr/sbin/cloudflared', '/opt/empire-ansible/bin/cloudflared') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/cloudflared' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('cloudflared')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('cloudflared')"
+   }
   },
   {
    "numero": 8,
@@ -183,7 +204,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/terraform', '/usr/local/bin/terraform', '/usr/sbin/terraform', '/opt/empire-ansible/bin/terraform') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/terraform'"
+   }
   },
   {
    "numero": 9,
@@ -206,7 +234,13 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/gitleaks', '/usr/local/bin/gitleaks', '/usr/sbin/gitleaks', '/opt/empire-ansible/bin/gitleaks') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/gitleaks'"
+   }
   },
   {
    "numero": 10,
@@ -252,7 +286,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
+   }
   },
   {
    "numero": 12,
@@ -275,7 +316,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-lint', '/usr/local/bin/ansible-lint', '/usr/sbin/ansible-lint', '/opt/empire-ansible/bin/ansible-lint') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-lint'"
+   }
   },
   {
    "numero": 13,
@@ -367,7 +415,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/empire-gitops.timer'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/empire-gitops.timer'"
+   }
   },
   {
    "numero": 17,
@@ -390,7 +445,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('etckeeper')"
+   }
   },
   {
    "numero": 18,
@@ -413,7 +475,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/gitops-horaire.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/derive-check.timer'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/gitops-horaire.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/derive-check.timer'"
+   }
   },
   {
    "numero": 19,
@@ -482,7 +551,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('autossh') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/autossh', '/usr/local/bin/autossh', '/usr/sbin/autossh', '/opt/empire-ansible/bin/autossh') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/autossh'",
+    "demarre": "SELECT 1 FROM processes WHERE name = 'autossh' AND cmdline LIKE '%4200%'"
+   }
   },
   {
    "numero": 22,
@@ -505,7 +581,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/uv', '/usr/local/bin/uv', '/usr/sbin/uv', '/opt/empire-ansible/bin/uv') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/uv'"
+   }
   },
   {
    "numero": 23,
@@ -689,7 +772,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/webhook', '/usr/local/bin/webhook', '/usr/sbin/webhook', '/opt/empire-ansible/bin/webhook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/webhook' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('webhook')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('webhook')"
+   }
   },
   {
    "numero": 31,
@@ -712,7 +802,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE '%st2web%'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%st2web%' AND state = 'running'"
+   }
   },
   {
    "numero": 32,
@@ -735,7 +832,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-rulebook', '/usr/local/bin/ansible-rulebook', '/usr/sbin/ansible-rulebook', '/opt/empire-ansible/bin/ansible-rulebook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-rulebook'",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%ansible-rulebook%'"
+   }
   },
   {
    "numero": 33,
@@ -850,7 +955,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('headscale') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/headscale', '/usr/local/bin/headscale', '/usr/sbin/headscale', '/opt/empire-ansible/bin/headscale') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/headscale'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('headscale')"
+   }
   },
   {
    "numero": 38,
@@ -873,7 +985,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('tailscale') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/tailscaled', '/usr/local/bin/tailscaled', '/usr/sbin/tailscaled', '/opt/empire-ansible/bin/tailscaled') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/tailscaled'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('tailscaled')"
+   }
   },
   {
    "numero": 39,
@@ -896,7 +1016,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('wireguard-tools', 'wireguard')"
+   }
   },
   {
    "numero": 40,
@@ -965,7 +1092,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/nomad', '/usr/local/bin/nomad', '/usr/sbin/nomad', '/opt/empire-ansible/bin/nomad') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/nomad' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('nomad')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('nomad')"
+   }
   },
   {
    "numero": 43,
@@ -1149,7 +1284,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.cache/ms-playwright/%'"
+   }
   },
   {
    "numero": 51,
@@ -1218,7 +1360,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/pre-commit', '/usr/local/bin/pre-commit', '/usr/sbin/pre-commit', '/opt/empire-ansible/bin/pre-commit') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/pre-commit' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/semgrep', '/usr/local/bin/semgrep', '/usr/sbin/semgrep', '/opt/empire-ansible/bin/semgrep') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/semgrep'"
+   }
   },
   {
    "numero": 54,
@@ -1687,21 +1836,21 @@
    "decision": "décidé",
    "cle_sonde": "ntfy",
    "type": "secours",
-   "objectif": "faire arriver l'alerte sur l'iPhone",
-   "sli_requete": "message canari publié et relu sur le sujet",
-   "slo_seuil": "reçu en moins de 60 s",
-   "fenetre": "1 h",
-   "verificateur": "healthchecks.io",
-   "canari": "message canari chaque heure",
-   "sens_attendu": "cible",
+   "objectif": "99 % des messages canari acceptés en moins de 10 s",
+   "sli_requete": "sum_over_time(probe_success{job=\"canari-ntfy\"}) sur count_over_time(probe_success{job=\"canari-ntfy\"})",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "blackbox_exporter de la tour (publie de l'extérieur du VPS) mesuré par Prometheus, lu par Gatus slo-ntfy et canari-ntfy",
+   "canari": "message canari publié toutes les 5 minutes sur un sujet à part (sujet d'alerte suffixé -canari), réponse event=message exigée",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "ntfy",
-   "sonde_slo": "",
-   "raison_d_etre": "Prévenir Ocyan tout de suite quand quelque chose meurt.",
-   "mission": "ntfy fait X = un message de test arrive dans la minute.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_slo": "slo-ntfy",
+   "raison_d_etre": "Prévenir Ocyan tout de suite quand quelque chose meurt (Ocyan 16/12 20:36).",
+   "mission": "ntfy fait X = un message envoyé de la tour est accepté et distribué dans les 10 secondes.",
+   "question_live": "ntfy accepte-t-il et distribue-t-il un message en ce moment ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Traefik du VPS, accès ntfy (ntfy.env du VPS), maillage",
+   "sonde_canari": "canari-ntfy"
   },
   {
    "numero": 75,
@@ -2276,7 +2425,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('unattended-upgrades')",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%unattended-upgrade-shutdown%'"
+   }
   },
   {
    "numero": 100,
@@ -2299,7 +2456,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-playbook', '/usr/local/bin/ansible-playbook', '/usr/sbin/ansible-playbook', '/opt/empire-ansible/bin/ansible-playbook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-playbook' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
+   }
   },
   {
    "numero": 101,
@@ -2368,7 +2532,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE 'redis-cache'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE 'redis-cache' AND state = 'running'"
+   }
   },
   {
    "numero": 104,
@@ -2621,7 +2792,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/trivy', '/usr/local/bin/trivy', '/usr/sbin/trivy', '/opt/empire-ansible/bin/trivy') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/trivy' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('trivy')"
+   }
   },
   {
    "numero": 115,
@@ -2851,7 +3029,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('docker-ce', 'docker.io')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('dockerd')"
+   }
   },
   {
    "numero": 125,
@@ -3150,7 +3336,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/coeur-veille.%'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/coeur-veille.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/default.target.wants/coeur-veille.service'"
+   }
   },
   {
    "numero": 138,
@@ -3633,7 +3826,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/conftest', '/usr/local/bin/conftest', '/usr/sbin/conftest', '/opt/empire-ansible/bin/conftest') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/conftest'"
+   }
   },
   {
    "numero": 159,
@@ -4093,7 +4293,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/instaloader', '/usr/local/bin/instaloader', '/usr/sbin/instaloader', '/opt/empire-ansible/bin/instaloader') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/instaloader'"
+   }
   },
   {
    "numero": 179,
@@ -4484,7 +4691,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama' AND state = 'running'"
+   }
   },
   {
    "numero": 196,
@@ -6140,7 +6354,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/pgbackrest', '/usr/local/bin/pgbackrest', '/usr/sbin/pgbackrest', '/opt/empire-ansible/bin/pgbackrest') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/pgbackrest' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('pgbackrest')"
+   }
   },
   {
    "numero": 268,
@@ -6163,7 +6384,13 @@
    "question_live": "Le dépôt restic du VPS a-t-il reçu un instantané neuf de la tour dans les dernières 26 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "tour (/mnt/hdd monté), maillage Headscale (SSH de la tour vers le VPS 100.64.0.1), place disque du VPS, tunnel gatus-vers-tour, rôle outils_utilisateur",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/restic', '/usr/local/bin/restic', '/usr/sbin/restic', '/opt/empire-ansible/bin/restic') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/restic'"
+   }
   },
   {
    "numero": 269,
@@ -6186,7 +6413,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/litestream', '/usr/local/bin/litestream', '/usr/sbin/litestream', '/opt/empire-ansible/bin/litestream') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/litestream' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('litestream')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('litestream')"
+   }
   },
   {
    "numero": 270,
@@ -6347,7 +6582,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/trufflehog', '/usr/local/bin/trufflehog', '/usr/sbin/trufflehog', '/opt/empire-ansible/bin/trufflehog') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/trufflehog'"
+   }
   },
   {
    "numero": 277,
@@ -6370,7 +6612,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/bao', '/usr/local/bin/bao', '/usr/sbin/bao', '/opt/empire-ansible/bin/bao') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/bao'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('bao')"
+   }
   },
   {
    "numero": 278,
@@ -6692,7 +6942,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('nut', 'nut-server', 'nut-client')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('upsd', 'upsmon')"
+   }
   },
   {
    "numero": 292,
@@ -6738,7 +6996,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/betterleaks', '/usr/local/bin/betterleaks', '/usr/sbin/betterleaks', '/opt/empire-ansible/bin/betterleaks') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/betterleaks'"
+   }
   },
   {
    "numero": 294,
@@ -7497,7 +7762,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/onwatch', '/usr/local/bin/onwatch', '/usr/sbin/onwatch', '/opt/empire-ansible/bin/onwatch') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/onwatch'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('onwatch')"
+   }
   },
   {
    "numero": 327,
@@ -7620,21 +7892,21 @@
    "depot": "prometheus/node_exporter (★14 052 relevé le 16/12, Apache-2.0)",
    "decision": "décidé",
    "cle_sonde": "node-exporter",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
-   "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "à définir",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
+   "type": "cadencé",
+   "objectif": "99 % des collectes réussies sur le VPS et la tour",
+   "sli_requete": "sum_over_time(up{job=\"node\"}) sur count_over_time(up{job=\"node\"})",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes",
+   "verificateur": "Prometheus de la tour (collecte de l'extérieur, par le maillage) lu par Gatus slo-node-exporter",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "plus haut = mieux",
+   "sonde_sante": "node-exporter-",
+   "sonde_slo": "slo-node-exporter",
+   "raison_d_etre": "Mesurer la charge de chaque machine pour l'eau et prévenir quand elle monte (Ocyan 16/12 19:21, « OUI À TOUT »).",
+   "mission": "node_exporter fait X = le VPS et la tour donnent leurs mesures à chaque collecte.",
+   "question_live": "node_exporter donne-t-il en ce moment les mesures du VPS et de la tour ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour, maillage Headscale",
    "sonde_canari": ""
   },
   {
@@ -7888,7 +8160,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/beszel', '/usr/local/bin/beszel', '/usr/sbin/beszel', '/opt/empire-ansible/bin/beszel') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/beszel' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/beszel-agent', '/usr/local/bin/beszel-agent', '/usr/sbin/beszel-agent', '/opt/empire-ansible/bin/beszel-agent') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/beszel-agent'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('beszel', 'beszel-agent')"
+   }
   },
   {
    "numero": 344,
@@ -7911,7 +8191,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/molecule', '/usr/local/bin/molecule', '/usr/sbin/molecule', '/opt/empire-ansible/bin/molecule') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/molecule'"
+   }
   },
   {
    "numero": 345,
@@ -7934,7 +8221,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-lint', '/usr/local/bin/ansible-lint', '/usr/sbin/ansible-lint', '/opt/empire-ansible/bin/ansible-lint') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-lint'"
+   }
   },
   {
    "numero": 346,
@@ -7980,7 +8274,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/lychee', '/usr/local/bin/lychee', '/usr/sbin/lychee', '/opt/empire-ansible/bin/lychee') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/lychee'"
+   }
   },
   {
    "numero": 348,
@@ -8072,7 +8373,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('crowdsec')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('crowdsec')"
+   }
   },
   {
    "numero": 352,
@@ -8220,7 +8529,7 @@
    "cle_sonde": "alertmanager",
    "sonde_sante": "verite-alertmanager",
    "sonde_slo": "slo-alertmanager",
-   "sonde_canari": "",
+   "sonde_canari": "canari-alertmanager",
    "raison_d_etre": "Prévenir Ocyan tout de suite quand un module meurt (Ocyan 16/12 20:36).",
    "mission": "Alertmanager fait X = chaque alerte, Watchdog compris, arrive sur ntfy.",
    "question_live": "Les alertes partent-elles vers ntfy en ce moment ?",
@@ -8233,7 +8542,14 @@
    "canari": "alerte Watchdog permanente, renvoyée à ntfy toutes les 10 minutes",
    "sens_attendu": "plus haut = mieux",
    "proprietaire": "Ocyan",
-   "depend_de": "Prometheus, ntfy du VPS"
+   "depend_de": "Prometheus, ntfy du VPS",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/verite/opt/alertmanager-%/alertmanager'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('alertmanager')"
+   }
   },
   {
    "numero": 359,

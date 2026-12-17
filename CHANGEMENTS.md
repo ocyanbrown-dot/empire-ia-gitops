@@ -671,3 +671,5 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
 - Fusion de la session Eau (cache des faits 30 min, sous-ensemble min, version de Prefect par uv, cause du CPU par
   service). Intégration : son essai `eau_cause.py --tester` va dans `ci/verifs.sh` (workflow inchangé) ; les plays
   Nomad et portables Ubuntu relèvent aussi les faits réseau, car alimentation_portable lit l'adresse de tailscale0.
+- Fusion de la session Modules (832b824) : osquery mesure INSTALLÉ et DÉMARRÉ, taux d'erreur par ligne du compte,
+  fiches, SLO et sondes pour node_exporter et ntfy, canari ntfy depuis la tour, sonde de livraison Alertmanager.
