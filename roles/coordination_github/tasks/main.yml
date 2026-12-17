@@ -29,11 +29,15 @@
          | map(attribute='browser_download_url') | first }}
   when: not github_mcp_ok.stat.exists
 
-- name: Dossier du cache
+# Créer un dossier vide ne change rien d'autre : fait aussi en essai à blanc (Molecule 17/12 19:50Z, le téléchargement
+# de l'essai à blanc tombait faute de dossier).
+- name: Dossiers du cache et des binaires de l'utilisateur
   ansible.builtin.file:
-    path: "{{ github_mcp_cache }}"
+    path: "{{ item }}"
     state: directory
     mode: "0755"
+  loop: ["{{ github_mcp_cache }}", "{{ github_mcp_bin | dirname }}"]
+  check_mode: false
 
 - name: Archive téléchargée, somme SHA-256 vérifiée contre le fichier de sommes officiel
   ansible.builtin.get_url:
@@ -116,6 +120,7 @@
     state: directory
     mode: "0755"
   loop: ["{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia", "{{ ansible_facts.env.HOME }}/.config/systemd/user"]
+  check_mode: false
 
 - name: Relevé des questions pour Ocyan (colle, aucun modèle)
   ansible.builtin.copy:
