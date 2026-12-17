@@ -18,8 +18,6 @@ gitops_battements_frequence: "*:0/20"  # derive-empire-ia (2 h) et hermes-regles
 # (option officielle d'ansible-pull) : il ne joue le playbook que si la branche valide a bougé. Un commit vert est donc
 # appliqué moins d'une minute après son passage aux barrières, sans webhook ni secret à poser.
 gitops_rapide_frequence: "*:*:00"
-# Écart minimal entre la fin d'un passage rapide et le début du suivant (eau 17/12 22:30Z, voir l'unité).
-gitops_rapide_ecart_min: 8
 gitops_verrou: "%h/.cache/empire-gitops.lock"
 gitops_cpu_poids: 20  # CPUWeight (100 par défaut) : priorité basse sans plafond
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,
