@@ -49,6 +49,29 @@
          (hermes_node_v is version('24.22.1', '>=') and hermes_node_v is version('25', '<')) or
          hermes_node_v is version('26.12.1', '>=')) }}
 
+# Serveurs MCP par HTTP (hermes_mcp_http) : donnés à Hermes seulement s'ils répondent à l'instant (sonde de santé lue
+# depuis le VPS), retirés sinon. Lecture seule, aucun appel d'outil.
+- name: Sonde de santé des serveurs MCP par HTTP
+  ansible.builtin.uri:
+    url: "{{ item.value }}"
+    timeout: 10
+  loop: "{{ hermes_mcp_http_sondes | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  register: hermes_mcp_http_sante
+  failed_when: false
+  check_mode: false
+
+- name: Serveurs MCP par HTTP qui répondent
+  ansible.builtin.set_fact:
+    hermes_mcp_http_ok: >-
+      {{ hermes_mcp_http_sante.results | selectattr('status', 'defined') | selectattr('status', 'equalto', 200)
+         | map(attribute='item.key') | list }}
+
+- name: Serveurs MCP par HTTP gardés, et ceux à retirer
+  ansible.builtin.set_fact:
+    hermes_mcp_http_retenus: "{{ hermes_mcp_http | dict2items | selectattr('key', 'in', hermes_mcp_http_ok) | items2dict }}"
+    hermes_mcp_http_absents: "{{ hermes_mcp_http.keys() | reject('in', hermes_mcp_http_ok) | list }}"
+
 - name: Serveur MCP officiel de GitHub et jeton d'Ocyan présents ? (coordination par issues, Ocyan 17/12 19:05 UTC)
   ansible.builtin.stat:
     path: "{{ item }}"
@@ -66,7 +89,7 @@
   ansible.builtin.set_fact:
     hermes_mcp_garde: >-
       {{ ((hermes_brut.content | b64decode | from_yaml).mcp_servers | default({}, true))
-         | dict2items | rejectattr('key', 'in', hermes_mcp_retires) | items2dict }}
+         | dict2items | rejectattr('key', 'in', hermes_mcp_retires + hermes_mcp_http_absents) | items2dict }}
   no_log: true
 
 - name: Serveurs MCP à charger seulement quand un outil est demandé
@@ -91,6 +114,7 @@
          | combine({'model': modeles[modele_actif]}, recursive=True)
          | combine({'mcp_servers': hermes_mcp_garde})
          | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True)
+         | combine({'mcp_servers': hermes_mcp_http_retenus}, recursive=True)
          | combine({'mcp_servers': hermes_mcp_paresseux}, recursive=True)
          | combine(hermes_reglages, recursive=True)
          | combine({'auxiliary': hermes_auxiliaire}, recursive=True) }}
@@ -101,6 +125,7 @@
     msg:
       - "Node.js : {{ hermes_node.stdout | default('absent') }}"
       - "MCP voulus : {{ hermes_mcp_retenus.keys() | list }} ; déjà là : {{ (hermes_actuel.mcp_servers | default({})).keys() | list }}"
+      - "MCP par HTTP qui répondent : {{ hermes_mcp_http_ok }} ; absents (retirés) : {{ hermes_mcp_http_absents }}"
 
 - name: Montrer l'écart sur le modèle seulement (sans secret)
   ansible.builtin.debug:

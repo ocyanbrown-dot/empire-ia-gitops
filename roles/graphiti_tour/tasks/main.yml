@@ -1,0 +1,264 @@
+---
+# Graphiti sur la tour (décidé par Ocyan 17/12 18:18Z) : FalkorDB + serveur MCP officiel en conteneurs, preuve de travail
+# toutes les 6 h, sondes Gatus sur le VPS. Utilisateur seulement, aucun sudo. Les tâches « VPS » sont déléguées au VPS,
+# où tourne ansible-pull (connexion locale).
+# molecule-notest : la machine neuve du CI n'a ni le maillage, ni le conteneur honcho-ollama, ni le tunnel GLM, ni le
+# VPS : ces tâches ne peuvent rien prouver là-bas. Les règles de la preuve sont essayées par ci/verifs.sh (--tester).
+
+- name: Docker et son greffon compose répondent (déjà en service sur la tour pour Honcho et Langfuse)
+  ansible.builtin.command:
+    argv: [docker, compose, version, --short]
+  register: graphiti_tour_compose
+  changed_when: false
+  check_mode: false
+  tags: [molecule-notest]
+
+- name: Dossiers de Graphiti, de la configuration privée et des unités
+  ansible.builtin.file:
+    path: "{{ item.d }}"
+    state: directory
+    mode: "{{ item.m }}"
+  loop:
+    - {d: "{{ graphiti_tour_dossier }}", m: "0755"}
+    - {d: "{{ graphiti_tour_preuve_dossier }}", m: "0755"}
+    - {d: "{{ ansible_facts.env.HOME }}/.config/empire", m: "0700"}
+    - {d: "{{ ansible_facts.env.HOME }}/.config/systemd/user", m: "0755"}
+  loop_control:
+    label: "{{ item.d }}"
+
+# --- Mot de passe de FalkorDB : généré une fois, fichier 0600 de la tour, jamais dans Git ni affiché ---
+- name: Mot de passe de FalkorDB (0600, jamais réécrit une fois posé)
+  ansible.builtin.copy:
+    dest: "{{ graphiti_tour_env }}"
+    content: "FALKORDB_PASSWORD={{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}\n"
+    mode: "0600"
+    force: false
+  no_log: true
+
+# --- Vecteurs : le conteneur Ollama de Honcho, lu dans Docker (rien d'inventé) ---
+- name: Port publié du conteneur Ollama de Honcho
+  ansible.builtin.command:
+    argv: [docker, port, "{{ graphiti_tour_ollama_conteneur }}", 11434/tcp]
+  register: graphiti_tour_ollama_port
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [molecule-notest]
+
+- name: Adresse du conteneur Ollama de Honcho (si son port n'est pas publié)
+  ansible.builtin.command:
+    argv: [docker, inspect, -f, "{{ '{{' }}range .NetworkSettings.Networks{{ '}}' }}{{ '{{' }}.IPAddress{{ '}}' }} {{ '{{' }}end{{ '}}' }}",
+           "{{ graphiti_tour_ollama_conteneur }}"]
+  register: graphiti_tour_ollama_ip
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: (graphiti_tour_ollama_port.stdout | default('')) | length == 0
+  tags: [molecule-notest]
+
+- name: Ports publiés d'Ollama joignables depuis l'hôte, et adresse du conteneur
+  ansible.builtin.set_fact:
+    graphiti_tour_ollama_pub: >-
+      {{ graphiti_tour_ollama_port.stdout_lines | default([]) | select('match', '^(0\.0\.0\.0|127\.0\.0\.1):')
+         | map('split', ':') | map('last') | list }}
+    graphiti_tour_ollama_ip_vue: "{{ (graphiti_tour_ollama_ip.stdout | default('')).split() | first | default('') }}"
+  tags: [molecule-notest]
+
+- name: Adresse d'Ollama retenue (forcée, sinon port publié, sinon adresse du conteneur)
+  ansible.builtin.set_fact:
+    graphiti_tour_ollama_url: >-
+      {{ graphiti_tour_ollama_url_forcee if graphiti_tour_ollama_url_forcee
+         else ('http://127.0.0.1:' ~ graphiti_tour_ollama_pub[0]) if graphiti_tour_ollama_pub
+         else ('http://' ~ graphiti_tour_ollama_ip_vue ~ ':11434') if graphiti_tour_ollama_ip_vue
+         else '' }}
+  tags: [molecule-notest]
+
+- name: Sans Ollama, Graphiti ne peut pas calculer ses vecteurs
+  ansible.builtin.fail:
+    msg: >-
+      Conteneur {{ graphiti_tour_ollama_conteneur }} introuvable dans Docker (ni port 11434 publié, ni adresse) :
+      donner graphiti_tour_ollama_url_forcee ou remettre le conteneur d'Honcho.
+  when: (graphiti_tour_ollama_url | default('')) | length == 0
+  tags: [molecule-notest]
+
+- name: Le modèle de vecteurs nomic-embed-text est bien chargé dans Ollama (API officielle /api/tags)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_ollama_url }}/api/tags"
+    return_content: true
+    timeout: 15
+  register: graphiti_tour_ollama_modeles
+  failed_when: >-
+    graphiti_tour_ollama_modeles.status != 200 or
+    (graphiti_tour_ollama_modeles.json.models | default([]) | map(attribute='name')
+     | select('match', '^' ~ graphiti_tour_embed_modele ~ '(:|$)') | list | length) == 0
+  check_mode: false
+  tags: [molecule-notest]
+
+# Aucun appel au modèle ici (rien n'est dépensé du quota Ghost) : seulement le bout du tunnel ouvert sur la tour.
+- name: Le tunnel glm-vers-tour amène la passerelle GLM du VPS sur la tour
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ graphiti_glm_port_tour }}"
+    timeout: 20
+  check_mode: false
+  tags: [molecule-notest]
+
+# --- Configuration officielle et compose, puis les conteneurs ---
+- name: Configuration du serveur MCP de Graphiti (clés officielles de mcp_server/config/config.yaml)
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ graphiti_tour_dossier }}/config.yaml"
+    mode: "0644"
+  register: graphiti_tour_conf
+
+- name: Compose de Graphiti (FalkorDB + serveur MCP, images figées par empreinte)
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ graphiti_tour_dossier }}/compose.yaml"
+    mode: "0644"
+  register: graphiti_tour_compose_fichier
+
+- name: Script de la preuve (monté en lecture seule dans le conteneur du serveur)
+  ansible.builtin.copy:
+    src: preuve_graphiti.py
+    dest: "{{ graphiti_tour_preuve_dossier }}/preuve_graphiti.py"
+    mode: "0755"
+
+- name: Compose relu par Docker avant tout lancement (refusé = rien ne change)
+  ansible.builtin.command:
+    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
+           -f, "{{ graphiti_tour_dossier }}/compose.yaml", config, --quiet]
+  changed_when: false
+  check_mode: false
+  tags: [molecule-notest]
+
+- name: Conteneurs lancés (recréés seulement si le compose a changé ; attente de leur sonde de santé)
+  ansible.builtin.command:
+    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
+           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --quiet-pull, --remove-orphans, --wait, --wait-timeout, "300"]
+  register: graphiti_tour_up
+  changed_when: graphiti_tour_up.stderr is search('(Started|Recreated|Created|Pulled)')
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+# Le serveur lit config.yaml au démarrage seulement (fichier monté) : redémarré quand la configuration change.
+- name: Serveur MCP redémarré pour relire sa configuration
+  ansible.builtin.command:
+    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
+           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --force-recreate, --no-deps, --wait, --wait-timeout, "300", mcp]
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - graphiti_tour_conf is changed  # noqa: no-handler (redémarrage suivi tout de suite de la sonde de santé)
+    - graphiti_tour_up is not changed
+  tags: [molecule-notest]
+
+- name: Le serveur MCP répond sur le maillage (sonde /health officielle)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_url }}/health"
+    return_content: true
+    timeout: 10
+  register: graphiti_tour_sante
+  until: graphiti_tour_sante.status == 200 and (graphiti_tour_sante.json.status | default('')) == 'healthy'
+  retries: 12
+  delay: 10
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+# --- Gatus (VPS) : sonde de santé et battement de la preuve ---
+- name: VPS, dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ graphiti_tour_gatus_confd }}"
+  register: graphiti_tour_confd
+  delegate_to: "{{ graphiti_tour_vps }}"
+  tags: [molecule-notest]
+
+- name: VPS, sondes Gatus graphiti-sante et graphiti-preuve
+  ansible.builtin.template:
+    src: 59-graphiti.yaml.j2
+    dest: "{{ graphiti_tour_gatus_confd }}/{{ graphiti_tour_gatus_fichier }}"
+    mode: "0644"
+  register: graphiti_tour_conf_gatus
+  delegate_to: "{{ graphiti_tour_vps }}"
+  when: graphiti_tour_confd.stat.exists
+  tags: [molecule-notest]
+
+- name: VPS, le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+    git add services/gatus/conf.d/{{ graphiti_tour_gatus_fichier }}
+    git diff --cached --quiet -- services/gatus/conf.d/{{ graphiti_tour_gatus_fichier }} && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sondes graphiti-sante et graphiti-preuve (rôle graphiti_tour du dépôt GitOps)" \
+      -- services/gatus/conf.d/{{ graphiti_tour_gatus_fichier }}
+    echo commite
+  args:
+    executable: /bin/bash
+  register: graphiti_tour_commit_gatus
+  changed_when: "'commite' in graphiti_tour_commit_gatus.stdout"
+  delegate_to: "{{ graphiti_tour_vps }}"
+  when: graphiti_tour_conf_gatus is changed and not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: VPS, jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ graphiti_tour_vps_maison }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: graphiti_tour_jeton_vps
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ graphiti_tour_vps }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Tour, jeton Gatus du battement de la preuve (0600)
+  ansible.builtin.copy:
+    dest: "{{ graphiti_tour_gatus_env }}"
+    content: "GATUS_TOKEN={{ graphiti_tour_gatus_jeton_env | default('', true) or graphiti_tour_jeton_vps.stdout | default('') }}\n"
+    mode: "0600"
+  when: (graphiti_tour_gatus_jeton_env | default('', true) or graphiti_tour_jeton_vps.stdout | default('')) | length > 0
+  no_log: true
+  tags: [molecule-notest]
+
+# --- Preuve de travail toutes les 6 h ---
+- name: Unités de la preuve (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [graphiti-preuve.service, graphiti-preuve.timer]
+  register: graphiti_tour_unites
+
+- name: Minuterie de la preuve active
+  ansible.builtin.systemd_service:
+    name: graphiti-preuve.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ graphiti_tour_unites.changed }}"
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Une preuve a-t-elle déjà été relevée ?
+  ansible.builtin.stat:
+    path: "{{ graphiti_tour_preuve_sortie }}"
+  register: graphiti_tour_preuve_vue
+
+# Première installation : la preuve part tout de suite (en tâche de fond) au lieu d'attendre la minuterie.
+- name: Première preuve lancée tout de suite
+  ansible.builtin.systemd_service:
+    name: graphiti-preuve.service
+    scope: user
+    state: started
+    no_block: true
+  when: not ansible_check_mode and not graphiti_tour_preuve_vue.stat.exists
+  tags: [molecule-notest]

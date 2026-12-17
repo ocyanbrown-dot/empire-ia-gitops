@@ -19,6 +19,12 @@ nomad_classe: calcul
 nomad_cpu_reserve: 200
 nomad_memoire_reserve: 512
 
+# Graphiti (rôle graphiti_tour, décidé par Ocyan 17/12 18:18Z) : serveur MCP de la mémoire temporelle, sur la tour,
+# joint par le maillage. Lu par graphiti_tour (tour) et par hermes_config (VPS, qui le donne à Hermes).
+graphiti_hote: "100.64.0.2"
+graphiti_port: 8020
+# Bout tour du tunnel glm-vers-tour (host_vars/vps.yml) : agentgateway du VPS (127.0.0.1:5798) vu de la tour.
+graphiti_glm_port_tour: 25798
 # Eau (17/12) : dernier commit appliqué par chaque play utilisateur sur chaque hôte, noté sur le contrôleur (le VPS) par
 # taches/passage_fin.yml et lu par taches/passage_debut.yml pour ne pas rejouer un play qu'un commit ne touche pas.
 passage_fichier: >-

@@ -1,0 +1,62 @@
+# Géré par GitOps (rôle graphiti_tour). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Configuration officielle du serveur MCP de Graphiti (getzep/graphiti, mcp_server/config/config.yaml), mêmes clés.
+# Aucun secret ici : le mot de passe de FalkorDB arrive par la variable FALKORDB_PASSWORD (fichier 0600 de la tour).
+# Les clés « api_key » ci-dessous ne sont pas des secrets : agentgateway et Ollama n'en demandent aucune, le client
+# OpenAI officiel exige seulement une valeur non vide.
+server:
+  transport: "http"
+  host: "{{ graphiti_tour_ecoute }}"
+  port: {{ graphiti_port }}
+
+llm:
+  provider: "openai"
+  model: "{{ graphiti_tour_llm_modele }}"
+  max_tokens: 4096
+  structured_output_mode: "{{ graphiti_tour_llm_sortie }}"
+  providers:
+    openai:
+      api_key: "aucune-cle-agentgateway"
+      api_url: "{{ graphiti_tour_llm_url }}"
+
+embedder:
+  provider: "openai"
+  model: "{{ graphiti_tour_embed_modele }}"
+  dimensions: {{ graphiti_tour_embed_dimensions }}
+  providers:
+    openai:
+      api_key: "ollama"
+      api_url: "{{ graphiti_tour_ollama_url }}/v1"
+
+database:
+  provider: "falkordb"
+  providers:
+    falkordb:
+      uri: "redis://127.0.0.1:{{ graphiti_tour_falkordb_port }}"
+      password: ${FALKORDB_PASSWORD}
+      database: "default_db"
+
+graphiti:
+  group_id: "{{ graphiti_tour_groupe_defaut }}"
+  user_id: "hermes"
+  # Types d'entités officiels de mcp_server/config/config.yaml (tous gardés).
+  entity_types:
+    - name: "Preference"
+      description: "User preferences, choices, opinions, or selections (PRIORITIZE over most other types except User/Assistant)"
+    - name: "Requirement"
+      description: "Specific needs, features, or functionality that must be fulfilled"
+    - name: "Procedure"
+      description: "Standard operating procedures and sequential instructions"
+    - name: "Location"
+      description: "Physical or virtual places where activities occur"
+    - name: "Event"
+      description: "Time-bound activities, occurrences, or experiences"
+    - name: "Organization"
+      description: "Companies, institutions, groups, or formal entities"
+    - name: "Document"
+      description: "Information content in various forms (books, articles, reports, etc.)"
+    - name: "Topic"
+      description: "Subject of conversation, interest, or knowledge domain (use as last resort)"
+    - name: "Person"
+      description: "An individual human referenced in the content"
+    - name: "Object"
+      description: "Physical items, tools, devices, or possessions (use as last resort)"

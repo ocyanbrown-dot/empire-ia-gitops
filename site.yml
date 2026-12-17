@@ -214,6 +214,16 @@
     - role: restic_sauvegarde
       tags: [restic]
 
+# Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
+# Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
+# Play à part : s'il échoue (tunnel GLM ou Ollama de Honcho absents), les rôles du play de la tour sont déjà passés.
+- name: Tour, Graphiti (FalkorDB + serveur MCP officiel, preuve toutes les 6 h)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [graphiti]
+  roles:
+    - graphiti_tour
+
 # Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
 - name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)

@@ -13,6 +13,12 @@ tunnels_autossh:
     description: "Gatus du VPS visible sur la tour en 127.0.0.1:18090 (alertes Falco de la tour)"
     options: "-R 127.0.0.1:18090:127.0.0.1:8090"
     hote: tour
+  # Graphiti (rôle graphiti_tour, Ocyan 17/12 18:18Z) : son extraction de faits passe par GLM flash sur la passerelle
+  # agentgateway du VPS (127.0.0.1:5798), vue sur la tour en 127.0.0.1:25798 sans ouvrir la passerelle au maillage.
+  - nom: glm-vers-tour
+    description: "agentgateway du VPS (GLM flash) visible sur la tour en 127.0.0.1:{{ graphiti_glm_port_tour }} (Graphiti)"
+    options: "-R 127.0.0.1:{{ graphiti_glm_port_tour }}:127.0.0.1:5798"
+    hote: tour
 
 # Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
 nomad_classe: leger
