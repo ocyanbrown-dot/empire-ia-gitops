@@ -1,7 +1,9 @@
 {# Géré par GitOps (rôle coordination_github). Aucun secret ici : seulement les issues, étiquettes et assignations. #}
 coordination GitHub Issues ({{ coordination_depot }}), passage {{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}
 github-mcp-server : {{ github_mcp_version }} ({{ github_mcp_bin }})
-appel MCP réel (list_issues) : {{ (coordination_mcp.stdout | default('non fait, jeton absent')) | trim }}
+{% set mcp = (coordination_mcp.stdout | default('non fait, jeton absent')).splitlines() + [''] %}
+appel MCP réel (list_issues) : {{ mcp[0] | trim }}
+tableau Projects (projects_write) : {{ (mcp[1] | trim) or 'non fait' }}
 {% if not github_jeton.stat.exists %}
 jeton : ABSENT ({{ github_jeton_fichier }}) : Hermes n'est pas encore branché aux issues
 {% elif (coordination_issues.status | default(0)) != 200 %}
