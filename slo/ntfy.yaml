@@ -16,7 +16,7 @@ metadata:
     canari: "message canari publié toutes les 5 minutes sur un sujet à part (sujet d'alerte suffixé -canari), réponse event=message exigée"
     sens_attendu: "plus haut = mieux"
     proprietaire: "Ocyan"
-    depend_de: "Traefik du VPS, accès ntfy (ntfy.env du VPS), maillage"
+    depend_de: "tunnel autossh ntfy-vers-tour (adresse locale de ntfy, NTFY_LOCAL), accès ntfy (ntfy.env du VPS)"
 spec:
   service: ntfy
   description: "Part des messages canari acceptés par ntfy (publication HTTP authentifiée depuis la tour)."

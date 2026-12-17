@@ -25,6 +25,10 @@ graphiti_hote: "100.64.0.2"
 graphiti_port: 8020
 # Bout tour du tunnel glm-vers-tour (host_vars/vps.yml) : agentgateway du VPS (127.0.0.1:5798) vu de la tour.
 graphiti_glm_port_tour: 25798
+# Bout tour du tunnel ntfy-vers-tour (host_vars/vps.yml) : ntfy du VPS vu de la tour. Le canari ntfy et Alertmanager de la
+# tour publient par là (mesure du 17/12 20:47 UTC : adresse publique du VPS muette depuis la tour, certificat par défaut
+# de Traefik par le maillage).
+ntfy_port_tour: 18081
 # Eau (17/12) : dernier commit appliqué par chaque play utilisateur sur chaque hôte, noté sur le contrôleur (le VPS) par
 # taches/passage_fin.yml et lu par taches/passage_debut.yml pour ne pas rejouer un play qu'un commit ne touche pas.
 passage_fichier: >-
