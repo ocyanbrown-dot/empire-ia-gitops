@@ -273,7 +273,7 @@
       check_mode: false
       when: production_flux_hermes | bool and production_flux_approfondissement_monitor | bool
 
-    - name: approfondissement réveillé seulement quand son sujet change (mode monitor officiel de Hermes)
+    - name: Approfondissement réveillé seulement quand son sujet change (mode monitor officiel de Hermes)
       ansible.builtin.command:
         argv:
           - "{{ production_flux_hermes_bin }}"
