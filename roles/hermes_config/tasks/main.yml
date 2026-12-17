@@ -226,3 +226,11 @@
     dest: "/home/{{ utilisateur }}/empire-ia/etat/claude_cloud.txt"
     mode: "0644"
   changed_when: false
+
+# 17/12 18:51Z : l'identifiant de LA session cloud que Hermes réutilise (docs/REGLES_PRODUCTION.md). Sans ce fichier,
+# Hermes n'ouvre pas de nouvelle session : il le signale.
+- name: Identifiant de la session cloud réutilisée par Hermes
+  ansible.builtin.copy:
+    content: "{{ hermes_session_cloud }}\n"
+    dest: "/home/{{ utilisateur }}/empire-ia/config/session_cloud_hermes"
+    mode: "0644"
