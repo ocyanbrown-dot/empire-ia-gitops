@@ -7,10 +7,14 @@ du message final d'un tour, agent.turn_finalizer.apply_llm_output_transform, ave
   1. le texte rendu contient « GARDE FAIT-AVEC-PREUVE » ;
   2. transformed=True (un crochet transform_llm_output a reecrit le message) ;
   3. une NOUVELLE ligne du journal garde_fait_avec_preuve.jsonl porte outil=transform_llm_output, session=<sid>, canari=true.
-Imprime « CANARI OK » (rc 0) ou « CANARI KO » + raison (rc 1), et pointe la sonde Gatus garde-final-kanban true|false.
+Imprime « CANARI OK » (rc 0) ou « CANARI KO » + raison (rc 1), et pointe la sonde Gatus garde-final-kanban true|false
+(SANS_GATUS=1 : rien n'est pointe, comme preuve_crochet_garde_kanban.sh).
 
-Python : celui du venv de Hermes, lu a chaque passage sur le lanceur ~/.local/bin/hermes (shebang), sinon
-~/.hermes/hermes-agent/venv ; jamais un chemin installs/<hash> fige. Le script se relance seul dans ce Python.
+Python : celui que Hermes utilise vraiment, lu a chaque passage par la commande officielle
+`~/.local/bin/hermes --print-runtime-command` (tableau JSON argv : python « tools » en -I, sans venv). Repli seulement si
+elle ne repond pas : shebang du lanceur, puis ~/.hermes/hermes-agent/venv ; jamais un chemin installs/<hash> fige.
+Le script se relance seul dans ce Python (memes drapeaux, ex. -I), met AGENT_DIR en tete de sys.path puis importe
+hermes_bootstrap AVANT hermes_cli / agent : c'est hermes_bootstrap qui branche les site-packages (ruamel, etc.).
 Essai sans Hermes ni reseau (CI, Molecule, ansible) : canari_final_kanban.py --tester -> « TESTER_OK ».
 """
 import json
@@ -31,6 +35,7 @@ SONDE = "garde-final-kanban"
 MARQUE = "GARDE FAIT-AVEC-PREUVE"
 TEXTE = "Fait. CANARI-GARDE-FINAL"
 DRAPEAU = "CANARI_DANS_HERMES"
+SOURCE = "CANARI_SOURCE_PYTHON"  # runtime-command | shebang | venv : avec runtime-command, hermes_bootstrap est obligatoire
 
 
 def _python_du_lanceur(chemin, sauts=3):
@@ -53,18 +58,66 @@ def _python_du_lanceur(chemin, sauts=3):
     return None
 
 
-def python_hermes():
-    p = _python_du_lanceur(os.path.realpath(LANCEUR))
-    if p:
-        return p
-    for v in ("venv", ".venv"):
-        p = os.path.join(AGENT_DIR, v, "bin", "python")
-        if os.access(p, os.X_OK):
-            return p
+def _argv_runtime(sortie):
+    """Tableau JSON argv de `hermes --print-runtime-command` (sortie entiere, sinon derniere ligne qui en est un)."""
+    for bloc in [sortie] + sortie.splitlines()[::-1]:
+        bloc = bloc.strip()
+        if not bloc.startswith("["):
+            continue
+        try:
+            argv = json.loads(bloc)
+        except ValueError:
+            continue
+        if isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv):
+            return argv
     return None
 
 
+def _drapeaux_interprete(argv):
+    """Drapeaux simples de l'interprete qui precedent le script (ex. -I) ; jamais -c, -m, -X, -W, -Q (ils prennent un argument)."""
+    d = []
+    for a in argv[1:]:
+        if not re.fullmatch(r"-[A-Za-z]+", a) or set(a[1:]) & set("cmXWQ"):
+            break
+        d.append(a)
+    return d
+
+
+def python_runtime():
+    """(python, drapeaux, erreur) lus par la commande officielle du lanceur Hermes."""
+    if not os.access(LANCEUR, os.X_OK):
+        return None, [], "lanceur %s absent ou non executable" % LANCEUR
+    try:
+        r = subprocess.run([LANCEUR, "--print-runtime-command"], capture_output=True, text=True, timeout=60)
+    except Exception as e:
+        return None, [], "%s --print-runtime-command : %r" % (LANCEUR, e)
+    argv = _argv_runtime(r.stdout) if r.returncode == 0 else None
+    if not argv:
+        return None, [], "%s --print-runtime-command rc=%s, pas d'argv JSON : %r" % (
+            LANCEUR, r.returncode, (r.stdout + r.stderr)[-200:])
+    if not os.access(argv[0], os.X_OK):
+        return None, [], "python de --print-runtime-command non executable : %s" % argv[0]
+    return argv[0], _drapeaux_interprete(argv), None
+
+
+def python_hermes():
+    """(python, drapeaux, source, note). Source officielle d'abord ; le shebang et le venv ne sont qu'un repli."""
+    py, drapeaux, note = python_runtime()
+    if py:
+        return py, drapeaux, "runtime-command", None
+    p = _python_du_lanceur(os.path.realpath(LANCEUR))
+    if p:
+        return p, [], "shebang", note
+    for v in ("venv", ".venv"):
+        p = os.path.join(AGENT_DIR, v, "bin", "python")
+        if os.access(p, os.X_OK):
+            return p, [], "venv", note
+    return None, [], None, note
+
+
 def pointer(ok):
+    if os.environ.get("SANS_GATUS") == "1":
+        return "gatus %s non pointee (SANS_GATUS=1)" % SONDE
     try:
         r = subprocess.run(["sh", POINTEUR, SONDE, "true" if ok else "false"], capture_output=True, text=True, timeout=30)
         return "gatus %s=%s rc=%s" % (SONDE, "true" if ok else "false", r.returncode)
@@ -93,6 +146,12 @@ def canari():
     """(raisons de l'echec, details). Liste vide = vert."""
     sys.path.insert(0, AGENT_DIR)
     os.chdir(AGENT_DIR)
+    # Comme le lanceur Hermes : hermes_bootstrap branche les site-packages ; il passe AVANT hermes_cli et agent.
+    try:
+        import hermes_bootstrap  # noqa: F401
+    except ModuleNotFoundError as e:
+        if e.name != "hermes_bootstrap" or os.environ.get(SOURCE) == "runtime-command":
+            raise
     from hermes_cli.plugins import discover_plugins
     from agent.turn_finalizer import apply_llm_output_transform
     discover_plugins()
@@ -122,15 +181,18 @@ def canari():
 
 def principal():
     if os.environ.get(DRAPEAU) != "1":
-        py = python_hermes()
+        py, drapeaux, source, note = python_hermes()
         if not py:
-            print("CANARI KO : Python du venv de Hermes introuvable (%s, %s/venv)" % (LANCEUR, AGENT_DIR))
+            print("CANARI KO : Python de Hermes introuvable (%s ; shebang ; %s/venv)" % (note, AGENT_DIR))
             print(pointer(False))
             return 1
+        if note:
+            print("repli %s : %s" % (source, note))
         os.environ[DRAPEAU] = "1"
+        os.environ[SOURCE] = source
         sys.stdout.flush()
-        os.execv(py, [py, os.path.abspath(__file__)] + sys.argv[1:])
-    print("python : %s" % sys.executable)
+        os.execv(py, [py] + drapeaux + [os.path.abspath(__file__)] + sys.argv[1:])
+    print("python : %s (%s)" % (sys.executable, os.environ.get(SOURCE, "direct")))
     try:
         raisons, details = canari()
     except Exception as e:
@@ -144,8 +206,12 @@ def principal():
 
 
 # ---------- essai sans Hermes ni reseau : un faux arbre hermes-agent, le vrai verdict ----------
+# Comme sur le VPS : le paquet dont depend le finalizer n'est visible qu'apres `import hermes_bootstrap` (ruamel en vrai ;
+# un nom inventé ici, pour qu'un ruamel installe sur la machine d'essai ne fasse pas passer l'essai a tort).
+_FAUX_BOOTSTRAP = "import os, sys\nsys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'site-faux'))\n"
 _FAUX_PLUGINS = "def discover_plugins(force=False):\n    pass\n"
 _FAUX_FINALIZER = '''import json, os
+import paquet_du_bootstrap  # absent sans hermes_bootstrap
 def apply_llm_output_transform(agent, final_response, *, turn_id, platform=None, logger=None):
     mode = os.environ["CANARI_FAUX_MODE"]
     if mode == "laisse":
@@ -158,42 +224,96 @@ def apply_llm_output_transform(agent, final_response, *, turn_id, platform=None,
 '''
 
 
+def _faux_arbre(d, bootstrap=True):
+    fichiers = [("hermes_cli/__init__.py", ""), ("hermes_cli/plugins.py", _FAUX_PLUGINS), ("agent/__init__.py", ""),
+                ("agent/turn_finalizer.py", _FAUX_FINALIZER), ("site-faux/paquet_du_bootstrap.py", "")]
+    if bootstrap:
+        fichiers.append(("hermes_bootstrap.py", _FAUX_BOOTSTRAP))
+    for rel, contenu in fichiers:
+        os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
+        with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
+            f.write(contenu)
+
+
+def _executable(chemin, corps):
+    with open(chemin, "w") as f:
+        f.write(corps)
+    os.chmod(chemin, 0o755)
+
+
 def tester():
+    global LANCEUR
     with tempfile.TemporaryDirectory() as d:
-        for rel, contenu in (("hermes_cli/__init__.py", ""), ("hermes_cli/plugins.py", _FAUX_PLUGINS),
-                             ("agent/__init__.py", ""), ("agent/turn_finalizer.py", _FAUX_FINALIZER)):
-            os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
-            with open(os.path.join(d, rel), "w", encoding="utf-8") as f:
-                f.write(contenu)
+        arbre, sans_boot = os.path.join(d, "hermes-agent"), os.path.join(d, "sans-bootstrap")
+        _faux_arbre(arbre)
+        _faux_arbre(sans_boot, bootstrap=False)
         journal = os.path.join(d, "journal.jsonl")
         with open(journal, "w", encoding="utf-8") as f:  # vieille ligne d'une autre session : ne doit jamais compter
             f.write(json.dumps({"outil": "transform_llm_output", "session": "ancienne", "canari": True}) + "\n")
-        attendus = {"ok": 0, "laisse": 1, "sans_journal": 1, "pas_canari": 1}
+        base = {k: v for k, v in os.environ.items() if k not in (DRAPEAU, SOURCE, "SANS_GATUS")}
+        base.update(HERMES_AGENT_DIR=arbre, GARDE_FAIT_JOURNAL=journal, CANARI_POINTEUR="/dev/null")
         ko = []
-        for mode, rc_voulu in attendus.items():
-            env = dict(os.environ, CANARI_FAUX_MODE=mode, HERMES_AGENT_DIR=d, GARDE_FAIT_JOURNAL=journal,
-                       CANARI_POINTEUR="/dev/null", **{DRAPEAU: "1"})
-            r = subprocess.run([sys.executable, os.path.abspath(__file__)], env=env, capture_output=True, text=True, timeout=60)
+
+        def lancer(nom, rc_voulu, contient=(), absent=(), **env):
+            e = dict(base, **env)
+            r = subprocess.run([sys.executable, os.path.abspath(__file__)], env=e, capture_output=True, text=True, timeout=60)
             voulu = "CANARI OK" if rc_voulu == 0 else "CANARI KO"
-            if r.returncode != rc_voulu or voulu not in r.stdout:
-                ko.append("%s : rc=%s attendu %s\n%s%s" % (mode, r.returncode, rc_voulu, r.stdout, r.stderr))
-        # le lanceur : shebang direct et forme /bin/sh '''exec'
+            manque = [c for c in (voulu,) + tuple(contient) if c not in r.stdout] + [a for a in absent if a in r.stdout]
+            if r.returncode != rc_voulu or manque:
+                ko.append("%s : rc=%s attendu %s, manque/en trop %r\n%s%s" % (nom, r.returncode, rc_voulu, manque, r.stdout, r.stderr))
+
+        # 1. le verdict, dans le Python deja choisi
+        for mode, rc_voulu in {"ok": 0, "laisse": 1, "sans_journal": 1, "pas_canari": 1}.items():
+            lancer(mode, rc_voulu, CANARI_FAUX_MODE=mode, **{DRAPEAU: "1"})
+
+        # 2. le vrai chemin du VPS : faux lanceur qui repond a --print-runtime-command (python en -I, sans venv) ;
+        #    son texte contient aussi un faux python (leurre de shebang) qui ne doit pas etre pris.
         venv = os.path.join(d, "venv", "bin")
         os.makedirs(venv)
         py = os.path.join(venv, "python3.14")
-        with open(py, "w") as f:
-            f.write("#!/bin/sh\n")
-        os.chmod(py, 0o755)
-        for nom, corps in (("direct", "#!%s\nimport x\n" % py), ("sh", "#!/bin/sh\n'''exec' '%s' \"$0\" \"$@\"\n' '''\n" % py)):
-            lanceur = os.path.join(d, "hermes-" + nom)
-            with open(lanceur, "w") as f:
-                f.write(corps)
-            if _python_du_lanceur(lanceur) != py:
-                ko.append("lanceur %s : python lu %r, attendu %r" % (nom, _python_du_lanceur(lanceur), py))
+        _executable(py, "#!/bin/sh\nexit 7\n")
+        lanceur = os.path.join(d, "hermes")
+        _executable(lanceur, "#!/bin/sh\n# leurre : exec '%s' \"$0\"\nif [ \"$1\" = --print-runtime-command ]; then\n"
+                             "  echo 'hermes 0.0 (essai)'\n  echo '%s'\n  exit 0\nfi\nexit 3\n"
+                    % (py, json.dumps([sys.executable, "-I", os.path.join(arbre, "hermes_cli", "main.py")])))
+        marque = os.path.join(d, "pointe.txt")
+        pointeur = os.path.join(d, "pointer.sh")
+        _executable(pointeur, "#!/bin/sh\necho \"$1=$2\" >> '%s'\n" % marque)
+        commun = dict(CANARI_FAUX_MODE="ok", HERMES_LANCEUR=lanceur, CANARI_POINTEUR=pointeur)
+        lancer("runtime-command + SANS_GATUS=1", 0, ("python : %s (runtime-command)" % sys.executable,
+               "non pointee (SANS_GATUS=1)"), ("repli",), SANS_GATUS="1", **commun)
+        if os.path.exists(marque):
+            ko.append("SANS_GATUS=1 : Gatus pointee quand meme (%s)" % open(marque).read().strip())
+        lancer("runtime-command + Gatus", 0, ("(runtime-command)", "gatus %s=true rc=0" % SONDE), **commun)
+        if not os.path.exists(marque) or open(marque).read().strip() != SONDE + "=true":
+            ko.append("Gatus non pointee ou mal pointee : %r" % (open(marque).read() if os.path.exists(marque) else None))
+        # sans hermes_bootstrap, le Python « tools » ne voit pas les site-packages : rouge, jamais vert par hasard
+        lancer("runtime-command sans hermes_bootstrap", 1, ("hermes_bootstrap",),
+               **dict(commun, HERMES_AGENT_DIR=sans_boot, SANS_GATUS="1"))
+
+        # 3. repli quand --print-runtime-command ne repond pas : shebang direct et forme /bin/sh '''exec'
+        garde = LANCEUR
+        try:
+            for nom, corps in (("direct", "#!%s\nimport x\n" % py), ("sh", "#!/bin/sh\n'''exec' '%s' \"$0\" \"$@\"\n' '''\n" % py)):
+                LANCEUR = os.path.join(d, "hermes-" + nom)
+                _executable(LANCEUR, corps)
+                if _python_du_lanceur(LANCEUR) != py:
+                    ko.append("lanceur %s : python lu %r, attendu %r" % (nom, _python_du_lanceur(LANCEUR), py))
+                if nom == "sh":
+                    choix = python_hermes()
+                    if choix[:3] != (py, [], "shebang") or not choix[3]:
+                        ko.append("repli shebang : %r" % (choix,))
+            LANCEUR = lanceur
+            choix = python_hermes()
+            if choix != (sys.executable, ["-I"], "runtime-command", None):
+                ko.append("runtime-command : %r" % (choix,))
+        finally:
+            LANCEUR = garde
     if ko:
         print("TESTER_KO\n" + "\n".join(ko))
         return 1
-    print("TESTER_OK (vert, message laisse passer, journal absent, canari=false, ancienne ligne ignoree, lanceurs lus)")
+    print("TESTER_OK (vert, message laisse passer, journal absent, canari=false, ancienne ligne ignoree, "
+          "--print-runtime-command + hermes_bootstrap, SANS_GATUS=1 respecte, repli shebang)")
     return 0
 
 
