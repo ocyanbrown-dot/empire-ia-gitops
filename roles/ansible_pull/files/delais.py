@@ -84,6 +84,27 @@ def passage(c, fin_ts, code):
     return rendu(c)
 
 
+def synchro(c, fin_ts, applique, valide):
+    """Module 16, état « en synchro » (OpenGitOps, principe 4 : réconcilié en continu ; Flux : condition Ready quand la
+    dernière révision appliquée est la dernière tentée) : la machine porte le dernier commit de « valide » ET le dernier
+    passage est sorti à 0. Lu chaque minute par la minuterie rapide, même quand rien de neuf n'arrive (code 75).
+    Pendant qu'un commit est appliqué, l'heure ne bouge plus : le SLO rougit si l'application dépasse 6 min."""
+    if applique and applique == valide and int(c.get("passage_code", -1)) == 0:
+        c["synchro_fin"] = int(fin_ts)
+    return rendu(c)
+
+
+def lire_synchro(clone, branche):
+    """-> (commit appliqué dans le clone, commit de la branche sur GitHub) ; chaîne vide si illisible."""
+    g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
+    try:
+        applique = g("rev-parse", "HEAD").stdout.strip()
+        valide = g("ls-remote", "origin", "refs/heads/" + branche).stdout.split("\t")[0].strip()
+    except (OSError, subprocess.SubprocessError):
+        return "", ""
+    return applique, valide
+
+
 def rendu(c):
     """Texte au format d'exposition Prometheus, depuis les compteurs gardés dans etat/delais_compteurs.json."""
     lignes = []
@@ -104,6 +125,13 @@ def rendu(c):
             "# HELP empire_gitops_passage_reussi_timestamp_secondes Heure (epoch) de la fin du dernier passage sorti à 0.",
             "# TYPE empire_gitops_passage_reussi_timestamp_secondes gauge",
             "empire_gitops_passage_reussi_timestamp_secondes %d" % c.get("passage_reussi_fin", 0),
+        ]
+    if "synchro_fin" in c:
+        lignes += [
+            "# HELP empire_gitops_synchro_timestamp_secondes Dernière heure (epoch) où la machine portait le dernier commit "
+            "de valide avec un dernier passage sorti à 0.",
+            "# TYPE empire_gitops_synchro_timestamp_secondes gauge",
+            "empire_gitops_synchro_timestamp_secondes %d" % c["synchro_fin"],
         ]
     if "dernier_ts" not in c:  # compteurs d'avant le 17/12 22:40Z : les gauges du commit attendent le prochain commit
         return "\n".join(lignes) + "\n"
@@ -152,11 +180,13 @@ def ecrire_metriques(maj):
 
 def principal(clone, code, compte=None):
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
-    if str(code) == "75":  # verrou pris par le passage complet : rien appliqué, le clone peut être en pleine mise à jour
-        return 0
     os.makedirs(ETAT, exist_ok=True)
     fin = datetime.datetime.now(datetime.timezone.utc)
-    ecrire_metriques(lambda cpt: passage(cpt, fin.timestamp(), code))
+    applique, valide = lire_synchro(clone, os.environ.get("GITOPS_BRANCHE", "valide"))
+    if str(code) == "75":  # rien de neuf, ou verrou pris : rien appliqué, seul l'état « en synchro » est relu
+        ecrire_metriques(lambda cpt: synchro(cpt, fin.timestamp(), applique, valide))
+        return 0
+    ecrire_metriques(lambda cpt: (passage(cpt, fin.timestamp(), code), synchro(cpt, fin.timestamp(), applique, valide))[1])
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
     if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):
@@ -214,6 +244,17 @@ def tester():
             ko.append("passage " + x)
     if "empire_gitops_commits_appliques_total" in passage({}, 5, 0):
         ko.append("passage seul sans commit")
+    # Module 16, en synchro : seulement si le commit appliqué est celui de valide ET le dernier passage sorti à 0.
+    if "synchro" in synchro({}, 9, "a", "a"):
+        ko.append("synchro sans passage")
+    t5 = synchro(c, 300, "a", "a")
+    t6 = synchro(c, 360, "a", "b")
+    passage(c, 400, 2)
+    t7 = synchro(c, 420, "a", "a")
+    for x, t in (("empire_gitops_synchro_timestamp_secondes 300", t5), ("empire_gitops_synchro_timestamp_secondes 300", t6),
+                 ("empire_gitops_synchro_timestamp_secondes 300", t7)):
+        if x + "\n" not in t:
+            ko.append("synchro " + x)
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
