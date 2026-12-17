@@ -39,6 +39,9 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
             # Notre dépôt privé (api.github.com/repos/ocyanbrown-dot/...) répond 404 sans jeton : ce n'est pas un téléchargement,
             # c'est une lecture avec le jeton d'Ocyan, vérifiée à chaque passage par etat/coordination.txt (API 200 ou non).
             if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire|api\.github\.com/repos/ocyanbrown-dot/)", u):
+                # 17/12 (#42) : l'API de GitHub répond 403 à lychee sans jeton (limite de débit), même quand la release existe.
+                # Même vérification sur la page publique de la release, qui ne dépend pas de cette limite.
+                u = re.sub(r"^https://api\.github\.com/repos/([^/]+/[^/]+)/releases/tags/", r"https://github.com/\1/releases/tag/", u)
                 liens.add(u)
 # Dépôts apt (deb822_repository) : pas vérifiés par lychee, mais par apt lui-même (option --apt), sur Ubuntu 24.04
 # comme le VPS : même fichier source, même clé, même « apt-get update », et le paquet doit exister dans le dépôt.
