@@ -37,6 +37,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
+          # 17/12 (CI plus rapide) : paquets pip gardés entre deux passes (mêmes versions figées, rien d'autre ne change)
+          cache: pip
+          cache-dependency-path: .github/workflows/barrieres.yml
       - name: Outils officiels d'Ansible (versions figées)
         run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1" jinja2 pyyaml  # même ansible-core que le VPS
       - name: Collections en cache (clé = requirements.yml)
@@ -107,15 +110,55 @@ jobs:
         run: |
           tail -60 /tmp/lint.log 2>/dev/null | while IFS= read -r l; do echo "::error title=ansible-lint::$l"; done
 
+  # 17/12 (Ocyan 18:40Z « comment l'avancement pour être encore optimisé ? ») : une PR ne rejoue que les lots de rôles
+  # qu'elle touche (molecule/default/lots.json), chacun sur son runner, en même temps. Un push sur main rejoue TOUJOURS
+  # tout en un seul passage, comme avant : la branche valide n'avance que sur l'essai complet (sévérité inchangée).
+  lots:
+    name: 2a. Lots de Molecule à rejouer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrice: ${{ steps.lots.outputs.matrice }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2  # le commit de fusion d'une PR et son 1er parent (main) : la différence exacte avec main
+      - name: Lots touchés (PR) ou essai complet (main)
+        id: lots
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | tee /tmp/changes.txt
+            m=$(bash ci/molecule_lots.sh fichiers < /tmp/changes.txt)
+          else
+            m=$(bash ci/molecule_lots.sh tous)
+          fi
+          echo "matrice=$m" >> "$GITHUB_OUTPUT"
+          echo "Lots de Molecule rejoués : $m" >> "$GITHUB_STEP_SUMMARY"
+
   molecule:
-    name: 2. Molecule sur Ubuntu 24.04
+    name: 2. Molecule sur Ubuntu 24.04 (${{ matrix.lot.nom }})
     # en même temps que le lint (gagne 1 à 2 min) ; « valide » attend toujours les deux
+    needs: lots
+    if: needs.lots.outputs.matrice != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: ${{ fromJSON(needs.lots.outputs.matrice) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      LOTS_ESSAI: ${{ matrix.lot.lots }}
     outputs:
       passage: ${{ steps.passage.outputs.secondes }}
     steps:
       - uses: actions/checkout@v5
+      - name: Paquets pip gardés entre deux passes (mêmes versions figées)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-molecule-${{ hashFiles('.github/workflows/barrieres.yml') }}
       - name: Ansible et Molecule (versions figées), dans le Python du système comme sur le VPS
         run: |
           python3 -m venv ~/ci
@@ -150,7 +193,7 @@ jobs:
           fin=$(awk '/\[default > idempotence\] Executed/{print $1; exit}' /tmp/molecule.log)
           s=$((fin - deb))
           echo "secondes=$s" >> "$GITHUB_OUTPUT"
-          echo "Passage « rien à changer » : $s s (objectif d'Ocyan : 5 min au plus)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Passage « rien à changer » ($LOTS_ESSAI) : $s s (objectif d'Ocyan : 5 min au plus)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$s" -gt 300 ]; then
             echo "::error title=anti-glissement::le passage « rien à changer » dure $s s, plus que 5 min : commit refusé"
             exit 1
@@ -178,6 +221,7 @@ jobs:
     permissions:
       contents: write
       actions: read
+      pull-requests: read  # durée du CI de la PR fusionnée, notée avec le reste (etat/delais.txt)
     steps:
       - uses: actions/checkout@v5
         with:
@@ -206,5 +250,14 @@ jobs:
           git config user.name "Barrières" && git config user.email "barrieres@users.noreply.github.com"
           git fetch origin refs/notes/ci:refs/notes/ci 2>/dev/null || true
           p="passage_ci=${{ needs.molecule.outputs.passage }}s"
+          # 17/12 (CI plus rapide) : si ce commit vient d'une PR, durée de ses barrières (lots touchés seulement), pour
+          # mesurer avant/après dans etat/delais.txt. Lecture seule ; absente = rien ajouté.
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -n "$pr" ]; then
+            tete=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)
+            pd=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/barrieres.yml/runs?event=pull_request&head_sha=$tete&status=success" \
+              --jq '.workflow_runs[0] // empty | ((.updated_at|fromdate)-(.run_started_at|fromdate))' 2>/dev/null || true)
+            [ -n "$pd" ] && p="$p pr_$pr=${pd}s"
+          fi
           git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j $p" "$GITHUB_SHA"
           git push origin refs/notes/ci || echo "note non poussée (la branche valide a bien avancé)"

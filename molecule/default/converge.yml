@@ -105,28 +105,45 @@
       changed_when: false
       check_mode: false
   roles:
+    # 17/12 (CI plus rapide) : chaque rôle ne joue que si son lot est rejoué (lots.json ; tous sur main).
     # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
     - role: modules_retires
+      when: "'outils' in lots_essai"
       modules_retires_utilisateur: [unite-absente-molecule.service]
-    - node_exporter
-    - atop
-    - onwatch
-    - models_dev
-    - prefect_worker
-    - gitops_racine
-    - falco
-    - budget_glm
-    - bascule_glm
-    - production_juge
-    - production_flux
+    - role: node_exporter
+      when: "'noyau' in lots_essai"
+    - role: atop
+      when: "'noyau' in lots_essai"
+    - role: onwatch
+      when: "'outils' in lots_essai"
+    - role: models_dev
+      when: "'outils' in lots_essai"
+    - role: prefect_worker
+      when: "'prefect' in lots_essai"
+    - role: gitops_racine
+      when: "'outils' in lots_essai"
+    - role: falco
+      when: "'noyau' in lots_essai"
+    - role: budget_glm
+      when: "'glm' in lots_essai"
+    - role: bascule_glm
+      when: "'glm' in lots_essai"
+    - role: production_juge
+      when: "'prefect' in lots_essai"
+    - role: production_flux
+      when: "'prefect' in lots_essai"
     # ADR 0013 : plugin et canari déposés, essai du canari sur un faux Hermes ; pas de deployment (pas de serveur Prefect).
     - role: hermes_plugins
+      when: "'prefect' in lots_essai"
       hermes_plugins_deployer: false
-    - eau
+    - role: eau
+      when: "'prefect' in lots_essai"
     # 17/12 : état runtime commité sur un index privé, puis dérive du seul périmètre voulu (dépôt jetable).
     - role: etat_runtime
+      when: "'etat' in lots_essai"
       etat_runtime_depot: "{{ depot_essai }}"
     - role: derive
+      when: "'etat' in lots_essai"
       derive_depots: ["{{ depot_essai }}"]
       derive_pathspec: "{{ {depot_essai: depot_essai ~ '/config/derive_voulu.pathspec'} }}"
       derive_sonde: true
