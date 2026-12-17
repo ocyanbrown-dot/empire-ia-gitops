@@ -49,6 +49,6 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: {{ passage_litellm_demarrage }}
     mem_limit: {{ passage_litellm_memoire }}
     cpus: "{{ passage_litellm_cpus }}"

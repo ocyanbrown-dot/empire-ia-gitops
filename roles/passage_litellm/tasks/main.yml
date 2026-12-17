@@ -86,7 +86,7 @@
     - name: Conteneurs lancés (recréés seulement si le compose a changé ; attente de leur sonde de santé)
       ansible.builtin.command:
         argv: [docker, compose, -p, "{{ passage_litellm_projet }}", -f, "{{ passage_litellm_dossier }}/compose.yaml",
-               up, -d, --quiet-pull, --remove-orphans, --wait, --wait-timeout, "300"]
+               up, -d, --quiet-pull, --remove-orphans, --wait, --wait-timeout, "{{ passage_litellm_attente }}"]
       register: passage_litellm_up
       changed_when: passage_litellm_up.stderr is search('(Started|Recreated|Created|Pulled)')
       when: not ansible_check_mode
@@ -96,7 +96,7 @@
     - name: Proxy relancé pour relire sa configuration ou ses clés Langfuse
       ansible.builtin.command:
         argv: [docker, compose, -p, "{{ passage_litellm_projet }}", -f, "{{ passage_litellm_dossier }}/compose.yaml",
-               up, -d, --force-recreate, --no-deps, --wait, --wait-timeout, "300", litellm]
+               up, -d, --force-recreate, --no-deps, --wait, --wait-timeout, "{{ passage_litellm_attente }}", litellm]
       changed_when: true
       when:
         - not ansible_check_mode
@@ -156,6 +156,15 @@
              and (passage_litellm_essai.content | default('')) is not search('Missing Anthropic API Key') }}
       tags: [molecule-notest]
 
+  rescue:
+    # Un lancement raté ne coupe pas le rôle : les sondes Gatus sont quand même posées (rouge = alerte tout de suite) et le
+    # bilan en bas du rôle finit rouge en donnant la cause.
+    - name: Lancement du proxy raté, noté pour le bilan
+      ansible.builtin.set_fact:
+        passage_litellm_pret: false
+        passage_litellm_echec: "{{ ansible_failed_result.stderr_lines | default([]) | last | default(ansible_failed_result.msg | default('')) }}"
+      tags: [molecule-notest]
+
   always:
     # --- Claude Code du VPS (Hermes, son SDK Agent, toute session claude) : réglage officiel env.ANTHROPIC_BASE_URL ---
     - name: Réglages utilisateur de Claude Code
@@ -195,15 +204,6 @@
         - passage_litellm_env_voulu != (passage_litellm_reglages.env | default({}))
       tags: [molecule-notest]
 
-- name: Bilan, rouge si le proxy n'est pas prêt (Claude Code reste alors sur sa route directe)
-  ansible.builtin.assert:
-    that: passage_litellm_pret | default(false) | bool
-    fail_msg: >-
-      Proxy LiteLLM pas prêt : santé {{ passage_litellm_sante.status | default('aucune') }}, cache
-      {{ passage_litellm_cache.json.status | default('illisible') }}, essai du passage direct {{ passage_litellm_essai.status | default('aucun') }}.
-      Claude Code du VPS n'est pas routé par le proxy.
-  when: not ansible_check_mode
-  tags: [molecule-notest]
 
 # --- Gatus (VPS) : sonde de santé et battement de la preuve ---
 - name: Dossier conf.d de Gatus présent ?
@@ -306,4 +306,45 @@
     state: started
     no_block: true
   when: not ansible_check_mode and passage_litellm_unites.changed  # noqa: no-handler
+  tags: [molecule-notest]
+
+# --- Proxy pas prêt : la cause est écrite pour être lue sans accès à Docker, et le proxy est arrêté ---
+# Un proxy malade qui redémarre en boucle mange le CPU du VPS (eau) sans rien porter : il est arrêté (pas retiré, le
+# passage suivant le relance avec le dépôt à jour). Rien de secret : état Docker et journal, lignes à jeton enlevées.
+- name: Cause relevée quand le proxy n'est pas prêt (état Docker, mémoire tuée, dernières lignes du journal)
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      echo "Proxy LiteLLM pas prêt (relevé $(date -u '+%Y-%m-%d %H:%M:%SZ'), passage ansible-pull)"
+      echo "Lancement : {{ passage_litellm_echec | default('lancé, sondes du rôle pas vertes') }}"
+      echo "Limites : {{ passage_litellm_memoire }} de mémoire, {{ passage_litellm_cpus }} cœur"
+      docker inspect {{ passage_litellm_projet }}-litellm --format '{{ format_etat }}' 2>&1 || true
+      echo "Mémoire et CPU des conteneurs :"
+      docker stats --no-stream --format '{{ format_stats }}' {{ passage_litellm_projet }}-litellm {{ passage_litellm_projet }}-redis 2>&1 || true
+      echo "Dernières lignes du journal du proxy :"
+      docker logs --tail 60 {{ passage_litellm_projet }}-litellm 2>&1 | grep -viE 'bearer|authorization|sk-|secret|password|token' || true
+    } > "{{ passage_litellm_diagnostic }}"
+    docker compose -p {{ passage_litellm_projet }} -f {{ passage_litellm_dossier }}/compose.yaml stop litellm >/dev/null 2>&1 || true
+  args:
+    executable: /bin/bash
+  vars:
+    format_etat: >-
+      {% raw %}État : {{.State.Status}}, santé {{if .State.Health}}{{.State.Health.Status}}{{end}},
+      tué faute de mémoire : {{.State.OOMKilled}}, code de sortie {{.State.ExitCode}},
+      redémarrages {{.RestartCount}}, démarré {{.State.StartedAt}}{% endraw %}
+    format_stats: "{% raw %}{{.Name}} {{.MemUsage}} {{.CPUPerc}}{% endraw %}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - not (passage_litellm_pret | default(false) | bool)
+  tags: [molecule-notest]
+
+- name: Bilan, rouge si le proxy n'est pas prêt (Claude Code reste alors sur sa route directe)
+  ansible.builtin.assert:
+    that: passage_litellm_pret | default(false) | bool
+    fail_msg: >-
+      Proxy LiteLLM pas prêt : {{ passage_litellm_echec | default('') }} ; santé {{ passage_litellm_sante.status | default('aucune') }}, cache
+      {{ passage_litellm_cache.json.status | default('illisible') }}, essai du passage direct {{ passage_litellm_essai.status | default('aucun') }}.
+      Claude Code du VPS n'est pas routé par le proxy. Cause relevée dans {{ passage_litellm_diagnostic }}.
+  when: not ansible_check_mode
   tags: [molecule-notest]

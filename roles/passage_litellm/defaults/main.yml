@@ -50,9 +50,16 @@ passage_litellm_router_claude: true
 passage_litellm_reglages_claude: "{{ ansible_facts.env.HOME }}/.claude/settings.json"
 passage_litellm_modele_essai: claude-haiku-4-5
 
-# Part du VPS (eau) : conteneurs bornés.
+# Part du VPS (eau) : conteneurs bornés. Mémoire : à 768m le proxy tournait à sa limite (10 % des 7,8 Gio du VPS) et
+# redémarrait en boucle (relevé eau_top_vps.txt du 17/12 22:18Z : processus âgé de 51 s), sans jamais devenir sain.
 passage_litellm_cpus: "0.5"
-passage_litellm_memoire: 768m
+passage_litellm_memoire: 1536m
+# Démarrage lent avec un demi-cœur sur un VPS chargé : la sonde de santé attend avant de compter les échecs, et compose
+# attend plus longtemps que la sonde ait conclu.
+passage_litellm_demarrage: 180s
+passage_litellm_attente: 600
+# Diagnostic écrit quand le proxy n'est pas prêt (état Docker, mémoire tuée ou non, dernières lignes du journal).
+passage_litellm_diagnostic: "{{ dossier_empire }}/etat/passage_oblige_echec.txt"
 passage_litellm_redis_memoire: 256m
 
 # Preuve (etat/passage_oblige.txt) toutes les 15 min, battement Gatus seulement si des appels sont tracés dans Langfuse.

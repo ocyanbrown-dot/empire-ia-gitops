@@ -1,3 +1,13 @@
+## 17/12 22:35Z : proxy LiteLLM réparé, il redémarrait en boucle à sa limite de mémoire (FOCUS point 6, issue #49)
+- Cause relevée sur le VPS : le conteneur passage-litellm tournait à 10 % des 7,8 Gio du VPS, soit sa limite de 768 Mo, et
+  son processus avait 51 s (eau_top_vps.txt 22:18Z) : il redémarrait sans jamais devenir sain, et ces redémarrages
+  mangeaient environ 40 % d'un cœur du VPS. Limite portée à 1,5 Go, sonde de santé patiente 180 s au démarrage (demi-cœur
+  sur un VPS chargé), compose attend 600 s.
+- Un lancement raté ne coupe plus le rôle avant Gatus : les sondes passage-litellm-sante et passage-litellm-preuve sont
+  posées quand même (rouge = alerte tout de suite), la cause est écrite dans etat/passage_oblige_echec.txt (état Docker,
+  tué faute de mémoire ou non, redémarrages, dernières lignes du journal sans jeton) et le proxy malade est arrêté pour
+  rendre le CPU au VPS ; le passage suivant le relance avec le dépôt à jour. Le bilan finit rouge avec la cause.
+
 ## 17/12 21:45Z : HolmesGPT branché sur GLM flash par le proxy LiteLLM (FOCUS point 6, issue #49)
 - Nouveau rôle holmes_garde (VPS, sans sudo) : image officielle robustadev/holmes:0.49.0 figée par empreinte, configuration
   seulement (modèle openai/glm-flash par le proxy du rôle passage_litellm, Alertmanager et Prometheus de la tour). Jamais
