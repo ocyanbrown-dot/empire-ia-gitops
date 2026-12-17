@@ -154,6 +154,26 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
 
+- name: Routes de la tour mesurées par blackbox_exporter (public, maillage, Internet)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ blackbox_port }}/probe?module={{ item.module }}&target={{ item.cible | urlencode }}"
+    return_content: true
+  loop:
+    - {nom: "VPS, adresse publique, port 443", module: tcp_connect, cible: "{{ verite_ntfy_hote }}:443"}
+    - {nom: "VPS, adresse publique, port 22", module: tcp_connect, cible: "{{ verite_ntfy_hote }}:22"}
+    - {nom: "VPS, maillage, port 443", module: tcp_connect, cible: "{{ verite_vps_maillage }}:443"}
+    - {nom: "VPS, maillage, port 9100", module: tcp_connect, cible: "{{ verite_vps_maillage }}:9100"}
+    - {nom: "Internet, 1.1.1.1 port 443", module: tcp_connect, cible: "1.1.1.1:443"}
+    - {nom: "ntfy /v1/health par le maillage", module: ntfy_sante_maillage, cible: "https://{{ verite_vps_maillage }}/v1/health"}
+  loop_control: {label: "{{ item.nom }}"}
+  vars:
+    verite_ntfy_hote: "{{ verite_ntfy.url | urlsplit('hostname') }}"
+    verite_vps_maillage: "{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}"
+  register: verite_diag_routes
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.url | length > 0
+
 - name: Journal d'Alertmanager (dernières erreurs d'envoi)
   ansible.builtin.command:
     argv: [journalctl, --user, -u, verite-alertmanager.service, -n, "40", --no-pager, -o, cat]
@@ -169,10 +189,15 @@
     mode: "0644"
     content: |
       Diagnostic ntfy vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
-      Forme de l'adresse ntfy lue dans ntfy.env : {{ verite_ntfy.url | regex_replace('^(https?://)[^/:]+', '\\1<hôte>') }}
+      Adresse ntfy : schéma {{ verite_ntfy.url | urlsplit('scheme') }}, port {{ verite_ntfy.url | urlsplit('port') | default('par défaut', true) }}
       Hôte : {{ 'adresse privée (172.16/10./192.168./127.)'
                if (verite_ntfy.url | regex_search('//(172\.(1[6-9]|2[0-9]|3[01])|10\.|192\.168\.|127\.|localhost)'))
                else 'nom ou adresse publique' }}
+
+      == Routes de la tour (blackbox_exporter) ==
+      {% for r in (verite_diag_routes.results | default([])) %}
+      {{ r.item.nom }} : {{ 'réussi' if ((r.content | default('')) is search('(?m)^probe_success 1')) else 'échoué' }}
+      {% endfor %}
 
       == blackbox_exporter, canari ntfy en mode debug ==
       {{ (verite_diag_ntfy.content | default('non rejoué'))
