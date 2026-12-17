@@ -34,6 +34,25 @@
     force: false
   no_log: true
 
+- name: Clé maîtresse du proxy LiteLLM (0600, générée une fois, jamais réécrite ; v1.114 refuse de démarrer sans)
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_env_cle }}"
+    content: "LITELLM_MASTER_KEY=sk-{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}\n"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Clé maîtresse lue pour les essais du rôle et l'en-tête de Claude Code (jamais affichée)
+  ansible.builtin.slurp:
+    src: "{{ passage_litellm_env_cle }}"
+  register: passage_litellm_cle_lue
+  no_log: true
+
+- name: En-tête de la clé du proxy (méthode officielle x-litellm-api-key)
+  ansible.builtin.set_fact:
+    passage_litellm_entete_cle: "Bearer {{ (passage_litellm_cle_lue.content | b64decode).strip().split('=', 1)[1] }}"
+  no_log: true
+
 # Clés du projet Langfuse de la tour, lues sur la tour par le rôle langfuse_tour (fait langfuse_canari_cles), dans le play
 # de la tour ou, s'il a été sauté, dans le pré-tâche du play du passage. Sans clés lues, le fichier déjà posé reste tel quel.
 - name: Clés Langfuse du proxy (0600, écrites seulement quand la tour les a données)
@@ -119,10 +138,13 @@
     - name: Le cache Redis du proxy répond (/cache/ping officiel)
       ansible.builtin.uri:
         url: "{{ passage_litellm_url }}/cache/ping"
+        headers:
+          x-litellm-api-key: "{{ passage_litellm_entete_cle }}"
         timeout: 15
         return_content: true
       register: passage_litellm_cache
       failed_when: false   # jugé plus bas (passage_litellm_pret)
+      no_log: true
       when: not ansible_check_mode
       tags: [molecule-notest]
 
@@ -135,6 +157,7 @@
         method: POST
         headers:
           Authorization: "Bearer sk-ant-oat01-essai-passage-obligatoire-faux-jeton"
+          x-litellm-api-key: "{{ passage_litellm_entete_cle }}"
           anthropic-version: "2023-06-01"
         body_format: json
         body: {model: "{{ passage_litellm_modele_essai }}", max_tokens: 1, messages: [{role: user, content: "essai"}]}
@@ -143,6 +166,7 @@
         return_content: true
       register: passage_litellm_essai
       changed_when: false
+      no_log: true
       when: not ansible_check_mode
       tags: [molecule-notest]
 
@@ -181,16 +205,23 @@
              if passage_litellm_reglages_lus.content is defined else {} }}
       tags: [molecule-notest]
 
-    # Seule la clé env.ANTHROPIC_BASE_URL change ; une adresse posée par quelqu'un d'autre n'est jamais retirée.
+    # Seules env.ANTHROPIC_BASE_URL et la ligne x-litellm-api-key d'env.ANTHROPIC_CUSTOM_HEADERS changent ; une adresse
+    # posée par quelqu'un d'autre n'est jamais retirée, les autres lignes d'en-têtes restent.
     - name: Environnement voulu de Claude Code
       ansible.builtin.set_fact:
         passage_litellm_env_voulu: >-
-          {{ actuel | combine({'ANTHROPIC_BASE_URL': passage_litellm_url}) if route
-             else (actuel | dict2items | rejectattr('key', 'eq', 'ANTHROPIC_BASE_URL') | items2dict)
+          {{ (actuel | combine({'ANTHROPIC_BASE_URL': passage_litellm_url,
+                                'ANTHROPIC_CUSTOM_HEADERS': (([autres] if autres else []) + [entete]) | join(nl)})) if route
+             else (actuel | dict2items | rejectattr('key', 'in', ['ANTHROPIC_BASE_URL'] + ([] if autres else ['ANTHROPIC_CUSTOM_HEADERS']))
+                   | items2dict | combine({'ANTHROPIC_CUSTOM_HEADERS': autres} if autres else {}))
              if actuel.ANTHROPIC_BASE_URL | default('') == passage_litellm_url else actuel }}
       vars:
         actuel: "{{ passage_litellm_reglages.env | default({}) }}"
         route: "{{ passage_litellm_router_claude | bool and passage_litellm_pret | default(false) | bool }}"
+        entete: "x-litellm-api-key: {{ passage_litellm_entete_cle | default('') }}"
+        nl: "\n"
+        autres: "{{ (actuel.ANTHROPIC_CUSTOM_HEADERS | default('')).splitlines() | reject('match', '(?i)\\s*x-litellm-api-key\\s*:') | select | join(nl) }}"
+      no_log: true
       tags: [molecule-notest]
 
     - name: Claude Code du VPS passe par le proxy (posé si prêt, retiré sinon ; une session déjà ouverte garde son réglage)
@@ -198,6 +229,7 @@
         dest: "{{ passage_litellm_reglages_claude }}"
         content: "{{ passage_litellm_reglages | combine({'env': passage_litellm_env_voulu}) | to_nice_json(indent=2) }}\n"
         mode: "0600"
+      no_log: true   # porte la clé du proxy
       when:
         - passage_litellm_reglages is mapping
         - passage_litellm_env_voulu is mapping

@@ -5,6 +5,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 EnvironmentFile=-{{ passage_litellm_env_redis }}
+EnvironmentFile=-{{ passage_litellm_env_cle }}
 EnvironmentFile=-{{ passage_litellm_env_langfuse }}
 EnvironmentFile=-{{ passage_litellm_gatus_env }}
 # Les secrets passent par l'environnement, jamais en argument (ps les montrerait).

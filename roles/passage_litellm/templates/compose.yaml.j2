@@ -35,6 +35,9 @@ services:
     env_file:
       - path: "{{ passage_litellm_env_redis }}"
         required: true
+      # LITELLM_MASTER_KEY (0600) : v1.114 refuse de démarrer sans clé maîtresse.
+      - path: "{{ passage_litellm_env_cle }}"
+        required: true
       - path: "{{ passage_litellm_env_langfuse }}"
         required: false
     environment:
