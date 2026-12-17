@@ -1,0 +1,106 @@
+---
+# ADR 0013 (t_bd847f56, FOCUS point 4) : plugin Hermes empire-garde-sortie versionné, et canari horaire sans modèle de sa
+# branche platform=kanban (message final d'un worker kanban), mesuré par Gatus (garde-final-kanban, rôle gatus_preuves).
+- name: Dossier de chaque plugin Hermes géré par le dépôt
+  ansible.builtin.file:
+    path: "{{ hermes_plugins_dossier }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ hermes_plugins_liste }}"
+
+# Hermes charge ce plugin au démarrage (plugins.enabled de config.yaml, opt-in, non touché ici). Un changement de ce
+# fichier n'est vu qu'au prochain démarrage du gateway : le canari horaire, lui, recharge les plugins à chaque passage.
+# Pas de copie « *~ » à côté (pièce maison, docs/PIECES_MAISON.md ; la dérive la compterait) : si la version du VPS
+# différait, l'écart est écrit dans le journal d'ansible-pull (diff) et l'historique git de ~/.hermes garde l'ancienne.
+- name: Fichiers du plugin, identiques au dépôt (écart montré dans le journal s'il y en avait un)
+  ansible.builtin.copy:
+    src: "{{ item.0 }}/{{ item.1 }}"
+    dest: "{{ hermes_plugins_dossier }}/{{ item.0 }}/{{ item.1 }}"
+    mode: "0644"
+  diff: true
+  loop: "{{ hermes_plugins_liste | product(['plugin.yaml', '__init__.py']) | list }}"
+  loop_control: {label: "{{ item.0 }}/{{ item.1 }}"}
+  register: hermes_plugins_copie
+
+- name: Dossier du canari
+  ansible.builtin.file:
+    path: "{{ hermes_plugins_canari_dossier }}"
+    state: directory
+    mode: "0755"
+
+- name: Flow « garde-kanban-canari » et canari du message final kanban (sans modèle)
+  ansible.builtin.copy:
+    src: "canari/{{ item }}"
+    dest: "{{ hermes_plugins_canari_dossier }}/{{ item }}"
+    mode: "0755"
+  loop: "{{ hermes_plugins_canari_fichiers }}"
+  register: hermes_plugins_canari
+
+# Essai sans Hermes ni réseau : le verdict du canari (vert, message laissé passer, journal absent, canari=false,
+# vieille ligne ignorée) et la lecture du Python de Hermes sur son lanceur. Tourne aussi en essai à blanc.
+- name: Essai du canari sur un faux Hermes
+  ansible.builtin.command:
+    argv: [python3, "{{ role_path }}/files/canari/canari_final_kanban.py", --tester]
+  register: hermes_plugins_essai
+  changed_when: false
+  check_mode: false
+  failed_when: hermes_plugins_essai.rc != 0 or 'TESTER_OK' not in hermes_plugins_essai.stdout
+
+# ~/.hermes et ~/empire-ia sont des dépôts git surveillés par le rôle derive : le changement est commité avec sa raison.
+- name: Le changement est commité dans le dépôt git local qui porte le fichier (s'il y en a un et qu'il ne l'ignore pas)
+  ansible.builtin.shell: |
+    set -e
+    for f in {{ hermes_plugins_changes | map('quote') | join(' ') }}; do
+      d=$(dirname "$f"); b=$(basename "$f")
+      git -C "$d" rev-parse --git-dir >/dev/null 2>&1 || continue
+      if git -C "$d" check-ignore -q -- "$b"; then continue; fi
+      git -C "$d" add -- "$b"
+      if git -C "$d" diff --cached --quiet -- "$b"; then continue; fi
+      git -C "$d" -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+        commit -q -m "Garde de sortie et canari final kanban (ADR 0013, rôle hermes_plugins du dépôt GitOps)" -- "$b"
+      echo "commite $f"
+    done
+  args:
+    executable: /bin/bash
+  vars:
+    hermes_plugins_changes: >-
+      {{ (hermes_plugins_copie.results + hermes_plugins_canari.results) | selectattr('changed') | map(attribute='dest') | list }}
+  register: hermes_plugins_commit
+  changed_when: "'commite' in hermes_plugins_commit.stdout"
+  # essai à blanc d'abord : ses résultats de copie n'ont pas de « dest »
+  when: not ansible_check_mode and hermes_plugins_changes | length > 0
+
+- name: Deployment Prefect du canari (ré)enregistré seulement s'il manque ou si le flow a changé
+  when: hermes_plugins_deployer | bool and not ansible_check_mode
+  block:
+    - name: Python de Prefect (celui du worker), lu sur la machine
+      ansible.builtin.shell: |
+        set -o pipefail
+        readlink -f "{{ hermes_plugins_prefect }}" | xargs dirname | sed 's|$|/python|'
+      args:
+        executable: /bin/bash
+      register: hermes_plugins_python
+      changed_when: false
+
+    - name: Deployment du canari lu dans Prefect
+      ansible.builtin.command:
+        argv: ["{{ hermes_plugins_prefect }}", deployment, inspect, "{{ hermes_plugins_deployment }}"]
+      environment:
+        PREFECT_API_URL: "{{ hermes_plugins_api }}"
+      register: hermes_plugins_inspect
+      changed_when: false
+      failed_when: false
+
+    # Même commande que l'installation manuelle (flow.from_source(...).deploy, --installer) : idempotente côté Prefect.
+    - name: Deployment du canari (ré)enregistré (pool eau, file vps, 3600 s)
+      ansible.builtin.command:
+        argv: ["{{ hermes_plugins_python.stdout }}", flow_canari_garde.py, --installer]
+        chdir: "{{ hermes_plugins_canari_dossier }}"
+      environment:
+        PREFECT_API_URL: "{{ hermes_plugins_api }}"
+      register: hermes_plugins_deploi
+      changed_when: "'DEPLOIEMENT_OK' in hermes_plugins_deploi.stdout"
+      failed_when: hermes_plugins_deploi.rc != 0 or 'DEPLOIEMENT_OK' not in hermes_plugins_deploi.stdout
+      when: >-
+        hermes_plugins_canari.changed or hermes_plugins_inspect.rc != 0
+        or 't_bd847f56' not in hermes_plugins_inspect.stdout

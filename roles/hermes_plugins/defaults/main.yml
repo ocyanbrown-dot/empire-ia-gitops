@@ -1,0 +1,15 @@
+---
+# ADR 0013 (t_bd847f56) : le plugin Hermes empire-garde-sortie (crochet officiel transform_llm_output) était hors git.
+# Ce rôle le dépose tel quel, plus le canari horaire sans modèle qui prouve sa branche platform=kanban.
+hermes_plugins_dossier: "{{ ansible_facts.env.HOME }}/.hermes/plugins"
+hermes_plugins_liste: [empire-garde-sortie]
+# Flow Prefect « garde-kanban-canari » (deployment « horaire ») et son 2e contrôle : même dossier qu'avant le dépôt,
+# pour que l'entrypoint du deployment ne change pas.
+hermes_plugins_canari_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/vole/evaluateurs-traces"
+hermes_plugins_canari_fichiers: [flow_canari_garde.py, canari_final_kanban.py]
+hermes_plugins_deployment: garde-kanban-canari/horaire
+# Python et binaire de Prefect : ceux du worker (rôle prefect_worker), lus sur la machine comme production_flux.
+hermes_plugins_prefect: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
+hermes_plugins_api: http://127.0.0.1:4200/api
+# Faux sur une machine sans serveur Prefect (Molecule).
+hermes_plugins_deployer: true

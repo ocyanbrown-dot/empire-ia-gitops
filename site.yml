@@ -125,6 +125,18 @@
         - name: Échec de production_flux noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_flux'] }}"
+    # ADR 0013 (t_bd847f56, focus point 4) : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du
+    # message final kanban dans le deployment Prefect garde-kanban-canari/horaire (sonde garde-final-kanban, gatus_preuves).
+    - name: Module hermes_plugins
+      tags: [hermes_plugins, hermes]
+      block:
+        - name: Rôle hermes_plugins
+          ansible.builtin.import_role:
+            name: hermes_plugins
+      rescue:
+        - name: Échec de hermes_plugins noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['hermes_plugins'] }}"
     - name: Module eau
       tags: [eau]
       block:
