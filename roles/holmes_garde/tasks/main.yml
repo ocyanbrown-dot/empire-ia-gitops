@@ -1,0 +1,86 @@
+---
+# HolmesGPT (issue #49, couche 3 de l'anti-glissement, Ocyan 17/12 17:15) : une vraie alerte d'Alertmanager analysée par
+# GLM flash via le proxy LiteLLM du VPS, résultat dans etat/garde_derive_holmes.txt. Utilisateur seulement, aucun sudo.
+# Focus : point 6 (le module est prouvé sur une vraie alerte). molecule-notest : la machine du CI n'a ni la tour, ni le proxy.
+
+- name: Dossier de la configuration de HolmesGPT
+  ansible.builtin.file:
+    path: "{{ holmes_garde_dossier }}"
+    state: directory
+    mode: "0700"
+
+- name: Configuration officielle de HolmesGPT (modèle GLM flash par le proxy, Alertmanager et Prometheus de la tour)
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ holmes_garde_dossier }}/config.yaml"
+    mode: "0600"
+
+- name: Unité d'analyse d'une alerte
+  ansible.builtin.template:
+    src: holmes-garde@.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/holmes-garde@.service"
+    mode: "0644"
+
+
+- name: Image officielle de HolmesGPT présente (figée par somme)
+  ansible.builtin.command:
+    argv: [docker, pull, --quiet, "{{ holmes_garde_image }}"]
+  register: holmes_garde_pull
+  changed_when: false
+  tags: [molecule-notest]
+
+# --- Essai sur une vraie alerte : une seule fois, et jamais quand le quota de GLM (Ghost) est épuisé ---
+- name: Résultat d'une analyse déjà là ?
+  ansible.builtin.stat:
+    path: "{{ holmes_garde_resultat }}"
+  register: holmes_garde_deja
+
+- name: Quota de la semaine de Ghost (GLM) lu
+  ansible.builtin.slurp:
+    src: "{{ holmes_garde_quota_ghost }}"
+  register: holmes_garde_quota
+  failed_when: false
+  when: not holmes_garde_deja.stat.exists or holmes_garde_deja.stat.size == 0
+
+- name: Alertes qui tirent en ce moment dans Alertmanager (par le tunnel)
+  ansible.builtin.uri:
+    url: "{{ holmes_garde_alertmanager_url }}/api/v2/alerts?active=true&silenced=false&inhibited=false"
+    return_content: true
+  register: holmes_garde_alertes
+  failed_when: false
+  when:
+    - holmes_garde_quota.content is defined
+    - not ((holmes_garde_quota.content | b64decode | from_json).epuise | default(true))
+  tags: [molecule-notest]
+
+- name: Alerte réelle choisie (la plus ancienne, hors Watchdog)
+  ansible.builtin.set_fact:
+    holmes_garde_alerte: >-
+      {{ (holmes_garde_alertes.json
+          | rejectattr('labels.alertname', 'in', holmes_garde_alertes_ignorees)
+          | sort(attribute='startsAt') | map(attribute='labels.alertname') | first) | default('', true) }}
+  when:
+    - holmes_garde_alertes.status | default(0) == 200
+    - holmes_garde_alertes.json | default([]) | rejectattr('labels.alertname', 'in', holmes_garde_alertes_ignorees) | list | length > 0
+  tags: [molecule-notest]
+
+- name: Analyse de l'alerte par HolmesGPT lancée (en tâche de fond, résultat dans etat/garde_derive_holmes.txt)
+  ansible.builtin.systemd_service:
+    scope: user
+    name: "holmes-garde@{{ holmes_garde_alerte }}.service"
+    state: started
+    no_block: true
+    daemon_reload: true  # l'analyse est rare : l'unité est relue à chaque lancement, à jour même si elle a changé avant
+  when: holmes_garde_alerte | default('') | length > 0
+  tags: [molecule-notest]
+
+- name: Pourquoi aucune analyse n'est lancée à ce passage
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'analyse déjà faite (' ~ holmes_garde_resultat ~ ')' if holmes_garde_deja.stat.exists and holmes_garde_deja.stat.size > 0
+         else 'quota de Ghost épuisé ou illisible, essai au premier passage après la remise à zéro'
+           if holmes_garde_alertes.status is not defined
+         else 'Alertmanager injoignable par le tunnel (statut ' ~ (holmes_garde_alertes.status | default('?')) ~ ')'
+           if holmes_garde_alertes.status | default(0) != 200
+         else 'aucune vraie alerte ne tire en ce moment' }}
+  when: holmes_garde_alerte | default('') | length == 0
