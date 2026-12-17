@@ -44,7 +44,7 @@ class Panne(Exception):
 
 def chemins(racine):
     return dict(appro=f"{racine}/etat/approbations.jsonl", juge=f"{racine}/etat/juge/journal.jsonl",
-                verdict=f"{racine}/etat/verdict_ocyan.json",
+                verdict=f"{racine}/etat/verdict_ocyan.json", paroles=f"{racine}/etat/paroles_ocyan.json",
                 trials=f"{racine}/etat/trials_publies.jsonl", insights=f"{racine}/etat/insights_gagnants.json",
                 sortie=f"{racine}/etat/juge_fiabilite.json", hist=f"{racine}/etat/juge_fiabilite.jsonl")
 
@@ -94,7 +94,8 @@ def verdicts_ocyan(lignes, motifs=()):
         r = base(m.get("fichier"))
         if r:
             out[r] = "A_REFAIRE"
-            source[r] = "conversation (retire par Hermes sur parole d'Ocyan)"
+            source[r] = ("conversation (gardée par GitOps)" if m.get("par") == "gitops"
+                         else "conversation (retire par Hermes sur parole d'Ocyan)")
     reel_de_n = {}
     for d in lignes:
         if d.get("type") == "reel":
@@ -181,7 +182,7 @@ def mesure_trials(trials, insights, juge, maintenant):
 
 def evaluer(racine, maintenant):
     p = chemins(racine)
-    ocy, par_source = verdicts_ocyan(lire_jsonl(p["appro"], True), lire_motifs(p["verdict"]))
+    ocy, par_source = verdicts_ocyan(lire_jsonl(p["appro"], True), lire_motifs(p["verdict"]) + lire_motifs(p["paroles"]))
     jug = verdicts_juge(lire_jsonl(p["juge"], True))
     trials = lire_jsonl(p["trials"], False)
     try:

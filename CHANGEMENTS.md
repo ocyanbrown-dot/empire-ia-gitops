@@ -1,5 +1,23 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 13:00 UTC : lot 10d, la chaîne des Reels a enfin un chef d'orchestre et quelqu'un qui le lance
+- Cause racine de la production nulle : les modules existaient mais rien ne les appelait. Ocyan 17/12 02:05 :
+  « c'est qui bordel… où est cette personne? ». Réponse posée : Hermes lance, Prefect orchestre, Gatus prouve.
+- `docs/PLAN_PRODUCTION.md` → `etat/plan_production.md` : lu d'abord par Hermes et par chaque lot.
+- Rôle `production_flux` : flux Prefect « reel » (une tâche par appel de module, 10 étapes, une sonde Gatus par étape,
+  `reel-bout-en-bout`), 3 muscles seulement (texte, juge, DM) avec `cache_policy=INPUTS`, réserve de calcul unique
+  (VPS, tour, portables, Claude, RunPod) placée par la règle « eau », RunPod payant toujours en dernier et sur OK d'Ocyan.
+  Déploiements `etape/vps` et `etape/tour` faits par chaque machine.
+- Hermes : cron `chaine-reel-lancer` 05:30 heure de Sherbrooke (script, sans modèle) ; cron `chaine-reel-reparer`
+  toutes les 30 min, le modèle ne se réveille que si les étapes rouges changent, il ouvre la réparation lui-même.
+- `controle_visages.py` (MediaPipe) : donne à Remotion la bande centrée hors visages et refuse un rendu dont le texte
+  couvre un visage (sonde `reel-texte-hors-visages`). Règle d'Ocyan 17/12 02:05 sur le Reel Grace 16/12 REEL_2.
+- Ce NON est gardé par GitOps : `etat/paroles_ocyan.json`, ajouté aux motifs de `verdict_ocyan.json`, lu par le juge.
+- `appels_repetes.py` : appels au modèle vus 2 fois ou plus en 7 jours (Langfuse + empreinte de la porte), chacun
+  devient du code (sonde `reel-appels-repetes`).
+- Rien de maison du PC (garde-cout.ps1, registre-publie.py, outils du QG) : remplacés par la garde GLM + agentgateway
+  + plafond de dépense Prefect, et NocoDB + sync_publie_graph.py.
+
 ## 17/12 01:35 UTC : retour aux blocs collés, application automatique en pause
 - Ocyan 01:25 UTC : « je veux recommencer à coller les blocs dans le terminal… je dois savoir tout ce qui se passe ».
 - `gitops_application_auto: false` et `gitops_racine_auto: false` : minuteries ansible-pull et root arrêtées et désactivées

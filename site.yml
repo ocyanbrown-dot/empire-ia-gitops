@@ -107,6 +107,16 @@
         - name: Échec de production_juge noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_juge'] }}"
+    - name: Module production_flux
+      tags: [production_flux]
+      block:
+        - name: Rôle production_flux
+          ansible.builtin.import_role:
+            name: production_flux
+      rescue:
+        - name: Échec de production_flux noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_flux'] }}"
     - name: Bilan, rouge si un module a échoué
       ansible.builtin.fail:
         msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
@@ -118,6 +128,8 @@
   roles:
     - role: prefect_worker
       tags: [prefect]
+    - role: production_flux
+      tags: [production_flux]
     - role: derive
       tags: [derive]
     - role: etckeeper

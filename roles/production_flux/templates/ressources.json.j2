@@ -1,0 +1,15 @@
+{# Géré par GitOps (rôle production_flux). Une seule réserve de calcul, règle « eau » d'Ocyan (16/12 18:40) : chaque
+   étape va à la machine la moins chargée en % de sa capacité ; une machine payante (RunPod) passe après les gratuites
+   et seulement avec l'OK d'Ocyan pour le lot (fichier_ok posé par lui, jamais par un agent). #}
+{"ressources": {
+  "vps": {"pool": "vps", "types": ["cpu", "saas"], "node_exporter": "http://100.64.0.1:9100/metrics",
+          "role": "VPS : appels aux services en ligne (Higgsfield, Eversell, LinkTwin, Graph) et petits calculs"},
+  "tour": {"pool": "tour", "types": ["cpu", "gpu"], "gpu_a_mesurer": true, "node_exporter": "http://100.64.0.2:9100/metrics",
+           "role": "tour GTX 1050 : rendus, ffmpeg, SAM 2 / MatAnyone 2 / ProPainter si sa mémoire suffit (mesurée)"},
+  "portable": {"pool": "portable", "types": ["cpu"], "role": "portable Windows d'Ocyan, sur secteur seulement (lot 10e : worker Prefect)"},
+  "portables-pere": {"pool": "portables-pere", "types": ["cpu"], "role": "portables du père sous Ubuntu (quand Ocyan dit go)"},
+  "claude": {"cli": "~/.local/bin/claude", "types": ["llm"], "role": "Claude Code : les 3 muscles (texte, juge, DM), cache Prefect"},
+  "runpod": {"types": ["gpu"], "depense": true, "module": "runpod-workers/worker-comfyui + ComfyUI",
+             "fichier_ok": "~/.config/empire-ia/ok_depense_runpod", "fichier_cle": "~/.config/empire/runpod.cle",
+             "role": "GPU payant à la seconde quand la 1050 ne suffit pas ; compte et chaque lot = OK d'Ocyan, coût estimé affiché"}
+}}

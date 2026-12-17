@@ -1,0 +1,16 @@
+---
+# Chaîne des Reels (lot 10d, 17/12). Ordre d'Ocyan 01:53 UTC : « il nous faut un plan… LLM ne deviennent que les muscles
+# a des moments clées » ; 02:01 : « unifier toutes les ressources… sa fait partie du setup » ; 02:05 : « c'est qui
+# bordel… pourquoi personne ne prend l'initiative » -> Hermes lance la chaîne chaque jour et ouvre lui-même les réparations.
+# Modules : Prefect (PrefectHQ/prefect), Hermes Agent cron + kanban (NousResearch/hermes-agent), Gatus (TwiN/gatus),
+# MediaPipe (google-ai-edge/mediapipe), Langfuse (langfuse/langfuse), Claude Code. Notre code = colle seulement.
+production_flux_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect"
+production_flux_prefect: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
+production_flux_api: http://127.0.0.1:4200/api
+production_flux_ressources: "{{ ansible_facts.env.HOME }}/.config/empire-ia/ressources.json"
+production_flux_hermes: true
+production_flux_deployer: true
+production_flux_hermes_bin: "{{ ansible_facts.env.HOME }}/.local/bin/hermes"
+# Heure où Hermes lance la chaîne (heure de Sherbrooke) : avant les publications de 11:00, 14:00, 17:00.
+production_flux_heure: "30 5 * * *"
+production_flux_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"

@@ -4,3 +4,16 @@
 production_juge_scripts: "{{ dossier_empire }}/scripts"
 # Faux seulement dans Molecule : la machine neuve n'a ni approbations.jsonl ni journal du juge.
 production_juge_mesurer: true
+# Verdicts qu'Ocyan a dits en conversation, gardés par GitOps dans etat/paroles_ocyan.json (fichier à GitOps seul : la pièce
+# qui réécrit verdict_ocyan.json ne peut pas les effacer). Ajoutés aussi aux motifs de verdict_ocyan.json pour les autres
+# lecteurs. Une ligne = sa parole, jamais une déduction.
+production_juge_paroles_note: "Verdicts dits par Ocyan en conversation, tenus par le dépôt GitOps (rôle production_juge)"
+production_juge_paroles:
+  - compte: alwaysgraceblair
+    fichier: alwaysgraceblair_2026-12-16_REEL_2.mp4
+    motif: >-
+      texte sur les visages ; Ocyan 17/12 02:05 UTC : « NON. LE TEXTE EST SUR LEURS VISAGE. DU TEXTE DOIT TOUJOURS ÊTRE
+      CENTRÉ ET LAISSER LE VIEWER VOIR L'EXPRESSION FACIALE DES ACTEURS. C'EST LOGIQUE »
+    t: "2026-12-17T02:05:50Z"
+    source: "parole d'Ocyan (conversation 17/12)"
+    par: gitops

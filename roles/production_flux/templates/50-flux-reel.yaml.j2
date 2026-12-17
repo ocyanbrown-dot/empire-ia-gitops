@@ -1,0 +1,11 @@
+# Géré par GitOps (rôle production_flux, lot 10d). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Une sonde par étape de la chaîne des Reels : verte seulement si l'étape a tourné pour de vrai aujourd'hui (poussée par
+# le flux Prefect « reel » que Hermes lance chaque jour). 26 h sans passage = rouge.
+external-endpoints:
+  - {name: reel-ressources, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+{% for e in ['01-chasse', '02-dissection', '03-texte', '04-effacement', '05-detourage', '06-generation', '07-incrustation', '08-finition', '09-juge', '10-livraison'] %}
+  - {name: reel-{{ e }}, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+{% endfor %}
+  - {name: reel-bout-en-bout, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: reel-texte-hors-visages, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: reel-appels-repetes, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}

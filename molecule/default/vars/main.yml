@@ -8,3 +8,5 @@ prefect_nom_worker: ci-1
 prefect_limite: 1
 prefect_unite: prefect-worker-vps.service
 production_juge_mesurer: false   # pas d'approbations.jsonl sur la machine neuve
+production_flux_hermes: false   # pas de Hermes sur la machine neuve
+production_flux_deployer: false # pas de serveur Prefect sur la machine neuve

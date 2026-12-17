@@ -1,0 +1,198 @@
+---
+# Chaîne des Reels : un flux Prefect « reel » (une tâche par appel de module), lancé chaque jour par Hermes, une sonde
+# Gatus par étape. Posé sur le VPS (flux, Hermes, sondes) et sur la tour (worker qui reçoit les travaux lourds).
+- name: Dossier du flux
+  ansible.builtin.file:
+    path: "{{ production_flux_dossier }}"
+    state: directory
+    mode: "0755"
+
+- name: Flux « reel » et son déployeur, même fichier sur chaque machine
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ production_flux_dossier }}/{{ item }}"
+    mode: "0755"
+  loop: [flux_reel.py, deployer_flux.py]
+
+- name: Python de Prefect (celui du worker), lu sur la machine
+  ansible.builtin.shell: |
+    set -o pipefail
+    readlink -f "{{ production_flux_prefect }}" | xargs dirname | sed 's|$|/python|'
+  args:
+    executable: /bin/bash
+  register: production_flux_python
+  changed_when: false
+  check_mode: false
+
+- name: Essai du flux sans réseau (placement « eau », 10 étapes, 3 muscles en cache)
+  ansible.builtin.command:
+    argv: ["{{ production_flux_python.stdout }}", flux_reel.py, --tester]
+    chdir: "{{ production_flux_dossier }}"
+  register: production_flux_essai
+  changed_when: false
+  failed_when: production_flux_essai.rc != 0 or 'FLUX_OK' not in production_flux_essai.stdout
+  when: not ansible_check_mode
+
+- name: Déploiement de l'étape sur le pool de cette machine (les travaux placés ici)
+  ansible.builtin.command:
+    argv: ["{{ production_flux_python.stdout }}", deployer_flux.py, --pool, "{{ prefect_pool }}", --dossier, "{{ production_flux_dossier }}"]
+    chdir: "{{ production_flux_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ production_flux_api }}"
+  register: production_flux_deploi
+  changed_when: "'DEPLOI etape/' in production_flux_deploi.stdout"
+  when: production_flux_deployer | bool and not ansible_check_mode
+
+- name: Partie VPS (flux lancé par Hermes, contrôle des visages, appels répétés, sondes, plan)
+  when: prefect_pool == 'vps'
+  block:
+    - name: Dossier de configuration d'Empire IA présent ?
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.config/empire-ia"
+      register: production_flux_conf
+
+    - name: Dossier de configuration d'Empire IA créé s'il manque (jamais retouché s'il existe)
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.config/empire-ia"
+        state: directory
+        mode: "0700"
+      when: not production_flux_conf.stat.exists
+
+    - name: Contrôle « texte hors visages » et rapport des appels répétés
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ production_flux_dossier }}/{{ item }}"
+        mode: "0755"
+      loop: [controle_visages.py, appels_repetes.py]
+
+    - name: Essai du rapport des appels répétés
+      ansible.builtin.command:
+        argv: [python3, "{{ production_flux_dossier }}/appels_repetes.py", --tester]
+      register: production_flux_rep
+      changed_when: false
+      failed_when: production_flux_rep.rc != 0 or 'REPETES_OK' not in production_flux_rep.stdout
+      when: not ansible_check_mode
+
+    - name: Python qui a MediaPipe (venv existant), lu sur la machine
+      ansible.builtin.shell: |
+        set -o pipefail
+        d=$(find "{{ ansible_facts.env.HOME }}" -maxdepth 7 -type d -path '*/site-packages/mediapipe' -not -path '*/.cache/*' 2>/dev/null | head -1)
+        [ -n "$d" ] && echo "${d%/lib/*}/bin/python" || true
+      args:
+        executable: /bin/bash
+      register: production_flux_mp
+      changed_when: false
+      check_mode: false
+
+    - name: Où est MediaPipe (lu par le flux et par le bloc)
+      ansible.builtin.copy:
+        dest: "{{ ansible_facts.env.HOME }}/.config/empire-ia/visages.env"
+        content: "VISAGES_PYTHON={{ production_flux_mp.stdout | default('', true) }}\n"
+        mode: "0644"
+
+    - name: Essai du contrôle des visages avec le python de MediaPipe
+      ansible.builtin.command:
+        argv: ["{{ production_flux_mp.stdout }}", "{{ production_flux_dossier }}/controle_visages.py", --tester]
+      register: production_flux_vis
+      changed_when: false
+      failed_when: production_flux_vis.rc != 0 or 'VISAGES_OK' not in production_flux_vis.stdout
+      when: production_flux_mp.stdout | length > 0 and not ansible_check_mode
+
+    - name: Carte des ressources (VPS, tour, portables, Claude, RunPod)
+      ansible.builtin.template:
+        src: ressources.json.j2
+        dest: "{{ production_flux_ressources }}"
+        mode: "0644"
+
+    - name: Plan de production posé là où Hermes et chaque lot le lisent d'abord
+      ansible.builtin.copy:
+        src: "{{ role_path }}/../../docs/PLAN_PRODUCTION.md"
+        dest: "{{ dossier_empire }}/etat/plan_production.md"
+        mode: "0644"
+
+    - name: Scripts des tâches Hermes (lancer la chaîne, surveiller ses étapes)
+      ansible.builtin.copy:
+        src: "hermes/{{ item }}"
+        dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
+        mode: "0755"
+      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh]
+      when: production_flux_hermes | bool
+
+    - name: Tâches cron d'Hermes déjà là ?
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import json,sys; j=json.load(open(sys.argv[1])); print(' '.join(x.get('name','') for x in j.get('jobs',[])))"
+          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
+      register: production_flux_cron
+      changed_when: false
+      check_mode: false
+      when: production_flux_hermes | bool
+
+    - name: Hermes lance la chaîne chaque jour (script sans modèle)
+      ansible.builtin.command:
+        argv:
+          - "{{ production_flux_hermes_bin }}"
+          - cron
+          - create
+          - "{{ production_flux_heure }}"
+          - --name
+          - chaine-reel-lancer
+          - --script
+          - chaine_reel_lancer.sh
+          - --no-agent
+          - --timezone
+          - America/Toronto
+          - --deliver
+          - local
+      changed_when: true
+      when: production_flux_hermes | bool and not ansible_check_mode and 'chaine-reel-lancer' not in production_flux_cron.stdout.split()
+
+    - name: Hermes surveille chaque étape et ouvre lui-même la réparation (modèle seulement quand l'état change)
+      ansible.builtin.command:
+        argv:
+          - "{{ production_flux_hermes_bin }}"
+          - cron
+          - create
+          - 30m
+          - "{{ lookup('ansible.builtin.file', 'hermes/consigne_reparer.txt') }}"
+          - --name
+          - chaine-reel-reparer
+          - --monitor-script
+          - chaine_reel_rouges.sh
+          - --timezone
+          - America/Toronto
+          - --deliver
+          - local
+      changed_when: true
+      when: production_flux_hermes | bool and not ansible_check_mode and 'chaine-reel-reparer' not in production_flux_cron.stdout.split()
+
+    - name: Dossier conf.d de Gatus présent ?
+      ansible.builtin.stat:
+        path: "{{ production_flux_gatus_confd }}"
+      register: production_flux_gatus
+
+    - name: Sondes de la chaîne dans Gatus (une par étape, texte hors visages, appels répétés)
+      ansible.builtin.template:
+        src: 50-flux-reel.yaml.j2
+        dest: "{{ production_flux_gatus_confd }}/50-flux-reel.yaml"
+        mode: "0644"
+      when: production_flux_gatus.stat.exists
+
+    - name: Le changement de config Gatus est commité avec sa raison
+      ansible.builtin.shell: |
+        set -e
+        cd "{{ dossier_empire }}"
+        git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+        git add services/gatus/conf.d/50-flux-reel.yaml
+        git diff --cached --quiet && exit 0
+        git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+          commit -q -m "Gatus : sondes de la chaîne des Reels (lot 10d, rôle production_flux du dépôt GitOps)" \
+          -- services/gatus/conf.d/50-flux-reel.yaml
+        echo commite
+      args:
+        executable: /bin/bash
+      register: production_flux_commit
+      changed_when: "'commite' in production_flux_commit.stdout"
+      when: production_flux_gatus.stat.exists and not ansible_check_mode

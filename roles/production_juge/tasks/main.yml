@@ -12,6 +12,38 @@
     mode: "0755"
     backup: true
 
+- name: Tes verdicts dits en conversation, gardés par GitOps (fichier à GitOps seul)
+  ansible.builtin.copy:
+    dest: "{{ dossier_empire }}/etat/paroles_ocyan.json"
+    content: "{{ {'note': production_juge_paroles_note, 'motifs': production_juge_paroles} | to_nice_json }}\n"
+    mode: "0644"
+
+- name: Les mêmes verdicts ajoutés aux motifs de verdict_ocyan.json, s'ils n'y sont pas (pour les autres lecteurs)
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import json, os, sys
+        p, paroles = sys.argv[1], json.loads(sys.argv[2])
+        d = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+        m = d.setdefault("motifs", [])
+        vus = {(x.get("fichier"), x.get("motif")) for x in m if isinstance(x, dict)}
+        n = 0
+        for x in paroles:
+            if (x["fichier"], x["motif"]) not in vus:
+                m.append(x)
+                n += 1
+        if n:
+            json.dump(d, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            os.replace(p + ".tmp", p)
+        print("ajoutes=%d" % n)
+      - "{{ dossier_empire }}/etat/verdict_ocyan.json"
+      - "{{ production_juge_paroles | to_json }}"
+  register: production_juge_ajout
+  changed_when: "'ajoutes=0' not in production_juge_ajout.stdout"
+  when: not ansible_check_mode
+
 - name: Essai synthétique du compteur (rouge si une règle casse)
   ansible.builtin.command:
     argv: [python3, "{{ production_juge_scripts }}/juge_fiabilite.py", --tester]

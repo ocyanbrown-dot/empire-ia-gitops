@@ -4,11 +4,12 @@
   hosts: all
   vars_files: [vars/main.yml]
   pre_tasks:
-    - name: Dossier de configuration comme sur le VPS
+    - name: Dossiers de configuration et d'état comme sur le VPS
       ansible.builtin.file:
-        path: "{{ dossier_empire }}/config"
+        path: "{{ item }}"
         state: directory
         mode: "0755"
+      loop: ["{{ dossier_empire }}/config", "{{ dossier_empire }}/etat"]
       check_mode: false
     - name: Table des prix GLM telle que le lot 8c l'a laissée (clé flash en double, la seconde au prix du gros modèle)
       ansible.builtin.copy:
@@ -30,3 +31,4 @@
     - budget_glm
     - bascule_glm
     - production_juge
+    - production_flux
