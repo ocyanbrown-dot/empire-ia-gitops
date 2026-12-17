@@ -240,6 +240,32 @@
   roles:
     - graphiti_tour
 
+# Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
+# Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
+# servi par le cache, sans modèle) et point 6 (Langfuse EN SERVICE). Après le play de la tour : il lit les clés et l'adresse
+# de Langfuse que le rôle langfuse_tour y a relevées. Un échec est noté pour le bilan final (ADR 0014) sans arrêter le passage,
+# et Claude Code reste alors sur sa route directe.
+- name: VPS, passage obligé (proxy LiteLLM, cache Redis, traces Langfuse)
+  hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [passage]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  tasks:
+    - name: Module passage_litellm
+      block:
+        - name: Rôle passage_litellm
+          ansible.builtin.import_role:
+            name: passage_litellm
+      rescue:
+        - name: Échec de passage_litellm noté (le bilan final le dit), les plays suivants sont quand même joués
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['passage_litellm'] }}"
+
 # Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
 - name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)

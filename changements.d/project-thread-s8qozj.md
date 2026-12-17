@@ -1,0 +1,18 @@
+## 17/12 22:30Z : passage obligé, proxy LiteLLM devant chaque appel Claude du VPS (FOCUS point 2 et point 6, issue #49)
+- Décidé par Ocyan 17/12 21:12 UTC (« fait ce qui a a faire », « FAIS MARCHER LANGFUSE (EN SERVICE) »).
+- Nouveau rôle passage_litellm (VPS, sans sudo) : proxy officiel BerriAI/litellm v1.114.0 et Redis 8.8, images figées
+  par empreinte, en conteneurs, sur 127.0.0.1:4000 (unité et port distincts de l'ancienne litellm-glm.service retirée ;
+  le 5798 reste à agentgateway, le 6379 à la porte GLM).
+- Abonnement en passage direct (méthode officielle LiteLLM « Claude Code Max subscription ») : aucune clé API, aucun jeton
+  dans Git ni GitHub. Claude Code du VPS (Hermes, son SDK Agent) passe par le proxy par le réglage officiel
+  env.ANTHROPIC_BASE_URL de ~/.claude/settings.json, posé seulement si le proxy répond, si son cache répond et si un faux
+  jeton revient refusé par Anthropic lui-même ; retiré sinon (le proxy ne coupe jamais Claude). Le verrou
+  allowedProviders viendra après la preuve des appels réels.
+- Cache exact Redis sur /v1/messages (24 h). Cache sémantique NON allumé : la doc officielle de LiteLLM
+  (proxy/caching_semantic) dit qu'il rejoue de vieilles réponses sur le trafic d'agents, et tout ce trafic est agent.
+- Rappel Langfuse de LiteLLM vers le Langfuse de la tour par un nouveau tunnel langfuse-vers-vps (host_vars/vps.yml,
+  -L 127.0.0.1:13100 vers 127.0.0.1:3100 de la tour), clés du projet lues sur la tour (fichier 0600 du VPS).
+- Preuve toutes les 15 min (preuve_passage.py, ajouté à ci/regles/pieces_depot.txt : aucun module officiel ne compte
+  dans Langfuse les appels écrits par LiteLLM ; Sloth/Prometheus le remplaceront quand la fiche du module aura sa règle) :
+  etat/passage_oblige.txt (appels tracés, servis par le cache), battement Gatus passage-litellm-preuve, sonde
+  passage-litellm-sante.

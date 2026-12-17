@@ -19,6 +19,12 @@ tunnels_autossh:
     description: "agentgateway du VPS (GLM flash) visible sur la tour en 127.0.0.1:{{ graphiti_glm_port_tour }} (Graphiti)"
     options: "-R 127.0.0.1:{{ graphiti_glm_port_tour }}:127.0.0.1:5798"
     hote: tour
+  # Passage obligé (rôle passage_litellm, Ocyan 17/12 21:12 UTC, issue #49) : le rappel Langfuse du proxy LiteLLM du VPS
+  # écrit dans le Langfuse de la tour (127.0.0.1:3100 sur la tour), vu sur le VPS en 127.0.0.1:13100, sans l'ouvrir au maillage.
+  - nom: langfuse-vers-vps
+    description: "Langfuse de la tour visible sur le VPS en 127.0.0.1:13100 (traces du proxy LiteLLM)"
+    options: "-L 127.0.0.1:13100:127.0.0.1:3100"
+    hote: tour
 
 # Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
 nomad_classe: leger

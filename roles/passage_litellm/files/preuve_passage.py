@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Passage obligé (issue #49, Ocyan 17/12 21:12 UTC) : preuve du travail du proxy LiteLLM, lue hors du proxy.
+
+Ce que la preuve lit, chacun à sa source :
+  1. le proxy répond (GET /health/liveliness) et son cache répond (GET /cache/ping) : niveau RÉPOND ;
+  2. Langfuse (le Langfuse de la tour, par le tunnel) : les générations écrites par LiteLLM dans la fenêtre, et parmi
+     elles celles servies par le cache (métadonnée cache_hit posée par LiteLLM) = appels de modèle évités ;
+  3. Redis (conteneur du cache) : succès et échecs de lecture depuis son démarrage.
+Vert (battement Gatus) seulement si le proxy répond ET au moins un appel passé par lui est tracé dans Langfuse dans la
+fenêtre. Sinon le battement part rouge avec la raison. Le relevé est écrit dans etat/passage_oblige.txt.
+
+Usage :
+  preuve_passage.py --proxy URL --langfuse URL --redis-conteneur NOM --sortie FICHIER --gatus URL --cle CLE
+  preuve_passage.py --tester    essai sans réseau des règles de jugement ; imprime PREUVE_PASSAGE_OK
+Secrets par l'environnement : LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, REDIS_PASSWORD, GATUS_TOKEN.
+"""
+import argparse
+import base64
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+FENETRE_H = 1
+PAGES_MAX = 10
+
+
+def lire_json(url, entetes=None, delai=10):
+    rq = urllib.request.Request(url, headers=entetes or {})
+    with urllib.request.urlopen(rq, timeout=delai) as r:
+        return r.status, json.loads(r.read().decode() or "{}")
+
+
+def de_litellm(obs):
+    """Une génération écrite par le rappel Langfuse de LiteLLM (nom ou métadonnées posés par LiteLLM)."""
+    nom = str(obs.get("name") or "")
+    meta = obs.get("metadata") or {}
+    if not isinstance(meta, dict):
+        return False
+    return nom.startswith("litellm") or any(str(k).startswith(("litellm", "hidden_params")) for k in meta)
+
+
+def servie_par_cache(obs):
+    meta = obs.get("metadata") or {}
+    v = meta.get("cache_hit") if isinstance(meta, dict) else None
+    return v is True or str(v).lower() == "true"
+
+
+def compter(observations):
+    vus = [o for o in observations if de_litellm(o)]
+    return len(vus), sum(1 for o in vus if servie_par_cache(o))
+
+
+def juger(proxy_ok, appels):
+    if not proxy_ok:
+        return False, "le proxy LiteLLM ne répond pas"
+    if appels < 1:
+        return False, "aucun appel passé par le proxy tracé dans Langfuse dans l'heure"
+    return True, "%d appels passés par le proxy tracés dans Langfuse dans l'heure" % appels
+
+
+def langfuse_generations(base, depuis):
+    pub, sec = os.environ.get("LANGFUSE_PUBLIC_KEY", ""), os.environ.get("LANGFUSE_SECRET_KEY", "")
+    if not (pub and sec):
+        raise RuntimeError("clés Langfuse absentes du VPS")
+    auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
+    tout = []
+    for page in range(1, PAGES_MAX + 1):
+        q = urllib.parse.urlencode({"type": "GENERATION", "fromStartTime": depuis, "limit": 100, "page": page})
+        _, d = lire_json("%s/api/public/observations?%s" % (base.rstrip("/"), q), auth, 20)
+        lot = d.get("data") or []
+        tout += lot
+        if len(lot) < 100:
+            break
+    return tout
+
+
+def redis_stats(conteneur):
+    env = dict(os.environ, REDISCLI_AUTH=os.environ.get("REDIS_PASSWORD", ""))
+    r = subprocess.run(["docker", "exec", "-e", "REDISCLI_AUTH", conteneur, "redis-cli", "INFO", "stats"],
+                       capture_output=True, text=True, timeout=20, env=env, check=False)
+    vals = dict(l.split(":", 1) for l in r.stdout.splitlines() if ":" in l)
+    return int(vals.get("keyspace_hits", 0)), int(vals.get("keyspace_misses", 0))
+
+
+def pousser(gatus, cle, vert, raison):
+    jeton = os.environ.get("GATUS_TOKEN", "")
+    if not (gatus and jeton):
+        return "jeton Gatus absent : battement non envoyé"
+    q = urllib.parse.urlencode({"success": "true" if vert else "false", "error": raison})
+    rq = urllib.request.Request("%s/api/v1/endpoints/%s/external?%s" % (gatus.rstrip("/"), cle, q), method="POST",
+                                headers={"Authorization": "Bearer " + jeton})
+    try:
+        urllib.request.urlopen(rq, timeout=10).read()
+        return "battement envoyé"
+    except Exception as x:  # noqa: BLE001 (le relevé est écrit même si Gatus ne répond pas)
+        return "Gatus injoignable (%s)" % type(x).__name__
+
+
+def tester():
+    obs = [{"name": "litellm-anthropic_messages", "metadata": {"cache_hit": True}},
+           {"name": "x", "metadata": {"hidden_params": {}, "cache_hit": "False"}},
+           {"name": "canari", "metadata": {}},
+           {"name": "trace", "metadata": "texte"}]
+    assert compter(obs) == (2, 1), compter(obs)
+    assert juger(False, 9)[0] is False
+    assert juger(True, 0)[0] is False
+    assert juger(True, 3) == (True, "3 appels passés par le proxy tracés dans Langfuse dans l'heure")
+    print("PREUVE_PASSAGE_OK")
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--proxy", default="http://127.0.0.1:4000")
+    p.add_argument("--langfuse", default="http://127.0.0.1:13100")
+    p.add_argument("--redis-conteneur", default="passage-redis")
+    p.add_argument("--sortie", default="")
+    p.add_argument("--gatus", default="")
+    p.add_argument("--cle", default="passage_passage-litellm-preuve")
+    p.add_argument("--tester", action="store_true")
+    a = p.parse_args()
+    if a.tester:
+        return tester()
+    maintenant = dt.datetime.now(dt.timezone.utc)
+    heure = maintenant.strftime("%d/%m %H:%M UTC")
+    lignes = []
+    try:
+        proxy_ok = lire_json(a.proxy.rstrip("/") + "/health/liveliness", delai=5)[0] == 200
+    except Exception:  # noqa: BLE001
+        proxy_ok = False
+    try:
+        cache_ok = (lire_json(a.proxy.rstrip("/") + "/cache/ping", delai=10)[1].get("status") == "healthy")
+    except Exception:  # noqa: BLE001
+        cache_ok = False
+    appels = servis = 0
+    langfuse = "lu"
+    try:
+        depuis = (maintenant - dt.timedelta(hours=FENETRE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        appels, servis = compter(langfuse_generations(a.langfuse, depuis))
+    except Exception as x:  # noqa: BLE001
+        langfuse = "illisible (%s)" % (str(x)[:80] if isinstance(x, RuntimeError) else type(x).__name__)
+    try:
+        hits, misses = redis_stats(a.redis_conteneur)
+        redis = "%d lectures servies, %d manquées depuis le démarrage de Redis" % (hits, misses)
+    except Exception as x:  # noqa: BLE001
+        redis = "illisible (%s)" % type(x).__name__
+    vert, raison = juger(proxy_ok, appels)
+    envoi = pousser(a.gatus, a.cle, vert, raison)
+    lignes += [
+        "# Passage obligé (proxy LiteLLM), relevé du %s. Généré par preuve_passage.py, ne pas écrire à la main." % heure,
+        "proxy LiteLLM (%s) : %s" % (a.proxy, "répond" if proxy_ok else "NE RÉPOND PAS"),
+        "cache Redis exact : %s ; %s" % ("répond" if cache_ok else "NE RÉPOND PAS", redis),
+        "Langfuse (%s) : %s" % (a.langfuse, langfuse),
+        "appels passés par le proxy, tracés dans Langfuse (dernière heure) : %d" % appels,
+        "dont servis par le cache, appels de modèle évités (dernière heure) : %d" % servis,
+        "verdict de la preuve : %s (%s, %s)" % ("VERT" if vert else "ROUGE", raison, heure),
+        "battement Gatus %s : %s" % (a.cle, envoi),
+    ]
+    texte = "\n".join(lignes) + "\n"
+    if a.sortie:
+        tmp = a.sortie + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(texte)
+        os.replace(tmp, a.sortie)
+    sys.stdout.write(texte)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
