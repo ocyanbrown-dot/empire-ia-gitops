@@ -128,7 +128,7 @@
         src: "hermes/{{ item }}"
         dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
         mode: "0755"
-      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh, gate_heartbeat.sh]
+      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh, gate_heartbeat.sh, approfondissement_sujet.sh]
       when: production_flux_hermes | bool
 
     - name: Tâches cron d'Hermes déjà là ?
@@ -225,6 +225,76 @@
       when: >-
         production_flux_hermes | bool and not (production_flux_reparer | bool) and not ansible_check_mode
         and (production_flux_reparer_etat.stdout | default('') | trim) == 'active'
+
+    # Squelette 17/12 (relais 18:22) : deux tâches cron de Hermes en pause, réversibles par hermes cron resume.
+    # audit-doctrine-integrite : son script audit-doctrine.sh a été retiré par le lot zéro maison (17/12 09:32, commit
+    # e13a8006 de ~/empire-ia) ; la tâche échouait à chaque passage. Son travail est fait par les modules officiels :
+    # Conftest en CI (ci/verifs.sh, à chaque commit) et la sonde Gatus charte-chargee (SOUL.md à jour).
+    # strangler-executeur : il retire et remplace les pièces maison, le même travail que le lot zéro maison et la session
+    # Pièces ; deux exécuteurs ne travaillent jamais sur la même chose. Détail : docs/PIECES_MAISON.md.
+    - name: Tâches de Hermes à mettre en pause, encore actives ?
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - >-
+            import json,sys; j=json.load(open(sys.argv[1])); n=sys.argv[2].split(',');
+            print(' '.join(t['name'] for t in j.get('jobs',[]) if t.get('name') in n
+            and t.get('enabled',True) and t.get('state')!='paused'))
+          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
+          - "{{ production_flux_pauses | join(',') }}"
+      register: production_flux_pauses_actives
+      changed_when: false
+      check_mode: false
+      when: production_flux_hermes | bool and production_flux_pauses | length > 0
+
+    - name: Tâches de Hermes mises en pause (le même travail est fait ailleurs)
+      ansible.builtin.command:
+        argv: ["{{ production_flux_hermes_bin }}", cron, pause, "{{ item }}"]
+      changed_when: true
+      loop: "{{ (production_flux_pauses_actives.stdout | default('')).split() }}"
+      when: production_flux_hermes | bool and not ansible_check_mode
+
+    # approfondissement : le modèle ne se réveille plus toutes les 6 h ; le mode monitor officiel de Hermes le réveille
+    # seulement quand la liste des sondes rouges ou des cartes todo du plan-jour change (approfondissement_sujet.sh).
+    - name: Source monitor de approfondissement déjà branchée ?
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - >-
+            import json,sys; j=json.load(open(sys.argv[1]));
+            x=[t for t in j.get('jobs',[]) if t.get('name')=='approfondissement'];
+            print('absente' if not x else ('ok' if (x[0].get('monitor_script') or '').endswith('approfondissement_sujet.sh')
+            else 'a_brancher'))
+          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
+      register: production_flux_approfondissement
+      changed_when: false
+      check_mode: false
+      when: production_flux_hermes | bool and production_flux_approfondissement_monitor | bool
+
+    - name: approfondissement réveillé seulement quand son sujet change (mode monitor officiel de Hermes)
+      ansible.builtin.command:
+        argv:
+          - "{{ production_flux_hermes_bin }}"
+          - cron
+          - edit
+          - approfondissement
+          - --monitor-script
+          - approfondissement_sujet.sh
+      changed_when: true
+      when: >-
+        production_flux_hermes | bool and production_flux_approfondissement_monitor | bool and not ansible_check_mode
+        and (production_flux_approfondissement.stdout | default('') | trim) == 'a_brancher'
+
+    - name: Essai de la source monitor de approfondissement (sortie stable, réveil seulement sur changement)
+      ansible.builtin.command:
+        argv: [bash, "{{ role_path }}/files/essai_approfondissement_sujet.sh"]
+      register: production_flux_sujet
+      changed_when: false
+      failed_when: production_flux_sujet.rc != 0 or 'SUJET_OK' not in production_flux_sujet.stdout
+      check_mode: false
+      when: production_flux_hermes | bool
 
     - name: Essai du filtre de réveil de heartbeat-ame (réveil seulement sur un changement)
       ansible.builtin.command:
