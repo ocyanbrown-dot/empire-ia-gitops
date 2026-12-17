@@ -4,6 +4,23 @@ modules:
     prober: http
     timeout: 10s
     http: {preferred_ip_protocol: ip4}
+  # Ouverture TCP seule : sert au diagnostic des routes de la tour (adresse publique, maillage, Internet).
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp: {preferred_ip_protocol: ip4}
+{% if verite_ntfy.url | length > 0 %}
+  # Santé de ntfy jointe par le maillage Headscale (adresse du VPS dans le maillage, nom et certificat de ntfy).
+  ntfy_sante_maillage:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      headers: {Host: "{{ verite_ntfy.url | urlsplit('hostname') }}"}
+      tls_config: {server_name: "{{ verite_ntfy.url | urlsplit('hostname') }}"}
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"healthy":\s*true']
+{% endif %}
 {% if verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0 %}
   # Canari ntfy (secours, Ocyan 16/12 20:36) : publie un message sur un sujet à part (jamais le sujet d'alerte du
   # téléphone), non gardé en cache, et exige la réponse « event: message » de ntfy (binwiederhier/ntfy).
