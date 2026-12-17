@@ -5,7 +5,7 @@ sa capacité, VPS sous 25 % de CPU.
 Colle seulement : la mesure est celle de prometheus/node_exporter (déjà en service sur chaque machine), la preuve est
 Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « eau », une file par machine) et Nomad
 (spread). Ce script lit node_exporter deux fois à quelques secondes d'écart, calcule le % de CPU occupé de chaque
-machine (compteurs node_cpu_seconds_total) et sa charge load1 / cœurs, puis :
+machine (compteurs node_cpu_seconds_total), sa charge load1 / cœurs, sa RAM et son swap occupés (node_memory_*), puis :
   - écrit ~/empire-ia/etat/eau.txt (lisible) et eau.json, et ajoute une ligne à eau_historique.jsonl ;
   - pousse deux sondes Gatus : eau-vps-sous-25 (VPS sous le plafond) et eau-ecart (écart entre la machine la plus
     chargée et la moins chargée sous le seuil ; une machine illisible = rouge, cause écrite).
@@ -29,6 +29,9 @@ GARDER = 720  # lignes d'historique gardées (24 h à un passage toutes les 2 mi
 
 RE_CPU = re.compile(r'^node_cpu_seconds_total\{cpu="(\d+)",mode="([a-z_]+)"\} ([0-9.eE+-]+)$', re.M)
 RE_LOAD = re.compile(r"^node_load1 ([0-9.eE+-]+)$", re.M)
+# RAM et swap (coordinateur 17/12 20:12Z, point 3) : compteurs node_memory_* de node_exporter (collecteur meminfo).
+RE_MEM = re.compile(r"^node_memory_(MemTotal|MemAvailable|SwapTotal|SwapFree)_bytes ([0-9.eE+-]+)$", re.M)
+GIO = 1024.0 ** 3
 
 
 def lire(url, delai=5):
@@ -52,6 +55,19 @@ def compteurs(texte):
     return occ, tot, len(coeurs), float(m.group(1))
 
 
+def memoire(texte):
+    """{ram_pct, ram_gio, swap_pct, swap_gio} depuis node_exporter ; ram ou swap absent = clé absente."""
+    v = {k: float(x) for k, x in RE_MEM.findall(texte)}
+    out = {}
+    if v.get("MemTotal", 0) > 0 and "MemAvailable" in v:
+        out["ram_pct"] = round(100.0 * (v["MemTotal"] - v["MemAvailable"]) / v["MemTotal"], 1)
+        out["ram_gio"] = round(v["MemTotal"] / GIO, 1)
+    if "SwapTotal" in v and "SwapFree" in v:
+        out["swap_gio"] = round(v["SwapTotal"] / GIO, 1)
+        out["swap_pct"] = round(100.0 * (v["SwapTotal"] - v["SwapFree"]) / v["SwapTotal"], 1) if v["SwapTotal"] > 0 else 0.0
+    return out
+
+
 def pourcent(avant, apres):
     d_tot = apres[1] - avant[1]
     if d_tot <= 0:
@@ -71,9 +87,11 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
         dormir(pause)
     for nom in avant:
         try:
-            apres = compteurs(lire_fn(machines[nom]["url"]))
+            texte = lire_fn(machines[nom]["url"])
+            apres = compteurs(texte)
             out[nom] = {"cpu_pct": pourcent(avant[nom], apres), "coeurs": apres[2],
                         "charge_pct": round(100.0 * apres[3] / apres[2], 1)}
+            out[nom].update(memoire(texte))
         except Exception as e:
             out[nom] = {"erreur": "node_exporter %s : %s" % (machines[nom]["url"], str(e)[:100])}
     return out
@@ -105,13 +123,23 @@ def juger(mesures, conf):
     return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
 
 
+def texte_memoire(m):
+    ram = "RAM %5.1f %% de %.1f Gio" % (m["ram_pct"], m["ram_gio"]) if "ram_pct" in m else "RAM illisible"
+    if "swap_pct" not in m:
+        return ram + "   swap illisible"
+    if m["swap_gio"] == 0:
+        return ram + "   swap aucun"
+    return ram + "   swap %5.1f %% de %.1f Gio" % (m["swap_pct"], m["swap_gio"])
+
+
 def texte_lisible(horodatage, mesures, verdicts, historique):
     vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
     lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
     for nom in sorted(mesures):
         m = mesures[nom]
         if "cpu_pct" in m:
-            lignes.append("  %-16s CPU %5.1f %%   charge %5.1f %% (load1 / %d cœurs)" % (nom, m["cpu_pct"], m["charge_pct"], m["coeurs"]))
+            lignes.append("  %-16s CPU %5.1f %%   charge %5.1f %% (load1 / %d cœurs)   %s" % (
+                nom, m["cpu_pct"], m["charge_pct"], m["coeurs"], texte_memoire(m)))
         else:
             lignes.append("  %-16s ILLISIBLE : %s" % (nom, m["erreur"]))
     lignes += ["", "  VPS sous 25 %%   : %s (%s)" % ("OUI" if vps_ok else "NON", vps_raison),
@@ -142,6 +170,8 @@ def passage(conf):
                 except ValueError:
                     continue
     historique.append({"quand": quand, "cpu": {n: m.get("cpu_pct", "illisible") for n, m in mesures.items()},
+                       "ram": {n: m.get("ram_pct", "illisible") for n, m in mesures.items()},
+                       "swap": {n: m.get("swap_pct", "illisible") for n, m in mesures.items()},
                        "vps_ok": verdicts[0], "ecart": verdicts[4]})
     with open(chemin_h + ".tmp", "w", encoding="utf-8") as f:
         f.write("".join(json.dumps(h, ensure_ascii=False) + "\n" for h in historique))
@@ -166,6 +196,10 @@ def faux_texte(occ, idle, load, coeurs=2):
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="iowait"} 0' % c)
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="user"} %s' % (c, occ / coeurs))
     lignes.append("node_load1 %s" % load)
+    lignes.append("node_memory_MemTotal_bytes %s" % (4 * GIO))
+    lignes.append("node_memory_MemAvailable_bytes %s" % (3 * GIO))
+    lignes.append("node_memory_SwapTotal_bytes %s" % (2 * GIO))
+    lignes.append("node_memory_SwapFree_bytes %s" % (GIO / 2))
     return "\n".join(lignes) + "\n"
 
 
@@ -185,6 +219,11 @@ def tester():
         ko.append("pourcentages %r" % m)
     if m["vps"].get("charge_pct") != 20.0 or m["tour"].get("coeurs") != 4:
         ko.append("charge %r" % m)
+    if m["vps"].get("ram_pct") != 25.0 or m["vps"].get("swap_pct") != 75.0 or m["vps"].get("swap_gio") != 2.0:
+        ko.append("mémoire %r" % m)
+    if memoire("node_memory_MemTotal_bytes 1\n") != {} or "swap aucun" not in texte_memoire(
+            {"ram_pct": 1.0, "ram_gio": 1.0, "swap_pct": 0.0, "swap_gio": 0.0}):
+        ko.append("mémoire absente")
     v = juger(m, {"vps_max_pct": 25, "ecart_max_points": 30})
     if not v[0] or v[2] or v[4] != 50.0:
         ko.append("verdict écart %r" % (v,))
@@ -196,7 +235,7 @@ def tester():
     if v[0] or v[2] or "illisible" not in v[3]:
         ko.append("machine illisible %r" % (v,))
     t = texte_lisible("maintenant", m, juger(m, {}), [{"quand": "x", "cpu": {"vps": 10.0}}])
-    if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t:
+    if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t or "swap  75.0 % de 2.0 Gio" not in t:
         ko.append("texte")
     print("EAU_OK" if not ko else "EAU_KO " + " ; ".join(ko))
     return 0 if not ko else 3
