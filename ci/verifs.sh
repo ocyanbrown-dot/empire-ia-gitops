@@ -29,6 +29,7 @@ conftest() {
   python3 roles/eau_top/files/eau_cause.py --tester
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
+  python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester
   bash roles/production_flux/files/essai_gate_heartbeat.sh
   bash roles/production_flux/files/essai_approfondissement_sujet.sh
 }

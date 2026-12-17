@@ -16,6 +16,10 @@ Focus point 5. Deux sondes rouges depuis le 17/12 vers 12:25 ET.
   reste tracé en NOTICE (sous le seuil WARNING de la sonde). Validé par `falco -V` (Falco 0.45.2, règles officielles) ;
   non testé en direct (pas d'eBPF dans le bac à sable).
 
+## 17/12 : canari_final_kanban, 2e correctif (t_bd847f56, ADR 0013, FOCUS point 4)
+- Python lu par `hermes --print-runtime-command` puis `import hermes_bootstrap` avant hermes_cli/agent (VPS 13:45 EST :
+  « ModuleNotFoundError ruamel » dans le Python « tools ») ; `SANS_GATUS=1` respecté ; essai --tester étendu et ajouté à ci/verifs.sh.
+
 ## 17/12 : ansible-pull de nouveau à 0, commit hermes_plugins réparé, bilan du lot 9b en dernier (ADR 0014, FOCUS points 4 et 5)
 - Cause (mesurée 13:39 ET, reproduite) : depuis 7a23e01, la tâche de commit de hermes_plugins sortait rc 1 sur les
   fichiers du canari sous `~/empire-ia/vole/` (dossier ignoré, fichier déjà suivi : check-ignore dit « pas ignoré »,
