@@ -82,6 +82,9 @@ PY
   python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"
   # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).
   python3 roles/graphiti_tour/files/preuve_graphiti.py --tester
+  # Maillage (Issue #37 point d) : aucune adresse publique d'un appareil dans la config, on joint par le nom du maillage.
+  python3 ci/maillage_adresses.py --sortie "$d/adresses.json" --fautif "$d/fautifs"
+  "$d/conftest" test --policy policy/maillage "$d/adresses.json"
   local a
   for a in "$d"/fautifs/*.attendu; do refuse "$a"; done
 }
