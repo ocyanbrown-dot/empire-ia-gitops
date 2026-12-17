@@ -58,7 +58,6 @@ hermes_mcp_serveurs:
     connect_timeout: 180
     timeout: 300
 
-<<<<<<< HEAD
 # Serveurs MCP par HTTP (clé officielle « url » de mcp_servers dans Hermes Agent). Chacun n'est donné à Hermes que si
 # sa sonde de santé répond à l'instant depuis le VPS ; sinon il est retiré de config.yaml, pour qu'aucune session de
 # Hermes n'attende un serveur absent (leçon du lot 8b avec rea). Tous les outils du serveur restent allumés.
@@ -73,7 +72,6 @@ hermes_mcp_http:
 hermes_mcp_http_sondes:
   graphiti: "http://{{ graphiti_hote }}:{{ graphiti_port }}/health"
 
-=======
 
 # Coordination par GitHub Issues (Ocyan 17/12 19:05 UTC « GO ») : l'entrée github de Hermes passe au serveur MCP
 # officiel github/github-mcp-server (posé par le rôle coordination_github), SEULEMENT quand le binaire et le jeton posé
@@ -94,7 +92,6 @@ hermes_mcp_github:
     enabled: true
     lazy: true
     connect_timeout: 60
->>>>>>> origin/main
 # Réglages de Hermes déclarés dans Git (fusionnés dans config.yaml, le reste du fichier reste tel quel).
 # skills.index_desc_limit : longueur de la description de chaque skill dans l'index que le modèle lit pour
 # choisir la bonne skill (défaut 60, permis 60 à 1024). Plus long = meilleur choix de la skill la plus experte
