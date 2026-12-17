@@ -1,0 +1,82 @@
+---
+# Joué depuis le VPS sur la tour (play « Tour »). Voir defaults/main.yml : temps 1, passage à blanc seulement.
+- name: Ansible de root (rôle gitops_racine) présent sur la tour
+  ansible.builtin.stat:
+    path: "{{ ansible_pull_tour_venv }}/bin/ansible-pull"
+  register: ansible_pull_tour_bin
+
+- name: Dossiers de la clé SSH et des unités
+  ansible.builtin.file:
+    path: "{{ item.chemin }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - {chemin: "{{ ansible_facts.env.HOME }}/.ssh", mode: "0700"}
+    - {chemin: "{{ ansible_facts.env.HOME }}/.config/systemd/user", mode: "0755"}
+    - {chemin: "{{ ansible_facts.env.HOME }}/.cache", mode: "0755"}
+
+# Lue sur le VPS (la machine qui lance le passage). Absente ailleurs (runner GitHub) : rien à copier.
+- name: Clé de déploiement (lecture du dépôt) copiée pour godadmin sur la tour (600), sans jamais passer par Git
+  ansible.builtin.copy:
+    src: "{{ ansible_pull_tour_cle_source }}"
+    dest: "{{ ansible_pull_tour_cle }}"
+    mode: "0600"
+  when: ansible_pull_tour_cle_source is file
+
+- name: Clé publiée de GitHub, jamais acceptée à l'aveugle (même fichier que pour root)
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../gitops_racine/files/github_known_hosts"
+    dest: "{{ ansible_pull_tour_known_hosts }}"
+    mode: "0644"
+
+- name: Alias SSH vers le dépôt (même nom que sur le VPS)
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.env.HOME }}/.ssh/config"
+    create: true
+    mode: "0600"
+    marker: "# {mark} empire-ia-gitops (rôle ansible_pull_tour)"
+    block: |
+      Host github-empire-gitops
+        HostName github.com
+        User git
+        IdentityFile {{ ansible_pull_tour_cle }}
+        IdentitiesOnly yes
+        UserKnownHostsFile {{ ansible_pull_tour_known_hosts }}
+        StrictHostKeyChecking yes
+
+- name: Unités ansible-pull de la tour (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [empire-gitops-tour.service, empire-gitops-tour.timer]
+  register: ansible_pull_tour_unites
+
+- name: Minuterie active (seulement si Ansible de root est là)
+  ansible.builtin.systemd_service:
+    name: empire-gitops-tour.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ ansible_pull_tour_unites.changed }}"
+  when:
+    - ansible_pull_tour_bin.stat.exists
+    - not (ansible_check_mode and ansible_pull_tour_unites.changed)
+
+- name: Bilan du dernier passage de la tour
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_tour_resume }}"
+  register: ansible_pull_tour_bilan
+  failed_when: false
+
+- name: Bilan recopié sur le VPS (etat/resume_gitops_tour.txt, lu par le connecteur)
+  ansible.builtin.copy:
+    content: >-
+      {{ (ansible_pull_tour_bilan.content | b64decode)
+         if ansible_pull_tour_bilan.content is defined
+         else 'Aucun passage de la tour pour l’instant (Ansible de root présent : '
+              ~ (ansible_pull_tour_bin.stat.exists | ternary('oui', 'non')) ~ ').\n' }}
+    dest: "{{ ansible_pull_tour_resume_vps }}"
+    mode: "0644"
+  delegate_to: vps
+  when: not ansible_check_mode

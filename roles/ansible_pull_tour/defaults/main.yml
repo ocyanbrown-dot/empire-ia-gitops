@@ -1,0 +1,34 @@
+---
+# Eau (Ocyan 15/12 18:34 « je l'ai dit de répartir le travail », 17/12 13:22 « l'eau en priorité ») : la tour applique
+# elle-même ses rôles qui ne lisent rien sur le VPS, avec ansible-pull (le modèle officiel : chaque machine tire le
+# dépôt et s'applique), au lieu d'être pilotée par SSH depuis le VPS, qui paie aujourd'hui tout le travail d'Ansible.
+# Temps 1 (ce rôle) : la tour fait seulement un passage À BLANC (--check --diff) de ces rôles, toutes les 30 min, et le
+# VPS recopie le bilan dans etat/resume_gitops_tour.txt. Rien ne change pour le VPS tant que ce bilan n'est pas propre.
+# Temps 2 (commit suivant, après un bilan propre) : la tour applique pour de vrai et le VPS saute ces rôles pour elle.
+ansible_pull_tour_mode: verifier
+
+# ansible-core 2.21.7 et les collections figées sont déjà sur la tour : posés pour root par le rôle gitops_racine
+# (empreintes sha256 vérifiées, collections réinstallées à chaque passage root appliqué), lisibles par tous.
+# Aucune deuxième installation.
+ansible_pull_tour_venv: /opt/empire-ansible
+ansible_pull_tour_collections: /opt/empire-ansible/collections
+
+ansible_pull_tour_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
+ansible_pull_tour_branche: valide
+ansible_pull_tour_clone: "{{ ansible_facts.env.HOME }}/.cache/empire-ia-gitops-tour"
+ansible_pull_tour_frequence: "30min"  # après la fin du passage précédent (OnUnitInactiveSec), comme sur le VPS
+ansible_pull_tour_cpu_poids: 20
+
+# Rôles laissés au VPS : ils lisent ou écrivent sur le VPS (delegate_to vps, fichiers de ~/.config/empire du VPS,
+# jeton Gatus de l'environnement du VPS). eau_top et verite écrivent dans etat/ du VPS, restic_sauvegarde prépare le
+# dépôt sur le VPS, graphiti_tour pose ses tunnels côté VPS. root reste au passage root de la tour.
+ansible_pull_tour_sautes: [root, eau, verite, restic, graphiti, gitops_tour]
+
+# Clé de déploiement (lecture du dépôt) posée pour godadmin sur le VPS, déjà copiée pour root sur la tour.
+ansible_pull_tour_cle_source: "/home/{{ utilisateur }}/.ssh/empire_ia_gitops_deploy"
+ansible_pull_tour_cle: "{{ ansible_facts.env.HOME }}/.ssh/empire_ia_gitops_deploy"
+ansible_pull_tour_known_hosts: "{{ ansible_facts.env.HOME }}/.ssh/known_hosts_github"
+
+ansible_pull_tour_journal: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.log"
+ansible_pull_tour_resume: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.resume"
+ansible_pull_tour_resume_vps: "/home/{{ utilisateur }}/empire-ia/etat/resume_gitops_tour.txt"

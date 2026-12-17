@@ -202,6 +202,10 @@
     # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
     - role: langfuse_tour
       tags: [langfuse]
+    # Eau (17/12) : la tour s'applique elle-même ses rôles qui ne lisent rien sur le VPS (ansible-pull sur la tour).
+    # Temps 1 : passage à blanc seulement, bilan dans etat/resume_gitops_tour.txt (roles/ansible_pull_tour).
+    - role: ansible_pull_tour
+      tags: [gitops_tour]
     - role: eau_top
       tags: [eau]
     # Lot vérité (Ocyan 17/12 14:20 UTC « MET LES EN SERVICE LIVE UP ») : Prometheus 9095, Alertmanager 9093,

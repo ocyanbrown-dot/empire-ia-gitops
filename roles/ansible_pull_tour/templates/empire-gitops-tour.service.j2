@@ -1,0 +1,19 @@
+# Géré par Ansible (empire-ia-gitops, rôle ansible_pull_tour). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=ansible-pull de la tour : ses rôles qui ne lisent rien sur le VPS (mode {{ ansible_pull_tour_mode }})
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+CPUWeight={{ ansible_pull_tour_cpu_poids }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ ansible_pull_tour_collections }}
+Environment=ANSIBLE_LOG_PATH=%h/.cache/empire-gitops-tour.ansible.log
+Environment=ANSIBLE_NOCOLOR=1
+# -e ansible_connection=local : l'inventaire dit « ssh » pour la tour (le VPS la pilote) ; ici elle s'applique elle-même.
+ExecStart=/usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit tour -e ansible_connection=local --skip-tags {{ ansible_pull_tour_sautes | join(',') }}{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+StandardOutput=truncate:{{ ansible_pull_tour_journal }}
+StandardError=inherit
+# Bilan court, recopié par le VPS dans etat/resume_gitops_tour.txt : fin, code de sortie, chaque tâche qui changerait
+# (ou a échoué) précédée de son nom, et le récapitulatif d'Ansible.
+ExecStopPost=-/bin/sh -c '{ echo "ansible-pull de la tour ({{ ansible_pull_tour_mode }}), fin $$(date -u +%%FT%%TZ), code de sortie $$EXIT_STATUS"; grep -E "^(TASK [[]|changed:|failed:|fatal:)" "$$0" | grep -B1 -E "^(changed|failed|fatal):"; grep -A2 "^PLAY RECAP" "$$0"; } > "$$1"' {{ ansible_pull_tour_journal }} {{ ansible_pull_tour_resume }}

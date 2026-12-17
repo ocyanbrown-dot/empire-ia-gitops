@@ -1,3 +1,14 @@
+## 17/12 21:45Z : eau, la tour fait son propre passage ansible-pull, à blanc d'abord (FOCUS point 3)
+- Constat : le VPS paie tout le travail d'Ansible de la tour (play « Tour », par SSH) : environ 193 tâches par passage
+  complet, dont 100 dans des rôles qui ne lisent rien sur le VPS (prefect_worker, prefect_serveur, langfuse_tour,
+  production_flux, derive, modules_retires, outils_utilisateur).
+- Changement, temps 1 (nouveau rôle ansible_pull_tour, joué depuis le VPS sur la tour) : la tour lance son propre
+  ansible-pull de ces rôles, toutes les 30 min, en mode À BLANC (--check --diff, --limit tour, connexion locale), avec
+  l'ansible-core et les collections que gitops_racine a déjà posés pour root (aucune deuxième installation). Bilan
+  recopié sur le VPS dans etat/resume_gitops_tour.txt. Le VPS ne change rien.
+- Restent au VPS : eau_top, verite, restic_sauvegarde, graphiti_tour (ils lisent ou écrivent sur le VPS) et root.
+- Temps 2, commit suivant, seulement si le bilan est propre : la tour applique pour de vrai et le VPS saute ces rôles.
+
 ## 17/12 21:15Z : eau, le passage rapide ne lance plus Ansible chaque minute pour rien (FOCUS point 3)
 - Mesure 17/12 15:55 EST (etat/eau_cause_vps.txt, 30 min) : VPS à 67,5 %, empire-gitops-rapide 8,61 %.
 - Cause : chaque minute, ansible-pull --only-if-changed démarre Ansible et son module git rien que pour voir que la
