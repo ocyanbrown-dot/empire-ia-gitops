@@ -20,3 +20,64 @@
     mode: "0644"
   delegate_to: vps
   changed_when: false
+
+# 17/12 (fil de l'eau) : un instantané ps ne dit pas qui pèse sur 30 minutes. systemd compte déjà le CPU de chaque unité
+# (cgroups) et écrit au journal ce qu'a consommé chaque unité terminée : eau_cause.py en fait la somme par groupe
+# d'unités sur 30 min -> etat/eau_cause_<machine>.txt. C'est la mesure qui dit quoi déplacer.
+- name: Dossiers du relevé de la cause
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    - "{{ ansible_facts.env.HOME }}/empire-ia/etat"
+  check_mode: false
+
+- name: Script de la cause (comptabilité CPU de systemd, par unité)
+  ansible.builtin.copy:
+    src: eau_cause.py
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py"
+    mode: "0755"
+
+- name: Essai du script de la cause sans systemd
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py", --tester]
+  register: eau_cause_essai
+  changed_when: false
+  failed_when: eau_cause_essai.rc != 0 or 'CAUSE_OK' not in eau_cause_essai.stdout
+  when: not ansible_check_mode
+
+- name: Unités du relevé de la cause (toutes les 5 minutes, Nice 19)
+  ansible.builtin.template:
+    src: "eau-cause.{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-eau-cause.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: eau_cause_unites
+
+- name: Minuterie du relevé de la cause active
+  ansible.builtin.systemd_service:
+    name: empire-eau-cause.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ eau_cause_unites.changed }}"
+  when: not (ansible_check_mode and eau_cause_unites.changed)
+
+- name: Cause relevée sur la tour (lue pour être recopiée sur le VPS)
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.env.HOME }}/empire-ia/etat/eau_cause_{{ inventory_hostname }}.txt"
+  register: eau_cause_tour
+  failed_when: false
+  when: inventory_hostname != 'vps'
+
+- name: Cause de la tour recopiée sur le VPS (etat/eau_cause_tour.txt)
+  ansible.builtin.copy:
+    content: "{{ eau_cause_tour.content | b64decode }}"
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/eau_cause_{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: vps
+  changed_when: false
+  when: inventory_hostname != 'vps' and (eau_cause_tour.content | default('')) | length > 0

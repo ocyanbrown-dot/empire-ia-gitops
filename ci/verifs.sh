@@ -26,6 +26,7 @@ conftest() {
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
   python3 roles/ansible_pull/files/compte_modules.py --tester
+  python3 roles/eau_top/files/eau_cause.py --tester
 }
 
 budget_bascule() {
