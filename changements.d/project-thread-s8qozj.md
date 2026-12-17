@@ -1,3 +1,9 @@
+## 17/12 22:50Z : clés Langfuse du proxy lues à chaque passage du proxy, même quand le play de la tour est sauté (FOCUS point 6, issue #49)
+- Au passage rapide, le play de la tour est sauté quand rien de ses fichiers ne change, et ne donnait pas les clés du
+  projet Langfuse : le proxy démarrait sans clés et ses traces n'arrivaient nulle part (passage du 17/12 22:04Z : tâche
+  des clés sautée). Le play du passage lit lui-même le compose Langfuse de la tour (decouverte.yml du rôle langfuse_tour,
+  lecture seule) quand le play de la tour ne l'a pas fait ; le rôle passage_litellm prend ces faits-là.
+
 ## 17/12 22:35Z : proxy LiteLLM réparé, il redémarrait en boucle à sa limite de mémoire (FOCUS point 6, issue #49)
 - Cause relevée sur le VPS : le conteneur passage-litellm tournait à 10 % des 7,8 Gio du VPS, soit sa limite de 768 Mo, et
   son processus avait 51 s (eau_top_vps.txt 22:18Z) : il redémarrait sans jamais devenir sain, et ces redémarrages

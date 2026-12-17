@@ -330,6 +330,15 @@
   pre_tasks:
     - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
       ansible.builtin.import_tasks: taches/passage_debut.yml
+    # Au passage rapide, le play de la tour est souvent sauté (rien de ses fichiers n'a changé) et ne donne pas les clés
+    # Langfuse : le proxy tracerait alors dans le vide. Lecture seule faite ici sur la tour, faits gardés sur le VPS.
+    - name: Faits du compose Langfuse lus sur la tour si le play de la tour ne les a pas donnés (lecture seule)
+      ansible.builtin.include_role:
+        name: langfuse_tour
+        tasks_from: decouverte.yml
+        apply:
+          delegate_to: tour
+      when: hostvars['tour'].langfuse_canari_cles is not defined
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml

@@ -34,28 +34,28 @@
     force: false
   no_log: true
 
-# Clés du projet Langfuse de la tour, lues sur la tour par le rôle langfuse_tour (fait langfuse_canari_cles, même play
-# complet). Si la tour n'a pas été lue à ce passage, le fichier déjà posé reste tel quel.
+# Clés du projet Langfuse de la tour, lues sur la tour par le rôle langfuse_tour (fait langfuse_canari_cles), dans le play
+# de la tour ou, s'il a été sauté, dans le pré-tâche du play du passage. Sans clés lues, le fichier déjà posé reste tel quel.
 - name: Clés Langfuse du proxy (0600, écrites seulement quand la tour les a données)
   ansible.builtin.copy:
     dest: "{{ passage_litellm_env_langfuse }}"
     content: |
-      LANGFUSE_PUBLIC_KEY={{ hostvars[passage_litellm_tour].langfuse_canari_cles.public }}
-      LANGFUSE_SECRET_KEY={{ hostvars[passage_litellm_tour].langfuse_canari_cles.secret }}
+      LANGFUSE_PUBLIC_KEY={{ passage_litellm_langfuse_cles.public }}
+      LANGFUSE_SECRET_KEY={{ passage_litellm_langfuse_cles.secret }}
     mode: "0600"
   register: passage_litellm_cles
   when:
-    - (hostvars[passage_litellm_tour].langfuse_canari_cles | default({})).public | default('') | length > 0
-    - (hostvars[passage_litellm_tour].langfuse_canari_cles | default({})).secret | default('') | length > 0
+    - (passage_litellm_langfuse_cles).public | default('') | length > 0
+    - (passage_litellm_langfuse_cles).secret | default('') | length > 0
   no_log: true
 
 - name: Le Langfuse de la tour est bien sur le port que le tunnel amène (sinon le rappel écrirait dans le vide)
   ansible.builtin.assert:
-    that: hostvars[passage_litellm_tour].langfuse_web_url is search(':' ~ passage_litellm_langfuse_port_tour ~ '$')
+    that: passage_litellm_langfuse_web is search(':' ~ passage_litellm_langfuse_port_tour ~ '$')
     fail_msg: >-
-      Langfuse de la tour publié sur {{ hostvars[passage_litellm_tour].langfuse_web_url }}, le tunnel langfuse-vers-vps vise
+      Langfuse de la tour publié sur {{ passage_litellm_langfuse_web }}, le tunnel langfuse-vers-vps vise
       le port {{ passage_litellm_langfuse_port_tour }} : changer passage_litellm_langfuse_port_tour et le tunnel ensemble.
-  when: (hostvars[passage_litellm_tour].langfuse_web_url | default('')) | length > 0
+  when: (passage_litellm_langfuse_web | default('')) | length > 0
   tags: [molecule-notest]
 
 # Si le lancement casse, le bloc « always » remet quand même Claude Code sur sa route directe (le proxy ne doit jamais
