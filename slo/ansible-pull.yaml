@@ -2,31 +2,31 @@ apiVersion: openslo/v1alpha
 kind: SLO
 metadata:
   name: ansible-pull-passage
-  displayName: Au moins un passage ansible-pull réussi sur le VPS toutes les 35 minutes
+  displayName: Le VPS porte le dernier commit vert, appliqué sans erreur, en moins de 6 minutes
   annotations:
     raison_d_etre: "Appliquer le dépôt GitOps sur le VPS et la tour sans geste d'Ocyan (Ocyan 17/12 13:20, application automatique)."
-    mission: "La minuterie ansible-pull fait X = un passage complet ou rapide finit à 0 au moins toutes les 35 minutes."
-    question_live: "Le dernier passage sorti à 0 date-t-il de moins de 35 minutes ?"
+    mission: "ansible-pull fait X = chaque commit vert de la branche valide est appliqué sur le VPS en moins de 5 min, et le dernier passage finit à 0."
+    question_live: "Le VPS porte-t-il en ce moment le dernier commit de valide, avec un dernier passage sorti à 0 ?"
     type: "cadencé"
-    objectif: "99 % du temps, le dernier passage réussi (code 0 lu par systemd) a moins de 35 minutes"
-    sli_requete: "pas de 30 s où time() - empire_gitops_passage_reussi_timestamp_secondes{machine=\"vps\"} < 2100, sur tous les pas"
+    objectif: "99 % du temps, le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0) depuis moins de 6 minutes"
+    sli_requete: "pas de 30 s où time() - empire_gitops_synchro_timestamp_secondes{machine=\"vps\"} < 360, sur tous les pas (relu chaque minute par la minuterie rapide)"
     slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; résultat attendu : 1 passage réussi par 35 min"
-    verificateur: "node_exporter (fichier écrit par ExecStopPost avec le code de systemd) lu par le Prometheus de la tour, puis Gatus slo-ansible-pull"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; relevé attendu chaque minute"
+    verificateur: "node_exporter (fichier écrit par ExecStopPost avec le code de systemd et la tête de valide lue sur GitHub) lu par le Prometheus de la tour, puis Gatus slo-ansible-pull"
     canari: "aucun (cadencé)"
     sens_attendu: "plus haut = mieux"
     proprietaire: "Ocyan"
     depend_de: "VPS, tour, dépôt GitHub (branche valide), barrières CI, systemd utilisateur, node_exporter du VPS, Prometheus de la tour"
 spec:
   service: ansible-pull
-  description: "Part du temps où le dernier passage ansible-pull réussi du VPS a moins de 35 minutes."
+  description: "Part du temps où le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0) depuis moins de 6 minutes."
   budgetingMethod: Occurrences
   objectives:
     - ratioMetrics:
         good:
           source: prometheus
           queryType: promql
-          query: sum(count_over_time((time() - max(empire_gitops_passage_reussi_timestamp_secondes{machine="vps"}) < 2100)[{{.window}}:30s]))
+          query: sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes{machine="vps"}) < 360)[{{.window}}:30s]))
         total:
           source: prometheus
           queryType: promql

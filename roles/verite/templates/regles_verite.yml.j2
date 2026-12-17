@@ -55,10 +55,16 @@ groups:
         expr: empire_gitops_passage_code_sortie{machine="vps"} != 0
         labels: {severity: page, objectif: ansible-pull}
         annotations: {summary: "Le dernier passage ansible-pull du VPS est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
-      - alert: GitopsAucunPassageReussi35min
-        expr: time() - empire_gitops_passage_reussi_timestamp_secondes{machine="vps"} > 2100
+      # Passage complet aux 6 h (PR 68) : sans commit neuf, le passage réussi le plus récent peut dater de 6 h.
+      - alert: GitopsAucunPassageReussi7h
+        expr: time() - empire_gitops_passage_reussi_timestamp_secondes{machine="vps"} > 25200
         labels: {severity: page, objectif: ansible-pull}
         annotations: {summary: "Aucun passage ansible-pull réussi sur le VPS depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
+      # Module 16, SLI : en synchro = le VPS porte le dernier commit de valide avec un dernier passage à 0.
+      - alert: GitopsHorsSynchro6min
+        expr: time() - empire_gitops_synchro_timestamp_secondes{machine="vps"} > 360
+        labels: {severity: page, objectif: ansible-pull}
+        annotations: {summary: "Le VPS n'est plus en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
       # Objectif 2 : le VPS sous 25 % de CPU (l'eau).
       - alert: EauVpsVaDepasser25
         expr: >-
