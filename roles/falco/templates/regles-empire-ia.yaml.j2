@@ -81,3 +81,31 @@
   condition: or (proc.exepath startswith "memfd:runc_clone")
   override:
     condition: append
+
+# 17/12 ~12:25 ET, VPS : « Execution from /dev/shm » (règle officielle, WARNING) mettait falco-alerte-vps au rouge.
+# Chaîne vue : sh < timeout < qemu-ga < systemd = l'agent invité QEMU de l'hébergeur (guest-exec lancé depuis
+# l'hyperviseur), pas un programme d'Empire IA. Exception par le point d'extension officiel (override append), limitée
+# à cette chaîne exacte : un sh, enfant direct de timeout, lui-même enfant direct du vrai /usr/bin/qemu-ga lancé par
+# systemd. Tout autre lanceur depuis /dev/shm (y compris un faux « qemu-ga » ailleurs sur le disque) reste une alerte.
+- macro: empire_agent_invite_qemu
+  condition: >
+    (proc.name = sh and proc.pname = timeout and proc.pexepath = /usr/bin/timeout
+     and proc.aname[2] = qemu-ga and proc.aexepath[2] = /usr/bin/qemu-ga and proc.aname[3] = systemd
+     and container.id = host)
+
+- rule: Execution from /dev/shm
+  condition: and not empire_agent_invite_qemu
+  override:
+    condition: append
+
+# Le même lancement reste tracé dans le journal de Falco (NOTICE : sous le seuil WARNING de la sonde falco-alerte),
+# pour voir ce que l'hébergeur exécute et à quelle fréquence.
+- rule: Execution depuis /dev/shm par l agent invite QEMU (Empire IA)
+  desc: Lancement depuis /dev/shm par la chaine sh < timeout < qemu-ga < systemd (agent invite de l'hebergeur), trace sans alerte.
+  condition: >
+    spawned_process and empire_agent_invite_qemu
+    and (proc.exe startswith "/dev/shm/" or proc.args startswith "-c /dev/shm" or proc.args startswith "/dev/shm"
+         or proc.cwd startswith "/dev/shm/")
+  output: "Agent invite QEMU depuis /dev/shm commande=%proc.cmdline parent=%proc.pcmdline grand_parent=%proc.aname[2] cwd=%proc.cwd utilisateur=%user.name"
+  priority: NOTICE
+  tags: [empire_ia, hebergeur, mitre_execution]
