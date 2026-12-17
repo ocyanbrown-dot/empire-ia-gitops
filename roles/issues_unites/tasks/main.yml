@@ -1,0 +1,172 @@
+---
+# ADR 0012 (17/12, FOCUS points 4 et 5) : cinq unités --user du VPS en échec sans être en panne.
+# Rien n'est masqué : une vraie panne garde son code ; l'issue de chaque passage est écrite dans etat/issues_unites.json.
+
+- name: Dossiers des scripts, de la configuration et des unités
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ issues_unites_scripts }}"
+    - "{{ issues_unites_config | dirname }}"
+    - "{{ issues_unites_etat | dirname }}"
+
+- name: Enveloppe des issues (version du dépôt, ancienne copie gardée)
+  ansible.builtin.copy:
+    src: issue_unite.py
+    dest: "{{ issues_unites_scripts }}/issue_unite.py"
+    mode: "0755"
+    backup: true
+  register: issues_unites_script
+
+- name: Règles déclarées (lues par l'enveloppe à chaque passage)
+  ansible.builtin.copy:
+    content: "{{ issues_unites_regles | to_nice_json(indent=1) }}\n"
+    dest: "{{ issues_unites_config }}"
+    mode: "0644"
+  register: issues_unites_conf
+
+# --- 1. porte-sentinelle : R1 aligné sur l'ADR 0009 ---
+# Hermes appelle agentgateway (5798), qui appelle la porte (5799). R1 n'admettait que 5799 : 4 fuites à chaque passage.
+# R1 admet désormais 5798 SEULEMENT si la config d'agentgateway ne sort que vers la porte (files/passerelle_r1.py,
+# échec fermé). Un modèle actif nommé par son entrée de providers (« ghost ») est vérifié par l'URL de cette entrée.
+- name: Test R1 de la sentinelle présent ?
+  ansible.builtin.stat:
+    path: "{{ issues_unites_r1 }}"
+  register: issues_unites_r1_stat
+
+- name: Sentinelle R1 alignée sur l'ADR 0009
+  when: issues_unites_r1_stat.stat.exists
+  block:
+    - name: Juge de la passerelle à côté du test R1
+      ansible.builtin.copy:
+        src: passerelle_r1.py
+        dest: "{{ issues_unites_porte_tests }}/passerelle_r1.py"
+        mode: "0644"
+      register: issues_unites_juge
+
+    - name: R1 charge le juge de la passerelle
+      ansible.builtin.replace:
+        path: "{{ issues_unites_r1 }}"
+        regexp: '^(proxy = proxy\.rstrip\("/"\) \+ "/")\n(?!_pr = )'
+        replace: >-
+          \1\n_pr = __import__("runpy").run_path("{{ issues_unites_porte_tests }}/passerelle_r1.py")
+          ; _passerelle_admise, _passerelle_integre = _pr["admise"], _pr["integre"]  # empire-ia-gitops, ADR 0012\n
+      register: issues_unites_r1_charge
+
+    - name: R1 admet agentgateway quand il ne sort que vers la porte
+      ansible.builtin.replace:
+        path: "{{ issues_unites_r1 }}"
+        regexp: '^(\s+)if u\.startswith\(proxy\):$'
+        replace: '\1if u.startswith(proxy) or _passerelle_admise(u):  # ADR 0012'
+      register: issues_unites_r1_url
+
+    - name: R1 lit le modèle actif nommé par son entrée de providers
+      ansible.builtin.replace:
+        path: "{{ issues_unites_r1 }}"
+        regexp: '^(\s+)elif prov and not \(isinstance\(m, dict\)'
+        replace: >-
+          \1elif prov and prov not in (c.get("providers") or {}) and not _passerelle_integre(prov, proxy)
+          and not (isinstance(m, dict)
+      register: issues_unites_r1_modele
+
+    - name: Relire R1
+      ansible.builtin.slurp:
+        src: "{{ issues_unites_r1 }}"
+      register: issues_unites_r1_texte
+
+    - name: R1 porte les trois changements (sinon le test a changé de forme, rouge, rien d'inventé)
+      ansible.builtin.assert:
+        that:
+          - "'_pr = __import__(\"runpy\")' in r1"
+          - "'or _passerelle_admise(u):' in r1"
+          - "'and not _passerelle_integre(prov, proxy)' in r1"
+        fail_msg: "TROU : test_r1_contournement.sh n'a plus la forme attendue ; R1 non aligné sur l'ADR 0009"
+        quiet: true
+      vars:
+        r1: "{{ issues_unites_r1_texte.content | b64decode }}"
+
+- name: Test R1 absent (sentinelle retirée ou déplacée) dit en clair
+  ansible.builtin.debug:
+    msg: "{{ issues_unites_r1 }} absent : rien à aligner"
+  when: not issues_unites_r1_stat.stat.exists
+
+# --- 2, 3, 4. Lots, branchements-sonde, coeur-veille : la commande d'origine passe par l'enveloppe ---
+- name: Dossiers des surcharges d'unités
+  ansible.builtin.file:
+    path: "{{ issues_unites_systemd }}/{{ item.unite }}.d"
+    state: directory
+    mode: "0755"
+  loop: "{{ issues_unites_enveloppes }}"
+  loop_control: {label: "{{ item.unite }}"}
+
+- name: Surcharges d'unités (commande d'origine inchangée, issue lue par l'enveloppe)
+  ansible.builtin.copy:
+    dest: "{{ issues_unites_systemd }}/{{ item.unite }}.d/50-issue-gitops.conf"
+    mode: "0644"
+    content: |
+      # Géré par Ansible (empire-ia-gitops, rôle issues_unites, ADR 0012). Ne pas modifier ici.
+      [Service]
+      Environment=ISSUES_UNITES_CONFIG={{ issues_unites_config }}
+      ExecStart=
+      ExecStart=/usr/bin/python3 -I {{ issues_unites_scripts }}/issue_unite.py {{ item.unite }} -- {{ item.origine }}
+      {% if item.succes is defined %}
+      SuccessExitStatus={{ item.succes }}
+      {% endif %}
+  loop: "{{ issues_unites_enveloppes }}"
+  loop_control: {label: "{{ item.unite }}"}
+  register: issues_unites_surcharges
+
+# Relu aussi quand systemd ne montre pas encore la surcharge (rechargement raté à un passage précédent).
+- name: Surcharges vues par systemd
+  ansible.builtin.command:
+    argv: [systemctl, --user, show, -p, DropInPaths, --value, "{{ item.unite }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ issues_unites_enveloppes }}"
+  loop_control: {label: "{{ item.unite }}"}
+  register: issues_unites_vues
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Unités utilisateur relues
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  register: issues_unites_relues
+  when:
+    - not ansible_check_mode
+    - issues_unites_surcharges.changed or
+      (issues_unites_vues.results | rejectattr('stdout', 'search', '50-issue-gitops\.conf') | list | length > 0)
+
+# Rejoué une seule fois, quand ce rôle vient de changer quelque chose : l'unité finit alors selon la nouvelle règle
+# (succès ou vrai échec). Jamais de reset-failed : l'absence de « failed » doit venir d'un vrai passage.
+- name: Unités encore en échec
+  ansible.builtin.command:
+    argv: [systemctl, --user, is-failed, --quiet, "{{ item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ issues_unites_a_rejouer }}"
+  register: issues_unites_echecs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Unités en échec rejouées une fois avec la nouvelle règle (sans attendre leur fin)
+  ansible.builtin.command:
+    argv: [systemctl, --user, start, --no-block, "{{ item.item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ issues_unites_echecs.results | selectattr('rc', 'eq', 0) | list }}"
+  loop_control: {label: "{{ item.item }}"}
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - issues_unites_script.changed or issues_unites_conf.changed or issues_unites_surcharges.changed
+      or (issues_unites_relues.changed | default(false))
+      or (issues_unites_juge.changed | default(false)) or (issues_unites_r1_charge.changed | default(false))
+      or (issues_unites_r1_url.changed | default(false)) or (issues_unites_r1_modele.changed | default(false))
