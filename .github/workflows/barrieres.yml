@@ -55,7 +55,8 @@ jobs:
               echo "PR #$PR liée à l'issue #$n."; exit 0
             fi
           done
-          echo "::error title=issue liée::PR #$PR sans issue liée. Ajoute au corps « Closes #N » (ou « Refs #N ») vers l'issue que ta session a prise (étiquettes session:<nom> et en-cours), puis relance."
+          echo "::error title=issue liée::PR #$PR sans issue liée. Ajoute au corps « Closes #N » ou « Refs #N »," \
+            "#N étant l'issue que ta session a prise (session:<nom> et en-cours), puis relance."
           exit 1
   lint:
     name: 1. ansible-lint et syntaxe
