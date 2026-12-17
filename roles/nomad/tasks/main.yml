@@ -9,12 +9,20 @@
     components: main
     signed_by: "{{ hashicorp_depot }}/gpg"
   become: true
+  register: reseau_nomad_2
+  until: reseau_nomad_2 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Nomad installé
   ansible.builtin.apt:
     name: nomad
     update_cache: true
   become: true
+  register: reseau_nomad_1
+  until: reseau_nomad_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Compte système qui exécute le calcul (pas root)
   ansible.builtin.user:

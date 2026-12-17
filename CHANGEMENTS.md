@@ -1,5 +1,10 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 00:35 UTC : un téléchargement lent ne fait plus tomber un passage
+
+- Molecule a échoué sur d55739c parce que GitHub a mis plus de 10 s à servir le binaire d'onWatch (délai par défaut d'Ansible, aucune reprise). La même chose pouvait arriver sur le VPS ou la tour à n'importe quel passage.
+- Tous les téléchargements (get_url, win_get_url) attendent maintenant jusqu'à 60 s, et chaque téléchargement, dépôt apt et installation apt reprend jusqu'à 5 fois, 15 s d'écart. Une vraie erreur (paquet introuvable, somme fausse) échoue toujours, seulement après les reprises.
+
 ## 17/12 00:25 UTC : Falco dit qui a lancé chaque alerte
 
 - Chaque alerte Falco porte maintenant la lignée du programme (parent, grand-parent, arrière-grand-parent) et la commande du parent (`append_output` officiel de Falco, champs JSON seulement). Le bilan toutes les 5 min les écrit, secrets masqués. But : trouver la cause des 24 lectures de /etc/shadow par python3.12 et des exécutions depuis /dev/shm vues sur le VPS, au lieu de deviner.

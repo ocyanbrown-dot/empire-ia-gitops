@@ -28,7 +28,11 @@
     checksum: "sha256:https://github.com/onllm-dev/onWatch/releases/download/{{ onwatch_version }}/SHA256SUMS"
     dest: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch-{{ onwatch_version }}"
     mode: "0755"
+    timeout: 60
   register: onwatch_binaire
+  until: onwatch_binaire is succeeded
+  retries: 5
+  delay: 15
 
 - name: Lien vers la version figée
   ansible.builtin.file:

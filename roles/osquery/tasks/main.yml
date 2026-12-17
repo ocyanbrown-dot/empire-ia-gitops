@@ -9,12 +9,20 @@
     architectures: amd64
     signed_by: "{{ osquery_depot }}/pubkey.gpg"
   become: true
+  register: reseau_osquery_2
+  until: reseau_osquery_2 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Osquery installé
   ansible.builtin.apt:
     name: osquery
     update_cache: true
   become: true
+  register: reseau_osquery_1
+  until: reseau_osquery_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Démon osqueryd actif (requêtes planifiées, journal dans /var/log/osquery)
   ansible.builtin.systemd_service:

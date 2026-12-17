@@ -40,6 +40,9 @@
         signed_by: "{{ falco_cle }}"
       become: true
       register: falco_depot_pose
+      until: falco_depot_pose is succeeded
+      retries: 5
+      delay: 15
 
     - name: Falco installé (pilote modern_ebpf, sans question)
       ansible.builtin.apt:
@@ -53,6 +56,9 @@
       # À blanc sur une machine neuve, le dépôt n'est pas encore posé : apt ne peut pas encore voir le paquet.
       when: not (ansible_check_mode and falco_depot_pose.changed)
       register: falco_paquet
+      until: falco_paquet is succeeded
+      retries: 5
+      delay: 15
 
     - name: Règles et config valides avant tout redémarrage
       ansible.builtin.command: falco --dry-run
@@ -97,9 +103,13 @@
     dest: /var/tmp/falcosidekick.tar.gz
     checksum: "sha256:{{ falcosidekick_url_sommes }}"
     mode: "0644"
+    timeout: 60
   become: true
   when: falcosidekick_url_archive | length > 0
   register: sidekick_archive
+  until: sidekick_archive is succeeded
+  retries: 5
+  delay: 15
 
 - name: Falcosidekick dans /usr/local/bin  # noqa: no-handler (le service démarre plus bas dans ce rôle, il faut le binaire avant)
   ansible.builtin.unarchive:

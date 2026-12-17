@@ -5,6 +5,10 @@
   ansible.builtin.apt:
     deb: "{{ headscale_deb }}"
   become: true
+  register: reseau_headscale_serveur_1
+  until: reseau_headscale_serveur_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Lire la config Headscale du paquet
   ansible.builtin.slurp:

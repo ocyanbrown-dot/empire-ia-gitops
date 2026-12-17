@@ -17,6 +17,10 @@
     update_cache: true
   become: true
   when: bpftune_candidat != '(none)'
+  register: reseau_bpftune_1
+  until: reseau_bpftune_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Bpftune actif et lancé au démarrage
   ansible.builtin.systemd_service:

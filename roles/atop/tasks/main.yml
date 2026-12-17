@@ -5,6 +5,10 @@
     update_cache: true
     install_recommends: false
   become: true
+  register: reseau_atop_1
+  until: reseau_atop_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Une photo par minute, jours gardés {{ atop_jours }}
   ansible.builtin.lineinfile:

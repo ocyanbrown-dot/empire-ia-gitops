@@ -4,6 +4,10 @@
     name: [python3-venv, git, curl]
     state: present
   become: true
+  register: reseau_gitops_racine_1
+  until: reseau_gitops_racine_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Dossiers de root (réglages 700, journal 750)
   ansible.builtin.file:

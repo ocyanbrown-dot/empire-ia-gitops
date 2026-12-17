@@ -131,6 +131,10 @@
   ansible.builtin.apt:
     name: openssh-server
     state: present
+  register: reseau_alimentation_portable_1
+  until: reseau_alimentation_portable_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: Sshd n'est limité à aucune adresse
   ansible.builtin.lineinfile:

@@ -6,6 +6,10 @@
     name: [etckeeper, git]
     state: present
   become: true
+  register: reseau_etckeeper_1
+  until: reseau_etckeeper_1 is succeeded
+  retries: 5
+  delay: 15
 
 - name: /etc suivi par Git
   ansible.builtin.command: etckeeper init

@@ -44,6 +44,11 @@
   ansible.windows.win_get_url:
     url: "https://releases.hashicorp.com/nomad/{{ nomad_version_windows }}/nomad_{{ nomad_version_windows }}_windows_amd64.zip"
     dest: "{{ nomad_dossier }}\\nomad_{{ nomad_version_windows }}.zip"
+    timeout: 60
+  register: telechargement_portable_windows
+  until: telechargement_portable_windows is succeeded
+  retries: 5
+  delay: 15
 
 - name: Nomad décompressé
   community.windows.win_unzip:
