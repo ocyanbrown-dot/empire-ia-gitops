@@ -5,6 +5,9 @@ tableau de l'issue #2, qu'elle cite par « Refs #2 » (prBodyNotes de renovate.j
 exigé, CHANGEMENTS.md reste interdit. Sans ce changement, chaque PR de Renovate restait rouge et ne fusionnait jamais.
 renovate.json : Renovate ne monte plus le Python de la CI (3.12, celui d'Ubuntu 24.04 du VPS). Sa PR #54 le passait à
 3.15 et la barrière 1 l'a refusée : ansible-core 2.21 ne démarre pas sous Python 3.15.
+Sonde preuve-renovate-tableau : elle cherchait un jeton github_lecture.token absent du VPS, donc elle n'était jamais
+déclarée et Renovate restait DÉCIDÉ. Elle lit maintenant le jeton de la coordination (github_token, présent) et vérifie
+aussi qu'aucune PR de Renovate n'est ouverte depuis 7 jours ; fiche 98 : sonde_sante et sonde_slo = cette sonde.
 
 ## 17/12 21:50Z : session charte, la charte en place pour de bon et Renovate réglé (FOCUS point 4, FOCUS point 6)
 

@@ -4,7 +4,9 @@
 gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 gatus_pointeur: "{{ ansible_facts.env.HOME }}/.config/empire/gatus_pointer.sh"
 # Jeton GitHub en lecture seule (issues de ce dépôt) : fichier posé par Ocyan, jamais dans Git. Absent = pas de sonde Renovate.
-renovate_jeton_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/github_lecture.token"
+# Issue #46 : même jeton que la coordination (rôle coordination_github), posé par Ocyan et présent sur le VPS.
+# Avec l'ancien nom (github_lecture.token, absent du VPS), la sonde preuve-renovate-tableau n'était jamais déclarée.
+renovate_jeton_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/github_token"
 renovate_depot: ocyanbrown-dot/empire-ia-gitops
 renovate_tableau: 2
 models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"
