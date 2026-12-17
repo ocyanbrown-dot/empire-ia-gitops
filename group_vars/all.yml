@@ -18,3 +18,9 @@ nomad_serveur_adresse: "100.64.0.2"   # tour dans le maillage Headscale
 nomad_classe: calcul
 nomad_cpu_reserve: 200
 nomad_memoire_reserve: 512
+
+# Eau (17/12) : dernier commit appliqué par chaque play utilisateur sur chaque hôte, noté sur le contrôleur (le VPS) par
+# taches/passage_fin.yml et lu par taches/passage_debut.yml pour ne pas rejouer un play qu'un commit ne touche pas.
+passage_fichier: >-
+  {{ lookup('ansible.builtin.env', 'HOME') }}/.cache/empire-gitops-passages/{{ inventory_hostname }}-{{
+  ansible_play_name | regex_replace('[^A-Za-z0-9]+', '_') | trim('_') }}

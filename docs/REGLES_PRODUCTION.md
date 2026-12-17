@@ -76,9 +76,28 @@ sens_attendu (hausse, baisse ou cible).
 
 Ocyan : « non il faut utiliser le cloud de claude avec github. »
 
-- Tout travail de code, de dépôt ou de longue durée part dans une session Claude Code cloud reliée à GitHub :
-  `claude --cloud "<tâche précise, dépôt ocyanbrown-dot/empire-ia-gitops>" -n "<nom court>"`.
-  Le résultat est un commit sur le dépôt ; ansible-pull l'applique seul après les barrières de GitHub.
+- Tout travail de code, de dépôt ou de longue durée part dans LA session Claude Code cloud de Hermes, toujours la même,
+  qui a déjà l'accès au dépôt (Ocyan 17/12 18:41Z « je veux plus rien autoriser plus jamais ») :
+  `claude -p "<tâche précise>" --cloud "$(cat ~/empire-ia/config/session_cloud_hermes)" --output-format json`
+  (méthode officielle de Claude Code : le message est mis en file dans la session existante, rien de nouveau à autoriser).
+- Jamais `claude --cloud "<tâche>"` pour une nouvelle session : chaque nouvelle session part d'une copie téléversée
+  (commit « seed » sur master, sans droit de pousser), demande l'accès au dépôt et fait apparaître une carte
+  « Give Claude access to this repository? » chez Ocyan. Cause des cartes du 17/12 18:41 à 18:50.
+  Si le fichier session_cloud_hermes manque ou si la session est archivée (réponse ok:false), Hermes n'en crée pas :
+  il le dit dans son rapport, la session intégratrice en fournit une.
+- La consigne donnée à la session cloud contient toujours ces 3 lignes :
+  1. « Travaille sur une branche claude/hermes-<nom court>, pousse-la et ouvre une PR vers main. Ne pousse jamais sur
+     main. La PR se fusionne seule quand les barrières sont vertes (workflow Fusion automatique). Ne demande jamais
+     « je fusionne ? » : personne ne répond. »
+  2. « N'appelle jamais add_repo : le dépôt est déjà là. Si un dépôt manque, dis-le dans ton rapport et arrête. »
+  3. « Chaque entrée de CHANGEMENTS.md cite "FOCUS point N" ; tout nouveau script sous roles/*/files ou templates est
+     ajouté à ci/regles/pieces_depot.txt avec sa raison. »
+- Hermes ne lance aucune tâche de dépôt qui chevauche le travail des sessions de Claude Duet : l'eau, le squelette,
+  les pièces maison (TROU), la mise en service des modules, l'intégration (CI, fusion, .github/workflows). Ces tâches
+  restent à elles ; Hermes les signale dans son rapport au lieu de les lancer.
+- Tant que le lancement de sessions cloud est mis en pause (Ocyan 17/12 18:53Z, commande de reprise dans docs/RAPPELS.md),
+  Hermes ne met aucune tâche en file : la pause passe avant cette règle.
+- Le résultat est une PR fusionnée seule ; ansible-pull l'applique après les barrières de GitHub.
 - Jamais de nouvelle session claude locale sur le VPS ou la tour pour ce travail. Sur le VPS, une seule session claude :
   celle de Hermes. Kanban : une seule tâche à la fois en local.
 - Aucun jeton Claude dans les secrets GitHub : le cloud passe par l'abonnement claude.ai, pas par GitHub Actions.

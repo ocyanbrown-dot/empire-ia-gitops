@@ -4,6 +4,12 @@
 - name: VPS (srv1928513)
   hosts: vps
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
     - role: hermes_config
       tags: [hermes]
@@ -40,6 +46,12 @@
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   vars:
     lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists) }}"
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Module onwatch
       when: lot9b_ici | bool
@@ -165,6 +177,12 @@
 - name: Tour (empire-ia-tour)
   hosts: tour
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
     - role: prefect_worker
       tags: [prefect]
@@ -202,6 +220,12 @@
   hosts: vps
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [verite]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Sondes Gatus des SLO (rôle verite, côté VPS)
       ansible.builtin.import_role:
@@ -255,6 +279,12 @@
   hosts: vps
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [nomad, nomad_jobs]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
       ansible.builtin.command:

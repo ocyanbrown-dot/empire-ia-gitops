@@ -1,5 +1,16 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 19:45Z : eau, chaque play utilisateur sauté quand le commit ne touche rien qu'il lit
+- Mesuré (etat/eau_cause_vps.txt, 14:10 EST, 29 min) : empire-gitops-rapide = 11,2 % de la capacité du VPS ; il
+  rejouait tous les plays à chaque commit vert, la tour par SSH depuis le VPS.
+- taches/passage_debut.yml (pre_tasks des plays VPS, lot 9b, tour, sondes vérité, jobs Nomad) : Git donne les fichiers
+  changés depuis le dernier commit appliqué par ce play sur cet hôte ; roles/ansible_pull/files/passage_utile.sh garde
+  ceux que le play lit (ses rôles, site.yml, inventaire, variables, et tout chemin nommé dans leur texte). Aucun :
+  meta end_host. taches/passage_fin.yml note le commit seulement si le play est allé au bout sans module en échec.
+- Seulement le passage rapide (-e gitops_passage=rapide) ; le passage complet rejoue tout (dérive, battements Gatus).
+  Un doute (pas de commit noté, Git en échec) = le play est joué. Sur les 60 commits du 17/12 : tour 25 sautés,
+  VPS 19, lot 9b 19, sondes vérité 32, jobs Nomad 35. Essai en CI : roles/ansible_pull/files/essai_passage_utile.sh.
+
 ## 17/12 19:20Z : eau, le passage root ne rejoue plus pour un commit qui ne touche aucun play root
 - Mesuré : le passage root du VPS (essai à blanc + application, CPUQuota 20 %) a duré 19 min pour le commit 7a23e01
   (18:33 à 18:52 UTC), et il repart à chaque commit vert, soit toutes les 8 à 10 min aujourd'hui.

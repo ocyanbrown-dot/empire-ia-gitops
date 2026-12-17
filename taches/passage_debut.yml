@@ -1,0 +1,39 @@
+---
+# Eau (17/12, Ocyan 13:22 « l'eau en priorité ») : au début de chaque play utilisateur. Le passage rapide (un commit
+# vert, toutes les 8 à 10 min ce jour-là) rejouait tous les plays, la tour par SSH depuis le VPS, même pour un commit
+# qui ne touchait aucun fichier que le play lit (31 des 60 commits du 17/12 pour le play de la tour). Ici, Git dit
+# quels fichiers ont changé depuis le dernier commit appliqué par ce play sur cet hôte ; si le play n'en lit aucun, il
+# s'arrête pour cet hôte. Le passage complet (30 min après le précédent) ne saute jamais rien : dérive et battements
+# Gatus gardent leur rythme. Un doute (pas de commit noté, Git en échec) = le play est joué.
+- name: Commit en cours d'application (clone d'ansible-pull, sur le VPS)
+  ansible.builtin.command:
+    argv: [git, -C, "{{ playbook_dir }}", rev-parse, HEAD]
+  delegate_to: localhost
+  register: passage_commit
+  changed_when: false
+  failed_when: false
+
+- name: Dernier commit appliqué par ce play sur cet hôte (passage rapide seulement)
+  ansible.builtin.slurp:
+    src: "{{ passage_fichier }}"
+  delegate_to: localhost
+  register: passage_dernier
+  failed_when: false
+  when: gitops_passage | default('complet') == 'rapide'
+
+- name: Fichiers changés depuis, que ce play lit (Git, sur le VPS)
+  ansible.builtin.command:
+    argv: "{{ [playbook_dir ~ '/roles/ansible_pull/files/passage_utile.sh', playbook_dir,
+             passage_dernier.content | b64decode | trim] + ansible_role_names }}"
+  delegate_to: localhost
+  register: passage_utile
+  changed_when: false
+  failed_when: false
+  when: passage_dernier.content is defined
+
+- name: Rien que ce play lit n'a changé, il est sauté jusqu'au prochain commit utile ou au passage complet
+  ansible.builtin.meta: end_host
+  when:
+    - passage_utile.rc is defined
+    - passage_utile.rc == 0
+    - passage_utile.stdout | trim | length == 0
