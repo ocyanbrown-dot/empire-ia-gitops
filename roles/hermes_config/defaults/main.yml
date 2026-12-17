@@ -67,6 +67,10 @@ hermes_mcp_retires: [cli-gh]
 # Lot 8d : lancés par npx à chaque ouverture de session ; chargés seulement quand un de leurs outils est demandé.
 # Le lot 9 les remplace par CLI-Anything (décision d'Ocyan 17:53).
 hermes_mcp_a_la_demande: [cli-ffmpeg, api-anything, instagram, github]
+# 17/12 18:51Z (Ocyan : « je veux plus rien autoriser plus jamais ») : LA session Claude Code cloud de Hermes, déjà
+# autorisée sur le dépôt. Hermes y met ses tâches en file (claude -p "<tâche>" --cloud <id>) au lieu d'ouvrir une
+# nouvelle session par tâche (chaque nouvelle session demandait l'accès au dépôt : une carte chez Ocyan). Pas un secret.
+hermes_session_cloud: session_01LuhA4hZNig3WfZoAd3XBrg
 hermes_reglages:
   skills:
     index_desc_limit: 200
