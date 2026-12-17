@@ -39,3 +39,11 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
+# Canari du contrôle de fraîcheur de la jauge quota (module 26, garde) : une jauge figée injectée. Ce battement n'est
+# jamais poussé ; Gatus doit le marquer périmé toutes les 5 min (« no update received »). Prometheus compte ces
+# résultats (canari-jauge-quota). Pas d'alerte : la panne est voulue.
+external-endpoints:
+  - name: canari-jauge-figee
+    group: verite
+    token: "${GATUS_TOKEN}"
+    heartbeat: {interval: 5m}

@@ -45,7 +45,7 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter, openslo]
+   prefect-exporter, langfuse, statsd-exporter, openslo, jauge-quota]
 # OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt, comparé par Gatus slo-openslo aux services Sloth chargés.
 verite_openslo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
@@ -55,6 +55,9 @@ verite_canaris_gatus:
     requete: 'max_over_time(probe_success{job="canari-ntfy"}[1h]) == 1'
   - nom: canari-gatus
     requete: 'sum(increase(gatus_results_total{name="canari-gatus-panne",success="true"}[1h])) > 0'
+  # Module 26 : la jauge figée injectée (battement canari-jauge-figee) a été marquée périmée dans l'heure.
+  - nom: canari-jauge-quota
+    requete: 'sum(increase(gatus_results_total{name="canari-jauge-figee",success="false"}[1h])) > 0'
   - nom: canari-alertmanager
     requete: >-
       sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))
