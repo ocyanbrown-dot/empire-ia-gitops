@@ -1,0 +1,27 @@
+# Géré par GitOps (rôle verite). Règles écrites à la main seulement là où Sloth ne s'applique pas.
+groups:
+  - name: verite
+    rules:
+      # Watchdog : toujours en feu, renvoyé à ntfy toutes les 10 min. S'il cesse d'arriver, la chaîne d'alerte est morte.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: {severity: none}
+        annotations: {summary: "La chaîne Prometheus -> Alertmanager -> ntfy marche (renvoyé toutes les 10 min)."}
+      # L'eau : chaque machine au même % de sa capacité (Ocyan 16/12 18:40), écart de plus de 30 points pendant 10 min.
+      - record: machine:cpu_occupe:pourcent
+        expr: 100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
+      - alert: EauEcartTropGrand
+        expr: (max(machine:cpu_occupe:pourcent) - min(machine:cpu_occupe:pourcent)) > 30
+        for: 10m
+        labels: {severity: page}
+        annotations: {summary: "L'eau : écart de CPU de plus de 30 points entre les machines depuis 10 min."}
+      - alert: MachineMuette
+        expr: up{job="node"} == 0
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "node_exporter de {{ '{{' }} $labels.machine {{ '}}' }} ne répond plus depuis 5 min."}
+      - alert: CanariEnEchec
+        expr: probe_success{job="canaris"} == 0
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "Canari en échec depuis 5 min : {{ '{{' }} $labels.instance {{ '}}' }}."}

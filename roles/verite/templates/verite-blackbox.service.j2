@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérité : blackbox (rôle verite du dépôt GitOps, lot vérité 17/12)
+After=network-online.target
+[Service]
+ExecStart={{ verite_blackbox_commande }}
+Restart=on-failure
+RestartSec=10
+Nice=5
+[Install]
+WantedBy=default.target

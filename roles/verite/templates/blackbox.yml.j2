@@ -1,0 +1,6 @@
+# Géré par GitOps (rôle verite). Canaris : une vraie requête HTTP, réponse 2xx attendue.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http: {preferred_ip_protocol: ip4}

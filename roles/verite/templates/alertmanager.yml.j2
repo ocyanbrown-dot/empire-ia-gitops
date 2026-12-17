@@ -1,0 +1,22 @@
+# Géré par GitOps (rôle verite). Toute alerte part sur ntfy (modèle « alertmanager » intégré à ntfy).
+route:
+  receiver: ntfy
+  group_by: [alertname, sloth_service, machine]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['alertname="Watchdog"']
+      receiver: ntfy
+      repeat_interval: 10m
+receivers:
+  - name: ntfy
+{% if verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0 %}
+    webhook_configs:
+      - url: "{{ verite_ntfy.url | regex_replace('/$', '') }}/{{ verite_ntfy.topic }}?template=alertmanager"
+        send_resolved: true
+{% if verite_ntfy.user | length > 0 %}
+        http_config:
+          basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}
+{% endif %}
+{% endif %}

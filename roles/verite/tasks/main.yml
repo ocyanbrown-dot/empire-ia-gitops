@@ -1,0 +1,141 @@
+---
+- name: Dossiers de la vérité
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - "{{ verite_opt }}"
+    - "{{ verite_dossier }}/prometheus-donnees"
+    - "{{ verite_dossier }}/alertmanager-donnees"
+    - "{{ verite_conf }}/slo"
+    - "{{ verite_conf }}/regles/sloth"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+  check_mode: false
+
+- name: Archives officielles (empreinte sha256sums.txt publiée avec chaque version)
+  ansible.builtin.get_url:
+    url: "https://github.com/{{ item.depot }}/releases/download/v{{ item.version }}/{{ item.nom }}-{{ item.version }}.linux-amd64.tar.gz"
+    checksum: "sha256:https://github.com/{{ item.depot }}/releases/download/v{{ item.version }}/sha256sums.txt"
+    dest: "{{ verite_opt }}/{{ item.nom }}-{{ item.version }}.linux-amd64.tar.gz"
+    mode: "0644"
+    timeout: 120
+  loop: "{{ verite_paquets }}"
+  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+  register: verite_archives
+  until: verite_archives is succeeded
+  retries: 5
+  delay: 15
+
+- name: Archives décompressées
+  ansible.builtin.unarchive:
+    src: "{{ verite_opt }}/{{ item.nom }}-{{ item.version }}.linux-amd64.tar.gz"
+    dest: "{{ verite_opt }}"
+    remote_src: true
+    creates: "{{ verite_opt }}/{{ item.nom }}-{{ item.version }}.linux-amd64/{{ item.nom }}"
+  loop: "{{ verite_paquets }}"
+  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+  when: not ansible_check_mode
+
+- name: Sloth officiel (empreinte checksums.txt publiée avec la version)
+  ansible.builtin.get_url:
+    url: "https://github.com/slok/sloth/releases/download/{{ sloth_version }}/sloth-linux-amd64"
+    checksum: "sha256:https://github.com/slok/sloth/releases/download/{{ sloth_version }}/checksums.txt"
+    dest: "{{ verite_sloth }}"
+    mode: "0755"
+    timeout: 120
+  register: verite_sloth_bin
+  until: verite_sloth_bin is succeeded
+  retries: 5
+  delay: 15
+
+- name: Objectifs OpenSLO du dépôt (raison d'être, mission, SLO de chaque module)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/slo/"
+    dest: "{{ verite_conf }}/slo/"
+    mode: "0644"
+  register: verite_slo_copie
+
+- name: Sloth compile les objectifs en règles Prometheus (à chaque passage)
+  ansible.builtin.command:
+    argv: ["{{ verite_sloth }}", generate, --no-log, -i, "{{ verite_conf }}/slo", -n, '\.yaml$', -o, "{{ verite_conf }}/regles/sloth"]
+  register: verite_sloth_gen
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Adresse ntfy (adresse et accès lus sur le VPS, jamais dans Git)
+  ansible.builtin.set_fact:
+    verite_ntfy:
+      url: "{{ lookup('ansible.builtin.ini', 'NTFY_URL', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
+      topic: "{{ lookup('ansible.builtin.ini', 'NTFY_TOPIC', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
+      user: "{{ lookup('ansible.builtin.ini', 'NTFY_USER', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
+      mdp: "{{ lookup('ansible.builtin.ini', 'NTFY_PASS', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
+  no_log: true
+
+- name: Configurations (Prometheus, règles, Alertmanager, blackbox)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ verite_conf }}/{{ item.dest }}"
+    mode: "0600"
+  loop:
+    - {src: prometheus.yml.j2, dest: prometheus.yml}
+    - {src: regles_verite.yml.j2, dest: regles/verite.yml}
+    - {src: alertmanager.yml.j2, dest: alertmanager.yml}
+    - {src: blackbox.yml.j2, dest: blackbox.yml}
+  loop_control: {label: "{{ item.dest }}"}
+  no_log: true
+  register: verite_confs
+
+- name: Contrôle officiel des configurations et des règles (promtool, amtool) avant tout redémarrage
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - ["{{ verite_prometheus_bin }}/promtool", check, config, "{{ verite_conf }}/prometheus.yml"]
+    - ["{{ verite_alertmanager_bin }}/amtool", check-config, "{{ verite_conf }}/alertmanager.yml"]
+  loop_control: {label: "{{ item[0] | basename }}"}
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Unités des trois services
+  ansible.builtin.template:
+    src: "verite-{{ item }}.service.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/verite-{{ item }}.service"
+    mode: "0644"
+  loop: [prometheus, alertmanager, blackbox]
+  register: verite_unites
+
+- name: Services actifs et lancés au démarrage (relancés si leur unité ou leur config a changé)
+  ansible.builtin.systemd_service:
+    name: "verite-{{ item }}.service"
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if (verite_unites.changed or verite_confs.changed or verite_archives.changed) else 'started' }}"
+    daemon_reload: "{{ verite_unites.changed }}"
+  loop: [blackbox, alertmanager, prometheus]
+  when: not ansible_check_mode
+
+- name: Prometheus prêt
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prometheus_port }}/-/ready"
+  register: verite_pret
+  until: verite_pret.status == 200
+  retries: 20
+  delay: 3
+  when: not ansible_check_mode
+
+- name: Prometheus relit les règles fraîchement compilées par Sloth
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prometheus_port }}/-/reload"
+    method: POST
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Les règles de Sloth sont chargées (preuve que Sloth a travaillé)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/rules?type=record"
+    return_content: true
+  register: verite_regles
+  until: (verite_regles.json.data.groups | selectattr('name', 'search', 'sloth') | list | length) >= (verite_slo | length)
+  retries: 10
+  delay: 3
+  when: not ansible_check_mode
