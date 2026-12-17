@@ -1,0 +1,7 @@
+# Géré par GitOps (rôle meta_jetons). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Battements poussés à chaque passage d'ansible-pull après la mesure debug_token de l'API Graph de Meta.
+# {{ meta_gatus_sonde }} : vert seulement si chaque jeton de page de meta.env est valide et sans date d'expiration.
+# {{ meta_gatus_canari }} : vert seulement si Meta a répondu « invalide » à un faux jeton (la mesure sait voir un jeton mort).
+external-endpoints:
+  - {name: {{ meta_gatus_sonde }}, group: {{ meta_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ meta_gatus_intervalle }}}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: {{ meta_gatus_canari }}, group: {{ meta_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ meta_gatus_intervalle }}}, alerts: [{type: custom, failure-threshold: 1}]}

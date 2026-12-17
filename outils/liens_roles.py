@@ -36,7 +36,9 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
             continue
         for u in lien.findall(texte):
             u = u.rstrip(".,)")
-            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire)", u):
+            # graph.facebook.com : adresse d'API, pas une page (sans jeton elle répond 400) ; c'est la sonde Gatus
+            # jetons-page-meta qui la vérifie à chaque passage (rôle meta_jetons).
+            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire|graph\.facebook\.com)", u):
                 liens.add(u)
 # Dépôts apt (deb822_repository) : pas vérifiés par lychee, mais par apt lui-même (option --apt), sur Ubuntu 24.04
 # comme le VPS : même fichier source, même clé, même « apt-get update », et le paquet doit exister dans le dépôt.

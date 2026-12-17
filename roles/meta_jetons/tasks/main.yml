@@ -1,0 +1,190 @@
+---
+# Jetons de page Meta (API Graph officielle) : mesure de validité à chaque passage, poussée dans Gatus.
+# Remplace les minuteurs maison meta-renouvellement et jeton-meta-renouveler (lot zéro maison, 17/12).
+# Aucune valeur de jeton n'est affichée, journalisée ni écrite ailleurs que dans meta.env (no_log partout où elle passe).
+
+- name: Fichier des jetons Meta présent ?
+  ansible.builtin.stat:
+    path: "{{ meta_env_fichier }}"
+  register: meta_env_stat
+
+- name: Dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ meta_gatus_confd }}"
+  register: meta_confd
+
+- name: Sondes Gatus des jetons de page Meta et de leur canari
+  ansible.builtin.template:
+    src: 59-meta.yaml.j2
+    dest: "{{ meta_gatus_confd }}/59-meta.yaml"
+    mode: "0644"
+  register: meta_conf_gatus
+  when: meta_confd.stat.exists
+
+- name: Le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ meta_dossier_empire }}"
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+    git add services/gatus/conf.d/59-meta.yaml
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : jetons de page Meta mesurés par debug_token (rôle meta_jetons, remplace meta-renouvellement)" \
+      -- services/gatus/conf.d/59-meta.yaml
+    echo commite
+  args:
+    executable: /bin/bash
+  register: meta_commit_gatus
+  changed_when: "'commite' in meta_commit_gatus.stdout"
+  when: meta_conf_gatus is changed and not ansible_check_mode
+
+- name: Jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/* {{ meta_dossier_empire }}/services/gatus/.env {{ meta_dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    echo "${EMPIRE_GATUS_TOKEN:-}"
+  args:
+    executable: /bin/bash
+  register: meta_jeton_gatus
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Lecture de meta.env (en mémoire seulement)
+  ansible.builtin.slurp:
+    src: "{{ meta_env_fichier }}"
+  register: meta_env_brut
+  when: meta_env_stat.stat.exists
+  no_log: true
+
+- name: Pages déclarées et jeton d'application (en mémoire seulement)
+  ansible.builtin.set_fact:
+    meta_texte: "{{ meta_env_brut.content | b64decode }}"
+    meta_pages: "{{ (meta_env_brut.content | b64decode) | regex_findall('(?m)^META_PAGE_([A-Z0-9_]+)_TOKEN=') | unique }}"
+  when: meta_env_stat.stat.exists
+  no_log: true
+
+- name: Jeton d'application (ID|secret, outil officiel debug_token de Meta)
+  ansible.builtin.set_fact:
+    meta_app: >-
+      {{ (meta_texte | regex_search('(?m)^META_APP_ID=(.*)$', '\1') | first | trim) ~ '|' ~
+         (meta_texte | regex_search('(?m)^META_APP_SECRET=(.*)$', '\1') | first | trim) }}
+  when: meta_env_stat.stat.exists and 'META_APP_ID=' in meta_texte and 'META_APP_SECRET=' in meta_texte
+  no_log: true
+
+- name: Meta debug_token sur chaque jeton de page
+  ansible.builtin.uri:
+    url: >-
+      {{ meta_graph }}/debug_token?{{ {'input_token': (meta_texte | regex_search('(?m)^META_PAGE_' ~ item ~ '_TOKEN=(.*)$', '\1')
+         | first | trim), 'access_token': meta_app} | urlencode }}
+    return_content: true
+    status_code: [200, 400, 401, 403]
+    timeout: 30
+  loop: "{{ meta_pages | default([]) }}"
+  loop_control: {label: "{{ item }}"}
+  register: meta_debug
+  failed_when: false
+  check_mode: false
+  when: meta_app is defined
+  no_log: true
+
+- name: Canari, faux jeton de page envoyé à debug_token (Meta doit répondre « invalide »)
+  ansible.builtin.uri:
+    url: >-
+      {{ meta_graph }}/debug_token?{{ {'input_token': 'EAAcanariFauxJeton' ~ (now(utc=true).strftime('%Y%m%d%H%M')),
+         'access_token': meta_app} | urlencode }}
+    return_content: true
+    status_code: [200, 400, 401, 403]
+    timeout: 30
+  register: meta_canari
+  failed_when: false
+  check_mode: false
+  when: meta_app is defined
+  no_log: true
+
+- name: Résultat de la mesure (sans aucune valeur de jeton)
+  ansible.builtin.set_fact:
+    meta_resultats: >-
+      {%- set out = [] -%}
+      {%- for r in (meta_debug.results | default([])) -%}
+        {%- set j = r.json | default({}) -%}
+        {%- set d = j.get('data', {}) if j is mapping else {} -%}
+        {%- set e = j.get('error', d.get('error', {})) if j is mapping else {} -%}
+        {%- set _ = out.append({'page': r.item, 'http': r.status | default(-1), 'valide': d.get('is_valid', false),
+             'expire_at': d.get('expires_at', -1), 'acces_donnees_expire_at': d.get('data_access_expires_at', -1),
+             'type': d.get('type', ''), 'erreur_code': (e.get('code', '') if e is mapping else '')}) -%}
+      {%- endfor -%}
+      {{ out }}
+    meta_canari_ok: >-
+      {{ meta_canari is defined and (meta_canari.status | default(0)) == 200
+         and ((meta_canari.json | default({})).get('data', {})).get('is_valid', true) == false }}
+
+- name: Verdict (vert seulement si chaque jeton de page est valide et sans date d'expiration)
+  ansible.builtin.set_fact:
+    meta_ok: >-
+      {{ (meta_resultats | length) > 0 and (meta_resultats | rejectattr('valide') | list | length) == 0
+         and (meta_resultats | rejectattr('expire_at', 'equalto', 0) | list | length) == 0 }}
+    meta_raison: >-
+      {%- if not meta_env_stat.stat.exists -%}meta.env absent
+      {%- elif meta_app is not defined -%}META_APP_ID ou META_APP_SECRET absent de meta.env
+      {%- elif (meta_resultats | length) == 0 -%}aucun jeton de page dans meta.env
+      {%- else -%}
+      {%- set mauvais = [] -%}
+      {%- for r in meta_resultats -%}
+        {%- if not r.valide -%}{%- set _ = mauvais.append(r.page ~ ' invalide (http ' ~ r.http ~ ', code ' ~ r.erreur_code ~ ')') -%}
+        {%- elif r.expire_at != 0 -%}{%- set _ = mauvais.append(r.page ~ ' expire le ' ~ ('%Y-%m-%d' | strftime(r.expire_at | int))) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ mauvais | join(' ; ') }}
+      {%- endif -%}
+
+- name: Preuve etat/meta_jetons_page.json (pages, validité, expiration ; jamais une valeur de jeton)
+  ansible.builtin.copy:
+    dest: "{{ meta_preuve }}"
+    mode: "0644"
+    content: >-
+      {{ {'heure_utc': now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ'),
+          'mesure': 'debug_token, API Graph de Meta ' ~ meta_graph.split('/')[-1],
+          'regle': 'vert si chaque jeton de page est valide et expires_at == 0 (jeton de page sans expiration)',
+          'pages': meta_resultats, 'vert': meta_ok | bool, 'raison': meta_raison | trim,
+          'canari': {'faux_jeton_vu_invalide': meta_canari_ok | bool, 'http': meta_canari.status | default(-1)},
+          'jeton_utilisateur_expire_epoch': ((meta_texte | default('')) | regex_search('(?m)^META_USER_TOKEN_LONG_EXPIRE=(\d+)', '\1') or ['0']) | first | int}
+         | to_nice_json(indent=1) }}
+  changed_when: false  # rapport réécrit à chaque passage (heure comprise), pas une configuration
+  when: not ansible_check_mode
+
+- name: Battement Gatus des jetons de page (rouge avec la raison si un jeton est mort ou expirera)
+  ansible.builtin.uri:
+    url: "{{ meta_gatus_url }}/api/v1/endpoints/{{ meta_gatus_groupe }}_{{ meta_gatus_sonde }}/external?{{ meta_q | urlencode }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ meta_jeton_gatus.stdout | default('') }}"
+    status_code: [200]
+  vars:
+    meta_q: {success: "{{ meta_ok | bool | lower }}", error: "{{ ('' if meta_ok | bool else meta_raison | trim)[:180] }}"}
+  failed_when: false
+  when: not ansible_check_mode and (meta_jeton_gatus.stdout | default('')) | length > 0
+  no_log: true
+
+- name: Battement Gatus du canari
+  ansible.builtin.uri:
+    url: "{{ meta_gatus_url }}/api/v1/endpoints/{{ meta_gatus_groupe }}_{{ meta_gatus_canari }}/external?{{ meta_q | urlencode }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ meta_jeton_gatus.stdout | default('') }}"
+    status_code: [200]
+  vars:
+    meta_q: {success: "{{ meta_canari_ok | bool | lower }}", error: "{{ '' if meta_canari_ok | bool else 'faux jeton non vu invalide par debug_token' }}"}
+  failed_when: false
+  when: not ansible_check_mode and (meta_jeton_gatus.stdout | default('')) | length > 0
+  no_log: true
+
+- name: Jetons de page Meta, résumé lisible
+  ansible.builtin.debug:
+    msg: >-
+      jetons de page Meta : {{ 'VERTS' if meta_ok | bool else 'ROUGES (' ~ (meta_raison | trim) ~ ')' }} ;
+      {{ meta_resultats | length }} page(s) ; canari {{ 'traité' if meta_canari_ok | bool else 'NON traité' }}

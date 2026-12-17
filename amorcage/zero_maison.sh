@@ -46,9 +46,9 @@ for f in sys.argv[1:]:
     except Exception: continue
     for p in d["pieces"]: t[p["statut"]] = t.get(p["statut"], 0) + 1
     t["unités"] = t.get("unités", 0) + len(d["unites_maison"]); t["crons"] = t.get("crons", 0) + len(d["cron_maison"])
-print("%d pièces maison (livrées par le dépôt %d, gardées %d, actives %d, ponctuelles %d) ; %d unités systemd maison ; %d lignes cron maison" % (
-    sum(t.get(k, 0) for k in ("depot", "bloquee", "active", "ponctuelle")), t.get("depot", 0), t.get("bloquee", 0),
-    t.get("active", 0), t.get("ponctuelle", 0), t.get("unités", 0), t.get("crons", 0)))
+print("%d pièces maison (livrées par le dépôt %d, gardées %d, actives %d, ponctuelles %d, branchées dans Hermes %d) ; %d unités systemd maison ; %d lignes cron maison" % (
+    sum(t.get(k, 0) for k in ("depot", "bloquee", "active", "ponctuelle", "hermes")), t.get("depot", 0), t.get("bloquee", 0),
+    t.get("active", 0), t.get("ponctuelle", 0), t.get("hermes", 0), t.get("unités", 0), t.get("crons", 0)))
 PY
 }
 

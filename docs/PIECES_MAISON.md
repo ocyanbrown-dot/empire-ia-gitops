@@ -18,6 +18,15 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 |---|---|---|---|
 | `*.bak*` | copie de sauvegarde d'un script | aucun : l'historique git garde chaque version | - |
 | `*~` | copie de sauvegarde d'un éditeur | aucun : l'historique git garde chaque version | - |
+| `jev_pre_llm*` | crochet pre_llm_call de Hermes (routes vers routeur, mem0, ressources de la tour, Honcho) | Honcho + skills natives de Hermes + Guardrails AI (remplacement mené par la session Squelette ; ce lot n'y touche pas) | honcho |
+| `jev_routes*` | routes importées par jev_pre_llm | Honcho + skills natives de Hermes (session Squelette ; ce lot n'y touche pas) | honcho |
+| `contexte_distille*` | contexte injecté avant chaque appel du cerveau | Honcho (contexte de pair natif) | honcho |
+| `garde_main*` | crochet pre_tool_call : bloque plus de 40 lignes de code écrites par le cerveau | OPA (garde-opa, déjà branché en pre_tool_call) | open |
+| `garde_fait_avec_preuve*` | crochet kanban_complete : refuse un « fait » sans preuve | Évaluateurs Langfuse en ligne | valuateurs |
+| `empire-garde-sortie` | plugin Hermes : garde de sortie (fin r25, CoVe, promesses) | Guardrails AI, validateur de sortie | guardrails |
+| `empire-garde-timeout` | plugin Hermes : bloque les recherches sans limite | garde-fous natifs de boucle d'outils de Hermes | - |
+| `empire-glm` | plugin Hermes : commande /glm vers GLM | fournisseur de modèles natif de Hermes via agentgateway | agentgateway |
+| `empire-parler` | plugin Hermes : /parler et /fin vers le guichet | API Server de Hermes (port 8642) | hermes |
 | `*.avant-*` | copie avant modification | aucun : l'historique git garde chaque version | - |
 | `*.propose-*` | proposition de modification jamais appliquée | aucun : l'historique git garde chaque version | - |
 | `admission*` | refus des tâches quand la charge est haute | limites de concurrence Prefect sur le pool eau (PrefectHQ/prefect ★20k) | prefect-worker-vps |
@@ -62,6 +71,8 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `multidiffuser*` | multidiffusion | flux Prefect reel, étape publication | flux-reel |
 | `tiktok_*` | TikTok | flux Prefect reel + API TikTok officielle | flux-reel |
 | `youtube_*` | YouTube | flux Prefect reel + API YouTube officielle | flux-reel |
+| `meta_jetons*` | renouvellement des jetons Meta | jetons de page Meta sans expiration, mesurés par debug_token de Meta (module 361, rôle meta_jetons) | jetons-page-meta |
+| `*renouvel*meta*` | renouvellement du jeton Meta | jetons de page Meta sans expiration, mesurés par debug_token de Meta (module 361, rôle meta_jetons) | jetons-page-meta |
 | `meta_*` | jetons Meta | flux Prefect reel + API Meta officielle | flux-reel |
 | `installer_meta*` | installation Meta | API Meta officielle | flux-reel |
 | `*wow*` | chaîne de vente | flux Prefect reel | flux-reel |
@@ -166,3 +177,28 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
+
+## Unités maison arrêtées dont le script est resté
+
+Le lot zéro maison a arrêté ces minuteurs, mais leur script est resté (statut « bloquee » : une skill de Hermes le
+nomme). L'inventaire ne les comptait donc pas comme travail perdu. `suivi_pieces.py` les compte comme « active » :
+le verdict vient du motif du premier tableau.
+
+| pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
+|---|---|---|---|---|
+| ~/empire-ia/scripts/meta_jetons.py | vps | renouvelait le jeton Meta et les jetons de page (le 1er et le 21, vérification quotidienne) | meta-renouvellement.timer, jeton-meta-renouveler.timer | lot zéro maison (Ocyan 17/12 14:01) |
+
+## Verdicts posés avec leur raison
+
+Pièces qui ne doivent pas être remplacées, avec la raison écrite. Le verdict compte seulement si la preuve (fichier de
+~/empire-ia/etat/) existe, ou si la colonne preuve vaut « - » parce que la raison est la phrase datée d'Ocyan.
+
+| motif (glob) | verdict | pourquoi | preuve |
+|---|---|---|---|
+| `publier_approuves*` | OBSOLÈTE | chaîne Reel actuelle (du OUI à la publication) ; Ocyan 17/12 16:21 : « le procéder d'en ce moment pour les reels est obsolète » | - |
+| `productions*` | OBSOLÈTE | suivi des productions de la chaîne Reel actuelle ; Ocyan 17/12 16:21 | - |
+| `chaine_vente_wow*` | OBSOLÈTE | chaîne de vente des Reels actuels ; Ocyan 17/12 16:21 | - |
+| `notif_production*` | OBSOLÈTE | avis de production de la chaîne Reel actuelle ; Ocyan 17/12 16:21 | - |
+| `sync_publie_graph*` | OBSOLÈTE | synchronisation de PUBLIE.csv, registre de la chaîne Reel actuelle ; Ocyan 17/12 16:21 | - |
+| `etat_argent*` | OBSOLÈTE | relevé des ventes attachées aux Reels actuels ; Ocyan 17/12 16:21 | - |
+| `empire-reprise-jeudi*` | SANS OBJET | tâche ponctuelle du lot 8b (retour du quota jeudi 07:00), faite | hermes_retour_7h.txt |

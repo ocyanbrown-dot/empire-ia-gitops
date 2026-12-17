@@ -1,5 +1,20 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : pièces maison retirées, suivi honnête et premier vrai remplaçant (jetons Meta) (FOCUS point 5)
+- Constat (etat/pieces_maison.md du lot zéro maison) : les minuteurs meta-renouvellement et jeton-meta-renouveler
+  ont été arrêtés, mais meta_jetons.py est resté (« bloquee ») ; le suivi ne comptait donc pas ce travail perdu.
+- Nouveau rôle meta_jetons (module 361) : les jetons de page Meta dérivés du jeton long n'expirent pas (doc Meta) ;
+  à chaque passage, debug_token de l'API Graph mesure chaque jeton de page, plus un faux jeton canari qui doit sortir
+  invalide ; le résultat va à Gatus (meta_jetons-page-meta, meta_canari-jeton-meta) et dans etat/meta_jetons_page.json.
+  Aucun secret écrit ni affiché (no_log).
+- suivi_pieces.py : verdict OBSOLÈTE (raison datée d'Ocyan, section « Verdicts posés avec leur raison »), SANS OBJET pour
+  les pièces livrées par le dépôt (models-dev.sh, preuves.sh), section « Unités maison arrêtées dont le script est
+  resté », et un tableau des pièces maison encore actives dans Hermes (crochets de config.yaml, plugins Empire IA), relu
+  à chaque passage, jamais touché ; jev_pre_llm y figure, son remplacement reste à la session Squelette.
+- pieces_maison.py : inventaire étendu à ~/.hermes/agent-hooks, aux plugins Empire IA et aux commandes des crochets ;
+  statut « hermes » (listé, jamais supprimé par zero_maison.sh).
+- outils/liens_roles.py : graph.facebook.com exclu de lychee (adresse d'API, vérifiée par la sonde jetons-page-meta).
+
 ## 17/12 : eau, la cause de la charge mesurée sur 30 min par systemd ; faits relevés une fois ; version de Prefect lue par uv
 - Constat (etat/eau.txt, 12:20 à 12:48 EST) : VPS entre 35 et 95 % de CPU, tour entre 21 et 33 %. Un instantané ps ne dit
   pas qui pèse sur la durée. Nouveau relevé eau_cause.py (rôle eau_top, VPS et tour, toutes les 5 min) : comptabilité

@@ -9,6 +9,9 @@ Pour chaque pièce : ce qu'elle faisait, le module officiel qui la remplace (doc
   bloquee : appelée par une unité officielle, par Hermes (config, cron, skills) ou garde un accès ; gardée ce passage
   active  : lancée par une unité maison ou un cron ; arrêtée puis supprimée
   ponctuelle : rien ne la lance ; supprimée
+  hermes  : crochet ou plugin maison branché dans Hermes (~/.hermes/agent-hooks, plugins écrits par « Empire IA »,
+            commandes des crochets de ~/.hermes/config.yaml) ; jamais supprimé par ce script, listé avec son
+            remplaçant (17/12, relais Squelette : jev_pre_llm n'était pas compté)
 Sortie : un JSON (argument --sortie).
 """
 import argparse, fnmatch, json, os, re, socket, subprocess
@@ -21,11 +24,39 @@ RACINES_FICHIERS = [
     os.path.join(HOME, ".local/libexec/empire-ia"),
     os.path.join(HOME, ".hermes/scripts"),
     os.path.join(HOME, ".local/bin"),
+    os.path.join(HOME, ".hermes/agent-hooks"),
+    os.path.join(HOME, ".hermes/plugins"),
 ]
+RACINES_HERMES = (os.path.join(HOME, ".hermes/agent-hooks"), os.path.join(HOME, ".hermes/plugins"))
 EXTS = (".py", ".sh", ".mjs", ".js", ".ps1", ".bash")
 IGNORE_DIRS = {"node_modules", ".venv", "venv", "site-packages", "__pycache__", ".git", "dist", "build"}
 PREFIXES_MAISON = [os.path.join(HOME, p) for p in ("empire-ia/", ".config/empire/", ".local/libexec/empire-ia/",
-                                                   ".hermes/scripts/", ".local/bin/claude-tache")]
+                                                   ".hermes/scripts/", ".local/bin/claude-tache",
+                                                   ".hermes/agent-hooks/")]
+
+
+def plugin_maison(racine_plugin):
+    """Vrai si le plugin Hermes a été écrit par nous (plugin.yaml : author Empire IA)."""
+    try:
+        return re.search(r"^author:\s*\"?Empire IA", open(os.path.join(racine_plugin, "plugin.yaml")).read(), re.M) is not None
+    except OSError:
+        return False
+
+
+def crochets_hermes():
+    """Chemins des fichiers maison lancés par les crochets de ~/.hermes/config.yaml (hors /usr)."""
+    try:
+        t = open(os.path.join(HOME, ".hermes/config.yaml"), errors="replace").read()
+    except OSError:
+        return set()
+    out = set()
+    for cmd in re.findall(r"^\s*-?\s*command:\s*(.+)$", t, re.M):
+        for mot in cmd.split():
+            ch = os.path.expanduser(mot.strip("'\""))
+            if os.path.isabs(ch) and os.path.isfile(ch) and not ch.startswith("/usr/") \
+                    and any(ch.startswith(x) for x in PREFIXES_MAISON):
+                out.add(ch)
+    return out
 
 
 def sh(args, timeout=30):
@@ -74,10 +105,17 @@ def fichiers_maison():
                 elif racine.endswith("services"):
                     if not f.endswith(EXTS):
                         continue
+                elif racine.endswith("agent-hooks"):
+                    if ".bak" in f or not f.endswith(EXTS):
+                        continue
+                elif racine.endswith(os.path.join(".hermes", "plugins")):
+                    plugin = os.path.join(racine, os.path.relpath(d, racine).split(os.sep)[0])
+                    if not f.endswith(EXTS) or not plugin_maison(plugin):
+                        continue
                 elif racine.endswith("scripts") or racine.endswith("empire") or racine.endswith("empire-ia"):
                     pass
                 out.append(p)
-    return sorted(set(out))
+    return sorted(set(out) | crochets_hermes())
 
 
 def tableau(chemin):
@@ -249,6 +287,7 @@ def main():
         for ch in chemins_dans(l):
             appel_maison.setdefault(normalise(ch), set()).add("cron")
     hermes = references_hermes()
+    branches_hermes = crochets_hermes()
 
     pieces = []
     for f in fichiers:
@@ -259,6 +298,8 @@ def main():
         par_maison = sorted(appel_maison.get(f, set()))
         if set(par_maison) & acces:
             statut, raison = "bloquee", "garde l'accès de Claude ou le pont Duet (" + ", ".join(sorted(set(par_maison) & acces)) + ")"
+        elif f in branches_hermes or f.startswith(RACINES_HERMES):
+            statut, raison = "hermes", "crochet ou plugin maison branché dans Hermes (listé, jamais supprimé ici)"
         elif nom in depot_noms:
             statut, raison = "depot", "livrée par le dépôt GitOps"
         elif par_officiel:
@@ -280,7 +321,7 @@ def main():
     while change:
         change = False
         for p in pieces:
-            if p["statut"] not in ("depot", "bloquee"):
+            if p["statut"] not in ("depot", "bloquee", "hermes"):
                 continue
             try:
                 t = open(p["chemin"], errors="replace").read()

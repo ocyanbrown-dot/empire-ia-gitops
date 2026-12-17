@@ -105,6 +105,18 @@
         - name: Échec de bascule_glm noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['bascule_glm'] }}"
+    # 17/12 (lot remplacement des pièces maison) : jetons de page Meta sans expiration, mesurés par debug_token et Gatus.
+    # Remplace les minuteurs maison meta-renouvellement et jeton-meta-renouveler (docs/PIECES_MAISON.md).
+    - name: Module meta_jetons
+      tags: [meta_jetons]
+      block:
+        - name: Rôle meta_jetons
+          ansible.builtin.import_role:
+            name: meta_jetons
+      rescue:
+        - name: Échec de meta_jetons noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['meta_jetons'] }}"
     - name: Module production_juge
       tags: [production_juge]
       block:

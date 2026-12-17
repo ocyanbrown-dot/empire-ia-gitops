@@ -1,0 +1,18 @@
+---
+# Remplaçant officiel des minuteurs maison meta-renouvellement et jeton-meta-renouveler (retirés le 17/12 par le lot
+# zéro maison, scripts meta_jetons.py --renouveler et renouveler_jeton_meta.sh).
+# Module officiel : les jetons de PAGE de l'API Graph de Meta. Un jeton de page obtenu avec un jeton utilisateur longue
+# durée « n'a pas de date d'expiration » (Meta : developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived),
+# donc plus rien à renouveler tous les 20 jours. Ce rôle ne renouvelle rien : il MESURE, à chaque passage d'ansible-pull,
+# avec l'outil officiel de Meta (debug_token) que chaque jeton de page est valide et sans expiration, et le dit à Gatus.
+meta_env_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/meta.env"
+meta_graph: "https://graph.facebook.com/v27.0"
+meta_gatus_url: "http://127.0.0.1:8090"
+meta_gatus_groupe: meta
+meta_gatus_sonde: jetons-page-meta
+meta_gatus_canari: canari-jeton-meta
+# ansible-pull passe au moins toutes les 30 min (minuteur de secours) : 75 min sans battement = rouge.
+meta_gatus_intervalle: 75m
+meta_gatus_confd: "{{ ansible_facts.env.HOME }}/empire-ia/services/gatus/conf.d"
+meta_dossier_empire: "{{ ansible_facts.env.HOME }}/empire-ia"
+meta_preuve: "{{ meta_dossier_empire }}/etat/meta_jetons_page.json"
