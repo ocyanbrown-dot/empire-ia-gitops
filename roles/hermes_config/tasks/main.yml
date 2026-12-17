@@ -8,6 +8,22 @@
   register: hermes_brut
   no_log: true
 
+# 17/12 (incident GLM) : le modèle de Hermes suit le drapeau de bascule au lieu d'une valeur figée dans host_vars.
+# bascule_glm.py voie-hermes rend « glm » seulement sur une lecture live et datée du quota Claude à 100 %, sinon « claude ».
+# Script absent ou ancien : la valeur de host_vars reste (rien ne change à l'aveugle).
+- name: Voie de Hermes selon la règle de bascule (lecture live et datée du quota Claude)
+  ansible.builtin.command:
+    argv: [python3, "{{ dossier_empire }}/scripts/bascule_glm.py", voie-hermes]
+  register: hermes_voie_bascule
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Modèle actif de Hermes pris sur la bascule
+  ansible.builtin.set_fact:
+    modele_actif: "{{ hermes_voie_bascule.stdout | trim }}"
+  when: (hermes_voie_bascule.stdout | default('') | trim) in ['glm', 'claude']
+
 # Serveurs MCP déclarés dans Git (hermes_mcp_serveurs) : seulement ceux dont le programme requis est présent.
 - name: Version de Node.js (rea-agents demande Node 22.23.4+, 24.22.1+ ou 26.12.1+)
   ansible.builtin.command: node --version

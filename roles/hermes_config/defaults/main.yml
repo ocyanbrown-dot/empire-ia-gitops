@@ -6,8 +6,9 @@ modeles:
   glm:
     provider: ghost
     default: glm-5-3-flash-uncensored
+  # Valeur d'avant la bascule, lue dans ~/.hermes/config.yaml.avant-glm-20261215 (17/12).
   claude:
-    provider: claude-subscription
+    provider: claude-subscription-directsdk-experimental
     default: opus
 
 # cron/jobs.json : Git garde la définition des tâches, pas leur état d'exécution (filtre clean de Git)

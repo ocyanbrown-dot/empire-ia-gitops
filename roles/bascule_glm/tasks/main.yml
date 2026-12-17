@@ -1,0 +1,58 @@
+---
+- name: Dossiers des scripts et de l'état
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ bascule_glm_scripts }}"
+    - "{{ bascule_glm_etat }}"
+
+- name: Bascule GLM, relevé de consommation et bilan de 07:00 (versions du dépôt, ancienne copie gardée)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ bascule_glm_scripts }}/{{ item }}"
+    mode: "0755"
+    backup: true
+  loop:
+    - bascule_glm.py
+    - glm_consommation.py
+    - pret_7h.py
+
+- name: Essai à blanc de la bascule (règles et projection au reset sur les vrais fichiers), rouge si une règle casse
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/bascule_glm.py"
+      - essai
+      - --sortie
+      - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
+  register: bascule_glm_essai
+  changed_when: false
+  check_mode: false
+
+- name: Drapeau recalculé tout de suite avec la nouvelle règle (la minuterie d'une minute prend ensuite le relais)
+  ansible.builtin.command:
+    argv: [python3, "{{ bascule_glm_scripts }}/bascule_glm.py", etat]
+  register: bascule_glm_etat_maintenant
+  changed_when: false
+  check_mode: false
+
+- name: Relevé de ce qui a consommé l'allocation GLM de la semaine
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/glm_consommation.py"
+      - --sortie
+      - "{{ bascule_glm_etat }}/glm_consommation_semaine.txt"
+  changed_when: false
+  check_mode: false
+
+- name: Bilan de ce qui sera prêt à 07:00
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/pret_7h.py"
+      - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
+  changed_when: false
+  check_mode: false

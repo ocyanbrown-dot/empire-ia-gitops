@@ -1,5 +1,7 @@
 ---
-# Quel cerveau Hermes utilise. Jeudi 17 déc. (retour du quota Claude) : changer "glm" en "claude", commit, c'est tout.
+# Quel cerveau Hermes utilise. Depuis le 17/12, le rôle hermes_config le prend sur la règle de bascule
+# (bascule_glm.py voie-hermes) : GLM seulement tant qu'une lecture live et datée met Claude à 100 %, Claude sinon.
+# Cette valeur ne sert que si le script ne répond pas.
 modele_actif: glm
 
 # Ancien tunnel prefect-tunnel-tour (-R 4200) retiré de la liste : le serveur Prefect part sur la tour (rôle prefect_serveur,

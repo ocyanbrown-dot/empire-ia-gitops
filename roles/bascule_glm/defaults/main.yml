@@ -1,0 +1,5 @@
+---
+# Bascule GLM (cas d) gérée par GitOps depuis le 17/12. Règle d'Ocyan après l'incident du 15-17/12 : la bascule ne se pose
+# que sur une lecture live et datée du quota Claude, et retombe seule au reset (voir files/bascule_glm.py).
+bascule_glm_scripts: "{{ dossier_empire }}/scripts"
+bascule_glm_etat: "{{ dossier_empire }}/etat"

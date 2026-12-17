@@ -87,6 +87,16 @@
         - name: Échec de budget_glm noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['budget_glm'] }}"
+    - name: Module bascule_glm
+      tags: [bascule_glm]
+      block:
+        - name: Rôle bascule_glm
+          ansible.builtin.import_role:
+            name: bascule_glm
+      rescue:
+        - name: Échec de bascule_glm noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['bascule_glm'] }}"
     - name: Bilan, rouge si un module a échoué
       ansible.builtin.fail:
         msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"

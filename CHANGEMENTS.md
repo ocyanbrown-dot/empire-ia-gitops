@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 01:10 UTC : la bascule GLM ne se pose plus à l'aveugle et retombe seule au reset
+
+- Cause de l'incident (semaine Ghost vide, -0,03 $) : bascule_glm.py gardait « l'état précédent » quand la mesure du quota Claude était périmée ou illisible. Posé le 15/12 à 14:44, le drapeau n'avait aucune date de reset notée, et après le reset budget_energie.py ne rend plus de %, donc il serait resté posé sans fin. Pendant ce temps Hermes et les ouvriers passaient tout par GLM.
+- Nouvelle règle (Ocyan, 17/12) : la bascule ne se pose que sur une lecture live et datée, soit une mesure directe de moins de 20 min, soit un vrai refus 429 d'Anthropic, valable seulement jusqu'à son reset. Une estimation n'est jamais une lecture. Sans lecture : pas de bascule. Au reset noté, le drapeau tombe même sans nouvelle mesure.
+- Le script vient maintenant du dépôt (rôle bascule_glm, ancienne copie gardée). Essai à blanc à chaque passage (10 cas + projection au reset sur les vrais fichiers), écrit dans etat/essai_bascule_7h.txt, rouge si une règle casse. Molecule le refait.
+- La fiche de bascule_quota (claude-empire) suit le drapeau : « arret » repasse à « abonnement » quand il tombe.
+- Hermes : son modèle n'est plus figé à glm dans host_vars ; hermes_config le prend sur la même règle à chaque passage. La valeur Claude est celle d'avant la bascule (claude-subscription-directsdk-experimental, opus).
+- Nouveaux relevés : etat/glm_consommation_semaine.txt (qui a consommé GLM : appelants, rôles, heures, plus gros appels, corps répétés, sessions de Hermes) et etat/pret_7h.txt.
+
 ## 17/12 00:35 UTC : un téléchargement lent ne fait plus tomber un passage
 
 - Molecule a échoué sur d55739c parce que GitHub a mis plus de 10 s à servir le binaire d'onWatch (délai par défaut d'Ansible, aucune reprise). La même chose pouvait arriver sur le VPS ou la tour à n'importe quel passage.
