@@ -1,0 +1,16 @@
+# Géré par empire-ia-gitops (rôle langfuse_tour), ne pas modifier ici. Surcouche du compose officiel de Langfuse :
+# le worker envoie ses compteurs StatsD (dd-trace, DD_DOGSTATSD_HOST et DD_DOGSTATSD_PORT) au statsd_exporter officiel,
+# qui les publie pour Prometheus de la tour sur 127.0.0.1:{{ langfuse_tour_statsd_port }} seulement.
+services:
+  {{ langfuse_tour_service_worker }}:
+    environment:
+      DD_DOGSTATSD_HOST: statsd-exporter
+      DD_DOGSTATSD_PORT: "9125"
+  statsd-exporter:
+    image: prom/statsd-exporter:{{ langfuse_tour_statsd_version }}@{{ langfuse_tour_statsd_empreinte }}
+    restart: always
+    command: ["--statsd.mapping-config=/etc/statsd/correspondances.yml"]
+    volumes:
+      - ./{{ langfuse_tour_statsd_correspondances }}:/etc/statsd/correspondances.yml:ro
+    ports:
+      - 127.0.0.1:{{ langfuse_tour_statsd_port }}:9102

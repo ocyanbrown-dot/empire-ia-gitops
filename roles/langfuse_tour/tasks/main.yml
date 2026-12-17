@@ -76,3 +76,81 @@
       {{ 'ClickHouse de Langfuse introuvable sur cette machine' if not langfuse_tour_conteneur
          else ('clickhouse-sobre.xml absent de ' ~ langfuse_tour_dossier ~ ' : surcouche différente, rien changé'
                if not (langfuse_tour_stat.stat.exists | default(false)) else 'ClickHouse sobre appliqué dans ' ~ langfuse_tour_dossier) }}
+
+# Lot service 3 : métriques de Langfuse pour Prometheus (surcouche du compose officiel, statsd_exporter officiel).
+- name: Fichiers du compose Langfuse (étiquettes officielles de Docker Compose du worker)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_worker }}"
+      - --format
+      - "{{ '{{' }}.Label \"com.docker.compose.project\"{{ '}}' }}|{{ '{{' }}.Label \"com.docker.compose.project.config_files\"{{ '}}' }}"
+  register: langfuse_tour_worker_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Projet et fichiers du compose Langfuse
+  ansible.builtin.set_fact:
+    langfuse_tour_projet: "{{ (langfuse_tour_worker_ps.stdout_lines | first | default('|')).split('|') | first }}"
+    langfuse_tour_fichiers: >-
+      {{ ((langfuse_tour_worker_ps.stdout_lines | first | default('|')).split('|') | last).split(',')
+         | reject('equalto', '') | reject('search', langfuse_tour_surcouche_metriques) | list }}
+    # Le worker tourne-t-il déjà avec la surcouche ? Sinon (mise à jour de Langfuse, redémarrage sans elle), on la remet.
+    langfuse_tour_surcouche_active: "{{ (langfuse_tour_worker_ps.stdout | default('')) is search(langfuse_tour_surcouche_metriques) }}"
+
+- name: Métriques de Langfuse (seulement si le worker et son dossier sont trouvés)
+  when: langfuse_tour_projet | length > 0 and langfuse_tour_fichiers | length > 0 and langfuse_tour_dossier | length > 0
+  block:
+    - name: Correspondances de statsd_exporter et surcouche des métriques
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ langfuse_tour_dossier }}/{{ item }}"
+        mode: "0644"
+      loop: ["{{ langfuse_tour_statsd_correspondances }}", "{{ langfuse_tour_surcouche_metriques }}"]
+      register: langfuse_tour_metriques_conf
+
+    - name: Le worker et statsd_exporter repartent avec la surcouche (seuls ces deux services)
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', '-p', langfuse_tour_projet]
+                  + (langfuse_tour_fichiers | map('regex_replace', '^', '--file=') | list)
+                  + ['--file=' ~ langfuse_tour_dossier ~ '/' ~ langfuse_tour_surcouche_metriques,
+                  'up', '-d', '--no-deps', langfuse_tour_service_worker, 'statsd-exporter'] }}"
+        chdir: "{{ langfuse_tour_dossier }}"
+      when: (langfuse_tour_metriques_conf is changed or not langfuse_tour_surcouche_active | bool) and not ansible_check_mode  # noqa: no-handler
+      changed_when: true
+
+    - name: Le statsd_exporter de Langfuse publie pour Prometheus
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ langfuse_tour_statsd_port }}/metrics"
+        return_content: true
+      register: langfuse_tour_statsd_metriques
+      until: langfuse_tour_statsd_metriques.status == 200
+      retries: 24
+      delay: 5
+      when: not ansible_check_mode
+
+# Canari de Langfuse (lu par le rôle verite) : les clés du projet initial du compose officiel (.env de Langfuse,
+# LANGFUSE_INIT_PROJECT_PUBLIC_KEY et LANGFUSE_INIT_PROJECT_SECRET_KEY), lues sur la tour, jamais dans Git ni le journal.
+- name: Fichier .env du compose Langfuse
+  ansible.builtin.slurp:
+    src: "{{ langfuse_tour_dossier }}/.env"
+  register: langfuse_tour_env
+  failed_when: false
+  no_log: true
+  when: langfuse_tour_dossier | length > 0
+
+- name: "Clés du canari Langfuse (vides si absentes, canari-langfuse reste alors rouge sans rien inventer)"
+  ansible.builtin.set_fact:
+    langfuse_canari_cles:
+      public: >-
+        {{ ((langfuse_tour_env.content | default('') | b64decode).splitlines()
+            | select('match', '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=') | first | default('=')).split('=', 1) | last
+            | trim | regex_replace('^[\"\x27]|[\"\x27]$', '') }}
+      secret: >-
+        {{ ((langfuse_tour_env.content | default('') | b64decode).splitlines()
+            | select('match', '^LANGFUSE_INIT_PROJECT_SECRET_KEY=') | first | default('=')).split('=', 1) | last
+            | trim | regex_replace('^[\"\x27]|[\"\x27]$', '') }}
+  no_log: true
