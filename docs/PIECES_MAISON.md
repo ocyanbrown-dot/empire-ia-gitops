@@ -166,3 +166,24 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
+
+## Tâches de Hermes mises en pause (pas retirées)
+
+- `chaine-reel-reparer` (tâche cron de Hermes, créée par le rôle production_flux) : en pause le 17/12 par
+  `hermes cron pause`, réversible par `hermes cron resume`. Raison : Ocyan 17/12 16:21 (docs/FOCUS.md), la méthode
+  actuelle des Reels est obsolète et aucun lot ne la répare ni ne la contrôle. Son remplaçant : les modules en dormance,
+  une fois EN SERVICE. Réglage : `production_flux_reparer` (false = en pause).
+- `audit-doctrine-integrite` (tâche cron no_agent de Hermes, toutes les 6 h) : en pause le 17/12. Cause : son script
+  `~/.hermes/scripts/audit-doctrine.sh` a été retiré par le lot zéro maison (17/12 09:32 heure de Sherbrooke, commit
+  e13a8006 de ~/empire-ia, archive 8e5182ef) ; la tâche échouait à chaque passage (« Script not found »). Son travail
+  (vérifier que la doctrine déployée est intègre) est fait par des modules officiels : Conftest en CI
+  (ci/verifs.sh, à chaque commit) et la sonde Gatus charte-chargee. Le registre (ligne 140) propose aussi
+  `ansible-pull --check`. Réglage : `production_flux_pauses`.
+- `strangler-executeur` (tâche cron de Hermes avec modèle, toutes les 4 h) : en pause le 17/12. Il retire ou remplace
+  les pièces maison (migration_strangler.md), le même travail que le lot zéro maison et la session Pièces ; deux
+  exécuteurs ne travaillent jamais sur la même chose. Dernier travail réel : 17/12 12:05, 1 fichier retiré
+  (verif_modele_wow.py). Registre ligne 143 : « retirer », proposé par Claude. Réglage : `production_flux_pauses`.
+- Crochets de Hermes `~/.hermes/agent-hooks/` (jev_pre_llm.py, jev_routes.py, garde_main.py, contexte_distille.py) :
+  pièces maison encore actives que l'inventaire zéro maison n'a pas vues (`amorcage/pieces_maison.py` ne lit pas ce
+  dossier). Remplaçants au registre : Honcho (mémoire de Hermes), skills de Hermes (routes), Guardrails AI (ligne 335).
+  Rien n'est retiré avant que chaque fonction ait son remplaçant vérifié.

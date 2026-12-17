@@ -18,3 +18,5 @@ prefect_nom_worker: tour-1
 # 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT » : modèle pull, chaque machine prend selon sa capacité (VPS 1, tour 4, portables 2).
 prefect_limite: 4
 prefect_unite: prefect-worker-tour.service
+# Canari de Prefect (charte, condition d) : une exécution vide toutes les 10 min sur la file de chaque machine.
+prefect_canari_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-canari"

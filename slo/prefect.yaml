@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: prefect-flux-termines
+  displayName: Prefect serveur fait aller chaque flux jusqu'au bout
+  annotations:
+    raison_d_etre: "Orchestrer la production : un seul chef qui lance chaque étape au bon moment."
+    mission: "Prefect serveur fait X = il fait passer des flux jusqu'à un état final, sans plantage, sur le pool eau."
+    question_live: "Prefect serveur fait-il en ce moment aller les flux jusqu'au bout sans plantage, canari compris ?"
+    type: "garde"
+    objectif: "99 % des flux terminés sans état Crashed, et le flux canari terminé en Completed chaque heure sur les files vps et tour"
+    sli_requete: "prefect_flow_runs_terminal_total : flux hors CRASHED sur tous les flux terminés (prometheus-prefect-exporter)"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
+    verificateur: "Prometheus de la tour (lit PrefectHQ/prometheus-prefect-exporter), lu par Gatus slo-prefect et canari-prefect"
+    canari: "flux canari déployé sur chaque file (vps et tour) toutes les 10 minutes, qui doit finir en Completed"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "prometheus-prefect-exporter, workers Prefect du VPS et de la tour, tunnel 4200 du VPS"
+spec:
+  service: prefect
+  description: "Part des flux arrivés à un état final sans plantage d'infrastructure (Crashed), sur tout le pool eau."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(prefect_flow_runs_terminal_total{state_type!="CRASHED"}[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true
