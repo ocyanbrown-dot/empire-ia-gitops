@@ -873,7 +873,7 @@
    "cle_sonde": "langfuse",
    "type": "garde",
    "objectif": "99 % des tâches d'ingestion terminées sans échec définitif, et la trace canari acceptée et rangée chaque heure",
-   "sli_requete": "langfuse_queue_jobs_total{queue=~\"ingestion|otel_ingestion\"} : completed sur completed + failed_terminal (StatsD du worker ; otel_ingestion = traces OpenTelemetry, ingestion = API publique et canari)",
+   "sli_requete": "langfuse_queue_jobs_total{queue=~\"ingestion|otel_ingestion\"} : completed sur completed + failed_terminal (StatsD du worker)",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
    "verificateur": "Prometheus de la tour (statsd_exporter et blackbox_exporter), lu par Gatus slo-langfuse et canari-langfuse",
