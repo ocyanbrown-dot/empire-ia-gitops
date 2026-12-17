@@ -1,4 +1,4 @@
-## 17/12 : sauvegarde-restic, la place se mesure par restic ; falco-alerte-vps, exception pour l'agent invité QEMU
+## 17/12 : sauvegarde-restic, la place se mesure par restic ; falco-alerte-vps, exception pour l'agent invité QEMU (FOCUS point 6)
 Focus point 5. Deux sondes rouges depuis le 17/12 vers 12:25 ET.
 - sauvegarde_sauvegarde-restic (erreur place-vps-insuffisante, VPS 35 Go libres sur 96) : le rôle comptait la place de
   la première copie avec `du -scb`, taille brute, alors que restic déduplique, compresse (zstd) et saute les dossiers
