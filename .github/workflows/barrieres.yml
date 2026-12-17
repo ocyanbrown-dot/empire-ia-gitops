@@ -108,7 +108,7 @@ jobs:
       - name: Outils officiels d'Ansible (versions figées)
         run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1" jinja2 pyyaml  # même ansible-core que le VPS
       - name: Collections en cache (clé = requirements.yml)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ansible/collections
           key: collections-${{ hashFiles('requirements.yml') }}
@@ -220,7 +220,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Paquets pip gardés entre deux passes (mêmes versions figées)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/pip
           key: pip-molecule-${{ hashFiles('.github/workflows/barrieres.yml') }}
@@ -230,7 +230,7 @@ jobs:
           ~/ci/bin/pip install "ansible-core==2.21.7" "molecule==26.12.0"  # même ansible-core que le VPS
           echo "$HOME/ci/bin" >> "$GITHUB_PATH"
       - name: Collections en cache (clé = requirements.yml)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ansible/collections
           key: collections-${{ hashFiles('requirements.yml') }}
