@@ -128,6 +128,23 @@
   failed_when: prefect_canari_essai.rc != 0 or 'CANARI_OK' not in prefect_canari_essai.stdout
   when: not ansible_check_mode
 
+# Le déploiement parle au serveur Prefect. Serveur injoignable (panne, tunnel coupé, banc Molecule sans serveur) :
+# pas de déploiement, rien de masqué ; le flux canari ne passe pas et Gatus canari-prefect reste rouge.
+- name: Serveur Prefect joignable depuis cette machine
+  ansible.builtin.uri:
+    url: "{{ prefect_api_url }}/health"
+    status_code: 200
+  register: prefect_canari_serveur
+  failed_when: false
+  check_mode: false
+
+- name: Canari non déployé si le serveur Prefect ne répond pas
+  ansible.builtin.debug:
+    msg: >-
+      Serveur Prefect injoignable ({{ prefect_api_url }}, statut {{ prefect_canari_serveur.status | default('aucun') }}) :
+      canari de la file {{ prefect_file }} non déployé, canari-prefect restera rouge jusqu'au prochain passage.
+  when: prefect_canari_serveur.status | default(0) != 200
+
 - name: Déploiement du canari sur la file de cette machine (toutes les 10 min)
   ansible.builtin.command:
     argv: ["{{ prefect_canari_python.stdout }}", canari_prefect.py, --deployer, --pool, "{{ prefect_pool }}",
@@ -138,4 +155,4 @@
   register: prefect_canari_deploi
   changed_when: false
   failed_when: prefect_canari_deploi.rc != 0 or 'CANARI canari/' not in prefect_canari_deploi.stdout
-  when: not ansible_check_mode
+  when: not ansible_check_mode and prefect_canari_serveur.status | default(0) == 200
