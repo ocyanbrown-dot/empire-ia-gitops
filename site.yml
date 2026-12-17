@@ -171,6 +171,18 @@
         - name: Échec de coordination_github noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['coordination_github'] }}"
+    # Maillage (Issue #37, coordinateur 17/12 20:48Z) : matrice chaque appareil vers chaque autre (ping, nom, port de chaque
+    # service partagé), mesurée depuis le VPS et la tour, preuve etat/maillage.txt. Mesure seulement, rien ne change.
+    - name: Module maillage_preuve
+      tags: [maillage]
+      block:
+        - name: Rôle maillage_preuve
+          ansible.builtin.import_role:
+            name: maillage_preuve
+      rescue:
+        - name: Échec de maillage_preuve noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['maillage_preuve'] }}"
     # Le bilan rouge est dans le DERNIER play (ADR 0014) : un échec ici retirait le VPS, seul hôte du play, et Ansible
     # arrête alors tout le passage (plays de la tour, sondes vérité, Nomad… jamais joués, sondes Gatus rouges).
 
