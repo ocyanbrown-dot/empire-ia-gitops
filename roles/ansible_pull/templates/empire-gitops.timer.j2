@@ -1,6 +1,6 @@
 # Géré par Ansible (empire-ia-gitops).
 [Unit]
-Description=Passage complet d'ansible-pull 30 minutes après la fin du précédent (filet de secours et dérive)
+Description=Passage complet d'ansible-pull {{ gitops_frequence }} après la fin du précédent (filet de secours et dérive)
 
 [Timer]
 # 17/12 : 30 min après la FIN du passage précédent, pas toutes les 30 min d'horloge. Un passage de 28 min relancé

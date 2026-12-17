@@ -3,8 +3,8 @@
 # vert, toutes les 8 à 10 min ce jour-là) rejouait tous les plays, la tour par SSH depuis le VPS, même pour un commit
 # qui ne touchait aucun fichier que le play lit (31 des 60 commits du 17/12 pour le play de la tour). Ici, Git dit
 # quels fichiers ont changé depuis le dernier commit appliqué par ce play sur cet hôte ; si le play n'en lit aucun, il
-# s'arrête pour cet hôte. Le passage complet (30 min après le précédent) ne saute jamais rien : dérive et battements
-# Gatus gardent leur rythme. Un doute (pas de commit noté, Git en échec) = le play est joué.
+# s'arrête pour cet hôte. Le passage complet (6 h après le précédent) ne saute jamais rien ; les battements Gatus ont
+# leur propre minuterie (empire-battements.timer, tag battements). Un doute (pas de commit noté, Git en échec) = le play est joué.
 - name: Commit en cours d'application (clone d'ansible-pull, sur le VPS)
   ansible.builtin.command:
     argv: [git, -C, "{{ playbook_dir }}", rev-parse, HEAD]

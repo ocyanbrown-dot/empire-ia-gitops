@@ -1,0 +1,10 @@
+# Géré par Ansible (empire-ia-gitops).
+[Unit]
+Description=Battements Gatus de la dérive et des règles de Hermes, {{ gitops_battements_frequence }}
+
+[Timer]
+OnCalendar={{ gitops_battements_frequence }}
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

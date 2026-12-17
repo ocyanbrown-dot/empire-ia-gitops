@@ -244,6 +244,7 @@
   ansible.builtin.slurp:
     src: "{{ hermes_dossier }}/SOUL.md"
   register: hermes_soul
+  tags: [battements]  # aussi joué par empire-battements.timer (roles/ansible_pull), hors passage complet
 
 - name: Sondes Gatus hermes-regles et charte-chargee (vertes seulement si SOUL.md contient la version du dépôt)
   ansible.builtin.command:
@@ -260,6 +261,7 @@
   changed_when: false
   failed_when: false
   when: hermes_pointeur is file
+  tags: [battements]
 
 # 17/12 14:50 : le chemin vers le cloud de Claude existe-t-il dans la version de Claude Code du VPS ? (preuve écrite, lecture seule)
 - name: Claude Code du VPS sait ouvrir une session cloud (claude --cloud)
