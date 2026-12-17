@@ -84,6 +84,11 @@ Bout en bout : sonde `reel-bout-en-bout`, verte seulement quand un Reel est sort
   NocoDB (nocodb/nocodb ★65 748) + sync_publie_graph.py.
 - **Dépense = OK d'Ocyan par lot** : crédits Higgsfield, RunPod, Ghost. Coût estimé affiché avant.
 - **Eversell seul répondeur DM** : repondeur_mots_cles.py n'envoie plus, reste installé.
+- **Fichiers du studio en contradiction avec ses décisions** (à corriger dans les fichiers actifs du PC, dossier
+  ZONES\Instagram, au lot 10e ; la copie du VPS dans `sources/or/ai-ugc` est marquée « DÉPLACÉ, ne plus écrire ici ») :
+  ce plan prime sur eux. Détourage = MatAnyone 2 + SAM 2, **jamais RVM** (chaine.py, DETOURAGE.md disent encore RVM).
+  **Pas de limite « 1 Trial par jour »** (revenue le 2 déc). **Jamais « follow me first »** dans un DM. **Look 9 remplace
+  realisme.py** : la recette réalisme n'est plus obligatoire (CHECKLISTS le dit encore).
 - **Jamais de suppression comme réparation** (16/12 18:45) : cause racine d'abord.
 
 ## 7. Ordre de mise en service (ce qui a vendu en octobre d'abord)
