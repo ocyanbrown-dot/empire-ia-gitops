@@ -1,11 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
-## 17/12 00:40 UTC : la raison de chaque rouge Gatus écrite en clair
+## 17/12 00:10 UTC : relevé de l'installation de Gatus et ntfy avant l'alerte directe
+- Préparation du lot 9b5 (alerte de Gatus droit au téléphone par ntfy, en plus du relais) : le rôle gatus_preuves écrit
+  etat/releve_gatus_ntfy.txt (conteneurs, montages, noms des variables, réglages d'accès de ntfy), sans aucune valeur secrète.
+
+## 17/12 00:00 UTC : la raison de chaque rouge Gatus écrite en clair
 - Certaines sondes rouges (transaction-glm) n'ont aucun message : c'est une condition qui échoue (réponse sans PONG,
   délai), invisible de l'extérieur. Le script des preuves (toutes les 5 min) écrit maintenant etat/gatus_rouges.txt :
   pour chaque rouge, la condition en échec, le statut, la durée et l'erreur. Lu directement, sans rien demander à Ocyan.
 
-## 17/12 00:30 UTC : dépense GLM comptée 15 fois trop cher, table des prix remise
+## 16/12 23:55 UTC : dépense GLM comptée 15 fois trop cher, table des prix remise
 - Constat : etat/budget_glm.json affichait 195,90 $ de GLM le 16/12 (journal de la porte, bascule_quota 195,61 $ en 1 142 appels),
   alors que le proxy comptait 5,73 $ pour le même appelant.
 - Cause : le lot 8c (« GLM toujours flash ») a remplacé partout glm-5-3-uncensored par glm-5-3-flash-uncensored, y compris
