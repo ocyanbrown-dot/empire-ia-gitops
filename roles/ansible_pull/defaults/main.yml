@@ -20,6 +20,14 @@ gitops_battements_frequence: "*:0/20"  # derive-empire-ia (2 h) et hermes-regles
 gitops_rapide_frequence: "*:*:00"
 # Écart minimal entre la fin d'un passage rapide et le début du suivant (eau 17/12 22:30Z, voir l'unité).
 gitops_rapide_ecart_min: 8
+# Mitogen (mitogen-hq/mitogen, BSD-3, décidé par Ocyan 17/12 23:06Z « "Mitogen" génial. je le veux ») : stratégie
+# mitogen_linear d'ansible-pull, qui garde un interprète Python ouvert par machine au lieu d'envoyer et relancer chaque
+# module (AnsiballZ). Installé dans le venv d'ansible-core, activé seulement après un canari réussi (EnvironmentFile
+# lu par les unités). Un passage qui sort autrement qu'en 0, 2 ou 75 coupe Mitogen (fichier renommé en .coupe) ;
+# il ne revient qu'en retirant ce .coupe. 0.3.49 et plus : compatible ansible-core 2.21 (notes de version).
+gitops_mitogen: true
+gitops_mitogen_version: "0.3.54"
+gitops_mitogen_env: "/home/{{ utilisateur }}/.config/empire/gitops-mitogen.env"
 gitops_verrou: "%h/.cache/empire-gitops.lock"
 gitops_cpu_poids: 20  # CPUWeight (100 par défaut) : priorité basse sans plafond
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,

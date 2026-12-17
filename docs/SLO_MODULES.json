@@ -8695,6 +8695,36 @@
     "installe": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp'",
     "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp' AND state = 'running'"
    }
+  },
+  {
+   "numero": 365,
+   "module": "Mitogen (stratégie mitogen_linear d'ansible-pull, accélérateur du module 16)",
+   "depot": "mitogen-hq/mitogen (v0.3.54, BSD-3-Clause) : pip dans le venv d'ansible-core 2.21.7 du VPS ; rôle ansible_pull",
+   "decision": "décidé",
+   "cle_sonde": "mitogen",
+   "type": "cadencé",
+   "objectif": "chaque passage d'ansible-pull coûte moins de processeur du VPS et dure moins longtemps qu'avec la stratégie normale, en gardant le code 0",
+   "sli_requete": "empire_gitops_passage_cpu_secondes{machine=\"vps\"} et durée par passage (etat/passages_cpu.txt, CPUUsageNSec et début de l'unité lus dans systemd par delais.py) comparés à la base sans Mitogen ; code de sortie lu par systemd ($EXIT_STATUS)",
+   "slo_seuil": "CPU et durée par passage sous la base sans Mitogen, code 0",
+   "fenetre": "chaque passage, comparé aux passages sans Mitogen du 17/12",
+   "verificateur": "systemd (CPUUsageNSec de l'unité, $EXIT_STATUS) écrit par delais.py dans etat/passages_cpu.txt et la jauge empire_gitops_passage_cpu_secondes lue par le Prometheus de la tour",
+   "canari": "aucun (cadencé) ; activation seulement après le playbook canari_mitogen.yml réussi sur le VPS et la tour",
+   "sens_attendu": "baisse",
+   "sonde_sante": "",
+   "sonde_slo": "",
+   "raison_d_etre": "Baisser le coût en processeur du VPS de chaque passage d'ansible-pull (VPS à 96 % le 17/12, dont 69 % de vol de l'hyperviseur) sans changer ce qu'il applique.",
+   "mission": "Mitogen fait X = chaque passage d'ansible-pull prend moins de processeur du VPS et moins de temps qu'avant, et finit en code 0.",
+   "question_live": "Le dernier passage avec Mitogen a-t-il pris moins de processeur et de temps que la base, en code 0 ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "module 16 (ansible-pull), ansible-core 2.21.7 dans ~/.local/share/ansible-core, tour (SSH), systemd utilisateur",
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/ansible-core/lib/python3%/site-packages/ansible_mitogen'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/empire/gitops-mitogen.env'"
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",
