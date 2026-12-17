@@ -19,6 +19,7 @@
     - glm_consommation.py
     - pret_7h.py
     - garde_ghost.py
+    - diag_chaine.py
 
 - name: Essai à blanc de la bascule (règles et projection au reset sur les vrais fichiers), rouge si une règle casse
   ansible.builtin.command:
@@ -111,4 +112,11 @@
       - "{{ bascule_glm_scripts }}/pret_7h.py"
       - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
   changed_when: false
+  when: not ansible_check_mode
+
+- name: Relevé de la chaîne des Reels (tour, base ootto, rendu, sondes de production), lecture seule
+  ansible.builtin.command:
+    argv: [python3, "{{ bascule_glm_scripts }}/diag_chaine.py"]
+  changed_when: false
+  failed_when: false
   when: not ansible_check_mode
