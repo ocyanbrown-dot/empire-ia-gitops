@@ -6,8 +6,7 @@
 roles/alimentation_portable/templates/nomad-alimentation.sh.j2
 roles/ansible_pull/files/compte_modules.py
 roles/ansible_pull/files/delais.py
-roles/ansible_pull/files/essai_passage_utile.sh
-roles/ansible_pull/files/passage_utile.sh
+roles/ansible_pull/files/roles_a_jouer.py
 roles/ansible_pull/files/suivi_pieces.py
 roles/bascule_glm/files/bascule_glm.py
 roles/bascule_glm/files/budget_passerelle.py

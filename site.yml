@@ -12,28 +12,39 @@
       ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
     - role: hermes_config
+      when: "'hermes_config' not in passage_saute | default([])"
       tags: [hermes]
     - role: tunnels_autossh
+      when: "'tunnels_autossh' not in passage_saute | default([])"
       tags: [tunnels]
     - role: ansible_pull
+      when: "'ansible_pull' not in passage_saute | default([])"
       tags: [gitops]
     # 17/12 : commite l'état runtime de ~/empire-ia (hors périmètre voulu) juste avant que la dérive ne mesure le voulu.
     # Remplace la pièce maison etat_autocommit.sh (docs/PIECES_MAISON.md).
     - role: etat_runtime
+      when: "'etat_runtime' not in passage_saute | default([])"
       tags: [etat_runtime]
     - role: derive
+      when: "'derive' not in passage_saute | default([])"
       tags: [derive]
     - role: etckeeper
+      when: "'etckeeper' not in passage_saute | default([])"
       tags: [root]
     - role: modules_retires
+      when: "'modules_retires' not in passage_saute | default([])"
       tags: [retires]
     - role: eau_top
+      when: "'eau_top' not in passage_saute | default([])"
       tags: [eau]
     - role: claude_code_router
+      when: "'claude_code_router' not in passage_saute | default([])"
       tags: [ccr]
     - role: outils_utilisateur
+      when: "'outils_utilisateur' not in passage_saute | default([])"
       tags: [outils]
     - role: prefect_serveur
+      when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
 
 # Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
@@ -54,7 +65,9 @@
       ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Module onwatch
-      when: lot9b_ici | bool
+      when:
+        - lot9b_ici | bool
+        - "'onwatch' not in passage_saute | default([])"
       tags: [onwatch]
       block:
         - name: Rôle onwatch
@@ -65,7 +78,9 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['onwatch'] }}"
     - name: Module models_dev
-      when: lot9b_ici | bool
+      when:
+        - lot9b_ici | bool
+        - "'models_dev' not in passage_saute | default([])"
       tags: [modelsdev]
       block:
         - name: Rôle models_dev
@@ -76,7 +91,9 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['models_dev'] }}"
     - name: Module gatus_preuves
-      when: lot9b_ici | bool
+      when:
+        - lot9b_ici | bool
+        - "'gatus_preuves' not in passage_saute | default([])"
       tags: [gatus]
       block:
         - name: Rôle gatus_preuves
@@ -87,7 +104,9 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['gatus_preuves'] }}"
     - name: Module prefect_worker
-      when: lot9b_ici | bool
+      when:
+        - lot9b_ici | bool
+        - "'prefect_worker' not in passage_saute | default([])"
       tags: [prefect]
       block:
         - name: Rôle prefect_worker
@@ -98,6 +117,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['prefect_worker'] }}"
     - name: Module budget_glm
+      when: "'budget_glm' not in passage_saute | default([])"
       tags: [budget_glm]
       block:
         - name: Rôle budget_glm
@@ -108,6 +128,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['budget_glm'] }}"
     - name: Module bascule_glm
+      when: "'bascule_glm' not in passage_saute | default([])"
       tags: [bascule_glm]
       block:
         - name: Rôle bascule_glm
@@ -118,6 +139,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['bascule_glm'] }}"
     - name: Module production_juge
+      when: "'production_juge' not in passage_saute | default([])"
       tags: [production_juge]
       block:
         - name: Rôle production_juge
@@ -128,6 +150,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_juge'] }}"
     - name: Module production_flux
+      when: "'production_flux' not in passage_saute | default([])"
       tags: [production_flux]
       block:
         - name: Rôle production_flux
@@ -140,6 +163,7 @@
     # ADR 0013 (t_bd847f56, focus point 4) : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du
     # message final kanban dans le deployment Prefect garde-kanban-canari/horaire (sonde garde-final-kanban, gatus_preuves).
     - name: Module hermes_plugins
+      when: "'hermes_plugins' not in passage_saute | default([])"
       tags: [hermes_plugins, hermes]
       block:
         - name: Rôle hermes_plugins
@@ -150,6 +174,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['hermes_plugins'] }}"
     - name: Module eau
+      when: "'eau' not in passage_saute | default([])"
       tags: [eau]
       block:
         - name: Rôle eau
@@ -162,6 +187,7 @@
     # Coordination par GitHub Issues (Ocyan 17/12 19:05 UTC « GO ») : serveur MCP officiel de GitHub pour Hermes et
     # preuve etat/coordination.txt. hermes_config branche Hermes au passage suivant, quand le jeton d'Ocyan est posé.
     - name: Module coordination_github
+      when: "'coordination_github' not in passage_saute | default([])"
       tags: [coordination, hermes]
       block:
         - name: Rôle coordination_github
@@ -174,6 +200,7 @@
     # Maillage (Issue #37, coordinateur 17/12 20:48Z) : matrice chaque appareil vers chaque autre (ping, nom, port de chaque
     # service partagé), mesurée depuis le VPS et la tour, preuve etat/maillage.txt. Mesure seulement, rien ne change.
     - name: Module maillage_preuve
+      when: "'maillage_preuve' not in passage_saute | default([])"
       tags: [maillage]
       block:
         - name: Rôle maillage_preuve
@@ -217,22 +244,30 @@
       ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
     - role: prefect_worker
+      when: "'prefect_worker' not in passage_saute | default([])"
       tags: [prefect]
     - role: production_flux
+      when: "'production_flux' not in passage_saute | default([])"
       tags: [production_flux]
     - role: derive
+      when: "'derive' not in passage_saute | default([])"
       tags: [derive]
     - role: etckeeper
+      when: "'etckeeper' not in passage_saute | default([])"
       tags: [root]
     - role: modules_retires
+      when: "'modules_retires' not in passage_saute | default([])"
       tags: [retires]
     - role: outils_utilisateur
+      when: "'outils_utilisateur' not in passage_saute | default([])"
       tags: [outils]
       vars: {scrapling_ici: true}
     - role: prefect_serveur
+      when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
     # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
     - role: langfuse_tour
+      when: "'langfuse_tour' not in passage_saute | default([])"
       tags: [langfuse]
 
 # Rôles de la tour qui lisent ou écrivent sur le VPS : toujours joués depuis le VPS (sautés par l'ansible-pull de la tour).
@@ -249,17 +284,21 @@
     # Eau (17/12) : pose l'ansible-pull de la tour (clé, alias SSH, unités) et recopie son bilan dans
     # etat/resume_gitops_tour.txt.
     - role: ansible_pull_tour
+      when: "'ansible_pull_tour' not in passage_saute | default([])"
       tags: [gitops_tour]
     - role: eau_top
+      when: "'eau_top' not in passage_saute | default([])"
       tags: [eau]
     # Lot vérité (Ocyan 17/12 14:20 UTC « MET LES EN SERVICE LIVE UP ») : Prometheus 9095, Alertmanager 9093,
     # blackbox_exporter 9115 et règles Sloth (slo/*.yaml), en unités systemd utilisateur, sans sudo.
     - role: verite
+      when: "'verite' not in passage_saute | default([])"
       tags: [verite]
     # Focus point 5 (zéro maison, jamais retiré sans suite) : restic remplace backup-mirror.sh (retiré le 17/12,
     # dernière sauvegarde le 13/12). La tour pousse vers un dépôt restic sur le VPS (sftp par le maillage), 04:20 chaque
     # jour, sonde Gatus sauvegarde-restic. Dernier rôle du play : s'il échoue (VPS injoignable), rien d'autre n'est sauté.
     - role: restic_sauvegarde
+      when: "'restic_sauvegarde' not in passage_saute | default([])"
       tags: [restic]
 
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
@@ -289,6 +328,7 @@
       ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Module passage_litellm
+      when: "'passage_litellm' not in passage_saute | default([])"
       block:
         - name: Rôle passage_litellm
           ansible.builtin.import_role:
@@ -298,6 +338,7 @@
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['passage_litellm'] }}"
     - name: Module holmes_garde (HolmesGPT sur GLM flash par le proxy)
+      when: "'holmes_garde' not in passage_saute | default([])"
       block:
         - name: Rôle holmes_garde
           ansible.builtin.import_role:
@@ -321,6 +362,7 @@
       ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
     - name: Sondes Gatus des SLO (rôle verite, côté VPS)
+      when: "'verite' not in passage_saute | default([])"
       ansible.builtin.import_role:
         name: verite
         tasks_from: gatus.yml

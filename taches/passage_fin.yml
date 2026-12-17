@@ -1,6 +1,7 @@
 ---
-# Fin de chaque play utilisateur (voir taches/passage_debut.yml) : noté seulement si le play est allé au bout sans
-# module du lot 9b en échec. Sinon le prochain passage rapide le rejoue, comme avant.
+# Fin de chaque play utilisateur (voir taches/passage_debut.yml) : le commit, puis sur une 2e ligne les rôles de ce play
+# tombés (block/rescue, modules_en_echec). Le prochain passage rapide ne rejoue que ceux-là, plus ce que le commit touche,
+# au lieu de tout le play à chaque passage. Un play qui s'arrête sur une erreur hors rescue n'écrit rien : rejoué en entier.
 - name: Dossier des commits appliqués par play
   ansible.builtin.file:
     path: "{{ passage_fichier | dirname }}"
@@ -10,15 +11,15 @@
   when:
     - not ansible_check_mode
     - passage_commit.rc | default(1) == 0
-    - modules_en_echec | default([]) | length == 0
 
 - name: Ce play est appliqué à ce commit sur cet hôte (lu par le prochain passage rapide)
   ansible.builtin.copy:
-    content: "{{ passage_commit.stdout | trim }}\n"
+    content: |
+      {{ passage_commit.stdout | trim }}
+      echec:{{ modules_en_echec | default([]) | intersect(ansible_role_names) | join(',') }}
     dest: "{{ passage_fichier }}"
     mode: "0600"
   delegate_to: localhost
   when:
     - not ansible_check_mode
     - passage_commit.rc | default(1) == 0
-    - modules_en_echec | default([]) | length == 0
