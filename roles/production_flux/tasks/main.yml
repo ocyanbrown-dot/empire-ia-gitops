@@ -64,14 +64,26 @@
         src: "{{ item }}"
         dest: "{{ production_flux_dossier }}/{{ item }}"
         mode: "0755"
-      loop: [controle_visages.py, appels_repetes.py]
+      loop: [controle_visages.py, appels_repetes.py, squelette.py]
 
-    - name: Essai du rapport des appels répétés
+    - name: Essai du rapport des appels répétés et du compte du squelette
       ansible.builtin.command:
-        argv: [python3, "{{ production_flux_dossier }}/appels_repetes.py", --tester]
+        argv: [python3, "{{ production_flux_dossier }}/{{ item.f }}", --tester]
+      loop:
+        - {f: appels_repetes.py, ok: REPETES_OK}
+        - {f: squelette.py, ok: SQUELETTE_OK}
       register: production_flux_rep
       changed_when: false
-      failed_when: production_flux_rep.rc != 0 or 'REPETES_OK' not in production_flux_rep.stdout
+      failed_when: production_flux_rep.rc != 0 or item.ok not in production_flux_rep.stdout
+      when: not ansible_check_mode
+
+    - name: Compte du squelette écrit tout de suite (etat/squelette.txt), puis chaque heure par Hermes
+      ansible.builtin.command:
+        argv: [python3, "{{ production_flux_dossier }}/squelette.py"]
+      environment:
+        PREFECT_API_URL: "{{ production_flux_api }}"
+      changed_when: false
+      failed_when: false
       when: not ansible_check_mode
 
     - name: Python qui a MediaPipe (venv existant), lu sur la machine
@@ -116,7 +128,7 @@
         src: "hermes/{{ item }}"
         dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
         mode: "0755"
-      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh]
+      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh]
       when: production_flux_hermes | bool
 
     - name: Tâches cron d'Hermes déjà là ?
@@ -149,6 +161,23 @@
           - local
       changed_when: true
       when: production_flux_hermes | bool and not ansible_check_mode and 'chaine-reel-lancer' not in production_flux_cron.stdout.split()
+
+    - name: Hermes compte chaque heure les appels de modèle et la part en code (script sans modèle, etat/squelette.txt)
+      ansible.builtin.command:
+        argv:
+          - "{{ production_flux_hermes_bin }}"
+          - cron
+          - create
+          - 60m
+          - --name
+          - squelette-compte
+          - --script
+          - squelette_compte.sh
+          - --no-agent
+          - --deliver
+          - local
+      changed_when: true
+      when: production_flux_hermes | bool and not ansible_check_mode and 'squelette-compte' not in production_flux_cron.stdout.split()
 
     - name: Hermes surveille chaque étape et ouvre lui-même la réparation (modèle seulement quand l'état change)
       ansible.builtin.command:

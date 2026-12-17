@@ -11,3 +11,4 @@ external-endpoints:
   - {name: reel-bout-en-bout, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}}
   - {name: reel-texte-hors-visages, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: reel-appels-repetes, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: squelette, group: chaine, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}

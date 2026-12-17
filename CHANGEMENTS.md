@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : preuve du squelette (Ocyan 13:20 « je veux plus d'appels, c'est du code maintenant »)
+- `production_flux` : squelette.py compte, dans les journaux des modules déjà là, les appels de modèle par jour (sessions
+  Hermes dont cron, porte, Langfuse) et ce qui est déjà du code : tâches cron d'Hermes en `--no-agent` (option officielle),
+  gardes `--monitor-script` (modèle seulement si changement), exécutions « muscle » servies par le cache Prefect INPUTS
+  (API officielle /task_runs/count, état Cached). Il liste les tâches Hermes qui appellent encore le modèle à chaque passage :
+  ce sont les appels répétés à transformer. Écrit etat/squelette.txt et .json, sonde Gatus « squelette » (verte seulement
+  quand il ne reste rien à transformer). Lancé à chaque passage et chaque heure par une tâche Hermes sans modèle.
+
 ## 17/12 : le passage part dès qu'un commit est vert (Ocyan 14:52 « dès que le output sort on envoie le prochain »)
 - `ansible_pull` : nouveau minuteur `empire-gitops-rapide` chaque minute, `ansible-pull --only-if-changed` (option officielle :
   ne lance le playbook que si la branche valide a bougé). Un verrou `flock` empêche deux passages en même temps ; le passage
