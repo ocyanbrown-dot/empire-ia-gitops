@@ -18,6 +18,7 @@
   ansible.builtin.apt:
     name: osquery
     update_cache: true
+    cache_valid_time: "{{ 0 if (reseau_osquery_2 is changed) else 3600 }}"  # 17/12 eau : apt update au plus 1 fois par heure, sauf dépôt neuf
   become: true
   register: reseau_osquery_1
   until: reseau_osquery_1 is succeeded

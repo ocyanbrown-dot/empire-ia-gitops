@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : eau, apt relu au plus une fois par heure ; squelette, la porte ne compte plus que les vrais appels de modèle
+- Mesure (etat/eau_top_vps.txt, 11:33) : en tête du CPU du VPS, les passages ansible eux-mêmes et un apt qui relit ses
+  index (AnsiballZ_apt, méthodes https d'apt). Six rôles (atop, bpftune, falco, node_exporter, nomad, osquery) faisaient
+  « update_cache: true » sans délai : apt update à chaque passage, sur les deux machines. Ajout de cache_valid_time 3600,
+  et 0 (relecture immédiate) pour falco, nomad et osquery quand leur dépôt apt vient d'être posé.
+- Squelette : appels_repetes.py ne compte plus que les appels d'inférence de la porte (champ « inference ») : un GET de
+  quota ou de liste de modèles n'est pas un appel de modèle. Chaque groupe dit combien d'appels ont reçu une réponse
+  (servis) et combien ont été arrêtés avant le modèle (garde, verrou, 429), son appelant, son rôle, son modèle, sa
+  première et dernière heure. squelette.txt liste les 8 plus gros groupes : ce sont les prochains à transformer en code.
+
 ## 17/12 : un commit validé n'attend plus un passage complet de 28 min
 - Mesure (etat/delais.txt) : 0c2c158 validé à 11:02, appliqué à 11:31 ; 1c9fe23 validé à 11:17, toujours pas appliqué
   par le passage rapide. Cause : le passage complet dure environ 28 min (plafonné à 20 % d'un processeur) et repartait

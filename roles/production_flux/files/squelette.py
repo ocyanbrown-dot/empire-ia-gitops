@@ -191,11 +191,15 @@ def rapport():
           % (len(code), "?" if caches is None else caches),
           "RESTE À TRANSFORMER : %d tâches Hermes qui ont appelé le modèle sur 7 jours + %d groupes d'appels répétés"
           % (len(reste), len(rep_lf) + len(rep_po))]
+    if rep_po:
+        t += ["", "Les plus gros groupes de la porte (même corps envoyé plusieurs fois, appels d'inférence seulement) :"]
+        t += ["  " + appels_repetes.ligne_groupe(c) for c in rep_po[:8]]
     for c in causes:
         t.append("NON LU : " + c)
     res = {"date": m.isoformat(timespec="seconds"), "jours": {j: {"hermes": s_tout[j], "hermes_cron": s_cron[j],
            "porte": po[j], "langfuse": lf[j]} for j in jours}, "crons": cr, "cache_prefect": caches,
-           "muscles": muscles, "repetes_langfuse": len(rep_lf), "repetes_porte": len(rep_po), "causes": causes}
+           "muscles": muscles, "repetes_langfuse": len(rep_lf), "repetes_porte": len(rep_po), "groupes_porte": rep_po[:20],
+           "causes": causes}
     os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
     json.dump(res, open(SORTIE + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     open(SORTIE + ".txt", "w", encoding="utf-8").write("\n".join(t) + "\n")

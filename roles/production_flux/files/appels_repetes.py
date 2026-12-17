@@ -54,11 +54,17 @@ def langfuse():
 
 
 def porte(lignes, maintenant):
-    """-> candidats de la porte : même empreinte vue 2 fois ou plus sur 7 jours, avec l'appelant."""
-    compte, qui = Counter(), defaultdict(Counter)
+    """-> candidats de la porte : même empreinte vue 2 fois ou plus sur 7 jours, avec l'appelant.
+    Seuls les appels d'inférence comptent (champ « inference » de la porte) : un GET de quota ou de liste de modèles
+    n'est pas un appel de modèle. Chaque groupe dit combien d'appels ont reçu une réponse (statut ok) et combien ont
+    été refusés avant le modèle (garde, verrou, 429), son chemin, son modèle, son rôle, et sa première et dernière heure."""
+    compte, qui, statuts, quoi, bornes = Counter(), defaultdict(Counter), defaultdict(Counter), {}, {}
     for d in lignes:
         e = d.get("empreinte")
-        ts = d.get("ts") or d.get("t") or d.get("date")
+        if d.get("inference") is False:
+            continue
+        brut = d.get("ts") or d.get("t") or d.get("date")
+        ts = brut
         if isinstance(ts, str):
             try:
                 ts = time.mktime(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S"))
@@ -68,8 +74,24 @@ def porte(lignes, maintenant):
             continue
         compte[e] += 1
         qui[e][d.get("appelant") or d.get("caller") or "inconnu"] += 1
-    return [{"source": "porte", "empreinte": e, "n": n, "appelants": dict(qui[e])}
+        statuts[e][d.get("statut") or "?"] += 1
+        quoi.setdefault(e, {"chemin": d.get("chemin"), "modele": d.get("modele"), "role": d.get("role"),
+                            "outils": d.get("outils")})
+        if isinstance(brut, str):
+            b = bornes.setdefault(e, [brut[:16], brut[:16]])
+            b[0], b[1] = min(b[0], brut[:16]), max(b[1], brut[:16])
+    return [dict({"source": "porte", "empreinte": e, "n": n, "appelants": dict(qui[e]), "statuts": dict(statuts[e]),
+                  "servis": statuts[e].get("ok", 0), "de": (bornes.get(e) or [None, None])[0],
+                  "a": (bornes.get(e) or [None, None])[1]}, **quoi.get(e, {}))
             for e, n in compte.most_common() if n >= 2]
+
+
+def ligne_groupe(c):
+    """Une ligne lisible pour un groupe de la porte (rapport et squelette.txt)."""
+    return ("porte %5d fois (%d servis par le modèle)  appelant %s, rôle %s, %s %s, de %s à %s"
+            % (c["n"], c.get("servis", 0), ", ".join("%s %d" % kv for kv in sorted(c["appelants"].items(), key=lambda kv: -kv[1])),
+               c.get("role") or "?", c.get("modele") or "?", "avec outils" if c.get("outils") else "sans outils",
+               c.get("de") or "?", c.get("a") or "?"))
 
 
 def lire_porte():
@@ -98,7 +120,7 @@ def rapport():
     for c in lf[:15]:
         t.append("  Langfuse  %3d fois  %s (%s) : %s" % (c["n"], c["nom"], c["modele"] or "?", c["extrait"][:90].replace("\n", " ")))
     for c in po[:15]:
-        t.append("  porte     %3d fois  empreinte %s, appelé par %s" % (c["n"], c["empreinte"][:12], c["appelants"]))
+        t.append("  " + ligne_groupe(c))
     if not lf and not po:
         t.append("  aucun appel répété trouvé")
     for c in res["causes"]:
@@ -114,11 +136,14 @@ def rapport():
 def tester():
     ko = []
     now = time.time()
-    lignes = [{"empreinte": "a", "appelant": "texte", "ts": now - 10}, {"empreinte": "a", "appelant": "texte", "ts": now - 20},
+    lignes = [{"empreinte": "a", "appelant": "texte", "ts": now - 10, "statut": "ok"},
+              {"empreinte": "a", "appelant": "texte", "ts": now - 20, "statut": "verrou"},
               {"empreinte": "b", "appelant": "juge", "ts": now - 30},
+              {"empreinte": "g", "inference": False, "ts": now - 5}, {"empreinte": "g", "inference": False, "ts": now - 6},
               {"empreinte": "c", "ts": now - 9 * 86400}, {"empreinte": "c", "ts": now - 9 * 86400}]
     p = porte(lignes, now)
-    if [x["empreinte"] for x in p] != ["a"] or p[0]["n"] != 2 or p[0]["appelants"] != {"texte": 2}:
+    if [x["empreinte"] for x in p] != ["a"] or p[0]["n"] != 2 or p[0]["appelants"] != {"texte": 2} \
+            or p[0]["servis"] != 1 or "servis par le modèle" not in ligne_groupe(p[0]):
         ko.append("porte:%s" % p)
     if "HAVING n >= 2" not in REQUETE or "GENERATION" not in REQUETE:
         ko.append("requete")

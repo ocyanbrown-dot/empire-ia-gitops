@@ -3,6 +3,7 @@
   ansible.builtin.apt:
     name: atop
     update_cache: true
+    cache_valid_time: 3600  # 17/12 eau : index apt relus au plus 1 fois par heure (pas à chaque passage)
     install_recommends: false
   become: true
   register: reseau_atop_1

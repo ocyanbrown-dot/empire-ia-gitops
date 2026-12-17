@@ -15,6 +15,7 @@
   ansible.builtin.apt:
     name: bpftune
     update_cache: true
+    cache_valid_time: 3600  # 17/12 eau : index apt relus au plus 1 fois par heure (pas à chaque passage)
   become: true
   when: bpftune_candidat != '(none)'
   register: reseau_bpftune_1
