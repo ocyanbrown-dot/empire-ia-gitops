@@ -27,3 +27,14 @@ langfuse_tour_journaux_coupes:
   - latency_log
   - blob_storage_log
   - query_metric_log
+# Métriques de Langfuse (lot service 3, Ocyan 17/12 18:11 UTC « je dis oui a tout ») : le worker de Langfuse publie ses
+# compteurs de files (langfuse.queue.<file>.rate, étiquette type=completed|failed|failed_terminal) en StatsD (DogStatsD,
+# docs Langfuse « scaling ») ; statsd_exporter (prometheus/statsd_exporter, officiel) les traduit pour Prometheus.
+# Surcouche ajoutée au compose officiel, jamais le compose lui-même.
+langfuse_tour_service_worker: langfuse-worker
+langfuse_tour_surcouche_metriques: langfuse-metriques.yml
+langfuse_tour_statsd_correspondances: statsd-correspondances.yml
+# renovate: datasource=docker depName=prom/statsd-exporter
+langfuse_tour_statsd_version: "v0.31.0"
+langfuse_tour_statsd_empreinte: "sha256:1d5d341c4eb7abdd3445a3f85c3d498402b676ad29b4cf0421f5d280943871ab"
+langfuse_tour_statsd_port: 9102

@@ -41,7 +41,9 @@ verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
-verite_slo: [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus]
+verite_slo:
+  [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
+   prefect-exporter, langfuse, statsd-exporter]
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
 # la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
 verite_canaris_gatus:
@@ -53,6 +55,28 @@ verite_canaris_gatus:
     requete: >-
       sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))
       - sum(increase(alertmanager_notifications_failed_total{integration="webhook"}[1h])) > 0
+  # Prefect (lot service 3) : le flux canari (rôle prefect_worker, toutes les 10 min sur chaque file) a été terminé en
+  # Completed sur au moins deux files (vps et tour) dans l'heure, compté par prometheus-prefect-exporter.
+  - nom: canari-prefect
+    requete: >-
+      count(sum by (work_queue_name) (increase(prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED"}[1h])) > 0) >= 2
+  # Langfuse : la trace canari envoyée par blackbox a été acceptée (207) ET le worker a terminé des tâches d'ingestion
+  # dans l'heure (compteurs StatsD du worker, lus par statsd_exporter).
+  - nom: canari-langfuse
+    requete: >-
+      max_over_time(probe_success{job="canari-langfuse"}[1h]) == 1
+      and on() sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h])) > 0
+# Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
+verite_sante_gatus:
+  - nom: prometheus-prefect-exporter
+    requete: 'max(up{job="prefect"}) == 1 and on() max(prefect_exporter_stream_connected) == 1'
+  - nom: statsd-exporter-langfuse
+    requete: 'max(up{job="langfuse"}) == 1'
+# Exporteurs lus par Prometheus (tour) : PrefectHQ/prometheus-prefect-exporter (rôle prefect_serveur) et
+# prometheus/statsd_exporter de Langfuse (rôle langfuse_tour).
+verite_prefect_exporteur: "127.0.0.1:9394"
+verite_langfuse_statsd: "127.0.0.1:9102"
+verite_langfuse_url: "http://127.0.0.1:3000"
 verite_opt: "{{ verite_dossier }}/opt"
 verite_prometheus_bin: "{{ verite_opt }}/prometheus-{{ prometheus_version }}.linux-amd64"
 verite_alertmanager_bin: "{{ verite_opt }}/alertmanager-{{ alertmanager_version }}.linux-amd64"

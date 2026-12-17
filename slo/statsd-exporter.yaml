@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: statsd-exporter-langfuse-recoit
+  displayName: statsd_exporter reçoit les compteurs de Langfuse sans trou
+  annotations:
+    raison_d_etre: "Traduire les compteurs StatsD du worker de Langfuse pour que Prometheus juge Langfuse de l'extérieur (Ocyan 17/12 18:11)."
+    mission: "statsd_exporter fait X = il reçoit sans arrêt les compteurs du worker de Langfuse et les publie pour Prometheus."
+    question_live: "statsd_exporter reçoit-il des compteurs de Langfuse en ce moment, sans trou de plus de 2 minutes ?"
+    type: "garde"
+    objectif: "99 % du temps, des compteurs reçus dans les 2 dernières minutes, et la trace canari comptée chaque heure"
+    sli_requete: "pas de 30 s où sum(increase(statsd_exporter_samples_total{job=\"langfuse\"}[2m])) > 0, sur tous les pas de 30 s"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
+    verificateur: "Prometheus de la tour (lit /metrics de statsd_exporter), lu par Gatus slo-statsd-exporter et canari-langfuse"
+    canari: "trace canari-langfuse toutes les 5 minutes : le compteur d'ingestion terminée doit monter"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "worker de Langfuse (DD_DOGSTATSD_HOST), compose Langfuse de la tour"
+spec:
+  service: statsd-exporter
+  description: "Part du temps où statsd_exporter a reçu des compteurs StatsD de Langfuse dans les 2 dernières minutes."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(count_over_time((sum(increase(statsd_exporter_samples_total{job="langfuse"}[2m])) > 0)[{{.window}}:30s]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true
