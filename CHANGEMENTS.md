@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 01:20 UTC : garde GLM réparée à la racine et quota Ghost en direct
+- Avant : la garde vivait dans LiteLLM, arrêté le 16/12, et ne comptait plus rien (521 appels vus contre 1 142 servis).
+- Après : `garde_ghost.py`, chaque minute (minuterie utilisateur `empire-garde-ghost`), compte les mêmes appels que le
+  journal de la porte au prix du flash. Au plafond du jour ou à 95 % de la semaine Ghost : coupure nette de
+  `bascule_quota` (fichier `etat/garde_glm_coupure.json`, appliqué par `bascule_glm.py`) et alerte ntfy immédiate.
+- Quota Ghost lu en direct sur `5799/ghost/v1/usage` : `etat/ghost_quota.json`, sonde Gatus `ghost-quota-semaine`
+  (rouge à 95 % ou illisible), alertes ntfy à 80 et 95 %. Sonde `garde-glm` rouge quand la coupure tient.
+- Essai synthétique une fois au déploiement (`etat/essai_garde_glm.txt`), avec une vraie alerte ntfy marquée ESSAI.
+- Correctif : les commandes du rôle `bascule_glm` sautent en mode check (Molecule check échouait sur 815a2cf).
+
 ## 17/12 01:10 UTC : la bascule GLM ne se pose plus à l'aveugle et retombe seule au reset
 
 - Cause de l'incident (semaine Ghost vide, -0,03 $) : bascule_glm.py gardait « l'état précédent » quand la mesure du quota Claude était périmée ou illisible. Posé le 15/12 à 14:44, le drapeau n'avait aucune date de reset notée, et après le reset budget_energie.py ne rend plus de %, donc il serait resté posé sans fin. Pendant ce temps Hermes et les ouvriers passaient tout par GLM.

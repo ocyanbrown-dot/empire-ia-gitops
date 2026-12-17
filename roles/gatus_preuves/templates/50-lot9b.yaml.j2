@@ -17,6 +17,11 @@ external-endpoints:
   - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 20m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Réconciliation root (rôle gitops_racine) : rouge si un passage échoue, ou si aucun passage réussi depuis 75 min.
   - {name: racine-vps, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Quota Ghost en direct (5799/ghost/v1/usage, poussé chaque minute par garde_ghost.py) : rouge à 95 % de la semaine ou
+  # illisible, alertes ntfy à 80 et 95 %. Garde GLM : rouge quand bascule_quota est coupé (plafond du jour ou 95 %).
+  # 5 min sans passage = rouge. onwatch-quota-glm reste en place (décision onWatch à Ocyan).
+  - {name: ghost-quota-semaine, group: quotas, token: "${GATUS_TOKEN}", heartbeat: {interval: 5m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: garde-glm, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 5m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: racine-tour, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}

@@ -174,3 +174,24 @@
       loop:
         - "{{ dossier_empire }}/etat/pret_7h.txt"
         - "{{ dossier_empire }}/etat/glm_consommation_semaine.txt"
+
+    - name: Garde GLM, l'essai synthétique a coupé bascule_quota et compté comme la porte
+      ansible.builtin.command:
+        argv: [grep, -c, "^OK  ", "{{ dossier_empire }}/etat/essai_garde_glm.txt"]
+      register: gge
+      changed_when: false
+      failed_when: gge.stdout | int < 3
+
+    - name: Garde GLM, minuterie d'une minute active
+      ansible.builtin.command:
+        argv: [systemctl, --user, is-active, empire-garde-ghost.timer]
+      changed_when: false
+
+    - name: Quota Ghost, état écrit (code de la porte ou raison de l'échec, jamais vide)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import json,sys; d=json.load(open(sys.argv[1])); assert 'maj' in d and ('semaine' in d or 'erreur' in d), d"
+          - "{{ dossier_empire }}/etat/ghost_quota.json"
+      changed_when: false

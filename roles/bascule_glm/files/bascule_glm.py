@@ -129,6 +129,22 @@ def decider(prec, lec, now):
     return False, None, "quota %.0f %% : Claude" % pct, None
 
 
+def coupure_garde(now):
+    """Coupure posée par garde_ghost.py (plafond du jour GLM ou 95 % de la semaine Ghost) : rend la raison, sinon None."""
+    c = lire(os.path.join(E, "etat/garde_glm_coupure.json"))
+    if c.get("coupe") and c.get("jour") == now.strftime("%Y-%m-%d"):
+        return "; ".join(c.get("raisons") or ["garde GLM"])
+    return None
+
+
+def appliquer_garde(decision, raison):
+    """Pur, testé par « essai » : la garde l'emporte toujours sur la bascule (coupure nette de bascule_quota)."""
+    actif, niveau, motif, r_pose = decision
+    if raison and actif:
+        return False, None, "garde GLM : bascule_quota coupé (%s)" % raison, None
+    return decision
+
+
 def regime_bascule_quota(actif):
     """La fiche de bascule_quota suit le drapeau : « arret » s'il tient, « arret » -> « abonnement » quand il tombe."""
     p = os.path.join(E, FICHE_BQ)
@@ -155,7 +171,7 @@ def etat(pct_force=None):
         lec = {"pct": pct_force, "mode": "mesure", "mesure_t": now.isoformat(timespec="seconds"), "reset": None, "source": "forcée (banc)"}
     else:
         lec = lecture(now)
-    actif, niveau, motif, r_pose = decider(prec, lec, now)
+    actif, niveau, motif, r_pose = appliquer_garde(decider(prec, lec, now), coupure_garde(now))
     d = {"actif": actif, "niveau": niveau, "pct": lec["pct"] if lec else None, "motif": motif,
          "lecture": (lec or {}).get("source", "aucune lecture live et datée"),
          "lecture_t": (lec or {}).get("mesure_t"),
@@ -218,6 +234,9 @@ def essai(sortie=None):
         a = decider(prec, lec, now)[0]
         ok &= a == attendu
         L.append("%s %s : %s (attendu %s)" % ("OK  " if a == attendu else "FAUX", nom, "GLM" if a else "Claude", "GLM" if attendu else "Claude"))
+    g = appliquer_garde((True, "100", "refus réel", None), "plafond du jour atteint (essai)")[0]
+    ok &= g is False
+    L.append("%s garde GLM au plafond alors que la bascule tient : %s (attendu Claude, bascule_quota coupé)" % ("OK  " if not g else "FAUX", "GLM" if g else "Claude"))
     # projection réelle : le drapeau et le cache tels qu'ils sont, une minute après le reset annoncé
     prec = lire(os.path.join(E, "etat/bascule_glm.json"))
     r = refus_anthropic(maintenant())

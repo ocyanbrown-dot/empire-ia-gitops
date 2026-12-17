@@ -18,6 +18,7 @@
     - bascule_glm.py
     - glm_consommation.py
     - pret_7h.py
+    - garde_ghost.py
 
 - name: Essai à blanc de la bascule (règles et projection au reset sur les vrais fichiers), rouge si une règle casse
   ansible.builtin.command:
@@ -29,14 +30,69 @@
       - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
   register: bascule_glm_essai
   changed_when: false
-  check_mode: false
+  when: not ansible_check_mode
+
+- name: Essai synthétique de la garde GLM (une fois, avec une vraie alerte ntfy marquée ESSAI), rouge si elle ne coupe pas
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/garde_ghost.py"
+      - essai
+      - --sortie
+      - "{{ bascule_glm_etat }}/essai_garde_glm.txt"
+    creates: "{{ bascule_glm_etat }}/essai_garde_glm.txt"
+  when: not ansible_check_mode
+
+- name: Unités de la garde GLM et du quota Ghost en direct (chaque minute)
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-garde-ghost.{{ item.ext }}"
+    mode: "0664"
+    content: "{{ item.contenu }}"
+  loop:
+    - ext: service
+      contenu: |
+        [Unit]
+        Description=Garde GLM (journal de la porte) et quota Ghost en direct vers Gatus et ntfy
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/bin/python3 {{ bascule_glm_scripts }}/garde_ghost.py
+        TimeoutStartSec=50
+        Nice=5
+    - ext: timer
+      contenu: |
+        [Unit]
+        Description=Garde GLM et quota Ghost, chaque minute
+        [Timer]
+        OnBootSec=1min
+        OnUnitActiveSec=1min
+        AccuracySec=5s
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.ext }}"
+  register: garde_ghost_unites
+
+- name: Minuterie de la garde active
+  ansible.builtin.systemd_service:
+    name: empire-garde-ghost.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ garde_ghost_unites.changed }}"
+  when: not ansible_check_mode
+
+- name: Premier passage de la garde tout de suite (quota Ghost, coupure éventuelle, sondes Gatus)
+  ansible.builtin.command:
+    argv: [python3, "{{ bascule_glm_scripts }}/garde_ghost.py"]
+  changed_when: false
+  when: not ansible_check_mode
 
 - name: Drapeau recalculé tout de suite avec la nouvelle règle (la minuterie d'une minute prend ensuite le relais)
   ansible.builtin.command:
     argv: [python3, "{{ bascule_glm_scripts }}/bascule_glm.py", etat]
   register: bascule_glm_etat_maintenant
   changed_when: false
-  check_mode: false
+  when: not ansible_check_mode
 
 - name: Relevé de ce qui a consommé l'allocation GLM de la semaine
   ansible.builtin.command:
@@ -46,7 +102,7 @@
       - --sortie
       - "{{ bascule_glm_etat }}/glm_consommation_semaine.txt"
   changed_when: false
-  check_mode: false
+  when: not ansible_check_mode
 
 - name: Bilan de ce qui sera prêt à 07:00
   ansible.builtin.command:
@@ -55,4 +111,4 @@
       - "{{ bascule_glm_scripts }}/pret_7h.py"
       - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
   changed_when: false
-  check_mode: false
+  when: not ansible_check_mode
