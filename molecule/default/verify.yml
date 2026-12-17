@@ -63,7 +63,7 @@
       changed_when: false
       become: true
 
-    - name: Minuterie root en pause (Ocyan applique par blocs collés depuis le 17/12), unités en place
+    - name: Minuterie root posée et arrêtée sur le runner (sur le VPS et la tour elle tourne depuis le 17/12 13:20 UTC)
       ansible.builtin.systemd_service:
         name: empire-gitops-racine.timer
       register: mr

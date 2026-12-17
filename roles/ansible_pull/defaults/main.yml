@@ -12,6 +12,8 @@ gitops_cpu_max: "20%"
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,
 # liens dans ~/.local/bin (étape 6). Celui d'Ubuntu (2.16.3) est trop vieux pour les collections figées.
 ansible_bin: "%h/.local/bin"
-# Application automatique (Ocyan 17/12 01:25 UTC « je veux recommencer à coller les blocs dans le terminal ») :
-# false = minuterie arrêtée et désactivée, rien ne s'applique sans un bloc collé par Ocyan. Les unités restent en place.
-gitops_application_auto: false
+# Application automatique. Pause du 17/12 01:25 UTC (« je veux recommencer à coller les blocs ») levée par Ocyan le
+# 17/12 13:20 UTC (« l'installation complète de tous les modules AU COMPLET », ansible-pull en automatique) après l'eau.
+# Après chaque passage, compte_modules.py écrit etat/compte_modules.txt (EN SERVICE / PAS EN SERVICE) et ntfy le compte.
+gitops_application_auto: true
+gitops_compte: "/home/{{ utilisateur }}/.local/libexec/empire-ia/compte_modules.py"

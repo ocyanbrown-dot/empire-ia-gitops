@@ -1,4 +1,16 @@
 ---
+- name: Dossier des scripts
+  ansible.builtin.file:
+    path: "{{ gitops_compte | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Compte des modules après chaque passage (Gatus -> etat/compte_modules.txt + ntfy)
+  ansible.builtin.copy:
+    src: compte_modules.py
+    dest: "{{ gitops_compte }}"
+    mode: "0755"
+
 - name: Unités ansible-pull (service + minuterie)
   ansible.builtin.template:
     src: "{{ item }}.j2"

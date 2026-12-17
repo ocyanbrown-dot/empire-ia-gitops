@@ -7,6 +7,7 @@ prefect_pool: eau
 prefect_file: vps
 prefect_nom_worker: ci-1
 prefect_limite: 1
+gitops_racine_auto: false      # le runner ne doit pas se réconcilier lui-même avec le dépôt (pas de clé), la minuterie reste posée
 prefect_unite: prefect-worker-vps.service
 production_juge_mesurer: false   # pas d'approbations.jsonl sur la machine neuve
 production_flux_hermes: false   # pas de Hermes sur la machine neuve

@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : lot « auto », ansible-pull de nouveau automatique, compte des modules après chaque passage
+- Ocyan 17/12 13:20 UTC : « l'installation complète de tous les modules AU COMPLET » ; 13:53 : « est-ce que l'auto
+  construction, l'auto guérison et l'auto eau est enclenché? ». Réponse vraie au moment du lot : non (minuteries en pause).
+- `ansible_pull` : `gitops_application_auto: true` ; après chaque passage, `compte_modules.py` (ExecStopPost) écrit
+  `etat/compte_modules.txt` (EN SERVICE / PAS EN SERVICE par sonde Gatus) et envoie le compte sur ntfy quand il change.
+- `gitops_racine` : `gitops_racine_auto: true` ; la minuterie root repart au premier passage avec sudo.
+- Bloc `amorcage/lot_auto.sh` : top 5 s sur le VPS et la tour (ce qui mange le CPU), remise en route, premier compte.
+
 ## 17/12 : lot « eau », chaque machine au même % de sa capacité, VPS sous 25 %
 - Ocyan 17/12 13:22 UTC : « donc l'eau en priorité ». Cause de la charge du VPS lue avant d'écrire : une boucle maison
   (alarme-file-gelee relance le dépileur chaque minute quand admission.py refuse pour cause de charge, environ 20 refus
