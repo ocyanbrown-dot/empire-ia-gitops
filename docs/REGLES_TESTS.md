@@ -1,0 +1,61 @@
+# Chaque règle d'Ocyan et le test qui la vérifie
+
+Ocyan 17/12 18:18Z (décision) : chaque règle de docs/FOCUS.md et de docs/RAPPELS.md a un test en CI, et Conftest
+refuse une nouvelle règle sans test. Pourquoi : une règle écrite en texte peut être oubliée par un agent ; une règle
+vérifiée par la CI ne peut être brisée par aucun commit.
+
+Comment ça marche (job « 1. ansible-lint et syntaxe », étape `bash ci/verifs.sh conftest`) :
+- chaque règle porte un identifiant au début de sa ligne : `[F-NN]` dans FOCUS.md, `[R-NN]` dans RAPPELS.md ;
+- `ci/regles/regles.py extraire` lit les règles et ce tableau, puis vérifie que chaque test nommé existe vraiment dans
+  le dépôt ; `policy/regles/regles.rego` (Conftest) refuse une règle sans identifiant, un identifiant sans ligne ici,
+  une ligne ici sans règle, un test introuvable, un identifiant repris sur deux règles éloignées ;
+- `ci/regles/regles.py verifier` joue les tests statiques sur le dépôt ;
+- `ci/regles/regles.py fixtures` fabrique pour chaque test un échantillon volontairement fautif (une copie du dépôt
+  avec la règle brisée) et la CI exige que le test le refuse : un test qui ne peut pas échouer est rouge.
+
+Catégories :
+- **statique** : le test lit le dépôt (fichiers, rôles, site.yml, docs) et refuse le commit qui brise la règle ;
+- **exécution** : la règle porte sur ce qui se passe sur les machines ou sur une façon de faire. Elle est liée au
+  vérificateur qui existe déjà (sonde Gatus, compte_modules.py, essai `--tester`) ; la CI vérifie que ce vérificateur
+  est bien là et, pour un essai, qu'il passe. Aucun test statique n'est inventé pour elles ;
+- **sans test** : aucun vérificateur n'existe dans le dépôt. La CI l'écrit en avertissement à chaque passage.
+
+Références : un nom seul = test de `ci/regles/regles.py` ; `conftest:policy/X` = politique Conftest jouée par
+ci/verifs.sh ; `sonde:N` = sonde Gatus N déclarée dans un rôle ; `essai:chemin` = essai `chemin --tester` joué par
+ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans ce fichier.
+
+## Tableau
+
+| règle | test | catégorie | ce qu'il vérifie |
+|---|---|---|---|
+| F-00 | `focus_par_lot` | statique | chaque nouvelle entrée de lot dans CHANGEMENTS.md cite « FOCUS point N » ; un lot qui n'en sert aucun ne passe pas |
+| F-01 | `conftest:policy/hermes_vps` | statique | dans site.yml, tout jeu qui applique un rôle hermes* vise seulement l'hôte vps |
+| F-01 | `motif:roles/hermes_config/tasks/main.yml:claude --cloud` | exécution | la tâche qui prouve que le Claude Code du VPS sait ouvrir une session cloud est en place |
+| F-02 | `sonde:squelette` | exécution | la sonde Gatus squelette (etat/squelette.txt) existe |
+| F-02 | `essai:roles/production_flux/files/squelette.py` | exécution | squelette.py existe et son essai passe en CI |
+| F-02 | `essai:roles/production_flux/files/appels_repetes.py` | exécution | le relevé des appels de modèle répétés passe son essai en CI |
+| F-03 | `sonde:eau-vps-sous-25` | exécution | la sonde Gatus du VPS sous 25 % existe |
+| F-03 | `sonde:eau-ecart` | exécution | la sonde Gatus de la même part par machine existe |
+| F-03 | `essai:roles/eau_top/files/eau_cause.py` | exécution | la mesure de la cause de la charge passe son essai en CI |
+| F-03 | `conftest:policy/eau` | statique | partiel : apt update_cache sans cache_valid_time (cause mesurée du VPS à 95 %) est refusé |
+| F-04 | `conftest:policy/registre` | statique | aucun statut écrit à la main dans docs/SLO_MODULES.json (charte, règle 0) |
+| F-04 | `conftest:policy/slo` | statique | chaque fiche SLO est complète, vérificateur ni le module ni Hermes, canari si pas cadencé |
+| F-04 | `charte_vue_par_tous` | statique | AGENTS.md et CLAUDE.md chargent focus, rappels et charte ; hermes_config l'écrit chez les autres agents |
+| F-04 | `sonde:charte-chargee` | exécution | dire « en service » sans preuve est une façon de parler : liée à la sonde qui prouve la charte chargée dans Hermes |
+| F-05 | `pieces_depot_listees` | statique | aucun nouveau script maison dans roles/*/files ou templates hors de ci/regles/pieces_depot.txt |
+| F-05 | `retraits_suivis` | statique | chaque fichier d'unité retiré est suivi dans docs/PIECES_MAISON.md, chaque remplaçant a un nom |
+| F-05 | `sonde:zero-maison` | exécution | la sonde Gatus zero-maison existe |
+| F-06 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | le compte des modules (niveau 5 seulement sur les 4 conditions) passe son essai en CI |
+| F-06 | `motif:roles/ansible_pull/files/compte_modules.py:vrai_compte.txt` | exécution | compte_modules.py écrit etat/vrai_compte.txt, la mesure du chapitre |
+| F-07 | `sans test` | sans test | lots lancés en parallèle seulement sans étape d'Ocyan : rien dans le dépôt ne dit quel lot demande une étape |
+| F-08 | `focus_par_lot` | statique | chaque nouvelle entrée de lot dans CHANGEMENTS.md cite « FOCUS point N » |
+| F-09 | `hermes_charge_focus_rappels` | statique | FOCUS.md puis RAPPELS.md écrits dans SOUL.md de Hermes, sonde charte-chargee comparée à ce texte |
+| F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
+| F-10 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | un 429 de Ghost est lu « quota », jamais « panne » (essai du compte en CI) |
+| F-11 | `sans test` | sans test | aucun lot ne répare la chaîne Reel actuelle : c'est une priorité de travail, aucun fichier ne la dit |
+| R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
+| R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
+| R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et compte_modules.py appelle suivi_pieces |
+| R-01 | `motif:roles/ansible_pull/files/compte_modules.py:suivi_pieces` | exécution | le suivi REMPLACÉE, RÉPOND ou TROU tourne à chaque passage |
+| R-02 | `sans test` | sans test | prévenir Ocyan quand l'eau tient sur 3 machines : aucun vérificateur ne relie etat/eau.txt à ce rappel |
+| R-03 | `sans test` | sans test | Eversell seul répondeur DM : service en ligne hors du dépôt, aucune sonde ne le vérifie |

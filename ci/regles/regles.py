@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""Chaque règle d'Ocyan a un test que la CI joue (Ocyan 17/12 18:18Z).
+
+Pourquoi : une règle écrite en texte peut être oubliée par un agent ; une règle vérifiée par la CI ne peut être brisée
+par aucun commit. Les règles vivent dans docs/FOCUS.md et docs/RAPPELS.md, chacune avec un identifiant ([F-NN], [R-NN]).
+Le tableau de docs/REGLES_TESTS.md dit, pour chaque identifiant, quel test la vérifie et ce qu'il vérifie.
+
+  regles.py extraire --sortie F.json   règles + tableau, chaque test résolu dans le dépôt (lu par policy/regles)
+  regles.py verifier                   joue les tests statiques sur le dépôt ; avertit pour chaque règle sans test
+  regles.py fixtures --sortie DOSSIER  échantillons volontairement fautifs : chaque test Python doit les refuser
+                                       (sinon sortie 1) ; écrit aussi les échantillons que Conftest doit refuser
+
+Références de test dans le tableau :
+  nom                     test statique de ce fichier (TESTS ci-dessous)
+  conftest:policy/X       politique Conftest jouée par ci/verifs.sh (--policy policy/X)
+  sonde:N                 sonde Gatus N déclarée dans un modèle de rôle (vérification à l'exécution)
+  essai:chemin            script dont l'essai « chemin --tester » est joué par ci/verifs.sh
+  motif:chemin:texte      le fichier contient ce texte (le vérificateur d'exécution existe et fait ce travail)
+  sans test               aucune vérification possible ou existante : dit en avertissement, jamais inventé
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+import yaml
+
+RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DOCS_REGLES = [("docs/FOCUS.md", "F"), ("docs/RAPPELS.md", "R")]
+TABLEAU = "docs/REGLES_TESTS.md"
+REPERE = "lot-regles-tests"  # entrée de CHANGEMENTS.md à partir de laquelle chaque lot cite son point du FOCUS
+EXTS_SCRIPT = (".py", ".sh", ".mjs", ".js", ".ps1", ".bash")
+RE_ID = re.compile(r"\[([FR]-\d{2})\]")
+RE_DEBUT = re.compile(r"^(?:\d+\.\s+|-\s+)?((?:\[[FR]-\d{2}\]\s*)*)")
+
+
+def lire(racine, chemin):
+    with open(os.path.join(racine, chemin), encoding="utf-8") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------- extraction des règles et du tableau
+
+def regles(racine):
+    """Chaque début de règle : élément de liste à la colonne 0, ou début de paragraphe (après une ligne vide).
+    Ne sont pas des règles : les titres (#), les suites de paragraphe, les lignes d'annonce qui finissent par « : »."""
+    out = []
+    for chemin, prefixe in DOCS_REGLES:
+        avant = ""
+        for n, l in enumerate(lire(racine, chemin).splitlines(), 1):
+            debut = (l[:1] not in ("", " ", "\t", "#") and not l.rstrip().endswith(":")
+                     and (avant.strip() == "" or re.match(r"^(\d+\.|-)\s", l)))
+            if debut:
+                ids = RE_ID.findall(RE_DEBUT.match(l).group(1))
+                out.append({"fichier": chemin, "ligne": n, "texte": l.strip()[:100], "ids": ids,
+                            "prefixe_ok": all(i.startswith(prefixe + "-") for i in ids), "index": len(out)})
+            avant = l
+    return out
+
+
+def tableau(racine):
+    lignes, dedans = [], False
+    for l in lire(racine, TABLEAU).splitlines():
+        if l.startswith("## "):
+            dedans = l.strip() == "## Tableau"
+            continue
+        if not dedans or not l.startswith("|") or re.match(r"^\|[-| :]+\|$", l.strip()):
+            continue
+        c = [x.strip() for x in l.strip().strip("|").split("|")]
+        if len(c) < 4 or c[0] == "règle":
+            continue
+        lignes.append({"id": c[0], "test": c[1].strip("`"), "categorie": c[2], "quoi": c[3]})
+    return lignes
+
+
+def sondes_declarees(racine):
+    noms = set()
+    for f in glob.glob(os.path.join(racine, "roles/*/templates/*.j2")) + glob.glob(os.path.join(racine, "roles/*/files/*.y*ml")):
+        with open(f, encoding="utf-8", errors="replace") as h:
+            noms.update(re.findall(r"name:\s*[\"']?([A-Za-z0-9_.{}\- ]+?)[\"']?\s*[,}\n]", h.read()))
+    return {n.strip() for n in noms}
+
+
+def resoudre(racine, l, verifs):
+    """(résolu, détail, catégorie attendue) : le test nommé existe vraiment dans le dépôt et la CI le joue."""
+    t = l["test"]
+    if t == "sans test":
+        return True, "", "sans test"
+    if t.startswith("conftest:"):
+        p = t.split(":", 1)[1]
+        ok = bool(glob.glob(os.path.join(racine, p, "*.rego"))) and ("--policy %s " % p) in verifs
+        return ok, "" if ok else "politique absente ou pas jouée par ci/verifs.sh", "statique"
+    if t.startswith("sonde:"):
+        n = t.split(":", 1)[1]
+        ok = n in sondes_declarees(racine)
+        return ok, "" if ok else "aucune sonde Gatus de ce nom dans roles/*/templates", "exécution"
+    if t.startswith("essai:"):
+        p = t.split(":", 1)[1]
+        ok = os.path.isfile(os.path.join(racine, p)) and ("%s --tester" % p) in verifs
+        return ok, "" if ok else "script absent ou essai --tester pas joué par ci/verifs.sh", "exécution"
+    if t.startswith("motif:"):
+        _, p, texte = t.split(":", 2)
+        f = os.path.join(racine, p)
+        ok = os.path.isfile(f) and texte in lire(racine, p)
+        return ok, "" if ok else "fichier absent ou sans « %s »" % texte, "exécution"
+    ok = t in TESTS
+    return ok, "" if ok else "aucun test statique de ce nom dans ci/regles/regles.py", "statique"
+
+
+def extraire(racine):
+    verifs = lire(racine, "ci/verifs.sh")
+    table = []
+    for l in tableau(racine):
+        ok, detail, attendue = resoudre(racine, l, verifs)
+        if ok and l["categorie"] != attendue:
+            ok, detail = False, "classé « %s », attendu « %s »" % (l["categorie"], attendue)
+        table.append(dict(l, resolu=ok, detail=detail))
+    rs = regles(racine)
+    for r in rs:
+        if not r["prefixe_ok"]:
+            table.append({"id": r["ids"][0], "test": "-", "categorie": "-", "quoi": "", "resolu": False,
+                          "detail": "%s ligne %d : préfixe d'identifiant faux pour ce fichier" % (r["fichier"], r["ligne"])})
+    return {"regles": rs, "table": table}
+
+
+# ---------------------------------------------------------------- tests statiques (un par règle ou groupe de règles)
+
+def t_focus_par_lot(racine):
+    """[F-00] et [F-08] : chaque lot dit en une ligne lequel des six points il sert. Chaque entrée de CHANGEMENTS.md
+    plus récente que ce test (au-dessus de l'entrée repère « lot-regles-tests ») cite « FOCUS point N ». Les entrées
+    d'intégration (fusion de lots déjà décrits) ne sont pas des lots."""
+    texte = lire(racine, "CHANGEMENTS.md")
+    entrees = re.split(r"(?m)^(?=## )", texte)
+    fautes = []
+    for e in entrees:
+        if not e.startswith("## "):
+            continue
+        titre = e.splitlines()[0]
+        if REPERE in titre:
+            break
+        if "intégration" in titre.lower():
+            continue
+        if not re.search(r"(?i)focus\W{0,3}points?\s*[1-6]", e):
+            fautes.append("CHANGEMENTS.md « %s » : ne dit pas quel point du FOCUS le lot sert (« FOCUS point N »)" % titre[3:70])
+    if not any(REPERE in e.splitlines()[0] for e in entrees if e.startswith("## ")):
+        fautes.append("CHANGEMENTS.md : l'entrée repère « %s » a disparu, le test ne sait plus où commencer" % REPERE)
+    return fautes
+
+
+def t_hermes_charge_focus_rappels(racine):
+    """[F-09] et [R-00] : FOCUS.md puis RAPPELS.md sont écrits dans SOUL.md de Hermes à chaque passage, et la sonde
+    charte-chargee compare SOUL.md à ces fichiers."""
+    fautes = []
+    d = yaml.safe_load(lire(racine, "roles/hermes_config/defaults/main.yml"))
+    if d.get("hermes_focus_source") != "docs/FOCUS.md":
+        fautes.append("hermes_focus_source n'est plus docs/FOCUS.md")
+    if d.get("hermes_rappels_source") != "docs/RAPPELS.md":
+        fautes.append("hermes_rappels_source n'est plus docs/RAPPELS.md")
+    if "hermes_focus_source" not in str(d.get("hermes_focus_seul", "")):
+        fautes.append("hermes_focus_seul ne lit plus hermes_focus_source")
+    if "hermes_rappels_source" not in str(d.get("hermes_rappels_texte", "")):
+        fautes.append("hermes_rappels_texte ne lit plus hermes_rappels_source")
+    ft = str(d.get("hermes_focus_texte", ""))
+    if not ("hermes_focus_seul" in ft and "hermes_rappels_texte" in ft and ft.index("hermes_focus_seul") < ft.index("hermes_rappels_texte")):
+        fautes.append("hermes_focus_texte ne met plus les rappels juste après le focus")
+    if not str(d.get("hermes_charte_texte", "")).lstrip("{ ").startswith("hermes_focus_texte"):
+        fautes.append("hermes_charte_texte ne commence plus par le focus et les rappels")
+    if "hermes_charte_texte" not in str(d.get("hermes_regles_texte", "")):
+        fautes.append("hermes_regles_texte ne contient plus la charte (donc ni le focus ni les rappels)")
+    taches = yaml.safe_load(lire(racine, "roles/hermes_config/tasks/main.yml")) or []
+    soul = [t for t in taches if isinstance(t, dict) and "SOUL.md" in str(t.get("ansible.builtin.blockinfile", {}).get("path", ""))]
+    if not any("hermes_regles_texte" in str(t["ansible.builtin.blockinfile"].get("block", "")) for t in soul):
+        fautes.append("aucune tâche blockinfile n'écrit hermes_regles_texte dans SOUL.md")
+    sonde = [t for t in taches if isinstance(t, dict) and "charte-chargee" in str(t.get("loop", ""))]
+    if not any("hermes_charte_texte" in str(t.get("loop", "")) for t in sonde):
+        fautes.append("la sonde charte-chargee ne compare plus SOUL.md à hermes_charte_texte")
+    return fautes
+
+
+def scripts_du_depot(racine):
+    out = []
+    for d in ("files", "templates"):
+        for f in glob.glob(os.path.join(racine, "roles", "*", d, "**", "*"), recursive=True):
+            nom = f[:-3] if f.endswith(".j2") else f
+            if os.path.isfile(f) and nom.endswith(EXTS_SCRIPT):
+                out.append(os.path.relpath(f, racine))
+    return sorted(out)
+
+
+def t_pieces_depot_listees(racine):
+    """[F-05] zéro maison : aucun nouveau script maison livré par les rôles sans être inscrit dans
+    ci/regles/pieces_depot.txt (relevé du 17/12)."""
+    connus = {l.strip() for l in lire(racine, "ci/regles/pieces_depot.txt").splitlines() if l.strip() and not l.startswith("#")}
+    return ["%s : nouvelle pièce maison livrée par le dépôt, absente de ci/regles/pieces_depot.txt (zéro maison)" % p
+            for p in scripts_du_depot(racine) if p not in connus]
+
+
+def variables_machines(racine):
+    """Toutes les variables d'hôte : inventory/hosts.yml (hosts de chaque groupe) et host_vars/*.yml."""
+    out = []
+
+    def parcourir(g):
+        if not isinstance(g, dict):
+            return
+        for h in (g.get("hosts") or {}).values():
+            if isinstance(h, dict):
+                out.append(h)
+        for e in (g.get("children") or {}).values():
+            parcourir(e)
+    inv = yaml.safe_load(lire(racine, "inventory/hosts.yml")) or {}
+    for g in inv.values():
+        parcourir(g)
+    for f in glob.glob(os.path.join(racine, "host_vars", "*.yml")):
+        with open(f, encoding="utf-8") as h:
+            v = yaml.safe_load(h)
+        if isinstance(v, dict):
+            out.append(v)
+    return out
+
+
+def t_retraits_suivis(racine):
+    """[F-05] jamais retiré sans suite et [R-01] : chaque unité maison dont le dépôt supprime le fichier
+    (modules_retires_fichiers_*) est inscrite dans « Retraits faits par le dépôt » de docs/PIECES_MAISON.md, que
+    suivi_pieces.py lit à chaque passage (REMPLACÉE, RÉPOND ou TROU) ; chaque remplaçant déclaré a un nom."""
+    fautes = []
+    doc, dedans, retraits = lire(racine, "docs/PIECES_MAISON.md"), False, ""
+    for l in doc.splitlines():
+        if l.startswith("## "):
+            dedans = l.strip() == "## Retraits faits par le dépôt"
+            continue
+        if dedans:
+            retraits += l + "\n"
+    for v in variables_machines(racine):
+        for cle, val in v.items():
+            if cle.startswith("modules_retires_fichiers_"):
+                for u in val or []:
+                    if not re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(u), retraits):
+                        fautes.append("%s : fichier retiré sans ligne dans « Retraits faits par le dépôt » (docs/PIECES_MAISON.md)" % u)
+            if cle.startswith("modules_retires_remplacants_"):
+                for u, r in (val or {}).items():
+                    if not str(r or "").strip():
+                        fautes.append("%s : remplaçant vide (jamais retiré sans suite)" % u)
+    if "suivi_pieces" not in lire(racine, "roles/ansible_pull/files/compte_modules.py"):
+        fautes.append("compte_modules.py n'appelle plus suivi_pieces (le suivi des retraits ne tourne plus)")
+    return fautes
+
+
+def t_charte_vue_par_tous(racine):
+    """[F-04] : la charte, le focus et les rappels sont dans les fichiers de règles de chaque agent : AGENTS.md et
+    CLAUDE.md du dépôt les nomment, et hermes_config écrit la charte dans les fichiers de règles des autres agents."""
+    fautes = []
+    for f, attendus in (("AGENTS.md", ("docs/FOCUS.md", "docs/RAPPELS.md", "docs/CHARTE_STATUTS.md")),
+                        ("CLAUDE.md", ("@docs/FOCUS.md", "@docs/RAPPELS.md", "@docs/CHARTE_STATUTS.md"))):
+        t = lire(racine, f)
+        fautes += ["%s ne charge plus %s" % (f, a) for a in attendus if a not in t]
+    taches = yaml.safe_load(lire(racine, "roles/hermes_config/tasks/main.yml")) or []
+    if not any(isinstance(t, dict) and "hermes_agents_regles" in str(t.get("loop", ""))
+               and "hermes_charte_texte" in str(t.get("ansible.builtin.blockinfile", {}).get("block", "")) for t in taches):
+        fautes.append("hermes_config n'écrit plus la charte dans les fichiers de règles des agents (hermes_agents_regles)")
+    return fautes
+
+
+TESTS = {
+    "focus_par_lot": t_focus_par_lot,
+    "hermes_charge_focus_rappels": t_hermes_charge_focus_rappels,
+    "pieces_depot_listees": t_pieces_depot_listees,
+    "retraits_suivis": t_retraits_suivis,
+    "charte_vue_par_tous": t_charte_vue_par_tous,
+}
+
+
+# ---------------------------------------------------------------- échantillons fautifs (fixtures négatives)
+
+def remplacer(chemin, avant, apres):
+    def f(r):
+        p = os.path.join(r, chemin)
+        t = open(p, encoding="utf-8").read()
+        if avant not in t:
+            raise SystemExit("fixture périmée : « %s » introuvable dans %s" % (avant[:60], chemin))
+        open(p, "w", encoding="utf-8").write(t.replace(avant, apres, 1))
+    return f
+
+
+def ajouter_fichier(chemin, contenu):
+    def f(r):
+        os.makedirs(os.path.dirname(os.path.join(r, chemin)), exist_ok=True)
+        open(os.path.join(r, chemin), "w", encoding="utf-8").write(contenu)
+    return f
+
+
+def ajouter_fin(chemin, texte):
+    def f(r):
+        open(os.path.join(r, chemin), "a", encoding="utf-8").write(texte)
+    return f
+
+
+# (test, ce que l'échantillon casse, modification)
+FIXTURES_PY = [
+    ("focus_par_lot", "nouvelle entrée de lot sans point du FOCUS",
+     remplacer("CHANGEMENTS.md", "\n## ", "\n## 18/12 : lot qui ne dit rien\n- Un changement.\n\n## ")),
+    ("hermes_charge_focus_rappels", "rappels plus chargés après le focus",
+     remplacer("roles/hermes_config/defaults/main.yml", '"{{ hermes_focus_seul }}\\n\\n{{ hermes_rappels_texte }}"',
+               '"{{ hermes_focus_seul }}"')),
+    ("hermes_charge_focus_rappels", "source des rappels déplacée",
+     remplacer("roles/hermes_config/defaults/main.yml", "hermes_rappels_source: docs/RAPPELS.md", "hermes_rappels_source: docs/AUTRE.md")),
+    ("pieces_depot_listees", "nouveau script maison non inscrit",
+     ajouter_fichier("roles/production_flux/files/nouvelle_piece_maison.py", "print('maison')\n")),
+    ("retraits_suivis", "fichier d'unité retiré sans suivi",
+     remplacer("inventory/hosts.yml", "modules_retires_fichiers_utilisateur: [evolution-traits.timer,",
+               "modules_retires_fichiers_utilisateur: [piece-oubliee.service, evolution-traits.timer,")),
+    ("charte_vue_par_tous", "CLAUDE.md ne charge plus les rappels",
+     remplacer("CLAUDE.md", "@docs/RAPPELS.md\n", "")),
+]
+
+# (nom, politique, fichier d'entrée, modification, message attendu dans la sortie de Conftest)
+FIXTURES_CONFTEST = [
+    ("regle_sans_id", "policy/regles", None, ajouter_fin("docs/FOCUS.md", "\n- Nouvelle règle écrite sans identifiant.\n"),
+     "règle sans identifiant"),
+    ("id_sans_test", "policy/regles", None, ajouter_fin("docs/RAPPELS.md", "\n4. [R-99] **Nouveau rappel sans test.**\n"),
+     "R-99 : règle sans test"),
+    ("id_repris_loin", "policy/regles", None, ajouter_fin("docs/FOCUS.md", "\n- [F-01] Une autre règle cachée sous un identifiant testé.\n"),
+     "identifiant repris"),
+    ("sonde_inventee", "policy/regles", None, remplacer(TABLEAU, "`sonde:squelette`", "`sonde:sonde-qui-n-existe-pas`"),
+     "introuvable"),
+    ("test_statique_invente", "policy/regles", None, remplacer(TABLEAU, "`focus_par_lot`", "`test_qui_n_existe_pas`"),
+     "introuvable"),
+    ("essai_pas_joue", "policy/regles", None,
+     remplacer(TABLEAU, "`essai:roles/eau_top/files/eau_cause.py`", "`essai:roles/eau/files/eau_mesure.py`"),
+     "essai --tester pas joué"),
+    ("motif_absent", "policy/regles", None,
+     remplacer(TABLEAU, "compte_modules.py:vrai_compte.txt`", "compte_modules.py:texte que personne n'a écrit`"),
+     "fichier absent ou sans"),
+    ("mal_classe", "policy/regles", None,
+     remplacer(TABLEAU, "| `sonde:zero-maison` | exécution |", "| `sonde:zero-maison` | statique |"),
+     "mal classé"),
+    ("ligne_orpheline", "policy/regles", None,
+     remplacer(TABLEAU, "\n| F-00 |", "\n| F-98 | `focus_par_lot` | statique | règle disparue |\n| F-00 |"),
+     "F-98 : ligne du tableau"),
+    ("hermes_sur_la_tour", "policy/hermes_vps", "site.yml",
+     remplacer("site.yml", "- name: VPS (srv1928513)\n  hosts: vps", "- name: VPS (srv1928513)\n  hosts: tour"), "[F-01]"),
+    ("statut_ecrit_main", "policy/registre", "docs/SLO_MODULES.json",
+     remplacer("docs/SLO_MODULES.json", '"numero":', '"statut": "EN SERVICE", "numero":'), "écrit à la main"),
+    ("fiche_slo_incomplete", "policy/slo", "slo/eau.yaml",
+     remplacer("slo/eau.yaml", '    verificateur: "Prometheus', '    autre: "Prometheus'), "« verificateur » vide ou absent"),
+    ("apt_sans_cache", "policy/eau", "roles/atop/tasks/main.yml",
+     remplacer("roles/atop/tasks/main.yml", "    cache_valid_time: 3600", "    # cache retiré"), "sans cache_valid_time"),
+]
+
+
+def copie(racine):
+    d = tempfile.mkdtemp(prefix="regles_")
+    shutil.copytree(racine, os.path.join(d, "r"), ignore=shutil.ignore_patterns(".git", "__pycache__", ".ansible"))
+    return os.path.join(d, "r")
+
+
+def fixtures(racine, sortie):
+    os.makedirs(sortie, exist_ok=True)
+    rate = 0
+    for nom, quoi, modif in FIXTURES_PY:
+        r = copie(racine)
+        modif(r)
+        fautes = TESTS[nom](r)
+        if fautes:
+            print("ATTRAPÉ  %-28s %s -> %s" % (nom, quoi, fautes[0]))
+        else:
+            print("RATÉ     %-28s %s : le test n'a rien vu" % (nom, quoi))
+            rate += 1
+        shutil.rmtree(os.path.dirname(r))
+    for nom, politique, fichier, modif, attendu in FIXTURES_CONFTEST:
+        r = copie(racine)
+        modif(r)
+        cible = os.path.join(sortie, nom + (os.path.splitext(fichier)[1] if fichier else ".json"))
+        if fichier:
+            shutil.copy(os.path.join(r, fichier), cible)
+        else:
+            with open(cible, "w", encoding="utf-8") as f:
+                json.dump(extraire(r), f, ensure_ascii=False, indent=1)
+        with open(os.path.join(sortie, nom + ".attendu"), "w", encoding="utf-8") as f:
+            f.write("%s\n%s\n" % (politique, attendu))
+        shutil.rmtree(os.path.dirname(r))
+    if rate:
+        print("%d échantillon(s) fautif(s) non attrapé(s) : un test ne teste rien" % rate)
+    return 1 if rate else 0
+
+
+def verifier(racine):
+    fautes = 0
+    for nom, test in TESTS.items():
+        f = test(racine)
+        print("%-28s %s" % (nom, "OK" if not f else "ROUGE"))
+        for x in f:
+            print("::error title=règle %s::%s" % (nom, x))
+        fautes += len(f)
+    sans = [l for l in tableau(racine) if l["test"] == "sans test"]
+    for l in sans:
+        print("::warning title=règle sans test %s::%s" % (l["id"], l["quoi"]))
+    ids = {l["id"] for l in tableau(racine)}
+    print("%d identifiants, %d sans test (avertissement ci-dessus)" % (len(ids), len({l["id"] for l in sans})))
+    return 1 if fautes else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("action", choices=["extraire", "verifier", "fixtures"])
+    ap.add_argument("--racine", default=RACINE)
+    ap.add_argument("--sortie")
+    a = ap.parse_args()
+    if a.action == "extraire":
+        with open(a.sortie, "w", encoding="utf-8") as f:
+            json.dump(extraire(a.racine), f, ensure_ascii=False, indent=1)
+        return 0
+    if a.action == "fixtures":
+        return fixtures(a.racine, a.sortie)
+    return verifier(a.racine)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
