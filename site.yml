@@ -171,36 +171,128 @@
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
-  roles:
-    - role: prefect_worker
+  # 17/12 (focus point 5, sonde sauvegarde-restic rouge, aucune minuterie restic sur la tour) : les rôles étaient
+  # en liste simple ; le premier rôle tombé retirait la tour du passage et restic_sauvegarde, dernier, n'était jamais
+  # joué. Chaque module est maintenant isolé (block/rescue, comme le lot 9b, ADR 0014) : tous sont tentés, et le
+  # dernier play (bilan) finit rouge en nommant chaque module tombé sur la tour.
+  tasks:
+    - name: Module prefect_worker
       tags: [prefect]
-    - role: production_flux
+      block:
+        - name: Rôle prefect_worker
+          ansible.builtin.import_role:
+            name: prefect_worker
+      rescue:
+        - name: Échec de prefect_worker noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['prefect_worker'] }}"
+    - name: Module production_flux
       tags: [production_flux]
-    - role: derive
+      block:
+        - name: Rôle production_flux
+          ansible.builtin.import_role:
+            name: production_flux
+      rescue:
+        - name: Échec de production_flux noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_flux'] }}"
+    - name: Module derive
       tags: [derive]
-    - role: etckeeper
+      block:
+        - name: Rôle derive
+          ansible.builtin.import_role:
+            name: derive
+      rescue:
+        - name: Échec de derive noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['derive'] }}"
+    - name: Module etckeeper
       tags: [root]
-    - role: modules_retires
+      block:
+        - name: Rôle etckeeper
+          ansible.builtin.import_role:
+            name: etckeeper
+      rescue:
+        - name: Échec de etckeeper noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['etckeeper'] }}"
+    - name: Module modules_retires
       tags: [retires]
-    - role: outils_utilisateur
+      block:
+        - name: Rôle modules_retires
+          ansible.builtin.import_role:
+            name: modules_retires
+      rescue:
+        - name: Échec de modules_retires noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['modules_retires'] }}"
+    - name: Module outils_utilisateur
       tags: [outils]
-      vars: {scrapling_ici: true}
-    - role: prefect_serveur
+      block:
+        - name: Rôle outils_utilisateur
+          ansible.builtin.import_role:
+            name: outils_utilisateur
+          vars: {scrapling_ici: true}
+      rescue:
+        - name: Échec de outils_utilisateur noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['outils_utilisateur'] }}"
+    - name: Module prefect_serveur
       tags: [prefect]
+      block:
+        - name: Rôle prefect_serveur
+          ansible.builtin.import_role:
+            name: prefect_serveur
+      rescue:
+        - name: Échec de prefect_serveur noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['prefect_serveur'] }}"
     # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
-    - role: langfuse_tour
+    - name: Module langfuse_tour
       tags: [langfuse]
-    - role: eau_top
+      block:
+        - name: Rôle langfuse_tour
+          ansible.builtin.import_role:
+            name: langfuse_tour
+      rescue:
+        - name: Échec de langfuse_tour noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['langfuse_tour'] }}"
+    - name: Module eau_top
       tags: [eau]
+      block:
+        - name: Rôle eau_top
+          ansible.builtin.import_role:
+            name: eau_top
+      rescue:
+        - name: Échec de eau_top noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['eau_top'] }}"
     # Lot vérité (Ocyan 17/12 14:20 UTC « MET LES EN SERVICE LIVE UP ») : Prometheus 9095, Alertmanager 9093,
     # blackbox_exporter 9115 et règles Sloth (slo/*.yaml), en unités systemd utilisateur, sans sudo.
-    - role: verite
+    - name: Module verite
       tags: [verite]
+      block:
+        - name: Rôle verite
+          ansible.builtin.import_role:
+            name: verite
+      rescue:
+        - name: Échec de verite noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['verite'] }}"
     # Focus point 5 (zéro maison, jamais retiré sans suite) : restic remplace backup-mirror.sh (retiré le 17/12,
     # dernière sauvegarde le 13/12). La tour pousse vers un dépôt restic sur le VPS (sftp par le maillage), 04:20 chaque
-    # jour, sonde Gatus sauvegarde-restic. Dernier rôle du play : s'il échoue (VPS injoignable), rien d'autre n'est sauté.
-    - role: restic_sauvegarde
+    # jour, sonde Gatus sauvegarde-restic. Dernier module : il dépend du binaire posé par outils_utilisateur.
+    - name: Module restic_sauvegarde
       tags: [restic]
+      block:
+        - name: Rôle restic_sauvegarde
+          ansible.builtin.import_role:
+            name: restic_sauvegarde
+      rescue:
+        - name: Échec de restic_sauvegarde noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['restic_sauvegarde'] }}"
 
 # Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
@@ -352,12 +444,12 @@
 # Bilan du lot 9b, toujours en dernier (ADR 0014). Avant, il était à la fin du play du lot 9b : un module tombé y
 # retirait le VPS, seul hôte du play, et Ansible arrêtait alors tout le passage (tour, sondes vérité, Nomad… jamais
 # joués). Maintenant tout le reste est joué, puis le passage finit quand même rouge en nommant chaque module tombé.
-- name: VPS, bilan du lot 9b (rouge si un module a échoué)
-  hosts: vps
+- name: VPS et tour, bilan des modules isolés (rouge si un module a échoué)
+  hosts: vps:tour
   gather_facts: false
   tasks:
     - name: Bilan, rouge si un module a échoué
       ansible.builtin.fail:
-        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
+        msg: "Modules en échec sur {{ inventory_hostname }} : {{ modules_en_echec | join(', ') }}"
       when: modules_en_echec | default([]) | length > 0
       tags: [always]

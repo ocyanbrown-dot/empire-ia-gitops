@@ -16,6 +16,13 @@ pousser() {
 }
 echec() { echo "ECHEC restic : $1"; pousser false "$1"; exit 1; }
 DEBUT=$(date -u +%s)
+[ -n "${RESTIC_PASSWORD:-}" ] || echec "mot-de-passe-absent"
+
+# Dépôt joignable et créé ? (restic cat config : 0 oui, 10 absent, autre = VPS injoignable ou clé refusée)
+"$R" -o sftp.command="$SFTP" cat config >/dev/null 2>&1
+C=$?
+[ "$C" = 10 ] && echec "depot-absent"
+[ "$C" = 0 ] || echec "depot-injoignable-code-$C"
 
 "$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
 {% for e in restic_exclusions %}

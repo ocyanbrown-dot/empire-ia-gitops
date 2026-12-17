@@ -1,5 +1,18 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : tour sans minuterie restic (sonde sauvegarde-restic rouge), focus point 5
+- Mesuré par Ocyan 14:17 EST : sonde Gatus sauvegarde_sauvegarde-restic rouge depuis 4 battements ou plus ; sur la tour,
+  aucune minuterie ni service restic (systemctl list-timers --all, système et --user).
+- Causes dans le dépôt : (1) play de la tour en liste de rôles simple, restic_sauvegarde en dernier : le premier rôle
+  tombé (prefect, langfuse_tour, verite…) retirait la tour du passage, restic jamais joué ; (2) dans le rôle, la
+  minuterie n'était activée qu'à la fin et seulement si le dépôt du VPS existait : une étape VPS en échec ou un dépôt
+  non créé faute de place laissait la tour sans minuterie, et le cas « place » finissait même vert.
+- site.yml : chaque rôle de la tour isolé en block/rescue (modèle du lot 9b, ADR 0014) ; le dernier play (bilan,
+  maintenant vps:tour) finit rouge en nommant chaque module tombé.
+- restic_sauvegarde : script, unités et restic-sauvegarde.timer posés et activés avant toute étape qui touche le VPS ;
+  le script vérifie d'abord mot de passe et dépôt (restic cat config) et pousse la raison à Gatus (mot-de-passe-absent,
+  depot-absent, depot-injoignable-code-N) ; dépôt toujours absent à la fin du rôle = rôle rouge avec la raison.
+
 ## 17/12 19:45Z : eau, chaque play utilisateur sauté quand le commit ne touche rien qu'il lit
 - Mesuré (etat/eau_cause_vps.txt, 14:10 EST, 29 min) : empire-gitops-rapide = 11,2 % de la capacité du VPS ; il
   rejouait tous les plays à chaque commit vert, la tour par SSH depuis le VPS.

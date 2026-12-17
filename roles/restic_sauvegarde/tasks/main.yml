@@ -40,6 +40,34 @@
     label: "{{ item.d }}"
   check_mode: false
 
+- name: Script de la sauvegarde (vérifié par sh -n avant d'être posé)
+  ansible.builtin.template:
+    src: restic-sauvegarde.sh.j2
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sauvegarde.sh"
+    mode: "0755"
+    validate: sh -n %s
+
+- name: Unités (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [restic-sauvegarde.service, restic-sauvegarde.timer]
+  register: restic_unites
+
+# 17/12 (sonde sauvegarde-restic rouge, aucune minuterie sur la tour) : la minuterie n'était activée qu'à la toute fin,
+# et seulement si le dépôt existait. Une étape VPS en échec, ou un dépôt non créé (place), laissait la tour sans
+# minuterie et sans rien dire. Elle est maintenant activée dès que ses unités sont posées : chaque jour le script dit
+# lui-même à Gatus pourquoi il échoue (depot-absent, VPS injoignable…), au lieu d'un silence de 26 h.
+- name: Minuterie restic-sauvegarde.timer active (posée avant toute étape qui touche le VPS)
+  ansible.builtin.systemd_service:
+    name: restic-sauvegarde.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
 # --- Accès de la tour au VPS : une clé qui n'ouvre que sftp ---
 - name: Clé SSH de la sauvegarde (créée une fois, jamais remplacée)
   ansible.builtin.command:
@@ -198,21 +226,6 @@
   no_log: true
 
 # --- Unités systemd utilisateur ---
-- name: Script de la sauvegarde (vérifié par sh -n avant d'être posé)
-  ansible.builtin.template:
-    src: restic-sauvegarde.sh.j2
-    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sauvegarde.sh"
-    mode: "0755"
-    validate: sh -n %s
-
-- name: Unités (service + minuterie)
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
-    mode: "0664"
-  loop: [restic-sauvegarde.service, restic-sauvegarde.timer]
-  register: restic_unites
-
 # --- Dépôt : créé seulement s'il n'existe pas, et seulement si le VPS a la place ---
 - name: Dépôt restic déjà là ? (0 oui, 10 absent, autre = VPS injoignable)
   ansible.builtin.command:
@@ -274,14 +287,13 @@
       changed_when: restic_init.rc == 0
       when: (restic_besoin | int) + (restic_marge_go * 1073741824) <= (restic_dispo | int)
 
-- name: Minuterie active (seulement quand le dépôt existe)
-  ansible.builtin.systemd_service:
-    name: restic-sauvegarde.timer
-    scope: user
-    enabled: true
-    state: started
-    daemon_reload: "{{ restic_unites.changed }}"
-  when: not ansible_check_mode and (restic_depot_vu.rc == 0 or (restic_init | default({})) is changed)
+- name: Dépôt toujours absent, le rôle finit rouge avec la raison (plus de passage vert sans sauvegarde possible)
+  ansible.builtin.fail:
+    msg: >-
+      restic : dépôt absent sur le VPS et non créé
+      ({{ 'place insuffisante, voir le message précédent' if (restic_besoin is defined) else 'raison inconnue' }}).
+      La minuterie tourne et met la sonde sauvegarde-restic au rouge (depot-absent) jusqu'à la création du dépôt.
+  when: not ansible_check_mode and restic_depot_vu.rc == 10 and (restic_init | default({})) is not changed
 
 # Les médias produits depuis le 13/12 n'ont aucune copie : la première sauvegarde part tout de suite, sans attendre 04:20
 # (priorité la plus basse, Nice 19 et disque en tâche de fond). Le battement Gatus dira si elle a réussi.
