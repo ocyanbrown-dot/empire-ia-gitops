@@ -1,11 +1,13 @@
 # Géré par Ansible (empire-ia-gitops).
 [Unit]
-Description=Lance le passage complet d'ansible-pull toutes les 30 minutes (filet de secours et dérive)
+Description=Passage complet d'ansible-pull 30 minutes après la fin du précédent (filet de secours et dérive)
 
 [Timer]
-OnCalendar={{ gitops_frequence }}
-RandomizedDelaySec=120
-Persistent=true
+# 17/12 : 30 min après la FIN du passage précédent, pas toutes les 30 min d'horloge. Un passage de 28 min relancé
+# à l'heure fixe gardait le verrou presque tout le temps et le passage rapide ne pouvait jamais appliquer un commit.
+OnBootSec=5min
+OnUnitInactiveSec={{ gitops_frequence }}
+RandomizedDelaySec=60
 
 [Install]
 WantedBy=timers.target

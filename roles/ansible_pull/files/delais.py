@@ -44,6 +44,8 @@ def ligne(commit, cree, note, applique, code):
 
 def principal(clone, code, compte=None):
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
+    if str(code) == "75":  # verrou pris par le passage complet : rien appliqué, le clone peut être en pleine mise à jour
+        return 0
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
     if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):

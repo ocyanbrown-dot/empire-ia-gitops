@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : un commit validé n'attend plus un passage complet de 28 min
+- Mesure (etat/delais.txt) : 0c2c158 validé à 11:02, appliqué à 11:31 ; 1c9fe23 validé à 11:17, toujours pas appliqué
+  par le passage rapide. Cause : le passage complet dure environ 28 min (plafonné à 20 % d'un processeur) et repartait
+  toutes les 30 min d'horloge, donc il gardait le verrou presque tout le temps.
+- Plafond CPUQuota=20 % remplacé par CPUWeight=20 + Nice=19 : même travail total, fait sur le processeur libre, les
+  autres services passent toujours avant. La charge moyenne ne change pas, le passage finit plus tôt.
+- Passage complet : 30 min après la fin du précédent (OnUnitInactiveSec), plus à heure fixe.
+- Passage rapide : `flock -E 75` quand le verrou est pris ; delais.py n'écrit plus de ligne dans ce cas (deux lignes
+  fausses du 17/12, commit 0c2c158 avec l'heure de f0c8d65, venaient d'une lecture du clone en pleine mise à jour).
+
 ## 17/12 : méthode Reel actuelle déclarée obsolète dans le focus
 - docs/FOCUS.md (Ocyan 16:21) : aucun lot sur la chaîne Reel actuelle ; les modules en dormance la remplacent une fois
   EN SERVICE. Les verdicts restent des données.
