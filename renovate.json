@@ -64,6 +64,16 @@
         "ansible-core"
       ],
       "allowedVersions": "<2.22"
+    },
+    {
+      "description": "La contrainte Python de ce fichier (constraints.python) suit le VPS : Renovate ne la monte pas (PR #54 la passait à 3.15.3, ce qui aurait rouvert les versions qui exigent un autre Python que celui du VPS). Elle bouge avec le VPS, par une PR humaine.",
+      "matchFileNames": [
+        "renovate.json"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
