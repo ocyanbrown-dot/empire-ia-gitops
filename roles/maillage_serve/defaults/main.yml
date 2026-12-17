@@ -1,0 +1,12 @@
+---
+# Issue #37 point c (coordinateur 17/12 20:48Z) : un service partagé entre machines qui n'écoute que sur 127.0.0.1 est
+# aussi servi sur l'adresse du maillage de son appareil (tailscale0), jamais sur l'IP publique ni sur le réseau local.
+# Module officiel : tailscale serve --tcp (client Tailscale), qui relaie le port 100.64.x vers 127.0.0.1 sans changer
+# l'écoute du service. Mode TCP brut : aucun certificat, donc compatible Headscale.
+maillage_serve_ports:
+  vps:
+    - {nom: gatus, port: 8090}
+  tour:
+    - {nom: prefect, port: 4200}
+    - {nom: alertmanager, port: 9093}
+    - {nom: langfuse, port: 3000}
