@@ -1,0 +1,63 @@
+# Géré par GitOps (rôle graphiti_tour). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Même montage que le compose officiel mcp_server/docker/docker-compose-falkordb.yml de getzep/graphiti (FalkorDB à part,
+# serveur MCP « standalone »), images figées par empreinte. Lancé par : docker compose -p {{ graphiti_tour_projet }}
+# --env-file {{ graphiti_tour_env }} -f compose.yaml up -d
+name: {{ graphiti_tour_projet }}
+services:
+  falkordb:
+    image: "falkordb/falkordb:{{ graphiti_tour_image_falkordb }}"
+    container_name: {{ graphiti_tour_projet }}-falkordb
+    restart: unless-stopped
+    # run.sh officiel de l'image : REDIS_ARGS passe à redis-server. Mot de passe exigé, journal AOF (rien de perdu
+    # entre deux instantanés). Le mot de passe vient du fichier 0600 de la tour (--env-file), jamais de Git.
+    environment:
+      FALKORDB_PASSWORD: "${FALKORDB_PASSWORD:?mot de passe FalkorDB absent du fichier env}"
+      REDIS_ARGS: "--requirepass ${FALKORDB_PASSWORD} --appendonly yes"
+      BROWSER: "1"
+    volumes:
+      - falkordb_donnees:/var/lib/falkordb/data
+    ports:
+      - "127.0.0.1:{{ graphiti_tour_falkordb_port }}:6379"
+      - "127.0.0.1:{{ graphiti_tour_navigateur_port }}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$FALKORDB_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    cpus: {{ graphiti_tour_cpus }}
+    mem_limit: {{ graphiti_tour_memoire }}
+
+  mcp:
+    image: "zepai/knowledge-graph-mcp:{{ graphiti_tour_image_mcp }}"
+    container_name: {{ graphiti_tour_projet }}-mcp
+    restart: unless-stopped
+    depends_on:
+      falkordb:
+        condition: service_healthy
+    # Réseau de l'hôte : le serveur joint la passerelle GLM par le tunnel (127.0.0.1:{{ graphiti_glm_port_tour }} de la tour) et
+    # n'écoute que sur l'adresse du maillage ({{ graphiti_tour_ecoute }}:{{ graphiti_port }}), jamais sur le réseau local.
+    network_mode: host
+    environment:
+      FALKORDB_PASSWORD: "${FALKORDB_PASSWORD:?mot de passe FalkorDB absent du fichier env}"
+      CONFIG_PATH: /app/mcp/config/config.yaml
+      SEMAPHORE_LIMIT: "{{ graphiti_tour_semaphore }}"
+      # L'image pose SERVER__HOST=0.0.0.0, qui passe avant config.yaml : redit ici pour n'écouter que sur le maillage.
+      SERVER__HOST: "{{ graphiti_tour_ecoute }}"
+      SERVER__PORT: "{{ graphiti_port }}"
+      BROWSER: "1"
+    volumes:
+      - "{{ graphiti_tour_dossier }}/config.yaml:/app/mcp/config/config.yaml:ro"
+      - "{{ graphiti_tour_preuve_dossier }}:/preuve:ro"
+    # Sonde de santé officielle de l'image (curl /health), sur l'adresse où le serveur écoute vraiment.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://{{ graphiti_tour_ecoute }}:{{ graphiti_port }}/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    cpus: {{ graphiti_tour_cpus }}
+    mem_limit: {{ graphiti_tour_memoire }}
+
+volumes:
+  falkordb_donnees:

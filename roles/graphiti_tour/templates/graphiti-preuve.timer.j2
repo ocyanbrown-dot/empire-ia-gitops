@@ -1,0 +1,8 @@
+[Unit]
+Description=Graphiti : preuve de travail toutes les 6 h
+[Timer]
+OnCalendar={{ graphiti_tour_preuve_heure }}
+RandomizedDelaySec=10min
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,68 @@
+---
+# Graphiti (getzep/graphiti, Apache-2.0) : mémoire temporelle des faits et des décisions de Hermes, posée À CÔTÉ de Honcho
+# (Honcho reste la mémoire des pairs). Un fait remplacé n'est pas effacé : Graphiti le marque invalide avec sa date
+# (invalid_at). Décidé par : Ocyan 17/12 18:18Z. Serveur MCP officiel du même dépôt (mcp_server), image officielle
+# zepai/knowledge-graph-mcp, base FalkorDB officielle. Tout sur la tour (services lourds), en conteneurs Docker, sans sudo.
+graphiti_tour_dossier: "{{ ansible_facts.env.HOME }}/.local/share/graphiti"
+graphiti_tour_preuve_dossier: "{{ graphiti_tour_dossier }}/preuve"
+graphiti_tour_projet: graphiti   # nom du projet Docker Compose (conteneurs graphiti-mcp et graphiti-falkordb)
+# Mot de passe de FalkorDB : généré une fois sur la tour, fichier 0600, jamais dans Git.
+graphiti_tour_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti.env"
+
+# Images officielles figées par empreinte (index multi-architecture lu sur Docker Hub le 17/12). Renovate fait monter
+# l'étiquette ET l'empreinte ensemble (renovate.json, motif « étiquette@sha256 »).
+# renovate: datasource=docker depName=zepai/knowledge-graph-mcp
+graphiti_tour_image_mcp: "1.1.5-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597"
+# renovate: datasource=docker depName=falkordb/falkordb
+graphiti_tour_image_falkordb: "v4.24.1@sha256:09eb92b7de471eb83ead7781d1499fde5671115117c88ff20037af45b10654d4"
+
+# Le serveur MCP écoute sur l'adresse de la tour dans le maillage seulement (Hermes le joint depuis le VPS).
+# graphiti_hote et graphiti_port viennent de group_vars/all.yml (partagés avec hermes_config).
+graphiti_tour_ecoute: "{{ graphiti_hote }}"
+graphiti_tour_url: "http://{{ graphiti_tour_ecoute }}:{{ graphiti_port }}"
+# FalkorDB et son navigateur (fonction officielle de l'image, gardée allumée) : bouclage de la tour seulement.
+graphiti_tour_falkordb_port: 16379
+graphiti_tour_navigateur_port: 13000   # 3000 est déjà pris par Langfuse sur la tour
+# Groupe par défaut quand Hermes n'en donne pas (chaque groupe est un graphe à part dans FalkorDB).
+graphiti_tour_groupe_defaut: empire
+
+# Extraction des faits : GLM flash SEULEMENT (jamais le gros modèle), par la passerelle agentgateway du VPS
+# (127.0.0.1:5798), jointe depuis la tour par le tunnel glm-vers-tour (host_vars/vps.yml). Aucun LLM sur le CPU de la tour.
+graphiti_tour_llm_modele: glm-5-3-flash-uncensored
+graphiti_tour_llm_url: "http://127.0.0.1:{{ graphiti_glm_port_tour }}/v1"
+# json_object : Graphiti met le schéma dans la consigne au lieu de compter sur json_schema côté fournisseur
+# (réglage officiel conseillé pour un point d'accès compatible OpenAI qui ne garantit pas le schéma).
+graphiti_tour_llm_sortie: json_object
+# Un épisode traité à la fois : pas de rafale d'appels vers le quota Ghost partagé (SEMAPHORE_LIMIT officiel).
+graphiti_tour_semaphore: 1
+
+# Vecteurs : le conteneur Ollama déjà en service pour Honcho (honcho-ollama, nomic-embed-text, 768 dimensions).
+# Son adresse est lue dans Docker à chaque passage (port publié, sinon adresse du conteneur) ; la forcer ici sinon.
+graphiti_tour_ollama_conteneur: honcho-ollama
+graphiti_tour_ollama_url_forcee: ""
+graphiti_tour_embed_modele: nomic-embed-text
+graphiti_tour_embed_dimensions: 768
+
+# Part de la tour (eau) : chaque conteneur borné.
+graphiti_tour_cpus: "1.0"
+graphiti_tour_memoire: 1g
+
+# Preuve de travail (charte, niveau 5) : un épisode d'essai écrit puis remplacé, relu avec sa date de validité.
+graphiti_tour_preuve_groupe: canari-graphiti
+graphiti_tour_preuve_heure: "*-*-* 00/6:17:00"   # toutes les 6 h
+graphiti_tour_preuve_attente_s: 1500             # temps laissé à GLM flash pour traiter les deux épisodes
+graphiti_tour_preuve_sortie: "{{ graphiti_tour_dossier }}/preuve.txt"
+
+# Gatus (VPS) : sonde de santé (maillage) et battement de la preuve (poussé par la tour, tunnel gatus-vers-tour).
+graphiti_tour_vps: vps
+graphiti_tour_vps_maison: "/home/{{ utilisateur }}"
+graphiti_tour_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
+graphiti_tour_gatus_groupe: memoire
+graphiti_tour_gatus_sante: graphiti-sante
+graphiti_tour_gatus_preuve: graphiti-preuve
+graphiti_tour_gatus_battement: 7h
+graphiti_tour_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+graphiti_tour_gatus_fichier: 59-graphiti.yaml
+graphiti_tour_gatus_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti-gatus.env"
+# Jeton lu sur le VPS là où les lots le trouvent déjà (jamais dans Git) ; EMPIRE_GATUS_TOKEN s'il est donné.
+graphiti_tour_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"

@@ -54,12 +54,13 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Versions figées dans les rôles Ansible, annotées « # renovate: »",
+      "description": "Versions figées dans les rôles Ansible, annotées « # renovate: » ; une image Docker s'écrit « étiquette@sha256:… » et Renovate fait monter les deux ensemble",
       "managerFilePatterns": [
         "/^roles/[^/]+/defaults/main\\.yml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n[a-z_]+: \"(?<currentValue>[^\"]+)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n[a-z_]+: \"(?<currentValue>[^\"@]+)\"",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[a-z_]+: \"(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
       ]
     }
   ]

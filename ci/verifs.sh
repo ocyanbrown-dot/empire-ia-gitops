@@ -36,6 +36,8 @@ conftest() {
   "$d/conftest" test --policy policy/regles "$d/regles.json"
   python3 ci/regles/regles.py verifier
   python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"
+  # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).
+  python3 roles/graphiti_tour/files/preuve_graphiti.py --tester
   local a
   for a in "$d"/fautifs/*.attendu; do refuse "$a"; done
 }

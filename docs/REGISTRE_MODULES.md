@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 359 modules
-- DÉCIDÉ : 99
+- Total : 360 modules
+- DÉCIDÉ : 100
 - PROPOSÉ : 66
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,7 +21,7 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 194** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 195** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
@@ -400,3 +400,4 @@ Une option lourde reste ON et travaille sur la tour : ce n'est jamais un OFF dé
 | 357 | Prometheus (vérificateur indépendant du résultat de chaque module) | prometheus/prometheus (v3.17.0, Apache-2.0 ; empreinte sha256sums.txt) | collecte node_exporter du VPS et de la tour, blackbox et lui-même ; évalue les règles de Sloth ; Gatus lit ses réponses OUI/NON | tour (maillage 100.64.0.2:9090) | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
 | 358 | Alertmanager (alertes de Prometheus vers ntfy) | prometheus/alertmanager (v0.35.1, Apache-2.0 ; empreinte sha256sums.txt) | envoie chaque alerte SLO à ntfy (modèle alertmanager de ntfy) ; alerte Watchdog permanente qui prouve que la chaîne marche | tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
 | 359 | blackbox_exporter (canaris : chaque module sondé de l'extérieur) | prometheus/blackbox_exporter (v0.30.0, Apache-2.0 ; empreinte sha256sums.txt) | canaris synthétiques sur Prometheus, Alertmanager, Prefect et le node_exporter du VPS | tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
+| 362 | Graphiti (mémoire temporelle des faits et des décisions, serveur MCP officiel) | getzep/graphiti (Apache-2.0 ; image officielle zepai/knowledge-graph-mcp 1.1.5-standalone avec graphiti-core 0.32.1, falkordb/falkordb v4.24.1, figées par empreinte) | mémoire des faits datés de Hermes, À CÔTÉ de Honcho (qui reste) : un fait remplacé est marqué invalide avec sa date (invalid_at) ; extraction par GLM flash seulement (glm-5-3-flash-uncensored, agentgateway du VPS par le tunnel glm-vers-tour), vecteurs par nomic-embed-text du conteneur honcho-ollama ; base FalkorDB ; donné à Hermes par HTTP (mcp_servers.graphiti) ; preuve toutes les 6 h (fait écrit, remplacé, relu invalide à la bonne date), sondes Gatus graphiti-sante et graphiti-preuve ; rôle graphiti_tour | tour (maillage 100.64.0.2:8020) | DÉCIDÉ 17/12 18:18 ; lot-graphiti | 17/12 18:18 | aucune | aucune | décidé par : Ocyan 17/12 18:18Z |
