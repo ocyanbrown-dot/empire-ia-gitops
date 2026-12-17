@@ -25,5 +25,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    SERVICE (etat/vrai_compte.txt). Réglage : `kanban.max_spawn: 0` dans roles/hermes_config/defaults/main.yml (pause
    officielle du répartiteur kanban, relue à chaque passage). Le reste de Hermes tourne : passerelle, voie Claude/GLM,
    cron, règles chargées. Pendant la pause, Hermes ne lance pas non plus `claude --cloud` lui-même : il écrit la carte
-   et la laisse au todo. Relance : remplacer `max_spawn: 0` par `max_spawn: 1` par commit, et marquer ce rappel
+   et la laisse au todo. 2e réglage, pour les tâches cron qui lançaient elles-mêmes (heartbeat-ame, approfondissement) :
+   `approvals.deny` bloque `*claude*--cloud*` et `*claude-tache*lancer*`, avant tout mode d'approbation. Relance :
+   remplacer `max_spawn: 0` par `max_spawn: 1` et la liste `deny` par `deny: []`, par commit, et marquer ce rappel
    « fait le JJ/MM ». Essai CI : ci/verifs.sh refuse un commit qui relance sans retirer ce rappel.

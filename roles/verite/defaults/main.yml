@@ -36,6 +36,8 @@ verite_canaris:
 # Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
 verite_gatus_metriques: "127.0.0.1:18090"
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
+# Adresse du VPS dans le maillage Headscale (host_vars/vps.yml), pour mesurer les routes de la tour vers ntfy.
+verite_vps_maillage: "100.64.0.1"
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"

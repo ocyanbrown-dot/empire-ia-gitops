@@ -1,0 +1,19 @@
+{# Géré par GitOps (rôle coordination_github). Aucun secret ici : seulement les issues, étiquettes et assignations. #}
+coordination GitHub Issues ({{ coordination_depot }}), passage {{ ansible_facts.date_time.iso8601 }}
+github-mcp-server : {{ github_mcp_version }} ({{ github_mcp_bin }})
+appel MCP réel (list_issues) : {{ (coordination_mcp.stdout | default('non fait, jeton absent')) | trim }}
+{% if not github_jeton.stat.exists %}
+jeton : ABSENT ({{ github_jeton_fichier }}) : Hermes n'est pas encore branché aux issues
+{% elif (coordination_issues.status | default(0)) != 200 %}
+jeton : PRÉSENT, mais l'API de GitHub répond {{ coordination_issues.status | default('rien') }} : jeton expiré ou portées manquantes
+{% else %}
+{% set issues = coordination_issues.json | rejectattr('pull_request', 'defined') | list %}
+jeton : PRÉSENT, API 200, {{ issues | length }} issues ouvertes
+{% set n = namespace(q=0) %}
+{% for i in issues %}
+{% set et = i.labels | map(attribute='name') | list %}
+{% if 'question-ocyan' in et %}{% set n.q = n.q + 1 %}{% endif %}
+#{{ i.number }} {{ (et | select('match', 'session:') | list | join(',')) or 'SANS SESSION' }} {{ 'en-cours' if 'en-cours' in et else 'libre' }}{{ ' QUESTION-OCYAN' if 'question-ocyan' in et else '' }}{{ ' BLOQUÉ' if 'bloque' in et else '' }} assignée={{ (i.assignees | map(attribute='login') | join(',')) or 'personne' }} : {{ i.title }}
+{% endfor %}
+questions en attente d'Ocyan : {{ n.q }}
+{% endif %}

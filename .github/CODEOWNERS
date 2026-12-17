@@ -1,0 +1,30 @@
+# Quelle session touche quels dossiers (Ocyan 17/12 19:05 UTC). Toutes les sessions agissent sous le même compte
+# GitHub et le dépôt n'a pas de protection de branche : GitHub ne l'impose pas, la règle de docs/REGLES_PRODUCTION.md
+# (section « Coordination par GitHub Issues ») l'impose. La session est écrite en commentaire au-dessus de ses dossiers.
+
+# session integration
+* @ocyanbrown-dot
+/.github/ @ocyanbrown-dot
+/ci/ @ocyanbrown-dot
+/policy/ @ocyanbrown-dot
+/molecule/ @ocyanbrown-dot
+/roles/coordination_github/ @ocyanbrown-dot
+# session eau
+/roles/eau/ @ocyanbrown-dot
+/roles/eau_top/ @ocyanbrown-dot
+/roles/prefect_worker/ @ocyanbrown-dot
+# session squelette
+/roles/production_flux/ @ocyanbrown-dot
+/roles/bascule_glm/ @ocyanbrown-dot
+/roles/budget_glm/ @ocyanbrown-dot
+# session pieces
+/roles/modules_retires/ @ocyanbrown-dot
+/docs/PIECES_MAISON.md @ocyanbrown-dot
+# session modules
+/roles/gatus_preuves/ @ocyanbrown-dot
+/roles/verite/ @ocyanbrown-dot
+/docs/REGISTRE_MODULES.md @ocyanbrown-dot
+/docs/SLO_MODULES.json @ocyanbrown-dot
+# session hermes
+/roles/hermes_config/ @ocyanbrown-dot
+/roles/hermes_plugins/ @ocyanbrown-dot

@@ -154,6 +154,28 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
 
+- name: Hôte de ntfy et adresse du VPS dans le maillage, pour mesurer les routes
+  ansible.builtin.set_fact:
+    verite_ntfy_hote: "{{ verite_ntfy.url | urlsplit('hostname') }}"
+  when: verite_ntfy.url | length > 0
+
+- name: Routes de la tour mesurées par blackbox_exporter (public, maillage, Internet)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ blackbox_port }}/probe?module={{ item.module }}&target={{ item.cible | urlencode }}"
+    return_content: true
+  loop:
+    - {nom: "VPS, adresse publique, port 443", module: tcp_connect, cible: "{{ verite_ntfy_hote }}:443"}
+    - {nom: "VPS, adresse publique, port 22", module: tcp_connect, cible: "{{ verite_ntfy_hote }}:22"}
+    - {nom: "VPS, maillage, port 443", module: tcp_connect, cible: "{{ verite_vps_maillage }}:443"}
+    - {nom: "VPS, maillage, port 9100", module: tcp_connect, cible: "{{ verite_vps_maillage }}:9100"}
+    - {nom: "Internet, 1.1.1.1 port 443", module: tcp_connect, cible: "1.1.1.1:443"}
+    - {nom: "ntfy /v1/health par le maillage", module: ntfy_sante_maillage, cible: "https://{{ verite_vps_maillage }}/v1/health"}
+  loop_control: {label: "{{ item.nom }}"}
+  register: verite_diag_routes
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.url | length > 0
+
 - name: Journal d'Alertmanager (dernières erreurs d'envoi)
   ansible.builtin.command:
     argv: [journalctl, --user, -u, verite-alertmanager.service, -n, "40", --no-pager, -o, cat]
@@ -169,10 +191,15 @@
     mode: "0644"
     content: |
       Diagnostic ntfy vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
-      Forme de l'adresse ntfy lue dans ntfy.env : {{ verite_ntfy.url | regex_replace('^(https?://)[^/:]+', '\\1<hôte>') }}
+      Adresse ntfy : schéma {{ verite_ntfy.url | urlsplit('scheme') }}, port {{ verite_ntfy.url | urlsplit('port') | default('par défaut', true) }}
       Hôte : {{ 'adresse privée (172.16/10./192.168./127.)'
                if (verite_ntfy.url | regex_search('//(172\.(1[6-9]|2[0-9]|3[01])|10\.|192\.168\.|127\.|localhost)'))
                else 'nom ou adresse publique' }}
+
+      == Routes de la tour (blackbox_exporter) ==
+      {% for r in (verite_diag_routes.results | default([])) %}
+      {{ r.item.nom }} : {{ 'réussi' if ((r.content | default('')) is search('(?m)^probe_success 1')) else 'échoué' }}
+      {% endfor %}
 
       == blackbox_exporter, canari ntfy en mode debug ==
       {{ (verite_diag_ntfy.content | default('non rejoué'))
@@ -188,3 +215,40 @@
   delegate_to: localhost
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
+
+- name: Mesures Langfuse lues dans Prometheus de la tour (canari et compteurs du worker)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/query?query={{ item.requete | urlencode }}"
+    return_content: true
+  loop:
+    - {nom: "Cibles langfuse (statsd-exporter) en marche", requete: 'sum(up{job="langfuse"})'}
+    - {nom: "Échantillons statsd reçus du worker (1 h)", requete: 'sum(increase(statsd_exporter_samples_total{job="langfuse"}[1h]))'}
+    - {nom: "Séries langfuse_queue_jobs_total", requete: 'count(langfuse_queue_jobs_total)'}
+    - {nom: "Jobs ingestion terminés (1 h)", requete: 'sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h]))'}
+    - {nom: "Canari langfuse réussi (dernier essai)", requete: 'probe_success{job="canari-langfuse"}'}
+    - {nom: "Code HTTP du canari langfuse", requete: 'probe_http_status_code{job="canari-langfuse"}'}
+  loop_control: {label: "{{ item.nom }}"}
+  register: verite_diag_langfuse
+  failed_when: false
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Diagnostic Langfuse de la tour écrit sur le VPS (aucune clé, seulement présent ou absent)
+  ansible.builtin.copy:
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_langfuse_tour.txt"
+    mode: "0644"
+    content: |
+      Diagnostic Langfuse vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
+      Dossier du compose Langfuse trouvé : {{ langfuse_tour_dossier | default('') or 'non trouvé' }}
+      Clé publique du projet (LANGFUSE_INIT_PROJECT_PUBLIC_KEY) dans son .env : {{ 'présente'
+        if (langfuse_canari_cles | default({})).public | default('') | length > 0 else 'absente' }}
+      Clé secrète du projet (LANGFUSE_INIT_PROJECT_SECRET_KEY) dans son .env : {{ 'présente'
+        if (langfuse_canari_cles | default({})).secret | default('') | length > 0 else 'absente' }}
+
+      == Mesures Prometheus de la tour ==
+      {% for r in (verite_diag_langfuse.results | default([])) %}
+      {{ r.item.nom }} : {{ ((r.json | default({})).data | default({})).result | default([])
+         | map(attribute='value') | map('last') | list | join(', ') or 'aucune donnée' }}
+      {% endfor %}
+  delegate_to: localhost
+  when: not ansible_check_mode

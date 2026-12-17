@@ -36,7 +36,9 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
             continue
         for u in lien.findall(texte):
             u = u.rstrip(".,)")
-            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire)", u):
+            # Notre dépôt privé (api.github.com/repos/ocyanbrown-dot/...) répond 404 sans jeton : ce n'est pas un téléchargement,
+            # c'est une lecture avec le jeton d'Ocyan, vérifiée à chaque passage par etat/coordination.txt (API 200 ou non).
+            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire|api\.github\.com/repos/ocyanbrown-dot/)", u):
                 liens.add(u)
 # Dépôts apt (deb822_repository) : pas vérifiés par lychee, mais par apt lui-même (option --apt), sur Ubuntu 24.04
 # comme le VPS : même fichier source, même clé, même « apt-get update », et le paquet doit exister dans le dépôt.

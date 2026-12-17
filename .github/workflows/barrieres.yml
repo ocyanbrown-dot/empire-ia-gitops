@@ -28,6 +28,64 @@ permissions:
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 jobs:
+  # Ocyan 17/12 19:05 UTC « GO » : chaque PR est liée à son issue. Le corps de la PR doit citer une issue ouverte ou
+  # fermée du dépôt (Closes #N, Fixes #N, Resolves #N, ou Refs #N quand l'issue continue après la PR). Sans issue liée,
+  # la PR est refusée (rouge) et la fusion automatique ne la prend pas. Le corps est relu par l'API à chaque passage :
+  # après correction du corps, un nouveau commit ou « Re-run » suffit.
+  issue:
+    name: 0. Issue liée
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Le corps de la PR cite une issue du dépôt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          corps=$(gh api "repos/$R/pulls/$PR" --jq '.body // ""')
+          nums=$(grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) +#[0-9]+' <<<"$corps" | grep -oE '[0-9]+$' | sort -u)
+          for n in $nums; do
+            if gh api "repos/$R/issues/$n" --jq 'if .pull_request then "pr" else "issue" end' 2>/dev/null | grep -qx issue; then
+              echo "PR #$PR liée à l'issue #$n."; exit 0
+            fi
+          done
+          echo "::error title=issue liée::PR #$PR sans issue liée. Ajoute au corps « Closes #N » ou « Refs #N »," \
+            "#N étant l'issue que ta session a prise (session:<nom> et en-cours), puis relance."
+          exit 1
+      # Fragments (changements.d/README.md, 17/12 19:21Z) : chaque PR écrit son fichier, CHANGEMENTS.md est figé.
+      - name: CHANGEMENTS.md intact et un fragment changements.d/<branche>.md qui cite son point du FOCUS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TETE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          gh api "repos/$R/pulls/$PR/files?per_page=100" --paginate --jq '.[] | "\(.status) \(.filename)"' > /tmp/fichiers.txt
+          ko=0
+          if grep -qE ' CHANGEMENTS\.md$' /tmp/fichiers.txt; then
+            echo "::error title=CHANGEMENTS.md figé::Cette PR modifie CHANGEMENTS.md. Mets ton entrée dans changements.d/<branche>.md (changements.d/README.md)."
+            ko=1
+          fi
+          frags=$(grep -E '^(added|modified|renamed) changements\.d/[^/]+\.md$' /tmp/fichiers.txt | grep -v README | cut -d' ' -f2)
+          if [ -z "$frags" ]; then
+            echo "::error title=fragment manquant::Aucun fragment changements.d/<branche>.md dans cette PR (changements.d/README.md)."
+            ko=1
+          fi
+          for f in $frags; do
+            c=$(gh api "repos/$R/contents/$f?ref=$TETE" --jq .content | base64 -d)
+            if ! grep -qiE 'focus\W{0,3}points?\s*[1-6]' <<<"$c" && ! head -1 <<<"$c" | grep -qi 'intégration'; then
+              echo "::error title=FOCUS::$f ne dit pas quel point du FOCUS il sert (« FOCUS point N »)."
+              ko=1
+            fi
+          done
+          [ "$ko" = 0 ] && echo "Fragments : $frags"
+          exit "$ko"
   lint:
     name: 1. ansible-lint et syntaxe
     runs-on: ubuntu-24.04

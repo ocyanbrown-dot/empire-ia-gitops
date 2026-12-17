@@ -1,0 +1,9 @@
+# Géré par Ansible (empire-ia-gitops, rôle coordination_github).
+[Unit]
+Description=Coordination : relevé des questions pour Ocyan toutes les 2 minutes
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=15s
+Persistent=false
+[Install]
+WantedBy=timers.target
