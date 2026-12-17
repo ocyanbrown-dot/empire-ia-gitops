@@ -1,0 +1,63 @@
+---
+# 268 restic (restic/restic, BSD-2) : remplace la pièce maison backup-mirror.sh (retirée le 17/12, focus point 5 :
+# « zéro maison, mais jamais retiré sans suite »). Preuve du besoin : dernière sauvegarde finie le 13/12 09:31 UTC
+# (logs/backup-mirror.log du VPS, disque du VPS plein ce jour-là) ; tout média produit depuis n'existe que sur la tour.
+# La tour pousse vers un dépôt restic sur le VPS (backend sftp de restic, par le maillage), chaque jour à 04:20 comme
+# l'ancienne. Le binaire restic 0.20.0 est posé par le rôle outils_utilisateur (somme SHA-256 vérifiée).
+restic_bin: "{{ ansible_facts.env.HOME }}/.local/bin/restic"
+
+# Dossiers sauvegardés (ceux de backup-mirror). Ceux qui n'existent pas sur la machine sont sautés,
+# mais media-out est obligatoire : sans lui, le rôle échoue plutôt que de sauvegarder du vide.
+restic_dossiers_possibles:
+  - /mnt/hdd/media-out
+  - /mnt/hdd/projects
+  - "{{ ansible_facts.env.HOME }}/projects"
+restic_dossier_obligatoire: /mnt/hdd/media-out
+# Ce qui se refait tout seul (environnements Python, caches) : pas sauvegardé. Le 13/12, un venv de projects
+# (graphrag/venv) a rempli le disque du VPS et cassé l'ancienne copie. Vider la liste pour tout reprendre.
+restic_exclusions: [venv, .venv, __pycache__, node_modules, "*.pyc"]
+
+# Dépôt sur le VPS, joint par le maillage Headscale (adresse du VPS dans host_vars/vps.yml).
+restic_vps: vps
+restic_vps_hote: "{{ hostvars[restic_vps].maillage_ip | default('100.64.0.1') }}"
+restic_vps_utilisateur: "{{ utilisateur }}"
+restic_vps_maison: "/home/{{ restic_vps_utilisateur }}"
+restic_vps_dossier: "{{ restic_vps_maison }}/sauvegardes/restic-tour"
+restic_depot: "sftp:{{ restic_vps_utilisateur }}@{{ restic_vps_hote }}:{{ restic_vps_dossier }}"
+# La clé de la tour ne peut ouvrir que sftp sur le VPS (commande forcée dans authorized_keys, aucun shell).
+restic_vps_sftp_server: /usr/lib/openssh/sftp-server
+restic_cle: "{{ ansible_facts.env.HOME }}/.ssh/empire_restic"
+restic_cle_nom: empire-restic-tour
+restic_known_hosts: "{{ ansible_facts.env.HOME }}/.ssh/empire_restic_known_hosts"
+restic_vps_cle_hote: /etc/ssh/ssh_host_ed25519_key.pub
+restic_sftp_commande: >-
+  ssh -i {{ restic_cle }} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile={{ restic_known_hosts }} -o ServerAliveInterval=60 -o ConnectTimeout=20
+  {{ restic_vps_utilisateur }}@{{ restic_vps_hote }} -s sftp
+
+# Mot de passe du dépôt : généré une fois sur la tour, jamais dans Git. Une copie 0600 est gardée sur le VPS :
+# sans elle, perdre la tour ferait perdre aussi le seul moyen de lire la sauvegarde.
+restic_env: "{{ ansible_facts.env.HOME }}/.config/empire/restic.env"
+restic_env_vps: "{{ restic_vps_maison }}/.config/empire/restic-tour.env"
+restic_cache: "{{ ansible_facts.env.HOME }}/.cache/restic"
+# Ansible lit le mot de passe par cette commande (restic l'exécute) : il ne passe jamais dans les arguments d'une tâche.
+restic_mdp_commande: "sh -c '. {{ restic_env }}; printf %s \"$RESTIC_PASSWORD\"'"
+restic_hote: "{{ maillage_nom | default(inventory_hostname) }}"
+
+# Horaire et rétention. Vérification d'une part des données chaque semaine (remplace la vérification sha256).
+restic_heure: "*-*-* 04:20:00"
+restic_jour_verification: 7   # date +%u : 7 = dimanche (la vérification sha256 de backup-mirror tournait le dimanche)
+restic_part_verifiee: "5%"
+restic_garder: {daily: 7, weekly: 4, monthly: 6}
+# Premier passage seulement : le dépôt n'est créé que si le VPS garde au moins cette marge après la première copie
+# (seuil d'admission des disques : 8 Go ; etat/disques.json).
+restic_marge_go: 15
+
+# Battement Gatus (sonde externe sauvegarde-restic, 26 h) : la tour voit Gatus du VPS en 127.0.0.1:18090 (tunnel gatus-vers-tour).
+restic_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
+restic_gatus_groupe: sauvegarde
+restic_gatus_nom: sauvegarde-restic
+restic_gatus_env: "{{ ansible_facts.env.HOME }}/.config/empire/restic-gatus.env"
+restic_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+# Jeton lu sur le VPS là où les lots le trouvent déjà (jamais dans Git) ; EMPIRE_GATUS_TOKEN s'il est donné.
+restic_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"

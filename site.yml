@@ -162,6 +162,11 @@
     # blackbox_exporter 9115 et règles Sloth (slo/*.yaml), en unités systemd utilisateur, sans sudo.
     - role: verite
       tags: [verite]
+    # Focus point 5 (zéro maison, jamais retiré sans suite) : restic remplace backup-mirror.sh (retiré le 17/12,
+    # dernière sauvegarde le 13/12). La tour pousse vers un dépôt restic sur le VPS (sftp par le maillage), 04:20 chaque
+    # jour, sonde Gatus sauvegarde-restic. Dernier rôle du play : s'il échoue (VPS injoignable), rien d'autre n'est sauté.
+    - role: restic_sauvegarde
+      tags: [restic]
 
 # Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.

@@ -109,7 +109,7 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `derive_check*` | dérive de configuration | ansible-pull (mode vérification) + etckeeper | gitops |
 | `gitops_*` | GitOps maison | ansible-pull (ansible/ansible) | gitops |
 | `etat_autocommit*` | commit automatique de l'état | ansible-pull + etckeeper | gitops |
-| `backup-mirror*` | sauvegarde | restic (restic/restic ★28k) | - |
+| `backup-mirror*` | sauvegarde | restic (restic/restic ★28k), rôle restic_sauvegarde | sauvegarde-restic |
 | `ecrire_atomique*` | écriture atomique | module copy d'Ansible | - |
 | `coeur*` | boucle principale de Hermes | cron et skills de Hermes + horaires Prefect | hermes |
 | `conscience*` | auto-surveillance | Gatus + ntfy | gatus |

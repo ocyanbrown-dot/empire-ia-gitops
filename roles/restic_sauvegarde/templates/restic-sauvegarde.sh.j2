@@ -1,0 +1,40 @@
+#!/bin/sh
+# Géré par GitOps (rôle restic_sauvegarde). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Sauvegarde de la tour vers le dépôt restic du VPS (remplace backup-mirror.sh) : restic backup, puis forget --prune,
+# puis le {{ ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][restic_jour_verification] }} restic check d'une part des données.
+# Battement Gatus {{ restic_gatus_nom }} seulement si le dépôt montre un instantané de cette machine daté d'après le début.
+# RESTIC_PASSWORD et GATUS_TOKEN viennent des fichiers 0600 lus par l'unité systemd, jamais d'ici.
+set -u
+R="{{ restic_bin }}"
+export RESTIC_REPOSITORY="{{ restic_depot }}" RESTIC_CACHE_DIR="{{ restic_cache }}"
+SFTP="{{ restic_sftp_commande }}"
+pousser() {
+  [ -n "${GATUS_TOKEN:-}" ] || { echo "jeton Gatus absent : battement non envoyé"; return 0; }
+  curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $GATUS_TOKEN" \
+    "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=$1&error=$2" \
+    || echo "Gatus injoignable"
+}
+echec() { echo "ECHEC restic : $1"; pousser false "$1"; exit 1; }
+DEBUT=$(date -u +%s)
+
+"$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
+{% for e in restic_exclusions %}
+  --exclude '{{ e }}' \
+{% endfor %}
+  {{ restic_sources | map('quote') | join(' ') }} || echec "backup-code-$?"
+
+"$R" -o sftp.command="$SFTP" forget --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien \
+  --keep-daily {{ restic_garder.daily }} --keep-weekly {{ restic_garder.weekly }} --keep-monthly {{ restic_garder.monthly }} \
+  --prune || echec "forget-code-$?"
+
+if [ "$(date +%u)" = "{{ restic_jour_verification }}" ]; then
+  "$R" -o sftp.command="$SFTP" check --retry-lock 2h --read-data-subset={{ restic_part_verifiee }} || echec "check-code-$?"
+fi
+
+# Résultat lu dans le dépôt lui-même, pas seulement le code de sortie.
+DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --latest 1 --json \
+  | python3 -c 'import datetime, json, sys; s = json.load(sys.stdin); print(int(datetime.datetime.fromisoformat(s[-1]["time"]).timestamp()) if s else 0)') \
+  || echec "lecture-instantanes"
+[ "${DERNIER:-0}" -ge "$DEBUT" ] || echec "aucun-instantane-neuf"
+pousser true ""
+echo "sauvegarde restic faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ)"

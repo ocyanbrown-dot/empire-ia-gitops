@@ -1,5 +1,32 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : restic remplace backup-mirror (rôle `restic_sauvegarde`, focus point 5)
+- Pourquoi : backup-mirror.sh (copie tour vers VPS de media-out et projects, 04:20) a été retiré le 17/12 sans
+  remplaçant, et ne copiait déjà plus rien depuis le 13/12 09:31 UTC (logs/backup-mirror.log du VPS : disque du VPS
+  plein pendant la copie de projects/graphrag/venv). Tout média produit depuis n'existe que sur la tour.
+- roles/restic_sauvegarde (play de la tour, tag restic, dernier rôle du play) : la tour pousse vers un dépôt restic sur
+  le VPS (backend sftp de restic, par le maillage 100.64.0.1). Clé SSH propre à la sauvegarde, qui n'ouvre que sftp sur
+  le VPS (commande forcée dans authorized_keys) ; clé d'hôte du VPS lue sur le VPS, jamais acceptée à l'aveugle.
+  Mot de passe du dépôt généré une fois, 0600 dans ~/.config/empire/restic.env, copie de secours 0600 sur le VPS
+  (perdre la tour ne fait pas perdre le moyen de relire la sauvegarde), jamais dans Git. `restic init` seulement si le
+  dépôt n'existe pas, et seulement si le VPS garde 15 Go de marge après la première copie (sinon Gatus rouge avec la
+  raison place-vps-insuffisante). Première sauvegarde lancée tout de suite après la création du dépôt.
+- Chaque jour 04:20 (service et minuterie systemd utilisateur, Nice 19, disque en tâche de fond) : restic backup de
+  /mnt/hdd/media-out et des dossiers projects présents, sans venv, .venv, __pycache__, node_modules ni *.pyc (ils se
+  refont et ce sont eux qui avaient rempli le VPS le 13/12) ; forget --prune (7 quotidiennes, 4 hebdo, 6 mensuelles) ;
+  le dimanche, check --read-data-subset=5% (remplace la vérification sha256). Battement Gatus sauvegarde-restic
+  (heartbeat 26 h) seulement si le dépôt montre un instantané de la tour daté d'après le début ; rouge tout de suite avec
+  l'étape en échec sinon. Sonde déclarée côté VPS (services/gatus/conf.d/58-sauvegarde.yaml, commitée avec sa raison).
+- docs/SLO_MODULES.json (268 restic) : fiche complète de la charte, sonde sauvegarde-restic. docs/PIECES_MAISON.md :
+  backup-mirror pointe vers le rôle et la sonde.
+- suivi_pieces.py : une sonde se rattache d'abord au module qui porte exactement ce nom (« sauvegarde-restic » contient
+  « garde », la clé de GARDE CoVe, qui prenait la place de restic).
+- Testé dans le bac à sable : binaire officiel restic 0.20.0 (somme vérifiée), vrai sshd avec la commande forcée, rôle
+  appliqué pour de vrai puis rejoué (aucun changement hors jeton Gatus ajouté entre-temps), essai à blanc sur machine
+  neuve, mot de passe restauré depuis la copie du VPS ; script rendu lancé pour de vrai (backup, forget, check, battement
+  vert ; dépôt injoignable : battement rouge backup-code-1). Non testé ici : la minuterie systemd (pas de systemd
+  utilisateur dans le bac à sable) et le premier vrai passage tour vers VPS.
+
 ## 17/12 : rappel Eversell ; règle « aucune panne sans preuve mesurée »
 - docs/RAPPELS.md : rappel 3 (Ocyan 16:09, REA Eversell, pas une priorité).
 - docs/FOCUS.md : une panne ou une perte ne s'annonce qu'avec la preuve mesurée du travail manquant. Le tri du 17/12
