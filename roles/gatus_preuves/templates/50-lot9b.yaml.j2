@@ -36,3 +36,5 @@ external-endpoints:
 {% if renovate_jeton_present %}
   - {name: preuve-renovate-tableau, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
 {% endif %}
+  # 17/12 : SOUL.md de Hermes contient les règles de production à jour (poussé par ansible-pull, pas par Hermes).
+  - {name: hermes-regles, group: hermes, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}

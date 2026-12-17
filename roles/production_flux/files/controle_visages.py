@@ -126,7 +126,7 @@ def controle(rendu, propre):
     res.update(rendu=rendu, propre=propre)
     print(json.dumps(res, ensure_ascii=False))
     if os.path.exists(POINTEUR) and code != 2:
-        subprocess.run([POINTEUR, "reel-texte-hors-visages", "true" if code == 0 else "false"], capture_output=True, timeout=20)
+        subprocess.run(["sh", POINTEUR, "reel-texte-hors-visages", "true" if code == 0 else "false"], capture_output=True, timeout=20)
     return code
 
 

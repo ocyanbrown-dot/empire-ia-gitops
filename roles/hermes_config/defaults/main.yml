@@ -67,3 +67,7 @@ hermes_reglages:
       api_key: "aucune-cle-agentgateway"
     gratuit:
       api_key: "aucune-cle-agentgateway"
+
+# 17/12 : règles de production d'Ocyan chargées par Hermes (SOUL.md), chemin relatif au dossier du playbook.
+hermes_regles_source: docs/REGLES_PRODUCTION.md
+hermes_pointeur: "/home/{{ utilisateur }}/.config/empire/gatus_pointer.sh"

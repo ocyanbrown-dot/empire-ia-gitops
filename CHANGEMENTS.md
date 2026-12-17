@@ -461,3 +461,10 @@ Ocyan 14:01 UTC « je veux plus aucune pièce maison ». docs/PIECES_MAISON.md :
 officiel qui la remplace. amorcage/zero_maison.sh : osquery (sudo, sur son oui), inventaire VPS + tour
 (etat/pieces_maison.md), arrêt sur son oui, archive dans l'historique git de ~/empire-ia puis suppression sur son oui,
 sonde Gatus zero-maison (rouge tant qu'il reste une pièce), lignes TROU pour chaque fonction sans remplaçant en service.
+
+## 17/12 définition de « en service »
+Ocyan 14:13-14:15 UTC. docs/REGLES_PRODUCTION.md (définition mot pour mot + ses règles) écrit dans ~/.hermes/SOUL.md par
+le rôle hermes_config, sonde hermes-regles poussée par Ansible (pas par Hermes). docs/SLO_MODULES.json : les champs SLO
+de chaque module du registre (8 remplis, le reste « à définir »). compte_modules.py : une sonde verte s'appelle RÉPOND, et
+etat/vrai_compte.txt donne le niveau de chaque module (1 à 5, DÉGRADÉ). eau_mesure.py et controle_visages.py appellent
+gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'écrivait).

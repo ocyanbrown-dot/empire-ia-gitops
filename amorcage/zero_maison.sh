@@ -204,8 +204,8 @@ for f in sys.argv[1:]:
     try: d=json.load(open(f)); n+=len(d["pieces"])+len([u for u in d["unites_maison"]])
     except Exception: pass
 print(n)' "$I/vps_apres.json" "$I/tour_apres.json")
-if [ "$N" = "0" ]; then ~/.config/empire/gatus_pointer.sh zero-maison true >>"$L" 2>&1; r "   sonde zero-maison : VERTE (0 pièce maison)"
-else ~/.config/empire/gatus_pointer.sh zero-maison false >>"$L" 2>&1; r "   sonde zero-maison : ROUGE, il reste $N pièces (celles du dépôt et celles qu'on appelle encore : les TROUS)"; fi
+if [ "$N" = "0" ]; then sh ~/.config/empire/gatus_pointer.sh zero-maison true >>"$L" 2>&1; r "   sonde zero-maison : VERTE (0 pièce maison)"
+else sh ~/.config/empire/gatus_pointer.sh zero-maison false >>"$L" 2>&1; r "   sonde zero-maison : ROUGE, il reste $N pièces (celles du dépôt et celles qu'on appelle encore : les TROUS)"; fi
 sleep 100; sed -n '1,8p' "$E/eau.txt" 2>/dev/null | sed 's/^/   eau après : /' | tee -a "$S"
 r ""
 r "ZÉRO MAISON terminé $(date '+%H:%M'). Liste pièce par pièce : etat/pieces_maison.md"

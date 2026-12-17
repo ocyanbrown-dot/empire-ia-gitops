@@ -124,7 +124,7 @@ def texte_lisible(horodatage, mesures, verdicts, historique):
 
 def pousser(sonde, ok):
     if os.path.exists(POINTEUR):
-        subprocess.run([POINTEUR, sonde, "true" if ok else "false"], capture_output=True, timeout=20)
+        subprocess.run(["sh", POINTEUR, sonde, "true" if ok else "false"], capture_output=True, timeout=20)
 
 
 def passage(conf):

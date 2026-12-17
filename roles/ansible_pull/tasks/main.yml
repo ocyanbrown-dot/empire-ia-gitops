@@ -11,6 +11,19 @@
     dest: "{{ gitops_compte }}"
     mode: "0755"
 
+# 17/12 14:15 : définition d'Ocyan de « en service » ; champs SLO de chaque module, lus par le vrai compte.
+- name: Dossier de l'état
+  ansible.builtin.file:
+    path: "/home/{{ utilisateur }}/empire-ia/etat"
+    state: directory
+    mode: "0755"
+
+- name: Champs SLO de chaque module (docs/SLO_MODULES.json -> etat/slo_modules.json, lu par etat/vrai_compte.txt)
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../docs/SLO_MODULES.json"
+    dest: "/home/{{ utilisateur }}/empire-ia/etat/slo_modules.json"
+    mode: "0644"
+
 - name: Unités ansible-pull (service + minuterie)
   ansible.builtin.template:
     src: "{{ item }}.j2"
