@@ -1,5 +1,19 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : rôle `verite` branché (Ocyan 14:20 « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP »)
+- `site.yml` : `verite` ajouté au play de la tour (tag verite) : Prometheus 9095 (127.0.0.1 et maillage), Alertmanager 9093,
+  blackbox_exporter 9115, règles Sloth compilées depuis slo/*.yaml, en unités systemd utilisateur, sans sudo.
+- Nouveau play VPS après celui de la tour (tag verite) : sondes Gatus 57-verite.yaml (import_role, tasks_from gatus.yml).
+  Placé après la tour pour que Prometheus tourne déjà quand Gatus commence à l'interroger.
+- Sondes slo-* : la requête devient « 1 - (erreur > bool seuil) ». Testé : Alertmanager sans notification dans les
+  5 dernières minutes (entre deux Watchdog) donne 0/0 = NaN, et l'ancienne forme « erreur <= bool seuil » le mettait rouge
+  à tort. Une série absente (module mort) reste rouge.
+- Testé dans le bac à sable avec les binaires officiels (empreintes identiques aux sha256sums.txt publiés) : promtool check
+  config et check rules, amtool check-config (avec et sans ntfy), blackbox_exporter --config.check, sloth validate et
+  generate (5 SLO, 75 règles) ; les trois services lancés avec les configs rendues, 10 groupes Sloth chargés, chaque sonde
+  slo-* répond. Rôle joué sur le bac à sable jusqu'aux unités systemd (pas de systemd utilisateur ici), deuxième passage
+  sans changement. Molecule non touché : les rôles propres à la tour n'y sont pas.
+
 ## 17/12 : moins d'attente entre un commit et la machine (Ocyan 15:11 « pk chaque étape prend autant de temps »)
 - Mesuré sur GitHub : barrières 5,5 à 7,5 min par commit (Molecule 3,5 à 4,5 min, installation des collections 25 à 65 s
   dans chaque job, lint avant Molecule). Et surtout : chaque push annulait la passe en cours (cancel-in-progress), si bien

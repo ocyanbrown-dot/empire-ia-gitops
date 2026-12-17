@@ -1,12 +1,15 @@
 # Géré par GitOps (rôle verite, lot vérité 17/12). Gatus (VPS) demande à Prometheus (tour), vérificateur indépendant,
-# si chaque module fait sa mission EN CE MOMENT : SLI des 5 dernières minutes sous le budget d'erreur = 1 (OUI), sinon 0.
+# si chaque module fait sa mission EN CE MOMENT : 1 (OUI) sauf si l'erreur des 5 dernières minutes dépasse le budget.
+# « 1 - (erreur > bool seuil) » et non « erreur <= bool seuil » : une fenêtre sans aucun événement donne 0/0 = NaN
+# (Alertmanager entre deux Watchdog, renvoyés toutes les 10 min), et NaN <= bool seuil vaut 0, donc rouge à tort.
+# Rien à mesurer n'est pas un échec ; une série absente (module mort, cible muette) laisse result vide, donc rouge.
 # Une sonde slo-<service> verte = niveau 5 EN SERVICE pour ce module (définition d'Ocyan du 17/12).
 endpoints:
   - {name: verite-prometheus-pret, group: verite, url: "{{ verite_url_depuis_vps }}/-/ready", interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: custom, failure-threshold: 2}]}
 {% for s in verite_slo %}
   - name: slo-{{ s }}
     group: verite
-    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('(slo:sli_error:ratio_rate5m{sloth_service=\"' ~ s ~ '\"} <= bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=\"' ~ s ~ '\"}))') | urlencode }}"
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('1 - (slo:sli_error:ratio_rate5m{sloth_service=\"' ~ s ~ '\"} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=\"' ~ s ~ '\"}))') | urlencode }}"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
     alerts: [{type: custom, failure-threshold: 2}]

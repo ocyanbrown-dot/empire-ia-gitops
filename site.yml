@@ -158,6 +158,21 @@
       tags: [langfuse]
     - role: eau_top
       tags: [eau]
+    # Lot vérité (Ocyan 17/12 14:20 UTC « MET LES EN SERVICE LIVE UP ») : Prometheus 9095, Alertmanager 9093,
+    # blackbox_exporter 9115 et règles Sloth (slo/*.yaml), en unités systemd utilisateur, sans sudo.
+    - role: verite
+      tags: [verite]
+
+# Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
+# commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
+- name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)
+  hosts: vps
+  tags: [verite]
+  tasks:
+    - name: Sondes Gatus des SLO (rôle verite, côté VPS)
+      ansible.builtin.import_role:
+        name: verite
+        tasks_from: gatus.yml
 
 # Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
 # 15/12 21:30 UTC : le maillage TOURNE DÉJÀ (Headscale 0.29.8, contrôle http://10.77.0.1:8080 ;
