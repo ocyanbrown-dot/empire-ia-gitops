@@ -2,10 +2,10 @@
 # Eau (Ocyan 15/12 18:34 « je l'ai dit de répartir le travail », 17/12 13:22 « l'eau en priorité ») : la tour applique
 # elle-même ses rôles qui ne lisent rien sur le VPS, avec ansible-pull (le modèle officiel : chaque machine tire le
 # dépôt et s'applique), au lieu d'être pilotée par SSH depuis le VPS, qui paie aujourd'hui tout le travail d'Ansible.
-# Temps 1 (ce rôle) : la tour fait seulement un passage À BLANC (--check --diff) de ces rôles, toutes les 30 min, et le
-# VPS recopie le bilan dans etat/resume_gitops_tour.txt. Rien ne change pour le VPS tant que ce bilan n'est pas propre.
-# Temps 2 (commit suivant, après un bilan propre) : la tour applique pour de vrai et le VPS saute ces rôles pour elle.
-ansible_pull_tour_mode: verifier
+# Temps 2 (Ocyan 17/12 21:12Z « plus viteeee ») : la tour applique pour de vrai, sans attendre un bilan à blanc. Le
+# filet : le play « Tour (empire-ia-tour) » de site.yml ne saute ces rôles depuis le VPS que si ce passage a réussi il
+# y a moins de 75 min ; sinon le VPS les rejoue comme avant. « verifier » remet le passage à blanc (--check --diff).
+ansible_pull_tour_mode: appliquer
 
 # ansible-core 2.21.7 et les collections figées sont déjà sur la tour : posés pour root par le rôle gitops_racine
 # (empreintes sha256 vérifiées, collections réinstallées à chaque passage root appliqué), lisibles par tous.
@@ -16,7 +16,11 @@ ansible_pull_tour_collections: /opt/empire-ansible/collections
 ansible_pull_tour_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
 ansible_pull_tour_branche: valide
 ansible_pull_tour_clone: "{{ ansible_facts.env.HOME }}/.cache/empire-ia-gitops-tour"
-ansible_pull_tour_frequence: "30min"  # après la fin du passage précédent (OnUnitInactiveSec), comme sur le VPS
+# Chaque minute, Git seul compare la branche valide de GitHub au clone (git ls-remote, quelques ms, même méthode que le
+# passage rapide du VPS) : un commit vert est appliqué dans la minute. Rien de nouveau : ansible-pull ne tourne pas,
+# sauf si le dernier bilan a plus de 30 min (passage complet, il rattrape toute dérive).
+ansible_pull_tour_verif: "1min"
+ansible_pull_tour_complet_minutes: 30
 ansible_pull_tour_cpu_poids: 20
 
 # Rôles laissés au VPS : ils lisent ou écrivent sur le VPS (delegate_to vps, fichiers de ~/.config/empire du VPS,

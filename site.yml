@@ -192,6 +192,26 @@
   pre_tasks:
     - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
       ansible.builtin.import_tasks: taches/passage_debut.yml
+    # Eau (Ocyan 17/12 21:12Z « plus viteeee ») : ces rôles ne lisent rien sur le VPS, la tour se les applique elle-même
+    # (roles/ansible_pull_tour, chaque commit vert, et un passage complet toutes les 30 min). Joué depuis le VPS, ce play
+    # ne sert plus que de secours : il s'arrête pour la tour si son propre passage appliqué a réussi il y a moins de
+    # 75 min. Si la tour échoue ou se tait, le VPS reprend ces rôles au passage suivant, comme avant. Une seule
+    # commande SSH au lieu d'une centaine de tâches.
+    - name: La tour s'applique-t-elle elle-même ? (dernier bilan de son ansible-pull, appliqué, réussi, moins de 75 min)
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - find "$0" -mmin -75 | grep -q . && head -n1 "$0" | grep -q '(appliquer), fin .*, code de sortie 0$'
+          - "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.resume"  # = ansible_pull_tour_resume
+      register: tour_autonome
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: ansible_connection | default('ssh') != 'local'
+    - name: La tour s'applique elle-même ces rôles, le VPS les saute pour elle
+      ansible.builtin.meta: end_host
+      when: tour_autonome.rc | default(1) == 0
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
@@ -214,8 +234,20 @@
     # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
     - role: langfuse_tour
       tags: [langfuse]
-    # Eau (17/12) : la tour s'applique elle-même ses rôles qui ne lisent rien sur le VPS (ansible-pull sur la tour).
-    # Temps 1 : passage à blanc seulement, bilan dans etat/resume_gitops_tour.txt (roles/ansible_pull_tour).
+
+# Rôles de la tour qui lisent ou écrivent sur le VPS : toujours joués depuis le VPS (sautés par l'ansible-pull de la tour).
+- name: Tour, rôles liés au VPS (ansible-pull de la tour, eau, vérité, sauvegarde)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  roles:
+    # Eau (17/12) : pose l'ansible-pull de la tour (clé, alias SSH, unités) et recopie son bilan dans
+    # etat/resume_gitops_tour.txt.
     - role: ansible_pull_tour
       tags: [gitops_tour]
     - role: eau_top
