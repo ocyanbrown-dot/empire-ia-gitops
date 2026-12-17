@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
+- lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
+- Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).
+- lot-squelette-3 : la voie de Hermes suit la garde Ghost et se réapplique dès que la bascule change (unité .path).
+- Vérifié avant envoi : ansible-lint production 0 erreur, syntaxe, conftest 370 essais, budget_bascule, promtool verts.
+
 ## 17/12 : eau, la cause de la charge mesurée sur 30 min par systemd ; faits relevés une fois ; version de Prefect lue par uv
 - Constat (etat/eau.txt, 12:20 à 12:48 EST) : VPS entre 35 et 95 % de CPU, tour entre 21 et 33 %. Un instantané ps ne dit
   pas qui pèse sur la durée. Nouveau relevé eau_cause.py (rôle eau_top, VPS et tour, toutes les 5 min) : comptabilité
