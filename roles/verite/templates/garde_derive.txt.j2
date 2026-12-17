@@ -26,4 +26,19 @@ SLO dont le budget brûle (toutes les fiches slo/*.yaml) :
 {% endfor %}{% else %}  aucun
 {% endif %}
 
-Correction seule (couche 3) : pas encore en place ; aucune correction faite.
+Correction seule (couche 3), lue dans l'API de Nomad (http://{{ nomad_serveur_adresse }}:4646) :
+{% if verite_couche3_allocs.status | default(0) != 200 %}
+  Nomad Autoscaler : NON MESURÉ (API Nomad injoignable, statut {{ verite_couche3_allocs.status | default('?') }})
+{% else %}
+{%   set allocs = verite_couche3_allocs.json | default([]) %}
+{%   set vivantes = allocs | selectattr('ClientStatus', 'equalto', 'running') | list %}
+{%   set relances = namespace(n=0) %}
+{%   for a in vivantes %}{% for t in (a.TaskStates | default({}, true)).values() %}{% set relances.n = relances.n + (t.Restarts | default(0)) %}{% endfor %}{% endfor %}
+  Nomad Autoscaler : {{ 'en marche (' ~ (vivantes | length) ~ ' allocation)' if vivantes else 'ARRÊTÉ (' ~ (allocs | length) ~ ' allocation(s), aucune en marche)' }}
+  check_restart : {{ relances.n }} relance(s) faite(s) par Nomad sur l'allocation en marche
+{% endif %}
+{% if verite_couche3_politiques.status | default(0) == 200 %}
+  politiques de mise à l'échelle (blocs scaling des jobs) : {{ verite_couche3_politiques.json | default([]) | length }}
+{% else %}
+  politiques de mise à l'échelle : NON MESURÉ (statut {{ verite_couche3_politiques.status | default('?') }})
+{% endif %}
