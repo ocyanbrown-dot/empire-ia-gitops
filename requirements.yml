@@ -13,4 +13,4 @@ collections:
     version: "3.3.0"
   # github.com/ansible-collections/community.general (git_config, etc.)
   - name: community.general
-    version: "12.6.8"
+    version: "14.1.0"
