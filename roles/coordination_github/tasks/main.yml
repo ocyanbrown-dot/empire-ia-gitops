@@ -1,0 +1,156 @@
+---
+# Ocyan 17/12 19:05 UTC « GO » : une issue par tâche, réclamée avant de toucher quoi que ce soit, questions en commentaire
+# (étiquette question-ocyan). Ce rôle pose le serveur MCP officiel de GitHub pour Hermes et écrit la preuve
+# etat/coordination.txt : qui tient quelle issue, et les questions qui attendent Ocyan.
+- name: Version de github-mcp-server déjà posée ?
+  ansible.builtin.stat:
+    path: "{{ github_mcp_cache }}/{{ github_mcp_version }}.ok"
+  register: github_mcp_ok
+
+- name: Release officielle lue sur l'API de GitHub (noms des fichiers de la version figée)
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/github/github-mcp-server/releases/tags/v{{ github_mcp_version }}"
+    headers: {Accept: application/vnd.github+json}
+    return_content: true
+  register: github_mcp_release
+  until: github_mcp_release is succeeded
+  retries: 5
+  delay: 15
+  when: not github_mcp_ok.stat.exists
+  check_mode: false
+
+- name: Archive Linux x86_64 et fichier de sommes de la release
+  ansible.builtin.set_fact:
+    github_mcp_archive: >-
+      {{ github_mcp_release.json.assets | selectattr('name', 'search', '(?i)linux_(x86_64|amd64)\.tar\.gz$')
+         | map(attribute='browser_download_url') | first }}
+    github_mcp_sommes: >-
+      {{ github_mcp_release.json.assets | selectattr('name', 'search', 'checksums\.txt$')
+         | map(attribute='browser_download_url') | first }}
+  when: not github_mcp_ok.stat.exists
+
+# Créer un dossier vide ne change rien d'autre : fait aussi en essai à blanc (Molecule 17/12 19:50Z, le téléchargement
+# de l'essai à blanc tombait faute de dossier).
+- name: Dossiers du cache et des binaires de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ github_mcp_cache }}", "{{ github_mcp_bin | dirname }}"]
+  check_mode: false
+
+- name: Archive téléchargée, somme SHA-256 vérifiée contre le fichier de sommes officiel
+  ansible.builtin.get_url:
+    url: "{{ github_mcp_archive }}"
+    dest: "{{ github_mcp_cache }}/{{ github_mcp_archive | basename }}"
+    checksum: "sha256:{{ github_mcp_sommes }}"
+    mode: "0644"
+    timeout: 60
+  register: github_mcp_dl
+  until: github_mcp_dl is succeeded
+  retries: 5
+  delay: 15
+  when: not github_mcp_ok.stat.exists
+
+- name: Binaire extrait de l'archive
+  ansible.builtin.unarchive:
+    src: "{{ github_mcp_cache }}/{{ github_mcp_archive | basename }}"
+    dest: "{{ github_mcp_cache }}"
+    remote_src: true
+    include: [github-mcp-server]
+  when: not github_mcp_ok.stat.exists and not ansible_check_mode
+
+- name: Binaire posé dans ~/.local/bin, version marquée
+  ansible.builtin.shell:
+    cmd: >-
+      install -m 0755 {{ github_mcp_cache }}/github-mcp-server {{ github_mcp_bin }}
+      && touch {{ github_mcp_cache }}/{{ github_mcp_version }}.ok
+    creates: "{{ github_mcp_cache }}/{{ github_mcp_version }}.ok"
+  when: not ansible_check_mode
+
+- name: Le jeton GitHub posé par Ocyan est-il là ?
+  ansible.builtin.stat:
+    path: "{{ github_jeton_fichier }}"
+  register: github_jeton
+
+- name: Jeton lisible par Godadmin seul (0600)
+  ansible.builtin.file:
+    path: "{{ github_jeton_fichier }}"
+    mode: "0600"
+  when: github_jeton.stat.exists
+
+- name: Issues ouvertes du dépôt lues avec le jeton (qui tient quoi, questions pour Ocyan)
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/{{ coordination_depot }}/issues?state=open&per_page=100"
+    headers:
+      Accept: application/vnd.github+json
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', github_jeton_fichier) | trim }}"
+    return_content: true
+  register: coordination_issues
+  failed_when: false
+  no_log: true
+  when: github_jeton.stat.exists
+  check_mode: false
+
+- name: Appel réel au github-mcp-server (initialize puis list_issues en stdio)
+  ansible.builtin.script:
+    cmd: appel_mcp.py {{ github_mcp_bin }} {{ coordination_depot }}
+    executable: /usr/bin/python3
+  environment:
+    GITHUB_PERSONAL_ACCESS_TOKEN: "{{ lookup('ansible.builtin.file', github_jeton_fichier) | trim }}"
+    GITHUB_TOOLSETS: "{{ github_mcp_toolsets }}"
+  register: coordination_mcp
+  changed_when: false
+  failed_when: false
+  no_log: true
+  timeout: 90
+  when: github_jeton.stat.exists
+  check_mode: false
+
+- name: Preuve etat/coordination.txt
+  ansible.builtin.template:
+    src: coordination.txt.j2
+    dest: "{{ coordination_preuve }}"
+    mode: "0644"
+  # Relevé d'état horodaté, réécrit à chaque passage : ce n'est pas un réglage, il ne compte pas comme un changement.
+  changed_when: false
+
+# Coordination 17/12 19:21Z : chaque nouveau commentaire sur une issue question-ocyan part en ntfy à Ocyan (2 minutes).
+- name: Dossiers des scripts et des unités systemd de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia", "{{ ansible_facts.env.HOME }}/.config/systemd/user"]
+  check_mode: false
+
+- name: Relevé des questions pour Ocyan (colle, aucun modèle)
+  ansible.builtin.copy:
+    src: questions_ocyan.py
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/questions_ocyan.py"
+    mode: "0755"
+
+- name: Essai du relevé sans réseau
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/questions_ocyan.py", --tester]
+  register: questions_essai
+  changed_when: false
+  failed_when: questions_essai.rc != 0 or 'QUESTIONS_OCYAN_OK' not in questions_essai.stdout
+  when: not ansible_check_mode
+
+- name: Unités du relevé des questions (toutes les 2 minutes, Nice 19)
+  ansible.builtin.template:
+    src: "questions-ocyan.{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-questions-ocyan.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: questions_unites
+
+- name: Minuterie du relevé des questions
+  ansible.builtin.systemd_service:
+    name: empire-questions-ocyan.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ questions_unites.changed }}"
+  when: not (ansible_check_mode and questions_unites.changed)

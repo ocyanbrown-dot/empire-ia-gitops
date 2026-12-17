@@ -58,6 +58,26 @@ hermes_mcp_serveurs:
     connect_timeout: 180
     timeout: 300
 
+
+# Coordination par GitHub Issues (Ocyan 17/12 19:05 UTC « GO ») : l'entrée github de Hermes passe au serveur MCP
+# officiel github/github-mcp-server (posé par le rôle coordination_github), SEULEMENT quand le binaire et le jeton posé
+# par Ocyan sont là ; sinon l'entrée github actuelle reste telle quelle. Le jeton est lu dans son fichier au lancement
+# du serveur : il n'est jamais écrit dans config.yaml ni dans Git.
+hermes_github_mcp_bin: "/home/{{ utilisateur }}/.local/bin/github-mcp-server"
+hermes_github_jeton: "/home/{{ utilisateur }}/.config/empire/github_token"
+hermes_github_toolsets: "context,issues,labels,pull_requests,projects,repos"
+hermes_mcp_github:
+  github:
+    command: /bin/bash
+    args:
+      - "-c"
+      - >-
+        GITHUB_PERSONAL_ACCESS_TOKEN="$(cat {{ hermes_github_jeton }})"
+        GITHUB_TOOLSETS={{ hermes_github_toolsets }}
+        exec {{ hermes_github_mcp_bin }} stdio
+    enabled: true
+    lazy: true
+    connect_timeout: 60
 # Réglages de Hermes déclarés dans Git (fusionnés dans config.yaml, le reste du fichier reste tel quel).
 # skills.index_desc_limit : longueur de la description de chaque skill dans l'index que le modèle lit pour
 # choisir la bonne skill (défaut 60, permis 60 à 1024). Plus long = meilleur choix de la skill la plus experte

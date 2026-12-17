@@ -1,0 +1,9 @@
+# Géré par Ansible (empire-ia-gitops, rôle coordination_github). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=Coordination : chaque nouvelle question-ocyan sur GitHub part en ntfy à Ocyan
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/libexec/empire-ia/questions_ocyan.py
+Nice=19
+CPUWeight=20
+TimeoutStartSec=90

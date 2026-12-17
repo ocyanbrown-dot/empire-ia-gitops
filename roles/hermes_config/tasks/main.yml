@@ -49,6 +49,17 @@
          (hermes_node_v is version('24.22.1', '>=') and hermes_node_v is version('25', '<')) or
          hermes_node_v is version('26.12.1', '>=')) }}
 
+- name: Serveur MCP officiel de GitHub et jeton d'Ocyan présents ? (coordination par issues, Ocyan 17/12 19:05 UTC)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: ["{{ hermes_github_mcp_bin }}", "{{ hermes_github_jeton }}"]
+  register: hermes_github_stat
+
+- name: Entrée github de Hermes sur github-mcp-server seulement si le binaire et le jeton sont là
+  ansible.builtin.set_fact:
+    hermes_mcp_retenus: "{{ hermes_mcp_retenus | combine(hermes_mcp_github) }}"
+  when: hermes_github_stat.results | map(attribute='stat.exists') | min
+
 # Lot 8d : serveurs MCP retirés sur décision d'Ocyan (hermes_mcp_retires) et serveurs lancés par npx chargés
 # seulement à la demande (hermes_mcp_a_la_demande), pour qu'une session de Hermes n'en lance plus à son ouverture.
 - name: Serveurs MCP gardés et serveurs chargés à la demande
