@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "mode": "full",
-  "description": "Empire IA : Renovate propose, les lots appliquent. Jamais de fusion automatique : chaque PR est lue, fusionnée, puis appliquée par ansible-pull (VPS, tour) ou par un lot (portable).",
+  "description": "Empire IA : Renovate ouvre une PR pour chaque version figée qui vieillit (rôles Ansible, collections, pip, actions GitHub, images Docker, jobs Nomad annotés). Chaque PR cite Refs #2 et passe les barrières ; Renovate la fusionne lui-même seulement quand toutes les barrières sont vertes (Ocyan 17/12 18:32Z, fusion automatique ; issue #46), puis ansible-pull l'applique.",
   "extends": [
     "config:recommended"
   ],
@@ -10,13 +10,10 @@
     "title": "Renovate : tableau des mises à jour"
   },
   "timezone": "America/Toronto",
-  "schedule": [
-    "before 6am on monday"
-  ],
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 3,
   "prHourlyLimit": 0,
-  "automerge": false,
+  "automerge": true,
   "labels": [
     "renovate"
   ],
@@ -34,7 +31,7 @@
   },
   "packageRules": [
     {
-      "description": "Toutes les mises à jour mineures et correctives ensemble, une seule PR par semaine",
+      "description": "Mineures, correctives, épinglages et empreintes : une seule PR groupée, fusionnée seule quand les barrières sont vertes",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -44,11 +41,11 @@
       "groupName": "mises à jour de la semaine"
     },
     {
-      "description": "Versions majeures : une PR chacune, ouverte seulement sur clic dans le tableau",
+      "description": "Versions majeures : une PR chacune, même chemin (barrières vertes = fusion) ; la CI (Molecule, Conftest) doit attraper la casse avant la mise en place",
       "matchUpdateTypes": [
         "major"
       ],
-      "dependencyDashboardApproval": true
+      "dependencyDashboardApproval": false
     }
   ],
   "customManagers": [
@@ -56,12 +53,30 @@
       "customType": "regex",
       "description": "Versions figées dans les rôles Ansible, annotées « # renovate: » ; une image Docker s'écrit « étiquette@sha256:… » et Renovate fait monter les deux ensemble",
       "managerFilePatterns": [
-        "/^roles/[^/]+/defaults/main\\.yml$/"
+        "/^roles/[^/]+/defaults/main\\.yml$/",
+        "/^(group_vars|host_vars)/.+\\.ya?ml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n[a-z_]+: \"(?<currentValue>[^\"@]+)\"",
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[a-z_]+: \"(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Versions figées dans les jobs Nomad, annotées « # renovate: » juste au-dessus d'une ligne « nom = \"version\" »",
+      "managerFilePatterns": [
+        "/^nomad/.+\\.nomad\\.hcl$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n\\s*[a-z_]+\\s*=\\s*\"(?<currentValue>[^\"@]+)\""
+      ]
     }
+  ],
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "prBodyNotes": [
+    "Refs #2 (tableau de Renovate). Suivi : issue #46. FOCUS point 6 : aucun module ne vieillit hors du dépôt."
   ]
 }
