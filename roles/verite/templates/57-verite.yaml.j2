@@ -31,3 +31,11 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
+{% for c in verite_sante_gatus | default([]) %}
+  - name: {{ c.nom }}
+    group: verite
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('(' ~ c.requete ~ ') > bool 0') | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
+    alerts: [{type: custom, failure-threshold: 2}]
+{% endfor %}

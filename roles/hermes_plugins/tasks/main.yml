@@ -47,17 +47,26 @@
   failed_when: hermes_plugins_essai.rc != 0 or 'TESTER_OK' not in hermes_plugins_essai.stdout
 
 # ~/.hermes et ~/empire-ia sont des dépôts git surveillés par le rôle derive : le changement est commité avec sa raison.
+# ADR 0014 : tout se fait depuis la racine du dépôt, sur le chemin relatif à cette racine. Un fichier déjà suivi sous un
+# dossier ignoré (vole/ de ~/empire-ia) : check-ignore ne regarde pas les fichiers suivis et dit « pas ignoré », puis
+# « git add » refuse (rc 1, « paths are ignored… vole »). Suivi : « git add -u » (ignore sans objet). Non suivi et
+# ignoré (lui ou un dossier parent) : laissé hors git, comme avant. Non suivi et pas ignoré : « git add ».
 - name: Le changement est commité dans le dépôt git local qui porte le fichier (s'il y en a un et qu'il ne l'ignore pas)
   ansible.builtin.shell: |
     set -e
     for f in {{ hermes_plugins_changes | map('quote') | join(' ') }}; do
-      d=$(dirname "$f"); b=$(basename "$f")
-      git -C "$d" rev-parse --git-dir >/dev/null 2>&1 || continue
-      if git -C "$d" check-ignore -q -- "$b"; then continue; fi
-      git -C "$d" add -- "$b"
-      if git -C "$d" diff --cached --quiet -- "$b"; then continue; fi
-      git -C "$d" -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
-        commit -q -m "Garde de sortie et canari final kanban (ADR 0013, rôle hermes_plugins du dépôt GitOps)" -- "$b"
+      top=$(git -C "$(dirname "$f")" rev-parse --show-toplevel 2>/dev/null) || continue
+      rel=$(realpath --relative-to="$top" "$f")
+      if git -C "$top" ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+        git -C "$top" add -u -- "$rel"
+      elif git -C "$top" check-ignore -q --no-index -- "$rel"; then
+        continue
+      else
+        git -C "$top" add -- "$rel"
+      fi
+      if git -C "$top" diff --cached --quiet -- "$rel"; then continue; fi
+      git -C "$top" -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+        commit -q -m "Garde de sortie et canari final kanban (ADR 0013, rôle hermes_plugins du dépôt GitOps)" -- "$rel"
       echo "commite $f"
     done
   args:

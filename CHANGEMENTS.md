@@ -11,6 +11,29 @@
   godadmin, le passage root tombait dans « hors unités »), avec les minuteries parties ; « hors unités » détaillé en
   steal et interruptions ; guest compté une seule fois.
 
+## 17/12 : lot-squelette-6, Hermes ne lance plus de sessions cloud jusqu'à tous les modules EN SERVICE (FOCUS point 1)
+- Ocyan 17/12 18:53Z : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Mesuré : plus de 12
+  sessions cloud lancées par Hermes sans coordination, 6 bloquées, travail en double, cartes d'accès au dépôt.
+- `hermes_config` : `hermes_reglages.kanban.max_spawn: 0`, la pause officielle du répartiteur kanban de Hermes, relue à
+  chaque passage (60 s) sans redémarrer la passerelle ; les ouvriers déjà lancés finissent. Passerelle, bascule
+  Claude/GLM, heartbeat-ame, cron et règles chargées ne bougent pas.
+- docs/RAPPELS.md [R-04] dit jusqu'à quand et la relance (max_spawn: 1 par commit). ci/verifs.sh refuse une relance tant
+  que [R-04] est ouvert (PAUSE_KANBAN_OK). Ligne de docs/REGLES_TESTS.md quand ce tableau arrive (PR #8) :
+  `| R-04 | motif:ci/verifs.sh:PAUSE_KANBAN_OK | exécution | la CI refuse max_spawn ≠ 0 tant que le rappel 4 est ouvert |`
+
+## 17/12 : canari_final_kanban, 2e correctif (t_bd847f56, ADR 0013, FOCUS point 4)
+- Python lu par `hermes --print-runtime-command` puis `import hermes_bootstrap` avant hermes_cli/agent (VPS 13:45 EST :
+  « ModuleNotFoundError ruamel » dans le Python « tools ») ; `SANS_GATUS=1` respecté ; essai --tester étendu et ajouté à ci/verifs.sh.
+
+## 17/12 : ansible-pull de nouveau à 0, commit hermes_plugins réparé, bilan du lot 9b en dernier (ADR 0014, FOCUS points 4 et 5)
+- Cause (mesurée 13:39 ET, reproduite) : depuis 7a23e01, la tâche de commit de hermes_plugins sortait rc 1 sur les
+  fichiers du canari sous `~/empire-ia/vole/` (dossier ignoré, fichier déjà suivi : check-ignore dit « pas ignoré »,
+  git add refuse). Elle travaille maintenant depuis la racine du dépôt : suivi = `git add -u`, ignoré = laissé hors git.
+- Le bilan rouge du lot 9b retirait le VPS, seul hôte du jeu, et Ansible arrêtait alors tout le passage (tour, sondes
+  vérité, Nomad jamais joués ; deployment du canari garde-final-kanban jamais réenregistré). Il est dans un dernier
+  jeu : tout est joué, puis le passage finit rouge en nommant les modules tombés.
+- Hors de ce dépôt : gitops-horaire (gitleaks, sortie 3) attend le nom du fichier fautif lu dans son journal.
+
 ## 17/12 18:45Z : intégration, fusion automatique des PR de session
 - Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge ». La fusion automatique native de GitHub est grisée
   (dépôt privé, compte gratuit) et la protection de branche aussi. Voie officielle qui reste : GitHub Actions.
