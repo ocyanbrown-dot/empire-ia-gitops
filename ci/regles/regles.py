@@ -32,7 +32,7 @@ import yaml
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DOCS_REGLES = [("docs/FOCUS.md", "F"), ("docs/RAPPELS.md", "R")]
 TABLEAU = "docs/REGLES_TESTS.md"
-REPERE = "lot-regles-tests"  # entrée de CHANGEMENTS.md à partir de laquelle chaque lot cite son point du FOCUS
+FRAGMENTS = "changements.d"  # un fichier par branche (changements.d/README.md) ; CHANGEMENTS.md est figé
 EXTS_SCRIPT = (".py", ".sh", ".mjs", ".js", ".ps1", ".bash")
 RE_ID = re.compile(r"\[([FR]-\d{2})\]")
 RE_DEBUT = re.compile(r"^(?:\d+\.\s+|-\s+)?((?:\[[FR]-\d{2}\]\s*)*)")
@@ -130,26 +130,27 @@ def extraire(racine):
 # ---------------------------------------------------------------- tests statiques (un par règle ou groupe de règles)
 
 def t_focus_par_lot(racine):
-    """[F-00] et [F-08] : chaque lot dit en une ligne lequel des six points il sert. Chaque entrée de CHANGEMENTS.md
-    plus récente que ce test (au-dessus de l'entrée repère « lot-regles-tests ») cite « FOCUS point N ». Les entrées
-    d'intégration (fusion de lots déjà décrits) ne sont pas des lots."""
-    texte = lire(racine, "CHANGEMENTS.md")
-    entrees = re.split(r"(?m)^(?=## )", texte)
+    """[F-00] et [F-08] : chaque lot dit en une ligne lequel des six points il sert. Depuis le 17/12 19:21Z, chaque
+    entrée est un fragment changements.d/<branche>.md (CHANGEMENTS.md est figé) : chaque entrée « ## » d'un fragment
+    cite « FOCUS point N ». Les entrées d'intégration (fusion de travail déjà décrit) ne sont pas des lots."""
     fautes = []
-    for e in entrees:
-        if not e.startswith("## "):
+    dossier = os.path.join(racine, FRAGMENTS)
+    if not os.path.isdir(dossier):
+        return ["%s/ a disparu : plus aucun endroit où chaque lot dit son point du FOCUS" % FRAGMENTS]
+    for nom in sorted(os.listdir(dossier)):
+        if not nom.endswith(".md") or nom == "README.md":
             continue
-        titre = e.splitlines()[0]
-        if REPERE in titre:
-            break
-        if "intégration" in titre.lower():
-            continue
-        if not re.search(r"(?i)focus\W{0,3}points?\s*[1-6]", e):
-            fautes.append("CHANGEMENTS.md « %s » : ne dit pas quel point du FOCUS le lot sert (« FOCUS point N »)" % titre[3:70])
-    if not any(REPERE in e.splitlines()[0] for e in entrees if e.startswith("## ")):
-        fautes.append("CHANGEMENTS.md : l'entrée repère « %s » a disparu, le test ne sait plus où commencer" % REPERE)
+        texte = lire(racine, os.path.join(FRAGMENTS, nom))
+        for e in re.split(r"(?m)^(?=## )", texte):
+            if not e.startswith("## "):
+                continue
+            titre = e.splitlines()[0]
+            if "intégration" in titre.lower():
+                continue
+            if not re.search(r"(?i)focus\W{0,3}points?\s*[1-6]", e):
+                fautes.append("%s/%s « %s » : ne dit pas quel point du FOCUS le lot sert (« FOCUS point N »)"
+                              % (FRAGMENTS, nom, titre[3:70]))
     return fautes
-
 
 def t_hermes_charge_focus_rappels(racine):
     """[F-09] et [R-00] : FOCUS.md puis RAPPELS.md sont écrits dans SOUL.md de Hermes à chaque passage, et la sonde
@@ -301,7 +302,7 @@ def ajouter_fin(chemin, texte):
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
     ("focus_par_lot", "nouvelle entrée de lot sans point du FOCUS",
-     remplacer("CHANGEMENTS.md", "\n## ", "\n## 18/12 : lot qui ne dit rien\n- Un changement.\n\n## ")),
+     ajouter_fichier("changements.d/lot-qui-ne-dit-rien.md", "## 18/12 : lot qui ne dit rien\n- Un changement.\n")),
     ("hermes_charge_focus_rappels", "rappels plus chargés après le focus",
      remplacer("roles/hermes_config/defaults/main.yml", '"{{ hermes_focus_seul }}\\n\\n{{ hermes_rappels_texte }}"',
                '"{{ hermes_focus_seul }}"')),

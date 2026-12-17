@@ -28,7 +28,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 
 | règle | test | catégorie | ce qu'il vérifie |
 |---|---|---|---|
-| F-00 | `focus_par_lot` | statique | chaque nouvelle entrée de lot dans CHANGEMENTS.md cite « FOCUS point N » ; un lot qui n'en sert aucun ne passe pas |
+| F-00 | `focus_par_lot` | statique | chaque entrée de lot des fragments changements.d/<branche>.md cite « FOCUS point N » ; un lot qui n'en sert aucun ne passe pas |
 | F-01 | `conftest:policy/hermes_vps` | statique | dans site.yml, tout jeu qui applique un rôle hermes* vise seulement l'hôte vps |
 | F-01 | `motif:roles/hermes_config/tasks/main.yml:claude --cloud` | exécution | la tâche qui prouve que le Claude Code du VPS sait ouvrir une session cloud est en place |
 | F-02 | `sonde:squelette` | exécution | la sonde Gatus squelette (etat/squelette.txt) existe |
@@ -48,7 +48,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-06 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | le compte des modules (niveau 5 seulement sur les 4 conditions) passe son essai en CI |
 | F-06 | `motif:roles/ansible_pull/files/compte_modules.py:vrai_compte.txt` | exécution | compte_modules.py écrit etat/vrai_compte.txt, la mesure du chapitre |
 | F-07 | `sans test` | sans test | lots lancés en parallèle seulement sans étape d'Ocyan : rien dans le dépôt ne dit quel lot demande une étape |
-| F-08 | `focus_par_lot` | statique | chaque nouvelle entrée de lot dans CHANGEMENTS.md cite « FOCUS point N » |
+| F-08 | `focus_par_lot` | statique | chaque entrée de lot des fragments changements.d/<branche>.md cite « FOCUS point N » |
 | F-09 | `hermes_charge_focus_rappels` | statique | FOCUS.md puis RAPPELS.md écrits dans SOUL.md de Hermes, sonde charte-chargee comparée à ce texte |
 | F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | F-10 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | un 429 de Ghost est lu « quota », jamais « panne » (essai du compte en CI) |
