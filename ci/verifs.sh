@@ -31,6 +31,18 @@ conftest() {
   python3 roles/production_flux/files/appels_repetes.py --tester
   bash roles/production_flux/files/essai_gate_heartbeat.sh
   bash roles/production_flux/files/essai_approfondissement_sujet.sh
+  # RAPPELS 4 (Ocyan 17/12 18:53Z) : tant que le rappel est ouvert, le répartiteur kanban de Hermes reste à max_spawn 0.
+  python3 - <<'PY'
+import re,sys
+r=open("docs/RAPPELS.md",encoding="utf-8").read()
+d=open("roles/hermes_config/defaults/main.yml",encoding="utf-8").read()
+m=re.search(r"^  kanban:\n((?:    .*\n)+)", d, re.M)
+k={"max_spawn": int(x.group(1))} if m and (x:=re.search(r"^    max_spawn: *(\d+)", m.group(1), re.M)) else {}
+ouvert=re.search(r"lancement de sessions par Hermes en pause\.\*\*(?![^\n]*fait le)", r) is not None
+if ouvert and k.get("max_spawn") != 0:
+    sys.exit("FAUX RAPPELS 4 ouvert mais kanban.max_spawn n'est pas 0")
+print("PAUSE_KANBAN_OK" if ouvert else "PAUSE_KANBAN_LEVEE")
+PY
 }
 
 budget_bascule() {
