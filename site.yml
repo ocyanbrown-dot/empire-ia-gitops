@@ -24,10 +24,10 @@
     # Remplace la pièce maison etat_autocommit.sh (docs/PIECES_MAISON.md).
     - role: etat_runtime
       when: "'etat_runtime' not in passage_saute | default([])"
-      tags: [etat_runtime]
+      tags: [etat_runtime, battements]
     - role: derive
       when: "'derive' not in passage_saute | default([])"
-      tags: [derive]
+      tags: [derive, battements]
     - role: etckeeper
       when: "'etckeeper' not in passage_saute | default([])"
       tags: [root]
