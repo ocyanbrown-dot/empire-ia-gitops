@@ -32,10 +32,14 @@ for t in tables:
 sys.exit(0 if tables and recent else 1)
 PY
 {% if renovate_jeton_present %}
-# Renovate : son tableau (issue #{{ renovate_tableau }}) a été mis à jour il y a moins de 26 h.
+# Renovate (fiche 98, issue #46) : son tableau (issue #{{ renovate_tableau }}) a été relu il y a moins de 26 h, ET aucune
+# de ses PR n'est restée ouverte plus de 7 jours (une PR qui traîne = une mise à jour bloquée, SLO raté).
 curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichier }}")" \
   "https://api.github.com/repos/{{ renovate_depot }}/issues/{{ renovate_tableau }}" \
   | python3 -c 'import json,sys,datetime as D; u=json.load(sys.stdin)["updated_at"]; sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u.replace("Z","+00:00"))).total_seconds() < 93600 else 1)' \
+  && curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichier }}")" \
+  "https://api.github.com/repos/{{ renovate_depot }}/pulls?state=open&per_page=100" \
+  | python3 -c 'import json,sys,datetime as D; n=D.datetime.now(D.timezone.utc); v=[p for p in json.load(sys.stdin) if p["user"]["login"]=="renovate[bot]" and (n-D.datetime.fromisoformat(p["created_at"].replace("Z","+00:00"))).days>=7]; sys.exit(1 if v else 0)' \
   && P preuve-renovate-tableau
 {% endif %}
 # Rouges de Gatus en clair : pour chaque sonde dont le dernier résultat a échoué, la condition qui échoue, le statut,

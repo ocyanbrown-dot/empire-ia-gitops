@@ -46,6 +46,16 @@
         "major"
       ],
       "dependencyDashboardApproval": false
+    },
+    {
+      "description": "Le Python de la CI suit celui d'Ubuntu 24.04 du VPS (3.12) : Renovate ne le monte pas (PR #54 : Python 3.15 casse ansible-core 2.21, AttributeError dataclasses._is_type). Il bouge avec le VPS, par une PR humaine.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [

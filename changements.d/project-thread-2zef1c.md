@@ -1,17 +1,16 @@
+## 17/12 22:00Z : session charte, les PR de Renovate passent la barrière « 0. Issue liée » (FOCUS point 6)
+
+Issue #46. Une PR ouverte par renovate[bot] sur une branche renovate/* n'écrit pas de fragment : son journal est le
+tableau de l'issue #2, qu'elle cite par « Refs #2 » (prBodyNotes de renovate.json, PR #53). Le lien à une issue reste
+exigé, CHANGEMENTS.md reste interdit. Sans ce changement, chaque PR de Renovate restait rouge et ne fusionnait jamais.
+renovate.json : Renovate ne monte plus le Python de la CI (3.12, celui d'Ubuntu 24.04 du VPS). Sa PR #54 le passait à
+3.15 et la barrière 1 l'a refusée : ansible-core 2.21 ne démarre pas sous Python 3.15.
+Sonde preuve-renovate-tableau : elle cherchait un jeton github_lecture.token absent du VPS, donc elle n'était jamais
+déclarée et Renovate restait DÉCIDÉ. Elle lit maintenant le jeton de la coordination (github_token, présent) et vérifie
+aussi qu'aucune PR de Renovate n'est ouverte depuis 7 jours ; fiche 98 : sonde_sante et sonde_slo = cette sonde.
+
 ## 17/12 21:50Z : session charte, la charte en place pour de bon et Renovate réglé (FOCUS point 4, FOCUS point 6)
 
-Charte (issue #45, Ocyan 17/12 21:12Z « IL LE FAUT ») :
-- docs/SLO_MODULES.json : les 192 modules décidés sans fiche ont maintenant leur fiche complète (13 champs de la charte).
-  Total : 210 modules décidés sur 210 à fiche complète. Chaque fiche nomme sa sonde réelle quand elle existe, sinon
-  « sonde à poser : <nom> » avec ce qu'elle lit ; vérificateur toujours Gatus ou le Prometheus de la tour ; canari pour
-  chaque module garde, secours ou événementiel. sens_attendu ramené aux mots de la charte (hausse, baisse, cible).
-- policy/registre/fiche.rego : Conftest refuse un module décidé sans fiche complète, un type ou un sens hors charte,
-  un canari absent hors cadencé, un vérificateur qui est le module ou Hermes. ci/verifs.sh vérifie qu'un échantillon
-  fautif est bien refusé.
-- compte_modules.py : etat/vrai_compte.txt dit « Modules décidés à fiche complète : N sur 210 ».
-Une fiche complète ne rend aucun module EN SERVICE : il faut encore sa sonde verte (session modules, issue #20).
-
-Renovate (issue #46) :
-- renovate.json : plus d'attente du lundi (âge minimal de 3 jours gardé), chaque PR cite « Refs #2 », Renovate fusionne
-  lui-même seulement quand toutes les barrières sont vertes, majeures comprises ; jobs Nomad et group_vars annotés
-  « # renovate: » couverts.
+Fusionné par la PR #53 : 210 modules décidés sur 210 à fiche complète dans docs/SLO_MODULES.json, Conftest
+(policy/registre/fiche.rego) refuse un module décidé sans fiche complète, renovate.json sans attente du lundi et
+fusion par Renovate quand les barrières sont vertes.
