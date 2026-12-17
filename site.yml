@@ -3,6 +3,7 @@
 
 - name: VPS (srv1928513)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   roles:
     - role: hermes_config
       tags: [hermes]
@@ -36,6 +37,7 @@
 # quand même en nommant chaque module tombé. Rien n'est caché : rouge à la fin, avec la liste.
 - name: VPS, modules du lot 9b (chacun isolé)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   vars:
     lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists) }}"
   tasks:
@@ -141,6 +143,7 @@
 
 - name: Tour (empire-ia-tour)
   hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   roles:
     - role: prefect_worker
       tags: [prefect]
@@ -176,6 +179,7 @@
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
 - name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [verite]
   tasks:
     - name: Sondes Gatus des SLO (rôle verite, côté VPS)
@@ -203,6 +207,7 @@
 
 - name: Répartition du travail (Nomad)
   hosts: nomad_serveurs:nomad_clients
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, nomad]
   roles:
     - nomad
@@ -211,6 +216,7 @@
 # secteur ou batterie publié à Nomad chaque minute, couvercle fermé sans mise en veille sur le secteur.
 - name: Portables Ubuntu (secteur ou batterie, réglages de l'appareil)
   hosts: portables_ubuntu
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, nomad, portables_ubuntu, reglages_appareil]
   become: true
   roles:
@@ -223,6 +229,7 @@
   # Tailscale reste privé). Ajouter un fichier *.nomad.hcl dans nomad/jobs suffit : au prochain
   # passage, Nomad le reçoit et décide seul où il tourne (spread, préemption, autoscaler).
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [nomad, nomad_jobs]
   tasks:
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
@@ -262,6 +269,7 @@
   # automatique selon la charge ; atop = historique de charge par processus ; node_exporter = charge lisible
   # par machine (base de la répartition « eau »).
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, garde9b]
   roles:
     - falco
@@ -271,12 +279,14 @@
 
 - name: Aide resserré (VPS) avec preuve de couverture chemin par chemin
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, aide]
   roles:
     - aide_resserre
 
 - name: Découverte du système (osquery)
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, osquery]
   roles:
     - osquery
@@ -285,12 +295,14 @@
   # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
   # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, gitops_racine]
   roles:
     - gitops_racine
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, portable]
   roles:
     - portable_windows

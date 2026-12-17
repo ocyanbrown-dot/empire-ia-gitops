@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : eau, la cause de la charge mesurée sur 30 min par systemd ; faits relevés une fois ; version de Prefect lue par uv
+- Constat (etat/eau.txt, 12:20 à 12:48 EST) : VPS entre 35 et 95 % de CPU, tour entre 21 et 33 %. Un instantané ps ne dit
+  pas qui pèse sur la durée. Nouveau relevé eau_cause.py (rôle eau_top, VPS et tour, toutes les 5 min) : comptabilité
+  CPU de systemd par unité (CPUUsageNSec des unités en cours + message « unit resources » du journal pour les unités
+  terminées), somme par groupe sur 30 min -> etat/eau_cause_vps.txt et eau_cause_tour.txt. Aucune mesure inventée.
+- ansible.cfg : gathering smart + cache jsonfile 30 min ; chaque play relève seulement le sous-ensemble min (env, user,
+  distribution, les seuls faits lus par les rôles). Avant : relevé complet des faits à chaque play de chaque passage.
+- prefect_worker : version lue par « uv tool list » (métadonnées) au lieu de « prefect version » (importe tout Prefect,
+  6 à 7 s de CPU, deux fois par passage et par machine).
+
 ## 17/12 : bascule_quota plafonné à 60 % de la semaine Ghost (ADR 0012, FOCUS points 2 et 5)
 - Constat (porte.jsonl, 17/12 12:05 EST) : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12 ; production et
   juges en 429 jusqu'au lun 21/12 06:00 EST.
