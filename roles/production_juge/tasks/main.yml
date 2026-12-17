@@ -1,0 +1,29 @@
+---
+- name: Dossier des scripts
+  ansible.builtin.file:
+    path: "{{ production_juge_scripts }}"
+    state: directory
+    mode: "0755"
+
+- name: Compteur de fiabilité du juge (lit aussi les NON d'Ocyan dits en conversation, ancienne copie gardée)
+  ansible.builtin.copy:
+    src: juge_fiabilite.py
+    dest: "{{ production_juge_scripts }}/juge_fiabilite.py"
+    mode: "0755"
+    backup: true
+
+- name: Essai synthétique du compteur (rouge si une règle casse)
+  ansible.builtin.command:
+    argv: [python3, "{{ production_juge_scripts }}/juge_fiabilite.py", --tester]
+  register: production_juge_essai
+  changed_when: false
+  failed_when: production_juge_essai.rc != 0 or 'FIABILITE_OK' not in production_juge_essai.stdout
+  when: not ansible_check_mode
+
+- name: Mesure réelle tout de suite (ROUGE honnête accepté, PANNE refusée)
+  ansible.builtin.command:
+    argv: [python3, "{{ production_juge_scripts }}/juge_fiabilite.py"]
+  register: production_juge_mesure
+  changed_when: true
+  failed_when: production_juge_mesure.rc not in [0, 1]
+  when: not ansible_check_mode and (production_juge_mesurer | bool)

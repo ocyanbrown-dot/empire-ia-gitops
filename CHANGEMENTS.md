@@ -407,3 +407,11 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 
 ## 16/12 19:10 UTC : Renovate
 - Après l installation de l app Mend par Ocyan : aucune PR, aucun ticket, aucune branche Renovate sur le dépôt. Config posée directement (renovate.json) : mineures groupées une fois par semaine (lundi avant 6 h, heure de Toronto), majeures sur clic dans le tableau, alertes de sécurité tout de suite, 3 jours d attente après une sortie, jamais de fusion automatique (les lots appliquent). Versions figées des rôles annotées « # renovate: » (headscale, jq, rea, scrapling, prefect, nomad) ; requirements.yml lu par le gestionnaire ansible-galaxy. Validé par renovate-config-validator.
+
+## 17/12 01:55 UTC : lot 10c, compteur du juge et Reels à juger
+- Cause du compteur du juge à 0 : les NON d'Ocyan dits en conversation sont écrits par Hermes (« par: hermes ») dans
+  approbations.jsonl, lignes écartées exprès. Ta parole reste dans verdict_ocyan.json (source « parole d'Ocyan »).
+  Rôle production_juge : juge_fiabilite.py lit aussi ces lignes-là, et seulement elles ; essai synthétique dans Molecule.
+- amorcage/lot10c.sh : les 10 Reels envoyés et pas jugés, réencodés sous 4 Mo (FFmpeg, 1080x1920, son gardé) depuis
+  la copie reçue ou la plus proche d'avant l'envoi ; cause live de chaque rouge de production ; nom de l'appelant sans nom
+  qui a vidé GLM ; cause des alertes Falco (exceptions au lot root).

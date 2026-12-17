@@ -195,3 +195,10 @@
           - "import json,sys; d=json.load(open(sys.argv[1])); assert 'maj' in d and ('semaine' in d or 'erreur' in d), d"
           - "{{ dossier_empire }}/etat/ghost_quota.json"
       changed_when: false
+
+    - name: Compteur du juge, version GitOps posée et essai synthétique vert (les NON dits en conversation sont lus)
+      ansible.builtin.command:
+        argv: [python3, "{{ dossier_empire }}/scripts/juge_fiabilite.py", --tester]
+      register: jfe
+      changed_when: false
+      failed_when: jfe.rc != 0 or 'cinq_non_en_conversation_lus 5 5' not in jfe.stdout

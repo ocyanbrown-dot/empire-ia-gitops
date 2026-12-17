@@ -1,0 +1,6 @@
+---
+# Compteur de fiabilité du juge des Reels, géré par GitOps depuis le 17/12 (cause du compteur à 0 : les NON d'Ocyan dits en
+# conversation étaient écrits par Hermes et écartés ; voir files/juge_fiabilite.py).
+production_juge_scripts: "{{ dossier_empire }}/scripts"
+# Faux seulement dans Molecule : la machine neuve n'a ni approbations.jsonl ni journal du juge.
+production_juge_mesurer: true
