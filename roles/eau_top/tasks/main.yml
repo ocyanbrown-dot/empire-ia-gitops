@@ -81,3 +81,42 @@
   delegate_to: vps
   changed_when: false
   when: inventory_hostname != 'vps' and (eau_cause_tour.content | default('')) | length > 0
+
+# 17/12 22:55Z (Ocyan : « le CPU… il est rendu bridé… le stockage du VPS est presque plein ») : un passage lent
+# peut venir de l'hébergeur (vol de CPU, « steal », compté par le noyau dans /proc/stat) ou du disque. Mesuré sans
+# sudo à chaque passage : vol de CPU maintenant (10 s), en moyenne depuis le démarrage et sur la dernière heure (journal
+# d'atop, déjà posé), disques réels (df, lsblk), et qui écrit etat/disques.json (sonde figée depuis 09:31 ET).
+- name: Vol de CPU, disques réels et auteur de disques.json (machine_<machine>.txt)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      date '+%d/%m %H:%M:%S %Z'; echo "== nproc $(nproc) ; $(uptime)";
+      a=$(grep '^cpu ' /proc/stat); sleep 10; b=$(grep '^cpu ' /proc/stat);
+      echo "$a" "$b" | awk '{for(i=2;i<=11;i++){t1+=$i}; for(i=13;i<=22;i++){t2+=$i};
+      printf "== vol de CPU (steal) sur 10 s : %.1f %%\n", 100*($20-$9)/(t2-t1);
+      printf "== vol de CPU depuis le démarrage : %.1f %% ; iowait : %.1f %%\n", 100*$9/t1, 100*$6/t1}';
+      echo "== vol de CPU sur la dernière heure (journal atop, % par relevé ; sys user nice idle wait steal)";
+      timeout 60 atop -r -b "$(date -d '-1 hour' +%H:%M)" -P CPU 2>&1 | awk '$1=="CPU"{t=$9+$10+$11+$12+$13+$14+$15+$16;
+      if(t>0) printf "%s %s steal %.1f %% wait %.1f %% idle %.1f %%\n", $4, $5, 100*$16/t, 100*$13/t, 100*$12/t}' | tail -20 || true;
+      echo "== vmstat 1 5 (colonne st = vol, wa = attente disque)"; vmstat 1 5;
+      echo "== disques montés"; df -hT -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs;
+      echo "== disques physiques (monté ou non)"; lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS;
+      echo "== gros dossiers de l'utilisateur"; timeout 90 du -xsh "$HOME"/.cache "$HOME"/.local "$HOME"/empire-ia
+      "$HOME"/.hermes "$HOME"/duet 2>/dev/null || true;
+      echo "== qui écrit etat/disques.json"; ls -l --time-style=+%d/%m_%H:%M "$HOME"/empire-ia/etat/disques.json 2>&1 || true;
+      timeout 60 grep -rls --include='*.service' --include='*.timer' --include='*.py' --include='*.sh' disques.json
+      "$HOME"/.config/systemd "$HOME"/.local/bin "$HOME"/.local/libexec "$HOME"/empire-ia/scripts 2>/dev/null | head || true;
+      crontab -l 2>/dev/null | grep -i disque || echo "aucune ligne crontab sur disques"
+    executable: /bin/bash
+  register: eau_top_machine
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Écrit sur le VPS (etat/machine_<machine>.txt)
+  ansible.builtin.copy:
+    content: "{{ eau_top_machine.stdout }}\n{{ eau_top_machine.stderr | default('') }}\n"
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/machine_{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: vps
+  changed_when: false
