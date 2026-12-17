@@ -200,5 +200,6 @@ Pièces qui ne doivent pas être remplacées, avec la raison écrite. Le verdict
 | `chaine_vente_wow*` | OBSOLÈTE | chaîne de vente des Reels actuels ; Ocyan 17/12 16:21 | - |
 | `notif_production*` | OBSOLÈTE | avis de production de la chaîne Reel actuelle ; Ocyan 17/12 16:21 | - |
 | `sync_publie_graph*` | OBSOLÈTE | synchronisation de PUBLIE.csv, registre de la chaîne Reel actuelle ; Ocyan 17/12 16:21 | - |
+| `stories_du_jour*` | OBSOLÈTE | stories de la chaîne de production actuelle, même procédé que les Reels ; Ocyan 17/12 16:21 (étiquette, rien supprimé) | - |
 | `etat_argent*` | OBSOLÈTE | relevé des ventes attachées aux Reels actuels ; Ocyan 17/12 16:21 | - |
 | `empire-reprise-jeudi*` | SANS OBJET | tâche ponctuelle du lot 8b (retour du quota jeudi 07:00), faite | hermes_retour_7h.txt |
