@@ -45,7 +45,9 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter]
+   prefect-exporter, langfuse, statsd-exporter, openslo]
+# OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt, comparé par Gatus slo-openslo aux services Sloth chargés.
+verite_openslo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
 # la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
 verite_canaris_gatus:
