@@ -139,3 +139,52 @@
   retries: 10
   delay: 3
   when: not ansible_check_mode
+
+# Diagnostic mesuré de ntfy vu de la tour (ntfy et Alertmanager DÉGRADÉ le 17/12 13:39 ET : erreur 100 % et 56 %).
+# blackbox_exporter rejoue le canari en mode debug et dit pourquoi la publication échoue ; le résultat, adresse et
+# sujet de ntfy masqués, est écrit sur le VPS dans etat/diag_ntfy_tour.txt (lisible par le connecteur), jamais dans Git.
+- name: Canari ntfy rejoué en mode debug par blackbox_exporter
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:{{ blackbox_port }}/probe?module=ntfy_canari&debug=true&target={{
+      ((verite_ntfy.url | regex_replace('/$', '')) ~ '/' ~ verite_ntfy.topic ~ '-canari') | urlencode }}
+    return_content: true
+  register: verite_diag_ntfy
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
+
+- name: Journal d'Alertmanager (dernières erreurs d'envoi)
+  ansible.builtin.command:
+    argv: [journalctl, --user, -u, verite-alertmanager.service, -n, "40", --no-pager, -o, cat]
+  register: verite_diag_am
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Diagnostic ntfy de la tour écrit sur le VPS (adresse, sujet et accès masqués)
+  ansible.builtin.copy:
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_ntfy_tour.txt"
+    mode: "0644"
+    content: |
+      Diagnostic ntfy vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
+      Forme de l'adresse ntfy lue dans ntfy.env : {{ verite_ntfy.url | regex_replace('^(https?://)[^/:]+', '\\1<hôte>') }}
+      Hôte : {{ 'adresse privée (172.16/10./192.168./127.)'
+               if (verite_ntfy.url | regex_search('//(172\.(1[6-9]|2[0-9]|3[01])|10\.|192\.168\.|127\.|localhost)'))
+               else 'nom ou adresse publique' }}
+
+      == blackbox_exporter, canari ntfy en mode debug ==
+      {{ (verite_diag_ntfy.content | default('non rejoué'))
+         | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
+         | replace(verite_ntfy.user or '§aucun§', '<utilisateur>')
+         | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
+
+      == Alertmanager, journal (lignes d'erreur) ==
+      {{ ((verite_diag_am.stdout_lines | default([])) | select('search', '(?i)err|fail|notify') | list | join('\n'))
+         | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
+         | replace(verite_ntfy.user or '§aucun§', '<utilisateur>')
+         | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
+  delegate_to: localhost
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
