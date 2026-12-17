@@ -228,9 +228,40 @@
 - name: Premier passage, place nécessaire et place libre
   when: not ansible_check_mode and restic_depot_vu.rc == 10
   block:
-    - name: Taille des dossiers à sauvegarder (sans les exclusions)
-      ansible.builtin.command:
-        argv: "{{ ['du', '-scb'] + (restic_exclusions | map('regex_replace', '^', '--exclude=') | list) + restic_sources }}"
+    # 17/12 : « du » comptait la taille brute (doublons, données compressibles et dossiers cache compris) et mettait
+    # Gatus au rouge (place-vps-insuffisante) avec 35 Go libres sur le VPS. restic mesure lui-même ce qu'il écrira :
+    # backup --dry-run dans un dépôt d'essai vide, local à la tour (rien n'est envoyé), mêmes exclusions que la
+    # sauvegarde ; data_added_packed = octets après déduplication et compression (égal au dépôt réel, vérifié au bac à
+    # sable). La mesure relit les sources une fois : elle est gardée {{ restic_estimation_validite_min }} min.
+    - name: Place que la première copie prendra vraiment sur le VPS (restic --dry-run, mesure gardée)
+      ansible.builtin.shell: |
+        set -eu
+        m={{ restic_estimation | quote }}
+        cle={{ ((restic_sources + restic_exclusions) | join('|') | hash('sha1')) | quote }}
+        if [ -f "$m" ] && [ -n "$(find "$m" -mmin -{{ restic_estimation_validite_min }})" ] && grep -q "\"cle\": \"$cle\"" "$m"; then
+          cat "$m"; exit 0
+        fi
+        mkdir -p "$(dirname "$m")"
+        t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+        export RESTIC_REPOSITORY="$t/depot" RESTIC_PASSWORD=depot-essai-vide
+        {{ restic_bin | quote }} init -q --no-cache
+        rc=0
+        nice -n 19 ionice -c 3 {{ restic_bin | quote }} backup --no-cache --dry-run --json --exclude-caches \
+        {% for e in restic_exclusions %}
+          --exclude {{ e | quote }} \
+        {% endfor %}
+          {{ restic_sources | map('quote') | join(' ') }} > "$t/sortie" 2> "$t/erreurs" || rc=$?
+        # 3 = quelques fichiers illisibles : la mesure du reste est bonne (la vraie sauvegarde les sautera aussi).
+        [ "$rc" = 0 ] || [ "$rc" = 3 ] || { tail -5 "$t/erreurs" >&2; exit "$rc"; }
+        python3 -c 'import json, sys
+        s = [json.loads(l) for l in open(sys.argv[1]) if l.startswith("{")]
+        s = [x for x in s if x.get("message_type") == "summary"][-1]
+        print(json.dumps({"cle": sys.argv[2], "octets": s["data_added_packed"], "octets_bruts": s["total_bytes_processed"]}))' \
+          "$t/sortie" "$cle" > "$m.neuf"
+        mv "$m.neuf" "$m"
+        cat "$m"
+      args:
+        executable: /bin/bash
       register: restic_taille
       changed_when: false
 
@@ -243,12 +274,23 @@
 
     - name: Calcul de la place (en octets)
       ansible.builtin.set_fact:
-        restic_besoin: "{{ restic_taille.stdout_lines[-1].split()[0] | int }}"
+        restic_besoin: "{{ (restic_taille.stdout_lines[-1] | from_json).octets | int }}"
+        restic_brut: "{{ (restic_taille.stdout_lines[-1] | from_json).octets_bruts | int }}"
         restic_dispo: "{{ restic_libre.stdout_lines[-1] | trim | int }}"
 
+    - name: Place mesurée, écrite dans le journal
+      ansible.builtin.debug:
+        msg: >-
+          restic : première copie {{ ((restic_besoin | int) / 1073741824) | round(1) }} Go écrits sur le VPS
+          ({{ ((restic_brut | int) / 1073741824) | round(1) }} Go lus sur la tour), libre sur le VPS
+          {{ ((restic_dispo | int) / 1073741824) | round(1) }} Go, marge exigée {{ restic_marge_go }} Go.
+
+    # La raison porte les chiffres : la sonde rouge dit à elle seule combien il manque.
     - name: Place insuffisante, rien n'est créé et Gatus est mis au rouge avec la raison
       ansible.builtin.uri:
-        url: "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=false&error=place-vps-insuffisante"
+        url: >-
+          {{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=false&error=place-vps-insuffisante-besoin-{{
+          ((restic_besoin | int) / 1073741824) | round(1) }}Go-libre-{{ ((restic_dispo | int) / 1073741824) | round(1) }}Go-marge-{{ restic_marge_go }}Go
         method: POST
         headers:
           Authorization: "Bearer {{ restic_gatus_jeton_env | default('', true) or restic_jeton_vps.stdout | default('') }}"
@@ -257,11 +299,11 @@
       failed_when: false
       no_log: true
 
-    - name: Place insuffisante, expliquée dans le journal
+    - name: Place insuffisante, dépôt NON créé
       ansible.builtin.debug:
         msg: >-
-          restic : dépôt NON créé. Première copie {{ ((restic_besoin | int) / 1073741824) | round(1) }} Go, libre sur le VPS
-          {{ ((restic_dispo | int) / 1073741824) | round(1) }} Go, marge exigée {{ restic_marge_go }} Go.
+          restic : dépôt NON créé, il manque
+          {{ (((restic_besoin | int) + restic_marge_go * 1073741824 - (restic_dispo | int)) / 1073741824) | round(1) }} Go sur le VPS.
       when: (restic_besoin | int) + (restic_marge_go * 1073741824) > (restic_dispo | int)
 
     - name: Création du dépôt restic sur le VPS (une seule fois)
