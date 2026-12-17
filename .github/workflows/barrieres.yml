@@ -12,12 +12,17 @@ name: Barrières
 on:
   push:
     branches: [main]
+  # Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge » : chaque PR vers main passe les mêmes barrières ;
+  # fusion_auto.yml la fusionne seule quand elles sont vertes, puis relance ce workflow sur main (workflow_dispatch).
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 # Une seule passe à la fois, mais jamais annulée : avant, chaque push annulait la passe en cours (4 commits de suite
 # annulés le 17/12 entre 14:50 et 15:04, « valide » bloquée 30 min). GitHub ne garde qu'une passe en attente : la plus récente.
+# Les PR ont chacune leur file (une passe plus récente remplace la précédente sur la même branche).
 concurrency:
-  group: barrieres
-  cancel-in-progress: false
+  group: barrieres-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 env:
@@ -167,6 +172,8 @@ jobs:
   valide:
     name: 3. La branche valide avance
     needs: [lint, molecule]
+    # Seulement pour main : une PR ne fait jamais avancer valide.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
