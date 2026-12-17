@@ -93,3 +93,42 @@
     src: coordination.txt.j2
     dest: "{{ coordination_preuve }}"
     mode: "0644"
+
+# Coordination 17/12 19:21Z : chaque nouveau commentaire sur une issue question-ocyan part en ntfy à Ocyan (2 minutes).
+- name: Dossiers des scripts et des unités systemd de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia", "{{ ansible_facts.env.HOME }}/.config/systemd/user"]
+
+- name: Relevé des questions pour Ocyan (colle, aucun modèle)
+  ansible.builtin.copy:
+    src: questions_ocyan.py
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/questions_ocyan.py"
+    mode: "0755"
+
+- name: Essai du relevé sans réseau
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/questions_ocyan.py", --tester]
+  register: questions_essai
+  changed_when: false
+  failed_when: questions_essai.rc != 0 or 'QUESTIONS_OCYAN_OK' not in questions_essai.stdout
+  when: not ansible_check_mode
+
+- name: Unités du relevé des questions (toutes les 2 minutes, Nice 19)
+  ansible.builtin.template:
+    src: "questions-ocyan.{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-questions-ocyan.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: questions_unites
+
+- name: Minuterie du relevé des questions
+  ansible.builtin.systemd_service:
+    name: empire-questions-ocyan.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ questions_unites.changed }}"
+  when: not (ansible_check_mode and questions_unites.changed)

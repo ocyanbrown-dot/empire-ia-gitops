@@ -23,3 +23,7 @@
 - Fragments (go de la coordination 17/12 19:21Z) : changements.d/<branche>.md, un fichier par PR ; CHANGEMENTS.md figé.
   Barrière : CHANGEMENTS.md intact, un fragment ajouté qui cite « FOCUS point N » (ou « intégration » dans son titre).
   Les PR d'intégration #8, #9, #11, #13, #14 et celle-ci ont déplacé leur entrée dans leur fragment.
+- ntfy (coordination 17/12 19:21Z) : questions_ocyan.py (colle, aucun modèle), minuterie systemd toutes les 2 minutes :
+  chaque nouveau commentaire sur une issue question-ocyan part en ntfy à Ocyan (lien vers le commentaire), avec le
+  ntfy.env déjà utilisé par compte_modules.py ; compte dans etat/questions_ocyan.txt et etat/coordination.txt. Rien
+  tant que le jeton GitHub n'est pas posé. Essai `--tester` joué en CI.
