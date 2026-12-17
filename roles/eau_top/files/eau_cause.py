@@ -91,17 +91,30 @@ def lire_journal(texte, user):
     return fins
 
 
+MODES = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal", "guest", "guest_nice")
+
+
+def lire_stat(ligne):
+    """Secondes par mode depuis la ligne « cpu » de /proc/stat (format du noyau, man 5 proc)."""
+    v = [int(x) for x in ligne.split()[1:]]
+    return {m: v[i] / os.sysconf("SC_CLK_TCK") for i, m in enumerate(MODES) if i < len(v)}
+
+
+def occupe(modes):
+    # Occupé = tout sauf idle et iowait (comme node_exporter). guest et guest_nice sont déjà inclus dans user et nice
+    # (man 5 proc) : ils ne sont pas ajoutés une deuxième fois.
+    return sum(v for m, v in modes.items() if m not in ("idle", "iowait", "guest", "guest_nice"))
+
+
 def proc_stat():
     with open("/proc/stat") as f:
-        champs = f.readline().split()[1:]
-    v = [int(x) for x in champs]
-    occupe = sum(v) - v[3] - (v[4] if len(v) > 4 else 0)  # moins idle et iowait
-    return occupe / os.sysconf("SC_CLK_TCK")
+        return lire_stat(f.readline())
 
 
 def releve():
-    return {"t": time.time(), "mono": time.monotonic(), "occupe_s": proc_stat(), "coeurs": os.cpu_count() or 1,
-            "sys": unites_actives(False), "user": unites_actives(True)}
+    modes = proc_stat()
+    return {"t": time.time(), "mono": time.monotonic(), "occupe_s": occupe(modes), "modes": modes,
+            "coeurs": os.cpu_count() or 1, "sys": unites_actives(False), "user": unites_actives(True)}
 
 
 def calculer(ancien, neuf, fins):
@@ -141,8 +154,14 @@ def calculer(ancien, neuf, fins):
     total = neuf["occupe_s"] - ancien["occupe_s"]
     attribue = sum(d["cpu_s"] for d in par.values())
     lignes = sorted(par.items(), key=lambda kv: -kv[1]["cpu_s"])
+    # Part du total qui n'est le travail d'aucun service : temps pris par l'hyperviseur (steal) et interruptions.
+    mv, mn = ancien.get("modes"), neuf.get("modes")
+    detail = {}
+    if mv and mn:
+        for nom, modes in (("steal", ("steal",)), ("interruptions", ("irq", "softirq"))):
+            detail[nom] = round(100 * sum(mn.get(m, 0) - mv.get(m, 0) for m in modes) / capacite, 1)
     return {"duree_s": round(duree), "coeurs": neuf["coeurs"], "total_pct": round(100 * total / capacite, 1),
-            "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1),
+            "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1), "detail_hors": detail,
             "groupes": [{"groupe": g, "portee": d["portee"], "cpu_s": round(d["cpu_s"], 1),
                          "pct": round(100 * d["cpu_s"] / capacite, 2), "invocations": d["invocations"]}
                         for g, d in lignes]}
@@ -152,7 +171,12 @@ def texte(machine, quand, r, plafond):
     out = [f"CAUSE DE LA CHARGE, {machine}, relevé {quand} (comptabilité CPU de systemd, fenêtre {r['duree_s'] // 60} min,"
            f" {r['coeurs']} cœurs)", "",
            f"  CPU occupé de la machine : {r['total_pct']} % de sa capacité (plafond VPS {plafond} %)",
-           f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %", "",
+           f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %"]
+    d = r.get("detail_hors") or {}
+    if d:
+        out.append(f"    dont temps pris par l'hyperviseur (steal) : {d['steal']} %, interruptions (irq, softirq) :"
+                   f" {d['interruptions']} %")
+    out += ["",
            "  % capacité  CPU s   fois  portée  groupe d'unités"]
     for g in r["groupes"][:30]:
         out.append(f"  {g['pct']:9.2f}  {g['cpu_s']:6.1f}  {g['invocations']:5d}  {g['portee']:6s}  {g['groupe']}")
@@ -224,6 +248,13 @@ def tester():
     assert g["neuve.scope"]["cpu_s"] == 4.0
     assert g["relance.service"]["cpu_s"] == 3.0  # 1 s de la vieille invocation + 2 s de la nouvelle
     assert r["total_pct"] == 25.0 and r["hors_unites_pct"] == round(100 * 513 / 3600, 1)
+    assert r["detail_hors"] == {}  # relevé ancien sans modes : rien d'inventé
+    hz = os.sysconf("SC_CLK_TCK")
+    m = lire_stat(f"cpu  {100*hz} {10*hz} {50*hz} {900*hz} {5*hz} {2*hz} {3*hz} {40*hz} {7*hz} 0")
+    assert m["steal"] == 40 and m["guest"] == 7 and occupe(m) == 205  # guest déjà dans user, idle et iowait exclus
+    ancien["modes"] = {"steal": 10.0, "irq": 1.0, "softirq": 1.0}
+    neuf["modes"] = {"steal": 370.0, "irq": 19.0, "softirq": 19.0}
+    assert calculer(ancien, neuf, fins)["detail_hors"] == {"steal": 10.0, "interruptions": 1.0}
     print("CAUSE_OK")
     return 0
 
