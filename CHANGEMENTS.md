@@ -1,5 +1,9 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : canari_final_kanban, 2e correctif (t_bd847f56, ADR 0013, FOCUS point 4)
+- Python lu par `hermes --print-runtime-command` puis `import hermes_bootstrap` avant hermes_cli/agent (VPS 13:45 EST :
+  « ModuleNotFoundError ruamel » dans le Python « tools ») ; `SANS_GATUS=1` respecté ; essai --tester étendu et ajouté à ci/verifs.sh.
+
 ## 17/12 18:45Z : intégration, fusion automatique des PR de session
 - Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge ». La fusion automatique native de GitHub est grisée
   (dépôt privé, compte gratuit) et la protection de branche aussi. Voie officielle qui reste : GitHub Actions.

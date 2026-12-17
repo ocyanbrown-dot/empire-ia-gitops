@@ -40,10 +40,14 @@ Le deployment Prefect `garde-kanban-canari/horaire` (pool eau, file vps, 3 600 s
    model="canari", platform="kanban")`). Vert ssi le texte rendu contient « GARDE FAIT-AVEC-PREUVE », `transformed=True`
    et une **nouvelle** ligne du journal (lue après la taille d'avant) porte `outil=transform_llm_output`,
    `session=<sid>`, `canari=true`. Imprime « CANARI OK » (rc 0) ou « CANARI KO » + raison (rc 1), et pointe
-   `~/.config/empire/gatus_pointer.sh garde-final-kanban true|false` dans les deux cas.
-   Python : celui du venv de Hermes, lu à chaque passage sur le lanceur `~/.local/bin/hermes` (shebang direct, forme
-   `/bin/sh '''exec'`, ou lanceur qui appelle un autre lanceur), sinon `~/.hermes/hermes-agent/venv` ; jamais le chemin
-   `installs/<hash>` figé. Le script se relance seul dans ce Python.
+   `~/.config/empire/gatus_pointer.sh garde-final-kanban true|false` dans les deux cas (`SANS_GATUS=1` : rien n'est
+   pointé, comme `preuve_crochet_garde_kanban.sh`).
+   Python : celui que Hermes lance vraiment, lu à chaque passage par la commande officielle
+   `~/.local/bin/hermes --print-runtime-command` (premier élément de l'argv JSON : le Python « tools » en `-I`, sans
+   venv). Repli seulement si elle ne répond pas : shebang du lanceur, puis `~/.hermes/hermes-agent/venv` ; jamais le
+   chemin `installs/<hash>` figé. Le script se relance seul dans ce Python avec les mêmes drapeaux, met
+   `~/.hermes/hermes-agent` en tête de `sys.path` et importe `hermes_bootstrap` avant `hermes_cli` et `agent` : c'est
+   lui qui branche les site-packages (sans lui, `ModuleNotFoundError: ruamel`, mesuré sur le VPS le 17/12 13:45 EST).
 3. **Flow versionné, deux contrôles** : `flow_canari_garde.py` (même nom de flow, même deployment, même dossier, donc
    même entrypoint) lance `preuve_crochet_garde_kanban.sh` puis `canari_final_kanban.py`. Les deux tournent à chaque
    passage (chacun pointe sa sonde même si l'autre échoue) ; le flow est en échec si l'un des deux sort != 0. Le
