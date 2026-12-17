@@ -23,6 +23,15 @@ conftest() {
   tar -xzf "$d/$f" -C "$d" conftest
   "$d/conftest" test --policy policy/slo slo/*.yaml
   "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
+  # Issue #45 : un module décidé sans fiche complète doit être refusé (échantillon fautif tiré du vrai registre).
+  python3 - "$d/fiche_fautive.json" <<'PY'
+import json,sys
+m=[m for m in json.load(open("docs/SLO_MODULES.json",encoding="utf-8"))["modules"] if m["decision"]=="décidé"][0]
+json.dump({"modules":[dict(m,mission="à définir")]},open(sys.argv[1],"w",encoding="utf-8"),ensure_ascii=False)
+PY
+  if "$d/conftest" test --policy policy/registre "$d/fiche_fautive.json" >/dev/null 2>&1; then
+    echo "::error title=fiche incomplète acceptée::policy/registre laisse passer un module décidé sans mission"; return 1
+  fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
   python3 roles/ansible_pull/files/compte_modules.py --tester

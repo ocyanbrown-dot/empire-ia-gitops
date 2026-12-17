@@ -328,7 +328,10 @@ def vrai_compte(sondes, slo, quand, osq=None, mesures=None):
          "%d EN SERVICE sur %d modules décidés ; %d DÉGRADÉ ; %d RÉPOND ; %d DÉMARRÉ ; %d INSTALLÉ ; %d DÉCIDÉ seulement ; %d hors échelle (non décidés, écartés, maison)" % (
              len(par["5 EN SERVICE"]), decides, len(par["DÉGRADÉ"]), len(par["4 RÉPOND"]), len(par["3 DÉMARRÉ"]), len(par["2 INSTALLÉ"]),
              len(par["1 DÉCIDÉ"]), len(par["0 hors échelle"])),
-         "Modules à fiche complète (charte) : %d sur %d (docs/SLO_MODULES.json)" % (sum(1 for m in slo["modules"] if not fiche_manquante(m)), len(slo["modules"])),
+         "Modules décidés à fiche complète (charte) : %d sur %d ; tous modules : %d sur %d (docs/SLO_MODULES.json)" % (
+             sum(1 for m in slo["modules"] if str(m.get("decision", "")).startswith("décidé") and not fiche_manquante(m)),
+             sum(1 for m in slo["modules"] if str(m.get("decision", "")).startswith("décidé")),
+             sum(1 for m in slo["modules"] if not fiche_manquante(m)), len(slo["modules"])),
          "Niveaux 2 et 3 mesurés par osquery pour %d modules décidés (champ osquery de docs/SLO_MODULES.json)" % len(osq or {}), ""]
     for k in NIVEAUX:
         if k == "0 hors échelle" or not par[k]:
