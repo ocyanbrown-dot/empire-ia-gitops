@@ -6,3 +6,4 @@
 *token*
 id_*
 *.retry
+__pycache__/
