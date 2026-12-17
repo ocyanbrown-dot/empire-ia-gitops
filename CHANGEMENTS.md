@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 18:45Z : intégration, fusion automatique des PR de session
+- Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge ». La fusion automatique native de GitHub est grisée
+  (dépôt privé, compte gratuit) et la protection de branche aussi. Voie officielle qui reste : GitHub Actions.
+- Barrières tournent maintenant aussi sur chaque PR vers main (déclencheur pull_request) ; le job 3 (valide) ne tourne
+  que pour main.
+- fusion_auto.yml : quand les Barrières d'une PR claude/project-thread-* finissent en vert et que sa tête est le commit
+  testé, la PR est fusionnée par le jeton d'Actions, puis les Barrières sont relancées sur main (une fusion faite par
+  ce jeton ne déclenche aucun workflow, règle de GitHub). Les sessions ne poussent plus sur main.
+
 ## 17/12 : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du message final kanban (ADR 0013, FOCUS point 4)
 - Le plugin (crochet officiel transform_llm_output, branche platform=kanban de t_b36a141d) était hors git : nouveau rôle
   hermes_plugins, qui le dépose octet pour octet dans ~/.hermes/plugins/empire-garde-sortie et le commite dans ~/.hermes.
