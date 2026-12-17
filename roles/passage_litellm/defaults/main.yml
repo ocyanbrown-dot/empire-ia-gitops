@@ -15,8 +15,12 @@ passage_litellm_image: "v1.114.0@sha256:083269b7619034e75be8fbbd04aa05abadcdd509
 # renovate: datasource=docker depName=redis
 passage_litellm_image_redis: "8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2"
 
-# Le proxy n'écoute que sur le bouclage du VPS. Sans master_key (les clés virtuelles de LiteLLM exigent PostgreSQL,
-# ADR 0012) : le proxy ne porte aucune clé, il ne fait que transmettre le jeton de l'appelant.
+# Le proxy n'écoute que sur le bouclage du VPS. Clé maîtresse seulement (les clés virtuelles de LiteLLM exigent
+# PostgreSQL, ADR 0012). 17/12 23:43Z, etat/passage_oblige_echec.txt : LiteLLM v1.114 refuse de démarrer sans clé
+# maîtresse (UnsafeMasterKeyError). Méthode officielle de docs.litellm.ai/docs/tutorials/claude_code_max_subscription :
+# l'appelant donne la clé du proxy dans l'en-tête x-litellm-api-key (ANTHROPIC_CUSTOM_HEADERS de Claude Code), et son
+# jeton OAuth reste dans Authorization, transmis tel quel à Anthropic. Clé générée une fois sur le VPS (0600), jamais
+# dans Git ni dans le journal.
 passage_litellm_hote: 127.0.0.1
 passage_litellm_port: 4000
 passage_litellm_url: "http://{{ passage_litellm_hote }}:{{ passage_litellm_port }}"
@@ -24,6 +28,7 @@ passage_litellm_url: "http://{{ passage_litellm_hote }}:{{ passage_litellm_port 
 passage_litellm_redis_port: 6390
 passage_litellm_cache_ttl: 86400   # une réponse servie par le cache au plus 24 h après l'appel qui l'a produite
 passage_litellm_env_redis: "{{ ansible_facts.env.HOME }}/.config/empire/passage-redis.env"
+passage_litellm_env_cle: "{{ ansible_facts.env.HOME }}/.config/empire/passage-litellm.env"
 passage_litellm_env_langfuse: "{{ ansible_facts.env.HOME }}/.config/empire/passage-langfuse.env"
 
 # Cache sémantique (redis-semantic) : PAS allumé sur ce trafic. La doc officielle de LiteLLM (proxy/caching_semantic) dit

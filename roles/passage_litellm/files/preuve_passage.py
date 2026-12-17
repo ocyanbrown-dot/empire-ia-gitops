@@ -133,7 +133,8 @@ def main():
     except Exception:  # noqa: BLE001
         proxy_ok = False
     try:
-        cache_ok = (lire_json(a.proxy.rstrip("/") + "/cache/ping", delai=10)[1].get("status") == "healthy")
+        cle = {"x-litellm-api-key": "Bearer " + os.environ.get("LITELLM_MASTER_KEY", "")}
+        cache_ok = (lire_json(a.proxy.rstrip("/") + "/cache/ping", entetes=cle, delai=10)[1].get("status") == "healthy")
     except Exception:  # noqa: BLE001
         cache_ok = False
     appels = servis = 0
