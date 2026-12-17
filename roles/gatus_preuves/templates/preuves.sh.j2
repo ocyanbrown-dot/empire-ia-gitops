@@ -43,6 +43,13 @@ curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichi
 curl -fsS --max-time 20 "{{ gatus_url }}/api/v1/endpoints/statuses?page=1&pageSize=3" 2>/dev/null | python3 -c '
 import json, sys, os, time
 e = json.load(sys.stdin)
+f = sys.argv[1]
+# Un 429 de la passerelle (agentgateway, 5798) vient de Ghost : la phrase du quota écrite par garde_ghost.py,
+# jamais « panne » (FOCUS, 17/12 16:09).
+try:
+    q = json.load(open(os.path.join(os.path.dirname(f), "ghost_quota.json")))
+except Exception:
+    q = {}
 lignes = []
 for p in sorted(e, key=lambda x: (x.get("group") or "", x.get("name") or "")):
     r = (p.get("results") or [])[-1:] or [None]
@@ -50,10 +57,12 @@ for p in sorted(e, key=lambda x: (x.get("group") or "", x.get("name") or "")):
     if not r or r.get("success"):
         continue
     ko = [c.get("condition") for c in r.get("conditionResults") or [] if not c.get("success")]
-    lignes.append("%s/%s | %s | statut %s | %.1f s | conditions en échec : %s | erreurs : %s" % (
+    cause = ""
+    if r.get("status") == 429:
+        cause = " | cause : " + (q.get("message") if q.get("epuise") else "429 de Ghost, quota hebdo pas épuisé : autre limite (débit ?)")
+    lignes.append("%s/%s | %s | statut %s | %.1f s | conditions en échec : %s | erreurs : %s%s" % (
         p.get("group") or "-", p.get("name"), r.get("timestamp", "")[:19], r.get("status", "-"),
-        (r.get("duration") or 0) / 1e9, " ; ".join(ko) or "-", " ; ".join(r.get("errors") or []) or "-"))
-f = sys.argv[1]
+        (r.get("duration") or 0) / 1e9, " ; ".join(ko) or "-", " ; ".join(r.get("errors") or []) or "-", cause))
 with open(f + ".tmp", "w") as o:
     o.write("relevé %s ; %d rouges sur %d sondes\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), len(lignes), len(e)))
     o.write("\n".join(lignes) + "\n")

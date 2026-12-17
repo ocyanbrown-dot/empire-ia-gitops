@@ -27,9 +27,26 @@ def lire_gatus():
         return json.load(r)
 
 
-def classer(sondes):
+def lire_quota():
+    """Phrase du quota Ghost écrite chaque minute par garde_ghost.py (etat/ghost_quota.json) ; {} si absente."""
+    try:
+        return json.load(open(os.path.join(ETAT, "ghost_quota.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def cause_429(quota):
+    """Un 429 renvoyé par la passerelle (agentgateway, 5798) vient de Ghost : quota, pas panne (FOCUS, 17/12 16:09)."""
+    if quota.get("epuise") and quota.get("message"):
+        return quota["message"]
+    pct = (quota.get("semaine") or {}).get("pct")
+    return "429 de Ghost, quota hebdo %s : pas épuisé, autre limite (débit ?)" % ("à %.0f %%" % pct if pct is not None else "illisible")
+
+
+def classer(sondes, quota=None):
     """Rend (en_service, pas_en_service) : listes de (groupe, nom, cause)."""
     oui, non = [], []
+    quota = lire_quota() if quota is None else quota
     for e in sondes:
         res = e.get("results") or []
         dernier = res[-1] if res else {}
@@ -39,6 +56,8 @@ def classer(sondes):
         else:
             erreurs = dernier.get("errors") or []
             cause = "; ".join(erreurs)[:140] if erreurs else ("aucun résultat encore" if not res else "condition fausse")
+            if dernier.get("status") == 429:
+                cause = cause_429(quota)
             non.append(ligne[:2] + (cause,))
     return sorted(oui), sorted(non)
 
@@ -209,7 +228,15 @@ def tester():
     sondes = [{"group": "eau", "name": "eau-ecart", "results": [{"success": True}]},
               {"group": "gitops", "name": "racine-vps", "results": [{"success": False, "errors": ["heartbeat manqué"]}]},
               {"group": "x", "name": "neuve", "results": []}]
-    oui, non = classer(sondes)
+    oui, non = classer(sondes, quota={})
+    q = {"epuise": True, "message": "quota Ghost hebdo épuisé (429, reset lun 21/12 06:00 ET)"}
+    _, n429 = classer([{"group": "hermes", "name": "transaction-glm", "results": [{"success": False, "status": 429}]}], quota=q)
+    if n429[0][2] != q["message"]:
+        ko.append("429 lu comme panne : %r" % n429)
+    _, n429b = classer([{"group": "hermes", "name": "transaction-glm", "results": [{"success": False, "status": 429}]}],
+                       quota={"epuise": False, "semaine": {"pct": 40}})
+    if "pas épuisé" not in n429b[0][2]:
+        ko.append("429 sans quota épuisé : %r" % n429b)
     if len(oui) != 1 or len(non) != 2 or non[0][2] != "heartbeat manqué" or non[1][2] != "aucun résultat encore":
         ko.append("classement %r %r" % (oui, non))
     t = texte("maintenant", oui, non)

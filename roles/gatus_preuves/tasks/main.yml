@@ -13,18 +13,64 @@
     renovate_jeton_present: "{{ jeton_renovate.stat.exists }}"
   register: conf_gatus
 
+# ADR 0011 : la passerelle 5798 est agentgateway (ADR 0009). La sonde l41-litellm-http, écrite à la main hors du dépôt,
+# visait LiteLLM : on la retire du fichier qui la porte (lu en YAML, réécrit sans elle ; la version d'avant reste dans
+# l'historique git de ~/empire-ia) et sa remplaçante vit dans 51-passerelle.yaml, géré ici.
+- name: Fichiers Gatus écrits à la main qui portent encore une sonde LiteLLM
+  ansible.builtin.find:
+    paths: ["{{ gatus_confd }}", "{{ gatus_confd | dirname }}"]
+    patterns: ["*.yaml", "*.yml"]
+    contains: ".*({{ gatus_sondes_retirees | map('regex_escape') | join('|') }})"  # find compare depuis le début de ligne
+    excludes: "{{ gatus_fichiers_geres }}"
+  register: gatus_avec_litellm
+
+- name: Contenu de ces fichiers
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
+  loop: "{{ gatus_avec_litellm.files }}"
+  loop_control: {label: "{{ item.path }}"}
+  register: gatus_avec_litellm_texte
+
+- name: Sonde LiteLLM retirée de ces fichiers (le reste est gardé tel quel)
+  ansible.builtin.copy:
+    dest: "{{ item.source }}"
+    mode: "0644"
+    content: |
+      # Réécrit par le rôle gatus_preuves du dépôt GitOps (ADR 0011) : {{ gatus_sondes_retirees | join(', ') }} retirée(s),
+      # remplacée(s) par l41-agentgateway-http (51-passerelle.yaml). Version d'avant : historique git de ~/empire-ia.
+      {{ gatus_sans_litellm | to_nice_yaml(indent=2, width=200) }}
+  vars:
+    gatus_lu: "{{ item.content | b64decode | from_yaml }}"
+    gatus_sans_litellm: >-
+      {{ gatus_lu
+         | combine({'endpoints': gatus_lu['endpoints'] | rejectattr('name', 'in', gatus_sondes_retirees) | list}
+                   if 'endpoints' in gatus_lu else {})
+         | combine({'external-endpoints': gatus_lu['external-endpoints'] | rejectattr('name', 'in', gatus_sondes_retirees) | list}
+                   if 'external-endpoints' in gatus_lu else {}) }}
+  loop: "{{ gatus_avec_litellm_texte.results }}"
+  loop_control: {label: "{{ item.source }}"}
+  register: gatus_litellm_retiree
+
+- name: Sonde de la passerelle agentgateway (remplace l41-litellm-http)
+  ansible.builtin.template:
+    src: 51-passerelle.yaml.j2
+    dest: "{{ gatus_confd }}/51-passerelle.yaml"
+    mode: "0644"
+  register: conf_gatus_passerelle
+
 - name: Le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
   ansible.builtin.shell: |
     set -e
     cd "{{ dossier_empire }}"
-    git add services/gatus/conf.d/50-lot9b.yaml
+    git add -- services/gatus/conf.d/50-lot9b.yaml services/gatus/conf.d/51-passerelle.yaml \
+      {{ gatus_litellm_retiree.results | selectattr('changed') | map(attribute='item.source') | map('quote') | join(' ') }}
     git diff --cached --quiet && exit 0
     git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
-      commit -q -m "Gatus : sondes du lot 9b (vivant + a produit), écrites par le rôle gatus_preuves du dépôt GitOps"
+      commit -q -m "Gatus : sondes du lot 9b et de la passerelle agentgateway (ADR 0011), rôle gatus_preuves du dépôt GitOps"
     echo commite
   register: commit_gatus
   changed_when: "'commite' in commit_gatus.stdout"
-  when: conf_gatus.changed and not ansible_check_mode
+  when: (conf_gatus.changed or conf_gatus_passerelle.changed or gatus_litellm_retiree.changed) and not ansible_check_mode
 
 - name: Dossier des scripts
   ansible.builtin.file:

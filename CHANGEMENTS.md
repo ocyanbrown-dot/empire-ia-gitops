@@ -1,5 +1,16 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : retraits suivis jusqu'au bout (FOCUS point 5), ADR 0011
+- evolution-traits.service et .timer (exit 2, scripts/evolution.py supprimé par e13a8006 de ~/empire-ia) : arrêtés,
+  désactivés, fichiers retirés par `modules_retires`. Remplaçant officiel (DSPy + GEPA, registre 261) pas installé :
+  TROU calculé par suivi_pieces.py (section « Retraits faits par le dépôt » de docs/PIECES_MAISON.md).
+- litellm-glm.service désactivé (conflit du port 5798 avec agentgateway, ADR 0009) ; agentgateway démarré et relancé
+  quand le retrait libère le port (`modules_retires_remplacants_utilisateur`).
+- Gatus : `l41-litellm-http` retirée du fichier écrit à la main, remplacée par `l41-agentgateway-http`
+  (127.0.0.1:15021/healthz/ready, 51-passerelle.yaml).
+- Un 429 de Ghost se lit « quota Ghost hebdo épuisé (429, reset <heure lue chez Ghost> ET) » : garde_ghost.py
+  (garde-glm, ghost-quota-semaine, etat/ghost_quota.json), compte_modules.txt et gatus_rouges.txt. Plus « panne ».
+
 ## 17/12 : dérive mesurée sur le périmètre voulu ; état runtime commité par le rôle etat_runtime (kanban t_0946cf79)
 - roles/derive lit config/derive_voulu.pathspec sur l'hôte (476 fichiers runtime comptés ce matin) et pousse le compte à Gatus (derive-empire-ia) ; roles/etat_runtime remplace etat_autocommit.sh (git + gitleaks, index privé, ADR 0010).
 

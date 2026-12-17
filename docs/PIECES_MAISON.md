@@ -113,7 +113,7 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `ecrire_atomique*` | écriture atomique | module copy d'Ansible | - |
 | `coeur*` | boucle principale de Hermes | cron et skills de Hermes + horaires Prefect | hermes |
 | `conscience*` | auto-surveillance | Gatus + ntfy | gatus |
-| `evolution*` | auto-amélioration | DSPy + GEPA sur les jeux de données Langfuse | langfuse |
+| `evolution*` | auto-amélioration | DSPy + GEPA sur les jeux de données Langfuse (registre 261, pas encore installés : TROU) | - |
 | `boucle*` | boucle de décision | horaires Prefect + cron de Hermes | hermes |
 | `autonomie*` | autonomie | cron de Hermes | hermes |
 | `reveil_*` | réveil de Hermes | cron de Hermes + systemd Restart= | hermes |
@@ -156,3 +156,13 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `yolo_*` | permissions | réglages officiels de Claude Code | - |
 | `*.ps1` | script Windows | stratégies Windows appliquées une fois (lot portable) | - |
 | `*` | (à décrire : lire la pièce) | à désigner | - |
+
+## Retraits faits par le dépôt
+
+Pièces dont l'unité tournait et que ce dépôt a retirées (rôle modules_retires, inventory/hosts.yml). `suivi_pieces.py`
+les compte comme « active » même si l'inventaire du lot zéro maison ne les a pas vues tourner : le verdict (REMPLACÉE,
+RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
+
+| pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
+|---|---|---|---|---|
+| ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |

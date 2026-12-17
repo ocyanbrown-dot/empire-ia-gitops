@@ -1,0 +1,19 @@
+---
+# ADR 0011 : après le retrait d'un fichier d'unité, systemd relit les unités et oublie l'échec des unités retirées
+# (sinon elles restent « failed » dans systemctl --user --failed).
+- name: Unités utilisateur relues, échec des unités retirées effacé
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  notify: Échec des unités retirées effacé
+
+- name: Échec des unités retirées effacé
+  ansible.builtin.command:
+    argv: [systemctl, --user, reset-failed, "{{ item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ modules_retires_fichiers_utilisateur }}"
+  changed_when: true
+  failed_when: false

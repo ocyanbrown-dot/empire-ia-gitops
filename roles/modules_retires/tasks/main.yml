@@ -23,6 +23,7 @@
     XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
   loop: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'ne', 'not-found') | list }}"
   loop_control: {label: "{{ item.item }}"}
+  register: modules_retires_arret_utilisateur
 
 - name: Modules retirés déjà absents (rien à arrêter)
   ansible.builtin.debug:
@@ -48,3 +49,47 @@
   loop: "{{ modules_retires_etat_systeme.results | selectattr('stdout', 'ne', 'not-found') | list }}"
   loop_control: {label: "{{ item.item }}"}
   tags: [root]
+
+# ADR 0011 : une unité dont le programme a été supprimé échoue à chaque passage de sa minuterie (evolution-traits,
+# exit 2, scripts/evolution.py absent depuis le lot zéro maison). Arrêtée et désactivée ci-dessus ; son fichier part ici.
+- name: Fichiers des unités retirées dont le programme n'existe plus
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: "{{ modules_retires_fichiers_utilisateur }}"
+  notify: Unités utilisateur relues, échec des unités retirées effacé
+
+# FOCUS point 5 : jamais retiré sans suite. Le remplaçant officiel tourne ; s'il est introuvable, c'est un TROU, dit en clair.
+- name: État de chargement des remplaçants
+  ansible.builtin.command:
+    argv: [systemctl, --user, show, -p, LoadState, --value, "{{ item.value }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ modules_retires_remplacants_utilisateur | dict2items }}"
+  loop_control: {label: "{{ item.key }} -> {{ item.value }}"}
+  register: modules_retires_remplacants_etat
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Remplaçant démarré, relancé si le retrait vient d'arrêter l'unité qui tenait sa place
+  ansible.builtin.systemd_service:
+    name: "{{ item.item.value }}"
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if (item.item.key | default('')) in (modules_retires_arretes_maintenant | default([])) else 'started' }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  vars:
+    modules_retires_arretes_maintenant: >-
+      {{ (modules_retires_arret_utilisateur.results | default([])) | selectattr('changed') | map(attribute='item.item') | list }}
+  loop: "{{ modules_retires_remplacants_etat.results | selectattr('stdout', 'ne', 'not-found') | list }}"
+  loop_control: {label: "{{ item.item.key }} -> {{ item.item.value }}"}
+
+- name: Remplaçant introuvable = TROU (rien n'est caché ; le passage continue)
+  ansible.builtin.debug:
+    msg: >-
+      TROU : remplaçant(s) introuvable(s) {{ modules_retires_remplacants_etat.results | selectattr('stdout', 'eq', 'not-found')
+      | map(attribute='item.value') | list }} pour {{ modules_retires_remplacants_etat.results
+      | selectattr('stdout', 'eq', 'not-found') | map(attribute='item.key') | list }}
+  when: modules_retires_remplacants_etat.results | selectattr('stdout', 'eq', 'not-found') | list | length > 0

@@ -1,0 +1,13 @@
+# Géré par GitOps (rôle gatus_preuves, ADR 0011). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# La passerelle LLM 127.0.0.1:5798 est agentgateway (remplace LiteLLM, ADR 0009). Ancienne sonde l41-litellm-http
+# retirée du fichier écrit à la main par ce même rôle : elle visait LiteLLM, arrêté et désactivé.
+# Vivant = la sonde de disponibilité officielle d'agentgateway (readinessAddr {{ gatus_agentgateway_pret }}, posée au lot 4).
+# Les sondes de transaction GLM (transaction-glm, repli-quota-glm) restent où elles sont : elles visent déjà 5798.
+# Leur 429 se lit « quota Ghost hebdo épuisé » dans etat/gatus_rouges.txt et compte_modules.txt (garde_ghost.py).
+endpoints:
+  - name: l41-agentgateway-http
+    group: modules
+    url: "http://{{ gatus_agentgateway_pret }}/healthz/ready"
+    interval: 1m
+    conditions: ["[STATUS] == 200"]
+    alerts: [{type: custom}]

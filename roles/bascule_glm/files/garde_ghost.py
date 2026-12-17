@@ -16,6 +16,11 @@ Usage : garde_ghost.py            passage normal (minuterie d'une minute)
                                           bascule_quota à 0,90 $ -> la garde doit couper et envoyer UNE vraie alerte ntfy
                                           marquée ESSAI ; écrit le verdict dans F, code 1 si la garde n'a pas coupé."""
 import datetime, json, os, subprocess, sys, time, urllib.request
+try:
+    from zoneinfo import ZoneInfo
+    ET = ZoneInfo("America/New_York")
+except Exception:  # Python sans base de fuseaux : l'heure reste lisible, marquée UTC
+    ET = None
 
 E = os.environ.get("GARDE_RACINE") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREFIXE = os.environ.get("GARDE_PREFIXE", "")
@@ -25,6 +30,7 @@ NTFY_ENV = os.path.expanduser("~/.config/empire/ntfy.env")
 POINTEUR = os.path.expanduser("~/.config/empire/gatus_pointer.sh")
 FLASH = (0.2, 0.8)
 SEUILS = (80, 95)
+JOURS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 
 
 def lire(p, d=None):
@@ -140,6 +146,34 @@ def quota_ghost():
             "plan": brut.get("plan") if isinstance(brut, dict) else None}
 
 
+def heure_reset(reset):
+    """« lun 21/12 06:00 ET » depuis le champ reset de Ghost (ISO ou epoch, s ou ms) ; None s'il est illisible."""
+    try:
+        if isinstance(reset, (int, float)) or (isinstance(reset, str) and reset.strip().isdigit()):
+            v = float(reset)
+            d = datetime.datetime.fromtimestamp(v / 1000 if v > 1e11 else v, datetime.timezone.utc)
+        else:
+            d = datetime.datetime.fromisoformat(str(reset).strip().replace("Z", "+00:00"))
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=datetime.timezone.utc)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    d, zone = (d.astimezone(ET), "ET") if ET else (d.astimezone(datetime.timezone.utc), "UTC")
+    return "%s %s %s" % (JOURS[d.weekday()], d.strftime("%d/%m %H:%M"), zone)
+
+
+def etat_quota(q):
+    """Quota Ghost de la semaine épuisé ? Phrase unique, reprise telle quelle par Gatus (garde-glm, ghost-quota-semaine),
+    compte_modules.txt et gatus_rouges.txt : un 429 de Ghost se lit « quota épuisé », jamais « panne » (FOCUS, 17/12 16:09)."""
+    sem = q.get("semaine") or {}
+    pct = sem.get("pct")
+    epuise = (pct is not None and pct >= 100) or q.get("code") == 429
+    if not epuise:
+        return {"epuise": False, "message": ""}
+    r = heure_reset(sem.get("reset"))
+    return {"epuise": True, "message": "quota Ghost hebdo épuisé (429, reset %s)" % (r or "non donné par Ghost")}
+
+
 def compter_porte(st, aujourdhui):
     """Lecture incrémentale du journal de la porte : coût du jour au prix du flash, par appelant."""
     if st.get("jour") != aujourdhui:
@@ -223,15 +257,16 @@ def main():
         st = {}
     st = compter_porte(st, jour)
     q = {"code": None, "erreur": "sans réseau (banc)"} if "--sans-reseau" in sys.argv else quota_ghost()
+    q.update(etat_quota(q))
     ecrire(os.path.join(ETAT, "ghost_quota.json"), q)
     sem = (q.get("semaine") or {}).get("pct")
     b = lire(os.path.join(E, "config/budget_glm.json"))
     plafond = float(b.get("budget_bascule_jour_usd") or 0) or None
     c_bq = st["cout"].get("bascule_quota", 0.0)
-    raisons = []
+    raisons = [q["message"]] if q["epuise"] else []
     if plafond and c_bq >= plafond:
         raisons.append("plafond du jour atteint : bascule_quota %.2f $ >= %.2f $ (porte, prix flash)" % (c_bq, plafond))
-    if sem is not None and sem >= SEUILS[1]:
+    if sem is not None and sem >= SEUILS[1] and not q["epuise"]:
         raisons.append("semaine Ghost à %.0f %% : le reste est gardé pour la production" % sem)
     coupure_p = os.path.join(ETAT, "garde_glm_coupure.json")
     avant = lire(coupure_p)
@@ -255,7 +290,9 @@ def main():
     envois = [(t, ntfy(t, m, p)) for t, m, p in msgs]
     st["derniers_envois"] = envois or st.get("derniers_envois", [])
     ecrire(os.path.join(ETAT, "garde_glm_etat.json"), st)
-    if sem is not None:
+    if q["epuise"]:
+        g = gatus("quotas_ghost-quota-semaine", False, q["message"])
+    elif sem is not None:
         g = gatus("quotas_ghost-quota-semaine", sem < SEUILS[1], "semaine Ghost %.1f %%" % sem)
     else:
         g = gatus("quotas_ghost-quota-semaine", False, "quota Ghost illisible : code %s %s" % (q.get("code"), (q.get("erreur") or "format inconnu")[:120]))

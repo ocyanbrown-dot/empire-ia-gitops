@@ -41,6 +41,20 @@ def motifs(texte_doc):
     return out
 
 
+def retraits_depot(texte_doc):
+    """[(machine, pièce, 'active', ce qu'elle faisait)] de la section « Retraits faits par le dépôt » du document."""
+    out, dedans = [], False
+    for l in texte_doc.splitlines():
+        if l.startswith("## "):
+            dedans = l.strip() == "## Retraits faits par le dépôt"
+            continue
+        if dedans and l.startswith("| ") and not l.startswith("| pièce"):
+            c = [x.strip() for x in l.strip().strip("|").split("|")]
+            if len(c) >= 3 and not set(c[0]) <= set("-"):
+                out.append((c[1], c[0], "active", c[2]))
+    return out
+
+
 def pieces(texte_etat):
     """[(machine, pièce, statut, ce qu'elle faisait)] de etat/pieces_maison.md."""
     out, machine = [], "?"
@@ -75,7 +89,10 @@ def niveau_remplacant(sonde, vert, slo, niveau):
 def suivre(texte_etat, texte_doc, vert, slo, niveau, quand):
     regles = motifs(texte_doc)
     rangs, detail = {"REMPLACÉE": 0, "RÉPOND": 0, "TROU": 0, "SANS OBJET": 0}, []
-    for machine, piece, statut, faisait in pieces(texte_etat):
+    declares = retraits_depot(texte_doc)
+    cles = {(m, os.path.basename(p.split(" ")[0])) for m, p, _, _ in declares}
+    liste = [x for x in pieces(texte_etat) if (x[0], os.path.basename(x[1].split(" ")[0])) not in cles] + declares
+    for machine, piece, statut, faisait in liste:
         nom = os.path.basename(piece.split(" ")[0])
         module, sonde = "à désigner", "-"
         for motif, mod, sd in regles:
@@ -131,18 +148,21 @@ def tester():
     from compte_modules import niveau
     doc = "| motif | x | y | z |\n|---|---|---|---|\n| `*.bak*` | copie | aucun : l'historique git | - |\n" \
           "| `backup*` | sauvegarde | restic | restic |\n| `publier*` | publication | flux Prefect reel | flux-reel |\n" \
-          "| `alarme*` | alarmes | Gatus + ntfy | gatus |\n| `*` | ? | à désigner | - |\n"
+          "| `alarme*` | alarmes | Gatus + ntfy | gatus |\n| `evolution*` | auto | DSPy + GEPA (pas installés) | - |\n" \
+          "| `*` | ? | à désigner | - |\n\n## Retraits faits par le dépôt\n\n| pièce retirée | machine | ce qu'elle faisait | unités | décision |\n" \
+          "|---|---|---|---|---|\n| ~/e/scripts/evolution.py | vps | auto-amélioration | evolution-traits.timer | ADR |\n"
     etat = "## vps : 5\n\n| pièce | statut | pourquoi | ce qu'elle faisait | module | remplaçant |\n|---|---|---|---|---|---|\n" \
            "| ~/s/backup-mirror.sh | active | x | sauvegarde | restic | ? |\n| ~/s/publier_approuves.py | active | x | publication | p | ? |\n" \
            "| ~/s/alarme.py | active | x | alarmes | g | ? |\n| ~/s/truc.py | active | x | ? | ? | ? |\n" \
-           "| ~/s/a.py.bak1 | fichier | x | copie | - | - |\n"
+           "| ~/s/a.py.bak1 | fichier | x | copie | - | - |\n| ~/e/scripts/evolution.py | fichier | x | auto | - | - |\n"
     vert = {"flux-reel": False, "gatus-sante": True}
     slo = {"modules": [{"numero": 1, "module": "Gatus", "decision": "décidé", "cle_sonde": "gatus", "sonde_sante": "gatus-sante", "sonde_slo": ""}]}
     texte, c = suivre(etat, doc, vert, slo, niveau, "m")
     ko = []
-    if (c["TROU"], c["RÉPOND"], c["REMPLACÉE"], c["SANS OBJET"]) != (3, 1, 0, 1):
+    if (c["TROU"], c["RÉPOND"], c["REMPLACÉE"], c["SANS OBJET"]) != (4, 1, 0, 1):
         ko.append("compte %r" % c)
-    if "| TROU | vps | ~/s/truc.py |" not in texte or "| RÉPOND | vps | ~/s/alarme.py |" not in texte:
+    if "| TROU | vps | ~/s/truc.py |" not in texte or "| RÉPOND | vps | ~/s/alarme.py |" not in texte \
+            or "| TROU | vps | ~/e/scripts/evolution.py |" not in texte:
         ko.append("lignes")
     print("SUIVI_OK" if not ko else "SUIVI_KO " + " ; ".join(ko))
     return 0 if not ko else 3
