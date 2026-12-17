@@ -1,3 +1,10 @@
+## 17/12 21:35Z : modules, OpenSLO 355 mesuré en direct par Gatus slo-openslo, FOCUS point 6
+- OpenSLO 355 avait une fiche complète mais aucun SLO branché (vérificateur : la CI, que la charte n'accepte pas au
+  niveau 5). Nouveau slo/openslo.yaml : part des fichiers slo/*.yaml du dépôt dont les règles Sloth sont chargées dans
+  Prometheus (services distincts de sloth_slo_info sur empire:openslo_fichiers:total, nombre de fichiers posé à chaque
+  passage par le rôle verite). Un objectif écrit mais pas chargé fait passer Gatus slo-openslo au rouge. Fiche 355 mise
+  à jour (sonde_slo slo-openslo, vérificateur Gatus).
+
 ## 17/12 21:15Z : modules, ntfy de la tour par un tunnel autossh, SLO Langfuse sur ses vraies files, FOCUS point 6
 - Mesuré le 17/12 20:47Z (etat/diag_ntfy_tour.txt) : depuis la tour, l'adresse publique du VPS ne répond pas (443 et
   22) et, par le maillage, Traefik ne présente que son certificat par défaut. Le canari ntfy, la santé de ntfy et
