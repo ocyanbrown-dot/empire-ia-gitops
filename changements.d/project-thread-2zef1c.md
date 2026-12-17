@@ -20,3 +20,8 @@ fusion par Renovate quand les barrières sont vertes.
 - PR #54 de Renovate : Molecule refusait `ansible-core==2.22.1` (« Requires-Python >=3.13 »), le VPS et la tour ont Python 3.12.
 - renovate.json : `constraints.python = ==3.12` et `constraintsFiltering: strict` (toute dépendance pypi), plus une règle qui garde ansible-core sous 2.22 jusqu'au passage du VPS à Python 3.13.
 - renovate.json : `dependencyDashboard` remis en booléen + `dependencyDashboardTitle` (le validateur officiel refusait l'objet). Même titre, même tableau #2.
+
+## 17/12 22:05Z : Renovate ne monte plus sa propre contrainte Python (FOCUS point 6)
+
+- La PR #54 refaite passait `constraints.python` de renovate.json de 3.12 à 3.15.3 : cela aurait annulé la PR #61.
+- renovate.json : règle qui coupe la dépendance `python` lue dans renovate.json. Elle bouge avec le VPS, par une PR humaine.
