@@ -154,6 +154,11 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
 
+- name: Hôte de ntfy et adresse du VPS dans le maillage, pour mesurer les routes
+  ansible.builtin.set_fact:
+    verite_ntfy_hote: "{{ verite_ntfy.url | urlsplit('hostname') }}"
+  when: verite_ntfy.url | length > 0
+
 - name: Routes de la tour mesurées par blackbox_exporter (public, maillage, Internet)
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ blackbox_port }}/probe?module={{ item.module }}&target={{ item.cible | urlencode }}"
@@ -166,9 +171,6 @@
     - {nom: "Internet, 1.1.1.1 port 443", module: tcp_connect, cible: "1.1.1.1:443"}
     - {nom: "ntfy /v1/health par le maillage", module: ntfy_sante_maillage, cible: "https://{{ verite_vps_maillage }}/v1/health"}
   loop_control: {label: "{{ item.nom }}"}
-  vars:
-    verite_ntfy_hote: "{{ verite_ntfy.url | urlsplit('hostname') }}"
-    verite_vps_maillage: "{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}"
   register: verite_diag_routes
   failed_when: false
   no_log: true
