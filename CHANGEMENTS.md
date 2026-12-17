@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : lot-squelette-6, Hermes ne lance plus de sessions cloud jusqu'à tous les modules EN SERVICE (FOCUS point 1)
+- Ocyan 17/12 18:53Z : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Mesuré : plus de 12
+  sessions cloud lancées par Hermes sans coordination, 6 bloquées, travail en double, cartes d'accès au dépôt.
+- `hermes_config` : `hermes_reglages.kanban.max_spawn: 0`, la pause officielle du répartiteur kanban de Hermes, relue à
+  chaque passage (60 s) sans redémarrer la passerelle ; les ouvriers déjà lancés finissent. Passerelle, bascule
+  Claude/GLM, heartbeat-ame, cron et règles chargées ne bougent pas.
+- docs/RAPPELS.md [R-04] dit jusqu'à quand et la relance (max_spawn: 1 par commit). ci/verifs.sh refuse une relance tant
+  que [R-04] est ouvert (PAUSE_KANBAN_OK). Ligne de docs/REGLES_TESTS.md quand ce tableau arrive (PR #8) :
+  `| R-04 | motif:ci/verifs.sh:PAUSE_KANBAN_OK | exécution | la CI refuse max_spawn ≠ 0 tant que le rappel 4 est ouvert |`
+
 ## 17/12 : canari_final_kanban, 2e correctif (t_bd847f56, ADR 0013, FOCUS point 4)
 - Python lu par `hermes --print-runtime-command` puis `import hermes_bootstrap` avant hermes_cli/agent (VPS 13:45 EST :
   « ModuleNotFoundError ruamel » dans le Python « tools ») ; `SANS_GATUS=1` respecté ; essai --tester étendu et ajouté à ci/verifs.sh.
