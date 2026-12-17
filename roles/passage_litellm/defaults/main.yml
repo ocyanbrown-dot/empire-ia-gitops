@@ -36,6 +36,9 @@ passage_litellm_langfuse_port_tour: 3100
 passage_litellm_langfuse_port_local: 13100
 passage_litellm_langfuse_url: "http://127.0.0.1:{{ passage_litellm_langfuse_port_local }}"
 passage_litellm_tour: tour
+# Faits du compose Langfuse : ceux du play de la tour, sinon ceux lus depuis le VPS au début du play du passage.
+passage_litellm_langfuse_cles: "{{ hostvars[passage_litellm_tour].langfuse_canari_cles | default(langfuse_canari_cles) | default({}) }}"
+passage_litellm_langfuse_web: "{{ hostvars[passage_litellm_tour].langfuse_web_url | default(langfuse_web_url) | default('') }}"
 
 # GLM flash (jamais le gros modèle) par agentgateway du VPS, pour HolmesGPT et tout appelant compatible OpenAI.
 passage_litellm_glm_url: "http://127.0.0.1:5798/v1"
