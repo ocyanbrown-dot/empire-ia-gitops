@@ -193,6 +193,14 @@ def main():
     acces |= {u["nom"] for u in us if u["nom"].startswith(("claude-rc", "cloudflared", "empire-mcp"))}
 
     # Unités maison : leur programme principal est une pièce maison ou vit dans nos dossiers.
+    unites_depot = set()
+    for d, sous, fs in os.walk(os.path.join(a.depot, "roles")):
+        for f in fs:
+            if f.endswith((".yml", ".j2")):
+                try:
+                    unites_depot.update(re.findall(r"([\w@.-]+\.(?:service|timer))", open(os.path.join(d, f), errors="replace").read()))
+                except Exception:
+                    pass
     maison_u, officielles = [], []
     for u in us:
         argv = [normalise(x) for x in argv_principal(u.get("ExecStart", ""))]
@@ -200,6 +208,11 @@ def main():
             continue
         est_maison = any(x in fset or (any(x.startswith(p) for p in PREFIXES_MAISON) and est_texte_script(x)
                                        and not (set(x.split("/")) & IGNORE_DIRS)) for x in argv[:3])
+        # 17/12 : une unité posée par le dépôt GitOps (son programme est livré par roles/*/files, ou son nom est
+        # déclaré dans le dépôt) n'est jamais maison : ansible-pull la gère. Le lot zéro maison du 17/12 09:14 en
+        # avait arrêté (empire-eau, models-dev, empire-preuves, empire-garde-ghost) ; ansible-pull les a remises.
+        if any(os.path.basename(x) in depot_noms for x in argv[:3]) or u["nom"] in unites_depot:
+            est_maison = False
         (maison_u if est_maison else officielles).append(u)
     noms_maison = {u["nom"] for u in maison_u}
     for u in us:

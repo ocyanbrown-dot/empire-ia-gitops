@@ -468,3 +468,10 @@ le rôle hermes_config, sonde hermes-regles poussée par Ansible (pas par Hermes
 de chaque module du registre (8 remplis, le reste « à définir »). compte_modules.py : une sonde verte s'appelle RÉPOND, et
 etat/vrai_compte.txt donne le niveau de chaque module (1 à 5, DÉGRADÉ). eau_mesure.py et controle_visages.py appellent
 gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'écrivait).
+
+## 17/12 : reprise autonome (Ocyan 14:25 UTC « gitops et ansible-pull en full autonome »)
+- amorcage/reprise.sh : le dernier bloc à coller. Top CPU VPS + tour, passage complet du dépôt (remet les unités du
+  dépôt arrêtées par le lot zéro maison : empire-eau, models-dev, empire-preuves, empire-garde-ghost), ansible-pull
+  automatique toutes les 30 min, un seul sudo pour la minuterie root (VPS + tour), vrai compte par niveaux + ntfy.
+- pieces_maison.py : une unité posée par le dépôt (programme livré par roles/*/files ou nom déclaré dans un rôle)
+  n'est plus jamais classée maison.
