@@ -27,6 +27,8 @@ conftest() {
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
   python3 roles/ansible_pull/files/compte_modules.py --tester
   python3 roles/eau_top/files/eau_cause.py --tester
+  python3 roles/production_flux/files/squelette.py --tester
+  python3 roles/production_flux/files/appels_repetes.py --tester
 }
 
 budget_bascule() {

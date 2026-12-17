@@ -96,7 +96,9 @@
     msg:
       - "actuel : {{ hermes_actuel.model.provider | default('?') }} / {{ hermes_actuel.model.default | default('?') }}"
       - "voulu  : {{ modeles[modele_actif].provider }} / {{ modeles[modele_actif].default }}"
-      - "tâches auxiliaires : {{ hermes_auxiliaire | length }} sur {{ hermes_auxiliaire_par_voie[modele_actif].provider }} / {{ hermes_auxiliaire_par_voie[modele_actif].model }}"
+      - >-
+        tâches auxiliaires : {{ hermes_auxiliaire | length }} sur {{ hermes_auxiliaire_par_voie[modele_actif].provider }}
+        / {{ hermes_auxiliaire_par_voie[modele_actif].model }}
 
 - name: Écrire config.yaml si le modèle diffère (copie de sauvegarde gardée)
   ansible.builtin.copy:

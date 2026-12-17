@@ -673,3 +673,5 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
   Nomad et portables Ubuntu relèvent aussi les faits réseau, car alimentation_portable lit l'adresse de tailscale0.
 - Fusion de la session Modules (832b824) : osquery mesure INSTALLÉ et DÉMARRÉ, taux d'erreur par ligne du compte,
   fiches, SLO et sondes pour node_exporter et ntfy, canari ntfy depuis la tour, sonde de livraison Alertmanager.
+- Fusion de la session Squelette (lot-squelette-1 ed8ecb6, lot-squelette-2 3b92d93). Intégration : ligne trop longue
+  corrigée dans hermes_config, essais `squelette.py` et `appels_repetes.py` ajoutés à `ci/verifs.sh`.
