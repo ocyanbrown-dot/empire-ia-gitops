@@ -17,6 +17,7 @@ Colle, rien d'inventé : ce script ne fait que compter, dans les journaux des mo
 import datetime
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def jours_recents(maintenant):
 def classer_cron(j):
     if j.get("no_agent"):
         return "code"
-    if j.get("monitor_script") or j.get("monitor_url"):
+    if j.get("monitor_script") or j.get("monitor_url") or j.get("script"):
         return "garde"
     return "modele"
 
@@ -72,20 +73,20 @@ def crons(maintenant):
     for j in jobs:
         if not j.get("enabled", True) or j.get("state") == "paused":
             continue
-        out.append({"nom": j.get("name") or j.get("id"), "genre": classer_cron(j),
+        out.append({"id": j.get("id"), "nom": j.get("name") or j.get("id"), "genre": classer_cron(j),
                     "par_jour": round(passages_par_jour(j, maintenant), 1)})
     return out, None
 
 
-def sessions_hermes():
-    """-> (Counter jour -> sessions, Counter jour -> sessions lancées par une tâche cron), cause."""
-    tout, cron = Counter(), Counter()
+def sessions_hermes(depuis=""):
+    """-> (Counter jour -> sessions, Counter jour -> sessions de cron, Counter id de tâche -> sessions depuis), cause."""
+    tout, cron, job = Counter(), Counter(), Counter()
     try:
         c = sqlite3.connect("file:%s?mode=ro" % os.path.join(H, "state.db"), uri=True, timeout=10)
         cols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
         deb = next((x for x in ("started_at", "created_at", "start_time") if x in cols), None)
         if not deb:
-            return tout, cron, "state.db : colonnes inattendues (%s)" % ", ".join(cols)
+            return tout, cron, job, "state.db : colonnes inattendues (%s)" % ", ".join(cols)
         for sid, d in c.execute("SELECT id, %s FROM sessions" % deb):
             try:
                 t = datetime.datetime.fromtimestamp(float(d)) if isinstance(d, (int, float)) else \
@@ -94,11 +95,14 @@ def sessions_hermes():
                 continue
             k = t.date().isoformat()
             tout[k] += 1
-            if str(sid).startswith("cron_"):
+            m = re.match(r"cron_([0-9a-f]+)", str(sid))
+            if m:
                 cron[k] += 1
+                if k >= depuis:
+                    job[m.group(1)] += 1
     except sqlite3.Error as e:
-        return tout, cron, "state.db illisible (%s)" % type(e).__name__
-    return tout, cron, None
+        return tout, cron, job, "state.db illisible (%s)" % type(e).__name__
+    return tout, cron, job, None
 
 
 def porte_par_jour(lignes):
@@ -151,19 +155,20 @@ def rapport():
     m = datetime.datetime.now()
     jours = jours_recents(m)
     cr, c1 = crons(m)
-    s_tout, s_cron, c2 = sessions_hermes()
+    s_tout, s_cron, s_job, c2 = sessions_hermes(jours[0])
     lignes, c3 = appels_repetes.lire_porte()
     po = porte_par_jour(lignes)
     lf, c4 = langfuse_par_jour()
     caches, muscles, c5 = prefect_caches((m - datetime.timedelta(days=JOURS)).isoformat())
     rep_lf, c6 = appels_repetes.langfuse()
     rep_po = appels_repetes.porte(lignes, m.timestamp())
-    causes = [c for c in (c1, c2, c3, c4, c5, c6) if c]
+    causes = [c for c in (c1, c2, c3, c4, c5, None if c4 else c6) if c]
 
+    for c in cr:
+        c["appels_7j"] = s_job[c["id"]] if c["genre"] != "code" else 0
     code = [c for c in cr if c["genre"] == "code"]
-    garde = [c for c in cr if c["genre"] == "garde"]
-    modele = sorted([c for c in cr if c["genre"] == "modele"], key=lambda c: -c["par_jour"])
-    repetes_jour = round(sum(c["par_jour"] for c in modele), 1)
+    reste = sorted([c for c in cr if c["genre"] != "code" and c["appels_7j"] > 0], key=lambda c: -c["appels_7j"])
+    repetes_jour = round(sum(c["appels_7j"] for c in reste) / JOURS, 1)
     t = ["SQUELETTE : appels de modèle et part transformée en code (écrit %s, rôle production_flux de GitOps)"
          % m.strftime("%d/%m %H:%M"),
          "", "Appels de modèle par jour (7 derniers jours) :",
@@ -171,13 +176,11 @@ def rapport():
     for j in jours:
         t.append("  %s  %6d (%4d)        %6d   %6d" % (j, s_tout[j], s_cron[j], po[j], lf[j]))
     t += ["",
-          "Tâches planifiées d'Hermes (%d actives) :" % len(cr),
-          "  en CODE (no_agent, aucun appel)        : %d" % len(code),
-          "  en GARDE (modèle seulement si changement) : %d" % len(garde),
-          "  MODÈLE À CHAQUE PASSAGE (à transformer) : %d, soit environ %s appels répétés par jour"
-          % (len(modele), repetes_jour)]
-    for c in modele[:15]:
-        t.append("    %s : %s passages par jour" % (c["nom"], c["par_jour"]))
+          "Tâches planifiées d'Hermes (%d actives), appels de modèle réels sur 7 jours (sessions cron de state.db) :" % len(cr)]
+    for c in sorted(cr, key=lambda c: -c["appels_7j"]):
+        t.append("  %-28s %-7s %4d appels  (%s passages par jour)" % (c["nom"], c["genre"], c["appels_7j"], c["par_jour"]))
+    t += ["  code = no_agent (aucun modèle) ; garde = un script décide si le modèle part ; modele = modèle à chaque passage",
+          "  appels répétés venant des tâches planifiées : environ %s par jour" % repetes_jour]
     t += ["",
           "Cache Prefect INPUTS sur 7 jours : %s exécutions « muscle » servies sans modèle, sur %s"
           % ("?" if caches is None else caches, "?" if muscles is None else muscles),
@@ -186,19 +189,18 @@ def rapport():
           "",
           "TRANSFORMÉS EN CODE : %d tâches Hermes en code + %s appels servis par le cache"
           % (len(code), "?" if caches is None else caches),
-          "RESTE À TRANSFORMER : %d tâches Hermes qui appellent le modèle à chaque passage + %d groupes d'appels répétés"
-          % (len(modele), len(rep_lf) + len(rep_po))]
+          "RESTE À TRANSFORMER : %d tâches Hermes qui ont appelé le modèle sur 7 jours + %d groupes d'appels répétés"
+          % (len(reste), len(rep_lf) + len(rep_po))]
     for c in causes:
         t.append("NON LU : " + c)
     res = {"date": m.isoformat(timespec="seconds"), "jours": {j: {"hermes": s_tout[j], "hermes_cron": s_cron[j],
-           "porte": po[j], "langfuse": lf[j]} for j in jours}, "cron_code": [c["nom"] for c in code],
-           "cron_garde": [c["nom"] for c in garde], "cron_modele": modele, "cache_prefect": caches,
+           "porte": po[j], "langfuse": lf[j]} for j in jours}, "crons": cr, "cache_prefect": caches,
            "muscles": muscles, "repetes_langfuse": len(rep_lf), "repetes_porte": len(rep_po), "causes": causes}
     os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
     json.dump(res, open(SORTIE + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     open(SORTIE + ".txt", "w", encoding="utf-8").write("\n".join(t) + "\n")
     print("\n".join(t))
-    ok = not causes and not modele and not rep_lf and not rep_po
+    ok = not causes and not reste and not rep_lf and not rep_po
     if os.path.exists(appels_repetes.POINTEUR):
         subprocess.run([appels_repetes.POINTEUR, "squelette", "true" if ok else "false"], capture_output=True, timeout=20)
     return 0
@@ -207,7 +209,7 @@ def rapport():
 def tester():
     ko = []
     m = datetime.datetime(2026, 12, 17, 12, 0)
-    if classer_cron({"no_agent": True}) != "code" or classer_cron({"monitor_script": "x.sh"}) != "garde" \
+    if classer_cron({"no_agent": True, "script": "a.sh"}) != "code" or classer_cron({"script": "gate.sh"}) != "garde" \
             or classer_cron({"prompt": "fais X"}) != "modele":
         ko.append("classer")
     j = {"repeat": {"completed": 20}, "created_at": "2026-12-07T12:00:00-05:00"}
