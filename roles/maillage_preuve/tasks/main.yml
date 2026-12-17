@@ -1,0 +1,56 @@
+---
+# Issue #37 point a : matrice chaque appareil vers chaque autre, écrite dans etat/maillage.txt.
+# Mesure seulement (rien ne change sur les machines) : faite aussi en essai à blanc.
+# item.0 = appareil qui mesure, item.1 = appareil (ou service) mesuré ; un appareil ne se mesure pas lui-même.
+- name: Ping de chaque appareil (ICMP sur le maillage)
+  ansible.builtin.command: ping -c 2 -W {{ maillage_delai }} {{ item.1.ip }}
+  delegate_to: "{{ item.0 }}"
+  loop: "{{ maillage_mesureurs | product(maillage_appareils) | list }}"
+  loop_control: {label: "{{ item.0 }} vers {{ item.1.nom }}"}
+  when: item.0 != item.1.nom
+  register: maillage_ping
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Chemin Tailscale (direct ou relais DERP)
+  ansible.builtin.command: tailscale ping -c 1 --timeout {{ maillage_delai }}s {{ item.1.ip }}
+  delegate_to: "{{ item.0 }}"
+  loop: "{{ maillage_mesureurs | product(maillage_appareils) | list }}"
+  loop_control: {label: "{{ item.0 }} vers {{ item.1.nom }}"}
+  when: item.0 != item.1.nom
+  register: maillage_chemin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Nom de chaque appareil (MagicDNS)
+  ansible.builtin.command: getent ahostsv4 {{ item.1.nom }}{{ ('.' ~ maillage_domaine) if maillage_domaine else '' }}
+  delegate_to: "{{ item.0 }}"
+  loop: "{{ maillage_mesureurs | product(maillage_appareils) | list }}"
+  loop_control: {label: "{{ item.0 }} vers {{ item.1.nom }}"}
+  when: item.0 != item.1.nom
+  register: maillage_nom
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Port de chaque service partagé
+  ansible.builtin.wait_for:
+    host: "{{ (maillage_appareils | selectattr('nom', 'equalto', item.1.appareil) | first).ip }}"
+    port: "{{ item.1.port }}"
+    timeout: "{{ maillage_delai }}"
+  delegate_to: "{{ item.0 }}"
+  loop: "{{ maillage_mesureurs | product(maillage_services) | list }}"
+  loop_control: {label: "{{ item.0 }} vers {{ item.1.appareil }}:{{ item.1.port }} ({{ item.1.nom }})"}
+  when: item.0 != item.1.appareil
+  register: maillage_port
+  failed_when: false
+  check_mode: false
+
+- name: Preuve écrite dans etat/maillage.txt
+  ansible.builtin.template:
+    src: maillage.txt.j2
+    dest: "{{ maillage_preuve }}"
+    mode: "0644"
+  changed_when: false

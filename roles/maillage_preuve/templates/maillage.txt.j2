@@ -1,0 +1,30 @@
+{# Une ligne par paire d'appareils, puis un port par ligne. OUI = joignable, NON = pas joignable. #}
+{% set ns = namespace(ok=0, total=0) %}
+{% set lignes = [] %}
+{% for ping in maillage_ping.results if not (ping.skipped | default(false)) %}
+{%   set de = ping.item.0 %}
+{%   set cible = ping.item.1 %}
+{%   set chemin = maillage_chemin.results | selectattr('item', 'equalto', ping.item) | first %}
+{%   set nom = maillage_nom.results | selectattr('item', 'equalto', ping.item) | first %}
+{%   set ping_ok = ping.rc | default(1) == 0 %}
+{%   set via = (chemin.stdout | default('') | regex_search('via (\S+)', '\\1') or ['non lu']) | first %}
+{%   set nom_ip = ((nom.stdout | default('')).split() or ['']) | first %}
+{%   set nom_ok = nom.rc | default(1) == 0 and nom_ip == cible.ip %}
+{%   set ns.total = ns.total + 2 %}
+{%   set ns.ok = ns.ok + (1 if ping_ok else 0) + (1 if nom_ok else 0) %}
+{%   set _ = lignes.append(de ~ ' vers ' ~ cible.nom ~ ' (' ~ cible.ip ~ ') : ping ' ~ ('OUI' if ping_ok else 'NON')
+        ~ ', chemin Tailscale ' ~ (('relais ' ~ via) if via.startswith('DERP') else via)
+        ~ ', nom « ' ~ cible.nom ~ ' » ' ~ ('OUI' if nom_ok else (('NON (se résout en ' ~ nom_ip ~ ')') if nom_ip else 'NON (ne se résout pas)'))) %}
+{%   for r in maillage_port.results if not (r.skipped | default(false)) and r.item.0 == de and r.item.1.appareil == cible.nom %}
+{%     set port_ok = r.state is defined and 'Timeout' not in (r.msg | default('')) %}
+{%     set ns.total = ns.total + 1 %}
+{%     set ns.ok = ns.ok + (1 if port_ok else 0) %}
+{%     set _ = lignes.append('  ' ~ r.item.1.nom ~ ' ' ~ r.item.1.port ~ ' : ' ~ ('OUI' if port_ok else 'NON')) %}
+{%   endfor %}
+{% endfor %}
+Maillage mesuré le {{ now(utc=true).strftime('%Y-%m-%d %H:%M') }} UTC (rôle maillage_preuve, Issue #37)
+Joignable : {{ ns.ok }}/{{ ns.total }} ({{ ((100 * ns.ok / ns.total) | round(1)) if ns.total else 0 }} %){{ ' MAILLAGE_OK' if ns.total and ns.ok == ns.total else '' }}
+Mesuré depuis : {{ maillage_mesureurs | join(', ') }}. Le portable (Windows) est mesuré comme cible seulement.
+{% for l in lignes %}
+{{ l }}
+{% endfor %}

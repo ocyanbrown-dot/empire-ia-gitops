@@ -1,0 +1,33 @@
+---
+# Preuve du maillage (Issue #37, coordinateur 17/12 20:48Z, après la question d'Ocyan 20:48Z : « la connexion la plus native
+# possible, sans difficulté de rejoindre aucun appareil »). Chaque appareil Linux géré par Ansible mesure chaque autre
+# appareil : ping, son nom (MagicDNS, point b de #37) et le port de chaque service partagé entre machines. Rien de maison :
+# des modules d'Ansible (command, wait_for) et le client officiel Tailscale (tailscale ping, chemin direct ou relais DERP).
+maillage_appareils:
+  - {nom: vps, ip: 100.64.0.1}
+  - {nom: tour, ip: 100.64.0.2}
+  - {nom: portable, ip: 100.64.0.3}
+# Le portable (Windows) n'est mesuré que comme cible : Ansible n'y lance pas de mesure.
+maillage_mesureurs: [vps, tour]
+# Suffixe MagicDNS (dns.base_domain de Headscale). Vide : le nom court seul (search domain posé par Tailscale).
+maillage_domaine: ""
+# Services partagés entre machines, par appareil qui les sert. Ceux qui n'écoutent aujourd'hui que sur 127.0.0.1
+# (prefect, alertmanager, langfuse, gatus) sortent en NON : c'est le point c de #37 qui les ouvre sur tailscale0.
+maillage_services:
+  - {appareil: vps, nom: ssh, port: 22}
+  - {appareil: vps, nom: node-exporter, port: 9100}
+  - {appareil: vps, nom: nomad-client, port: 4646}
+  - {appareil: vps, nom: nats, port: 4222}
+  - {appareil: vps, nom: gatus, port: 8090}
+  - {appareil: tour, nom: ssh, port: 22}
+  - {appareil: tour, nom: node-exporter, port: 9100}
+  - {appareil: tour, nom: nomad, port: 4646}
+  - {appareil: tour, nom: prometheus, port: 9095}
+  - {appareil: tour, nom: alertmanager, port: 9093}
+  - {appareil: tour, nom: prefect, port: 4200}
+  - {appareil: tour, nom: langfuse, port: 3000}
+  - {appareil: tour, nom: falco, port: 8767}
+  - {appareil: tour, nom: graphiti, port: 8020}
+  - {appareil: portable, nom: ssh, port: 22}
+maillage_delai: 3
+maillage_preuve: "{{ dossier_empire }}/etat/maillage.txt"
