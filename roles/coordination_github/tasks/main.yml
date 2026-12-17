@@ -112,6 +112,8 @@
     src: coordination.txt.j2
     dest: "{{ coordination_preuve }}"
     mode: "0644"
+  # Relevé d'état horodaté, réécrit à chaque passage : ce n'est pas un réglage, il ne compte pas comme un changement.
+  changed_when: false
 
 # Coordination 17/12 19:21Z : chaque nouveau commentaire sur une issue question-ocyan part en ntfy à Ocyan (2 minutes).
 - name: Dossiers des scripts et des unités systemd de l'utilisateur
