@@ -1,5 +1,41 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : Graphiti, mémoire temporelle des faits et des décisions, à côté de Honcho (rôle `graphiti_tour`, lot-graphiti)
+Décidé par : Ocyan 17/12 18:18Z. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour).
+- Quoi : Graphiti (getzep/graphiti, Apache-2.0) et son serveur MCP officiel (mcp_server du même dépôt), sur la tour, en
+  deux conteneurs Docker lancés par compose : image officielle zepai/knowledge-graph-mcp 1.1.5-standalone (graphiti-core
+  0.32.1) et falkordb/falkordb v4.24.1, figées par empreinte sha256. Honcho reste la mémoire des pairs ; Graphiti garde
+  les faits datés : un fait remplacé n'est pas effacé, il est marqué invalide avec la date du remplacement (invalid_at).
+- Pourquoi FalkorDB : c'est la base par défaut et conseillée du serveur MCP officiel, une seule base Redis légère
+  (pas de JVM comme Neo4j). Kuzu, base embarquée, n'est pas proposée par le serveur MCP (seulement falkordb et neo4j dans
+  sa configuration) et son dépôt est archivé : écartée. Le navigateur de FalkorDB (fonction officielle de l'image) reste
+  allumé, sur 127.0.0.1:13000 de la tour (3000 est pris par Langfuse). Mot de passe FalkorDB généré une fois sur la tour
+  (~/.config/empire/graphiti.env, 0600), jamais dans Git ; journal AOF allumé pour ne rien perdre entre deux instantanés.
+- Pourquoi GLM flash par agentgateway : seul modèle permis pour l'extraction (jamais le gros modèle), aucun LLM sur le
+  CPU de la tour. La tour joint la passerelle du VPS (127.0.0.1:5798) par un nouveau tunnel autossh glm-vers-tour
+  (127.0.0.1:25798 sur la tour, host_vars/vps.yml), sans ouvrir la passerelle au maillage. Le serveur MCP est en réseau
+  de l'hôte pour joindre ce tunnel, et n'écoute que sur 100.64.0.2:8020 (SERVER__HOST de l'image redit, sinon 0.0.0.0).
+  structured_output_mode json_object (réglage officiel pour un point d'accès compatible OpenAI) ; SEMAPHORE_LIMIT 1, un
+  épisode à la fois, pour ne pas faire de rafale sur le quota Ghost. Limite connue : le client OpenAI de Graphiti ne sait
+  pas poser l'en-tête X-Porte-Appelant ; la passerelle est en mode permissive, ses appels passent donc sans nom d'appelant.
+- Vecteurs : nomic-embed-text du conteneur honcho-ollama déjà en service (768 dimensions), adresse lue dans Docker à
+  chaque passage (port publié, sinon adresse du conteneur) ; le rôle s'arrête en le disant si le modèle n'y est pas.
+- Hermes : le serveur est donné à Hermes par HTTP (clé officielle url de mcp_servers, http://100.64.0.2:8020/mcp/), tous
+  ses outils allumés, seulement si sa sonde /health répond à l'instant depuis le VPS ; sinon il est retiré de config.yaml
+  (aucune session n'attend un serveur absent, leçon du lot 8b). À noter pour Ocyan : l'outil clear_graph (vide un groupe
+  entier) est donc offert à Hermes ; l'éteindre demande sa décision (colonne « Options décidées OFF par Ocyan »).
+- Preuve de travail (charte, niveau 5) : toutes les 6 h, preuve_graphiti.py (colle : client MCP officiel de l'image)
+  vide le seul groupe canari-graphiti, écrit « Pivert travaille pour Alpha » daté T1, puis « Pivert a quitté Alpha, il
+  travaille pour Beta » daté T2, et relit : vert seulement si le fait Alpha revient INVALIDE avec la date T2 (à un jour
+  près), le fait Beta valide, et la recherche temporelle invalid_at_after retrouve le fait Alpha. Battement Gatus
+  graphiti-preuve (7 h, rouge tout de suite avec la raison) ; sonde graphiti-sante (/health par le maillage). Coût : deux
+  épisodes par passage sur GLM flash. Règles de jugement essayées sans réseau dans ci/verifs.sh (--tester).
+- Registre : ligne 361 (la fiche 360 du budget bascule n'a pas encore de ligne dans le registre, rien changé à ce sujet) ;
+  fiche complète dans docs/SLO_MODULES.json (type garde, canari = le faux fait remplacé). Pas de fichier slo/ : la
+  politique n'en exige pas pour un nouveau module, le vérificateur est la sonde externe Gatus comme pour restic.
+- Renovate : nouveau motif « étiquette@sha256 » pour faire monter l'étiquette et l'empreinte d'une image ensemble ; le
+  motif d'avant ignore désormais une valeur avec « @ » (aucune ne l'avait), pour ne pas compter deux fois la même image.
+
 ## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
 - lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
 - Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).

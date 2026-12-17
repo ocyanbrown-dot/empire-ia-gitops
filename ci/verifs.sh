@@ -29,6 +29,8 @@ conftest() {
   python3 roles/eau_top/files/eau_cause.py --tester
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
+  # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).
+  python3 roles/graphiti_tour/files/preuve_graphiti.py --tester
 }
 
 budget_bascule() {

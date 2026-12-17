@@ -1,0 +1,15 @@
+# Géré par GitOps (rôle graphiti_tour). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Graphiti (getzep/graphiti, mémoire temporelle des faits, décidé par Ocyan 17/12 18:18Z), sur la tour.
+#  - {{ graphiti_tour_gatus_sante }} : le serveur MCP répond (RÉPOND, niveau 4), lu de l'extérieur par le maillage.
+#  - {{ graphiti_tour_gatus_preuve }} : battement poussé par la tour après la preuve de travail (niveau 5) : un fait écrit,
+#    remplacé par un fait plus récent, relu par le serveur MCP INVALIDE avec la date du remplacement. Rouge tout de suite
+#    si la preuve échoue (raison dans l'erreur), rouge aussi après {{ graphiti_tour_gatus_battement }} sans battement.
+endpoints:
+  - name: {{ graphiti_tour_gatus_sante }}
+    group: {{ graphiti_tour_gatus_groupe }}
+    url: "{{ graphiti_tour_url }}/health"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].status == healthy"]
+    alerts: [{type: custom, failure-threshold: 2}]
+external-endpoints:
+  - {name: {{ graphiti_tour_gatus_preuve }}, group: {{ graphiti_tour_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ graphiti_tour_gatus_battement }}}, alerts: [{type: custom, failure-threshold: 1}]}
