@@ -64,6 +64,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           TETE: ${{ github.event.pull_request.head.sha }}
+          AUTEUR: ${{ github.event.pull_request.user.login }}
+          BRANCHE: ${{ github.event.pull_request.head.ref }}
         run: |
           R="$GITHUB_REPOSITORY"
           gh api "repos/$R/pulls/$PR/files?per_page=100" --paginate --jq '.[] | "\(.status) \(.filename)"' > /tmp/fichiers.txt
@@ -73,6 +75,11 @@ jobs:
             ko=1
           fi
           frags=$(grep -E '^(added|modified|renamed) changements\.d/[^/]+\.md$' /tmp/fichiers.txt | grep -v README | cut -d' ' -f2)
+          # Issue #46 : une PR de Renovate (auteur renovate[bot], branche renovate/*) n'écrit pas de fragment ; son
+          # journal est le tableau de l'issue #2 qu'elle cite (Refs #2). CHANGEMENTS.md reste interdit pour elle aussi.
+          if [ "$AUTEUR" = "renovate[bot]" ] && [[ "$BRANCHE" == renovate/* ]]; then
+            echo "PR de Renovate : journal = issue #2, pas de fragment exigé."; exit "$ko"
+          fi
           if [ -z "$frags" ]; then
             echo "::error title=fragment manquant::Aucun fragment changements.d/<branche>.md dans cette PR (changements.d/README.md)."
             ko=1
