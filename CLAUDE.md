@@ -3,6 +3,7 @@
 Avant toute chose, lire et appliquer la charte des statuts des modules, source unique :
 
 @docs/FOCUS.md
+@docs/RAPPELS.md
 @docs/CHARTE_STATUTS.md
 
 Puis les règles de production d'Ocyan :

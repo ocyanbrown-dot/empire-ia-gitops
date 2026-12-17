@@ -16,9 +16,9 @@ for f in sorted(glob.glob("roles/*/defaults/main.yml")) + ["group_vars/all.yml"]
 valeurs["ansible_facts"] = {"env": {"HOME": "/home/x"}}
 
 env = jinja2.Environment(undefined=jinja2.StrictUndefined)
-def rendre(t, n=0):
-    r = env.from_string(t).render(**valeurs, item={})
-    return rendre(r, n + 1) if "{{" in r and n < 5 else r
+def rendre(t, n=0, item=None):
+    r = env.from_string(t).render(**valeurs, item=item if item is not None else {})
+    return rendre(r, n + 1, item) if "{{" in r and n < 5 else r
 
 lien = re.compile(r"https://[^\s\"'<>]+")
 liens, inconnus = set(), []
@@ -30,8 +30,8 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
         try:
             texte = rendre(texte)
         except jinja2.exceptions.UndefinedError as e:
-            if "item" in str(e):
-                continue  # lien de boucle : ses valeurs sont dans defaults/, lues à part ci-dessous
+            if "item" in str(e) or "item." in texte:
+                continue  # lien de boucle : rendu élément par élément plus bas (liens_de_boucle)
             inconnus.append(f"{f}:{no} {e}")
             continue
         for u in lien.findall(texte):
@@ -74,6 +74,38 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml")):
         depots.append({"nom": rendre(str(r["name"])), "uri": base, "suite": rendre(str(r["suites"])),
                        "comp": rendre(str(r.get("components", "main"))), "arch": str(r.get("architectures", "amd64")),
                        "cle": cle, "paquets": paquets, "role": f})
+# Liens de boucle (17/12, rôle verite : url = ".../{{ item.depot }}/...v{{ item.version }}/...") : chaque élément
+# de la liste de la boucle est rendu, pour que lychee vérifie le vrai lien de chaque version, pas un lien sauté.
+def chaines(v):
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from chaines(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from chaines(x)
+
+
+for f in sorted(glob.glob("roles/*/tasks/*.yml")):
+    for t in aplatir(yaml.safe_load(open(f, encoding="utf-8"))):
+        if not isinstance(t, dict) or not isinstance(t.get("loop"), str):
+            continue
+        textes = [c for k, v in t.items() if k not in ("loop", "name") for c in chaines(v) if "https://" in c and "item" in c]
+        if not textes:
+            continue
+        try:
+            elements = env.compile_expression(t["loop"].strip()[2:-2].strip())(**valeurs)
+        except Exception as e:  # noqa: BLE001
+            inconnus.append(f"{f} boucle {t.get('name')} : {e}")
+            continue
+        for el in elements or []:
+            for c in textes:
+                try:
+                    for u in lien.findall(rendre(c, item=el)):
+                        liens.add(u.rstrip(".,)"))
+                except jinja2.exceptions.UndefinedError as e:
+                    inconnus.append(f"{f} boucle {t.get('name')} : {e}")
 if "--apt" in sys.argv:
     for d in depots:
         print("\t".join([d["nom"], d["uri"], d["suite"], d["comp"], d["arch"], d["cle"], " ".join(d["paquets"])]))

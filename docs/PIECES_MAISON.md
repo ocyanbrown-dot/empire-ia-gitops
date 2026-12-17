@@ -8,6 +8,10 @@ Le bloc `amorcage/zero_maison.sh` lit ce tableau. Pour chaque pièce trouvée su
 (sonde Gatus verte). Une pièce qui tournait (unité systemd, cron, Hermes) et dont le remplaçant n'est pas en service
 devient une ligne « TROU », et chaque TROU devient un lot.
 
+Suivi à chaque passage (docs/RAPPELS.md, Ocyan 17/12 15:41) : `etat/pieces_maison_suivi.md` donne, pour chaque pièce
+retirée qui tournait, « REMPLACÉE » (remplaçant au niveau 5 EN SERVICE de la charte), « RÉPOND » (remplaçant au
+niveau 4) ou « TROU », avec le niveau et sa preuve. Écrit par `suivi_pieces.py`, appelé par le compte des modules.
+
 Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérifiées le 17/12, sauf osquery.
 
 | motif (glob) | ce que la pièce faisait | module officiel qui la remplace | sonde Gatus du remplaçant |

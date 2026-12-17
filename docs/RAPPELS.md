@@ -1,0 +1,18 @@
+# RAPPELS d'Ocyan (ce qu'il a dit de « se rappeler »)
+
+Ocyan 17/12 15:41 UTC : « quand je dis rappelle toi en note sur le surtout dans hermes directement. pcq ici ta mémoire
+se compresse. quand on le note ça ça se compresse pas ».
+
+Règle : chaque « rappelle-toi » d'Ocyan s'ajoute ici, par commit, avec la date et ses mots. Ce fichier est chargé dans
+SOUL.md de Hermes à chaque passage d'ansible-pull, juste après le focus (docs/FOCUS.md). La sonde Gatus charte-chargee
+n'est verte que si SOUL.md contient la dernière version de ce fichier. Un rappel se retire seulement quand Ocyan le dit
+ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
+
+1. **17/12, pièces maison retirées.** Ses mots : « il faudra éventuellement regarder chaque module homemade qui a été
+   supprimé pour voir si un module l'a bel et bien remplacé ou non. rappelle toi en. » Suivi automatique à chaque
+   passage : etat/pieces_maison_suivi.md (verdict REMPLACÉE seulement si le remplaçant est EN SERVICE selon la charte,
+   sinon RÉPOND ou TROU). Chaque TROU devient un lot (docs/FOCUS.md, point 5).
+2. **16/12, les portables de son père.** Ses mots : « mon père au moins 5 ordinateurs portable qui ne servent pas…
+   mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en » et « tu me diras quand il faudra le
+   faire ». À dire à Ocyan quand l'eau tient sur le VPS, la tour et le portable (etat/eau.txt) : chaque portable entre
+   alors dans le pool Prefect et le maillage Headscale. Étape d'Ocyan : installer Ubuntu sur chacun.

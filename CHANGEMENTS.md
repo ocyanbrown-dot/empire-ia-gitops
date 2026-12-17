@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : rappels d'Ocyan chargés par Hermes ; suivi des pièces maison remplacées ou TROU ; CI réparé
+- docs/RAPPELS.md (Ocyan 15:41 « quand je dis rappelle toi en note sur le surtout dans hermes directement ») : chaque
+  rappel, daté, avec ses mots. Chargé dans SOUL.md juste après le focus ; la sonde charte-chargee le vérifie.
+- suivi_pieces.py (appelé par compte_modules.py à chaque passage) : etat/pieces_maison_suivi.md donne pour chaque pièce
+  retirée qui tournait REMPLACÉE (remplaçant EN SERVICE selon la charte), RÉPOND ou TROU. Sert le point 5 du focus.
+- outils/liens_roles.py : un lien de boucle (rôle verite, `{{ item.depot }}`) faisait échouer la barrière lint depuis
+  b650740. Chaque élément de la boucle est maintenant rendu, et lychee vérifie le vrai lien de chaque archive.
+
 ## 17/12 : le focus d'Ocyan écrit et chargé partout ; lot vérité branché
 - docs/FOCUS.md (Ocyan 15:22) : Hermes sur le VPS, squelette au maximum, eau + cloud d'Anthropic, charte comprise par
   tous, zéro maison sans trou, tous les modules EN SERVICE. Chargé en tête du bloc de règles de SOUL.md d'Hermes et des

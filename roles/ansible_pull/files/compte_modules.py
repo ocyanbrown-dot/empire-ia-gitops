@@ -118,6 +118,15 @@ def releve():
         print(vc.splitlines()[1])
     except (OSError, ValueError) as x:
         print("VRAI COMPTE impossible : %s" % x)
+    # Pièces maison retirées : remplacées ou TROU (docs/RAPPELS.md, Ocyan 17/12 15:41), même relevé Gatus.
+    try:
+        import suivi_pieces
+        sondes = lire_gatus()
+        vert = {(e.get("name") or e.get("key")): bool((e.get("results") or [{}])[-1].get("success")) for e in sondes}
+        slo = json.load(open(os.path.join(ETAT, "slo_modules.json"), encoding="utf-8"))
+        print(suivi_pieces.ecrire(vert, slo, niveau, quand))
+    except Exception as x:  # noqa: BLE001 (le compte reste écrit même si le suivi échoue)
+        print("SUIVI DES PIÈCES impossible : %s" % x)
     return 0
 
 

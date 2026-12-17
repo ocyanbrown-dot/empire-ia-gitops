@@ -24,6 +24,19 @@
   changed_when: false
   failed_when: gitops_delais_essai.rc != 0 or 'DELAIS_OK' not in gitops_delais_essai.stdout
 
+- name: Suivi des pièces maison retirées, remplacées ou TROU (etat/pieces_maison_suivi.md, docs/RAPPELS.md)
+  ansible.builtin.copy:
+    src: suivi_pieces.py
+    dest: "{{ gitops_compte | dirname }}/suivi_pieces.py"
+    mode: "0755"
+
+- name: Essai du suivi des pièces maison
+  ansible.builtin.command:
+    argv: [python3, "{{ gitops_compte | dirname }}/suivi_pieces.py", --tester]
+  register: gitops_suivi_essai
+  changed_when: false
+  failed_when: gitops_suivi_essai.rc != 0 or 'SUIVI_OK' not in gitops_suivi_essai.stdout
+
 # 17/12 14:15 : définition d'Ocyan de « en service » ; champs SLO de chaque module, lus par le vrai compte.
 - name: Dossier de l'état
   ansible.builtin.file:

@@ -18,3 +18,5 @@ Règles de travail qui vont avec :
 - Ne lancer en parallèle que les lots qui ne demandent aucune étape à Ocyan (sudo, clic OAuth, création de compte).
   Un lot qui en demande une attend, et Ocyan est prévenu avant.
 - Ne pas perdre le focus : chaque lot dit en une ligne lequel des six points il sert.
+- Quand Ocyan dit « rappelle-toi », la ligne va dans docs/RAPPELS.md par commit (chargé par Hermes), jamais dans la
+  seule mémoire d'une conversation, qui se compresse.

@@ -76,8 +76,11 @@ hermes_reglages:
 # 17/12 : règles de production d'Ocyan chargées par Hermes (SOUL.md), chemin relatif au dossier du playbook.
 hermes_regles_source: docs/REGLES_PRODUCTION.md
 hermes_focus_source: docs/FOCUS.md  # Ocyan 17/12 15:22 : le focus passe avant tout le reste
+hermes_rappels_source: docs/RAPPELS.md  # Ocyan 17/12 15:41 : « rappelle toi en » s'écrit ici, chargé par Hermes
 hermes_charte_source: docs/CHARTE_STATUTS.md
-hermes_focus_texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_focus_source) }}"
+hermes_focus_seul: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_focus_source) }}"
+hermes_rappels_texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_rappels_source) }}"
+hermes_focus_texte: "{{ hermes_focus_seul }}\n\n{{ hermes_rappels_texte }}"
 hermes_charte_texte: "{{ hermes_focus_texte }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_charte_source) }}"
 hermes_regles_texte: "{{ hermes_charte_texte }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}"
 # Fichiers de règles des autres agents (Claude Code du pont dans ~/duet, agents qui travaillent dans ~/empire-ia).
