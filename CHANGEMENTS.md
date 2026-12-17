@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 00:25 UTC : Falco dit qui a lancé chaque alerte
+
+- Chaque alerte Falco porte maintenant la lignée du programme (parent, grand-parent, arrière-grand-parent) et la commande du parent (`append_output` officiel de Falco, champs JSON seulement). Le bilan toutes les 5 min les écrit, secrets masqués. But : trouver la cause des 24 lectures de /etc/shadow par python3.12 et des exécutions depuis /dev/shm vues sur le VPS, au lieu de deviner.
+- Python qui écrit son cache compilé dans un `__pycache__` de ~/.local/bin (claude-empire à chaque lancement) n'est plus une alerte. Tout autre programme qui y écrit le reste.
+- Pour chaque battement de minuterie rouge dans Gatus, gatus_rouges.txt ajoute l'état de la minuterie, le résultat du dernier passage et ses dernières erreurs, secrets masqués.
+
 ## 17/12 00:10 UTC : relevé de l'installation de Gatus et ntfy avant l'alerte directe
 - Préparation du lot 9b5 (alerte de Gatus droit au téléphone par ntfy, en plus du relais) : le rôle gatus_preuves écrit
   etat/releve_gatus_ntfy.txt (conteneurs, montages, noms des variables, réglages d'accès de ntfy), sans aucune valeur secrète.

@@ -3,7 +3,7 @@
 #  - écrit le détail des 3 dernières heures (règle, programme, fichier, image du conteneur) dans un fichier lisible ;
 #  - Gatus : rouge avec la raison en clair s'il y a eu une alerte WARNING ou plus dans les 6 dernières minutes,
 #    vert sinon. falcosidekick met déjà le rouge à l'instant ; ce bilan dit pourquoi, et remet le vert quand c'est fini.
-import collections, json, os, pathlib, subprocess, sys, urllib.parse, urllib.request
+import collections, json, os, pathlib, re, subprocess, sys, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 H = "{{ inventory_hostname }}"
@@ -25,18 +25,27 @@ def alertes(depuis):
             yield a
 
 
+SECRET = re.compile(r"(?i)(sk-[A-Za-z0-9_-]{6,}|tk_[A-Za-z0-9]{6,}|((token|secret|password|passwd|pass|key|authorization|bearer)[=: ]+)(bearer\s+)?[^ ,;]+)")
+
+
+def masque(texte, n):
+    return SECRET.sub(lambda m: (m.group(2) or "") + "***", str(texte or ""))[:n]
+
+
 def cle(a):
     f = a.get("output_fields") or {}
     image = f.get("container.image.repository") or ("hôte" if f.get("container.id") in (None, "host") else f.get("container.id"))
+    # Lignée (ajoutée par append_output de la config) : parent < grand-parent < … et commande du parent, masquée.
+    lignee = " < ".join(x for x in (f.get("proc.pname"), f.get("proc.aname[2]"), f.get("proc.aname[3]"), f.get("proc.aname[4]")) if x)
     return (a.get("priority"), a.get("rule"), f.get("proc.name") or "?", f.get("proc.exepath") or f.get("proc.pname") or "?",
-            f.get("fd.name") or f.get("fs.path.target") or "", image)
+            f.get("fd.name") or f.get("fs.path.target") or "", image, lignee or "?", masque(f.get("proc.pcmdline"), 100))
 
 
 trois_h = collections.Counter(cle(a) for a in alertes("-3h"))
 recentes = collections.Counter(cle(a) for a in alertes("-6min"))
 lignes = [f"Falco {H}, bilan {maintenant:%Y-%m-%dT%H:%M:%SZ} : {sum(recentes.values())} alerte(s) en 6 min, "
           f"{sum(trois_h.values())} en 3 h (WARNING ou plus)",
-          "nombre | priorité | règle | programme | exécutable ou parent | fichier | conteneur"]
+          "nombre | priorité | règle | programme | exécutable ou parent | fichier | conteneur | lignée | commande du parent"]
 lignes += [f"{n:6d} | " + " | ".join(str(x) for x in k) for k, n in trois_h.most_common(30)]
 texte = "\n".join(lignes) + "\n"
 JOURNAL.mkdir(mode=0o750, exist_ok=True)
@@ -51,8 +60,8 @@ if not jeton:
     print("jeton Gatus absent : bilan écrit, Gatus non prévenu", file=sys.stderr)
     sys.exit(0)
 if recentes:
-    (prio, regle, prog, exe, fichier, image), n = recentes.most_common(1)[0]
-    raison = f"{sum(recentes.values())} alerte(s) : {n} x {regle} | {prog} | {fichier} | {image}"[:180]
+    (prio, regle, prog, exe, fichier, image, lignee, pcmd), n = recentes.most_common(1)[0]
+    raison = f"{sum(recentes.values())} alerte(s) : {n} x {regle} | {prog} | {fichier} | {image} | {lignee}"[:180]
     params = {"success": "false", "error": raison}
 else:
     params = {"success": "true", "error": ""}

@@ -14,3 +14,16 @@ webserver:
   enabled: true
   listen_address: "{{ falco_web_adresse }}"
   listen_port: {{ falco_web_port }}
+# Chaque alerte porte en plus la lignée du programme (parent, grand-parent…) et la commande du parent,
+# pour trouver la cause d'une alerte sans deviner (17/12 : 24 lectures de /etc/shadow par python3.12 sur le VPS,
+# exécutions depuis /dev/shm, sans dire qui les lançait). Champs du JSON seulement, le message ne change pas.
+append_output:
+  - match:
+      source: syscall
+    extra_fields:
+      - proc.cmdline
+      - proc.pcmdline
+      - proc.aname[2]
+      - proc.aname[3]
+      - proc.aname[4]
+      - user.name

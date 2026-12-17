@@ -40,12 +40,15 @@
   priority: WARNING
   tags: [empire_ia, aide_relais, filesystem]
 
+# 17/12 : python écrit le cache compilé de claude-empire dans ~/.local/bin/__pycache__ à chaque lancement.
+# Exclu seulement quand c'est python lui-même qui écrit dans un __pycache__ : tout autre programme qui y écrit reste une alerte.
 - rule: Ecriture dans un dossier stable de godadmin (Empire IA)
-  desc: Ecriture dans ~/.ssh, ~/.local/bin, ~/.config/systemd, .bashrc ou .profile de godadmin, hors Ansible.
+  desc: Ecriture dans ~/.ssh, ~/.local/bin, ~/.config/systemd, .bashrc ou .profile de godadmin, hors Ansible et caches .pyc.
   condition: >
     ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_utilisateur))
      or (empire_renommage and fs.path.target pmatch (empire_chemins_utilisateur)))
     and not proc.name in (empire_ecrivains_legitimes) and not proc.name in (uv, uvx) and not empire_ansible
+    and not ((fd.name contains "/__pycache__/" or fs.path.target contains "/__pycache__/") and proc.name startswith python)
     and container.id = host
   output: "Ecriture utilisateur fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
   priority: WARNING
