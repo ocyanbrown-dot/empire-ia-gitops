@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : le focus d'Ocyan écrit et chargé partout ; lot vérité branché
+- docs/FOCUS.md (Ocyan 15:22) : Hermes sur le VPS, squelette au maximum, eau + cloud d'Anthropic, charte comprise par
+  tous, zéro maison sans trou, tous les modules EN SERVICE. Chargé en tête du bloc de règles de SOUL.md d'Hermes et des
+  fichiers des agents (CLAUDE.md, AGENTS.md), avant la charte.
+- Lot vérité (branche lot-verite, fusionnée) : Prometheus, Alertmanager, blackbox_exporter et règles Sloth sur la tour,
+  sondes Gatus slo-* côté VPS. Testé dans le bac à sable avec les binaires officiels (promtool, amtool, blackbox
+  --config.check, sloth validate et generate). Sert le point 6 du focus : chaque module a un vérificateur indépendant.
+
 ## 17/12 : rôle `verite` branché (Ocyan 14:20 « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP »)
 - `site.yml` : `verite` ajouté au play de la tour (tag verite) : Prometheus 9095 (127.0.0.1 et maillage), Alertmanager 9093,
   blackbox_exporter 9115, règles Sloth compilées depuis slo/*.yaml, en unités systemd utilisateur, sans sudo.
