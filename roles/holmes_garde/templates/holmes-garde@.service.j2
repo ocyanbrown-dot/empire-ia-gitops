@@ -1,0 +1,18 @@
+# Géré par GitOps (rôle holmes_garde). Une analyse par HolmesGPT de l'alerte %i d'Alertmanager, par GLM flash via le
+# proxy LiteLLM (chaque appel tracé dans Langfuse). Lancé par ansible-pull, jamais en boucle.
+[Unit]
+Description=HolmesGPT analyse l'alerte %i (GLM flash par le proxy LiteLLM)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=OPENAI_API_BASE={{ holmes_garde_api_base }}
+Environment=OPENAI_API_KEY=proxy-passage-sans-cle
+ExecStart=/usr/bin/docker run --rm --network host --cpus {{ holmes_garde_cpus }} --memory {{ holmes_garde_memoire }} \
+  -e OPENAI_API_BASE -e OPENAI_API_KEY \
+  -v {{ holmes_garde_dossier }}/config.yaml:/etc/holmes/config.yaml:ro \
+  {{ holmes_garde_image }} investigate alertmanager --config-file /etc/holmes/config.yaml \
+  --alertmanager-url {{ holmes_garde_alertmanager_url }} --alertmanager-alertname %i
+StandardOutput=file:{{ holmes_garde_resultat }}
+StandardError=journal
+TimeoutStartSec=900

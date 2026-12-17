@@ -33,6 +33,12 @@ tunnels_autossh:
     description: "Langfuse de la tour visible sur le VPS en 127.0.0.1:13100 (traces du proxy LiteLLM)"
     options: "-L 127.0.0.1:13100:127.0.0.1:3100"
     hote: tour
+  # HolmesGPT (rôle holmes_garde, issue #49) : l'Alertmanager de la tour (127.0.0.1:9093 là-bas) vu sur le VPS en
+  # 127.0.0.1:19093, pour l'analyse d'une vraie alerte, sans ouvrir Alertmanager au maillage.
+  - nom: alertmanager-vers-vps
+    description: "Alertmanager de la tour visible sur le VPS en 127.0.0.1:19093 (HolmesGPT)"
+    options: "-L 127.0.0.1:19093:127.0.0.1:9093"
+    hote: tour
 
 # Adresse locale de ntfy sur le VPS (NTFY_LOCAL de ~/.config/empire/ntfy.env, jamais dans Git), cible du tunnel
 # ntfy-vers-tour. Sans NTFY_LOCAL : l'adresse du conteneur ntfy que Gatus sonde (conf.d/00-base.yaml).

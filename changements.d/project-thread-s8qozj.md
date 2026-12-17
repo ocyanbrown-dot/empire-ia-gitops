@@ -1,4 +1,14 @@
-## 17/12 22:30Z : passage obligé, proxy LiteLLM devant chaque appel Claude du VPS (FOCUS point 2 et point 6, issue #49)
+## 17/12 21:45Z : HolmesGPT branché sur GLM flash par le proxy LiteLLM (FOCUS point 6, issue #49)
+- Nouveau rôle holmes_garde (VPS, sans sudo) : image officielle robustadev/holmes:0.49.0 figée par empreinte, configuration
+  seulement (modèle openai/glm-flash par le proxy du rôle passage_litellm, Alertmanager et Prometheus de la tour). Jamais
+  l'abonnement Claude : les conditions d'Anthropic l'interdisent à une application tierce.
+- Une analyse d'une vraie alerte (la plus ancienne qui tire, hors Watchdog), une seule fois, résultat dans
+  etat/garde_derive_holmes.txt. Rien n'est lancé tant que le quota de la semaine de Ghost est épuisé
+  (etat/ghost_quota.json, remise à zéro lun 21/12 06:00 ET) : le premier passage après la lance.
+- Tunnel autossh alertmanager-vers-vps (-L 127.0.0.1:19093 vers 9093 de la tour) : Alertmanager ne répond pas encore sur
+  le maillage (etat/maillage.txt du 17/12 21:32 UTC, alertmanager 9093 : NON).
+
+## 17/12 21:30Z : passage obligé, proxy LiteLLM devant chaque appel Claude du VPS (FOCUS point 2 et point 6, issue #49)
 - Décidé par Ocyan 17/12 21:12 UTC (« fait ce qui a a faire », « FAIS MARCHER LANGFUSE (EN SERVICE) »).
 - Nouveau rôle passage_litellm (VPS, sans sudo) : proxy officiel BerriAI/litellm v1.114.0 et Redis 8.8, images figées
   par empreinte, en conteneurs, sur 127.0.0.1:4000 (unité et port distincts de l'ancienne litellm-glm.service retirée ;
