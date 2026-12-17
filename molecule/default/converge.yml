@@ -24,6 +24,7 @@
     # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
     - role: modules_retires
       modules_retires_utilisateur: [unite-absente-molecule.service]
+      modules_retires_fichiers_utilisateur: [unite-absente-molecule.service]
     - node_exporter
     - atop
     - onwatch

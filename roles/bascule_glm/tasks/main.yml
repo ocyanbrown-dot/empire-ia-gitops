@@ -33,6 +33,14 @@
   changed_when: false
   when: not ansible_check_mode
 
+- name: Essai du message « quota Ghost hebdo épuisé » (sans réseau), rouge s'il ne sort pas comme attendu
+  ansible.builtin.command:
+    argv: [python3, "{{ bascule_glm_scripts }}/garde_ghost.py", tester]
+  register: garde_ghost_tester
+  changed_when: false
+  failed_when: garde_ghost_tester.rc != 0 or 'GARDE_MSG_OK' not in garde_ghost_tester.stdout
+  when: not ansible_check_mode
+
 - name: Essai synthétique de la garde GLM (une fois, avec une vraie alerte ntfy marquée ESSAI), rouge si elle ne coupe pas
   ansible.builtin.command:
     argv:

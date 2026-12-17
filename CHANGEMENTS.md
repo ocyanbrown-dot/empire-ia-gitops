@@ -1,5 +1,17 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : suites de zéro maison et d'agentgateway (ADR 0010, FOCUS point 5)
+- evolution-traits (VPS) : son programme scripts/evolution.py a été retiré (e13a8006 de ~/empire-ia), l'unité échouait
+  (code 2). Le remplaçant désigné, DSPy + GEPA, n'est pas installé : timer et service retirés par le rôle
+  modules_retires (nouvelle liste modules_retires_fichiers_utilisateur, reset-failed). La pièce est déclarée dans
+  docs/PIECES_MAISON.md (section « hors inventaire ») et suivi_pieces.py calcule son verdict ; sonde du remplaçant
+  `dspy` au lieu de `langfuse`.
+- Gatus : l41-litellm-http devient l41-agentgateway-http (5798/v1/models liste le flash), réécrite par gatus_preuves.
+- garde_ghost.py : 429 de Ghost lu (usage ou journal de la porte) → « quota Ghost hebdo épuisé (429, reset … ET) »,
+  calculé, sur garde-glm et ghost-quota-semaine ; compte_modules.py met ce message en tête de la cause de
+  transaction-glm et repli-quota-glm (restées rouges : seule la cause change). Essai sans réseau à chaque passage.
+- litellm-glm.service arrêté et désactivé (conflit de port 5798 avec agentgateway), fichiers gardés.
+
 ## 17/12 : rappel Eversell ; règle « aucune panne sans preuve mesurée »
 - docs/RAPPELS.md : rappel 3 (Ocyan 16:09, REA Eversell, pas une priorité).
 - docs/FOCUS.md : une panne ou une perte ne s'annonce qu'avec la preuve mesurée du travail manquant. Le tri du 17/12

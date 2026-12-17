@@ -7,7 +7,7 @@ import datetime, glob, json, os, re, sqlite3, subprocess, sys, urllib.request
 E = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = os.path.expanduser("~")
 OTTOO = os.path.join(H, ".hermes/scripts/ottoo/state/ottoo.db")
-ROUGES = ("l49-proactivite", "publication-recente", "taches-lancees-jour", "heartbeat-ame", "transaction-glm")
+ROUGES = ("l49-proactivite", "publication-recente", "taches-lancees-jour", "heartbeat-ame", "transaction-glm", "repli-quota-glm", "garde-glm")
 L = []
 
 
@@ -59,6 +59,12 @@ for compte in ("alwaysgraceblair", "nicoleandjacques"):
     except Exception as x:
         L.append("workflow %s : pas de dernier cycle (%s)" % (compte, type(x).__name__))
 # 4. sondes rouges : état Gatus et qui les pointe
+# quota Ghost lu par garde_ghost.py : un rouge GLM dû au quota vide n'est pas une panne (ADR 0010)
+try:
+    q = json.load(open(os.path.join(E, "etat/ghost_quota.json")))
+    L.append("quota Ghost (garde_ghost.py, %s) : %s" % (q.get("maj"), q.get("message") or "pas de refus ni de semaine vide lus"))
+except Exception as x:
+    L.append("quota Ghost : etat/ghost_quota.json illisible (%s)" % type(x).__name__)
 try:
     s = json.load(urllib.request.urlopen("http://127.0.0.1:8090/api/v1/endpoints/statuses?page=1&pageSize=1000", timeout=10))
     for e in s:

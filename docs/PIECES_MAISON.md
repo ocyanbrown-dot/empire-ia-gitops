@@ -113,7 +113,7 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `ecrire_atomique*` | écriture atomique | module copy d'Ansible | - |
 | `coeur*` | boucle principale de Hermes | cron et skills de Hermes + horaires Prefect | hermes |
 | `conscience*` | auto-surveillance | Gatus + ntfy | gatus |
-| `evolution*` | auto-amélioration | DSPy + GEPA sur les jeux de données Langfuse | langfuse |
+| `evolution*` | auto-amélioration | DSPy + GEPA sur les jeux de données Langfuse | dspy |
 | `boucle*` | boucle de décision | horaires Prefect + cron de Hermes | hermes |
 | `autonomie*` | autonomie | cron de Hermes | hermes |
 | `reveil_*` | réveil de Hermes | cron de Hermes + systemd Restart= | hermes |
@@ -156,3 +156,16 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `yolo_*` | permissions | réglages officiels de Claude Code | - |
 | `*.ps1` | script Windows | stratégies Windows appliquées une fois (lot portable) | - |
 | `*` | (à décrire : lire la pièce) | à désigner | - |
+
+La sonde du remplaçant de `evolution*` est celle de DSPy + GEPA (registre 261, clé `dspy`), pas celle de Langfuse :
+Langfuse qui répond ne prouve pas que les consignes s'améliorent (ADR 0010).
+
+## Pièces retirées hors inventaire
+
+Pièces retirées après l'inventaire du lot zéro maison (etat/pieces_maison.md) alors qu'une unité les lançait encore.
+`suivi_pieces.py` les ajoute comme pièces qui tournaient ; leur verdict (REMPLACÉE, RÉPOND ou TROU) reste calculé.
+Une ligne ne se retire que lorsque le verdict calculé est REMPLACÉE.
+
+| machine | pièce | ce qu'elle faisait | unités retirées |
+|---|---|---|---|
+| vps | `~/empire-ia/scripts/evolution.py` | auto-amélioration, lancée par evolution-traits.timer (rôle exact à relire dans e13a8006 de ~/empire-ia) | evolution-traits.service et .timer (ADR 0010) |

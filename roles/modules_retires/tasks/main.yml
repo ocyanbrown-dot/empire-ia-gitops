@@ -29,6 +29,33 @@
     msg: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'eq', 'not-found') | map(attribute='item') | list }}"
   when: modules_retires_etat_utilisateur.results | selectattr('stdout', 'eq', 'not-found') | list | length > 0
 
+# 17/12 (FOCUS point 5) : une unité dont le programme a été retiré (evolution-traits, scripts/evolution.py supprimé par
+# le lot zéro maison) échouait à chaque minuterie (code 2). Ses fichiers partent, systemd les oublie, l'échec est effacé.
+- name: Fichiers d'unités retirées (programme déjà absent) supprimés du disque
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: "{{ modules_retires_fichiers_utilisateur }}"
+  register: modules_retires_fichiers
+
+- name: Échec des unités retirées effacé dans systemd (reset-failed)
+  ansible.builtin.command:
+    argv: [systemctl, --user, reset-failed, "{{ item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ modules_retires_fichiers.results | selectattr('changed') | map(attribute='item') | list }}"
+  register: modules_retires_reset
+  changed_when: modules_retires_reset.rc == 0
+  failed_when: false
+
+- name: Rechargement de systemd après retrait des fichiers
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  when: modules_retires_fichiers.results | selectattr('changed') | list | length > 0
+
 - name: État de chargement des modules retirés (unités système)
   ansible.builtin.command:
     argv: [systemctl, show, -p, LoadState, --value, "{{ item }}"]

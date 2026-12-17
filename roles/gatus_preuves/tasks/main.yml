@@ -26,6 +26,52 @@
   changed_when: "'commite' in commit_gatus.stdout"
   when: conf_gatus.changed and not ansible_check_mode
 
+# 17/12 (ADR 0010) : 127.0.0.1:5798 est agentgateway (ADR 0009), plus LiteLLM. La sonde l41-litellm-http interrogeait
+# une adresse propre à LiteLLM, qui ne dit rien d'agentgateway. Elle devient l41-agentgateway-http :
+# /v1/models d'agentgateway doit lister le flash (aucune inférence, donc verte même quand le quota Ghost est vide ;
+# la consommation réelle reste mesurée par transaction-glm). Le nom porte « agentgateway », la clé du registre (169).
+- name: Fichiers de Gatus qui portent encore la sonde LiteLLM l41
+  ansible.builtin.find:
+    paths: "{{ gatus_confd }}"
+    patterns: "*.yaml"
+    contains: ".*name: l41-litellm-http,.*"
+  register: sonde_l41
+
+- name: Sonde l41 sur agentgateway (le groupe d'origine est gardé)
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '^(\s*)- \{name: l41-litellm-http, group: ([^,]+),.*$'
+    replace: '\1- {{ gatus_l41_agentgateway }}'
+  loop: "{{ sonde_l41.files }}"
+  loop_control: {label: "{{ item.path | basename }}"}
+  register: sonde_l41_faite
+
+- name: Sonde l41 encore là sous une autre forme ? (rien n'est deviné, la ligne est seulement signalée)
+  ansible.builtin.command:
+    argv: [grep, -rn, l41-litellm-http, "{{ gatus_confd }}"]
+  register: sonde_l41_reste
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Sonde l41 restée sur LiteLLM, à reprendre à la main dans le dépôt
+  ansible.builtin.debug:
+    msg: "{{ sonde_l41_reste.stdout_lines }}"
+  when: sonde_l41_reste.rc == 0
+
+- name: Le changement de la sonde l41 est commité avec sa raison
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git add -- {{ sonde_l41_faite.results | selectattr('changed') | map(attribute='item.path') | map('quote') | join(' ') }}
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : l41-litellm-http devient l41-agentgateway-http (5798 = agentgateway, ADR 0009 et 0010)"
+    echo commite
+  register: commit_l41
+  changed_when: "'commite' in commit_l41.stdout"
+  when: sonde_l41_faite is changed and not ansible_check_mode
+
 - name: Dossier des scripts
   ansible.builtin.file:
     path: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"

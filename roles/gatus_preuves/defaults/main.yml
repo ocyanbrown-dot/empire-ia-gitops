@@ -9,3 +9,7 @@ renovate_depot: ocyanbrown-dot/empire-ia-gitops
 renovate_tableau: 2
 models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"
 gatus_url: http://127.0.0.1:8090
+# Sonde l41 (ADR 0010) : passerelle LLM 127.0.0.1:5798 = agentgateway. \2 = groupe de la ligne d'origine (regex du rôle).
+gatus_l41_agentgateway: >-
+  {name: l41-agentgateway-http, group: \2, url: "http://127.0.0.1:5798/v1/models", interval: 2m,
+  conditions: ["[STATUS] == 200", "[BODY] == pat(*glm-5-3-flash-uncensored*)"], alerts: [{type: custom}]}

@@ -10,6 +10,7 @@ envoie le compte sur ntfy quand il change (même configuration que la garde GLM 
   compte_modules.py --tester   essai sans réseau ; imprime COMPTE_OK
 """
 import base64
+import datetime
 import json
 import os
 import sys
@@ -19,6 +20,10 @@ import urllib.request
 HOME = os.path.expanduser("~")
 ETAT = os.path.join(HOME, "empire-ia", "etat")
 GATUS = "http://127.0.0.1:8090/api/v1/endpoints/statuses?page=1&pageSize=1000"
+# Sondes qui passent par Ghost : quand garde_ghost.py lit le quota hebdo vide (etat/ghost_quota.json, < 10 min),
+# leur rouge porte ce message au lieu de « condition fausse » : un quota vide n'est pas une panne (ADR 0010).
+SONDES_GHOST = ("transaction-glm", "repli-quota-glm", "garde-glm", "ghost-quota-semaine")
+FRAIS_QUOTA = 600
 NTFY_ENV = os.path.join(HOME, ".config/empire/ntfy.env")
 
 
@@ -27,7 +32,17 @@ def lire_gatus():
         return json.load(r)
 
 
-def classer(sondes):
+def cause_quota(maintenant=None):
+    """Message de garde_ghost.py si le quota Ghost est lu vide ou refusé depuis moins de 10 min, sinon None."""
+    try:
+        q = json.load(open(os.path.join(ETAT, "ghost_quota.json"), encoding="utf-8"))
+        age = (maintenant or datetime.datetime.now().astimezone()) - datetime.datetime.fromisoformat(q["maj"])
+        return q.get("message") if age.total_seconds() < FRAIS_QUOTA else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def classer(sondes, quota=None):
     """Rend (en_service, pas_en_service) : listes de (groupe, nom, cause)."""
     oui, non = [], []
     for e in sondes:
@@ -38,7 +53,11 @@ def classer(sondes):
             oui.append(ligne)
         else:
             erreurs = dernier.get("errors") or []
-            cause = "; ".join(erreurs)[:140] if erreurs else ("aucun résultat encore" if not res else "condition fausse")
+            conds = [c.get("condition") for c in dernier.get("conditionResults") or [] if not c.get("success")]
+            cause = "; ".join(erreurs)[:140] if erreurs else ("aucun résultat encore" if not res else
+                                                            "condition fausse" + (" : " + "; ".join(conds)[:120] if conds else ""))
+            if quota and ligne[1] in SONDES_GHOST and not cause.startswith(quota):
+                cause = (quota + " ; " + cause)[:200]
             non.append(ligne[:2] + (cause,))
     return sorted(oui), sorted(non)
 
@@ -87,7 +106,7 @@ def releve():
     quand = time.strftime("%d/%m %H:%M")
     os.makedirs(ETAT, exist_ok=True)
     try:
-        oui, non = classer(lire_gatus())
+        oui, non = classer(lire_gatus(), cause_quota())
     except Exception as e:
         with open(os.path.join(ETAT, "compte_modules.txt"), "w", encoding="utf-8") as f:
             f.write("COMPTE DES MODULES : Gatus illisible à %s (%s)\n" % (quand, type(e).__name__))
@@ -212,6 +231,11 @@ def tester():
     oui, non = classer(sondes)
     if len(oui) != 1 or len(non) != 2 or non[0][2] != "heartbeat manqué" or non[1][2] != "aucun résultat encore":
         ko.append("classement %r %r" % (oui, non))
+    q = "quota Ghost hebdo épuisé (429, reset lun 21/12 06:00 ET)"
+    oui2, non2 = classer([{"name": "transaction-glm", "results": [{"success": False, "conditionResults": [
+        {"condition": "[STATUS] (429) == 200", "success": False}]}]}, {"name": "racine-vps", "results": [{"success": False}]}], q)
+    if non2[1][2] != q + " ; condition fausse : [STATUS] (429) == 200" or non2[0][2] != "condition fausse":
+        ko.append("cause quota Ghost %r" % non2)
     t = texte("maintenant", oui, non)
     if "1 sondes vertes sur 3" not in t or "ROUGE  gitops" not in t:
         ko.append("texte")

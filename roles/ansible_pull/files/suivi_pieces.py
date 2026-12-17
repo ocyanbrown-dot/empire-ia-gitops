@@ -6,6 +6,8 @@ pour voir si un module l'a bel et bien remplacé ou non ». Et 15:22 : « bien r
 
 Colle seulement. Lit à chaque passage d'ansible-pull (appelé par compte_modules.py) :
   - etat/pieces_maison.md : l'inventaire du lot zéro maison (une ligne par pièce, son statut avant retrait) ;
+  - la section « Pièces retirées hors inventaire » de docs/PIECES_MAISON.md : pièces retirées après l'inventaire
+    (ex. scripts/evolution.py, ADR 0010), qui tournaient par une unité ; elles s'ajoutent comme « active » ;
   - docs/PIECES_MAISON.md du clone : motif de la pièce -> module officiel -> sonde Gatus du remplaçant ;
   - Gatus et etat/slo_modules.json : le niveau du remplaçant selon la charte (fonction niveau() de compte_modules.py).
 Écrit etat/pieces_maison_suivi.md et pieces_maison_suivi.json. Règle : une pièce qui tournait (statut « active »)
@@ -32,13 +34,25 @@ def lignes_tableau(texte):
             yield [c.strip() for c in l.strip("|").split("|")]
 
 
+HORS_INVENTAIRE = "## Pièces retirées hors inventaire"
+
+
 def motifs(texte_doc):
     """[(motif, module, sonde)] dans l'ordre : le premier motif qui correspond gagne."""
     out = []
-    for c in lignes_tableau(texte_doc):
+    for c in lignes_tableau(texte_doc.split(HORS_INVENTAIRE)[0]):
         if len(c) >= 4 and c[0].startswith("`"):
             out.append((c[0].strip("`"), c[2], c[3]))
     return out
+
+
+def hors_inventaire(texte_doc):
+    """[(machine, pièce, « active », ce qu'elle faisait)] : retirées après l'inventaire alors qu'une unité les lançait."""
+    if HORS_INVENTAIRE not in texte_doc:
+        return []
+    section = texte_doc.split(HORS_INVENTAIRE, 1)[1].split("\n## ", 1)[0]
+    return [(c[0], c[1].strip("`"), "active", c[2]) for c in lignes_tableau(section)
+            if len(c) >= 3 and c[0] != "machine"]
 
 
 def pieces(texte_etat):
@@ -59,7 +73,8 @@ def niveau_remplacant(sonde, vert, slo, niveau):
     """Niveau charte du module qui porte cette sonde ; sinon niveau déduit de la sonde seule."""
     if not sonde or sonde == "-":
         return None, "aucune sonde désignée"
-    for m in slo.get("modules", []):
+    # un module décidé passe avant un doublon non décidé qui porte la même clé (ex. DSPy l07 et DSPy + GEPA)
+    for m in sorted(slo.get("modules", []), key=lambda m: m.get("decision") != "décidé"):
         cles = [m.get("sonde_sante") or "", m.get("sonde_slo") or "", m.get("cle_sonde") or ""]
         if any(c and len(c) >= 4 and (c == sonde or c in sonde or sonde in c) for c in cles):
             nv, pourquoi = niveau(m, vert)
@@ -75,7 +90,10 @@ def niveau_remplacant(sonde, vert, slo, niveau):
 def suivre(texte_etat, texte_doc, vert, slo, niveau, quand):
     regles = motifs(texte_doc)
     rangs, detail = {"REMPLACÉE": 0, "RÉPOND": 0, "TROU": 0, "SANS OBJET": 0}, []
-    for machine, piece, statut, faisait in pieces(texte_etat):
+    declarees = hors_inventaire(texte_doc)
+    vues = {(m, os.path.basename(p.split(" ")[0])) for m, p, _, _ in declarees}
+    toutes = [x for x in pieces(texte_etat) if (x[0], os.path.basename(x[1].split(" ")[0])) not in vues] + declarees
+    for machine, piece, statut, faisait in toutes:
         nom = os.path.basename(piece.split(" ")[0])
         module, sonde = "à désigner", "-"
         for motif, mod, sd in regles:
@@ -131,7 +149,9 @@ def tester():
     from compte_modules import niveau
     doc = "| motif | x | y | z |\n|---|---|---|---|\n| `*.bak*` | copie | aucun : l'historique git | - |\n" \
           "| `backup*` | sauvegarde | restic | restic |\n| `publier*` | publication | flux Prefect reel | flux-reel |\n" \
-          "| `alarme*` | alarmes | Gatus + ntfy | gatus |\n| `*` | ? | à désigner | - |\n"
+          "| `alarme*` | alarmes | Gatus + ntfy | gatus |\n| `*` | ? | à désigner | - |\n" \
+          "\n## Pièces retirées hors inventaire\n\n| machine | pièce | ce qu'elle faisait | unités retirées |\n|---|---|---|---|\n" \
+          "| vps | `~/s/backup-tard.sh` | sauvegarde tardive | backup-tard.timer |\n| vps | `~/s/a.py.bak1` | copie | - |\n"
     etat = "## vps : 5\n\n| pièce | statut | pourquoi | ce qu'elle faisait | module | remplaçant |\n|---|---|---|---|---|---|\n" \
            "| ~/s/backup-mirror.sh | active | x | sauvegarde | restic | ? |\n| ~/s/publier_approuves.py | active | x | publication | p | ? |\n" \
            "| ~/s/alarme.py | active | x | alarmes | g | ? |\n| ~/s/truc.py | active | x | ? | ? | ? |\n" \
@@ -140,10 +160,16 @@ def tester():
     slo = {"modules": [{"numero": 1, "module": "Gatus", "decision": "décidé", "cle_sonde": "gatus", "sonde_sante": "gatus-sante", "sonde_slo": ""}]}
     texte, c = suivre(etat, doc, vert, slo, niveau, "m")
     ko = []
-    if (c["TROU"], c["RÉPOND"], c["REMPLACÉE"], c["SANS OBJET"]) != (3, 1, 0, 1):
+    # backup-tard.sh : déclarée hors inventaire, restic sans sonde -> TROU ; a.py.bak1 déclarée active mais copie -> sans objet
+    if (c["TROU"], c["RÉPOND"], c["REMPLACÉE"], c["SANS OBJET"]) != (4, 1, 0, 1):
         ko.append("compte %r" % c)
-    if "| TROU | vps | ~/s/truc.py |" not in texte or "| RÉPOND | vps | ~/s/alarme.py |" not in texte:
+    if "| TROU | vps | ~/s/truc.py |" not in texte or "| RÉPOND | vps | ~/s/alarme.py |" not in texte \
+            or "| TROU | vps | ~/s/backup-tard.sh | sauvegarde tardive |" not in texte:
         ko.append("lignes")
+    dspy = {"modules": [{"numero": 61, "module": "DSPy l07", "decision": "non décidé", "cle_sonde": "dspy"},
+                        {"numero": 261, "module": "DSPy + GEPA", "decision": "décidé", "cle_sonde": "dspy"}]}
+    if "DSPy + GEPA" not in (niveau_remplacant("dspy", {}, dspy, niveau)[1]):
+        ko.append("le module décidé doit passer avant son doublon non décidé")
     print("SUIVI_OK" if not ko else "SUIVI_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
