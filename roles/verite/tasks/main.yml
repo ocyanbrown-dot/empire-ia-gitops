@@ -213,3 +213,40 @@
   delegate_to: localhost
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
+
+- name: Mesures Langfuse lues dans Prometheus de la tour (canari et compteurs du worker)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/query?query={{ item.requete | urlencode }}"
+    return_content: true
+  loop:
+    - {nom: "Cibles langfuse (statsd-exporter) en marche", requete: 'sum(up{job="langfuse"})'}
+    - {nom: "Échantillons statsd reçus du worker (1 h)", requete: 'sum(increase(statsd_exporter_samples_total{job="langfuse"}[1h]))'}
+    - {nom: "Séries langfuse_queue_jobs_total", requete: 'count(langfuse_queue_jobs_total)'}
+    - {nom: "Jobs ingestion terminés (1 h)", requete: 'sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h]))'}
+    - {nom: "Canari langfuse réussi (dernier essai)", requete: 'probe_success{job="canari-langfuse"}'}
+    - {nom: "Code HTTP du canari langfuse", requete: 'probe_http_status_code{job="canari-langfuse"}'}
+  loop_control: {label: "{{ item.nom }}"}
+  register: verite_diag_langfuse
+  failed_when: false
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Diagnostic Langfuse de la tour écrit sur le VPS (aucune clé, seulement présent ou absent)
+  ansible.builtin.copy:
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_langfuse_tour.txt"
+    mode: "0644"
+    content: |
+      Diagnostic Langfuse vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
+      Dossier du compose Langfuse trouvé : {{ langfuse_tour_dossier | default('') or 'non trouvé' }}
+      Clé publique du projet (LANGFUSE_INIT_PROJECT_PUBLIC_KEY) dans son .env : {{ 'présente'
+        if (langfuse_canari_cles | default({})).public | default('') | length > 0 else 'absente' }}
+      Clé secrète du projet (LANGFUSE_INIT_PROJECT_SECRET_KEY) dans son .env : {{ 'présente'
+        if (langfuse_canari_cles | default({})).secret | default('') | length > 0 else 'absente' }}
+
+      == Mesures Prometheus de la tour ==
+      {% for r in (verite_diag_langfuse.results | default([])) %}
+      {{ r.item.nom }} : {{ ((r.json | default({})).data | default({})).result | default([])
+         | map(attribute='value') | map('last') | list | join(', ') or 'aucune donnée' }}
+      {% endfor %}
+  delegate_to: localhost
+  when: not ansible_check_mode
