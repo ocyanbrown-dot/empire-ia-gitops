@@ -43,6 +43,10 @@ k={"max_spawn": int(x.group(1))} if m and (x:=re.search(r"^    max_spawn: *(\d+)
 ouvert=re.search(r"lancement de sessions par Hermes en pause\.\*\*(?![^\n]*fait le)", r) is not None
 if ouvert and k.get("max_spawn") != 0:
     sys.exit("FAUX RAPPELS 4 ouvert mais kanban.max_spawn n'est pas 0")
+a=re.search(r"^  approvals:\n    deny:\n((?:      - .*\n)+)", d, re.M)
+deny=a.group(1) if a else ""
+if ouvert and not ("*claude*--cloud*" in deny and "*claude-tache*lancer*" in deny):
+    sys.exit("FAUX RAPPELS 4 ouvert mais approvals.deny ne bloque pas claude --cloud et claude-tache lancer")
 print("PAUSE_KANBAN_OK" if ouvert else "PAUSE_KANBAN_LEVEE")
 PY
 }

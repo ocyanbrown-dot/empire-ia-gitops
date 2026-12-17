@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : lot-squelette-7, pause [R-04] étendue aux tâches cron qui lançaient elles-mêmes claude --cloud (FOCUS point 1)
+- Mesuré : max_spawn 0 arrête le répartiteur kanban, mais heartbeat-ame (HEARTBEAT.md, « claude-tache lancer ») a lancé
+  `claude --cloud restic-tour-absent` au battement de 14:25 EST (heartbeat.jsonl), et approfondissement le prévoit aussi.
+- `hermes_config` : `approvals.deny` (règle officielle de Hermes, avant tout mode d'approbation, même cron approve)
+  bloque `*claude*--cloud*` et `*claude-tache*lancer*`. heartbeat-ame et approfondissement continuent de tourner.
+  Pendant la pause, la file vers une session cloud existante (claude -p … --cloud <id>) est bloquée elle aussi.
+- Relance : `deny: []` et `max_spawn: 1` par commit, [R-04] marqué fait ; ci/verifs.sh refuse le contraire.
+
 ## 17/12 19:45Z : eau, chaque play utilisateur sauté quand le commit ne touche rien qu'il lit
 - Mesuré (etat/eau_cause_vps.txt, 14:10 EST, 29 min) : empire-gitops-rapide = 11,2 % de la capacité du VPS ; il
   rejouait tous les plays à chaque commit vert, la tour par SSH depuis le VPS.
