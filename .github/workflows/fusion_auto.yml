@@ -28,7 +28,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       (startsWith(github.event.workflow_run.head_branch, 'claude/project-thread-') ||
        startsWith(github.event.workflow_run.head_branch, 'claude/hermes-'))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Fusionner la PR si sa tête est le commit testé, puis relancer les Barrières sur main
