@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "mode": "full",
-  "description": "Empire IA : Renovate ouvre une PR pour chaque version figée qui vieillit (rôles Ansible, collections, pip, actions GitHub, images Docker, jobs Nomad annotés). Chaque PR cite Refs #2 et passe les barrières ; Renovate la fusionne lui-même seulement quand toutes les barrières sont vertes (Ocyan 17/12 18:32Z, fusion automatique ; issue #46), puis ansible-pull l'applique.",
+  "description": "Empire IA : Renovate ouvre une PR pour chaque version figée qui vieillit (rôles Ansible, collections, pip, actions GitHub, images Docker, jobs Nomad annotés). Chaque PR cite Refs #2 et passe les barrières ; Renovate la fusionne lui-même seulement quand toutes les barrières sont vertes (Ocyan 17/12 18:32Z, fusion automatique ; issue #46), puis ansible-pull l'applique. PAUSE 17/12 22:44Z (Ocyan : « le seul module qu'on complète jusqu'à en service c'est: ansible-pull. rien d'autres ») : Renovate ouvre encore ses PR mais ne fusionne plus rien seul ; automerge revient à true quand ansible-pull est EN SERVICE (issue #21).",
   "extends": [
     "config:recommended"
   ],
@@ -11,7 +11,7 @@
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 3,
   "prHourlyLimit": 0,
-  "automerge": true,
+  "automerge": false,
   "rebaseWhen": "conflicted",
   "labels": [
     "renovate"
