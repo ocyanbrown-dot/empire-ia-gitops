@@ -6,8 +6,10 @@ Colle seulement. La mesure est celle de systemd lui-même (comptabilité CPU des
   - unités terminées : message « unit resources » que systemd écrit au journal à chaque fin d'unité
     (MESSAGE_ID=ae8f7b866b0347b9af31fe1c80b127c0, champ CPU_USAGE_NSEC). Rien n'échappe : les scopes courts
     (tâches de Hermes, sessions cron) et les passages d'ansible-pull y sont tous.
+  - services système terminés : leur fin est au journal système, fermé à godadmin ; leur temps reste dans le cgroup
+    system.slice (le noyau reporte le temps d'un enfant retiré sur son parent), et les minuteries parties les nomment.
 Le total de la machine vient de /proc/stat (comme node_exporter). Différence = « hors unités » (noyau, processus hors
-cgroup d'unité). Un instantané `ps` ne voit que l'instant ; ceci donne la part réelle de chaque consommateur.
+cgroup d'unité), détaillée en temps pris par l'hyperviseur (steal) et interruptions. Un instantané `ps` ne voit que l'instant ; ceci donne la part réelle de chaque consommateur.
 
   eau_cause.py --machine vps        relevé, écrit etat/eau_cause_<machine>.txt et .json (fenêtre 30 min)
   eau_cause.py --tester             essai sans systemd ; imprime CAUSE_OK
@@ -91,26 +93,80 @@ def lire_journal(texte, user):
     return fins
 
 
+MODES = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal", "guest", "guest_nice")
+
+
+def lire_stat(ligne):
+    """Secondes par mode depuis la ligne « cpu » de /proc/stat (format du noyau, man 5 proc)."""
+    v = [int(x) for x in ligne.split()[1:]]
+    return {m: v[i] / os.sysconf("SC_CLK_TCK") for i, m in enumerate(MODES) if i < len(v)}
+
+
+def occupe(modes):
+    # Occupé = tout sauf idle et iowait (comme node_exporter). guest et guest_nice sont déjà inclus dans user et nice
+    # (man 5 proc) : ils ne sont pas ajoutés une deuxième fois.
+    return sum(v for m, v in modes.items() if m not in ("idle", "iowait", "guest", "guest_nice"))
+
+
 def proc_stat():
     with open("/proc/stat") as f:
-        champs = f.readline().split()[1:]
-    v = [int(x) for x in champs]
-    occupe = sum(v) - v[3] - (v[4] if len(v) > 4 else 0)  # moins idle et iowait
-    return occupe / os.sysconf("SC_CLK_TCK")
+        return lire_stat(f.readline())
+
+
+def usage_cgroup(nom):
+    """Secondes CPU cumulées d'un cgroup v2, unités terminées comprises (le noyau les reporte sur le parent)."""
+    try:
+        with open(f"/sys/fs/cgroup/{nom}/cpu.stat") as f:
+            for ligne in f:
+                k, _, v = ligne.partition(" ")
+                if k == "usage_usec":
+                    return int(v) / 1e6
+    except OSError:
+        return None
+    return None
+
+
+def departs_minuteries():
+    """Dernier départ (secondes epoch) de chaque minuterie système et l'unité qu'elle lance."""
+    noms = [l.split()[0] for l in lancer(["systemctl", "list-units", "--type=timer", "--all", "--no-legend",
+                                          "--plain"]).splitlines() if l.strip()]
+    if not noms:
+        return {}
+    return lire_minuteries(lancer(["systemctl", "show", "--timestamp=unix", "-p", "Unit", "-p", "LastTriggerUSec"]
+                                  + noms))
+
+
+def lire_minuteries(texte):
+    res, cur = {}, {}
+    for ligne in texte.splitlines() + [""]:
+        if not ligne.strip():
+            t = cur.get("LastTriggerUSec", "")
+            if cur.get("Unit") and t.startswith("@") and t[1:].isdigit():
+                res[cur["Unit"]] = int(t[1:])
+            cur = {}
+            continue
+        k, _, v = ligne.partition("=")
+        cur[k] = v
+    return res
 
 
 def releve():
-    return {"t": time.time(), "mono": time.monotonic(), "occupe_s": proc_stat(), "coeurs": os.cpu_count() or 1,
-            "sys": unites_actives(False), "user": unites_actives(True)}
+    modes = proc_stat()
+    return {"t": time.time(), "mono": time.monotonic(), "occupe_s": occupe(modes), "modes": modes,
+            "coeurs": os.cpu_count() or 1, "sys": unites_actives(False), "user": unites_actives(True),
+            "system_slice_s": usage_cgroup("system.slice")}
 
 
 def calculer(ancien, neuf, fins):
     """Secondes CPU par groupe entre deux relevés. fins = [(t, unité, cpu_ns, portée)] terminées dans la fenêtre."""
     par = {}
+    dans_system_slice = [0.0]
 
     def ajouter(unite, ns, portee):
         if ns <= 0:
             return
+        if portee == "sys" and unite != "init.scope" and not unite.startswith("session-"):
+            dans_system_slice[0] += ns / 1e9
         g = groupe(unite)
         d = par.setdefault(g, {"cpu_s": 0.0, "invocations": 0, "portee": portee})
         d["cpu_s"] += ns / 1e9
@@ -140,9 +196,23 @@ def calculer(ancien, neuf, fins):
     capacite = duree * neuf["coeurs"]
     total = neuf["occupe_s"] - ancien["occupe_s"]
     attribue = sum(d["cpu_s"] for d in par.values())
+    # Services système terminés dans la fenêtre : leur fin est écrite au journal système, que godadmin ne lit pas.
+    # Le cgroup system.slice garde leur temps (le noyau le reporte sur le parent) : la différence est leur part.
+    systeme_termine = None
+    if ancien.get("system_slice_s") is not None and neuf.get("system_slice_s") is not None:
+        systeme_termine = max(0.0, neuf["system_slice_s"] - ancien["system_slice_s"] - dans_system_slice[0])
+        attribue += systeme_termine
     lignes = sorted(par.items(), key=lambda kv: -kv[1]["cpu_s"])
+    # Part du total qui n'est le travail d'aucun service : temps pris par l'hyperviseur (steal) et interruptions.
+    mv, mn = ancien.get("modes"), neuf.get("modes")
+    detail = {}
+    if mv and mn:
+        for nom, modes in (("steal", ("steal",)), ("interruptions", ("irq", "softirq"))):
+            detail[nom] = round(100 * sum(mn.get(m, 0) - mv.get(m, 0) for m in modes) / capacite, 1)
     return {"duree_s": round(duree), "coeurs": neuf["coeurs"], "total_pct": round(100 * total / capacite, 1),
-            "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1),
+            "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1), "detail_hors": detail,
+            "systeme_termine_pct": None if systeme_termine is None else round(100 * systeme_termine / capacite, 1),
+            "lances": sorted(u for u, t in (neuf.get("minuteries") or {}).items() if t >= ancien["t"]),
             "groupes": [{"groupe": g, "portee": d["portee"], "cpu_s": round(d["cpu_s"], 1),
                          "pct": round(100 * d["cpu_s"] / capacite, 2), "invocations": d["invocations"]}
                         for g, d in lignes]}
@@ -152,7 +222,15 @@ def texte(machine, quand, r, plafond):
     out = [f"CAUSE DE LA CHARGE, {machine}, relevé {quand} (comptabilité CPU de systemd, fenêtre {r['duree_s'] // 60} min,"
            f" {r['coeurs']} cœurs)", "",
            f"  CPU occupé de la machine : {r['total_pct']} % de sa capacité (plafond VPS {plafond} %)",
-           f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %", "",
+           f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %"]
+    d = r.get("detail_hors") or {}
+    if d:
+        out.append(f"    dont temps pris par l'hyperviseur (steal) : {d['steal']} %, interruptions (irq, softirq) :"
+                   f" {d['interruptions']} %")
+    if r.get("systeme_termine_pct") is not None:
+        out.append(f"  services système terminés dans la fenêtre : {r['systeme_termine_pct']} %"
+                   + (f" (minuteries parties : {', '.join(r['lances'])})" if r.get("lances") else ""))
+    out += ["",
            "  % capacité  CPU s   fois  portée  groupe d'unités"]
     for g in r["groupes"][:30]:
         out.append(f"  {g['pct']:9.2f}  {g['cpu_s']:6.1f}  {g['invocations']:5d}  {g['portee']:6s}  {g['groupe']}")
@@ -164,6 +242,7 @@ def passage(machine, plafond):
     os.makedirs(ETAT, exist_ok=True)
     chemin = os.path.join(CACHE, f"eau_cause_releves_{machine}.jsonl")
     neuf = releve()
+    neuf_minuteries = departs_minuteries()
     anciens = []
     if os.path.exists(chemin):
         with open(chemin) as f:
@@ -185,7 +264,7 @@ def passage(machine, plafond):
     ancien = ref[0]
     fins = [(t, u, ns, "sys") for t, u, ns in fins_journal(False, neuf["t"] - ancien["t"] + 5)]
     fins += [(t, u, ns, "user") for t, u, ns in fins_journal(True, neuf["t"] - ancien["t"] + 5)]
-    r = calculer(ancien, neuf, fins)
+    r = calculer(ancien, dict(neuf, minuteries=neuf_minuteries), fins)
     r["quand"] = quand
     r["machine"] = machine
     with open(os.path.join(ETAT, f"eau_cause_{machine}.json"), "w") as f:
@@ -224,6 +303,21 @@ def tester():
     assert g["neuve.scope"]["cpu_s"] == 4.0
     assert g["relance.service"]["cpu_s"] == 3.0  # 1 s de la vieille invocation + 2 s de la nouvelle
     assert r["total_pct"] == 25.0 and r["hors_unites_pct"] == round(100 * 513 / 3600, 1)
+    assert r["detail_hors"] == {}  # relevé ancien sans modes : rien d'inventé
+    hz = os.sysconf("SC_CLK_TCK")
+    m = lire_stat(f"cpu  {100*hz} {10*hz} {50*hz} {900*hz} {5*hz} {2*hz} {3*hz} {40*hz} {7*hz} 0")
+    assert m["steal"] == 40 and m["guest"] == 7 and occupe(m) == 205  # guest déjà dans user, idle et iowait exclus
+    ancien["modes"] = {"steal": 10.0, "irq": 1.0, "softirq": 1.0}
+    neuf["modes"] = {"steal": 370.0, "irq": 19.0, "softirq": 19.0}
+    assert calculer(ancien, neuf, fins)["detail_hors"] == {"steal": 10.0, "interruptions": 1.0}
+    # x.service (60 s) et neuve.scope (4 s) sont dans system.slice ; 100 s de plus = un service système terminé.
+    ancien["system_slice_s"], neuf["system_slice_s"] = 1000.0, 1164.0
+    neuf["minuteries"] = {"empire-gitops-racine.service": 1500, "vieille.service": 900}
+    r = calculer(ancien, neuf, fins)
+    assert r["systeme_termine_pct"] == round(100 * 100 / 3600, 1) and r["lances"] == ["empire-gitops-racine.service"]
+    assert r["hors_unites_pct"] == round(100 * 413 / 3600, 1)
+    assert lire_minuteries("Unit=a.service\nLastTriggerUSec=@1734460407\n\nUnit=b.service\nLastTriggerUSec=\n") \
+        == {"a.service": 1734460407}
     print("CAUSE_OK")
     return 0
 

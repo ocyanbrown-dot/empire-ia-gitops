@@ -1,21 +1,29 @@
 # Journal des changements (quoi + pourquoi)
 
-## 17/12 : cinq unités --user en échec sans panne (FOCUS points 4 et 5), ADR 0015 (renuméroté à l'intégration : 0012 pris par bascule_quota)
-- porte-sentinelle : R1 aligné sur l'ADR 0009. Les 4 fuites = providers ghost, ghost-tos, gratuit vers agentgateway
-  (5798) + model.provider lu comme appel direct. R1 admet 5798 seulement si config_prod.yaml d'agentgateway ne sort que
-  vers la porte 5799 (passerelle_r1.py, échec fermé), et un model.provider nommé par son entrée de providers ou, pour
-  l'abonnement Claude, envoyé à la porte par ~/.hermes/.env. Sentinelle gardée : Gatus + ntfy ne la remplacent pas.
-- lot-1-10-pointer, lot-21-30-pointer : ECHEC de Mem0 (retiré, remplacé par Honcho) et de honcho-ollama (LLM de la tour
-  retiré) rendus succès seulement si les sondes du remplaçant sont vertes, sinon « TROU » et échec gardé ; l05-montage-mpt
-  hors focus (chaîne Reel obsolète, 16:21), son verdict reste une donnée.
-- branchements-sonde : ligne 73b en échec pendant un quota Ghost épuisé (ghost_quota.json frais) = code 75, succès
-  déclaré ; toute autre ligne, ou 73b après le reset, reste un échec.
-- coeur-veille : exit 3 sans lancement en échec = « rien à lancer », code 0 ; un lancement raté reste un échec.
-- Rôle `issues_unites` (enveloppe issue_unite.py par surcharge systemd, commande d'origine inchangée) ; issue de chaque
-  passage dans etat/issues_unites.json. Unités en échec relancées une fois, jamais de reset-failed.
-- Testé dans le bac à sable : 31 cas des règles, section d) de R1 rejouée sur la config Hermes exportée (4 fuites avant,
-  0 après ; agentgateway vers Ghost en direct : fuites gardées), rôle appliqué deux fois (idempotent), ansible-lint
-  profil production. Non testé ici : systemd utilisateur et le vrai VPS.
+## 17/12 19:20Z : eau, le passage root ne rejoue plus pour un commit qui ne touche aucun play root
+- Mesuré : le passage root du VPS (essai à blanc + application, CPUQuota 20 %) a duré 19 min pour le commit 7a23e01
+  (18:33 à 18:52 UTC), et il repart à chaque commit vert, soit toutes les 8 à 10 min aujourd'hui.
+- Sur les 56 commits de main du 17/12, 36 ne touchaient aucun fichier des plays root. Ansible liste lui-même les rôles
+  des plays root (--list-tasks) ; si aucun de leurs fichiers ni site.yml, l'inventaire, les variables, ansible.cfg ou
+  requirements.yml n'a bougé depuis le dernier commit appliqué, le passage s'arrête là. Le passage complet des 6 h
+  (dérive) n'est jamais sauté ; une liste illisible fait le passage complet.
+- eau_cause : les services système terminés sont comptés par le cgroup system.slice (le journal système est fermé à
+  godadmin, le passage root tombait dans « hors unités »), avec les minuteries parties ; « hors unités » détaillé en
+  steal et interruptions ; guest compté une seule fois.
+
+## 17/12 : lot-squelette-6, Hermes ne lance plus de sessions cloud jusqu'à tous les modules EN SERVICE (FOCUS point 1)
+- Ocyan 17/12 18:53Z : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Mesuré : plus de 12
+  sessions cloud lancées par Hermes sans coordination, 6 bloquées, travail en double, cartes d'accès au dépôt.
+- `hermes_config` : `hermes_reglages.kanban.max_spawn: 0`, la pause officielle du répartiteur kanban de Hermes, relue à
+  chaque passage (60 s) sans redémarrer la passerelle ; les ouvriers déjà lancés finissent. Passerelle, bascule
+  Claude/GLM, heartbeat-ame, cron et règles chargées ne bougent pas.
+- docs/RAPPELS.md [R-04] dit jusqu'à quand et la relance (max_spawn: 1 par commit). ci/verifs.sh refuse une relance tant
+  que [R-04] est ouvert (PAUSE_KANBAN_OK). Ligne de docs/REGLES_TESTS.md quand ce tableau arrive (PR #8) :
+  `| R-04 | motif:ci/verifs.sh:PAUSE_KANBAN_OK | exécution | la CI refuse max_spawn ≠ 0 tant que le rappel 4 est ouvert |`
+
+## 17/12 : canari_final_kanban, 2e correctif (t_bd847f56, ADR 0013, FOCUS point 4)
+- Python lu par `hermes --print-runtime-command` puis `import hermes_bootstrap` avant hermes_cli/agent (VPS 13:45 EST :
+  « ModuleNotFoundError ruamel » dans le Python « tools ») ; `SANS_GATUS=1` respecté ; essai --tester étendu et ajouté à ci/verifs.sh.
 
 ## 17/12 : ansible-pull de nouveau à 0, commit hermes_plugins réparé, bilan du lot 9b en dernier (ADR 0014, FOCUS points 4 et 5)
 - Cause (mesurée 13:39 ET, reproduite) : depuis 7a23e01, la tâche de commit de hermes_plugins sortait rc 1 sur les
