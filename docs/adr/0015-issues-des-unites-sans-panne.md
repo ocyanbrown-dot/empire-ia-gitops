@@ -1,4 +1,4 @@
-# 12. Cinq unités en échec sans panne : sentinelle R1 alignée sur agentgateway, issues déclarées
+# 15. Cinq unités en échec sans panne : sentinelle R1 alignée sur agentgateway, issues déclarées
 
 - Statut : accepté
 - Date : 17/12/2026

@@ -12,12 +12,18 @@ Aussi : etat/rythme.txt (une ligne courte, ancienne preuve gardée) et le compte
   delais.py --tester
 """
 import datetime
+import json
 import os
 import re
 import subprocess
 import sys
 
 ETAT = os.path.expanduser("~/empire-ia/etat")
+# Anti-glissement (Ocyan 17/12 17:15 « ce que je veux c'est que ça glisse pas ») : chaque commit appliqué devient aussi
+# une mesure Prometheus, lue par node_exporter (collecteur textfile officiel) puis par le Prometheus de la tour.
+# Le fichier est créé par le rôle node_exporter (root) et appartient à l'utilisateur ; on l'écrit sur place.
+TEXTFILE = "/var/lib/prometheus/node-exporter/empire_gitops.prom"
+OBJECTIF_S = 300  # objectif d'Ocyan : un commit vert appliqué en moins de 5 min
 
 
 def iso(t):
@@ -42,6 +48,54 @@ def ligne(commit, cree, note, applique, code):
     return " | ".join(morceaux)
 
 
+def duree_valide_applique(cree, note, applique):
+    """-> secondes entre « valide a avancé » et l'application ; sans note, depuis la création du commit (plus sévère)."""
+    m = dict(re.findall(r"(\S+?)=(\S+)", note or ""))
+    depart = iso(m["valide"]) if "valide" in m else cree
+    return max(0, int((applique - depart).total_seconds()))
+
+
+def metriques(etat_compteurs, secondes, applique_ts, code):
+    """Met à jour les compteurs (dict) et renvoie le texte au format d'exposition Prometheus."""
+    c = etat_compteurs
+    c["appliques"] = int(c.get("appliques", 0)) + 1
+    c["sous_objectif"] = int(c.get("sous_objectif", 0)) + (1 if secondes <= OBJECTIF_S else 0)
+    lignes = [
+        "# HELP empire_gitops_commits_appliques_total Commits verts appliqués sur la machine.",
+        "# TYPE empire_gitops_commits_appliques_total counter",
+        "empire_gitops_commits_appliques_total %d" % c["appliques"],
+        "# HELP empire_gitops_commits_appliques_sous_5min_total Commits appliqués moins de 5 min après « valide ».",
+        "# TYPE empire_gitops_commits_appliques_sous_5min_total counter",
+        "empire_gitops_commits_appliques_sous_5min_total %d" % c["sous_objectif"],
+        "# HELP empire_gitops_dernier_valide_a_applique_secondes Secondes entre « valide » et l'application, dernier commit.",
+        "# TYPE empire_gitops_dernier_valide_a_applique_secondes gauge",
+        "empire_gitops_dernier_valide_a_applique_secondes %d" % secondes,
+        "# HELP empire_gitops_dernier_applique_timestamp_secondes Heure (epoch) du dernier commit appliqué.",
+        "# TYPE empire_gitops_dernier_applique_timestamp_secondes gauge",
+        "empire_gitops_dernier_applique_timestamp_secondes %d" % applique_ts,
+        "# HELP empire_gitops_dernier_code_sortie Code de sortie du passage qui a appliqué le dernier commit.",
+        "# TYPE empire_gitops_dernier_code_sortie gauge",
+        "empire_gitops_dernier_code_sortie %s" % (code if str(code).isdigit() else "-1"),
+    ]
+    return "\n".join(lignes) + "\n"
+
+
+def ecrire_metriques(secondes, applique, code):
+    chemin_c = os.path.join(ETAT, "delais_compteurs.json")
+    try:
+        c = json.load(open(chemin_c, encoding="utf-8"))
+    except (OSError, ValueError):
+        c = {}
+    texte = metriques(c, secondes, int(applique.timestamp()), code)
+    with open(chemin_c, "w", encoding="utf-8") as f:
+        json.dump(c, f)
+    with open(os.path.join(ETAT, "empire_gitops.prom"), "w", encoding="utf-8") as f:
+        f.write(texte)
+    if os.access(TEXTFILE, os.W_OK):  # sur place : le dossier appartient à root, le fichier à l'utilisateur
+        with open(TEXTFILE, "w", encoding="utf-8") as f:
+            f.write(texte)
+
+
 def principal(clone, code, compte=None):
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
     if str(code) == "75":  # verrou pris par le passage complet : rien appliqué, le clone peut être en pleine mise à jour
@@ -62,6 +116,7 @@ def principal(clone, code, compte=None):
         f.write("%s commit %s appliqué %d s après sa création (barrières GitHub comprises), code de sortie %s\n"
                 % (maintenant.astimezone().strftime("%d/%m %H:%M:%S"), c, (maintenant - cree).total_seconds(), code))
     open(dernier, "w").write(c + "\n")
+    ecrire_metriques(duree_valide_applique(cree, note, maintenant), maintenant, code)
     if compte and os.path.exists(compte):
         subprocess.run([sys.executable, compte], capture_output=True, timeout=300)
     return 0
@@ -77,6 +132,14 @@ def tester():
                       "total 430 s") if x not in t]
     if "note absente" not in ligne("x", cree, "", app, 0):
         ko.append("sans note")
+    note = "barrieres_debut=2026-12-17T14:42:59Z valide=2026-12-17T14:48:18Z"
+    if duree_valide_applique(cree, note, app) != 102 or duree_valide_applique(cree, "", app) != 430:
+        ko.append("durée valide à appliqué")
+    c = {}
+    t1 = metriques(c, 102, 1, 0)
+    metriques(c, 430, 2, 1)
+    if c != {"appliques": 2, "sous_objectif": 1} or "empire_gitops_commits_appliques_total 1\n" not in t1:
+        ko.append("compteurs %s" % c)
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 

@@ -11,6 +11,22 @@ modeles:
     provider: claude-subscription-directsdk-experimental
     default: opus
 
+# Lot squelette 1 (17/12) : les tâches auxiliaires de Hermes (auxiliary.<tâche> : kanban_decomposer, title_generation,
+# compression, curator…) suivent la même voie que le modèle principal. Avant, elles restaient figées sur ghost avec
+# l'en-tête bascule_quota alors que la voie était « claude » : la porte refusait (bascule_quota n'est admis qu'avec le
+# drapeau de bascule actif, cas d), et le répartiteur kanban de Hermes renvoyait les 3 mêmes tâches de triage au
+# kanban_decomposer à chaque passage de 60 s (3 groupes de ~1 170 appels refusés, 16/12 16:35 au 17/12 12:51 HNE).
+# Mécanisme officiel : bloc auxiliary de config.yaml (agent/auxiliary_task_config.py de Hermes Agent). Le fournisseur
+# claude-subscription-directsdk-experimental est pris en charge par le client auxiliaire (test officiel
+# tests/agent/test_auxiliary_max_tokens_profile_optin.py). Haiku : le même modèle que fallback_providers.
+hermes_auxiliaire_par_voie:
+  glm:
+    provider: ghost
+    model: glm-5-3-flash-uncensored
+  claude:
+    provider: claude-subscription-directsdk-experimental
+    model: haiku
+
 # cron/jobs.json : Git garde la définition des tâches, pas leur état d'exécution (filtre clean de Git)
 # renovate: datasource=github-releases depName=jqlang/jq extractVersion=^jq-(?<version>.+)$
 jq_version: "1.8.1"

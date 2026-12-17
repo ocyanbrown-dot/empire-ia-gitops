@@ -12,6 +12,7 @@ envoie le compte sur ntfy quand il change (même configuration que la garde GLM 
 import base64
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.request
@@ -130,7 +131,8 @@ def releve():
                      "Rouges : " + (", ".join(n for _, n, _ in non) or "aucune"))
     print("COMPTE %d/%d sondes vertes ; ntfy %s" % (len(oui), len(oui) + len(non), envoi))
     try:
-        vc = vrai_compte(lire_gatus(), json.load(open(os.path.join(ETAT, "slo_modules.json"), encoding="utf-8")), quand)
+        slo = json.load(open(os.path.join(ETAT, "slo_modules.json"), encoding="utf-8"))
+        vc = vrai_compte(lire_gatus(), slo, quand, lire_osquery(slo), lire_mesures_slo())
         with open(os.path.join(ETAT, "vrai_compte.txt.tmp"), "w", encoding="utf-8") as f:
             f.write(vc)
         os.replace(os.path.join(ETAT, "vrai_compte.txt.tmp"), os.path.join(ETAT, "vrai_compte.txt"))
@@ -170,8 +172,113 @@ def fiche_manquante(m):
     return manque
 
 
-def niveau(m, vert):
-    """Niveau d'un module selon la charte des statuts. vert : nom de sonde -> bool."""
+# osquery (osquery/osquery) mesure les niveaux 2 INSTALLÉ et 3 DÉMARRÉ (charte : « Preuve : ansible / osquery »).
+# Chaque module décidé porte « osquery » : {"machines": ["vps", "tour"], "installe": SQL, "demarre": SQL} ; une
+# requête qui rend au moins une ligne = vrai. Une seule exécution d'osqueryi par machine (la tour par l'alias SSH
+# « tour » du VPS, comme preuves.sh), la requête passe par l'entrée standard (jamais dans la ligne de commande).
+OSQUERY_CMD = {"vps": ["osqueryi", "--json"],
+               "tour": ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "tour", "osqueryi --json"]}
+
+
+def _osqueryi(machine, sql, executer):
+    sortie = executer(OSQUERY_CMD[machine], sql.strip().rstrip(";") + ";\n")
+    return json.loads(sortie or "[]")
+
+
+def executer_osquery(cmd, entree):
+    r = subprocess.run(cmd, input=entree, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or "code %d" % r.returncode).strip()[:200])
+    return r.stdout
+
+
+def lire_osquery(slo, executer=executer_osquery):
+    """Rend {numéro: {"installe": machines où vrai, "demarre": machines où vrai, "erreur": texte}}.
+    Une requête groupée par machine ; si elle échoue (table absente, docker fermé), chaque contrôle seul."""
+    res, par_machine = {}, {}
+    for m in slo["modules"]:
+        o = m.get("osquery") or {}
+        if m.get("decision") != "décidé" or not o:
+            continue
+        res[m["numero"]] = {"installe": [], "demarre": [], "erreur": ""}
+        for machine in o.get("machines") or ["vps"]:
+            for etape in ("installe", "demarre"):
+                if o.get(etape) and machine in OSQUERY_CMD:
+                    par_machine.setdefault(machine, []).append((m["numero"], etape, o[etape]))
+    for machine, controles in par_machine.items():
+        groupe = " UNION ALL ".join("SELECT '%d:%s' AS k WHERE EXISTS (%s)" % (n, e, q) for n, e, q in controles)
+        try:
+            vrais = {r["k"] for r in _osqueryi(machine, groupe, executer)}
+        except Exception:  # noqa: BLE001 (on retombe sur un contrôle à la fois)
+            vrais = set()
+            for n, e, q in controles:
+                try:
+                    if _osqueryi(machine, "SELECT 1 AS k WHERE EXISTS (%s)" % q, executer):
+                        vrais.add("%d:%s" % (n, e))
+                except Exception as x:  # noqa: BLE001
+                    res[n]["erreur"] = "osquery %s illisible (%s)" % (machine, str(x)[:80])
+        for n, e, _ in controles:
+            if "%d:%s" % (n, e) in vrais:
+                res[n][e].append(machine)
+    return res
+
+
+# Le chiffre mesuré de la charte (« module : NIVEAU (chiffre, heure) ») : l'erreur du SLI lue dans Prometheus de la
+# tour (vérificateur indépendant, verite_url_depuis_vps du rôle verite), règles compilées par Sloth (slok/sloth).
+PROMETHEUS = os.environ.get("EMPIRE_PROMETHEUS", "http://100.64.0.2:9095")
+
+
+def lire_mesures_slo(lire=None):
+    """Rend {service Sloth: {"erreur_5m", "erreur_30j", "objectif"}} ; {} si Prometheus est illisible."""
+    def defaut(q):
+        url = "%s/api/v1/query?query=%s" % (PROMETHEUS, urllib.request.quote(q))
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return json.load(r)["data"]["result"]
+    lire = lire or defaut
+    out = {}
+    for cle, q in (("erreur_5m", "slo:sli_error:ratio_rate5m"), ("erreur_30j", "slo:sli_error:ratio_rate30d"),
+                   ("objectif", "slo:objective:ratio")):
+        try:
+            for r in lire(q):
+                v = float(r["value"][1])
+                out.setdefault(r["metric"].get("sloth_service", "?"), {})[cle] = v
+        except Exception:  # noqa: BLE001 (le compte s'écrit sans le chiffre plutôt que pas du tout)
+            pass
+    return out
+
+
+def chiffre_slo(m, mesures):
+    """« erreur 5 min 0,40 % pour un budget de 1 % ; 30 j 0,10 % » lu dans Prometheus ; "" si absent."""
+    s = (mesures or {}).get(str(m.get("sonde_slo") or "")[4:]) or {}
+
+    def pc(v):
+        if v is None:
+            return "illisible"
+        if v != v:  # NaN : aucun événement à mesurer dans la fenêtre
+            return "aucun événement"
+        return ("%.2f %%" % (100 * v)).replace(".", ",")
+    if not s:
+        return ""
+    budget = 1 - s["objectif"] if "objectif" in s else None
+    return "erreur 5 min %s pour un budget de %s ; 30 j %s" % (pc(s.get("erreur_5m")), pc(budget), pc(s.get("erreur_30j")))
+
+
+def niveau_osquery(o):
+    """Niveau 3, 2 ou 1 lu par osquery pour un module qui ne RÉPOND pas encore ; None si non mesuré."""
+    if not o:
+        return None
+    if o["demarre"]:
+        return "3 DÉMARRÉ", "osquery : processus ou unité actif sur %s ; aucune sonde de santé verte" % ", ".join(o["demarre"])
+    if o["installe"]:
+        return "2 INSTALLÉ", "osquery : présent sur %s, pas démarré" % ", ".join(o["installe"])
+    if o["erreur"]:
+        return None
+    return "1 DÉCIDÉ", "osquery : absent des machines mesurées"
+
+
+def niveau(m, vert, osq=None, mesures=None):
+    """Niveau d'un module selon la charte des statuts. vert : nom de sonde -> bool ; osq : lire_osquery() ;
+    mesures : lire_mesures_slo() (le chiffre mesuré cité dans la ligne)."""
     if m["decision"] != "décidé":
         return "0 hors échelle", m["decision"]
     sante = [n for n in vert if m.get("sonde_sante") and m["sonde_sante"] in n]
@@ -188,31 +295,41 @@ def niveau(m, vert):
         return "4 RÉPOND", "SLO tenu (%s) mais fiche incomplète (%s) : pas EN SERVICE (charte, condition a)" % (slo[0], ", ".join(manque))
     if slo and vert[slo[0]] and not canari_ok:
         return "4 RÉPOND", "SLO tenu (%s) mais aucun canari traité dans la fenêtre (charte, condition d)" % slo[0]
+    chiffre = chiffre_slo(m, mesures)
     if slo and vert[slo[0]]:
-        return "5 EN SERVICE", "%s : OUI en ce moment (SLO %s tenu, vérifié par %s)" % (m["mission"], slo[0], m["verificateur"])
+        return "5 EN SERVICE", "%s : OUI en ce moment (SLO %s tenu%s, vérifié par %s)" % (
+            m["mission"], slo[0], ", " + chiffre if chiffre else "", m["verificateur"])
     if slo and repond:
-        return "DÉGRADÉ", "répond mais SLO raté (%s)" % slo[0]
+        return "DÉGRADÉ", "répond mais SLO raté (%s%s)" % (slo[0], ", " + chiffre if chiffre else "")
+    if slo and chiffre:
+        sante = sante + ["%s (%s)" % (slo[0], chiffre)]
     if repond:
         return "4 RÉPOND", "sonde verte %s%s ; aucune sonde de SLO" % (", ".join(n for n in sante if vert[n]), " (trouvée par le nom)" if par_nom else "")
+    lu = niveau_osquery((osq or {}).get(m["numero"]))
+    if lu:
+        nv, pourquoi = lu
+        return nv, ("sonde rouge %s ; " % ", ".join(sante) if sante else "") + pourquoi
     if sante:
-        return "1 DÉCIDÉ", "sonde rouge %s : installé ou démarré non mesuré" % ", ".join(sante)
-    return "1 DÉCIDÉ", "aucune sonde ; installé ou démarré non mesuré (osquery pas encore branché)"
+        return "1 DÉCIDÉ", "sonde rouge %s : installé ou démarré non mesuré (aucune requête osquery dans sa fiche)" % ", ".join(sante)
+    return "1 DÉCIDÉ", "aucune sonde ; installé ou démarré non mesuré (aucune requête osquery dans sa fiche)"
 
 
-def vrai_compte(sondes, slo, quand):
+def vrai_compte(sondes, slo, quand, osq=None, mesures=None):
     vert = {}
     for e in sondes:
         res = e.get("results") or []
         vert[e.get("name") or e.get("key")] = bool(res and res[-1].get("success"))
     par = {k: [] for k in NIVEAUX}
     for m in slo["modules"]:
-        nv, pourquoi = niveau(m, vert)
+        nv, pourquoi = niveau(m, vert, osq, mesures)
         par[nv].append((m["numero"], m["module"], pourquoi))
     decides = sum(len(v) for k, v in par.items() if k != "0 hors échelle")
     l = ["VRAI COMPTE DES MODULES (%s) selon la charte des statuts (docs/CHARTE_STATUTS.md) : EN SERVICE = fiche complète + SLO tenu, mesuré par un vérificateur indépendant + canari traité" % quand,
-         "%d EN SERVICE sur %d modules décidés ; %d DÉGRADÉ ; %d RÉPOND ; %d DÉCIDÉ seulement ; %d hors échelle (non décidés, écartés, maison)" % (
-             len(par["5 EN SERVICE"]), decides, len(par["DÉGRADÉ"]), len(par["4 RÉPOND"]), len(par["1 DÉCIDÉ"]), len(par["0 hors échelle"])),
-         "Modules à fiche complète (charte) : %d sur %d (docs/SLO_MODULES.json)" % (sum(1 for m in slo["modules"] if not fiche_manquante(m)), len(slo["modules"])), ""]
+         "%d EN SERVICE sur %d modules décidés ; %d DÉGRADÉ ; %d RÉPOND ; %d DÉMARRÉ ; %d INSTALLÉ ; %d DÉCIDÉ seulement ; %d hors échelle (non décidés, écartés, maison)" % (
+             len(par["5 EN SERVICE"]), decides, len(par["DÉGRADÉ"]), len(par["4 RÉPOND"]), len(par["3 DÉMARRÉ"]), len(par["2 INSTALLÉ"]),
+             len(par["1 DÉCIDÉ"]), len(par["0 hors échelle"])),
+         "Modules à fiche complète (charte) : %d sur %d (docs/SLO_MODULES.json)" % (sum(1 for m in slo["modules"] if not fiche_manquante(m)), len(slo["modules"])),
+         "Niveaux 2 et 3 mesurés par osquery pour %d modules décidés (champ osquery de docs/SLO_MODULES.json)" % len(osq or {}), ""]
     for k in NIVEAUX:
         if k == "0 hors échelle" or not par[k]:
             continue
@@ -266,6 +383,50 @@ def tester():
         ko.append("canari exigé pour un module de garde")
     if "« Eau : EN SERVICE (" not in vrai_compte(sondes2, avec, "m"):
         ko.append("format de parole de la charte")
+    # osquery : niveaux 2 et 3, requête groupée par machine, repli contrôle par contrôle si elle échoue.
+    osl = {"modules": [
+        {"numero": 10, "module": "Docker", "decision": "décidé", "osquery": {"machines": ["vps"], "installe": "SELECT 1 FROM deb_packages WHERE name='docker-ce'", "demarre": "SELECT 1 FROM processes WHERE name='dockerd'"}},
+        {"numero": 11, "module": "uv", "decision": "décidé", "osquery": {"machines": ["vps", "tour"], "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/uv'"}},
+        {"numero": 12, "module": "Absent", "decision": "décidé", "osquery": {"machines": ["tour"], "installe": "SELECT 1 FROM deb_packages WHERE name='absent'"}},
+        {"numero": 13, "module": "Écarté", "decision": "écarté", "osquery": {"machines": ["vps"], "installe": "SELECT 1"}}]}
+    appels = []
+
+    def faux(cmd, entree):
+        appels.append((cmd[0], entree))
+        if "docker_containers" in entree:
+            raise RuntimeError("no such table")
+        vrais = {"osqueryi": ["10:installe", "10:demarre", "11:installe"], "ssh": []}[cmd[0]]
+        if entree.startswith("SELECT 1 AS k"):
+            return "[]"
+        return json.dumps([{"k": k} for k in vrais if "'%s'" % k in entree])
+    o = lire_osquery(osl, faux)
+    if len(appels) != 2 or not all(e.count("UNION ALL") >= 1 or "12:" in e for _, e in appels) or "osqueryi" in appels[1][1]:
+        ko.append("osquery : une requête par machine, par l'entrée standard : %r" % appels)
+    if o[10]["demarre"] != ["vps"] or o[11]["installe"] != ["vps"] or o[12]["installe"] or 13 in o:
+        ko.append("osquery lu : %r" % o)
+    vc = vrai_compte([], osl, "m", o)
+    if "« Docker : DÉMARRÉ (" not in vc or "« uv : INSTALLÉ (" not in vc or "« Absent : DÉCIDÉ (osquery : absent" not in vc \
+            or "1 DÉMARRÉ ; 1 INSTALLÉ ; 1 DÉCIDÉ" not in vc:
+        ko.append("niveaux osquery : " + vc.splitlines()[1])
+    osl2 = {"modules": [{"numero": 20, "module": "Redis", "decision": "décidé", "osquery": {"machines": ["vps"],
+            "installe": "SELECT 1 FROM docker_containers WHERE name='redis-cache'", "demarre": "SELECT 1 FROM processes WHERE name='redis-server'"}},
+                        {"numero": 21, "module": "Docker", "decision": "décidé", "osquery": {"machines": ["vps"], "installe": "SELECT 1 FROM deb_packages WHERE name='docker-ce'"}}]}
+    o2 = lire_osquery(osl2, lambda c, e: (_ for _ in ()).throw(RuntimeError("no such table")) if "docker_containers" in e
+                      else ("[{\"k\": 1}]" if e.startswith("SELECT 1 AS k") and "docker-ce" in e else "[]"))
+    if o2[21]["installe"] != ["vps"] or "illisible" not in o2[20]["erreur"] or niveau_osquery(o2[20]) is not None:
+        ko.append("repli osquery contrôle par contrôle : %r" % o2)
+    # Chiffre mesuré lu dans Prometheus, cité dans la ligne (format de la charte).
+    rep = {"slo:sli_error:ratio_rate5m": [{"metric": {"sloth_service": "eau"}, "value": [0, "0.004"]}],
+           "slo:sli_error:ratio_rate30d": [{"metric": {"sloth_service": "eau"}, "value": [0, "NaN"]}],
+           "slo:objective:ratio": [{"metric": {"sloth_service": "eau"}, "value": [0, "0.99"]}]}
+    mes = lire_mesures_slo(lambda q: rep[q])
+    if "erreur 5 min 0,40 % pour un budget de 1,00 % ; 30 j aucun événement" not in vrai_compte(sondes2, avec, "m", mesures=mes):
+        ko.append("chiffre SLO : " + vrai_compte(sondes2, avec, "m", mesures=mes))
+    if "1 DÉGRADÉ" not in vrai_compte([{"name": "slo-eau", "results": [{"success": False}]}, {"name": "eau-ecart", "results": [{"success": True}]}],
+                                      {"modules": [dict(avec["modules"][0], sonde_sante="eau-ecart")]}, "m", mesures=mes):
+        ko.append("DÉGRADÉ : SLO rouge, santé verte")
+    if lire_mesures_slo(lambda q: (_ for _ in ()).throw(OSError("injoignable"))) != {}:
+        ko.append("Prometheus illisible doit rendre {}")
     print("COMPTE_OK" if not ko else "COMPTE_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 

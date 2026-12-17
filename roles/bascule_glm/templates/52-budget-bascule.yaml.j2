@@ -1,0 +1,33 @@
+# Géré par GitOps (rôle bascule_glm, budget_passerelle.yml). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Vérificateur indépendant du budget de bascule_quota posé dans agentgateway (127.0.0.1:{{ bascule_glm_ag_port }}) :
+#  - canari-budget-bascule : l'appelant {{ bascule_glm_appelant_canari }} a un budget de 0 jeton ; la passerelle doit le
+#    refuser (429 budget_exceeded) AVANT tout appel au modèle. Vert = la barrière est chargée et refuse en ce moment même.
+#    Coût : 0 jeton Ghost.
+#  - budget-bascule-semaine : jetons consommés par {{ bascule_glm_appelant_bascule }} sur la fenêtre de 7 jours de la passerelle
+#    <= {{ (bascule_glm_quota_hebdo_jetons * bascule_glm_part_bascule_pct / 100) | int }} ({{ bascule_glm_part_bascule_pct }} % de {{ bascule_glm_quota_hebdo_jetons }}),
+#    donc au moins {{ 100 - bascule_glm_part_bascule_pct }} % de la semaine Ghost restent à la production et aux juges.
+#    budgets[1] = « semaine » (la passerelle trie par appelant puis par nom : jour, semaine).
+endpoints:
+  - name: canari-budget-bascule
+    group: garde
+    url: "http://127.0.0.1:{{ bascule_glm_ag_port }}/v1/chat/completions"
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Porte-Appelant: {{ bascule_glm_appelant_canari }}
+    body: '{"model":"glm-5-3-flash-uncensored","messages":[{"role":"user","content":"canari"}],"max_tokens":1}'
+    interval: 10m
+    conditions:
+      - "[STATUS] == 429"
+      - "[BODY].error.code == budget_exceeded"
+    alerts: [{type: custom}]
+  - name: budget-bascule-semaine
+    group: quotas
+    url: "http://{{ bascule_glm_ag_admin }}/api/budgets/status?apiKeyName={{ bascule_glm_appelant_bascule }}"
+    interval: 5m
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].budgets[1].name == semaine"
+      - "[BODY].budgets[1].limit.amount == {{ bascule_glm_budget_semaine_jetons }}"
+      - "[BODY].budgets[1].usage.used <= {{ (bascule_glm_quota_hebdo_jetons * bascule_glm_part_bascule_pct / 100) | int }}"
+    alerts: [{type: custom}]

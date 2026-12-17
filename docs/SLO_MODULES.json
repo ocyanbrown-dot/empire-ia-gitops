@@ -22,7 +22,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/hermes', '/usr/local/bin/hermes', '/usr/sbin/hermes', '/opt/empire-ansible/bin/hermes') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/hermes'",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%/.local/bin/hermes%'"
+   }
   },
   {
    "numero": 2,
@@ -91,7 +98,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/adr', '/usr/local/bin/adr', '/usr/sbin/adr', '/opt/empire-ansible/bin/adr') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/adr'"
+   }
   },
   {
    "numero": 5,
@@ -160,7 +174,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/cloudflared', '/usr/local/bin/cloudflared', '/usr/sbin/cloudflared', '/opt/empire-ansible/bin/cloudflared') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/cloudflared' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('cloudflared')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('cloudflared')"
+   }
   },
   {
    "numero": 8,
@@ -183,7 +204,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/terraform', '/usr/local/bin/terraform', '/usr/sbin/terraform', '/opt/empire-ansible/bin/terraform') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/terraform'"
+   }
   },
   {
    "numero": 9,
@@ -206,7 +234,13 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/gitleaks', '/usr/local/bin/gitleaks', '/usr/sbin/gitleaks', '/opt/empire-ansible/bin/gitleaks') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/gitleaks'"
+   }
   },
   {
    "numero": 10,
@@ -252,7 +286,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
+   }
   },
   {
    "numero": 12,
@@ -275,7 +316,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-lint', '/usr/local/bin/ansible-lint', '/usr/sbin/ansible-lint', '/opt/empire-ansible/bin/ansible-lint') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-lint'"
+   }
   },
   {
    "numero": 13,
@@ -367,7 +415,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/empire-gitops.timer'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/empire-gitops.timer'"
+   }
   },
   {
    "numero": 17,
@@ -390,7 +445,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('etckeeper')"
+   }
   },
   {
    "numero": 18,
@@ -413,7 +475,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/gitops-horaire.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/derive-check.timer'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/gitops-horaire.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/derive-check.timer'"
+   }
   },
   {
    "numero": 19,
@@ -421,22 +490,22 @@
    "depot": "PrefectHQ/prefect",
    "decision": "décidé",
    "cle_sonde": "prefect",
-   "type": "cadencé",
-   "objectif": "exécuter les étapes de production sur le pool eau",
-   "sli_requete": "Prometheus : prefect_flow_runs_total{state=\"COMPLETED\"} (PrefectHQ/prometheus-prefect-exporter)",
-   "slo_seuil": ">= 1 run terminé par fenêtre et 0 run Late",
-   "fenetre": "24 h",
-   "verificateur": "Prometheus (à poser) ; aujourd'hui Gatus API Prefect = RÉPOND seulement",
-   "canari": "sans objet (cadencé)",
-   "sens_attendu": "hausse",
+   "type": "garde",
+   "objectif": "99 % des flux terminés sans état Crashed, et le flux canari terminé en Completed chaque heure sur les files vps et tour",
+   "sli_requete": "prefect_flow_runs_terminal_total : flux hors CRASHED sur tous les flux terminés (prometheus-prefect-exporter)",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (lit PrefectHQ/prometheus-prefect-exporter), lu par Gatus slo-prefect et canari-prefect",
+   "canari": "flux canari déployé sur chaque file (vps et tour) toutes les 10 minutes, qui doit finir en Completed",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "prefect-worker-vps",
-   "sonde_slo": "",
+   "sonde_slo": "slo-prefect",
    "raison_d_etre": "Orchestrer la production : un seul chef qui lance chaque étape au bon moment.",
-   "mission": "Prefect serveur fait X = il fait passer des flux en Completed.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "mission": "Prefect serveur fait X = il fait passer des flux jusqu'à un état final, sans plantage, sur le pool eau.",
+   "question_live": "Prefect serveur fait-il en ce moment aller les flux jusqu'au bout sans plantage, canari compris ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "prometheus-prefect-exporter, workers Prefect du VPS et de la tour, tunnel 4200 du VPS",
+   "sonde_canari": "canari-prefect"
   },
   {
    "numero": 20,
@@ -444,22 +513,22 @@
    "depot": "PrefectHQ/prefect",
    "decision": "décidé",
    "cle_sonde": "prefect",
-   "type": "cadencé",
-   "objectif": "exécuter les étapes de production sur le pool eau",
-   "sli_requete": "Prometheus : prefect_flow_runs_total{state=\"COMPLETED\"} (PrefectHQ/prometheus-prefect-exporter)",
-   "slo_seuil": ">= 1 run terminé par fenêtre et 0 run Late",
-   "fenetre": "24 h",
-   "verificateur": "Prometheus (à poser) ; aujourd'hui Gatus API Prefect = RÉPOND seulement",
-   "canari": "sans objet (cadencé)",
-   "sens_attendu": "hausse",
+   "type": "garde",
+   "objectif": "99 % des flux de la file tour terminés sans état Crashed, et le flux canari de la tour en Completed chaque heure",
+   "sli_requete": "sum(increase(prefect_flow_runs_terminal_total{work_queue_name=\"tour\",state_type!=\"CRASHED\"})) sur le total de la file tour",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (lit PrefectHQ/prometheus-prefect-exporter), lu par Gatus slo-prefect-worker-tour et canari-prefect",
+   "canari": "flux canari déployé sur la file tour toutes les 10 minutes, qui doit finir en Completed",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "prefect-worker-vps",
-   "sonde_slo": "",
+   "sonde_slo": "slo-prefect-worker-tour",
    "raison_d_etre": "Exécuter les flux là où il reste de la capacité (l'eau).",
-   "mission": "Le worker Prefect fait X = il prend des flux de la file et les termine.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "mission": "Le worker Prefect de la tour fait X = il prend les flux de la file tour et les termine sans plantage.",
+   "question_live": "Le worker de la tour termine-t-il en ce moment les flux de la file tour, canari compris ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prefect serveur de la tour, prometheus-prefect-exporter",
+   "sonde_canari": "canari-prefect"
   },
   {
    "numero": 21,
@@ -482,7 +551,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('autossh') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/autossh', '/usr/local/bin/autossh', '/usr/sbin/autossh', '/opt/empire-ansible/bin/autossh') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/autossh'",
+    "demarre": "SELECT 1 FROM processes WHERE name = 'autossh' AND cmdline LIKE '%4200%'"
+   }
   },
   {
    "numero": 22,
@@ -505,7 +581,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/uv', '/usr/local/bin/uv', '/usr/sbin/uv', '/opt/empire-ansible/bin/uv') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/uv'"
+   }
   },
   {
    "numero": 23,
@@ -629,21 +712,21 @@
    "decision": "décidé",
    "cle_sonde": "gatus",
    "type": "garde",
-   "objectif": "voir chaque module tomber en moins de 2 min",
-   "sli_requete": "battement healthchecks.io reçu",
-   "slo_seuil": "battement manquant = 0",
-   "fenetre": "5 min",
-   "verificateur": "healthchecks.io (hors du VPS)",
-   "canari": "sonde canari volontairement rouge chaque heure, alerte reçue sur ntfy",
-   "sens_attendu": "cible",
+   "objectif": "99 % du temps, au moins un résultat de sonde produit dans les 2 dernières minutes",
+   "sli_requete": "pas de 30 s où sum(increase(gatus_results_total[2m])) > 0, sur tous les pas de 30 s",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus slo-gatus et canari-gatus",
+   "canari": "panne injectée toutes les 5 minutes (adresse inexistante de Prometheus, réponse 404) que Gatus doit voir et noter",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "gatus",
-   "sonde_slo": "",
-   "raison_d_etre": "Preuve : savoir à la minute ce qui marche ou non.",
-   "mission": "Gatus fait X = il mesure chaque sonde et alerte sur un rouge.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_slo": "slo-gatus",
+   "raison_d_etre": "Savoir à la minute ce qui marche ou non, et le dire à Ocyan tout de suite (Ocyan 16/12 20:36).",
+   "mission": "Gatus fait X = il mesure ses sondes sans arrêt et note chaque panne qu'il voit.",
+   "question_live": "Gatus produit-il des résultats de sonde en ce moment, sans trou de plus de 2 minutes ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour, autossh gatus-vers-tour, métriques Gatus (metrics: true)",
+   "sonde_canari": "canari-gatus"
   },
   {
    "numero": 29,
@@ -689,7 +772,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/webhook', '/usr/local/bin/webhook', '/usr/sbin/webhook', '/opt/empire-ansible/bin/webhook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/webhook' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('webhook')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('webhook')"
+   }
   },
   {
    "numero": 31,
@@ -712,7 +802,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE '%st2web%'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%st2web%' AND state = 'running'"
+   }
   },
   {
    "numero": 32,
@@ -735,7 +832,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-rulebook', '/usr/local/bin/ansible-rulebook', '/usr/sbin/ansible-rulebook', '/opt/empire-ansible/bin/ansible-rulebook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-rulebook'",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%ansible-rulebook%'"
+   }
   },
   {
    "numero": 33,
@@ -766,22 +871,22 @@
    "depot": "langfuse/langfuse",
    "decision": "décidé",
    "cle_sonde": "langfuse",
-   "type": "cadencé",
-   "objectif": "tracer chaque appel LLM et noter les Reels",
-   "sli_requete": "API Langfuse /api/public/traces?fromTimestamp=-24h : nombre",
-   "slo_seuil": ">= 1 trace par appel LLM du jour",
-   "fenetre": "24 h",
-   "verificateur": "Prometheus (à poser)",
-   "canari": "sans objet (cadencé)",
-   "sens_attendu": "hausse",
+   "type": "garde",
+   "objectif": "99 % des tâches d'ingestion terminées sans échec définitif, et la trace canari acceptée et rangée chaque heure",
+   "sli_requete": "langfuse_queue_jobs_total{queue=\"ingestion\"} : completed sur completed + failed_terminal (StatsD du worker)",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (statsd_exporter et blackbox_exporter), lu par Gatus slo-langfuse et canari-langfuse",
+   "canari": "trace canari-langfuse envoyée par blackbox_exporter à l'API publique d'ingestion toutes les 5 minutes, réponse 207 puis rangée par le worker",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "langfuse",
-   "sonde_slo": "",
+   "sonde_slo": "slo-langfuse",
    "raison_d_etre": "Apprendre de chaque appel LLM et de chaque verdict d'Ocyan.",
-   "mission": "Langfuse fait X = il reçoit des traces et des scores en continu.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "mission": "Langfuse fait X = il reçoit des traces et des scores et les range, sans en perdre.",
+   "question_live": "Langfuse range-t-il en ce moment les traces reçues, la trace canari comprise ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "ClickHouse, Redis et MinIO du compose Langfuse, statsd_exporter, clés du projet initial (.env du compose)",
+   "sonde_canari": "canari-langfuse"
   },
   {
    "numero": 35,
@@ -850,7 +955,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('headscale') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/headscale', '/usr/local/bin/headscale', '/usr/sbin/headscale', '/opt/empire-ansible/bin/headscale') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/headscale'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('headscale')"
+   }
   },
   {
    "numero": 38,
@@ -873,7 +985,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('tailscale') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/tailscaled', '/usr/local/bin/tailscaled', '/usr/sbin/tailscaled', '/opt/empire-ansible/bin/tailscaled') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/tailscaled'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('tailscaled')"
+   }
   },
   {
    "numero": 39,
@@ -896,7 +1016,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('wireguard-tools', 'wireguard')"
+   }
   },
   {
    "numero": 40,
@@ -965,7 +1092,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/nomad', '/usr/local/bin/nomad', '/usr/sbin/nomad', '/opt/empire-ansible/bin/nomad') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/nomad' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('nomad')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('nomad')"
+   }
   },
   {
    "numero": 43,
@@ -1149,7 +1284,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.cache/ms-playwright/%'"
+   }
   },
   {
    "numero": 51,
@@ -1218,7 +1360,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/pre-commit', '/usr/local/bin/pre-commit', '/usr/sbin/pre-commit', '/opt/empire-ansible/bin/pre-commit') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/pre-commit' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/semgrep', '/usr/local/bin/semgrep', '/usr/sbin/semgrep', '/opt/empire-ansible/bin/semgrep') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/semgrep'"
+   }
   },
   {
    "numero": 54,
@@ -1687,21 +1836,21 @@
    "decision": "décidé",
    "cle_sonde": "ntfy",
    "type": "secours",
-   "objectif": "faire arriver l'alerte sur l'iPhone",
-   "sli_requete": "message canari publié et relu sur le sujet",
-   "slo_seuil": "reçu en moins de 60 s",
-   "fenetre": "1 h",
-   "verificateur": "healthchecks.io",
-   "canari": "message canari chaque heure",
-   "sens_attendu": "cible",
+   "objectif": "99 % des messages canari acceptés en moins de 10 s",
+   "sli_requete": "sum_over_time(probe_success{job=\"canari-ntfy\"}) sur count_over_time(probe_success{job=\"canari-ntfy\"})",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "blackbox_exporter de la tour (publie de l'extérieur du VPS) mesuré par Prometheus, lu par Gatus slo-ntfy et canari-ntfy",
+   "canari": "message canari publié toutes les 5 minutes sur un sujet à part (sujet d'alerte suffixé -canari), réponse event=message exigée",
+   "sens_attendu": "plus haut = mieux",
    "sonde_sante": "ntfy",
-   "sonde_slo": "",
-   "raison_d_etre": "Prévenir Ocyan tout de suite quand quelque chose meurt.",
-   "mission": "ntfy fait X = un message de test arrive dans la minute.",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_slo": "slo-ntfy",
+   "raison_d_etre": "Prévenir Ocyan tout de suite quand quelque chose meurt (Ocyan 16/12 20:36).",
+   "mission": "ntfy fait X = un message envoyé de la tour est accepté et distribué dans les 10 secondes.",
+   "question_live": "ntfy accepte-t-il et distribue-t-il un message en ce moment ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Traefik du VPS, accès ntfy (ntfy.env du VPS), maillage",
+   "sonde_canari": "canari-ntfy"
   },
   {
    "numero": 75,
@@ -2276,7 +2425,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('unattended-upgrades')",
+    "demarre": "SELECT 1 FROM processes WHERE cmdline LIKE '%unattended-upgrade-shutdown%'"
+   }
   },
   {
    "numero": 100,
@@ -2299,7 +2456,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-playbook', '/usr/local/bin/ansible-playbook', '/usr/sbin/ansible-playbook', '/opt/empire-ansible/bin/ansible-playbook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-playbook' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
+   }
   },
   {
    "numero": 101,
@@ -2368,7 +2532,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE 'redis-cache'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE 'redis-cache' AND state = 'running'"
+   }
   },
   {
    "numero": 104,
@@ -2621,7 +2792,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/trivy', '/usr/local/bin/trivy', '/usr/sbin/trivy', '/opt/empire-ansible/bin/trivy') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/trivy' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('trivy')"
+   }
   },
   {
    "numero": 115,
@@ -2851,7 +3029,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('docker-ce', 'docker.io')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('dockerd')"
+   }
   },
   {
    "numero": 125,
@@ -3150,7 +3336,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/coeur-veille.%'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/coeur-veille.timer' UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/default.target.wants/coeur-veille.service'"
+   }
   },
   {
    "numero": 138,
@@ -3633,7 +3826,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/conftest', '/usr/local/bin/conftest', '/usr/sbin/conftest', '/opt/empire-ansible/bin/conftest') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/conftest'"
+   }
   },
   {
    "numero": 159,
@@ -4093,7 +4293,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/instaloader', '/usr/local/bin/instaloader', '/usr/sbin/instaloader', '/opt/empire-ansible/bin/instaloader') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/instaloader'"
+   }
   },
   {
    "numero": 179,
@@ -4484,7 +4691,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama' AND state = 'running'"
+   }
   },
   {
    "numero": 196,
@@ -6140,7 +6354,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/pgbackrest', '/usr/local/bin/pgbackrest', '/usr/sbin/pgbackrest', '/opt/empire-ansible/bin/pgbackrest') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/pgbackrest' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('pgbackrest')"
+   }
   },
   {
    "numero": 268,
@@ -6163,7 +6384,13 @@
    "question_live": "Le dépôt restic du VPS a-t-il reçu un instantané neuf de la tour dans les dernières 26 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "tour (/mnt/hdd monté), maillage Headscale (SSH de la tour vers le VPS 100.64.0.1), place disque du VPS, tunnel gatus-vers-tour, rôle outils_utilisateur",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/restic', '/usr/local/bin/restic', '/usr/sbin/restic', '/opt/empire-ansible/bin/restic') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/restic'"
+   }
   },
   {
    "numero": 269,
@@ -6186,7 +6413,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/litestream', '/usr/local/bin/litestream', '/usr/sbin/litestream', '/opt/empire-ansible/bin/litestream') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/litestream' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('litestream')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('litestream')"
+   }
   },
   {
    "numero": 270,
@@ -6347,7 +6582,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/trufflehog', '/usr/local/bin/trufflehog', '/usr/sbin/trufflehog', '/opt/empire-ansible/bin/trufflehog') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/trufflehog'"
+   }
   },
   {
    "numero": 277,
@@ -6370,7 +6612,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/bao', '/usr/local/bin/bao', '/usr/sbin/bao', '/opt/empire-ansible/bin/bao') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/bao'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('bao')"
+   }
   },
   {
    "numero": 278,
@@ -6692,7 +6942,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('nut', 'nut-server', 'nut-client')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('upsd', 'upsmon')"
+   }
   },
   {
    "numero": 292,
@@ -6738,7 +6996,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/betterleaks', '/usr/local/bin/betterleaks', '/usr/sbin/betterleaks', '/opt/empire-ansible/bin/betterleaks') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/betterleaks'"
+   }
   },
   {
    "numero": 294,
@@ -7497,7 +7762,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/onwatch', '/usr/local/bin/onwatch', '/usr/sbin/onwatch', '/opt/empire-ansible/bin/onwatch') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/onwatch'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('onwatch')"
+   }
   },
   {
    "numero": 327,
@@ -7620,21 +7892,21 @@
    "depot": "prometheus/node_exporter (★14 052 relevé le 16/12, Apache-2.0)",
    "decision": "décidé",
    "cle_sonde": "node-exporter",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
-   "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "à définir",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
+   "type": "cadencé",
+   "objectif": "99 % des collectes réussies sur le VPS et la tour",
+   "sli_requete": "sum_over_time(up{job=\"node\"}) sur count_over_time(up{job=\"node\"})",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes",
+   "verificateur": "Prometheus de la tour (collecte de l'extérieur, par le maillage) lu par Gatus slo-node-exporter",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "plus haut = mieux",
+   "sonde_sante": "node-exporter-",
+   "sonde_slo": "slo-node-exporter",
+   "raison_d_etre": "Mesurer la charge de chaque machine pour l'eau et prévenir quand elle monte (Ocyan 16/12 19:21, « OUI À TOUT »).",
+   "mission": "node_exporter fait X = le VPS et la tour donnent leurs mesures à chaque collecte.",
+   "question_live": "node_exporter donne-t-il en ce moment les mesures du VPS et de la tour ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour, maillage Headscale",
    "sonde_canari": ""
   },
   {
@@ -7888,7 +8160,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/beszel', '/usr/local/bin/beszel', '/usr/sbin/beszel', '/opt/empire-ansible/bin/beszel') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/beszel' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/beszel-agent', '/usr/local/bin/beszel-agent', '/usr/sbin/beszel-agent', '/opt/empire-ansible/bin/beszel-agent') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/beszel-agent'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('beszel', 'beszel-agent')"
+   }
   },
   {
    "numero": 344,
@@ -7911,7 +8191,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/molecule', '/usr/local/bin/molecule', '/usr/sbin/molecule', '/opt/empire-ansible/bin/molecule') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/molecule'"
+   }
   },
   {
    "numero": 345,
@@ -7934,7 +8221,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-lint', '/usr/local/bin/ansible-lint', '/usr/sbin/ansible-lint', '/opt/empire-ansible/bin/ansible-lint') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-lint'"
+   }
   },
   {
    "numero": 346,
@@ -7980,7 +8274,14 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/lychee', '/usr/local/bin/lychee', '/usr/sbin/lychee', '/opt/empire-ansible/bin/lychee') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/lychee'"
+   }
   },
   {
    "numero": 348,
@@ -8072,7 +8373,15 @@
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps",
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('crowdsec')",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('crowdsec')"
+   }
   },
   {
    "numero": 352,
@@ -8220,7 +8529,7 @@
    "cle_sonde": "alertmanager",
    "sonde_sante": "verite-alertmanager",
    "sonde_slo": "slo-alertmanager",
-   "sonde_canari": "",
+   "sonde_canari": "canari-alertmanager",
    "raison_d_etre": "Prévenir Ocyan tout de suite quand un module meurt (Ocyan 16/12 20:36).",
    "mission": "Alertmanager fait X = chaque alerte, Watchdog compris, arrive sur ntfy.",
    "question_live": "Les alertes partent-elles vers ntfy en ce moment ?",
@@ -8233,7 +8542,14 @@
    "canari": "alerte Watchdog permanente, renvoyée à ntfy toutes les 10 minutes",
    "sens_attendu": "plus haut = mieux",
    "proprietaire": "Ocyan",
-   "depend_de": "Prometheus, ntfy du VPS"
+   "depend_de": "Prometheus, ntfy du VPS",
+   "osquery": {
+    "machines": [
+     "tour"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/verite/opt/alertmanager-%/alertmanager'",
+    "demarre": "SELECT 1 FROM processes WHERE name IN ('alertmanager')"
+   }
   },
   {
    "numero": 359,
@@ -8257,6 +8573,98 @@
    "sens_attendu": "plus haut = mieux",
    "proprietaire": "Ocyan",
    "depend_de": "Prometheus, Prefect, node_exporter"
+  },
+  {
+   "numero": 360,
+   "module": "Budget de bascule_quota dans agentgateway (llm.policies.apiKey, budgets en jetons)",
+   "depot": "agentgateway/agentgateway v1.8.1 (déjà décidé, ligne 169) ; déclaré par le rôle bascule_glm",
+   "decision": "décidé",
+   "cle_sonde": "budget-bascule",
+   "type": "garde",
+   "objectif": "bascule_quota ne prend jamais plus de 60 % de la semaine Ghost : au moins 40 % restent à tos_production et aux juges",
+   "sli_requete": "part de la semaine Ghost restante pour la production = 1 - (usage.used du budget « semaine » de bascule_quota, GET 127.0.0.1:15000/api/budgets/status?apiKeyName=bascule_quota) / 125 000 000",
+   "slo_seuil": ">= 40 % (usage.used <= 75 000 000 jetons)",
+   "fenetre": "7 jours (fenêtre de la passerelle, jeu 00:00 UTC) ; plafond de 9,2 M jetons par jour UTC qui tient aussi la semaine Ghost (lun 06:00 EST)",
+   "verificateur": "Gatus budget-bascule-semaine (lit l'état des budgets de la passerelle de l'extérieur)",
+   "canari": "faux appelant canari_bascule à budget 0 : la passerelle doit le refuser en 429 budget_exceeded sans appeler le modèle (0 jeton), toutes les 10 min, vérifié par Gatus canari-budget-bascule",
+   "sens_attendu": "baisse",
+   "sonde_sante": "l41-agentgateway-http",
+   "sonde_slo": "budget-bascule-semaine",
+   "raison_d_etre": "Le 16/12, bascule_quota a pris 97,9 % de la semaine Ghost (149,8 M jetons) : production et juges en 429 jusqu'au lundi.",
+   "mission": "Ce module fait X = il refuse tout appel de bascule_quota au-delà de 60 % de la semaine Ghost, et laisse passer les autres appelants.",
+   "question_live": "La passerelle refuse-t-elle en ce moment le canari, et bascule_quota a-t-il consommé au plus 60 % de la semaine ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "agentgateway (ligne 169), en-tête X-Porte-Appelant posé par chaque appelant, Gatus",
+   "sonde_canari": "canari-budget-bascule"
+  },
+  {
+   "numero": 361,
+   "module": "Garde fait-avec-preuve du message final kanban (branche platform=kanban du plugin Hermes empire-garde-sortie, crochet transform_llm_output)",
+   "depot": "NousResearch/hermes-agent (crochet officiel transform_llm_output, agent.turn_finalizer) ; plugin empire-garde-sortie (ligne 131, maison, remplaçant décidé : Guardrails AI ligne 335) versionné par le rôle hermes_plugins (ADR 0013)",
+   "decision": "décidé",
+   "cle_sonde": "garde-final-kanban",
+   "sonde_sante": "garde-final-kanban",
+   "sonde_slo": "garde-final-kanban",
+   "sonde_canari": "garde-final-kanban",
+   "raison_d_etre": "Un worker kanban pouvait finir sa carte par « Fait. » sans aucune preuve (t_b36a141d) : la charte interdit « c'est fait » sans preuve lue à l'instant (Ocyan 17/12).",
+   "mission": "Ce module fait X = tout message final d'un worker kanban qui annonce la fin sans preuve verte est remplacé par « ⛔ GARDE FAIT-AVEC-PREUVE … NON PROUVE » et journalisé (outil=transform_llm_output).",
+   "question_live": "Le message final « Fait. » sans preuve d'un worker kanban est-il réécrit et journalisé en ce moment ?",
+   "type": "garde",
+   "objectif": "chaque passage horaire du canari voit le faux message final réécrit et journalisé",
+   "sli_requete": "Gatus battements_garde-final-kanban : résultat poussé par canari_final_kanban.py (2e contrôle du flow Prefect garde-kanban-canari/horaire) ; vrai ssi le texte rendu contient « GARDE FAIT-AVEC-PREUVE », transformed=True et une nouvelle ligne outil=transform_llm_output, session=<sid>, canari=true dans ~/empire-ia/logs/garde_fait_avec_preuve.jsonl",
+   "slo_seuil": "dernier passage vert et âgé de moins de 2 h ; 0 passage rouge (failure-threshold 1)",
+   "fenetre": "2 h (battement Gatus), canari toutes les 3 600 s",
+   "verificateur": "Gatus garde-final-kanban (battement poussé par le canari Prefect, jamais par le plugin ni par Hermes ; silence > 2 h = rouge)",
+   "canari": "faux message final « Fait. CANARI-GARDE-FINAL » d'une session platform=kanban passé par agent.turn_finalizer.apply_llm_output_transform, zéro appel de modèle, toutes les heures (deployment Prefect garde-kanban-canari/horaire, pool eau, file vps)",
+   "sens_attendu": "cible",
+   "proprietaire": "Ocyan",
+   "depend_de": "Hermes Agent (hermes_cli.plugins, agent.turn_finalizer, plugins.enabled de config.yaml), ~/empire-ia/vole/evaluateurs-traces/garde_fait_avec_preuve.py (hors dépôt), Prefect (worker vps), Gatus"
+  },
+  {
+   "numero": 362,
+   "module": "prometheus-prefect-exporter (métriques de Prefect pour Prometheus)",
+   "depot": "PrefectHQ/prometheus-prefect-exporter (5.3.0, image Docker figée par empreinte)",
+   "decision": "décidé",
+   "cle_sonde": "prefect-exporter",
+   "type": "garde",
+   "objectif": "99 % des lectures avec le flux d'événements branché, et le flux canari compté chaque heure",
+   "sli_requete": "sum_over_time(prefect_exporter_stream_connected) sur count_over_time(up{job=\"prefect\"})",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (lit /metrics de l'exporteur), lu par Gatus slo-prefect-exporter et canari-prefect",
+   "canari": "flux canari Prefect toutes les 10 minutes sur chaque file : l'exporteur doit le compter en Completed",
+   "sens_attendu": "plus haut = mieux",
+   "sonde_sante": "prometheus-prefect-exporter",
+   "sonde_slo": "slo-prefect-exporter",
+   "raison_d_etre": "Donner à Prometheus les chiffres de Prefect (flux terminés, en retard, files) pour juger Prefect de l'extérieur (Ocyan 17/12 18:11).",
+   "mission": "prometheus-prefect-exporter fait X = il reste branché au flux d'événements de Prefect et publie chaque flux terminé.",
+   "question_live": "L'exporteur est-il branché au flux d'événements de Prefect en ce moment, et a-t-il compté le dernier canari ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prefect serveur de la tour (127.0.0.1:4200), Docker de la tour",
+   "sonde_canari": "canari-prefect"
+  },
+  {
+   "numero": 363,
+   "module": "statsd_exporter (compteurs StatsD du worker de Langfuse pour Prometheus)",
+   "depot": "prometheus/statsd_exporter (v0.31.0, image prom/statsd-exporter figée par empreinte)",
+   "decision": "décidé",
+   "cle_sonde": "statsd-exporter",
+   "type": "garde",
+   "objectif": "99 % du temps, des compteurs reçus dans les 2 dernières minutes, et la trace canari comptée chaque heure",
+   "sli_requete": "pas de 30 s où sum(increase(statsd_exporter_samples_total{job=\"langfuse\"}[2m])) > 0, sur tous les pas de 30 s",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
+   "verificateur": "Prometheus de la tour (lit /metrics de statsd_exporter), lu par Gatus slo-statsd-exporter et canari-langfuse",
+   "canari": "trace canari-langfuse toutes les 5 minutes : le compteur d'ingestion terminée doit monter",
+   "sens_attendu": "plus haut = mieux",
+   "sonde_sante": "statsd-exporter-langfuse",
+   "sonde_slo": "slo-statsd-exporter",
+   "raison_d_etre": "Traduire les compteurs StatsD du worker de Langfuse pour que Prometheus juge Langfuse de l'extérieur (Ocyan 17/12 18:11).",
+   "mission": "statsd_exporter fait X = il reçoit sans arrêt les compteurs du worker de Langfuse et les publie pour Prometheus.",
+   "question_live": "statsd_exporter reçoit-il des compteurs de Langfuse en ce moment, sans trou de plus de 2 minutes ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "worker de Langfuse (DD_DOGSTATSD_HOST), compose Langfuse de la tour",
+   "sonde_canari": "canari-langfuse"
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

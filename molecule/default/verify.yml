@@ -391,3 +391,26 @@
       ansible.builtin.file:
         path: "{{ depot_essai }}/etat/secret.env"
         state: absent
+
+    # ADR 0013 : plugin déposé octet pour octet, flow importable par le Python de Prefect 3.9.8 (celui du worker).
+    - name: Plugin empire-garde-sortie identique au dépôt
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.hermes/plugins/empire-garde-sortie/{{ item }}"
+        checksum_algorithm: sha256
+      loop: [plugin.yaml, __init__.py]
+      register: gs_plugin
+      failed_when: >-
+        not gs_plugin.stat.exists or gs_plugin.stat.mode != '0644' or gs_plugin.stat.checksum !=
+        (lookup('ansible.builtin.file', playbook_dir ~ '/../../roles/hermes_plugins/files/empire-garde-sortie/' ~ item, rstrip=false) | hash('sha256'))
+
+    - name: Flow garde-kanban-canari importable par le Python de Prefect (deux contrôles déclarés)
+      ansible.builtin.shell: |
+        set -o pipefail
+        py=$(readlink -f "$HOME/.local/bin/prefect" | xargs dirname)/python
+        cd "$HOME/empire-ia/vole/evaluateurs-traces"
+        "$py" -c "import flow_canari_garde as f; assert len(f.CONTROLES) == 2; print(f.garde_kanban_canari.name)"
+      args:
+        executable: /bin/bash
+      register: gs_flow
+      changed_when: false
+      failed_when: gs_flow.rc != 0 or 'garde-kanban-canari' not in gs_flow.stdout

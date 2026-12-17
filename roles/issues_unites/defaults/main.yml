@@ -1,5 +1,5 @@
 ---
-# ADR 0012 (17/12, FOCUS points 4 et 5) : quatre causes d'unités --user en échec qui n'étaient pas des pannes.
+# ADR 0015 (17/12, FOCUS points 4 et 5) : quatre causes d'unités --user en échec qui n'étaient pas des pannes.
 # Chaque règle dit pourquoi une unité finit ; une vraie panne garde son code d'échec (files/issue_unite.py).
 issues_unites_scripts: "{{ dossier_empire }}/scripts"
 issues_unites_config: "{{ dossier_empire }}/config/issues_unites.json"

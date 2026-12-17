@@ -1,5 +1,5 @@
 ---
-# ADR 0012 (17/12, FOCUS points 4 et 5) : cinq unités --user du VPS en échec sans être en panne.
+# ADR 0015 (17/12, FOCUS points 4 et 5) : cinq unités --user du VPS en échec sans être en panne.
 # Rien n'est masqué : une vraie panne garde son code ; l'issue de chaque passage est écrite dans etat/issues_unites.json.
 
 - name: Dossiers des scripts, de la configuration et des unités
@@ -52,14 +52,14 @@
         regexp: '^(proxy = proxy\.rstrip\("/"\) \+ "/")\n(?!_pr = )'
         replace: >-
           \1\n_pr = __import__("runpy").run_path("{{ issues_unites_porte_tests }}/passerelle_r1.py")
-          ; _passerelle_admise, _passerelle_integre = _pr["admise"], _pr["integre"]  # empire-ia-gitops, ADR 0012\n
+          ; _passerelle_admise, _passerelle_integre = _pr["admise"], _pr["integre"]  # empire-ia-gitops, ADR 0015\n
       register: issues_unites_r1_charge
 
     - name: R1 admet agentgateway quand il ne sort que vers la porte
       ansible.builtin.replace:
         path: "{{ issues_unites_r1 }}"
         regexp: '^(\s+)if u\.startswith\(proxy\):$'
-        replace: '\1if u.startswith(proxy) or _passerelle_admise(u):  # ADR 0012'
+        replace: '\1if u.startswith(proxy) or _passerelle_admise(u):  # ADR 0015'
       register: issues_unites_r1_url
 
     - name: R1 lit le modèle actif nommé par son entrée de providers
@@ -106,7 +106,7 @@
     dest: "{{ issues_unites_systemd }}/{{ item.unite }}.d/50-issue-gitops.conf"
     mode: "0644"
     content: |
-      # Géré par Ansible (empire-ia-gitops, rôle issues_unites, ADR 0012). Ne pas modifier ici.
+      # Géré par Ansible (empire-ia-gitops, rôle issues_unites, ADR 0015). Ne pas modifier ici.
       [Service]
       Environment=ISSUES_UNITES_CONFIG={{ issues_unites_config }}
       ExecStart=

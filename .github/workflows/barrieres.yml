@@ -12,12 +12,17 @@ name: Barrières
 on:
   push:
     branches: [main]
+  # Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge » : chaque PR vers main passe les mêmes barrières ;
+  # fusion_auto.yml la fusionne seule quand elles sont vertes, puis relance ce workflow sur main (workflow_dispatch).
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 # Une seule passe à la fois, mais jamais annulée : avant, chaque push annulait la passe en cours (4 commits de suite
 # annulés le 17/12 entre 14:50 et 15:04, « valide » bloquée 30 min). GitHub ne garde qu'une passe en attente : la plus récente.
+# Les PR ont chacune leur file (une passe plus récente remplace la précédente sur la même branche).
 concurrency:
-  group: barrieres
-  cancel-in-progress: false
+  group: barrieres-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 env:
@@ -45,21 +50,14 @@ jobs:
         run: mkdir -p ~/empire-ia/etat
       - name: Syntaxe du playbook
         run: ansible-playbook --syntax-check site.yml
-      - name: Charte des statuts (Conftest, open-policy-agent/conftest) ; fiche SLO incomplète ou statut écrit à la main = rouge
-        shell: bash
-        env:
-          CONFTEST_VERSION: "0.71.0"  # renovate: datasource=github-releases depName=open-policy-agent/conftest
-        run: |
-          set -euo pipefail
-          d=$(mktemp -d)
-          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
-          curl -sSfL --retry 4 -o "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" "$base/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
-          curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
-          (cd "$d" && grep " conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz$" checksums.txt | sha256sum -c -)
-          tar -xzf "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" -C "$d" conftest
-          "$d/conftest" test --policy policy/slo slo/*.yaml
-          "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
-          python3 roles/ansible_pull/files/compte_modules.py --tester
+      # Les vérifications vivent dans ci/verifs.sh : en ajouter une là ne change pas ce fichier, donc « valide » avance
+      # seule (GitHub refuse au jeton du CI tout commit qui modifie .github/workflows, voir le job 3).
+      - name: Charte des statuts (Conftest) ; fiche SLO incomplète, statut écrit à la main, apt sans cache = rouge
+        run: bash ci/verifs.sh conftest
+      - name: Preuve du budget bascule_quota (agentgateway officiel, même version et même somme que le lot 4 du VPS)
+        run: bash ci/verifs.sh budget_bascule
+      - name: Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine
+        run: bash ci/verifs.sh promtool
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
         shell: bash
         run: python3 outils/liens_roles.py | tee /tmp/liens.txt
@@ -114,6 +112,8 @@ jobs:
     # en même temps que le lint (gagne 1 à 2 min) ; « valide » attend toujours les deux
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      passage: ${{ steps.passage.outputs.secondes }}
     steps:
       - uses: actions/checkout@v5
       - name: Ansible et Molecule (versions figées), dans le Python du système comme sur le VPS
@@ -139,7 +139,22 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          molecule test 2>&1 | tee /tmp/molecule.log
+          # chaque ligne horodatée (secondes) pour mesurer le passage « rien à changer » à l'étape suivante
+          molecule test 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%s)" "$l"; done | tee /tmp/molecule.log
+      - name: Anti-glissement, le passage « rien à changer » (idempotence) dure au plus 5 min, sinon refusé
+        id: passage
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb=$(awk '/\[default > idempotence\] Executing/{print $1; exit}' /tmp/molecule.log)
+          fin=$(awk '/\[default > idempotence\] Executed/{print $1; exit}' /tmp/molecule.log)
+          s=$((fin - deb))
+          echo "secondes=$s" >> "$GITHUB_OUTPUT"
+          echo "Passage « rien à changer » : $s s (objectif d'Ocyan : 5 min au plus)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$s" -gt 300 ]; then
+            echo "::error title=anti-glissement::le passage « rien à changer » dure $s s, plus que 5 min : commit refusé"
+            exit 1
+          fi
       - name: En cas d'échec, la fin du journal devient une annotation lisible sans ouvrir GitHub
         if: failure()
         shell: bash
@@ -157,6 +172,8 @@ jobs:
   valide:
     name: 3. La branche valide avance
     needs: [lint, molecule]
+    # Seulement pour main : une PR ne fait jamais avancer valide.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -171,7 +188,14 @@ jobs:
           if git rev-parse -q --verify origin/valide >/dev/null; then
             git merge-base --is-ancestor origin/valide "$GITHUB_SHA" || { echo "valide n'est pas un ancêtre de ce commit, refus"; exit 1; }
           fi
-          git push origin "$GITHUB_SHA:refs/heads/valide"
+          git push origin "$GITHUB_SHA:refs/heads/valide" 2>&1 | tee /tmp/push.log || true
+          if grep -q "without .workflows. permission" /tmp/push.log; then
+            # Le jeton d'Actions ne peut jamais recevoir la permission « workflows ». Un commit qui change ce workflow
+            # est promu par la session intégratrice (git push SHA:valide, après ces mêmes barrières vertes).
+            echo "::error title=valide::ce commit change .github/workflows : promotion manuelle par l'intégrateur requise (lint et Molecule sont verts)"
+            exit 1
+          fi
+          git ls-remote origin refs/heads/valide | grep -q "^$GITHUB_SHA" || { echo "::error title=valide::valide n'a pas avancé"; exit 1; }
       - name: Durée des barrières notée sur le commit (git notes, lue par la machine pour etat/delais.txt)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -181,5 +205,6 @@ jobs:
           d=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
           git config user.name "Barrières" && git config user.email "barrieres@users.noreply.github.com"
           git fetch origin refs/notes/ci:refs/notes/ci 2>/dev/null || true
-          git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j" "$GITHUB_SHA"
+          p="passage_ci=${{ needs.molecule.outputs.passage }}s"
+          git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j $p" "$GITHUB_SHA"
           git push origin refs/notes/ci || echo "note non poussée (la branche valide a bien avancé)"

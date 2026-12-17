@@ -1,0 +1,35 @@
+# Tests promtool des règles anti-glissement (rôle verite), joués par la barrière 1 avant toute machine.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="vps"}'
+        values: '400x10'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
+        values: '0x70'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_id="eau-x",sloth_service="eau"}'
+        values: '0.95x10'
+      - series: 'slo:sli_error:ratio_rate5m{sloth_id="eau-x",sloth_service="eau"}'
+        values: '0.95x10'
+      - series: 'slo:objective:ratio{sloth_id="eau-x",sloth_service="eau"}'
+        values: '0.75x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: GitopsCommitTropLent
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: commit-sous-5min, machine: vps}
+            exp_annotations:
+              summary: "Le dernier commit vert a mis 6m 40s pour arriver sur le VPS (objectif 5 min)."
+      - eval_time: 5m
+        alertname: SloBudgetBruleVite
+        exp_alerts:
+          - exp_labels: {severity: page, sloth_id: eau-x, sloth_service: eau}
+            exp_annotations:
+              summary: "SLO eau : le budget d'erreur brûle 6 fois trop vite (1 h et 5 min)."
+      - eval_time: 66m
+        alertname: AucuneAvanceeDepuis1h
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: avancee-par-heure, machine: vps}
+            exp_annotations:
+              summary: "Aucun commit appliqué sur le VPS depuis plus d'une heure."

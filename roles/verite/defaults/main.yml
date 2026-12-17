@@ -33,13 +33,50 @@ verite_canaris:
   - "http://127.0.0.1:{{ alertmanager_port }}/-/ready"
   - "http://127.0.0.1:4200/api/health"
   - "http://100.64.0.1:9100/metrics"
+# Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
+verite_gatus_metriques: "127.0.0.1:18090"
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
-verite_slo: [eau, prometheus, blackbox, sloth, alertmanager]
+verite_slo:
+  [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
+   prefect-exporter, langfuse, statsd-exporter]
+# Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
+# la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
+verite_canaris_gatus:
+  - nom: canari-ntfy
+    requete: 'max_over_time(probe_success{job="canari-ntfy"}[1h]) == 1'
+  - nom: canari-gatus
+    requete: 'sum(increase(gatus_results_total{name="canari-gatus-panne",success="true"}[1h])) > 0'
+  - nom: canari-alertmanager
+    requete: >-
+      sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))
+      - sum(increase(alertmanager_notifications_failed_total{integration="webhook"}[1h])) > 0
+  # Prefect (lot service 3) : le flux canari (rôle prefect_worker, toutes les 10 min sur chaque file) a été terminé en
+  # Completed sur au moins deux files (vps et tour) dans l'heure, compté par prometheus-prefect-exporter.
+  - nom: canari-prefect
+    requete: >-
+      count(sum by (work_queue_name) (increase(prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED"}[1h])) > 0) >= 2
+  # Langfuse : la trace canari envoyée par blackbox a été acceptée (207) ET le worker a terminé des tâches d'ingestion
+  # dans l'heure (compteurs StatsD du worker, lus par statsd_exporter).
+  - nom: canari-langfuse
+    requete: >-
+      max_over_time(probe_success{job="canari-langfuse"}[1h]) == 1
+      and on() sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h])) > 0
+# Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
+verite_sante_gatus:
+  - nom: prometheus-prefect-exporter
+    requete: 'max(up{job="prefect"}) == 1 and on() max(prefect_exporter_stream_connected) == 1'
+  - nom: statsd-exporter-langfuse
+    requete: 'max(up{job="langfuse"}) == 1'
+# Exporteurs lus par Prometheus (tour) : PrefectHQ/prometheus-prefect-exporter (rôle prefect_serveur) et
+# prometheus/statsd_exporter de Langfuse (rôle langfuse_tour).
+verite_prefect_exporteur: "127.0.0.1:9394"
+verite_langfuse_statsd: "127.0.0.1:9102"
+verite_langfuse_url: "http://127.0.0.1:3000"
 verite_opt: "{{ verite_dossier }}/opt"
 verite_prometheus_bin: "{{ verite_opt }}/prometheus-{{ prometheus_version }}.linux-amd64"
 verite_alertmanager_bin: "{{ verite_opt }}/alertmanager-{{ alertmanager_version }}.linux-amd64"
@@ -57,3 +94,21 @@ verite_alertmanager_commande: >-
 verite_blackbox_commande: >-
   {{ verite_blackbox_bin }}/blackbox_exporter --config.file={{ verite_conf }}/blackbox.yml
   --web.listen-address=127.0.0.1:{{ blackbox_port }}
+# Anti-glissement (Ocyan 17/12 17:15) : les objectifs suivis dans etat/garde_derive.txt. « bon » = condition PromQL
+# vraie quand l'objectif est tenu ; « requete » = la valeur affichée ; « unite » pour la lecture.
+verite_objectifs_derive:
+  - nom: "commit vert appliqué en moins de 5 min"
+    requete: 'empire_gitops_dernier_valide_a_applique_secondes{machine="vps"}'
+    seuil: 300
+    unite: s
+    groupe: commit-sous-5min
+  - nom: "VPS sous 25 % de CPU"
+    requete: 'machine:cpu_occupe:pourcent{machine="vps"}'
+    seuil: 25
+    unite: "%"
+    groupe: vps-sous-25
+  - nom: "au moins une avancée mesurée par heure"
+    requete: 'time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
+    seuil: 3600
+    unite: s
+    groupe: avancee-par-heure

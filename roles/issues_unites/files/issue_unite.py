@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Issue d'une unité systemd --user : distingue « rien à faire », « quota Ghost épuisé » et « module retiré ou hors
-focus » d'une vraie panne (FOCUS points 4 et 5, ADR 0012). Géré par empire-ia-gitops (rôle issues_unites).
+focus » d'une vraie panne (FOCUS points 4 et 5, ADR 0015). Géré par empire-ia-gitops (rôle issues_unites).
 
 Usage : issue_unite.py <unité> -- <commande d'origine…>
 

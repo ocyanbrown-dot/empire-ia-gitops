@@ -1,6 +1,6 @@
 # Journal des changements (quoi + pourquoi)
 
-## 17/12 : cinq unités --user en échec sans panne (FOCUS points 4 et 5), ADR 0012
+## 17/12 : cinq unités --user en échec sans panne (FOCUS points 4 et 5), ADR 0015 (renuméroté à l'intégration : 0012 pris par bascule_quota)
 - porte-sentinelle : R1 aligné sur l'ADR 0009. Les 4 fuites = providers ghost, ghost-tos, gratuit vers agentgateway
   (5798) + model.provider lu comme appel direct. R1 admet 5798 seulement si config_prod.yaml d'agentgateway ne sort que
   vers la porte 5799 (passerelle_r1.py, échec fermé), et un model.provider nommé par son entrée de providers ou, pour
@@ -16,6 +16,59 @@
 - Testé dans le bac à sable : 31 cas des règles, section d) de R1 rejouée sur la config Hermes exportée (4 fuites avant,
   0 après ; agentgateway vers Ghost en direct : fuites gardées), rôle appliqué deux fois (idempotent), ansible-lint
   profil production. Non testé ici : systemd utilisateur et le vrai VPS.
+
+## 17/12 : ansible-pull de nouveau à 0, commit hermes_plugins réparé, bilan du lot 9b en dernier (ADR 0014, FOCUS points 4 et 5)
+- Cause (mesurée 13:39 ET, reproduite) : depuis 7a23e01, la tâche de commit de hermes_plugins sortait rc 1 sur les
+  fichiers du canari sous `~/empire-ia/vole/` (dossier ignoré, fichier déjà suivi : check-ignore dit « pas ignoré »,
+  git add refuse). Elle travaille maintenant depuis la racine du dépôt : suivi = `git add -u`, ignoré = laissé hors git.
+- Le bilan rouge du lot 9b retirait le VPS, seul hôte du jeu, et Ansible arrêtait alors tout le passage (tour, sondes
+  vérité, Nomad jamais joués ; deployment du canari garde-final-kanban jamais réenregistré). Il est dans un dernier
+  jeu : tout est joué, puis le passage finit rouge en nommant les modules tombés.
+- Hors de ce dépôt : gitops-horaire (gitleaks, sortie 3) attend le nom du fichier fautif lu dans son journal.
+
+## 17/12 18:45Z : intégration, fusion automatique des PR de session
+- Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge ». La fusion automatique native de GitHub est grisée
+  (dépôt privé, compte gratuit) et la protection de branche aussi. Voie officielle qui reste : GitHub Actions.
+- Barrières tournent maintenant aussi sur chaque PR vers main (déclencheur pull_request) ; le job 3 (valide) ne tourne
+  que pour main.
+- fusion_auto.yml : quand les Barrières d'une PR claude/project-thread-* finissent en vert et que sa tête est le commit
+  testé, la PR est fusionnée par le jeton d'Actions, puis les Barrières sont relancées sur main (une fusion faite par
+  ce jeton ne déclenche aucun workflow, règle de GitHub). Les sessions ne poussent plus sur main.
+
+## 17/12 : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du message final kanban (ADR 0013, FOCUS point 4)
+- Le plugin (crochet officiel transform_llm_output, branche platform=kanban de t_b36a141d) était hors git : nouveau rôle
+  hermes_plugins, qui le dépose octet pour octet dans ~/.hermes/plugins/empire-garde-sortie et le commite dans ~/.hermes.
+- Flow Prefect garde-kanban-canari/horaire versionné, 2e contrôle canari_final_kanban.py : plugins chargés par
+  discover_plugins, puis apply_llm_output_transform(platform=kanban) sur « Fait. CANARI-GARDE-FINAL », zéro appel de
+  modèle (l'ancienne sonde ouvrait une vraie session). Deployment (ré)enregistré par ansible seulement s'il change.
+- Gatus : garde-final-kanban (battement 2 h, rôle gatus_preuves) ; fiche SLO 361 (type garde) ; essai du canari sur un faux
+  Hermes dans le rôle et dans Molecule.
+
+## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
+- lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
+- Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).
+- lot-squelette-3 : la voie de Hermes suit la garde Ghost et se réapplique dès que la bascule change (unité .path).
+- Vérifié avant envoi : ansible-lint production 0 erreur, syntaxe, conftest 370 essais, budget_bascule, promtool verts.
+
+## 17/12 : eau, la cause de la charge mesurée sur 30 min par systemd ; faits relevés une fois ; version de Prefect lue par uv
+- Constat (etat/eau.txt, 12:20 à 12:48 EST) : VPS entre 35 et 95 % de CPU, tour entre 21 et 33 %. Un instantané ps ne dit
+  pas qui pèse sur la durée. Nouveau relevé eau_cause.py (rôle eau_top, VPS et tour, toutes les 5 min) : comptabilité
+  CPU de systemd par unité (CPUUsageNSec des unités en cours + message « unit resources » du journal pour les unités
+  terminées), somme par groupe sur 30 min -> etat/eau_cause_vps.txt et eau_cause_tour.txt. Aucune mesure inventée.
+- ansible.cfg : gathering smart + cache jsonfile 30 min ; chaque play relève seulement le sous-ensemble min (env, user,
+  distribution, les seuls faits lus par les rôles). Avant : relevé complet des faits à chaque play de chaque passage.
+- prefect_worker : version lue par « uv tool list » (métadonnées) au lieu de « prefect version » (importe tout Prefect,
+  6 à 7 s de CPU, deux fois par passage et par machine).
+
+## 17/12 : bascule_quota plafonné à 60 % de la semaine Ghost (ADR 0012, FOCUS points 2 et 5)
+- Constat (porte.jsonl, 17/12 12:05 EST) : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12 ; production et
+  juges en 429 jusqu'au lun 21/12 06:00 EST.
+- agentgateway (5798) : budgets par appelant posés par le rôle bascule_glm (budget_passerelle.yml) : bascule_quota
+  9,2 M jetons par jour UTC et 74,85 M par 7 jours, refus 429 `budget_exceeded` ; les autres appelants passent.
+  Preuve sur le vrai binaire avant de toucher la config, validation par agentgateway, redémarrage seulement si elle change.
+- garde_ghost.py : coupure de bascule_quota à 60 % de la semaine (avant 95 %) et à 9,2 M jetons par jour (avant 32,94 $,
+  ~160 M jetons) ; règles rejouées sans réseau à chaque passage (etat/essai_regles_garde.txt).
+- Gatus : canari-budget-bascule (0 jeton) et budget-bascule-semaine ; fiche SLO 360 ; CI : preuve du budget.
 
 ## 17/12 : eau, apt relu au plus une fois par heure ; squelette, la porte ne compte plus que les vrais appels de modèle
 - Mesure (etat/eau_top_vps.txt, 11:33) : en tête du CPU du VPS, les passages ansible eux-mêmes et un apt qui relit ses
@@ -644,3 +697,31 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
   automatique toutes les 30 min, un seul sudo pour la minuterie root (VPS + tour), vrai compte par niveaux + ntfy.
 - pieces_maison.py : une unité posée par le dépôt (programme livré par roles/*/files ou nom déclaré dans un rôle)
   n'est plus jamais classée maison.
+
+## 17/12, anti-glissement couches 1 et 2 (Ocyan 17:15 « ce que je veux c'est que ça glisse pas justement », « Oui, tout »)
+- Couche 1, bloquer avant la mise en place : Conftest refuse toute tâche apt qui relirait les index à chaque passage
+  (cause mesurée du passage de 28 min) ; Molecule mesure le passage « rien à changer » et refuse le commit au-delà de
+  5 min ; promtool teste les règles d'alerte avant toute machine. La durée mesurée est notée sur le commit (passage_ci).
+- Couche 2, voir venir : delais.py publie chaque application de commit dans node_exporter (collecteur textfile officiel) ;
+  alertes de tendance (predict_linear) pour le
+  délai commit -> VPS, le CPU du VPS (25 %) et l'avancée par heure ; alertes de combustion du budget sur deux fenêtres
+  pour tous les SLO de Sloth. Tout part sur ntfy par Alertmanager.
+- Preuve : etat/garde_derive.txt (objectif, niveau de la charte, dernière alerte), réécrite à chaque passage.
+- SLO gitops (Sloth) pas encore posé : la charte exige un canari pour un SLO événementiel, à construire d'abord.
+- HolmesGPT : pas posé. Il ne peut pas utiliser l'abonnement Claude (conditions d'Anthropic), choix en attente d'Ocyan.
+
+## 17/12, intégration : « valide » débloquée et main de nouveau verte
+
+- « valide » refusait d'avancer sur 7cff2ee : GitHub refuse au jeton du CI tout commit qui change `.github/workflows`
+  (permission « workflows », qu'aucun jeton d'Actions ne peut recevoir). 7cff2ee (lint et Molecule verts) promu à la main.
+- Les vérifications de la barrière 1 vivent maintenant dans `ci/verifs.sh` : en ajouter une ne touche plus le workflow,
+  donc « valide » avance seule. Le job 3 dit clairement quand un commit change le workflow et demande la promotion.
+- 8a61b58 (budget bascule_quota) cassait Molecule : machine neuve sans agentgateway (posé au lot 4). L'inclusion est
+  marquée `molecule-notest` ; le même budget reste prouvé sur le vrai binaire par `ci/verifs.sh budget_bascule`.
+- Fusion de la session Eau (cache des faits 30 min, sous-ensemble min, version de Prefect par uv, cause du CPU par
+  service). Intégration : son essai `eau_cause.py --tester` va dans `ci/verifs.sh` (workflow inchangé) ; les plays
+  Nomad et portables Ubuntu relèvent aussi les faits réseau, car alimentation_portable lit l'adresse de tailscale0.
+- Fusion de la session Modules (832b824) : osquery mesure INSTALLÉ et DÉMARRÉ, taux d'erreur par ligne du compte,
+  fiches, SLO et sondes pour node_exporter et ntfy, canari ntfy depuis la tour, sonde de livraison Alertmanager.
+- Fusion de la session Squelette (lot-squelette-1 ed8ecb6, lot-squelette-2 3b92d93). Intégration : ligne trop longue
+  corrigée dans hermes_config, essais `squelette.py` et `appels_repetes.py` ajoutés à `ci/verifs.sh`.

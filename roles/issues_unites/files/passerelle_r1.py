@@ -1,4 +1,4 @@
-"""R1 de la porte (sentinelle) aligné sur l'ADR 0009 / 0011 / 0012 : une URL de Hermes vers agentgateway compte comme
+"""R1 de la porte (sentinelle) aligné sur l'ADR 0009 / 0011 / 0015 : une URL de Hermes vers agentgateway compte comme
 « passe par la porte » SEULEMENT si agentgateway lui-même ne sort que vers la porte.
 
 Géré par empire-ia-gitops (rôle issues_unites). Chargé par test_r1_contournement.sh, section d) configuration.
@@ -86,7 +86,7 @@ def juger(c):
         return False, "hôte d'agentgateway pris dans une variable (" + ", ".join(sorted(variables)) + ") : invérifiable"
     if not porte:
         return False, f"aucune sortie d'agentgateway vers la porte (port {PORT_PORTE})"
-    return True, f"toutes les sorties d'agentgateway vont à la porte {PORT_PORTE} (ADR 0009, 0012)"
+    return True, f"toutes les sorties d'agentgateway vont à la porte {PORT_PORTE} (ADR 0009, 0015)"
 
 
 def verdict():

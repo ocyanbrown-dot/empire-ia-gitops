@@ -7,7 +7,7 @@
     dest: /etc/default/prometheus-node-exporter
     content: |
       # Géré par GitOps (rôle node_exporter) : 127.0.0.1 et l'adresse du maillage, jamais l'IP publique.
-      ARGS="--web.listen-address=127.0.0.1:{{ node_exporter_port }} --web.listen-address={{ maillage_ip }}:{{ node_exporter_port }}"
+      ARGS="{{ node_exporter_args }}"
     mode: "0644"
   become: true
   register: ne_reglage
@@ -45,6 +45,25 @@
   until: reseau_node_exporter_1 is succeeded
   retries: 5
   delay: 15
+
+# Anti-glissement (Ocyan 17/12 17:15) : delais.py (utilisateur, sans sudo) écrit ses mesures dans ce fichier,
+# lu par le collecteur textfile officiel de node_exporter. Le dossier reste à root ; seul ce fichier est à l'utilisateur.
+- name: Dossier du collecteur textfile
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Fichier des mesures GitOps, écrit par {{ utilisateur }}
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile }}/empire_gitops.prom"
+    state: touch
+    owner: "{{ utilisateur }}"
+    mode: "0644"
+    access_time: preserve
+    modification_time: preserve
+  become: true
 
 - name: Node_exporter actif et lancé au démarrage
   ansible.builtin.systemd_service:

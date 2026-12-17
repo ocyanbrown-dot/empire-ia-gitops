@@ -19,7 +19,9 @@ rules:
     allow-non-breakable-inline-mappings: true
     # Ces fichiers portent du PowerShell, du XML d'observateur d'évènements et une règle udev :
     # une commande par ligne, qu'on ne peut pas couper sans changer ce qu'elle fait.
+    # plugin.yaml de Hermes : copié octet pour octet du VPS (ADR 0013), sa description tient sur une ligne.
     ignore: |
+      roles/hermes_plugins/files/empire-garde-sortie/plugin.yaml
       roles/portable_windows/tasks/bonjour.yml
       roles/portable_windows/tasks/restauration.yml
       roles/portable_windows/tasks/main.yml

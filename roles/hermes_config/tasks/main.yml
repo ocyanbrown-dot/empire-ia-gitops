@@ -63,6 +63,15 @@
     hermes_mcp_paresseux: >-
       {% set r = {} %}{% for k in hermes_mcp_a_la_demande if k in hermes_mcp_garde %}{% set _ = r.update({k: {'lazy': true}}) %}{% endfor %}{{ r }}
 
+# Lot squelette 1 : chaque tâche auxiliaire déjà déclarée dans config.yaml prend la voie du modèle principal
+# (fournisseur et modèle seulement ; ses autres réglages, comme enabled ou timeout, restent tels quels).
+- name: Tâches auxiliaires de Hermes sur la même voie que le modèle principal
+  ansible.builtin.set_fact:
+    hermes_auxiliaire: >-
+      {% set r = {} %}{% for k, v in ((hermes_brut.content | b64decode | from_yaml).auxiliary | default({}, true)).items()
+      if v is mapping %}{% set _ = r.update({k: hermes_auxiliaire_par_voie[modele_actif]}) %}{% endfor %}{{ r }}
+  no_log: true
+
 - name: Calculer la config voulue (section model, et les serveurs MCP déclarés dans Git)
   ansible.builtin.set_fact:
     hermes_actuel: "{{ hermes_brut.content | b64decode | from_yaml }}"
@@ -72,7 +81,8 @@
          | combine({'mcp_servers': hermes_mcp_garde})
          | combine({'mcp_servers': hermes_mcp_retenus}, recursive=True)
          | combine({'mcp_servers': hermes_mcp_paresseux}, recursive=True)
-         | combine(hermes_reglages, recursive=True) }}
+         | combine(hermes_reglages, recursive=True)
+         | combine({'auxiliary': hermes_auxiliaire}, recursive=True) }}
   no_log: true
 
 - name: Montrer les serveurs MCP déclarés (présents ou non)
@@ -86,6 +96,9 @@
     msg:
       - "actuel : {{ hermes_actuel.model.provider | default('?') }} / {{ hermes_actuel.model.default | default('?') }}"
       - "voulu  : {{ modeles[modele_actif].provider }} / {{ modeles[modele_actif].default }}"
+      - >-
+        tâches auxiliaires : {{ hermes_auxiliaire | length }} sur {{ hermes_auxiliaire_par_voie[modele_actif].provider }}
+        / {{ hermes_auxiliaire_par_voie[modele_actif].model }}
 
 - name: Écrire config.yaml si le modèle diffère (copie de sauvegarde gardée)
   ansible.builtin.copy:

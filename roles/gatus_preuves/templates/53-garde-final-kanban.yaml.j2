@@ -1,0 +1,7 @@
+# Géré par GitOps (rôle gatus_preuves, ADR 0013, t_bd847f56). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Pointée par canari_final_kanban.py, 2e contrôle du deployment Prefect garde-kanban-canari/horaire (3600 s), zéro modèle :
+# vert = le message final « Fait. CANARI-GARDE-FINAL » d'un worker kanban, passé par le crochet officiel transform_llm_output
+# (agent.turn_finalizer.apply_llm_output_transform, platform=kanban), est réécrit en « GARDE FAIT-AVEC-PREUVE » par le plugin
+# empire-garde-sortie ET journalisé (outil=transform_llm_output, canari=true) ; rouge = laissé passer ; silence > 2 h = rouge.
+external-endpoints:
+  - {name: garde-final-kanban, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}
