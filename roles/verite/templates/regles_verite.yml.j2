@@ -50,6 +50,15 @@ groups:
         expr: empire_gitops_dernier_code_sortie{machine="vps"} != 0
         labels: {severity: page, objectif: commit-sous-5min}
         annotations: {summary: "Le passage qui a appliqué le dernier commit est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
+      # Module 16 : chaque passage, même sans nouveau commit (code de systemd, ExecStopPost de delais.py).
+      - alert: GitopsDernierPassageEnEchec
+        expr: empire_gitops_passage_code_sortie{machine="vps"} != 0
+        labels: {severity: page, objectif: ansible-pull}
+        annotations: {summary: "Le dernier passage ansible-pull du VPS est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
+      - alert: GitopsAucunPassageReussi35min
+        expr: time() - empire_gitops_passage_reussi_timestamp_secondes{machine="vps"} > 2100
+        labels: {severity: page, objectif: ansible-pull}
+        annotations: {summary: "Aucun passage ansible-pull réussi sur le VPS depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
       # Objectif 2 : le VPS sous 25 % de CPU (l'eau).
       - alert: EauVpsVaDepasser25
         expr: >-

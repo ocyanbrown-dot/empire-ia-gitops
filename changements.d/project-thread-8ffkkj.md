@@ -1,3 +1,10 @@
+## 17/12 22:45Z : modules, ansible-pull (16) mesuré à chaque passage, objectif slo-ansible-pull, FOCUS point 6
+- delais.py (déjà listé dans ci/regles/pieces_depot.txt) écrit à chaque passage, même sans nouveau commit, le code de
+  sortie donné par systemd ($EXIT_STATUS) et l'heure du dernier passage réussi, lus par node_exporter (textfile).
+- slo/ansible-pull.yaml : 99 % du temps, le dernier passage réussi du VPS a moins de 35 min ; Gatus slo-ansible-pull.
+- Alertes GitopsDernierPassageEnEchec et GitopsAucunPassageReussi35min vers ntfy (règle d'Ocyan du 16/12 20:36).
+- Fiche 16 : sonde_slo slo-ansible-pull, objectif et mission alignés sur ce qui est mesuré (complet ou rapide).
+
 ## 17/12 22:25Z : modules, Prefect Automations (348) annoncent chaque échec ou retard sur ntfy, FOCUS point 6
 - Fonction intégrée de Prefect : bloc officiel CustomWebhookNotificationBlock vers ntfy (tunnel ntfy-vers-tour) et deux
   automatisations, échecs, plantages, délais dépassés et retards vers le sujet d'Ocyan, flux témoin vers un sujet à part.
