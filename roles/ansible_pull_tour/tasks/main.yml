@@ -1,5 +1,5 @@
 ---
-# Joué depuis le VPS sur la tour (play « Tour »). Voir defaults/main.yml : temps 1, passage à blanc seulement.
+# Joué depuis le VPS sur la tour (play « Tour, rôles liés au VPS »). Voir defaults/main.yml : temps 2, la tour applique.
 - name: Ansible de root (rôle gitops_racine) présent sur la tour
   ansible.builtin.stat:
     path: "{{ ansible_pull_tour_venv }}/bin/ansible-pull"
@@ -57,7 +57,8 @@
     name: empire-gitops-tour.timer
     scope: user
     enabled: true
-    state: started
+    # Redémarrée si ses unités changent : la nouvelle cadence compte tout de suite (le service, lui, n'est pas touché).
+    state: "{{ 'restarted' if ansible_pull_tour_unites.changed else 'started' }}"
     daemon_reload: "{{ ansible_pull_tour_unites.changed }}"
   when:
     - ansible_pull_tour_bin.stat.exists
