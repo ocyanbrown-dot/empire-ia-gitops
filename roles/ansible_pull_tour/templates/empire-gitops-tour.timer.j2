@@ -1,0 +1,11 @@
+# Géré par Ansible (empire-ia-gitops, rôle ansible_pull_tour).
+[Unit]
+Description=Passage d'ansible-pull de la tour, 30 minutes après la fin du précédent
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec={{ ansible_pull_tour_frequence }}
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
