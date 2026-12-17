@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : couper la charge des deux machines (eau 09:32 : tour 99,9 %, VPS 97,1 %)
+- `langfuse_tour` (tour) : ClickHouse de Langfuse à 82 % de CPU. Réglages officiels de ClickHouse pour petite machine dans le
+  clickhouse-sobre.xml que la surcouche monte déjà (4 fusions au lieu de 16, caches réduits, 15 journaux système coupés,
+  query_log et part_log 3 jours). Compose officiel de Langfuse non touché. Si ClickHouse ne répond plus au ping après le
+  redémarrage, l'ancien fichier est remis et ClickHouse relancé (block/rescue).
+- `eau_top` (VPS et tour) : ps avec la ligne de commande à chaque passage, dans etat/eau_top_<machine>.txt, pour savoir
+  quel python3, quel node et quelle session claude mangent le VPS avant de couper ou déplacer.
+
 ## 17/12 : charte des statuts appliquée partout, et le passage complet ne s'arrête plus sur une unité déjà retirée
 - Reprise 09:37 (resume_reprise.txt) : VPS ok=31 failed=1. Cause : `modules_retires` voulait arrêter `mem0-memoire.service`,
   dont le fichier d'unité n'existe plus (retiré par zéro maison) ; systemd_service échoue sur une unité introuvable et,

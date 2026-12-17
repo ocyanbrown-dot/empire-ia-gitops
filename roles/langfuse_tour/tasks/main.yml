@@ -1,0 +1,78 @@
+---
+- name: Dossier du compose Langfuse sur la tour (lu dans l'étiquette officielle de Docker Compose du conteneur ClickHouse)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_clickhouse }}"
+      - --format
+      - "{{ '{{' }}.ID{{ '}}' }} {{ '{{' }}.Label \"com.docker.compose.project.working_dir\"{{ '}}' }}"
+  register: langfuse_tour_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Conteneur et dossier trouvés
+  ansible.builtin.set_fact:
+    langfuse_tour_conteneur: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ') | first | default('') }}"
+    langfuse_tour_dossier: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ', 1) | last | default('') }}"
+
+- name: ClickHouse de Langfuse sobre (seulement si la surcouche monte bien clickhouse-sobre.xml)
+  when: langfuse_tour_conteneur | length > 0
+  block:
+    - name: Le fichier monté par la surcouche existe
+      ansible.builtin.stat:
+        path: "{{ langfuse_tour_dossier }}/{{ langfuse_tour_fichier }}"
+      register: langfuse_tour_stat
+
+    - name: Réglages officiels de ClickHouse pour petite machine
+      ansible.builtin.template:
+        src: clickhouse-sobre.xml.j2
+        dest: "{{ langfuse_tour_dossier }}/{{ langfuse_tour_fichier }}"
+        mode: "0644"
+        backup: true
+      register: langfuse_tour_conf
+      when: langfuse_tour_stat.stat.exists
+
+    - name: ClickHouse relit sa configuration (redémarrage du seul conteneur ClickHouse)
+      ansible.builtin.command:
+        argv: [docker, restart, "{{ langfuse_tour_conteneur }}"]
+      when: langfuse_tour_conf is changed  # noqa: no-handler (redémarrage et ping dans le block pour le retour arrière du rescue)
+      changed_when: true
+
+    - name: ClickHouse répond de nouveau (ping officiel)
+      ansible.builtin.command:
+        argv: [docker, exec, "{{ langfuse_tour_conteneur }}", wget, -qO-, "http://localhost:8123/ping"]
+      register: langfuse_tour_ping
+      until: langfuse_tour_ping.rc == 0
+      retries: 24
+      delay: 5
+      changed_when: false
+      when: langfuse_tour_conf is changed  # noqa: no-handler (redémarrage et ping dans le block pour le retour arrière du rescue)
+
+  rescue:
+    - name: Retour à la configuration d'avant si ClickHouse ne repart pas
+      ansible.builtin.copy:
+        src: "{{ langfuse_tour_conf.backup_file }}"
+        dest: "{{ langfuse_tour_dossier }}/{{ langfuse_tour_fichier }}"
+        remote_src: true
+        mode: "0644"
+      when: langfuse_tour_conf.backup_file is defined
+
+    - name: Redémarrage avec l'ancienne configuration
+      ansible.builtin.command:
+        argv: [docker, restart, "{{ langfuse_tour_conteneur }}"]
+      changed_when: true
+      when: langfuse_tour_conf.backup_file is defined
+
+    - name: Échec signalé (ClickHouse remis comme avant ; le passage continue)
+      ansible.builtin.debug:
+        msg: "ClickHouse n'a pas redémarré avec les réglages sobres ; configuration d'avant remise. Voir docker logs {{ langfuse_tour_conteneur }}."
+
+- name: Constat écrit pour le compte rendu
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'ClickHouse de Langfuse introuvable sur cette machine' if not langfuse_tour_conteneur
+         else ('clickhouse-sobre.xml absent de ' ~ langfuse_tour_dossier ~ ' : surcouche différente, rien changé'
+               if not (langfuse_tour_stat.stat.exists | default(false)) else 'ClickHouse sobre appliqué dans ' ~ langfuse_tour_dossier) }}

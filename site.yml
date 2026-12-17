@@ -16,6 +16,8 @@
       tags: [root]
     - role: modules_retires
       tags: [retires]
+    - role: eau_top
+      tags: [eau]
     - role: claude_code_router
       tags: [ccr]
     - role: outils_utilisateur
@@ -151,6 +153,11 @@
       vars: {scrapling_ici: true}
     - role: prefect_serveur
       tags: [prefect]
+    # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
+    - role: langfuse_tour
+      tags: [langfuse]
+    - role: eau_top
+      tags: [eau]
 
 # Les trois plays suivants demandent sudo : tag "root", lancés à la main avec -K, jamais par la minuterie.
 # 15/12 21:30 UTC : le maillage TOURNE DÉJÀ (Headscale 0.29.8, contrôle http://10.77.0.1:8080 ;

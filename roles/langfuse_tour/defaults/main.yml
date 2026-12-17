@@ -1,0 +1,29 @@
+---
+# 17/12 : ClickHouse de Langfuse sur la tour à 82 % de CPU, swap de la tour plein (reprise 09:37, eau_top.txt).
+# Réglages officiels de ClickHouse pour une petite machine (docs ClickHouse « server settings » et « merge tree settings ») :
+# moins de fusions en parallèle, caches réduits, journaux système coupés. Le compose officiel de Langfuse n'est pas touché :
+# seul le fichier clickhouse-sobre.xml que la surcouche monte dans /etc/clickhouse-server/config.d/ est géré ici.
+langfuse_tour_service_clickhouse: clickhouse
+langfuse_tour_fichier: clickhouse-sobre.xml
+langfuse_tour_fusions: 4            # background_pool_size (la tour a 4 cœurs ; défaut 16)
+langfuse_tour_ratio_fusions: 2      # background_merges_mutations_concurrency_ratio (défaut 2)
+langfuse_tour_cache_marques: 134217728   # mark_cache_size, 128 Mo (défaut 5 Go)
+langfuse_tour_ratio_memoire: 0.9    # max_server_memory_usage_to_ram_ratio (la RAM vue = limite mémoire du conteneur)
+langfuse_tour_requetes: 20          # max_concurrent_queries
+langfuse_tour_retention_jours: 3    # query_log et part_log gardés 3 jours
+langfuse_tour_journaux_coupes:
+  - trace_log
+  - text_log
+  - metric_log
+  - asynchronous_metric_log
+  - query_thread_log
+  - query_views_log
+  - processors_profile_log
+  - opentelemetry_span_log
+  - session_log
+  - asynchronous_insert_log
+  - backup_log
+  - error_log
+  - latency_log
+  - blob_storage_log
+  - query_metric_log

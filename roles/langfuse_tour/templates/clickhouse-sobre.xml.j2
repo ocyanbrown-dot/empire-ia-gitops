@@ -1,0 +1,24 @@
+<clickhouse>
+  <!-- Géré par empire-ia-gitops (rôle langfuse_tour), ne pas modifier ici. ClickHouse sobre pour la tour. -->
+  <mark_cache_size>{{ langfuse_tour_cache_marques }}</mark_cache_size>
+  <uncompressed_cache_size>0</uncompressed_cache_size>
+  <max_server_memory_usage_to_ram_ratio>{{ langfuse_tour_ratio_memoire }}</max_server_memory_usage_to_ram_ratio>
+  <max_concurrent_queries>{{ langfuse_tour_requetes }}</max_concurrent_queries>
+  <background_pool_size>{{ langfuse_tour_fusions }}</background_pool_size>
+  <background_merges_mutations_concurrency_ratio>{{ langfuse_tour_ratio_fusions }}</background_merges_mutations_concurrency_ratio>
+  <background_schedule_pool_size>16</background_schedule_pool_size>
+  <background_common_pool_size>2</background_common_pool_size>
+  <background_move_pool_size>1</background_move_pool_size>
+  <background_fetches_pool_size>1</background_fetches_pool_size>
+  <merge_tree>
+    <!-- doivent rester sous background_pool_size x ratio, sinon les tables refusent de démarrer -->
+    <number_of_free_entries_in_pool_to_execute_mutation>{{ langfuse_tour_fusions }}</number_of_free_entries_in_pool_to_execute_mutation>
+    <number_of_free_entries_in_pool_to_lower_max_size_of_merge>{{ langfuse_tour_fusions }}</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+    <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>{{ langfuse_tour_fusions }}</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+  </merge_tree>
+  <query_log><ttl>event_date + INTERVAL {{ langfuse_tour_retention_jours }} DAY</ttl></query_log>
+  <part_log><ttl>event_date + INTERVAL {{ langfuse_tour_retention_jours }} DAY</ttl></part_log>
+{% for j in langfuse_tour_journaux_coupes %}
+  <{{ j }} remove="1"/>
+{% endfor %}
+</clickhouse>

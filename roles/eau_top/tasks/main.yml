@@ -1,0 +1,22 @@
+---
+# 17/12 : top ne donne que le nom (python3, node, claude) ; pour savoir QUOI déplacer vers la tour il faut la ligne de commande.
+# ps (procps) à chaque passage, écrit sur le VPS dans etat/eau_top_<machine>.txt, lu par le compte rendu.
+- name: Ce qui mange le CPU, avec la ligne de commande (ps, procps)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      date '+%d/%m %H:%M:%S';
+      uptime;
+      ps -eo pid,user:12,pcpu,pmem,etime,args --sort=-pcpu | head -30 | cut -c1-220
+    executable: /bin/bash
+  register: eau_top_ps
+  changed_when: false
+  check_mode: false
+
+- name: Écrit sur le VPS (etat/eau_top_<machine>.txt)
+  ansible.builtin.copy:
+    content: "{{ eau_top_ps.stdout }}\n"
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/eau_top_{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: vps
+  changed_when: false
