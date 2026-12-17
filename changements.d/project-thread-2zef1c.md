@@ -25,3 +25,10 @@ fusion par Renovate quand les barrières sont vertes.
 
 - La PR #54 refaite passait `constraints.python` de renovate.json de 3.12 à 3.15.3 : cela aurait annulé la PR #61.
 - renovate.json : règle qui coupe la dépendance `python` lue dans renovate.json. Elle bouge avec le VPS, par une PR humaine.
+
+## 17/12 22:25Z : les PR de Renovate ne repartent plus de zéro à chaque fusion sur main (FOCUS point 6)
+
+- Avec la fusion automatique, Renovate refaisait sa branche à chaque nouveau commit sur main (rebaseWhen « auto »),
+  ce qui relançait Molecule (environ 10 minutes). Plusieurs sessions fusionnent sur main : ses PR ne finissaient jamais.
+- renovate.json : `rebaseWhen: conflicted`. Renovate ne refait sa branche que sur conflit ; il fusionne dès que ses
+  barrières sont vertes. La branche valide n'avance qu'après les barrières de main, comme pour toute fusion.
