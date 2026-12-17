@@ -51,6 +51,26 @@ if ouvert and not ("*claude*--cloud*" in deny and "*claude-tache*lancer*" in den
     sys.exit("FAUX RAPPELS 4 ouvert mais approvals.deny ne bloque pas claude --cloud et claude-tache lancer")
 print("PAUSE_KANBAN_OK" if ouvert else "PAUSE_KANBAN_LEVEE")
 PY
+  # Issue #35 (17/12) : gatus_pointer.sh (fichier du VPS, hors dépôt) poste sur battements_<nom>, sauf la chaîne des Reels.
+  # Une sonde que le dépôt pointe par ce pointeur mais déclarée dans un autre group reste rouge à vie (404) : refusée ici.
+  python3 - <<'PY'
+import glob,re,sys
+decl={}
+for f in glob.glob("roles/*/templates/*.y*ml.j2")+glob.glob("roles/*/files/*.y*ml"):
+    for n,g in re.findall(r"\{name: *([A-Za-z0-9_.-]+), *group: *([A-Za-z0-9_-]+), *token:", open(f,encoding="utf-8").read()):
+        decl[n]=(g,f)
+pointes=set()
+for f in glob.glob("roles/*/tasks/*.yml")+glob.glob("roles/*/files/*")+glob.glob("roles/*/templates/*"):
+    try: t=open(f,encoding="utf-8").read()
+    except (UnicodeDecodeError,IsADirectoryError): continue
+    if "gatus_pointer" not in t and "pointeur" not in t.lower() and "POINTEUR" not in t: continue
+    if "/api/v1/endpoints/" in t: continue  # ce fichier poste lui-même sur groupe_nom (ex. garde_ghost.py)
+    pointes|={n for n in decl if re.search(r"[\"' :]%s[\"' ,}]" % re.escape(n), t)}
+# group chaine : routé par le pointeur (squelette, group chaine, vert le 17/12 20:56Z). Tout autre group = 404.
+faux=sorted("%s (group %s, %s)" % (n,decl[n][0],decl[n][1]) for n in pointes if decl[n][0] not in ("battements","chaine"))
+if faux: sys.exit("FAUX sondes pointées par gatus_pointer.sh hors du group battements : "+" ; ".join(faux))
+print("POINTEUR_GROUPES_OK %d sondes pointées" % len(pointes))
+PY
   # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
   # est refusée ; chaque test statique est joué ; chaque échantillon volontairement fautif doit être refusé.
   "$d/conftest" test --policy policy/hermes_vps site.yml

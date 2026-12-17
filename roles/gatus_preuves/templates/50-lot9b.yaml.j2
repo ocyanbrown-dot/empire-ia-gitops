@@ -39,7 +39,9 @@ external-endpoints:
 {% if renovate_jeton_present %}
   - {name: preuve-renovate-tableau, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
 {% endif %}
+  # Issue #35 (17/12 20:46Z) : group battements, car gatus_pointer.sh poste toujours sur battements_<nom> ; en
+  # group hermes, chaque pointage tombait en 404 et les deux sondes restaient rouges (« no update received »).
   # 17/12 : SOUL.md de Hermes contient les règles de production à jour (poussé par ansible-pull, pas par Hermes).
-  - {name: hermes-regles, group: hermes, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: hermes-regles, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
   # 17/12 14:34 : SOUL.md de Hermes contient la charte des statuts à jour (docs/CHARTE_STATUTS.md).
-  - {name: charte-chargee, group: hermes, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: charte-chargee, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
