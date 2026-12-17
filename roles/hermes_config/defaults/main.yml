@@ -93,6 +93,13 @@ hermes_reglages:
   # dépôt part en session Claude Code cloud (claude --cloud), règle écrite dans SOUL.md (docs/REGLES_PRODUCTION.md).
   kanban:
     max_in_progress: 1
+    # Ocyan 17/12 18:53Z (« oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ») : Hermes ne lance
+    # plus de nouvelles sessions (ouvriers du kanban, qui partaient en claude --cloud) jusqu'à ce que tous les modules
+    # soient EN SERVICE. max_spawn: 0 est la pause officielle du répartiteur kanban de Hermes : relue à chaque passage
+    # (60 s), sans redémarrer la passerelle ; les ouvriers déjà lancés finissent. Le reste de Hermes tourne (passerelle,
+    # voie Claude/GLM, cron, règles chargées). Relance : remplacer 0 par 1 ici (même plafond que max_in_progress), par
+    # commit ; docs/RAPPELS.md le rappelle. Ne pas retirer la ligne : config.yaml garderait le 0.
+    max_spawn: 0
   # Lot 8c : agentgateway (127.0.0.1:5798) ne demande aucune clé ; sans valeur, Hermes écrivait un avertissement
   # « no resolvable api_key » à chaque appel. Valeur fixe et publique, ce n'est PAS un secret.
   providers:

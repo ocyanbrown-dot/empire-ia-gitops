@@ -19,3 +19,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
 3. [R-03] **17/12, Eversell.** Ses mots : « idéalement il va falloir REA eversell. on peux très bien le faire nous même et
    arrêter de payer se service. rappelle toi en » et « se n'est pas une priorité pour l'instant ». Eversell fonctionne
    (vérifié par Ocyan le 17/12 11:09) et reste le seul répondeur DM jusque-là. À reprendre quand Ocyan le dira.
+4. [R-04] **17/12 18:53 UTC, lancement de sessions par Hermes en pause.** Ses mots, en réponse à la proposition de ne mettre en
+   pause que ce lancement : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Hermes ne lance
+   plus aucune nouvelle session (ouvriers du kanban, qui partaient en claude --cloud) jusqu'à : tous les modules EN
+   SERVICE (etat/vrai_compte.txt). Réglage : `kanban.max_spawn: 0` dans roles/hermes_config/defaults/main.yml (pause
+   officielle du répartiteur kanban, relue à chaque passage). Le reste de Hermes tourne : passerelle, voie Claude/GLM,
+   cron, règles chargées. Pendant la pause, Hermes ne lance pas non plus `claude --cloud` lui-même : il écrit la carte
+   et la laisse au todo. Relance : remplacer `max_spawn: 0` par `max_spawn: 1` par commit, et marquer ce rappel
+   « fait le JJ/MM ». Essai CI : ci/verifs.sh refuse un commit qui relance sans retirer ce rappel.
