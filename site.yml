@@ -3,6 +3,7 @@
 
 - name: VPS (srv1928513)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   roles:
     - role: hermes_config
       tags: [hermes]
@@ -36,6 +37,7 @@
 # quand même en nommant chaque module tombé. Rien n'est caché : rouge à la fin, avec la liste.
 - name: VPS, modules du lot 9b (chacun isolé)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   vars:
     lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists) }}"
   tasks:
@@ -123,6 +125,18 @@
         - name: Échec de production_flux noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_flux'] }}"
+    # ADR 0013 (t_bd847f56, focus point 4) : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du
+    # message final kanban dans le deployment Prefect garde-kanban-canari/horaire (sonde garde-final-kanban, gatus_preuves).
+    - name: Module hermes_plugins
+      tags: [hermes_plugins, hermes]
+      block:
+        - name: Rôle hermes_plugins
+          ansible.builtin.import_role:
+            name: hermes_plugins
+      rescue:
+        - name: Échec de hermes_plugins noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['hermes_plugins'] }}"
     - name: Module eau
       tags: [eau]
       block:
@@ -133,14 +147,12 @@
         - name: Échec de eau noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['eau'] }}"
-    - name: Bilan, rouge si un module a échoué
-      ansible.builtin.fail:
-        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
-      when: modules_en_echec | default([]) | length > 0
-      tags: [always]
+    # Le bilan rouge est dans le DERNIER play (ADR 0014) : un échec ici retirait le VPS, seul hôte du play, et Ansible
+    # arrête alors tout le passage (plays de la tour, sondes vérité, Nomad… jamais joués, sondes Gatus rouges).
 
 - name: Tour (empire-ia-tour)
   hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   roles:
     - role: prefect_worker
       tags: [prefect]
@@ -176,6 +188,7 @@
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
 - name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [verite]
   tasks:
     - name: Sondes Gatus des SLO (rôle verite, côté VPS)
@@ -203,6 +216,9 @@
 
 - name: Répartition du travail (Nomad)
   hosts: nomad_serveurs:nomad_clients
+  # min + network : un portable Ubuntu est aussi client Nomad ; ses faits gardés en cache 30 min doivent déjà contenir
+  # tailscale0, lu ensuite par alimentation_portable (le cache « smart » ne relève pas les faits une 2e fois).
+  gather_subset: [min, network]
   tags: [root, nomad]
   roles:
     - nomad
@@ -211,6 +227,8 @@
 # secteur ou batterie publié à Nomad chaque minute, couvercle fermé sans mise en veille sur le secteur.
 - name: Portables Ubuntu (secteur ou batterie, réglages de l'appareil)
   hosts: portables_ubuntu
+  # min + network : alimentation_portable lit l'adresse de tailscale0 pour joindre Nomad (sinon 127.0.0.1, injoignable)
+  gather_subset: [min, network]
   tags: [root, nomad, portables_ubuntu, reglages_appareil]
   become: true
   roles:
@@ -223,6 +241,7 @@
   # Tailscale reste privé). Ajouter un fichier *.nomad.hcl dans nomad/jobs suffit : au prochain
   # passage, Nomad le reçoit et décide seul où il tourne (spread, préemption, autoscaler).
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [nomad, nomad_jobs]
   tasks:
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
@@ -262,6 +281,7 @@
   # automatique selon la charge ; atop = historique de charge par processus ; node_exporter = charge lisible
   # par machine (base de la répartition « eau »).
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, garde9b]
   roles:
     - falco
@@ -271,12 +291,14 @@
 
 - name: Aide resserré (VPS) avec preuve de couverture chemin par chemin
   hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, aide]
   roles:
     - aide_resserre
 
 - name: Découverte du système (osquery)
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, osquery]
   roles:
     - osquery
@@ -285,12 +307,27 @@
   # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
   # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.
   hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, gitops_racine]
   roles:
     - gitops_racine
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, portable]
   roles:
     - portable_windows
+
+# Bilan du lot 9b, toujours en dernier (ADR 0014). Avant, il était à la fin du play du lot 9b : un module tombé y
+# retirait le VPS, seul hôte du play, et Ansible arrêtait alors tout le passage (tour, sondes vérité, Nomad… jamais
+# joués). Maintenant tout le reste est joué, puis le passage finit quand même rouge en nommant chaque module tombé.
+- name: VPS, bilan du lot 9b (rouge si un module a échoué)
+  hosts: vps
+  gather_facts: false
+  tasks:
+    - name: Bilan, rouge si un module a échoué
+      ansible.builtin.fail:
+        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
+      when: modules_en_echec | default([]) | length > 0
+      tags: [always]

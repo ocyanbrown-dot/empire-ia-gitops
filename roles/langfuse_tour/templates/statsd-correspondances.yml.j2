@@ -1,0 +1,8 @@
+# Géré par empire-ia-gitops (rôle langfuse_tour). Correspondances officielles de statsd_exporter : chaque compteur de file
+# de Langfuse (langfuse.queue.<file>.rate) devient langfuse_queue_jobs_total{queue="<file>", type=...} ; les étiquettes
+# DogStatsD (type, attempt, reason) restent des étiquettes Prometheus.
+mappings:
+  - match: "langfuse.queue.*.rate"
+    name: "langfuse_queue_jobs_total"
+    labels:
+      queue: "$1"

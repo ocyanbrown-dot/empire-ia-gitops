@@ -1,0 +1,154 @@
+---
+# Barrière 1 (module officiel) : agentgateway v1.8.1 refuse lui-même bascule_quota au-delà de sa part de la semaine Ghost
+# (llm.policies.apiKey, budgets en jetons, base sqlite). Ordre : preuve sur le vrai binaire AVANT de toucher la config de
+# production ; config candidate validée par agentgateway (--validate-only) ; redémarrage seulement si elle change ;
+# canari et état des budgets lus sur la vraie passerelle juste après. Focus : points 2 et 5.
+
+- name: Réglages des budgets de bascule_quota (lus par budget_passerelle.py, source unique defaults/main.yml)
+  ansible.builtin.copy:
+    dest: "{{ bascule_glm_scripts }}/budget_passerelle.json"
+    mode: "0644"
+    content: "{{ bascule_glm_reglages | to_nice_json(indent=1) }}\n"
+  vars:
+    bascule_glm_reglages:
+      quota_hebdo_jetons: "{{ bascule_glm_quota_hebdo_jetons | int }}"
+      part_bascule_pct: "{{ bascule_glm_part_bascule_pct | int }}"
+      marge_appel_jetons: "{{ bascule_glm_marge_appel_jetons | int }}"
+      budget_semaine_jetons: "{{ bascule_glm_budget_semaine_jetons | int }}"
+      plafond_jour_jetons: "{{ bascule_glm_plafond_jour_jetons | int }}"
+      appelant_bascule: "{{ bascule_glm_appelant_bascule }}"
+      appelant_canari: "{{ bascule_glm_appelant_canari }}"
+
+- name: Binaire et config d'agentgateway présents (posés au lot 4)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ bascule_glm_ag_binaire }}"
+    - "{{ bascule_glm_ag_config }}"
+  register: bascule_glm_ag_fichiers
+
+- name: Sans agentgateway, le budget de bascule_quota n'a pas de module officiel (TROU, dit tel quel)
+  ansible.builtin.fail:
+    msg: >-
+      TROU : {{ bascule_glm_ag_fichiers.results | rejectattr('stat.exists') | map(attribute='item') | join(', ') }} absent(s).
+      Le budget de bascule_quota ne repose plus que sur garde_ghost.py (barrière 2, maison).
+  when: bascule_glm_ag_fichiers.results | rejectattr('stat.exists') | list | length > 0
+
+- name: Preuve sur le vrai binaire (faux Ghost local) - bascule_quota refusé au-delà de son budget, la production passe
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/budget_passerelle.py"
+      - preuve
+      - --reglages
+      - "{{ bascule_glm_scripts }}/budget_passerelle.json"
+      - --binaire
+      - "{{ bascule_glm_ag_binaire }}"
+      - --sortie
+      - "{{ bascule_glm_etat }}/preuve_budget_bascule.txt"
+  register: bascule_glm_preuve
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Config candidate (config de production + politique de budgets), droits 600
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/budget_passerelle.py"
+      - construire
+      - --reglages
+      - "{{ bascule_glm_scripts }}/budget_passerelle.json"
+      - --config
+      - "{{ bascule_glm_ag_config }}"
+      - --sortie
+      - "{{ bascule_glm_ag_config }}.budget"
+      - --base-defaut
+      - "{{ bascule_glm_ag_base }}"
+  register: bascule_glm_candidate
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Config de production remplacée seulement si elle change et si agentgateway la valide (ancienne copie gardée)
+  ansible.builtin.copy:
+    src: "{{ bascule_glm_ag_config }}.budget"
+    dest: "{{ bascule_glm_ag_config }}"
+    remote_src: true
+    mode: "0600"
+    backup: true
+    # même chargement que l'unité (EnvironmentFile) ; aucune valeur affichée
+    validate: /bin/sh -c 'set -a; . "$0"; set +a; exec "$1" -f "$2" --validate-only' {{ bascule_glm_ag_env | quote }} {{ bascule_glm_ag_binaire | quote }} %s
+  diff: false  # la config porte l'en-tête des traces Langfuse : jamais dans un diff ni dans ansible.log
+  register: bascule_glm_ag_conf
+  when: not ansible_check_mode
+
+- name: Agentgateway relancé sur la nouvelle config
+  ansible.builtin.systemd_service:
+    name: "{{ bascule_glm_ag_unite }}"
+    scope: user
+    state: restarted
+  when: bascule_glm_ag_conf is changed and not ansible_check_mode
+
+- name: Agentgateway prêt
+  ansible.builtin.uri:
+    url: "http://{{ bascule_glm_ag_pret }}/healthz/ready"
+  register: bascule_glm_ag_pret_r
+  until: bascule_glm_ag_pret_r.status == 200
+  retries: 20
+  delay: 3
+  when: not ansible_check_mode
+
+- name: Canari sur la vraie passerelle (budget 0, aucun appel au modèle) - refus 429 budget_exceeded attendu
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ bascule_glm_ag_port }}/v1/chat/completions"
+    method: POST
+    headers:
+      X-Porte-Appelant: "{{ bascule_glm_appelant_canari }}"
+    body_format: json
+    body: {model: glm-5-3-flash-uncensored, messages: [{role: user, content: canari}], max_tokens: 1}
+    status_code: 429
+    return_content: true
+  register: bascule_glm_canari
+  failed_when: bascule_glm_canari.status != 429 or 'budget_exceeded' not in (bascule_glm_canari.content | default(''))
+  when: not ansible_check_mode
+
+- name: Budgets de bascule_quota tels que la passerelle les applique (lus par Gatus, budget-bascule-semaine)
+  ansible.builtin.uri:
+    url: "http://{{ bascule_glm_ag_admin }}/api/budgets/status?apiKeyName={{ bascule_glm_appelant_bascule }}"
+    return_content: true
+  register: bascule_glm_budgets
+  when: not ansible_check_mode
+
+- name: Les montants appliqués sont ceux du dépôt
+  ansible.builtin.assert:
+    that:
+      - (bascule_glm_lus.jour | default('')) == (bascule_glm_plafond_jour_jetons | string)
+      - (bascule_glm_lus.semaine | default('')) == (bascule_glm_budget_semaine_jetons | string)
+    fail_msg: >-
+      Budgets lus sur agentgateway : {{ bascule_glm_lus }} ;
+      attendus jour {{ bascule_glm_plafond_jour_jetons }}, semaine {{ bascule_glm_budget_semaine_jetons }}
+    quiet: true
+  vars:
+    bascule_glm_lus: >-
+      {{ dict(bascule_glm_budgets.json.budgets | map(attribute='name')
+              | zip(bascule_glm_budgets.json.budgets | map(attribute='limit.amount'))) }}
+  when: not ansible_check_mode
+
+- name: Sondes Gatus du budget (canari et part de la semaine gardée pour la production)
+  ansible.builtin.template:
+    src: 52-budget-bascule.yaml.j2
+    dest: "{{ bascule_glm_gatus_confd }}/{{ bascule_glm_gatus_fichier }}"
+    mode: "0644"
+  register: bascule_glm_gatus
+
+- name: Le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git add -- "services/gatus/conf.d/{{ bascule_glm_gatus_fichier }}"
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sondes du budget bascule_quota dans agentgateway (rôle bascule_glm du dépôt GitOps)"
+    echo commite
+  register: bascule_glm_commit_gatus
+  changed_when: "'commite' in bascule_glm_commit_gatus.stdout"
+  when: bascule_glm_gatus.changed and not ansible_check_mode

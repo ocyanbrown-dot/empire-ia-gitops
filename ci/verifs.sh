@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Vérifications de la barrière 1 (job « 1. ansible-lint et syntaxe »), appelées par .github/workflows/barrieres.yml.
+# Pourquoi ici et pas dans le workflow : GitHub refuse au jeton du CI de faire avancer « valide » sur un commit qui
+# change un fichier de .github/workflows (permission « workflows » qu'aucun jeton d'Actions ne peut recevoir).
+# Une nouvelle vérification s'ajoute donc dans ce fichier : le workflow ne change pas, « valide » avance seule.
+# Usage : bash ci/verifs.sh conftest|budget_bascule|promtool
+set -euo pipefail
+
+CONFTEST_VERSION="0.71.0"        # open-policy-agent/conftest
+PROMETHEUS_VERSION="3.17.0"      # prometheus/prometheus (promtool)
+AGENTGATEWAY_VERSION="v1.8.1"    # agentgateway/agentgateway, même version et même somme que le lot 4 du VPS
+AGENTGATEWAY_SHA256="69ed119d794b772eaeab84e7384043a8557c3b336c7a1988284ad682549bb191"
+
+d=$(mktemp -d)
+
+conftest() {
+  # Charte des statuts (Conftest) : fiche SLO incomplète ou statut écrit à la main = rouge.
+  local base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+  local f="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+  curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
+  curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
+  (cd "$d" && grep " $f$" checksums.txt | sha256sum -c -)
+  tar -xzf "$d/$f" -C "$d" conftest
+  "$d/conftest" test --policy policy/slo slo/*.yaml
+  "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
+  # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
+  "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
+  python3 roles/ansible_pull/files/compte_modules.py --tester
+  python3 roles/eau_top/files/eau_cause.py --tester
+  python3 roles/production_flux/files/squelette.py --tester
+  python3 roles/production_flux/files/appels_repetes.py --tester
+  bash roles/production_flux/files/essai_gate_heartbeat.sh
+  bash roles/production_flux/files/essai_approfondissement_sujet.sh
+}
+
+budget_bascule() {
+  # 17/12 : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12. Rouge si le vrai binaire agentgateway, avec les
+  # budgets de roles/bascule_glm/defaults/main.yml, laisse passer bascule_quota au-delà de sa part ou bloque la production.
+  curl -sSfL --retry 4 -o "$d/agentgateway" \
+    "https://github.com/agentgateway/agentgateway/releases/download/${AGENTGATEWAY_VERSION}/agentgateway-linux-amd64"
+  echo "${AGENTGATEWAY_SHA256}  $d/agentgateway" | sha256sum -c -
+  chmod +x "$d/agentgateway"
+  python3 roles/bascule_glm/files/budget_passerelle.py preuve \
+    --reglages roles/bascule_glm/defaults/main.yml --binaire "$d/agentgateway"
+  GARDE_PLAFOND_JOUR_JETONS=$(sed -n 's/^bascule_glm_plafond_jour_jetons: //p' roles/bascule_glm/defaults/main.yml) \
+  GARDE_COUPURE_SEMAINE_PCT=$(sed -n 's/^bascule_glm_coupure_semaine_pct: //p' roles/bascule_glm/defaults/main.yml) \
+    python3 roles/bascule_glm/files/garde_ghost.py essai-regles --sortie "$d/essai_regles.txt"
+  # Squelette 17/12 : la voie de Hermes suit la garde (Ghost coupé = voie claude), sinon 3 appels refusés par minute.
+  mkdir -p "$d/racine/etat"
+  BASCULE_RACINE="$d/racine" python3 roles/bascule_glm/files/bascule_glm.py essai
+}
+
+promtool() {
+  # Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine.
+  local f="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+  local base="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
+  curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
+  curl -sSfL --retry 4 -o "$d/sha256sums.txt" "$base/sha256sums.txt"
+  (cd "$d" && grep " $f$" sha256sums.txt | sha256sum -c -)
+  tar -xzf "$d/$f" -C "$d" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+  python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
+    > /tmp/regles_verite.yml
+  "$d/promtool" check rules /tmp/regles_verite.yml
+  "$d/promtool" test rules outils/tests_prometheus/*.yml
+}
+
+case "${1:-}" in
+  conftest|budget_bascule|promtool) "$1" ;;
+  *) echo "usage : $0 conftest|budget_bascule|promtool" >&2; exit 2 ;;
+esac

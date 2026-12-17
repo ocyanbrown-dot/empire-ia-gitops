@@ -84,3 +84,31 @@
     state: "{{ 'restarted' if prefect_unite_vps.changed else 'started' }}"
     daemon_reload: "{{ prefect_unite_vps.changed }}"
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
+
+# Lot service 3 (Ocyan 17/12 18:11 UTC « je dis oui a tout ») : l'exporteur officiel de Prefect, à côté du serveur.
+- name: Tour - unité de l'exporteur officiel de Prefect
+  ansible.builtin.template:
+    src: prometheus-prefect-exporter.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prometheus-prefect-exporter.service"
+    mode: "0664"
+  register: prefect_unite_exporteur
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists
+
+- name: Tour - exporteur de Prefect actif
+  ansible.builtin.systemd_service:
+    name: prometheus-prefect-exporter.service
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if prefect_unite_exporteur.changed else 'started' }}"
+    daemon_reload: "{{ prefect_unite_exporteur.changed }}"
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+
+- name: Tour - l'exporteur de Prefect publie ses métriques
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ prefect_exporteur_port }}/metrics"
+    return_content: true
+  register: prefect_exporteur_metriques
+  until: prefect_exporteur_metriques.status == 200 and 'prefect_exporter_stream_connected' in prefect_exporteur_metriques.content
+  retries: 24
+  delay: 5
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode

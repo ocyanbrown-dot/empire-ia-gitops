@@ -59,6 +59,9 @@ def porte(lignes, maintenant):
     n'est pas un appel de modèle. Chaque groupe dit combien d'appels ont reçu une réponse (statut ok) et combien ont
     été refusés avant le modèle (garde, verrou, 429), son chemin, son modèle, son rôle, et sa première et dernière heure."""
     compte, qui, statuts, quoi, bornes = Counter(), defaultdict(Counter), defaultdict(Counter), {}, {}
+    # Signature de chaque groupe, pour trouver son émetteur sans lire le corps (la porte ne le garde pas) : jetons
+    # d'entrée et de sortie médians, voie (proxy, bibliothèque, cli) et écart médian entre deux appels.
+    jet_e, jet_s, voies, instants = defaultdict(list), defaultdict(list), defaultdict(Counter), defaultdict(list)
     for d in lignes:
         e = d.get("empreinte")
         if d.get("inference") is False:
@@ -75,23 +78,42 @@ def porte(lignes, maintenant):
         compte[e] += 1
         qui[e][d.get("appelant") or d.get("caller") or "inconnu"] += 1
         statuts[e][d.get("statut") or "?"] += 1
+        tk = d.get("tokens") if isinstance(d.get("tokens"), dict) else {}
+        if isinstance(tk.get("entree"), (int, float)):
+            jet_e[e].append(tk["entree"])
+        if isinstance(tk.get("sortie"), (int, float)):
+            jet_s[e].append(tk["sortie"])
+        voies[e][d.get("voie") or "?"] += 1
+        if isinstance(ts, (int, float)):
+            instants[e].append(ts)
         quoi.setdefault(e, {"chemin": d.get("chemin"), "modele": d.get("modele"), "role": d.get("role"),
                             "outils": d.get("outils")})
         if isinstance(brut, str):
             b = bornes.setdefault(e, [brut[:16], brut[:16]])
             b[0], b[1] = min(b[0], brut[:16]), max(b[1], brut[:16])
+    def med(v):
+        v = sorted(v)
+        return v[len(v) // 2] if v else None
+
+    def ecart(v):
+        v = sorted(v)
+        return round(med([b - a for a, b in zip(v, v[1:])]) / 60, 1) if len(v) > 1 else None
     return [dict({"source": "porte", "empreinte": e, "n": n, "appelants": dict(qui[e]), "statuts": dict(statuts[e]),
                   "servis": statuts[e].get("ok", 0), "de": (bornes.get(e) or [None, None])[0],
-                  "a": (bornes.get(e) or [None, None])[1]}, **quoi.get(e, {}))
+                  "a": (bornes.get(e) or [None, None])[1], "jetons_entree_med": med(jet_e[e]),
+                  "jetons_sortie_med": med(jet_s[e]), "voies": dict(voies[e]), "ecart_med_min": ecart(instants[e])},
+                 **quoi.get(e, {}))
             for e, n in compte.most_common() if n >= 2]
 
 
 def ligne_groupe(c):
     """Une ligne lisible pour un groupe de la porte (rapport et squelette.txt)."""
-    return ("porte %5d fois (%d servis par le modèle)  appelant %s, rôle %s, %s %s, de %s à %s"
+    return ("porte %5d fois (%d servis par le modèle)  appelant %s, rôle %s, %s %s, de %s à %s,"
+            " jetons médians %s entrée / %s sortie, un appel toutes les %s min"
             % (c["n"], c.get("servis", 0), ", ".join("%s %d" % kv for kv in sorted(c["appelants"].items(), key=lambda kv: -kv[1])),
                c.get("role") or "?", c.get("modele") or "?", "avec outils" if c.get("outils") else "sans outils",
-               c.get("de") or "?", c.get("a") or "?"))
+               c.get("de") or "?", c.get("a") or "?", c.get("jetons_entree_med", "?"), c.get("jetons_sortie_med", "?"),
+               c.get("ecart_med_min", "?")))
 
 
 def lire_porte():

@@ -7,11 +7,14 @@
    par semaine).
 2. GARDE GLM : compte les MÊMES appels que le journal de la porte (porte/logs/porte.jsonl, lecture incrémentale),
    coût au vrai prix du flash. Avant : garde_glm.py vivait dans LiteLLM, arrêté le 16/12, et ne comptait plus rien.
-   Au plafond du jour (config/budget_glm.json : budget_bascule_jour_usd) OU à 95 % de la semaine Ghost : coupure nette
-   de l'appelant bascule_quota (fichier etat/garde_glm_coupure.json, lu par bascule_glm.py, qui retire le drapeau ;
+   Barrière 2 derrière la barrière officielle (budgets agentgateway, budget_passerelle.py). Coupure nette de l'appelant
+   bascule_quota au premier de : plafond du jour en jetons (GARDE_PLAFOND_JOUR_JETONS, posé par le rôle), plafond du
+   jour en $ (config/budget_glm.json : budget_bascule_jour_usd), ou GARDE_COUPURE_SEMAINE_PCT de la semaine Ghost
+   (60 % depuis le 17/12 ; avant 95 %, trop tard : 97,9 % de la semaine partis en bascule le 16/12). Coupure : bascule_quota (fichier etat/garde_glm_coupure.json, lu par bascule_glm.py, qui retire le drapeau ;
    la porte refuse alors bascule_quota) + alerte ntfy immédiate. Les appelants de production (tos_production...)
    ne sont jamais coupés par la garde : la fin de la semaine leur reste.
 Usage : garde_ghost.py            passage normal (minuterie d'une minute)
+        garde_ghost.py essai-regles --sortie F   règles de coupure du 17/12, sans réseau ni ntfy (chaque passage)
         garde_ghost.py essai --sortie F   essai synthétique : dossier jetable, plafond 1 $, deux faux appels
                                           bascule_quota à 0,90 $ -> la garde doit couper et envoyer UNE vraie alerte ntfy
                                           marquée ESSAI ; écrit le verdict dans F, code 1 si la garde n'a pas coupé."""
@@ -29,7 +32,10 @@ PORTE = os.environ.get("GARDE_PORTE_JOURNAL") or os.path.join(E, "porte/logs/por
 NTFY_ENV = os.path.expanduser("~/.config/empire/ntfy.env")
 POINTEUR = os.path.expanduser("~/.config/empire/gatus_pointer.sh")
 FLASH = (0.2, 0.8)
-SEUILS = (80, 95)
+SEUILS = (80, 95)  # alertes ntfy de la semaine ; Gatus ghost-quota-semaine rouge au 2e
+COUPURE_SEMAINE = float(os.environ.get("GARDE_COUPURE_SEMAINE_PCT") or 60)
+PLAFOND_JOUR_JETONS = int(os.environ.get("GARDE_PLAFOND_JOUR_JETONS") or 0) or None
+USAGE_FICHIER = os.environ.get("GARDE_USAGE_FICHIER")  # essai seulement : réponse de /v1/usage lue dans ce fichier
 JOURS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
 
 
@@ -130,6 +136,10 @@ def fenetres(d, chemin=""):
 
 
 def quota_ghost():
+    if USAGE_FICHIER:
+        brut = lire(USAGE_FICHIER)
+        f = fenetres(brut)
+        return {"maj": "essai", "code": 200, "semaine": next((x for x in f if "week" in x["fenetre"].lower()), None), "fenetres": f}
     rq = urllib.request.Request("http://127.0.0.1:5799/ghost/v1/usage", headers={"X-Porte-Appelant": "sonde"})
     t = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     try:
@@ -177,7 +187,8 @@ def etat_quota(q):
 def compter_porte(st, aujourdhui):
     """Lecture incrémentale du journal de la porte : coût du jour au prix du flash, par appelant."""
     if st.get("jour") != aujourdhui:
-        st.update(jour=aujourdhui, cout={}, appels={})
+        st.update(jour=aujourdhui, cout={}, appels={}, jetons={})
+    st.setdefault("jetons", {})
     try:
         taille = os.path.getsize(PORTE)
     except Exception:
@@ -202,6 +213,7 @@ def compter_porte(st, aujourdhui):
             a = d.get("appelant") or "inconnu"
             st["cout"][a] = round(st["cout"].get(a, 0) + c, 6)
             st["appels"][a] = st["appels"].get(a, 0) + 1
+            st["jetons"][a] = st["jetons"].get(a, 0) + int(tk.get("entree") or 0) + int(tk.get("sortie") or 0)
     st["offset"] = off
     st.pop("erreur_journal", None)
     return st
@@ -219,7 +231,8 @@ def essai(sortie):
                                  "inference": True, "tokens": {"entree": 1500000, "sortie": 750000}}) + "\n")
             fh.write(json.dumps({"ts": "%sT00:0%d:30-05:00" % (jour, i), "appelant": "tos_production", "fournisseur": "ghost",
                                  "inference": True, "tokens": {"entree": 1500000, "sortie": 750000}}) + "\n")
-    envr = dict(os.environ, GARDE_RACINE=d, GARDE_SANS_GATUS="1", GARDE_PREFIXE="ESSAI (rien à faire) : ")
+    envr = dict(os.environ, GARDE_RACINE=d, GARDE_SANS_GATUS="1", GARDE_PREFIXE="ESSAI (rien à faire) : ",
+                GARDE_PLAFOND_JOUR_JETONS="0")  # ce cas prouve la règle en $ seule
     r = subprocess.run([sys.executable, os.path.abspath(__file__), "--sans-reseau"], env=envr, capture_output=True, text=True, timeout=60)
     c = lire(os.path.join(d, "etat/garde_glm_coupure.json"))
     st = lire(os.path.join(d, "etat/garde_glm_etat.json"))
@@ -247,7 +260,50 @@ def essai(sortie):
     return 0 if ok_coupe and ok_cout and ok_une_fois else 1  # ntfy absent ne casse pas le déploiement, la ligne le dit
 
 
+def essai_regles(sortie):
+    """Règles de coupure du 17/12, sans réseau ni ntfy (HOME jetable) : rejoué à chaque passage d'ansible-pull.
+    Chaque cas : un dossier jetable, un faux journal de la porte, une fausse réponse de /v1/usage, verdict attendu."""
+    import shutil, tempfile
+    jour = datetime.datetime.now().astimezone().strftime("%Y-%m-%d")
+    plaf, coup = PLAFOND_JOUR_JETONS or 9200000, int(COUPURE_SEMAINE)  # les valeurs posées par le rôle (unité systemd)
+
+    def cas(nom, jetons_bq, pct_semaine, attendu):
+        d = tempfile.mkdtemp(prefix="essai-regles-")
+        for s in ("config", "porte/logs", "etat"):
+            os.makedirs(os.path.join(d, s))
+        ecrire(os.path.join(d, "config/budget_glm.json"), {"budget_bascule_jour_usd": 1000.0})
+        with open(os.path.join(d, "porte/logs/porte.jsonl"), "w") as fh:
+            for a, n in (("bascule_quota", jetons_bq), ("tos_production", 20000000)):  # la production ne compte jamais
+                fh.write(json.dumps({"ts": "%sT00:00:00-05:00" % jour, "appelant": a, "fournisseur": "ghost", "inference": True,
+                                     "tokens": {"entree": n * 9 // 10, "sortie": n - n * 9 // 10}}) + "\n")
+        u = os.path.join(d, "usage.json")
+        ecrire(u, {"week": {"used": pct_semaine * 1250000, "limit": 125000000, "reset": "2026-12-21T11:00:00Z"}})
+        envr = dict(os.environ, GARDE_RACINE=d, GARDE_SANS_GATUS="1", HOME=d, GARDE_USAGE_FICHIER=u,
+                    GARDE_PLAFOND_JOUR_JETONS=str(plaf), GARDE_COUPURE_SEMAINE_PCT=str(coup))
+        subprocess.run([sys.executable, os.path.abspath(__file__)], env=envr, capture_output=True, text=True, timeout=60)
+        c = lire(os.path.join(d, "etat/garde_glm_coupure.json"))
+        shutil.rmtree(d, ignore_errors=True)
+        bon = bool(c.get("coupe")) == attendu and "jour" in c
+        return bon, "%s %s : %s (attendu %s) %s" % ("OK  " if bon else "FAUX", nom, "coupé" if c.get("coupe") else "ouvert",
+                                                  "coupé" if attendu else "ouvert", "; ".join(c.get("raisons") or []))
+
+    bas = min(30, coup - 1)
+    res = [cas("bascule_quota %d jetons aujourd'hui (plafond %d), semaine %d %%" % (plaf + 100000, plaf, bas), plaf + 100000, bas, True),
+           cas("bascule_quota %d jetons, semaine %d %% (tos_production 20 M)" % (plaf - 100000, bas), plaf - 100000, bas, False),
+           cas("semaine Ghost %d %% (coupure à %d %%), bascule_quota 1 M jetons" % (coup + 1, coup), 1000000, coup + 1, True),
+           cas("semaine Ghost %d %%, bascule_quota 1 M jetons" % (coup - 1), 1000000, coup - 1, False)]
+    ok = all(b for b, _ in res)
+    lignes = ["Essai des règles de coupure de la garde GLM (17/12), %s" % datetime.datetime.now().astimezone().strftime("%d/%m %H:%M:%S %Z"),
+              "Plafond du jour %d jetons, coupure à %d %% de la semaine Ghost ; sans réseau, sans ntfy." % (plaf, coup)] + \
+             [t for _, t in res] + ["VERDICT : %s" % ("les deux règles coupent bascule_quota, et seulement lui" if ok else "ÉCHEC, voir lignes FAUX")]
+    open(sortie, "w").write("\n".join(lignes) + "\n")
+    print("\n".join(lignes))
+    return 0 if ok else 1
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "essai-regles":
+        return essai_regles(sys.argv[sys.argv.index("--sortie") + 1] if "--sortie" in sys.argv else os.path.join(E, "etat/essai_regles_garde.txt"))
     if len(sys.argv) > 1 and sys.argv[1] == "essai":
         return essai(sys.argv[sys.argv.index("--sortie") + 1] if "--sortie" in sys.argv else os.path.join(E, "etat/essai_garde_glm.txt"))
     now = datetime.datetime.now().astimezone()
@@ -263,11 +319,14 @@ def main():
     b = lire(os.path.join(E, "config/budget_glm.json"))
     plafond = float(b.get("budget_bascule_jour_usd") or 0) or None
     c_bq = st["cout"].get("bascule_quota", 0.0)
+    j_bq = st["jetons"].get("bascule_quota", 0)
     raisons = [q["message"]] if q["epuise"] else []
     if plafond and c_bq >= plafond:
         raisons.append("plafond du jour atteint : bascule_quota %.2f $ >= %.2f $ (porte, prix flash)" % (c_bq, plafond))
-    if sem is not None and sem >= SEUILS[1] and not q["epuise"]:
-        raisons.append("semaine Ghost à %.0f %% : le reste est gardé pour la production" % sem)
+    if PLAFOND_JOUR_JETONS and j_bq >= PLAFOND_JOUR_JETONS:
+        raisons.append("plafond du jour atteint : bascule_quota %d jetons >= %d (porte)" % (j_bq, PLAFOND_JOUR_JETONS))
+    if sem is not None and sem >= COUPURE_SEMAINE and not q["epuise"]:
+        raisons.append("semaine Ghost à %.0f %% (coupure à %.0f %%) : le reste est gardé pour la production" % (sem, COUPURE_SEMAINE))
     coupure_p = os.path.join(ETAT, "garde_glm_coupure.json")
     avant = lire(coupure_p)
     msgs = []
@@ -296,8 +355,9 @@ def main():
         g = gatus("quotas_ghost-quota-semaine", sem < SEUILS[1], "semaine Ghost %.1f %%" % sem)
     else:
         g = gatus("quotas_ghost-quota-semaine", False, "quota Ghost illisible : code %s %s" % (q.get("code"), (q.get("erreur") or "format inconnu")[:120]))
-    g2 = gatus("garde_garde-glm", not raisons, " ; ".join(raisons) or "bascule_quota %.2f $ / %s $" % (c_bq, plafond))
-    print(json.dumps({"semaine_pct": sem, "code_usage": q.get("code"), "cout_jour": st["cout"], "plafond_bascule": plafond,
+    g2 = gatus("garde_garde-glm", not raisons, " ; ".join(raisons) or "bascule_quota %.2f $ / %s $, %d / %s jetons" % (c_bq, plafond, j_bq, PLAFOND_JOUR_JETONS))
+    print(json.dumps({"semaine_pct": sem, "code_usage": q.get("code"), "cout_jour": st["cout"], "jetons_jour": st["jetons"],
+                      "plafond_bascule": plafond, "plafond_jetons": PLAFOND_JOUR_JETONS, "coupure_semaine_pct": COUPURE_SEMAINE,
                       "coupure": bool(raisons), "envois": envois, "gatus": [g, g2]}, ensure_ascii=False))
     return 0
 

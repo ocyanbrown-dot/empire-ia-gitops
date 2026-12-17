@@ -1,0 +1,51 @@
+---
+# Fusion automatique (Ocyan 17/12 18:32Z « il faut trouver une manière d'auto merge »).
+# La fusion automatique native de GitHub est indisponible sur ce dépôt privé (compte gratuit) : ce workflow fait la même
+# chose sur GitHub lui-même. Quand les Barrières d'une PR finissent en vert, il fusionne la PR, seulement si :
+#   - la branche est une branche de session claude/project-thread-* ;
+#   - la PR vise main et sa tête est exactement le commit testé (rien poussé depuis les essais).
+# Une fusion faite avec le jeton d'Actions ne déclenche aucun workflow (règle de GitHub) : il relance donc les Barrières
+# sur main lui-même (workflow_dispatch), et c'est ce passage qui fait avancer valide.
+# Une PR qui change .github/workflows ne peut pas être fusionnée par ce jeton (permission « workflows ») : rouge clair,
+# la session intégratrice la fusionne.
+name: Fusion automatique
+"on":
+  workflow_run:
+    workflows: [Barrières]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: fusion-auto
+  cancel-in-progress: false
+jobs:
+  fusion:
+    name: Fusion de la PR verte
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/project-thread-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fusionner la PR si sa tête est le commit testé, puis relancer les Barrières sur main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHE: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          pr=$(gh api "repos/$R/pulls?state=open&base=main&head=${GITHUB_REPOSITORY_OWNER}:${BRANCHE}" --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then echo "Aucune PR ouverte vers main pour $BRANCHE : rien à fusionner."; exit 0; fi
+          tete=$(gh api "repos/$R/pulls/$pr" --jq .head.sha)
+          if [ "$tete" != "$SHA" ]; then echo "PR #$pr a avancé depuis ces essais ($SHA -> $tete) : la prochaine passe décidera."; exit 0; fi
+          if ! gh api -X PUT "repos/$R/pulls/$pr/merge" -f merge_method=merge -f sha="$SHA" > /tmp/fusion.json 2> /tmp/fusion.err; then
+            cat /tmp/fusion.err
+            echo "::error title=fusion::PR #$pr non fusionnée : $(head -c 300 /tmp/fusion.err)"
+            exit 1
+          fi
+          echo "PR #$pr fusionnée ($(jq -r .sha /tmp/fusion.json))."
+          gh api -X POST "repos/$R/actions/workflows/barrieres.yml/dispatches" -f ref=main
+          echo "Barrières relancées sur main : valide avancera si elles sont vertes."

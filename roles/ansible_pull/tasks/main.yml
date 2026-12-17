@@ -71,3 +71,23 @@
     daemon_reload: "{{ unites_gitops.changed }}"
   loop: [empire-gitops.timer, empire-gitops-rapide.timer]
   when: not (ansible_check_mode and unites_gitops.changed)
+
+# Squelette 17/12 : la voie de Hermes suit la bascule tout de suite, pas au prochain passage (jusqu'à 30 min de
+# 3 appels refusés par minute si la voie restait sur Ghost coupé). Unité .path officielle de systemd.
+- name: Unités de la voie de Hermes (VPS)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/home/{{ utilisateur }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [empire-voie-hermes.path, empire-voie-hermes.service]
+  register: unites_voie_hermes
+  when: inventory_hostname == 'vps'
+
+- name: Surveillance de la bascule active (VPS)
+  ansible.builtin.systemd_service:
+    name: empire-voie-hermes.path
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ unites_voie_hermes.changed }}"
+  when: inventory_hostname == 'vps' and not (ansible_check_mode and unites_voie_hermes.changed)

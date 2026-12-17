@@ -1,0 +1,6 @@
+name: empire-garde-sortie
+version: "1.0.0"
+description: "Empire IA (2026-12-14) : garde de sortie SOUL r25. Toute reponse a Ocyan doit finir par un identifiant de tache ou un geste exact ; sinon ligne finale '⛔ GARDE r25'. Garde CoVe (t_8b31777d) : un geste ou etat negatif sur un module dont les sondes Gatus sont vertes (table config/sondes_modules.json) ajoute '⛔ GARDE CoVe'. Garde promesse (t_cb5c0bf4) : « je lance » / « je m'en occupe » sans identifiant de tache (t_xxxxxxxx, cron) ajoute '⛔ GARDE PROMESSE'. NIVEAU 1 : regex fixes, fail-open."
+author: "Empire IA"
+provides_hooks:
+  - transform_llm_output
