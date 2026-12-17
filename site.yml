@@ -271,6 +271,14 @@
   roles:
     - headscale_serveur
 
+# Issue #37 point c : services locaux servis sur l'adresse du maillage de leur appareil (tailscale serve, root).
+- name: Services partagés servis sur le maillage (tailscale serve)
+  hosts: maillage
+  gather_facts: false
+  tags: [root, maillage]
+  roles:
+    - maillage_serve
+
 # - name: Appareils dans le maillage (Tailscale)
 #   hosts: maillage
 #   tags: [root, maillage]
