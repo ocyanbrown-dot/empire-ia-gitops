@@ -1,6 +1,11 @@
 ---
-# Headscale = serveur de coordination libre compatible Tailscale (juanfont/headscale).
-# Pas derrière le tunnel Cloudflare : Headscale ne le supporte pas, il répond en direct sur le port 443.
+# Headscale = serveur de coordination libre compatible Tailscale (juanfont/headscale), déjà en service sur le VPS.
+- name: Paquet officiel de Headscale présent sur le disque ?
+  ansible.builtin.stat:
+    path: "{{ headscale_deb }}"
+  register: headscale_deb_stat
+  when: headscale_deb | length > 0
+
 - name: Headscale installé depuis le paquet officiel
   ansible.builtin.apt:
     deb: "{{ headscale_deb }}"
@@ -9,14 +14,16 @@
   until: reseau_headscale_serveur_1 is succeeded
   retries: 5
   delay: 15
+  when: headscale_deb_stat.stat.exists | default(false)
 
-- name: Lire la config Headscale du paquet
+- name: Lire la config Headscale en place
   ansible.builtin.slurp:
     src: "{{ headscale_config }}"
   register: headscale_brut
   become: true
 
-- name: Config Headscale (seules nos clés changent)
+# validate : headscale lit la nouvelle config avant qu'elle remplace l'ancienne (une config refusée ne coupe pas le maillage).
+- name: Config Headscale (seules les clés DNS changent)
   ansible.builtin.copy:
     dest: "{{ headscale_config }}"
     content: >-
@@ -25,6 +32,7 @@
          | to_nice_yaml(indent=2, sort_keys=False) }}
     mode: "0644"
     backup: true
+    validate: headscale -c %s configtest
   become: true
   register: headscale_conf
 
@@ -34,3 +42,23 @@
     enabled: true
     state: "{{ 'restarted' if headscale_conf.changed else 'started' }}"
   become: true
+
+- name: Appareils connus de Headscale
+  ansible.builtin.command: headscale nodes list --output json
+  become: true
+  register: headscale_noeuds
+  changed_when: false
+  check_mode: false
+  retries: 5
+  delay: 3
+  until: headscale_noeuds.rc == 0
+
+- name: Chaque appareil porte son nom court (vps, tour, portable)
+  ansible.builtin.command: headscale nodes rename --identifier {{ item.id }} {{ headscale_noms[ip] }}
+  become: true
+  vars:
+    ip: "{{ item.ip_addresses | select('match', '^100\\.64\\.') | first | default('') }}"
+  loop: "{{ headscale_noeuds.stdout | from_json }}"
+  loop_control: {label: "{{ item.given_name | default(item.name) }}"}
+  when: ip in headscale_noms and item.given_name | default('') != headscale_noms[ip]
+  changed_when: true

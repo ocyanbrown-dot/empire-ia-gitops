@@ -3,12 +3,17 @@ headscale_deb: ""
 # renovate: datasource=github-releases depName=juanfont/headscale extractVersion=^v(?<version>.+)$
 headscale_version: "0.29.8"
 headscale_config: /etc/headscale/config.yaml
-# Seules ces clés sont imposées ; le reste garde les valeurs par défaut du paquet officiel.
+# Issue #37 point b (coordinateur 17/12 20:48Z, question d'Ocyan 20:48Z « sans difficulté de rejoindre aucun appareil ») :
+# réaligné sur le serveur réel (contrôle {{ maillage_url }}, lu dans etat/maillage.json). Seules les clés DNS sont
+# imposées : MagicDNS donne à chaque appareil un nom (vps, tour, portable) sous maillage_domaine. Le reste de la config
+# (écoute, adresse, base de données, ACL) reste tel qu'amorcage/etape4.sh l'a posé : l'ancien réglage 0.0.0.0:443 +
+# Let's Encrypt décrivait un serveur à créer et aurait coupé le vrai.
 headscale_reglages:
-  server_url: "{{ maillage_url }}"
-  listen_addr: "0.0.0.0:443"
-  tls_letsencrypt_hostname: "{{ maillage_url | urlsplit('hostname') }}"
-  tls_letsencrypt_challenge_type: TLS-ALPN-01
   dns:
     magic_dns: true
     base_domain: "{{ maillage_domaine }}"
+# Nom de chaque appareil dans le maillage, par son adresse (headscale nodes rename, CLI officielle).
+headscale_noms:
+  100.64.0.1: vps
+  100.64.0.2: tour
+  100.64.0.3: portable
