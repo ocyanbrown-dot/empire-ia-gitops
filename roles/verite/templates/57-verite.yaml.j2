@@ -4,8 +4,17 @@
 # (Alertmanager entre deux Watchdog, renvoyés toutes les 10 min), et NaN <= bool seuil vaut 0, donc rouge à tort.
 # Rien à mesurer n'est pas un échec ; une série absente (module mort, cible muette) laisse result vide, donc rouge.
 # Une sonde slo-<service> verte = niveau 5 EN SERVICE pour ce module (définition d'Ocyan du 17/12).
+# Toutes les fonctions de Gatus (Ocyan 16/12 21:08) : ses métriques sur /metrics, lues par Prometheus de la tour.
+metrics: true
 endpoints:
   - {name: verite-prometheus-pret, group: verite, url: "{{ verite_url_depuis_vps }}/-/ready", interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: custom, failure-threshold: 2}]}
+  # Canari de Gatus (garde) : une panne injectée (adresse inexistante de Prometheus, réponse 404) que Gatus doit voir et
+  # noter ; Prometheus compte ces résultats (canari-gatus). Pas d'alerte : la panne est voulue.
+  - name: canari-gatus-panne
+    group: verite
+    url: "{{ verite_url_depuis_vps }}/canari-panne-injectee"
+    interval: 5m
+    conditions: ["[STATUS] == 404"]
 {% for s in verite_slo %}
   - name: slo-{{ s }}
     group: verite
