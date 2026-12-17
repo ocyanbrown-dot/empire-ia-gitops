@@ -3,6 +3,8 @@
 Issue #46. Une PR ouverte par renovate[bot] sur une branche renovate/* n'écrit pas de fragment : son journal est le
 tableau de l'issue #2, qu'elle cite par « Refs #2 » (prBodyNotes de renovate.json, PR #53). Le lien à une issue reste
 exigé, CHANGEMENTS.md reste interdit. Sans ce changement, chaque PR de Renovate restait rouge et ne fusionnait jamais.
+renovate.json : Renovate ne monte plus le Python de la CI (3.12, celui d'Ubuntu 24.04 du VPS). Sa PR #54 le passait à
+3.15 et la barrière 1 l'a refusée : ansible-core 2.21 ne démarre pas sous Python 3.15.
 
 ## 17/12 21:50Z : session charte, la charte en place pour de bon et Renovate réglé (FOCUS point 4, FOCUS point 6)
 
