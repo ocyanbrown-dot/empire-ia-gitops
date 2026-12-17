@@ -242,6 +242,13 @@
   pre_tasks:
     - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
       ansible.builtin.import_tasks: taches/passage_debut.yml
+    # Le play « Tour » est sauté par le VPS quand la tour s'applique elle-même (17/12 21:17Z) : verite (canari Langfuse)
+    # et passage_litellm (clés Langfuse) reçoivent ici les faits du compose Langfuse, lus sans rien changer.
+    - name: Faits du compose Langfuse pour verite et passage_litellm (lecture seule)
+      ansible.builtin.include_role:
+        name: langfuse_tour
+        tasks_from: decouverte.yml
+      tags: [verite, langfuse, passage]
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml

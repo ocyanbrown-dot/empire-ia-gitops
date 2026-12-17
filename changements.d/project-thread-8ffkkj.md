@@ -6,6 +6,9 @@
   de façon idempotente à partir d'Ansible ; c'est le SDK officiel de Prefect, appelé seulement. Essai local du 17/12
   22:05Z : échec annoncé en 0,1 s, témoin routé sur son sujet, deuxième passage sans doublon.
 - Fiche 348 : sonde_slo slo-prefect-automations, sonde_canari canari-prefect-automation.
+- Cause de canari-langfuse rouge (même PR) : depuis le 17/12 21:17Z le VPS saute le play de la tour quand la tour
+  s'applique elle-même ; verite n'avait plus les clés ni le dossier de Langfuse (diag 21:59Z : « non trouvé »).
+  La découverte en lecture seule passe dans roles/langfuse_tour/tasks/decouverte.yml, jouée aussi avant verite.
 
 ## 17/12 22:00Z : modules, fraîcheur de la jauge quota (26) mesurée par Prometheus, FOCUS point 6
 - slo/jauge-quota.yaml : part du temps où Gatus a reçu au moins 2 relevés de la jauge Ghost en 5 min (cible 99 %).
