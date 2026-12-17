@@ -57,7 +57,9 @@ L.append("- Quota Ghost en direct (Gatus ghost-quota-semaine, chaque minute) : %
     "semaine à %.0f %%" % sem if sem is not None else "PAS ENCORE LISIBLE, code %s %s" % (gq.get("code"), (gq.get("erreur") or "")[:100])))
 L.append("")
 L.append("CHAÎNE DES REELS À 07:00 (audit du 17/12 01:15, relevé etat/diag_chaine_7h.txt) :")
-L.append("- Règle d'Ocyan du 25/11 : la chaîne livre la vidéo SANS texte et chaque ligne du TOS à part ; Ocyan pose le texte lui-même.")
+L.append("- Règle d'Ocyan du 17/12 01:22 UTC : partir d'un Reel ultra viral réel, le disséquer (fiche : hook, plans, durée, texte mot pour mot,"
+         " police, couleur, taille, position, timing, caption, CTA, son) et le refaire en mieux avec nos personnages. La chaîne incruste le texte"
+         " en copiant la police et le placement de la virale ; la fiche est gardée avec chaque Reel. Pas encore branché.")
 L.append("- Aucun Reel ne part aux abonnés sans le OK d'Ocyan : le juge automatique n'est pas calibré (0 verdict d'Ocyan sur 10 requis).")
 L.append("- Texte : la méthode veut le texte d'une vraie virale, adapté par Claude ; aujourd'hui texte.py le fait inventer par GLM (vide jusqu'à lundi) : à rebrancher.")
 L.append("- PAS ENCORE BRANCHÉ : chasse de vraies virales, LaMa, SAM 2 + MatAnyone 2, génération Genjutsu (Higgsfield, un OK d'Ocyan par lot),"
