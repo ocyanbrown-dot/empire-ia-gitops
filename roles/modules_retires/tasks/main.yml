@@ -1,19 +1,50 @@
 ---
+# 17/12 : une unité déjà absente (fichier retiré par le lot zéro maison) est déjà « arrêtée et désactivée ».
+# systemd_service échoue sur une unité introuvable et arrêtait tout le passage (reprise 09:37, mem0-memoire.service) :
+# on lit d'abord l'état de chargement de chaque unité et on ne touche qu'à celles que systemd connaît.
+- name: État de chargement des modules retirés (unités utilisateur)
+  ansible.builtin.command:
+    argv: [systemctl, --user, show, -p, LoadState, --value, "{{ item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ modules_retires_utilisateur }}"
+  register: modules_retires_etat_utilisateur
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Modules retirés (unités utilisateur) arrêtés et désactivés
   ansible.builtin.systemd_service:
-    name: "{{ item }}"
+    name: "{{ item.item }}"
     scope: user
     state: stopped
     enabled: false
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
-  loop: "{{ modules_retires_utilisateur }}"
+  loop: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'ne', 'not-found') | list }}"
+  loop_control: {label: "{{ item.item }}"}
+
+- name: Modules retirés déjà absents (rien à arrêter)
+  ansible.builtin.debug:
+    msg: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'eq', 'not-found') | map(attribute='item') | list }}"
+  when: modules_retires_etat_utilisateur.results | selectattr('stdout', 'eq', 'not-found') | list | length > 0
+
+- name: État de chargement des modules retirés (unités système)
+  ansible.builtin.command:
+    argv: [systemctl, show, -p, LoadState, --value, "{{ item }}"]
+  loop: "{{ modules_retires_systeme }}"
+  register: modules_retires_etat_systeme
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [root]
 
 - name: Modules retirés (unités système) arrêtés et désactivés
   ansible.builtin.systemd_service:
-    name: "{{ item }}"
+    name: "{{ item.item }}"
     state: stopped
     enabled: false
   become: true
-  loop: "{{ modules_retires_systeme }}"
+  loop: "{{ modules_retires_etat_systeme.results | selectattr('stdout', 'ne', 'not-found') | list }}"
+  loop_control: {label: "{{ item.item }}"}
   tags: [root]

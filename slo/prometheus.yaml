@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: prometheus-collecte
+  displayName: Prometheus collecte toutes ses cibles
+  annotations:
+    raison_d_etre: "Avoir un vérificateur indépendant qui mesure ce que chaque module produit, jamais le module lui-même (Ocyan 17/12 14:09)."
+    mission: "Prometheus fait X = il collecte toutes ses cibles à chaque passage."
+    question_live: "Prometheus collecte-t-il toutes ses cibles en ce moment ?"
+    type: "cadencé"
+    objectif: "99 % des collectes réussies"
+    sli_requete: "sum_over_time(up) sur count_over_time(up)"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes"
+    verificateur: "Gatus slo-prometheus (sonde externe à Prometheus) et la sonde canari blackbox"
+    canari: "aucun (cadencé)"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "node_exporter vps et tour, maillage Headscale"
+spec:
+  service: prometheus
+  description: "Part des collectes réussies sur toutes les cibles."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(sum_over_time(up[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(count_over_time(up[{{.window}}]))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true

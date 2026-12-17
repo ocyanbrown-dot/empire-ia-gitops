@@ -1,5 +1,23 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : charte des statuts appliquée partout, et le passage complet ne s'arrête plus sur une unité déjà retirée
+- Reprise 09:37 (resume_reprise.txt) : VPS ok=31 failed=1. Cause : `modules_retires` voulait arrêter `mem0-memoire.service`,
+  dont le fichier d'unité n'existe plus (retiré par zéro maison) ; systemd_service échoue sur une unité introuvable et,
+  le VPS étant seul dans le premier play, tout le reste du passage n'a pas tourné (empire-eau, models-dev, empire-preuves,
+  empire-garde-ghost pas recréés, tour pas atteinte). Réparation : lire LoadState d'abord, ne toucher qu'aux unités
+  connues (une unité absente est déjà « arrêtée et désactivée »). Molecule converge avec une unité absente pour l'attraper.
+- Ocyan 17/12 14:34 UTC : « la charte des status de modules soit écrite, vue par tout le monde, comprise et appliquée ».
+  `docs/CHARTE_STATUTS.md` (source unique) ; dans SOUL.md de Hermes (avec les règles de production), dans
+  ~/duet/CLAUDE.md et ~/empire-ia/AGENTS.md (blockinfile), et CLAUDE.md + AGENTS.md à la racine du dépôt.
+  Sonde Gatus `charte-chargee` : verte seulement si SOUL.md contient la charte du dépôt.
+- Conftest 0.71.0 (open-policy-agent/conftest, empreinte vérifiée) en CI : `policy/slo` refuse une fiche SLO incomplète
+  (13 champs, vérificateur = le module ou Hermes, garde/secours/événementiel sans canari) ; `policy/registre` refuse
+  tout statut ou niveau écrit à la main dans docs/SLO_MODULES.json.
+- `compte_modules.py` : niveau 5 exige la fiche complète, le SLO tenu et le canari traité (sauf cadencé) ;
+  vrai_compte.txt parle au format de la charte « module : NIVEAU (preuve, heure) ».
+- `slo/` : 5 objectifs OpenSLO (eau, Prometheus, blackbox, Sloth, Alertmanager) avec la fiche complète ;
+  lignes 355 à 359 du registre et de SLO_MODULES.json (lot vérité, Ocyan 14:20 « MET LES EN SERVICE LIVE UP »).
+
 ## 17/12 : lot « auto », ansible-pull de nouveau automatique, compte des modules après chaque passage
 - Ocyan 17/12 13:20 UTC : « l'installation complète de tous les modules AU COMPLET » ; 13:53 : « est-ce que l'auto
   construction, l'auto guérison et l'auto eau est enclenché? ». Réponse vraie au moment du lot : non (minuteries en pause).

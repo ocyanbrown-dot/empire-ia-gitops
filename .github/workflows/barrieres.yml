@@ -38,6 +38,21 @@ jobs:
         run: mkdir -p ~/empire-ia/etat
       - name: Syntaxe du playbook
         run: ansible-playbook --syntax-check site.yml
+      - name: Charte des statuts (Conftest, open-policy-agent/conftest) ; fiche SLO incomplète ou statut écrit à la main = rouge
+        shell: bash
+        env:
+          CONFTEST_VERSION: "0.71.0"  # renovate: datasource=github-releases depName=open-policy-agent/conftest
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+          curl -sSfL --retry 4 -o "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" "$base/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
+          (cd "$d" && grep " conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz$" checksums.txt | sha256sum -c -)
+          tar -xzf "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" -C "$d" conftest
+          "$d/conftest" test --policy policy/slo slo/*.yaml
+          "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
+          python3 roles/ansible_pull/files/compte_modules.py --tester
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
         shell: bash
         run: python3 outils/liens_roles.py | tee /tmp/liens.txt

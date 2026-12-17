@@ -124,8 +124,26 @@ def releve():
 NIVEAUX = ["0 hors échelle", "1 DÉCIDÉ", "2 INSTALLÉ", "3 DÉMARRÉ", "4 RÉPOND", "5 EN SERVICE", "DÉGRADÉ"]
 
 
+# Charte des statuts (docs/CHARTE_STATUTS.md, Ocyan 17/12 14:34 UTC) : la fiche complète de chaque module.
+CHAMPS_CHARTE = ("raison_d_etre", "mission", "question_live", "type", "objectif", "sli_requete", "slo_seuil",
+                 "fenetre", "verificateur", "canari", "sens_attendu", "proprietaire", "depend_de")
+TYPES_CHARTE = ("cadencé", "événementiel", "garde", "secours")
+
+
+def fiche_manquante(m):
+    """Champs de la charte encore vides ou « à définir » (canari exigé sauf pour un module cadencé)."""
+    manque = [c for c in CHAMPS_CHARTE if (str(m.get(c) or "à définir").strip().lower() in ("", "à définir"))
+              and not (c == "canari" and m.get("type") == "cadencé")]
+    if m.get("type") not in TYPES_CHARTE and "type" not in manque:
+        manque.append("type")
+    v = str(m.get("verificateur") or "").strip().lower()
+    if v and (v.startswith("hermes") or v.startswith(str(m.get("module") or "?").strip().lower())):
+        manque.append("verificateur (le module ou Hermes, interdit)")
+    return manque
+
+
 def niveau(m, vert):
-    """Niveau d'un module selon la définition d'Ocyan (docs/REGLES_PRODUCTION.md). vert : nom de sonde -> bool."""
+    """Niveau d'un module selon la charte des statuts. vert : nom de sonde -> bool."""
     if m["decision"] != "décidé":
         return "0 hors échelle", m["decision"]
     sante = [n for n in vert if m.get("sonde_sante") and m["sonde_sante"] in n]
@@ -135,11 +153,15 @@ def niveau(m, vert):
         par_nom = bool(sante)
     slo = [n for n in vert if m.get("sonde_slo") and m["sonde_slo"] == n]
     repond = bool(sante) and any(vert[n] for n in sante)
-    mission_claire = all((m.get(c) or "à définir") != "à définir" for c in ("raison_d_etre", "mission"))
-    if slo and vert[slo[0]] and not mission_claire:
-        return "4 RÉPOND", "SLO tenu (%s) mais raison d'être ou mission non écrite : pas EN SERVICE (règle 17/12 14:20)" % slo[0]
+    manque = fiche_manquante(m)
+    canari = m.get("sonde_canari") or ""
+    canari_ok = m.get("type") == "cadencé" or (canari in vert and vert[canari])
+    if slo and vert[slo[0]] and manque:
+        return "4 RÉPOND", "SLO tenu (%s) mais fiche incomplète (%s) : pas EN SERVICE (charte, condition a)" % (slo[0], ", ".join(manque))
+    if slo and vert[slo[0]] and not canari_ok:
+        return "4 RÉPOND", "SLO tenu (%s) mais aucun canari traité dans la fenêtre (charte, condition d)" % slo[0]
     if slo and vert[slo[0]]:
-        return "5 EN SERVICE", "%s : OUI en ce moment (SLO %s tenu)" % (m["mission"], slo[0])
+        return "5 EN SERVICE", "%s : OUI en ce moment (SLO %s tenu, vérifié par %s)" % (m["mission"], slo[0], m["verificateur"])
     if slo and repond:
         return "DÉGRADÉ", "répond mais SLO raté (%s)" % slo[0]
     if repond:
@@ -159,15 +181,16 @@ def vrai_compte(sondes, slo, quand):
         nv, pourquoi = niveau(m, vert)
         par[nv].append((m["numero"], m["module"], pourquoi))
     decides = sum(len(v) for k, v in par.items() if k != "0 hors échelle")
-    l = ["VRAI COMPTE DES MODULES (%s) selon la définition d'Ocyan du 17/12 : EN SERVICE = SLO tenu, mesuré par un vérificateur indépendant" % quand,
+    l = ["VRAI COMPTE DES MODULES (%s) selon la charte des statuts (docs/CHARTE_STATUTS.md) : EN SERVICE = fiche complète + SLO tenu, mesuré par un vérificateur indépendant + canari traité" % quand,
          "%d EN SERVICE sur %d modules décidés ; %d DÉGRADÉ ; %d RÉPOND ; %d DÉCIDÉ seulement ; %d hors échelle (non décidés, écartés, maison)" % (
              len(par["5 EN SERVICE"]), decides, len(par["DÉGRADÉ"]), len(par["4 RÉPOND"]), len(par["1 DÉCIDÉ"]), len(par["0 hors échelle"])),
-         "Modules avec SLO écrit : %d sur %d (docs/SLO_MODULES.json)" % (sum(1 for m in slo["modules"] if m.get("type") != "à définir"), len(slo["modules"])), ""]
+         "Modules à fiche complète (charte) : %d sur %d (docs/SLO_MODULES.json)" % (sum(1 for m in slo["modules"] if not fiche_manquante(m)), len(slo["modules"])), ""]
     for k in NIVEAUX:
         if k == "0 hors échelle" or not par[k]:
             continue
         l.append("== %s : %d ==" % (k, len(par[k])))
-        l += ["  %3d %-48s %s" % (n, nom[:48], p) for n, nom, p in sorted(par[k])]
+        # Format de parole imposé par la charte : « module : NIVEAU (preuve, heure de la mesure) »
+        l += ["  %3d « %s : %s (%s, %s) »" % (n, nom, k.split(" ", 1)[-1], p, quand) for n, nom, p in sorted(par[k])]
         l.append("")
     return "\n".join(l) + "\n"
 
@@ -191,9 +214,22 @@ def tester():
         ko.append("vrai compte : " + vc.splitlines()[1])
     sondes2 = [{"name": "slo-eau", "results": [{"success": True}]}]
     sans = {"modules": [{"numero": 4, "module": "Eau", "decision": "décidé", "cle_sonde": "", "sonde_sante": "", "sonde_slo": "slo-eau"}]}
-    avec = {"modules": [dict(sans["modules"][0], raison_d_etre="Répartir la charge.", mission="L'eau fait X = écart sous 30 points.")]}
+    fiche = dict(raison_d_etre="Répartir la charge.", mission="L'eau fait X = écart sous 30 points.", question_live="Écart sous 30 ?",
+                 type="cadencé", objectif="écart < 30", sli_requete="écart", slo_seuil="30", fenetre="30 j", verificateur="Prometheus",
+                 canari="aucun", sens_attendu="plus bas = mieux", proprietaire="Ocyan", depend_de="node_exporter")
+    avec = {"modules": [dict(sans["modules"][0], **fiche)]}
+    mi = {"modules": [dict(avec["modules"][0], proprietaire="à définir")]}
+    garde = {"modules": [dict(avec["modules"][0], type="garde", canari="requête test", sonde_canari="canari-eau")]}
+    herm = {"modules": [dict(avec["modules"][0], verificateur="Hermes")]}
     if "0 EN SERVICE" not in vrai_compte(sondes2, sans, "m") or "1 EN SERVICE" not in vrai_compte(sondes2, avec, "m"):
-        ko.append("mission claire exigée pour EN SERVICE")
+        ko.append("fiche complète exigée pour EN SERVICE")
+    if "0 EN SERVICE" not in vrai_compte(sondes2, mi, "m") or "0 EN SERVICE" not in vrai_compte(sondes2, herm, "m"):
+        ko.append("un champ manquant ou Hermes vérificateur doit bloquer EN SERVICE")
+    if "0 EN SERVICE" not in vrai_compte(sondes2, garde, "m") or \
+            "1 EN SERVICE" not in vrai_compte(sondes2 + [{"name": "canari-eau", "results": [{"success": True}]}], garde, "m"):
+        ko.append("canari exigé pour un module de garde")
+    if "« Eau : EN SERVICE (" not in vrai_compte(sondes2, avec, "m"):
+        ko.append("format de parole de la charte")
     print("COMPTE_OK" if not ko else "COMPTE_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 

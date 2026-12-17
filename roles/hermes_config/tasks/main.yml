@@ -144,30 +144,46 @@
 # 17/12 (Ocyan 13:48 UTC « c'est hermes lui-même qui doit le savoir. pas toi ») : les règles de production d'Ocyan,
 # docs/REGLES_PRODUCTION.md du dépôt, écrites dans SOUL.md, le fichier que Hermes charge à l'ouverture de chaque session
 # (fonction officielle de Hermes Agent). Le bloc porte le commit du dépôt ; le reste de SOUL.md ne change pas.
-- name: Règles de production d'Ocyan dans SOUL.md (chargé par Hermes à chaque session)
+- name: Règles de production et charte des statuts d'Ocyan dans SOUL.md (chargé par Hermes à chaque session)
   ansible.builtin.blockinfile:
     path: "{{ hermes_dossier }}/SOUL.md"
     create: true
     mode: "0644"
     marker: "<!-- {mark} RÈGLES DE PRODUCTION (géré par empire-ia-gitops, ne pas modifier ici) -->"
     insertbefore: BOF
-    block: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}\n\nVersion du dépôt : {{ hermes_regles_commit }}"
+    block: "{{ hermes_regles_texte }}\n\nVersion du dépôt : {{ hermes_regles_commit }}"
   vars:
     hermes_regles_commit: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' rev-parse --short HEAD 2>/dev/null || echo inconnu') }}"
 
-# Vérificateur indépendant de Hermes : Ansible relit SOUL.md et compare au fichier du dépôt, puis le dit à Gatus.
+# 17/12 14:34 (Ocyan : « la charte des status de modules soit écrite, vue par tout le monde, comprise et appliquée ») :
+# la même charte dans les fichiers de règles des autres agents (Claude Code du pont ~/duet, agents de ~/empire-ia).
+- name: Charte des statuts dans les fichiers de règles des agents
+  ansible.builtin.blockinfile:
+    path: "{{ item }}"
+    create: true
+    mode: "0644"
+    marker: "<!-- {mark} CHARTE DES STATUTS (géré par empire-ia-gitops, ne pas modifier ici) -->"
+    insertbefore: BOF
+    block: "{{ hermes_charte_texte }}"
+  loop: "{{ hermes_agents_regles }}"
+
+# Vérificateur indépendant de Hermes : Ansible relit SOUL.md et compare aux fichiers du dépôt, puis le dit à Gatus.
 - name: Relire SOUL.md
   ansible.builtin.slurp:
     src: "{{ hermes_dossier }}/SOUL.md"
   register: hermes_soul
 
-- name: Sonde Gatus hermes-regles (verte seulement si SOUL.md contient les règles à jour du dépôt)
+- name: Sondes Gatus hermes-regles et charte-chargee (vertes seulement si SOUL.md contient la version du dépôt)
   ansible.builtin.command:
     argv:
       - sh
       - "{{ hermes_pointeur }}"
-      - hermes-regles
-      - "{{ ((lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source)) in (hermes_soul.content | b64decode)) | ternary('true', 'false') }}"
+      - "{{ item.sonde }}"
+      - "{{ (item.texte in (hermes_soul.content | b64decode)) | ternary('true', 'false') }}"
+  loop:
+    - {sonde: hermes-regles, texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}"}
+    - {sonde: charte-chargee, texte: "{{ hermes_charte_texte }}"}
+  loop_control: {label: "{{ item.sonde }}"}
   register: hermes_regles_push
   changed_when: false
   failed_when: false

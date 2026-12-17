@@ -70,4 +70,11 @@ hermes_reglages:
 
 # 17/12 : règles de production d'Ocyan chargées par Hermes (SOUL.md), chemin relatif au dossier du playbook.
 hermes_regles_source: docs/REGLES_PRODUCTION.md
+hermes_charte_source: docs/CHARTE_STATUTS.md
+hermes_charte_texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_charte_source) }}"
+hermes_regles_texte: "{{ hermes_charte_texte }}\n\n{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}"
+# Fichiers de règles des autres agents (Claude Code du pont dans ~/duet, agents qui travaillent dans ~/empire-ia).
+hermes_agents_regles:
+  - "/home/{{ utilisateur }}/duet/CLAUDE.md"
+  - "/home/{{ utilisateur }}/empire-ia/AGENTS.md"
 hermes_pointeur: "/home/{{ utilisateur }}/.config/empire/gatus_pointer.sh"

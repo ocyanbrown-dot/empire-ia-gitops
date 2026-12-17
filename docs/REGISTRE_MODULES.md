@@ -5,8 +5,8 @@ Règle d'Ocyan (15/12 21:02 et 22:00) : chaque module discuté est ici pour touj
 Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON INSCRIT » sont ajoutées seules par le générateur, à partir de l'inventaire du VPS (docs/inventaire/vps.txt). Base : audit du 15/12 21:20 (97 lignes) + décisions de 21:21 à 22:40 + composants maison du squelette + plugins de Hermes.
 
 ## Compte
-- Total : 354 modules
-- DÉCIDÉ : 94
+- Total : 359 modules
+- DÉCIDÉ : 99
 - PROPOSÉ : 66
 - EN SERVICE : 51
 - MAISON À REMPLACER : 28
@@ -21,12 +21,11 @@ Mis à jour le 15/12 22:58 UTC. Les lignes « MAISON À REMPLACER » et « NON I
 - RETIRÉ : 4
 - PAUSE : 3
 - À PROUVER : 1
-- **Pas encore en service (à ramener à 0) : 189** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
+- **Pas encore en service (à ramener à 0) : 194** (MAISON À REMPLACER, NON INSCRIT, ROUGE, RETRAIT EN COURS, DÉCIDÉ, À PROUVER, NON DISCUTÉ, NON MESURÉ, PAUSE, EN COURS). RETIRÉ, REJETÉ, PROPOSÉ et À L'ÉTUDE ne comptent pas : ce sont des décisions.
 - Mesure en direct : Gatus, 148 sondes vertes sur 158 à 22:04 UTC. Prochaine étape : une sonde fonctionnelle par ligne, et ce compte sortira de Gatus, pas d'une main.
 
 ## Ce que veut dire « en service »
-Un module est en service quand sa sonde fonctionnelle Gatus vérifie qu'il fait son vrai travail (une vraie réponse, un vrai résultat), pas seulement que son processus tourne (vivant) ou qu'il est installé.
-Il est gardé en service par trois verrous : Ansible en mode appliquer (état voulu started + enabled), systemd Restart=on-failure (relance seule), Gatus (alerte quand le résultat manque).
+Définition d'Ocyan du 17/12 (14:13, 14:14, revue par un agent neuf à 14:15, mission claire à 14:20) : voir docs/REGLES_PRODUCTION.md. EN SERVICE = niveau 5 : le SLO de résultat du module, mesuré par un vérificateur indépendant (Prometheus + blackbox, lu par Gatus), est tenu en ce moment, et sa raison d'être et sa mission sont écrites. La colonne Statut de ce fichier date du 15/12 ; le vrai niveau de chaque module est dans ~/empire-ia/etat/vrai_compte.txt, recalculé après chaque passage d'ansible-pull.
 
 ## Qui a décidé (règle d'Ocyan du 15/12 23:17)
 La colonne « Décidé par » dit « Ocyan » seulement quand un message de lui le dit, avec l'heure et ses mots. Tout verdict de l'audit (retirer, remplacer, rejet) est une proposition de Claude qui attend son oui ou son non ; rien n'est retiré ni remplacé avant. Liste à trancher : docs/A_TRANCHER.md.
@@ -396,3 +395,8 @@ Une option lourde reste ON et travaille sur la tour : ce n'est jamais un OFF dé
 | 352 | Netdata, journaux des 3 machines au même endroit | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; déjà en service, fonction à allumer) | les journaux systemd du VPS, de la tour et du portable lisibles et cherchables au même endroit (journal centralisé officiel de Netdata) | VPS (Netdata) | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
 | 353 | Netdata, état SMART des disques (portables du père compris) | netdata/netdata (★81 932 relevé le 16/12 22:10, GPL-3.0 ; collecteur smartctl intégré) | santé de chaque disque lue par smartctl : un disque qui faiblit alerte avant de perdre des données | chaque machine Linux | DÉCIDÉ 16/12 21:59 ; lot 9b5 | 16/12 21:59 | à mesurer | aucune | Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » |
 | 354 | Réconciliation root (modèle ansible-pull, minuterie systemd de root) | ansible/ansible (★71 757 relevé le 16/12 22:40, GPL-3.0 ; ansible-core 2.21.7 figé avec empreintes) | les plays root (Nomad, Falco, bpftune, atop, node_exporter, aide, osquery) s'appliquent seuls toutes les 30 min sans mot de passe : branche valide seulement, commit présent dans main et jamais en recul, verrou, essai à blanc propre sinon rien, alerte Gatus puis ntfy ; Semaphore UI (★14 571) et AWX (★15 686) écartés : serveur et identifiants stockés en plus pour le même résultat | VPS et tour | DÉCIDÉ 16/12 22:11 ; lot 9b4 | 16/12 22:11 | à mesurer | aucune | proposé par le coordinateur 16/12 22:11 UTC, Ocyan : « je met où mon mot de passe? » ; 22:04 « OK pour tout » |
+| 355 | OpenSLO (format des objectifs : raison d'être, mission, SLO de chaque module) | OpenSLO/OpenSLO (spécification ouverte, Apache-2.0 ; v1alpha lue par Sloth) | chaque module a sa raison d'être, sa mission et son objectif chiffré dans slo/*.yaml : « fait-il X en ce moment même ? » se répond OUI ou NON | dépôt + tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
+| 356 | Sloth (compile OpenSLO en règles Prometheus) | slok/sloth (v0.16.0, Apache-2.0 ; binaire vérifié par checksums.txt) | à chaque passage d'ansible-pull, transforme slo/*.yaml en règles d'enregistrement et d'alerte (budget d'erreur, alertes multi-fenêtres) | tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
+| 357 | Prometheus (vérificateur indépendant du résultat de chaque module) | prometheus/prometheus (v3.17.0, Apache-2.0 ; empreinte sha256sums.txt) | collecte node_exporter du VPS et de la tour, blackbox et lui-même ; évalue les règles de Sloth ; Gatus lit ses réponses OUI/NON | tour (maillage 100.64.0.2:9090) | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
+| 358 | Alertmanager (alertes de Prometheus vers ntfy) | prometheus/alertmanager (v0.35.1, Apache-2.0 ; empreinte sha256sums.txt) | envoie chaque alerte SLO à ntfy (modèle alertmanager de ntfy) ; alerte Watchdog permanente qui prouve que la chaîne marche | tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |
+| 359 | blackbox_exporter (canaris : chaque module sondé de l'extérieur) | prometheus/blackbox_exporter (v0.30.0, Apache-2.0 ; empreinte sha256sums.txt) | canaris synthétiques sur Prometheus, Alertmanager, Prefect et le node_exporter du VPS | tour | DÉCIDÉ 17/12 14:20 ; lot vérité | 17/12 14:20 | à mesurer | aucune | Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP » |

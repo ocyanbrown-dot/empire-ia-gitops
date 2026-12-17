@@ -21,6 +21,9 @@
            "glm-5-3-flash-uncensored": [3.0, 5.0], "defaut": [3.0, 5.0]}, "recharge_auto": false}
       check_mode: false
   roles:
+    # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
+    - role: modules_retires
+      modules_retires_utilisateur: [unite-absente-molecule.service]
     - node_exporter
     - atop
     - onwatch

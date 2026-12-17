@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: alertmanager-livraison
+  displayName: Alertmanager livre les alertes à ntfy
+  annotations:
+    raison_d_etre: "Prévenir Ocyan tout de suite quand un module meurt (Ocyan 16/12 20:36)."
+    mission: "Alertmanager fait X = chaque alerte, Watchdog compris, arrive sur ntfy."
+    question_live: "Les alertes partent-elles vers ntfy en ce moment ?"
+    type: "garde"
+    objectif: "99 % des notifications livrées"
+    sli_requete: "alertmanager_notifications_total moins alertmanager_notifications_failed_total"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes"
+    verificateur: "Gatus slo-alertmanager qui lit Prometheus"
+    canari: "alerte Watchdog permanente, renvoyée à ntfy toutes les 10 minutes"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "Prometheus, ntfy du VPS"
+spec:
+  service: alertmanager
+  description: "Part des envois de notification réussis (Watchdog renvoyé toutes les 10 min)."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(alertmanager_notifications_total[{{.window}}])) - sum(increase(alertmanager_notifications_failed_total[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(alertmanager_notifications_total[{{.window}}]))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true
