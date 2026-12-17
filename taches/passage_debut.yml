@@ -21,10 +21,18 @@
   failed_when: false
   when: gitops_passage | default('complet') == 'rapide'
 
-- name: Fichiers changés depuis, que ce play lit (Git, sur le VPS)
+# 17/12 21:53Z (Ocyan : « qu'est-ce qui fait que rien ne passe à l'acte? ») : de « valide » à appliqué, 650 à 1000 s par
+# commit, parce que le play était rejoué EN ENTIER dès qu'un seul de ses rôles changeait (13 rôles dans le play du lot 9b,
+# une tâche de 122 s), et encore à chaque passage tant qu'un module y avait échoué. On descend au rôle : seuls les rôles
+# que le commit touche, plus ceux qui ont échoué au passage précédent (2e ligne du fichier), sont joués. Les autres
+# portent « when: '<rôle>' not in passage_saute » dans site.yml. Un doute = tout le play est joué.
+- name: Rôles de ce play que le commit touche (Git, sur le VPS), ou TOUT
   ansible.builtin.command:
-    argv: "{{ [playbook_dir ~ '/roles/ansible_pull/files/passage_utile.sh', playbook_dir,
-             passage_dernier.content | b64decode | trim] + ansible_role_names }}"
+    argv: "{{ [ansible_playbook_python, playbook_dir ~ '/roles/ansible_pull/files/roles_a_jouer.py', playbook_dir,
+             (passage_dernier.content | b64decode).splitlines() | first | default('') | trim,
+             '--play', ansible_play_name, '--echec',
+             ((passage_dernier.content | b64decode).splitlines()[1:2] | first | default('')) | regex_replace('^echec:', '') | trim]
+            + ansible_role_names }}"
   delegate_to: localhost
   register: passage_utile
   changed_when: false
@@ -37,3 +45,9 @@
     - passage_utile.rc is defined
     - passage_utile.rc == 0
     - passage_utile.stdout | trim | length == 0
+
+- name: Rôles du play que ce commit ne touche pas, sautés (tout le play est joué sur TOUT ou sur un doute)
+  ansible.builtin.set_fact:
+    passage_saute: >-
+      {{ ansible_role_names | difference(passage_utile.stdout_lines)
+         if (passage_utile.rc | default(1) == 0 and 'TOUT' not in passage_utile.stdout_lines) else [] }}

@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Quels rôles de ce play un commit vert touche-t-il ? (passage rapide d'ansible-pull, taches/passage_debut.yml)
+
+Ocyan 17/12 21:53Z : « qu'est-ce qui fait que rien ne passe à l'acte? ». Mesure du 17/12 (etat/delais.txt) : de « valide »
+à appliqué, 650 à 1000 s par commit, parce qu'un play était rejoué en entier dès qu'un seul de ses rôles changeait (le
+play du lot 9b compte 13 rôles, dont une tâche de 122 s), et rejoué encore à chaque passage tant qu'un module y avait
+échoué. Ce script descend au niveau du rôle : il ne garde que les rôles du play que le commit touche, plus ceux qui ont
+échoué au passage précédent. Le passage complet (30 min après le précédent) ne passe jamais par ici : il rejoue tout.
+
+Usage : roles_a_jouer.py <clone> <dernier commit appliqué par ce play> --play <nom du play> [--echec r1,r2] [rôles...]
+Sortie, une ligne par nom :
+  TOUT          le play est joué en entier (site.yml du play, taches/, inventaire, variable lue par le play...)
+  <rôle>        seulement ces rôles du play
+  (rien)        rien que ce play lit n'a changé, il est sauté
+Code 0 = réponse fiable ; tout autre code = on ne sait pas, le play est joué en entier (jamais sauté sur un doute).
+"""
+import os
+import re
+import subprocess
+import sys
+
+IGNORES = ("CHANGEMENTS.md", "README.md", "AGENTS.md", "CLAUDE.md", "renovate.json")
+IGNORES_DOSSIERS = (".github/", "ci/", "molecule/", "policy/", "changements.d/")
+TOUT_FICHIERS = ("ansible.cfg", "requirements.yml")
+TOUT_DOSSIERS = ("taches/", "inventory/")
+VARIABLES = ("group_vars/", "host_vars/")
+MOT = r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])"
+
+
+def git(d, *a):
+    r = subprocess.run(["git", "-C", d] + list(a), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip())
+    return r.stdout
+
+
+def montre(d, rev, f):
+    r = subprocess.run(["git", "-C", d, "show", "%s:%s" % (rev, f)], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def texte_dossier(d, dossier):
+    morceaux = []
+    for racine, _, fichiers in os.walk(os.path.join(d, dossier)):
+        for n in fichiers:
+            try:
+                with open(os.path.join(racine, n), encoding="utf-8") as fh:
+                    morceaux.append(fh.read())
+            except (UnicodeDecodeError, OSError):
+                continue
+    return "\n".join(morceaux)
+
+
+def nomme(texte, mot):
+    return re.search(MOT % re.escape(mot), texte) is not None
+
+
+def sections_plays(lignes):
+    """Numéro de ligne (1..n) -> nom du play de site.yml qui la contient ('' avant le premier play)."""
+    noms, courant = [""], ""
+    for l in lignes:
+        m = re.match(r"^- name:\s*(.+?)\s*$", l)
+        if m:
+            courant = m.group(1).strip("'\"")
+        noms.append(courant)
+    return noms
+
+
+def morceaux_site(d, p):
+    """Morceaux changés de site.yml : (ligne dans le nouveau fichier, lignes changées sans commentaires ni vides)."""
+    sortie, courant = [], None
+    for l in git(d, "diff", "-U0", p, "HEAD", "--", "site.yml").splitlines():
+        m = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", l)
+        if m:
+            courant = [int(m.group(1)), []]
+            sortie.append(courant)
+        elif courant is not None and l[:1] in "+-" and not l.startswith(("+++", "---")):
+            t = l[1:].strip()
+            if t and not t.startswith("#"):
+                courant[1].append(t)
+    return [c for c in sortie if c[1]]
+
+
+def cles_changees(d, p, f):
+    import yaml  # PyYAML, celui d'Ansible (lancé par ansible_playbook_python)
+    a = yaml.safe_load(montre(d, p, f)) or {}
+    b = yaml.safe_load(montre(d, "HEAD", f)) or {}
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        raise ValueError(f)
+    return {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+
+
+def roles_a_jouer(d, p, play, roles, echec=()):
+    git(d, "cat-file", "-e", p + "^{commit}")
+    changes = [f for f in git(d, "diff", "--name-only", p, "HEAD").splitlines() if f]
+    roles = list(dict.fromkeys(roles))
+    tous_roles = set(os.listdir(os.path.join(d, "roles"))) if os.path.isdir(os.path.join(d, "roles")) else set()
+    tous_roles |= {f.split("/")[1] for f in changes if f.startswith("roles/") and f.count("/") >= 2}
+    site = open(os.path.join(d, "site.yml"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "site.yml")) else ""
+    lignes_site = site.splitlines()
+    section = sections_plays(lignes_site)
+    # Texte du play sans commentaires : « règles Sloth (slo/*.yaml) » dans un commentaire ne fait rien lire au play.
+    texte_play = "\n".join(re.sub(r"\s+#\s.*$", "", l) for i, l in enumerate(lignes_site, 1)
+                           if section[i] == play and not l.lstrip().startswith("#"))
+    textes = {r: texte_dossier(d, "roles/" + r) for r in roles}
+    vars_txt = texte_dossier(d, "group_vars") + "\n" + texte_dossier(d, "host_vars")
+    touches, tout = set(r for r in echec if r in roles), False
+
+    def chemin_lu(f):
+        """Autre chemin (docs/, slo/, nomad/...) : rôles du play qui le nomment, ou TOUT si ce play le nomme."""
+        nonlocal tout
+        candidats = [f]
+        q = f
+        while "/" in q:
+            q = q.rsplit("/", 1)[0]
+            if q == "docs":
+                break
+            candidats.append(q + "/")
+        for c in candidats:
+            motif = re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(c))  # « empire-outils/ » ne nomme pas outils/
+            if motif.search(texte_play):
+                tout = True
+            for r in roles:
+                if motif.search(textes[r]):
+                    touches.add(r)
+
+    for f in changes:
+        if f in IGNORES or f.startswith(IGNORES_DOSSIERS):
+            continue
+        if f in TOUT_FICHIERS or f.startswith(TOUT_DOSSIERS):
+            tout = True
+        elif f == "site.yml":
+            for debut, changees in morceaux_site(d, p):
+                n = min(max(debut, 1), len(lignes_site)) if lignes_site else 0
+                if section[n] != play:
+                    continue  # morceau d'un autre play
+                mots = set(re.findall(r"[A-Za-z0-9_.]+", " ".join(changees)))
+                nommes = mots & tous_roles
+                if nommes:
+                    touches |= nommes & set(roles)
+                else:
+                    tout = True  # en-tête du play, variables, pre_tasks... : tout le play
+        elif f.startswith(VARIABLES):
+            cles = cles_changees(d, p, f)
+            # Une variable peut en lire une autre ({{ a }}) : on suit la chaîne dans group_vars et host_vars.
+            for _ in range(5):
+                plus = {k for k in re.findall(r"^([A-Za-z_][A-Za-z0-9_]*):", vars_txt, re.M)
+                        if k not in cles and any(nomme(valeur(vars_txt, k), c) for c in cles)}
+                if not plus:
+                    break
+                cles |= plus
+            for c in cles:
+                # Une clé qui porte le nom d'un rôle (tunnels_autossh) est lue par ce rôle, pas par tout le play.
+                if c not in tous_roles and nomme(texte_play, c):
+                    tout = True
+                for r in roles:
+                    if nomme(textes[r], c):
+                        touches.add(r)
+        elif f.startswith("roles/"):
+            r = f.split("/")[1]
+            if r in roles:
+                touches.add(r)
+        else:
+            chemin_lu(f)
+    if tout or (not roles and touches):
+        return ["TOUT"]
+    return [r for r in roles if r in touches]
+
+
+def valeur(vars_txt, k):
+    """Texte de la valeur de la clé k (ses lignes jusqu'à la clé suivante), pour suivre {{ k }} -> autre clé."""
+    m = re.search(r"^%s:(.*?)(?=^[A-Za-z_][A-Za-z0-9_]*:|\Z)" % re.escape(k), vars_txt, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def tester():
+    import tempfile
+    ko = []
+    d = tempfile.mkdtemp()
+    g = lambda *a: subprocess.run(["git", "-C", d] + list(a), capture_output=True, text=True, check=True).stdout  # noqa: E731
+
+    def ecrire(f, t):
+        os.makedirs(os.path.dirname(os.path.join(d, f)) or d, exist_ok=True)
+        with open(os.path.join(d, f), "w", encoding="utf-8") as fh:
+            fh.write(t)
+
+    g("init", "-q")
+    g("config", "user.email", "essai@local")
+    g("config", "user.name", "essai")
+    ecrire("roles/ra/tasks/main.yml", 'src: "{{ playbook_dir }}/slo/"\nx: "{{ var_a }}"\n')
+    ecrire("roles/rb/tasks/main.yml", "- debug: msg={{ var_b }}\n")
+    ecrire("roles/rc/tasks/main.yml", "- debug: msg=rc\n")
+    ecrire("group_vars/all.yml", 'var_a: 1\nvar_b: 2\nvar_c: "{{ var_b }}"\nvar_p: 3\n')
+    ecrire("docs/LU.md", "x\n")
+    ecrire("slo/a.yaml", "x\n")
+    ecrire("CHANGEMENTS.md", "x\n")
+    ecrire("outils/o.py", "x\n")
+    ecrire("roles/rb/defaults/main.yml", 'cache: "{{ h }}/empire-outils/x"\nrb: []\n')
+    ecrire("taches/t.yml", "x\n")
+    ecrire("site.yml", "---\n- name: Play un\n  # règles (slo/*.yaml)\n  hosts: vps\n  vars: {p: '{{ var_p }}'}\n  roles:\n    - role: ra\n"
+                       "      tags: [ra]\n    - role: rb\n      tags: [rb]\n\n- name: Play deux\n  hosts: tour\n"
+                       "  roles:\n    - role: rc\n")
+    g("add", "-A")
+    g("commit", "-qm", "c0")
+    c0 = g("rev-parse", "HEAD").strip()
+
+    def cas(nom, modif, attendu, echec=()):
+        modif()
+        g("commit", "-qam", nom)
+        obtenu = roles_a_jouer(d, c0, "Play un", ["ra", "rb"], echec)
+        if obtenu != attendu:
+            ko.append("%s : attendu %s, obtenu %s" % (nom, attendu, obtenu))
+        g("reset", "-q", "--hard", c0)
+
+    def ajoute(f, t):
+        return lambda: open(os.path.join(d, f), "a", encoding="utf-8").write(t)
+
+    def remplace(f, a, b):
+        def fn():
+            t = open(os.path.join(d, f), encoding="utf-8").read()
+            ecrire(f, t.replace(a, b))
+        return fn
+
+    cas("journal seul", ajoute("CHANGEMENTS.md", "y\n"), [])
+    cas("rôle ra seul", ajoute("roles/ra/tasks/main.yml", "y\n"), ["ra"])
+    cas("rôle d'un autre play", ajoute("roles/rc/tasks/main.yml", "y\n"), [])
+    cas("chemin lu par ra", ajoute("slo/a.yaml", "y\n"), ["ra"])
+    cas("document lu par personne", ajoute("docs/LU.md", "y\n"), [])
+    cas("variable lue par rb seulement", remplace("group_vars/all.yml", "var_b: 2", "var_b: 5"), ["rb"])
+    cas("variable lue par le play", remplace("group_vars/all.yml", "var_p: 3", "var_p: 4"), ["TOUT"])
+    cas("chemin voisin d'un nom (empire-outils/)", ajoute("outils/o.py", "y\n"), [])
+    cas("clé au nom d'un rôle", lambda: ecrire("group_vars/all.yml", open(os.path.join(d, "group_vars/all.yml")).read()
+                                                 + "rb: [1]\n"), ["rb"])
+    cas("tâches communes", ajoute("taches/t.yml", "y\n"), ["TOUT"])
+    cas("site.yml, ligne de rb", remplace("site.yml", "tags: [rb]", "tags: [rb, b]"), ["rb"])
+    cas("site.yml, en-tête du play", remplace("site.yml", "hosts: vps", "hosts: vps:tour"), ["TOUT"])
+    cas("site.yml, autre play", remplace("site.yml", "hosts: tour", "hosts: tour2"), [])
+    cas("site.yml, commentaire", remplace("site.yml", "  roles:\n    - role: ra", "  # note\n  roles:\n    - role: ra"), [])
+    cas("échec précédent rejoué", ajoute("CHANGEMENTS.md", "y\n"), ["rb"], echec=("rb", "zz"))
+    # Commit inconnu : on ne sait pas, le play est joué en entier (code non nul).
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), d, "0" * 40, "--play", "Play un", "ra"],
+                       capture_output=True, text=True)
+    if r.returncode == 0:
+        ko.append("commit inconnu accepté")
+    subprocess.run(["rm", "-rf", "--", d], check=False)
+    if ko:
+        print("ÉCHEC : " + " ; ".join(ko))
+        return 1
+    print("ROLES_A_JOUER_OK")
+    return 0
+
+
+def principal(argv):
+    if argv == ["--tester"]:
+        return tester()
+    d, p, reste = argv[0], argv[1], argv[2:]
+    play, echec, roles = "", [], []
+    i = 0
+    while i < len(reste):
+        if reste[i] == "--play":
+            play, i = reste[i + 1], i + 2
+        elif reste[i] == "--echec":
+            echec, i = [e for e in reste[i + 1].split(",") if e], i + 2
+        else:
+            roles.append(reste[i])
+            i += 1
+    try:
+        sortie = roles_a_jouer(d, p.strip(), play, roles, echec)
+    except Exception as e:  # noqa: BLE001 - un doute = tout le play est joué
+        print("DOUTE : %s" % e, file=sys.stderr)
+        return 3
+    for n in sortie:
+        print(n)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(principal(sys.argv[1:]))
