@@ -64,12 +64,12 @@ verite_canaris_gatus:
   - nom: canari-prefect
     requete: >-
       count(sum by (work_queue_name) (increase(prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED"}[1h])) > 0) >= 2
-  # Langfuse : la trace canari envoyée par blackbox a été acceptée (207) ET le worker a terminé des tâches d'ingestion
-  # dans l'heure (compteurs StatsD du worker, lus par statsd_exporter).
+  # Langfuse : la trace canari envoyée par blackbox à l'adresse OpenTelemetry a été acceptée (200) ET le worker a terminé
+  # des tâches de la file otel_ingestion dans l'heure (compteurs StatsD du worker, lus par statsd_exporter).
   - nom: canari-langfuse
     requete: >-
       max_over_time(probe_success{job="canari-langfuse"}[1h]) == 1
-      and on() sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h])) > 0
+      and on() sum(increase(langfuse_queue_jobs_total{queue="otel_ingestion",type="completed"}[1h])) > 0
 # Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
 verite_sante_gatus:
   - nom: prometheus-prefect-exporter

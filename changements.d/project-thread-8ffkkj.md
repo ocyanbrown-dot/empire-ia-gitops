@@ -1,4 +1,5 @@
 ## 17/12 21:35Z : modules, OpenSLO 355 mesuré en direct par Gatus slo-openslo, FOCUS point 6
+- 17/12 21:55Z : modules, canari Langfuse par l'adresse OpenTelemetry (/api/public/otel/v1/traces, réponse 200, file otel_ingestion) : la file « ingestion » n'existe plus dans la mesure du 21:37Z, FOCUS point 6.
 - OpenSLO 355 avait une fiche complète mais aucun SLO branché (vérificateur : la CI, que la charte n'accepte pas au
   niveau 5). Nouveau slo/openslo.yaml : part des fichiers slo/*.yaml du dépôt dont les règles Sloth sont chargées dans
   Prometheus (services distincts de sloth_slo_info sur empire:openslo_fichiers:total, nombre de fichiers posé à chaque

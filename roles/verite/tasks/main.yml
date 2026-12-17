@@ -273,7 +273,7 @@
       Clé secrète du projet (LANGFUSE_INIT_PROJECT_SECRET_KEY) dans son .env : {{ 'présente'
         if (langfuse_canari_cles | default({})).secret | default('') | length > 0 else 'absente' }}
       Ports publiés du conteneur langfuse-web : {{ (langfuse_tour_web_ps | default({})).stdout | default('') or 'conteneur non trouvé' }}
-      Adresse visée par le canari : {{ (langfuse_web_url | default('', true)) or verite_langfuse_url }}/api/public/ingestion
+      Adresse visée par le canari : {{ (langfuse_web_url | default('', true)) or verite_langfuse_url }}/api/public/otel/v1/traces
 
       == Mesures Prometheus de la tour ==
       {% for r in (verite_diag_langfuse.results | default([])) %}

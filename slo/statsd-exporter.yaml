@@ -13,7 +13,7 @@ metadata:
     slo_seuil: "0.99"
     fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
     verificateur: "Prometheus de la tour (lit /metrics de statsd_exporter), lu par Gatus slo-statsd-exporter et canari-langfuse"
-    canari: "trace canari-langfuse toutes les 5 minutes : le compteur d'ingestion terminée doit monter"
+    canari: "trace canari-langfuse toutes les 5 minutes : le compteur de la file otel_ingestion terminée doit monter"
     sens_attendu: "plus haut = mieux"
     proprietaire: "Ocyan"
     depend_de: "worker de Langfuse (DD_DOGSTATSD_HOST), compose Langfuse de la tour"

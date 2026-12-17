@@ -47,8 +47,10 @@ modules:
 {% endif %}
 {% endif %}
 {% if (langfuse_canari_cles | default({})).public | default('') | length > 0 and (langfuse_canari_cles | default({})).secret | default('') | length > 0 %}
-  # Canari Langfuse : une trace « canari-langfuse » envoyée à l'API publique d'ingestion (langfuse/langfuse), avec les
-  # clés du projet initial ; réponse 207 et au moins un succès exigés. Le worker la traite ensuite (canari-langfuse).
+  # Canari Langfuse : une trace « canari-langfuse » envoyée en OTLP/HTTP JSON à l'adresse OpenTelemetry de Langfuse
+  # (/api/public/otel/v1/traces, langfuse/langfuse), avec les clés du projet initial ; réponse 200 exigée. C'est la voie
+  # des vraies traces : le 17/12 à 21:37Z la file otel_ingestion avait 23 tâches terminées en 1 h et la file ingestion de
+  # l'ancienne API aucune série (etat/diag_langfuse_tour.txt). Le worker la range ensuite (file otel_ingestion).
   langfuse_canari:
     prober: http
     timeout: 10s
@@ -56,8 +58,8 @@ modules:
       method: POST
       preferred_ip_protocol: ip4
       headers: {Content-Type: application/json}
-      body: '{"batch":[{"id":"canari-langfuse-evenement","timestamp":"2026-12-17T00:00:00.000Z","type":"trace-create","body":{"id":"canari-langfuse","name":"canari-langfuse","metadata":{"source":"blackbox_exporter"}}}]}'
-      valid_status_codes: [207]
-      fail_if_body_not_matches_regexp: ['"successes":\[\{']
+      body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"canari-langfuse"}}]},"scopeSpans":[{"scope":{"name":"blackbox_exporter"},"spans":[{"traceId":"ca0a71e0000000000000000000000001","spanId":"ca0a71e000000001","name":"canari-langfuse","kind":1,"startTimeUnixNano":"1797465600000000000","endTimeUnixNano":"1797465601000000000"}]}]}]}'
+      valid_status_codes: [200]
+      fail_if_body_matches_regexp: ['"error"']
       basic_auth: {username: "{{ langfuse_canari_cles.public }}", password: "{{ langfuse_canari_cles.secret }}"}
 {% endif %}
