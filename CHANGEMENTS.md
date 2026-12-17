@@ -8,6 +8,17 @@
   commit 7a23e01 juste après le relevé des pièces ; pièce maison déjà au registre (ligne 131), remplaçant décidé
   Guardrails AI (ligne 335), comme le dit l'entrée ADR 0013 plus bas.
 
+## 17/12 19:20Z : eau, le passage root ne rejoue plus pour un commit qui ne touche aucun play root
+- Mesuré : le passage root du VPS (essai à blanc + application, CPUQuota 20 %) a duré 19 min pour le commit 7a23e01
+  (18:33 à 18:52 UTC), et il repart à chaque commit vert, soit toutes les 8 à 10 min aujourd'hui.
+- Sur les 56 commits de main du 17/12, 36 ne touchaient aucun fichier des plays root. Ansible liste lui-même les rôles
+  des plays root (--list-tasks) ; si aucun de leurs fichiers ni site.yml, l'inventaire, les variables, ansible.cfg ou
+  requirements.yml n'a bougé depuis le dernier commit appliqué, le passage s'arrête là. Le passage complet des 6 h
+  (dérive) n'est jamais sauté ; une liste illisible fait le passage complet.
+- eau_cause : les services système terminés sont comptés par le cgroup system.slice (le journal système est fermé à
+  godadmin, le passage root tombait dans « hors unités »), avec les minuteries parties ; « hors unités » détaillé en
+  steal et interruptions ; guest compté une seule fois.
+
 ## 17/12 : lot-squelette-6, Hermes ne lance plus de sessions cloud jusqu'à tous les modules EN SERVICE (FOCUS point 1)
 - Ocyan 17/12 18:53Z : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Mesuré : plus de 12
   sessions cloud lancées par Hermes sans coordination, 6 bloquées, travail en double, cartes d'accès au dépôt.
