@@ -57,3 +57,21 @@ verite_alertmanager_commande: >-
 verite_blackbox_commande: >-
   {{ verite_blackbox_bin }}/blackbox_exporter --config.file={{ verite_conf }}/blackbox.yml
   --web.listen-address=127.0.0.1:{{ blackbox_port }}
+# Anti-glissement (Ocyan 17/12 17:15) : les objectifs suivis dans etat/garde_derive.txt. « bon » = condition PromQL
+# vraie quand l'objectif est tenu ; « requete » = la valeur affichée ; « unite » pour la lecture.
+verite_objectifs_derive:
+  - nom: "commit vert appliqué en moins de 5 min"
+    requete: 'empire_gitops_dernier_valide_a_applique_secondes{machine="vps"}'
+    seuil: 300
+    unite: s
+    groupe: commit-sous-5min
+  - nom: "VPS sous 25 % de CPU"
+    requete: 'machine:cpu_occupe:pourcent{machine="vps"}'
+    seuil: 25
+    unite: "%"
+    groupe: vps-sous-25
+  - nom: "au moins une avancée mesurée par heure"
+    requete: 'time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
+    seuil: 3600
+    unite: s
+    groupe: avancee-par-heure

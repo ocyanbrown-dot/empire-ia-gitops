@@ -1,0 +1,29 @@
+ANTI-GLISSEMENT : chaque objectif, son niveau de la charte, sa dernière alerte (écrit {{ now(utc=false).strftime('%d/%m %H:%M') }}, rôle verite de GitOps)
+Source : Prometheus de la tour ({{ verite_url_depuis_vps }}), vérificateur indépendant. Niveaux : docs/CHARTE_STATUTS.md.
+
+{% set regles = (verite_derive_regles.json | default({})).get('data', {}).get('groups', []) %}
+{% set actives = [] %}
+{% for g in regles %}{% for r in g.rules %}{% for a in r.get('alerts', []) %}{% set _ = actives.append(a) %}{% endfor %}{% endfor %}{% endfor %}
+{% for res in verite_derive_valeurs.results %}
+{%   set o = res.item %}
+{%   set donnees = (res.json | default({})).get('data', {}).get('result', []) %}
+{%   if res.status | default(0) != 200 %}
+{%     set niveau = 'NON MESURÉ (Prometheus injoignable, statut ' ~ (res.status | default('?')) ~ ')' %}{% set valeur = '?' %}
+{%   elif donnees | length == 0 %}
+{%     set niveau = '3 DÉMARRÉ (règle chargée, aucune mesure encore)' %}{% set valeur = 'aucune' %}
+{%   else %}
+{%     set v = donnees[0].value[1] | float %}{% set valeur = '%.1f %s' | format(v, o.unite) %}
+{%     set niveau = '5 EN SERVICE' if v <= o.seuil else 'DÉGRADÉ' %}
+{%   endif %}
+{%   set siennes = actives | selectattr('labels.objectif', 'defined') | selectattr('labels.objectif', 'equalto', o.groupe) | list %}
+- {{ o.nom }} : {{ niveau }} (valeur {{ valeur }}, seuil {{ o.seuil }} {{ o.unite }})
+    dernière alerte : {% if siennes %}{% for a in siennes %}{{ a.labels.alertname }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC){{ ', ' if not loop.last }}{% endfor %}{% else %}aucune en cours{% endif %}
+
+{% endfor %}
+SLO dont le budget brûle (toutes les fiches slo/*.yaml) :
+{% set slo_alertes = actives | selectattr('labels.alertname', 'in', ['SloBudgetBruleVite', 'SloBudgetGlisse']) | list %}
+{% if slo_alertes %}{% for a in slo_alertes %}  - {{ a.labels.sloth_service | default('?') }} : {{ a.labels.alertname }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC)
+{% endfor %}{% else %}  aucun
+{% endif %}
+
+Correction seule (couche 3) : pas encore en place ; aucune correction faite.

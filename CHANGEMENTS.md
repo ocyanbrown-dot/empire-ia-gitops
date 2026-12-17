@@ -627,3 +627,15 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
   automatique toutes les 30 min, un seul sudo pour la minuterie root (VPS + tour), vrai compte par niveaux + ntfy.
 - pieces_maison.py : une unité posée par le dépôt (programme livré par roles/*/files ou nom déclaré dans un rôle)
   n'est plus jamais classée maison.
+
+## 17/12, anti-glissement couches 1 et 2 (Ocyan 17:15 « ce que je veux c'est que ça glisse pas justement », « Oui, tout »)
+- Couche 1, bloquer avant la mise en place : Conftest refuse toute tâche apt qui relirait les index à chaque passage
+  (cause mesurée du passage de 28 min) ; Molecule mesure le passage « rien à changer » et refuse le commit au-delà de
+  5 min ; promtool teste les règles d'alerte avant toute machine. La durée mesurée est notée sur le commit (passage_ci).
+- Couche 2, voir venir : delais.py publie chaque application de commit dans node_exporter (collecteur textfile officiel) ;
+  alertes de tendance (predict_linear) pour le
+  délai commit -> VPS, le CPU du VPS (25 %) et l'avancée par heure ; alertes de combustion du budget sur deux fenêtres
+  pour tous les SLO de Sloth. Tout part sur ntfy par Alertmanager.
+- Preuve : etat/garde_derive.txt (objectif, niveau de la charte, dernière alerte), réécrite à chaque passage.
+- SLO gitops (Sloth) pas encore posé : la charte exige un canari pour un SLO événementiel, à construire d'abord.
+- HolmesGPT : pas posé. Il ne peut pas utiliser l'abonnement Claude (conditions d'Anthropic), choix en attente d'Ocyan.

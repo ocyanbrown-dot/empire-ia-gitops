@@ -59,7 +59,26 @@ jobs:
           tar -xzf "$d/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" -C "$d" conftest
           "$d/conftest" test --policy policy/slo slo/*.yaml
           "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
+          # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
+          "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
           python3 roles/ansible_pull/files/compte_modules.py --tester
+      - name: Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine
+        shell: bash
+        env:
+          PROMETHEUS_VERSION: "3.17.0"  # renovate: datasource=github-releases depName=prometheus/prometheus
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          f="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+          base="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
+          curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
+          curl -sSfL --retry 4 -o "$d/sha256sums.txt" "$base/sha256sums.txt"
+          (cd "$d" && grep " $f$" sha256sums.txt | sha256sum -c -)
+          tar -xzf "$d/$f" -C "$d" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+          python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
+            > /tmp/regles_verite.yml
+          "$d/promtool" check rules /tmp/regles_verite.yml
+          "$d/promtool" test rules outils/tests_prometheus/garde_derive.yml
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
         shell: bash
         run: python3 outils/liens_roles.py | tee /tmp/liens.txt
@@ -114,6 +133,8 @@ jobs:
     # en même temps que le lint (gagne 1 à 2 min) ; « valide » attend toujours les deux
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      passage: ${{ steps.passage.outputs.secondes }}
     steps:
       - uses: actions/checkout@v5
       - name: Ansible et Molecule (versions figées), dans le Python du système comme sur le VPS
@@ -139,7 +160,22 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          molecule test 2>&1 | tee /tmp/molecule.log
+          # chaque ligne horodatée (secondes) pour mesurer le passage « rien à changer » à l'étape suivante
+          molecule test 2>&1 | while IFS= read -r l; do printf '%s %s\n' "$(date +%s)" "$l"; done | tee /tmp/molecule.log
+      - name: Anti-glissement, le passage « rien à changer » (idempotence) dure au plus 5 min, sinon refusé
+        id: passage
+        shell: bash
+        run: |
+          set -euo pipefail
+          deb=$(awk '/\[default > idempotence\] Executing/{print $1; exit}' /tmp/molecule.log)
+          fin=$(awk '/\[default > idempotence\] Executed/{print $1; exit}' /tmp/molecule.log)
+          s=$((fin - deb))
+          echo "secondes=$s" >> "$GITHUB_OUTPUT"
+          echo "Passage « rien à changer » : $s s (objectif d'Ocyan : 5 min au plus)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$s" -gt 300 ]; then
+            echo "::error title=anti-glissement::le passage « rien à changer » dure $s s, plus que 5 min : commit refusé"
+            exit 1
+          fi
       - name: En cas d'échec, la fin du journal devient une annotation lisible sans ouvrir GitHub
         if: failure()
         shell: bash
@@ -181,5 +217,6 @@ jobs:
           d=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
           git config user.name "Barrières" && git config user.email "barrieres@users.noreply.github.com"
           git fetch origin refs/notes/ci:refs/notes/ci 2>/dev/null || true
-          git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j" "$GITHUB_SHA"
+          p="passage_ci=${{ needs.molecule.outputs.passage }}s"
+          git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j $p" "$GITHUB_SHA"
           git push origin refs/notes/ci || echo "note non poussée (la branche valide a bien avancé)"
