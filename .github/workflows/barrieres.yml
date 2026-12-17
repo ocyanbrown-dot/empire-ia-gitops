@@ -62,6 +62,25 @@ jobs:
           # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
           "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
           python3 roles/ansible_pull/files/compte_modules.py --tester
+      # 17/12 : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12. Rouge si le vrai binaire agentgateway, avec les
+      # budgets de roles/bascule_glm/defaults/main.yml, laisse passer bascule_quota au-delà de sa part ou bloque la production.
+      - name: Preuve du budget bascule_quota (agentgateway officiel, même version et même somme que le lot 4 du VPS)
+        shell: bash
+        env:
+          AGENTGATEWAY_VERSION: "v1.8.1"
+          AGENTGATEWAY_SHA256: "69ed119d794b772eaeab84e7384043a8557c3b336c7a1988284ad682549bb191"
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          curl -sSfL --retry 4 -o "$d/agentgateway" \
+            "https://github.com/agentgateway/agentgateway/releases/download/${AGENTGATEWAY_VERSION}/agentgateway-linux-amd64"
+          echo "${AGENTGATEWAY_SHA256}  $d/agentgateway" | sha256sum -c -
+          chmod +x "$d/agentgateway"
+          python3 roles/bascule_glm/files/budget_passerelle.py preuve \
+            --reglages roles/bascule_glm/defaults/main.yml --binaire "$d/agentgateway"
+          GARDE_PLAFOND_JOUR_JETONS=$(sed -n 's/^bascule_glm_plafond_jour_jetons: //p' roles/bascule_glm/defaults/main.yml) \
+          GARDE_COUPURE_SEMAINE_PCT=$(sed -n 's/^bascule_glm_coupure_semaine_pct: //p' roles/bascule_glm/defaults/main.yml) \
+            python3 roles/bascule_glm/files/garde_ghost.py essai-regles --sortie "$d/essai_regles.txt"
       - name: Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine
         shell: bash
         env:

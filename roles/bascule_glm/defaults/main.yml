@@ -3,3 +3,41 @@
 # que sur une lecture live et datée du quota Claude, et retombe seule au reset (voir files/bascule_glm.py).
 bascule_glm_scripts: "{{ dossier_empire }}/scripts"
 bascule_glm_etat: "{{ dossier_empire }}/etat"
+
+# ---- Part de bascule_quota dans la semaine Ghost (Ocyan 17/12 ; FOCUS points 2 et 5) ----
+# Mesuré le 17/12 12:05 EST (porte/logs/porte.jsonl) : quota Ghost hebdo de 125 M jetons épuisé mer 16/12 16:35 EST,
+# dont 149,8 M jetons (97,9 %) par bascule_quota, environ 112 k jetons par appel. Production et juges en 429 jusqu'au
+# reset de lun 21/12 06:00 EST. Règle : bascule_quota au plus 60 % de la semaine, 40 % gardés pour la production et les juges.
+# Chiffres écrits en clair (pas de calcul Jinja) : le script de preuve et la CI les relisent tels quels, et
+# budget_passerelle.py refuse de poser la politique s'ils ne tiennent plus les règles ci-dessous.
+bascule_glm_quota_hebdo_jetons: 125000000
+bascule_glm_part_bascule_pct: 60
+# Un appel est compté après sa réponse : le dernier appel admis peut dépasser le budget d'un appel (112 k mesurés).
+bascule_glm_marge_appel_jetons: 150000
+# Barrière 1, module officiel agentgateway (budgets par appelant, base sqlite, 429 « budget_exceeded ») :
+#  - jour (fenêtre 24h, minuit UTC) : (60 % de 125 M) / 8 - marge = 9 225 000, arrondi à 9 200 000. Une semaine Ghost
+#    (lun 06:00 EST) touche au plus 8 jours UTC : 8 x (9,2 M + 0,15 M) = 74,8 M <= 75 M. Et 9,2 M <= 1/7 du quota (17,86 M).
+#  - semaine (fenêtre 7d, alignée sur l'époque Unix, donc jeu 00:00 UTC, pas sur le reset de Ghost) : 75 M - marge.
+bascule_glm_plafond_jour_jetons: 9200000
+bascule_glm_budget_semaine_jetons: 74850000
+# Nom d'appelant (en-tête X-Porte-Appelant) qui porte les budgets, et canari à budget 0 (refusé sans appeler le modèle).
+bascule_glm_appelant_bascule: bascule_quota
+bascule_glm_appelant_canari: canari_bascule
+# Barrière 2, garde_ghost.py (lit le vrai quota de Ghost chaque minute) : coupe bascule_quota à 60 % de la semaine Ghost
+# (avant : 95 %) et au plafond du jour en jetons ci-dessus (avant : seulement 32,94 $/jour, soit ~160 M jetons flash).
+bascule_glm_coupure_semaine_pct: 60
+
+# ---- agentgateway (posé au lot 4, amorcage/lot4.sh ; ADR 0009 : remplace LiteLLM sur 127.0.0.1:5798) ----
+bascule_glm_ag_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/agentgateway"
+bascule_glm_ag_dossier: "{{ ansible_facts.env.HOME }}/.config/agentgateway"
+bascule_glm_ag_config: "{{ bascule_glm_ag_dossier }}/config_prod.yaml"
+bascule_glm_ag_env: "{{ bascule_glm_ag_dossier }}/env"
+bascule_glm_ag_base: "sqlite://{{ ansible_facts.env.HOME }}/.local/share/agentgateway/data.db"
+bascule_glm_ag_unite: agentgateway.service
+bascule_glm_ag_port: 5798
+bascule_glm_ag_pret: 127.0.0.1:15021
+bascule_glm_ag_admin: 127.0.0.1:15000
+
+# ---- Sondes Gatus (fichier conf.d géré par ce rôle) ----
+bascule_glm_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+bascule_glm_gatus_fichier: 52-budget-bascule.yaml

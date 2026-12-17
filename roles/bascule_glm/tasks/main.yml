@@ -20,6 +20,7 @@
     - pret_7h.py
     - garde_ghost.py
     - diag_chaine.py
+    - budget_passerelle.py
 
 - name: Essai à blanc de la bascule (règles et projection au reset sur les vrais fichiers), rouge si une règle casse
   ansible.builtin.command:
@@ -30,6 +31,20 @@
       - --sortie
       - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
   register: bascule_glm_essai
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Règles de coupure de la garde (60 % de la semaine, plafond du jour en jetons), rejouées sans réseau ni ntfy
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ bascule_glm_scripts }}/garde_ghost.py"
+      - essai-regles
+      - --sortie
+      - "{{ bascule_glm_etat }}/essai_regles_garde.txt"
+  environment:
+    GARDE_PLAFOND_JOUR_JETONS: "{{ bascule_glm_plafond_jour_jetons }}"
+    GARDE_COUPURE_SEMAINE_PCT: "{{ bascule_glm_coupure_semaine_pct }}"
   changed_when: false
   when: not ansible_check_mode
 
@@ -56,6 +71,8 @@
         Description=Garde GLM (journal de la porte) et quota Ghost en direct vers Gatus et ntfy
         [Service]
         Type=oneshot
+        Environment=GARDE_PLAFOND_JOUR_JETONS={{ bascule_glm_plafond_jour_jetons }}
+        Environment=GARDE_COUPURE_SEMAINE_PCT={{ bascule_glm_coupure_semaine_pct }}
         ExecStart=/usr/bin/python3 {{ bascule_glm_scripts }}/garde_ghost.py
         TimeoutStartSec=50
         Nice=5
@@ -85,8 +102,14 @@
 - name: Premier passage de la garde tout de suite (quota Ghost, coupure éventuelle, sondes Gatus)
   ansible.builtin.command:
     argv: [python3, "{{ bascule_glm_scripts }}/garde_ghost.py"]
+  environment:
+    GARDE_PLAFOND_JOUR_JETONS: "{{ bascule_glm_plafond_jour_jetons }}"
+    GARDE_COUPURE_SEMAINE_PCT: "{{ bascule_glm_coupure_semaine_pct }}"
   changed_when: false
   when: not ansible_check_mode
+
+- name: Budgets de bascule_quota dans agentgateway (module officiel, barrière 1)
+  ansible.builtin.include_tasks: budget_passerelle.yml
 
 - name: Drapeau recalculé tout de suite avec la nouvelle règle (la minuterie d'une minute prend ensuite le relais)
   ansible.builtin.command:

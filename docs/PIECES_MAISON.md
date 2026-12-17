@@ -41,7 +41,7 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `*plafond*` | plafond de dépense | agentgateway + onWatch | onwatch |
 | `*cout*` | mesure du coût | Langfuse (langfuse/langfuse ★20k) + onWatch | langfuse |
 | `*fuites*` | mesure des fuites de quota | Langfuse + onWatch | langfuse |
-| `garde_ghost*` | coupure quand Ghost est plein | onWatch + agentgateway | onwatch |
+| `garde_ghost*` | coupure quand Ghost est plein | agentgateway : budgets par appelant (llm.policies.apiKey, ADR 0012) ; garde_ghost.py reste en 2e barrière jusqu'à ce que la sonde soit verte une semaine | canari-budget-bascule |
 | `garde_depense*` | garde de dépense API | agentgateway | agentgateway |
 | `etat_services_ghost*` | état de Ghost | onWatch | onwatch |
 | `mesure_glm*` | mesure GLM | Langfuse | langfuse |

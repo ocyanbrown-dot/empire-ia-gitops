@@ -1,5 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : bascule_quota plafonné à 60 % de la semaine Ghost (ADR 0012, FOCUS points 2 et 5)
+- Constat (porte.jsonl, 17/12 12:05 EST) : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12 ; production et
+  juges en 429 jusqu'au lun 21/12 06:00 EST.
+- agentgateway (5798) : budgets par appelant posés par le rôle bascule_glm (budget_passerelle.yml) : bascule_quota
+  9,2 M jetons par jour UTC et 74,85 M par 7 jours, refus 429 `budget_exceeded` ; les autres appelants passent.
+  Preuve sur le vrai binaire avant de toucher la config, validation par agentgateway, redémarrage seulement si elle change.
+- garde_ghost.py : coupure de bascule_quota à 60 % de la semaine (avant 95 %) et à 9,2 M jetons par jour (avant 32,94 $,
+  ~160 M jetons) ; règles rejouées sans réseau à chaque passage (etat/essai_regles_garde.txt).
+- Gatus : canari-budget-bascule (0 jeton) et budget-bascule-semaine ; fiche SLO 360 ; CI : preuve du budget.
+
 ## 17/12 : eau, apt relu au plus une fois par heure ; squelette, la porte ne compte plus que les vrais appels de modèle
 - Mesure (etat/eau_top_vps.txt, 11:33) : en tête du CPU du VPS, les passages ansible eux-mêmes et un apt qui relit ses
   index (AnsiballZ_apt, méthodes https d'apt). Six rôles (atop, bpftune, falco, node_exporter, nomad, osquery) faisaient
