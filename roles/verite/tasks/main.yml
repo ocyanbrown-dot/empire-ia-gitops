@@ -284,3 +284,100 @@
       {% endfor %}
   delegate_to: localhost
   when: not ansible_check_mode
+
+# Module 348, Prefect Automations (Ocyan 16/12 21:03 « OKAY a tout ») : fonction intégrée du serveur Prefect de la tour.
+# Chaque flux en échec, planté, hors délai ou en retard envoie un message ntfy (bloc officiel CustomWebhookNotificationBlock,
+# par le tunnel ntfy-vers-tour). Le flux témoin temoin-echec (rôle prefect_worker, toutes les heures) va sur un sujet à
+# part, relu par blackbox_exporter (canari-prefect-automation). Accès ntfy lus sur le VPS, jamais dans Git, jamais affichés.
+- name: Prefect Automations, dossier du script
+  ansible.builtin.file:
+    path: "{{ verite_automations_dossier }}"
+    state: directory
+    mode: "0755"
+
+- name: Prefect Automations, script (SDK officiel de Prefect, idempotent)
+  ansible.builtin.copy:
+    src: automations_prefect.py
+    dest: "{{ verite_automations_dossier }}/automations_prefect.py"
+    mode: "0755"
+
+- name: Prefect Automations, Python de Prefect sur la tour
+  ansible.builtin.shell: |
+    set -o pipefail
+    readlink -f "{{ verite_prefect_binaire }}" | xargs dirname | sed 's|$|/python|'
+  args:
+    executable: /bin/bash
+  register: verite_prefect_python
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Prefect Automations, essai sans serveur
+  ansible.builtin.command:
+    argv: ["{{ verite_prefect_python.stdout }}", automations_prefect.py, --tester]
+    chdir: "{{ verite_automations_dossier }}"
+  register: verite_automations_essai
+  changed_when: false
+  failed_when: verite_automations_essai.rc != 0 or 'AUTOMATIONS_OK' not in verite_automations_essai.stdout
+  when: not ansible_check_mode and verite_prefect_python.stdout | default('') | length > 0
+
+- name: Prefect Automations, serveur Prefect de la tour joignable
+  ansible.builtin.uri:
+    url: "{{ verite_prefect_api }}/health"
+    status_code: 200
+  register: verite_prefect_sante
+  failed_when: false
+  check_mode: false
+
+- name: Prefect Automations enregistrées (échecs et retards vers ntfy, témoin vers son sujet à part)
+  ansible.builtin.command:
+    argv: ["{{ verite_prefect_python.stdout }}", automations_prefect.py, --appliquer]
+    chdir: "{{ verite_automations_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ verite_prefect_api }}"
+    NTFY_BASE: "{{ verite_ntfy_tour }}"
+    NTFY_SUJET: "{{ verite_ntfy.topic }}"
+    NTFY_AUTH: "{{ ((verite_ntfy.user ~ ':' ~ verite_ntfy.mdp) | b64encode) if verite_ntfy.user | length > 0 else '' }}"
+  register: verite_automations
+  changed_when: "'créée' in verite_automations.stdout"
+  failed_when: verite_automations.rc != 0 or verite_automations.stdout.count('AUTOMATION ') != 2
+  no_log: true
+  when: >-
+    not ansible_check_mode and verite_ntfy.topic | length > 0 and verite_prefect_sante.status | default(0) == 200
+    and verite_prefect_python.stdout | default('') | length > 0
+
+- name: Prefect Automations, résultat (aucun accès ntfy dans ces lignes)
+  ansible.builtin.debug:
+    msg: >-
+      {{ verite_automations.stdout_lines | default([]) if verite_automations is not skipped
+      else 'non enregistrées : serveur Prefect (' ~ (verite_prefect_sante.status | default('aucun')) ~ ') ou sujet ntfy absent' }}
+
+- name: Prefect Automations, canari relu une fois en mode debug par blackbox_exporter
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:{{ blackbox_port }}/probe?module=ntfy_lecture_temoin_prefect&debug=true&target={{
+      (verite_ntfy_tour ~ '/' ~ verite_ntfy.topic ~ '-canari-prefect/json?poll=1&since=65m') | urlencode }}
+    return_content: true
+  register: verite_diag_temoin
+  failed_when: false
+  no_log: true
+  when: not ansible_check_mode and verite_ntfy.topic | length > 0
+
+- name: Diagnostic Prefect Automations écrit sur le VPS (sujet et accès ntfy masqués)
+  ansible.builtin.copy:
+    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_prefect_automations.txt"
+    mode: "0644"
+    content: |
+      Prefect Automations, module 348 ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
+      Serveur Prefect de la tour : statut {{ verite_prefect_sante.status | default('aucun') }}
+      Enregistrement : {{ (verite_automations.stdout_lines | default([]) | join(' ; ')) if verite_automations is not skipped
+        else 'non fait (serveur Prefect ou sujet ntfy absent)' }}
+      Canari (lecture du sujet du témoin, 65 dernières minutes), lignes utiles de blackbox_exporter :
+      {% for l in (verite_diag_temoin.content | default('non relu')).splitlines()
+         if 'probe_success' in l or 'status_code' in l or 'regexp' in l or 'level=error' in l or 'msg=' in l %}
+      {{ l | replace(verite_ntfy.topic or '§aucun§', '<sujet>') | replace(verite_ntfy.user or '§aucun§', '<utilisateur>')
+         | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
+      {% endfor %}
+  delegate_to: localhost
+  no_log: true
+  when: not ansible_check_mode

@@ -5,7 +5,11 @@ et que l'exporteur officiel (PrefectHQ/prometheus-prefect-exporter) compte l'ex�
 
 Colle seulement : un flux vide et la déclaration officielle Flow.from_source().deploy(interval=...).
 
+Flux témoin du module 348 (Prefect Automations) : temoin-echec échoue exprès toutes les heures ; l'automatisation
+temoin-echec-vers-ntfy-canari doit l'annoncer sur un sujet ntfy à part, relu par blackbox_exporter (canari de la garde).
+
   canari_prefect.py --deployer --pool eau --file tour --dossier ~/empire-ia/prefect-canari
+  canari_prefect.py --deployer --temoin --pool eau --file tour --dossier ~/empire-ia/prefect-canari
   canari_prefect.py --tester      essai sans serveur ; imprime CANARI_OK
 """
 import argparse
@@ -15,6 +19,9 @@ import sys
 NOM_FLUX = "canari"
 ENTREE = "canari_prefect.py:canari"
 INTERVALLE_S = 600
+NOM_TEMOIN = "temoin-echec"
+ENTREE_TEMOIN = "canari_prefect.py:temoin_echec"
+INTERVALLE_TEMOIN_S = 3600
 
 try:
     from prefect import flow
@@ -25,24 +32,32 @@ if flow is not None:
     @flow(name=NOM_FLUX, log_prints=False, retries=0)
     def canari():
         return "ok"
+
+    @flow(name=NOM_TEMOIN, log_prints=False, retries=0)
+    def temoin_echec():
+        raise RuntimeError("échec voulu : témoin des Prefect Automations (module 348)")
 else:
     canari = None
+    temoin_echec = None
 
 
-def deployer(pool, file, dossier):
+def deployer(pool, file, dossier, temoin=False):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
     if not os.path.isfile(os.path.join(dossier, "canari_prefect.py")):
         raise SystemExit("canari_prefect.py absent de %s" % dossier)
-    f = flow.from_source(source=dossier, entrypoint=ENTREE)
-    ident = f.deploy(name="canari-%s" % file, work_pool_name=pool, work_queue_name=file, interval=INTERVALLE_S,
+    nom, entree, intervalle = (NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S) if temoin else \
+        (NOM_FLUX, ENTREE, INTERVALLE_S)
+    f = flow.from_source(source=dossier, entrypoint=entree)
+    ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file, interval=intervalle,
                      print_next_steps=False, ignore_warnings=True)
-    print("CANARI canari/canari-%s id=%s pool=%s file=%s toutes les %d s" % (file, ident, pool, file, INTERVALLE_S))
+    print("CANARI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (nom, nom, file, ident, pool, file, intervalle))
 
 
 def analyser(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--deployer", action="store_true", required=True)
+    ap.add_argument("--temoin", action="store_true")
     ap.add_argument("--pool", required=True)
     ap.add_argument("--file", required=True)
     ap.add_argument("--dossier", required=True)
@@ -56,8 +71,18 @@ def tester():
         ko.append("arguments")
     if ENTREE.split(":")[1] != NOM_FLUX or INTERVALLE_S > 900:
         ko.append("entree ou intervalle")
+    if ENTREE_TEMOIN.split(":")[1] != NOM_TEMOIN.replace("-", "_") or INTERVALLE_TEMOIN_S > 3600:
+        ko.append("témoin : entree ou intervalle")
+    if not analyser(["--deployer", "--temoin", "--pool", "eau", "--file", "tour", "--dossier", "/x"]).temoin:
+        ko.append("argument témoin")
     if canari is not None and canari.fn() != "ok":
         ko.append("flux")
+    if temoin_echec is not None:
+        try:
+            temoin_echec.fn()
+            ko.append("le témoin n'échoue pas")
+        except RuntimeError:
+            pass
     print("CANARI_OK" if not ko else "CANARI_KO " + " ".join(ko))
     return 0 if not ko else 3
 
@@ -66,4 +91,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--tester"]:
         sys.exit(tester())
     args = analyser(sys.argv[1:])
-    deployer(args.pool, args.file, os.path.abspath(os.path.expanduser(args.dossier)))
+    deployer(args.pool, args.file, os.path.abspath(os.path.expanduser(args.dossier)), args.temoin)

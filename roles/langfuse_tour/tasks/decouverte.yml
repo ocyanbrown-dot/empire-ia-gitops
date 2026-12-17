@@ -1,0 +1,67 @@
+---
+# Découverte en lecture seule (dossier du compose, port du web, clés du projet initial), sans rien changer. Jouée par
+# main.yml et aussi par le play « Tour, rôles liés au VPS » avant le rôle verite : depuis le 17/12 21:17Z, le VPS saute
+# le play de la tour quand la tour s'applique elle-même, et verite ne recevait plus ces faits (canari-langfuse sans
+# configuration, diag_langfuse_tour.txt de 21:59Z : dossier « non trouvé », clés « absente »).
+- name: Dossier du compose Langfuse sur la tour (lu dans l'étiquette officielle de Docker Compose du conteneur ClickHouse)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_clickhouse }}"
+      - --format
+      - "{{ '{{' }}.ID{{ '}}' }} {{ '{{' }}.Label \"com.docker.compose.project.working_dir\"{{ '}}' }}"
+  register: langfuse_tour_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Conteneur et dossier trouvés
+  ansible.builtin.set_fact:
+    langfuse_tour_conteneur: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ') | first | default('') }}"
+    langfuse_tour_dossier: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ', 1) | last | default('') }}"
+
+
+- name: Port publié du web Langfuse, lu sur son conteneur (étiquette officielle de Docker Compose)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_web }}"
+      - --format
+      - "{{ '{{' }}.Ports{{ '}}' }}"
+  register: langfuse_tour_web_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Adresse du web Langfuse pour le canari (127.0.0.1 si le port est publié sur toutes les adresses)
+  ansible.builtin.set_fact:
+    langfuse_web_url: >-
+      {%- set p = (langfuse_tour_web_ps.stdout | default('')) | regex_search('(?:([0-9.]+):)?([0-9]+)->3000/tcp', '\\1', '\\2') -%}
+      {%- if p -%}http://{{ '127.0.0.1' if (p[0] in ['', '0.0.0.0', None]) else p[0] }}:{{ p[1] }}{%- endif -%}
+
+# Canari de Langfuse (lu par le rôle verite) : les clés du projet initial du compose officiel (.env de Langfuse,
+# LANGFUSE_INIT_PROJECT_PUBLIC_KEY et LANGFUSE_INIT_PROJECT_SECRET_KEY), lues sur la tour, jamais dans Git ni le journal.
+- name: Fichier .env du compose Langfuse
+  ansible.builtin.slurp:
+    src: "{{ langfuse_tour_dossier }}/.env"
+  register: langfuse_tour_env
+  failed_when: false
+  no_log: true
+  when: langfuse_tour_dossier | length > 0
+
+- name: "Clés du canari Langfuse (vides si absentes, canari-langfuse reste alors rouge sans rien inventer)"
+  ansible.builtin.set_fact:
+    langfuse_canari_cles:
+      public: >-
+        {{ ((langfuse_tour_env.content | default('') | b64decode).splitlines()
+            | select('match', '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=') | first | default('=')).split('=', 1) | last
+            | trim | regex_replace('^[\"\x27]|[\"\x27]$', '') }}
+      secret: >-
+        {{ ((langfuse_tour_env.content | default('') | b64decode).splitlines()
+            | select('match', '^LANGFUSE_INIT_PROJECT_SECRET_KEY=') | first | default('=')).split('=', 1) | last
+            | trim | regex_replace('^[\"\x27]|[\"\x27]$', '') }}
+  no_log: true
