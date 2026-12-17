@@ -11,8 +11,10 @@
     - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
   check_mode: false
 
+# Eau (17/12) : « prefect version » importe tout Prefect (6 à 7 s de CPU, deux fois par passage). « uv tool list » lit
+# seulement les métadonnées des outils installés par uv (moins d'une seconde) et donne la même version.
 - name: Version de Prefect installée par uv
-  ansible.builtin.command: "{{ prefect_binaire }} version"
+  ansible.builtin.command: "{{ uv_binaire }} tool list"
   register: prefect_version_lue
   changed_when: false
   check_mode: false
@@ -47,7 +49,7 @@
   changed_when: true
 
 - name: Version de Prefect relue après installation
-  ansible.builtin.command: "{{ prefect_binaire }} version"
+  ansible.builtin.command: "{{ uv_binaire }} tool list"
   register: prefect_version_relue
   changed_when: false
   check_mode: false

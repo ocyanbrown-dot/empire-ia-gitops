@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Cause de la charge d'une machine (règle « eau », Ocyan 17/12 13:22) : QUI consomme le CPU, intégré sur 30 minutes.
+
+Colle seulement. La mesure est celle de systemd lui-même (comptabilité CPU des cgroups, active par défaut en cgroup v2) :
+  - unités en cours : propriété CPUUsageNSec (systemctl show), différence entre deux relevés de la même invocation ;
+  - unités terminées : message « unit resources » que systemd écrit au journal à chaque fin d'unité
+    (MESSAGE_ID=ae8f7b866b0347b9af31fe1c80b127c0, champ CPU_USAGE_NSEC). Rien n'échappe : les scopes courts
+    (tâches de Hermes, sessions cron) et les passages d'ansible-pull y sont tous.
+Le total de la machine vient de /proc/stat (comme node_exporter). Différence = « hors unités » (noyau, processus hors
+cgroup d'unité). Un instantané `ps` ne voit que l'instant ; ceci donne la part réelle de chaque consommateur.
+
+  eau_cause.py --machine vps        relevé, écrit etat/eau_cause_<machine>.txt et .json (fenêtre 30 min)
+  eau_cause.py --tester             essai sans systemd ; imprime CAUSE_OK
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+ETAT = os.path.join(HOME, "empire-ia", "etat")
+CACHE = os.path.join(HOME, ".cache", "empire-ia")
+MSG_RESSOURCES = "ae8f7b866b0347b9af31fe1c80b127c0"
+FENETRE = 1800  # secondes
+GARDER = 40     # relevés gardés (un toutes les 5 min = un peu plus de 3 h)
+RE_SUFFIXE = re.compile(r"[0-9a-f]{8,}|\d+")
+
+
+def groupe(unite):
+    """Nom stable d'un groupe d'unités : les numéros et identifiants changent à chaque invocation."""
+    g = RE_SUFFIXE.sub("*", unite)
+    return re.sub(r"(\*[-_.@]?)+\*", "*", g)
+
+
+def lancer(argv):
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    return r.stdout
+
+
+def unites_actives(user):
+    base = ["systemctl"] + (["--user"] if user else [])
+    sortie = lancer(base + ["list-units", "--type=service,scope", "--state=active", "--no-legend", "--plain"])
+    noms = [l.split()[0] for l in sortie.splitlines() if l.strip()]
+    res = {}
+    for i in range(0, len(noms), 80):
+        bloc = lancer(base + ["show", "-p", "Id", "-p", "CPUUsageNSec", "-p", "ActiveEnterTimestampMonotonic"]
+                      + noms[i:i + 80])
+        res.update(lire_show(bloc))
+    return res
+
+
+def lire_show(texte):
+    res, cur = {}, {}
+    for ligne in texte.splitlines() + [""]:
+        if not ligne.strip():
+            if cur.get("Id") and cur.get("CPUUsageNSec", "").isdigit():
+                res[cur["Id"]] = [int(cur["CPUUsageNSec"]), cur.get("ActiveEnterTimestampMonotonic", "")]
+            cur = {}
+            continue
+        k, _, v = ligne.partition("=")
+        cur[k] = v
+    return res
+
+
+def fins_journal(user, depuis_s):
+    argv = ["journalctl"] + (["--user"] if user else []) + [
+        "-q", "--no-pager", "-o", "json", "-S", f"-{int(depuis_s)}s", f"MESSAGE_ID={MSG_RESSOURCES}"]
+    return lire_journal(lancer(argv), user)
+
+
+def lire_journal(texte, user):
+    fins = []
+    for ligne in texte.splitlines():
+        try:
+            e = json.loads(ligne)
+        except ValueError:
+            continue
+        unite = e.get("USER_UNIT") if user else e.get("UNIT")
+        unite = unite or e.get("UNIT") or e.get("USER_UNIT")
+        cpu = e.get("CPU_USAGE_NSEC")
+        if unite and isinstance(cpu, str) and cpu.isdigit():
+            fins.append((int(e.get("__REALTIME_TIMESTAMP", "0")) / 1e6, unite, int(cpu)))
+    return fins
+
+
+def proc_stat():
+    with open("/proc/stat") as f:
+        champs = f.readline().split()[1:]
+    v = [int(x) for x in champs]
+    occupe = sum(v) - v[3] - (v[4] if len(v) > 4 else 0)  # moins idle et iowait
+    return occupe / os.sysconf("SC_CLK_TCK")
+
+
+def releve():
+    return {"t": time.time(), "mono": time.monotonic(), "occupe_s": proc_stat(), "coeurs": os.cpu_count() or 1,
+            "sys": unites_actives(False), "user": unites_actives(True)}
+
+
+def calculer(ancien, neuf, fins):
+    """Secondes CPU par groupe entre deux relevés. fins = [(t, unité, cpu_ns, portée)] terminées dans la fenêtre."""
+    par = {}
+
+    def ajouter(unite, ns, portee):
+        if ns <= 0:
+            return
+        g = groupe(unite)
+        d = par.setdefault(g, {"cpu_s": 0.0, "invocations": 0, "portee": portee})
+        d["cpu_s"] += ns / 1e9
+        d["invocations"] += 1
+
+    for portee in ("sys", "user"):
+        vieux = ancien[portee]
+        for unite, (ns, debut) in neuf[portee].items():
+            if unite in vieux and vieux[unite][1] == debut:
+                ajouter(unite, ns - vieux[unite][0], portee)
+            elif debut.isdigit() and int(debut) / 1e6 >= ancien.get("mono", float("inf")):
+                # Invocation née dans la fenêtre (absente du relevé d'avant, ou relancée depuis) : tout compte.
+                # Née avant sans figurer au relevé d'avant : part inconnue, rien n'est inventé.
+                ajouter(unite, ns, portee)
+    for t, unite, ns, portee in fins:
+        if t < ancien["t"]:
+            continue
+        vieux = ancien[portee].get(unite)
+        if vieux and unite not in neuf[portee]:
+            ns -= vieux[0]  # la part d'avant la fenêtre était déjà dans l'ancien relevé
+        ajouter(unite, ns, portee)
+    duree = neuf["t"] - ancien["t"]
+    capacite = duree * neuf["coeurs"]
+    total = neuf["occupe_s"] - ancien["occupe_s"]
+    attribue = sum(d["cpu_s"] for d in par.values())
+    lignes = sorted(par.items(), key=lambda kv: -kv[1]["cpu_s"])
+    return {"duree_s": round(duree), "coeurs": neuf["coeurs"], "total_pct": round(100 * total / capacite, 1),
+            "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1),
+            "groupes": [{"groupe": g, "portee": d["portee"], "cpu_s": round(d["cpu_s"], 1),
+                         "pct": round(100 * d["cpu_s"] / capacite, 2), "invocations": d["invocations"]}
+                        for g, d in lignes]}
+
+
+def texte(machine, quand, r, plafond):
+    out = [f"CAUSE DE LA CHARGE, {machine}, relevé {quand} (comptabilité CPU de systemd, fenêtre {r['duree_s'] // 60} min,"
+           f" {r['coeurs']} cœurs)", "",
+           f"  CPU occupé de la machine : {r['total_pct']} % de sa capacité (plafond VPS {plafond} %)",
+           f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %", "",
+           "  % capacité  CPU s   fois  portée  groupe d'unités"]
+    for g in r["groupes"][:30]:
+        out.append(f"  {g['pct']:9.2f}  {g['cpu_s']:6.1f}  {g['invocations']:5d}  {g['portee']:6s}  {g['groupe']}")
+    return "\n".join(out) + "\n"
+
+
+def passage(machine, plafond):
+    os.makedirs(CACHE, exist_ok=True)
+    os.makedirs(ETAT, exist_ok=True)
+    chemin = os.path.join(CACHE, f"eau_cause_releves_{machine}.jsonl")
+    neuf = releve()
+    anciens = []
+    if os.path.exists(chemin):
+        with open(chemin) as f:
+            for l in f:
+                try:
+                    anciens.append(json.loads(l))
+                except ValueError:
+                    pass
+    anciens = [a for a in anciens if a.get("coeurs") and neuf["t"] - a["t"] < 4 * 3600]
+    with open(chemin, "w") as f:
+        for a in (anciens + [neuf])[-GARDER:]:
+            f.write(json.dumps(a) + "\n")
+    # Relevé de référence : le plus ancien qui reste dans la fenêtre de 30 min (au moins 4 min d'écart).
+    ref = [a for a in anciens if 240 <= neuf["t"] - a["t"] <= FENETRE + 120]
+    quand = time.strftime("%d/%m %H:%M", time.localtime(neuf["t"]))
+    if not ref:
+        print("CAUSE_ATTENTE : premier relevé, la fenêtre se remplit")
+        return 0
+    ancien = ref[0]
+    fins = [(t, u, ns, "sys") for t, u, ns in fins_journal(False, neuf["t"] - ancien["t"] + 5)]
+    fins += [(t, u, ns, "user") for t, u, ns in fins_journal(True, neuf["t"] - ancien["t"] + 5)]
+    r = calculer(ancien, neuf, fins)
+    r["quand"] = quand
+    r["machine"] = machine
+    with open(os.path.join(ETAT, f"eau_cause_{machine}.json"), "w") as f:
+        json.dump(r, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(ETAT, f"eau_cause_{machine}.txt"), "w") as f:
+        f.write(texte(machine, quand, r, plafond))
+    print(f"CAUSE_OK {machine} {r['total_pct']} %")
+    return 0
+
+
+def tester():
+    assert groupe("hermes-worker-kanban-t_f267ba55-run-420.scope") == "hermes-worker-kanban-t_*-run-*.scope", \
+        groupe("hermes-worker-kanban-t_f267ba55-run-420.scope")
+    assert groupe("session-29017.scope") == "session-*.scope"
+    show = "Id=a.service\nCPUUsageNSec=2000000000\nActiveEnterTimestampMonotonic=5\n\nId=b.scope\nCPUUsageNSec=[not set]\n"
+    assert lire_show(show) == {"a.service": [2000000000, "5"]}
+    j = json.dumps({"USER_UNIT": "empire-gitops.service", "CPU_USAGE_NSEC": "300000000000",
+                    "__REALTIME_TIMESTAMP": "1500000000"})
+    assert lire_journal(j, True) == [(1500.0, "empire-gitops.service", 300000000000)]
+    ancien = {"t": 1000.0, "mono": 100.0, "occupe_s": 0.0, "coeurs": 2,
+              "sys": {"x.service": [10_000_000_000, "1"]}, "user": {"y.service": [5_000_000_000, "2"]}}
+    neuf = {"t": 2800.0, "occupe_s": 900.0, "coeurs": 2,
+            "sys": {"x.service": [70_000_000_000, "1"], "neuve.scope": [4_000_000_000, "500000000"],
+                    "ancienne.service": [99_000_000_000, "50000000"]}, "user": {}}
+    fins = [(1500.0, "empire-gitops.service", 300_000_000_000, "user"),
+            (2000.0, "y.service", 25_000_000_000, "user"), (900.0, "vieux.service", 9_000_000_000, "user")]
+    r = calculer(ancien, neuf, fins)
+    g = {x["groupe"]: x for x in r["groupes"]}
+    assert g["empire-gitops.service"]["cpu_s"] == 300.0
+    assert g["x.service"]["cpu_s"] == 60.0
+    assert g["y.service"]["cpu_s"] == 20.0  # 25 s au total, dont 5 s avant la fenêtre
+    assert "vieux.service" not in g and "ancienne.service" not in g
+    assert g["neuve.scope"]["cpu_s"] == 4.0
+    assert r["total_pct"] == 25.0 and r["hors_unites_pct"] == round(100 * 516 / 3600, 1)
+    print("CAUSE_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--tester"]:
+        sys.exit(tester())
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--machine", required=True)
+    ap.add_argument("--plafond", type=float, default=25)
+    a = ap.parse_args()
+    sys.exit(passage(a.machine, a.plafond))

@@ -26,6 +26,9 @@ conftest() {
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
   python3 roles/ansible_pull/files/compte_modules.py --tester
+  python3 roles/eau_top/files/eau_cause.py --tester
+  python3 roles/production_flux/files/squelette.py --tester
+  python3 roles/production_flux/files/appels_repetes.py --tester
 }
 
 budget_bascule() {
@@ -40,6 +43,9 @@ budget_bascule() {
   GARDE_PLAFOND_JOUR_JETONS=$(sed -n 's/^bascule_glm_plafond_jour_jetons: //p' roles/bascule_glm/defaults/main.yml) \
   GARDE_COUPURE_SEMAINE_PCT=$(sed -n 's/^bascule_glm_coupure_semaine_pct: //p' roles/bascule_glm/defaults/main.yml) \
     python3 roles/bascule_glm/files/garde_ghost.py essai-regles --sortie "$d/essai_regles.txt"
+  # Squelette 17/12 : la voie de Hermes suit la garde (Ghost coupé = voie claude), sinon 3 appels refusés par minute.
+  mkdir -p "$d/racine/etat"
+  BASCULE_RACINE="$d/racine" python3 roles/bascule_glm/files/bascule_glm.py essai
 }
 
 promtool() {

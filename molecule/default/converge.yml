@@ -119,6 +119,9 @@
     - bascule_glm
     - production_juge
     - production_flux
+    # ADR 0013 : plugin et canari déposés, essai du canari sur un faux Hermes ; pas de deployment (pas de serveur Prefect).
+    - role: hermes_plugins
+      hermes_plugins_deployer: false
     - eau
     # 17/12 : état runtime commité sur un index privé, puis dérive du seul périmètre voulu (dépôt jetable).
     - role: etat_runtime

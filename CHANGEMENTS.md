@@ -1,5 +1,30 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du message final kanban (ADR 0013, FOCUS point 4)
+- Le plugin (crochet officiel transform_llm_output, branche platform=kanban de t_b36a141d) était hors git : nouveau rôle
+  hermes_plugins, qui le dépose octet pour octet dans ~/.hermes/plugins/empire-garde-sortie et le commite dans ~/.hermes.
+- Flow Prefect garde-kanban-canari/horaire versionné, 2e contrôle canari_final_kanban.py : plugins chargés par
+  discover_plugins, puis apply_llm_output_transform(platform=kanban) sur « Fait. CANARI-GARDE-FINAL », zéro appel de
+  modèle (l'ancienne sonde ouvrait une vraie session). Deployment (ré)enregistré par ansible seulement s'il change.
+- Gatus : garde-final-kanban (battement 2 h, rôle gatus_preuves) ; fiche SLO 361 (type garde) ; essai du canari sur un faux
+  Hermes dans le rôle et dans Molecule.
+
+## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
+- lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
+- Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).
+- lot-squelette-3 : la voie de Hermes suit la garde Ghost et se réapplique dès que la bascule change (unité .path).
+- Vérifié avant envoi : ansible-lint production 0 erreur, syntaxe, conftest 370 essais, budget_bascule, promtool verts.
+
+## 17/12 : eau, la cause de la charge mesurée sur 30 min par systemd ; faits relevés une fois ; version de Prefect lue par uv
+- Constat (etat/eau.txt, 12:20 à 12:48 EST) : VPS entre 35 et 95 % de CPU, tour entre 21 et 33 %. Un instantané ps ne dit
+  pas qui pèse sur la durée. Nouveau relevé eau_cause.py (rôle eau_top, VPS et tour, toutes les 5 min) : comptabilité
+  CPU de systemd par unité (CPUUsageNSec des unités en cours + message « unit resources » du journal pour les unités
+  terminées), somme par groupe sur 30 min -> etat/eau_cause_vps.txt et eau_cause_tour.txt. Aucune mesure inventée.
+- ansible.cfg : gathering smart + cache jsonfile 30 min ; chaque play relève seulement le sous-ensemble min (env, user,
+  distribution, les seuls faits lus par les rôles). Avant : relevé complet des faits à chaque play de chaque passage.
+- prefect_worker : version lue par « uv tool list » (métadonnées) au lieu de « prefect version » (importe tout Prefect,
+  6 à 7 s de CPU, deux fois par passage et par machine).
+
 ## 17/12 : bascule_quota plafonné à 60 % de la semaine Ghost (ADR 0012, FOCUS points 2 et 5)
 - Constat (porte.jsonl, 17/12 12:05 EST) : bascule_quota a pris 97,9 % de la semaine Ghost le 16/12 ; production et
   juges en 429 jusqu'au lun 21/12 06:00 EST.
@@ -658,3 +683,10 @@ gatus_pointer.sh par sh (les sondes eau restaient rouges alors que eau.txt s'éc
   donc « valide » avance seule. Le job 3 dit clairement quand un commit change le workflow et demande la promotion.
 - 8a61b58 (budget bascule_quota) cassait Molecule : machine neuve sans agentgateway (posé au lot 4). L'inclusion est
   marquée `molecule-notest` ; le même budget reste prouvé sur le vrai binaire par `ci/verifs.sh budget_bascule`.
+- Fusion de la session Eau (cache des faits 30 min, sous-ensemble min, version de Prefect par uv, cause du CPU par
+  service). Intégration : son essai `eau_cause.py --tester` va dans `ci/verifs.sh` (workflow inchangé) ; les plays
+  Nomad et portables Ubuntu relèvent aussi les faits réseau, car alimentation_portable lit l'adresse de tailscale0.
+- Fusion de la session Modules (832b824) : osquery mesure INSTALLÉ et DÉMARRÉ, taux d'erreur par ligne du compte,
+  fiches, SLO et sondes pour node_exporter et ntfy, canari ntfy depuis la tour, sonde de livraison Alertmanager.
+- Fusion de la session Squelette (lot-squelette-1 ed8ecb6, lot-squelette-2 3b92d93). Intégration : ligne trop longue
+  corrigée dans hermes_config, essais `squelette.py` et `appels_repetes.py` ajoutés à `ci/verifs.sh`.

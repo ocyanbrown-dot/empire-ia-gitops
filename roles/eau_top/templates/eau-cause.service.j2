@@ -1,0 +1,9 @@
+# Géré par Ansible (empire-ia-gitops, rôle eau_top). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=L'eau : qui consomme le CPU de {{ inventory_hostname }} sur 30 min (comptabilité CPU de systemd)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/libexec/empire-ia/eau_cause.py --machine {{ inventory_hostname }}
+Nice=19
+CPUWeight=20
+TimeoutStartSec=90

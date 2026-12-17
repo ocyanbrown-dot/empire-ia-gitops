@@ -87,7 +87,21 @@ def sessions_hermes(depuis=""):
         deb = next((x for x in ("started_at", "created_at", "start_time") if x in cols), None)
         if not deb:
             return tout, cron, job, "state.db : colonnes inattendues (%s)" % ", ".join(cols)
-        for sid, d in c.execute("SELECT id, %s FROM sessions" % deb):
+        # Hermes Agent nomme une session de cron de deux façons : l'ancien id « cron_<tâche>_<AAAAMMJJ_HHMMSS> », et
+        # depuis le runtime unifié un id « local-* » avec source = 'cron', relié à sa tâche par son admission
+        # (session_admissions, principal « cron-owner », request_id « cron:<tâche>:<exécution> »). Lire seulement
+        # l'ancien id comptait 0 session de cron chaque jour (persistence/sqlite/_state/keys.py de Hermes Agent).
+        src = ", source" if "source" in cols else ", NULL"
+        adm = {}
+        try:
+            for cible, req in c.execute("SELECT target_session_id, request_id FROM session_admissions "
+                                        "WHERE principal_id = 'cron-owner' ORDER BY seq"):
+                m = re.match(r"cron:([^:]+):", str(req or ""))
+                if m and cible not in adm:
+                    adm[cible] = m.group(1)
+        except sqlite3.Error:
+            pass
+        for sid, d, source in c.execute("SELECT id, %s%s FROM sessions" % (deb, src)):
             try:
                 t = datetime.datetime.fromtimestamp(float(d)) if isinstance(d, (int, float)) else \
                     datetime.datetime.fromisoformat(str(d)[:19])
@@ -95,11 +109,12 @@ def sessions_hermes(depuis=""):
                 continue
             k = t.date().isoformat()
             tout[k] += 1
-            m = re.match(r"cron_([0-9a-f]+)", str(sid))
-            if m:
+            m = re.match(r"cron_(.+)_\d{8}_\d{6}$", str(sid)) or re.match(r"cron_([0-9a-f]+)", str(sid))
+            tache = m.group(1) if m else adm.get(sid)
+            if tache or source == "cron":
                 cron[k] += 1
-                if k >= depuis:
-                    job[m.group(1)] += 1
+                if k >= depuis and tache:
+                    job[tache] += 1
     except sqlite3.Error as e:
         return tout, cron, job, "state.db illisible (%s)" % type(e).__name__
     return tout, cron, job, None
