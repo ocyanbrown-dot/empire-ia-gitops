@@ -147,6 +147,18 @@
         - name: Échec de eau noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['eau'] }}"
+    # Coordination par GitHub Issues (Ocyan 17/12 19:05 UTC « GO ») : serveur MCP officiel de GitHub pour Hermes et
+    # preuve etat/coordination.txt. hermes_config branche Hermes au passage suivant, quand le jeton d'Ocyan est posé.
+    - name: Module coordination_github
+      tags: [coordination, hermes]
+      block:
+        - name: Rôle coordination_github
+          ansible.builtin.import_role:
+            name: coordination_github
+      rescue:
+        - name: Échec de coordination_github noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['coordination_github'] }}"
     # Le bilan rouge est dans le DERNIER play (ADR 0014) : un échec ici retirait le VPS, seul hôte du play, et Ansible
     # arrête alors tout le passage (plays de la tour, sondes vérité, Nomad… jamais joués, sondes Gatus rouges).
 

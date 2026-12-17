@@ -84,3 +84,30 @@ Ocyan : « non il faut utiliser le cloud de claude avec github. »
 - Aucun jeton Claude dans les secrets GitHub : le cloud passe par l'abonnement claude.ai, pas par GitHub Actions.
 - Preuve : etat/eau_top_vps.txt (processus claude locaux) et etat/eau.txt (VPS sous 25 %).
 
+
+## Coordination par GitHub Issues : une issue par tâche, prise avant de toucher quoi que ce soit (Ocyan 17/12 19:05 UTC)
+
+Ocyan : « Une issue par tâche. Avant de commencer, l'agent vérifie que personne n'est assigné, puis s'assigne avec le
+label en-cours. Chaque PR est liée à son issue, donc on voit qui fait quoi. […] Une question pour toi devient un
+commentaire avec le label question-ocyan, au lieu de rester bloquée dans une session. » Puis : « GO ».
+
+Pour chaque session Claude Code (cloud ou locale) et pour Hermes, dépôt ocyanbrown-dot/empire-ia-gitops :
+- **Avant de toucher quoi que ce soit** : trouver l'issue de la tâche. Toutes les sessions agissent sous le même compte
+  GitHub, donc « personne n'est assigné » se lit par les étiquettes : une issue qui porte déjà `en-cours` et une étiquette
+  `session:<autre>` appartient à l'autre session, on n'y touche pas. Sinon, la prendre : assignée, étiquettes
+  `session:<nom>` et `en-cours`. Pas d'issue pour la tâche : la créer d'abord. Sessions : eau, squelette, pieces,
+  modules, integration, hermes.
+- **Chaque PR cite son issue dans son corps** : `Closes #N` quand la PR finit la tâche, `Refs #N` quand l'issue continue.
+  La barrière « 0. Issue liée » refuse une PR sans issue liée, et la fusion automatique ne la prend pas.
+- **Une question pour Ocyan devient un commentaire sur l'issue**, et l'issue prend l'étiquette `question-ocyan`. On ne
+  laisse jamais une question en attente dans une session. Quand Ocyan a répondu, on retire l'étiquette.
+- **Bloqué** : étiquette `bloque` et un commentaire qui dit par quoi. **Fini** : la PR liée ferme l'issue ; une session
+  qui lâche une tâche retire `en-cours`.
+- Honcho et Graphiti restent la mémoire ; les issues sont la coordination (qui fait quoi), rien d'autre.
+- Hermes lit et commente les issues par le serveur MCP officiel github/github-mcp-server (rôle coordination_github,
+  entrée `github` de ses serveurs MCP), branché dès que le jeton posé par Ocyan est dans ~/.config/empire/github_token.
+  Aucun jeton Claude dans GitHub.
+- CODEOWNERS (.github/CODEOWNERS) dit quelle session touche quels dossiers. GitHub ne peut pas l'imposer ici (un seul
+  compte, dépôt privé gratuit sans protection de branche) : c'est la règle ci-dessus qui l'impose.
+- Preuve : etat/coordination.txt (chaque issue ouverte, sa session, en-cours, et le nombre de questions pour Ocyan).
+- Beads (steveyegge/beads) seulement si GitHub s'avère trop lent pour réclamer les tâches.

@@ -28,6 +28,35 @@ permissions:
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 jobs:
+  # Ocyan 17/12 19:05 UTC « GO » : chaque PR est liée à son issue. Le corps de la PR doit citer une issue ouverte ou
+  # fermée du dépôt (Closes #N, Fixes #N, Resolves #N, ou Refs #N quand l'issue continue après la PR). Sans issue liée,
+  # la PR est refusée (rouge) et la fusion automatique ne la prend pas. Le corps est relu par l'API à chaque passage :
+  # après correction du corps, un nouveau commit ou « Re-run » suffit.
+  issue:
+    name: 0. Issue liée
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Le corps de la PR cite une issue du dépôt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          corps=$(gh api "repos/$R/pulls/$PR" --jq '.body // ""')
+          nums=$(grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?) +#[0-9]+' <<<"$corps" | grep -oE '[0-9]+$' | sort -u)
+          for n in $nums; do
+            if gh api "repos/$R/issues/$n" --jq 'if .pull_request then "pr" else "issue" end' 2>/dev/null | grep -qx issue; then
+              echo "PR #$PR liée à l'issue #$n."; exit 0
+            fi
+          done
+          echo "::error title=issue liée::PR #$PR sans issue liée. Ajoute au corps « Closes #N » (ou « Refs #N ») vers l'issue que ta session a prise (étiquettes session:<nom> et en-cours), puis relance."
+          exit 1
   lint:
     name: 1. ansible-lint et syntaxe
     runs-on: ubuntu-24.04
