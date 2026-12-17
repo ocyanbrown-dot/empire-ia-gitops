@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ETAT = os.path.expanduser("~/empire-ia/etat")
 # Anti-glissement (Ocyan 17/12 17:15 « ce que je veux c'est que ça glisse pas ») : chaque commit appliqué devient aussi
@@ -105,6 +106,26 @@ def lire_synchro(clone, branche):
     return applique, valide
 
 
+def cout_passage(unite, lire=None):
+    """-> (secondes de CPU, secondes écoulées) du passage, lues dans la comptabilité cgroup de systemd de l'unité
+    (CPUUsageNSec : contrôleur ansible ET modules exécutés sur le VPS ; ExecStopPost tourne encore dans le cgroup).
+    Coordination 17/12 23:02Z : mesurer ce que coûte au VPS chaque passage, pour choisir où tourne le contrôleur."""
+    if not unite:
+        return None, None
+    if lire is None:
+        def lire():
+            return subprocess.run(["systemctl", "--user", "show", unite, "-p", "CPUUsageNSec", "-p",
+                                   "ExecMainStartTimestampMonotonic"], capture_output=True, text=True, timeout=30).stdout
+    try:
+        v = dict(x.split("=", 1) for x in lire().split("\n") if "=" in x)
+        cpu = int(v["CPUUsageNSec"]) / 1e9
+        debut = int(v["ExecMainStartTimestampMonotonic"]) / 1e6
+        duree = time.monotonic() - debut if debut > 0 else None
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+        return None, None
+    return round(cpu, 1), (round(duree) if duree else None)
+
+
 def rendu(c):
     """Texte au format d'exposition Prometheus, depuis les compteurs gardés dans etat/delais_compteurs.json."""
     lignes = []
@@ -125,6 +146,12 @@ def rendu(c):
             "# HELP empire_gitops_passage_reussi_timestamp_secondes Heure (epoch) de la fin du dernier passage sorti à 0.",
             "# TYPE empire_gitops_passage_reussi_timestamp_secondes gauge",
             "empire_gitops_passage_reussi_timestamp_secondes %d" % c.get("passage_reussi_fin", 0),
+        ]
+    if "passage_cpu_s" in c:
+        lignes += [
+            "# HELP empire_gitops_passage_cpu_secondes CPU du VPS pris par le dernier passage (cgroup systemd de l'unité).",
+            "# TYPE empire_gitops_passage_cpu_secondes gauge",
+            "empire_gitops_passage_cpu_secondes %s" % c["passage_cpu_s"],
         ]
     if "synchro_fin" in c:
         lignes += [
@@ -187,6 +214,14 @@ def principal(clone, code, compte=None):
         ecrire_metriques(lambda cpt: synchro(cpt, fin.timestamp(), applique, valide))
         return 0
     ecrire_metriques(lambda cpt: (passage(cpt, fin.timestamp(), code), synchro(cpt, fin.timestamp(), applique, valide))[1])
+    unite = os.environ.get("GITOPS_UNITE", "")
+    cpu, duree = cout_passage(unite)
+    if cpu is not None:
+        ecrire_metriques(lambda cpt: (cpt.__setitem__("passage_cpu_s", cpu), rendu(cpt))[1])
+        with open(os.path.join(ETAT, "passages_cpu.txt"), "a", encoding="utf-8") as f:
+            f.write("%s %s code %s : %s s de CPU du VPS en %s s (%s %% d'un cœur)\n" % (
+                fin.astimezone().strftime("%d/%m %H:%M:%S"), unite, code, cpu, duree,
+                round(100 * cpu / duree) if duree else "?"))
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
     if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):
@@ -244,6 +279,9 @@ def tester():
             ko.append("passage " + x)
     if "empire_gitops_commits_appliques_total" in passage({}, 5, 0):
         ko.append("passage seul sans commit")
+    cpu, duree = cout_passage("x.service", lambda: "CPUUsageNSec=12500000000\nExecMainStartTimestampMonotonic=0\n")
+    if cpu != 12.5 or duree is not None or cout_passage("x", lambda: "CPUUsageNSec=[not set]\n") != (None, None):
+        ko.append("coût du passage")
     # Module 16, en synchro : seulement si le commit appliqué est celui de valide ET le dernier passage sorti à 0.
     if "synchro" in synchro({}, 9, "a", "a"):
         ko.append("synchro sans passage")
