@@ -1,27 +1,15 @@
 # Journal des changements (quoi + pourquoi)
 
-## 17/12 19:45Z : intégration, coordination de toutes les sessions et de Hermes par GitHub Issues (FOCUS point 1)
-- Ocyan 17/12 19:05 UTC « GO » : une issue par tâche, prise avant de toucher quoi que ce soit, PR liée à son issue,
-  questions pour lui en commentaire (question-ocyan), CODEOWNERS, Hermes branché par github/github-mcp-server.
-  Agent Mail abandonné ; Beads seulement si GitHub est trop lent.
-- Fait sur GitHub (API REST) : étiquettes en-cours, question-ocyan, bloque et session:eau|squelette|pieces|modules|
-  integration|hermes ; issues #17 à #23, une par tâche ouverte, chacune prise par sa session ; question d'essai sur #23.
-- docs/REGLES_PRODUCTION.md (chargé par CLAUDE.md pour chaque session et par SOUL.md pour Hermes) : la règle complète.
-  Toutes les sessions agissent sous le même compte GitHub : « personne n'est assigné » se lit par les étiquettes
-  session:<nom> + en-cours.
-- Barrières : job « 0. Issue liée » refuse une PR dont le corps ne cite aucune issue (Closes #N ou Refs #N) ; la fusion
-  automatique ne prend donc plus une PR sans issue.
-- .github/CODEOWNERS : quelle session touche quels dossiers. Indicatif : un seul compte et pas de protection de branche
-  sur ce dépôt privé gratuit, donc GitHub ne l'impose pas ; la règle l'impose.
-- Rôle coordination_github (VPS, isolé) : github-mcp-server 2.4.1 (version lue sur formulae.brew.sh le 17/12) posé dans
-  ~/.local/bin, archive vérifiée contre le fichier de sommes de la release ; preuve etat/coordination.txt (chaque issue
-  ouverte, sa session, en-cours, questions pour Ocyan) lue avec le jeton d'Ocyan, sinon « jeton : ABSENT ».
-- hermes_config : l'entrée github de Hermes passe sur github-mcp-server (outils context, issues, labels, pull_requests,
-  projects, repos) seulement quand le binaire et ~/.config/empire/github_token sont là ; le jeton est lu au lancement,
-  jamais écrit dans config.yaml ni dans Git. Aucun jeton Claude dans GitHub.
-- Registre : ligne 78 DÉCIDÉ (Ocyan 17/12 19:05 UTC « GO »), ligne 241 marquée doublon de 78.
-- Reste : le tableau Projects « Empire IA » (l'API de ce dépôt ne crée pas de Projects v2 ; Hermes le crée avec
-  projects_write une fois le jeton posé) ; github-mcp-server dans Molecule après la PR #9 (lots Molecule).
+## 17/12 19:20Z : eau, le passage root ne rejoue plus pour un commit qui ne touche aucun play root
+- Mesuré : le passage root du VPS (essai à blanc + application, CPUQuota 20 %) a duré 19 min pour le commit 7a23e01
+  (18:33 à 18:52 UTC), et il repart à chaque commit vert, soit toutes les 8 à 10 min aujourd'hui.
+- Sur les 56 commits de main du 17/12, 36 ne touchaient aucun fichier des plays root. Ansible liste lui-même les rôles
+  des plays root (--list-tasks) ; si aucun de leurs fichiers ni site.yml, l'inventaire, les variables, ansible.cfg ou
+  requirements.yml n'a bougé depuis le dernier commit appliqué, le passage s'arrête là. Le passage complet des 6 h
+  (dérive) n'est jamais sauté ; une liste illisible fait le passage complet.
+- eau_cause : les services système terminés sont comptés par le cgroup system.slice (le journal système est fermé à
+  godadmin, le passage root tombait dans « hors unités »), avec les minuteries parties ; « hors unités » détaillé en
+  steal et interruptions ; guest compté une seule fois.
 
 ## 17/12 : lot-squelette-6, Hermes ne lance plus de sessions cloud jusqu'à tous les modules EN SERVICE (FOCUS point 1)
 - Ocyan 17/12 18:53Z : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Mesuré : plus de 12
