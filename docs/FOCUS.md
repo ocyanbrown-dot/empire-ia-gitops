@@ -20,3 +20,7 @@ Règles de travail qui vont avec :
 - Ne pas perdre le focus : chaque lot dit en une ligne lequel des six points il sert.
 - Quand Ocyan dit « rappelle-toi », la ligne va dans docs/RAPPELS.md par commit (chargé par Hermes), jamais dans la
   seule mémoire d'une conversation, qui se compresse.
+- Aucune panne ni perte annoncée à Ocyan sans preuve mesurée du travail manquant (sonde rouge, ou fichier daté qui
+  montre le travail attendu et absent). L'arrêt d'une pièce n'est pas une preuve : il faut d'abord vérifier si un
+  autre module fait ce travail et si ce travail est attendu en ce moment. Ocyan 17/12 16:09 : « je ne publie même plus
+  de vidéos depuis presque 2 semaines… eversell n'est pas brisé » (un TROU avait été annoncé comme des ventes perdues).

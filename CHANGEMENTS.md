@@ -1,5 +1,11 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : rappel Eversell ; règle « aucune panne sans preuve mesurée »
+- docs/RAPPELS.md : rappel 3 (Ocyan 16:09, REA Eversell, pas une priorité).
+- docs/FOCUS.md : une panne ou une perte ne s'annonce qu'avec la preuve mesurée du travail manquant. Le tri du 17/12
+  avait annoncé des ventes perdues parce que repondeur-mots-cles était arrêté, sans vérifier qu'Eversell fait ce travail
+  ni qu'aucune vidéo n'était publiée.
+
 ## 17/12 : rappels d'Ocyan chargés par Hermes ; suivi des pièces maison remplacées ou TROU ; CI réparé
 - docs/RAPPELS.md (Ocyan 15:41 « quand je dis rappelle toi en note sur le surtout dans hermes directement ») : chaque
   rappel, daté, avec ses mots. Chargé dans SOUL.md juste après le focus ; la sonde charte-chargee le vérifie.

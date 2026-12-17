@@ -16,3 +16,6 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en » et « tu me diras quand il faudra le
    faire ». À dire à Ocyan quand l'eau tient sur le VPS, la tour et le portable (etat/eau.txt) : chaque portable entre
    alors dans le pool Prefect et le maillage Headscale. Étape d'Ocyan : installer Ubuntu sur chacun.
+3. **17/12, Eversell.** Ses mots : « idéalement il va falloir REA eversell. on peux très bien le faire nous même et
+   arrêter de payer se service. rappelle toi en » et « se n'est pas une priorité pour l'instant ». Eversell fonctionne
+   (vérifié par Ocyan le 17/12 11:09) et reste le seul répondeur DM jusque-là. À reprendre quand Ocyan le dira.
