@@ -98,7 +98,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
@@ -185,7 +185,7 @@ jobs:
     outputs:
       matrice: ${{ steps.lots.outputs.matrice }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2  # le commit de fusion d'une PR et son 1er parent (main) : la différence exacte avec main
       - name: Lots touchés (PR) ou essai complet (main)
@@ -218,7 +218,7 @@ jobs:
     outputs:
       passage: ${{ steps.passage.outputs.secondes }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Paquets pip gardés entre deux passes (mêmes versions figées)
         uses: actions/cache@v6
         with:
@@ -288,7 +288,7 @@ jobs:
       actions: read
       pull-requests: read  # durée du CI de la PR fusionnée, notée avec le reste (etat/delais.txt)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: valide = ce commit (avance seulement, jamais de retour en arrière)
