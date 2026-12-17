@@ -1,0 +1,18 @@
+---
+- name: Ports déjà servis sur le maillage
+  ansible.builtin.command: tailscale serve status --json
+  register: maillage_serve_etat
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Chaque service local servi sur l'adresse du maillage (tailscale serve --tcp)
+  ansible.builtin.command: tailscale serve --bg --tcp={{ item.port }} tcp://127.0.0.1:{{ item.port }}
+  vars:
+    deja: >-
+      {{ ((maillage_serve_etat.stdout | default('{}', true) | from_json).TCP | default({}, true)).keys()
+         | map('string') | list }}
+  loop: "{{ maillage_serve_ports[inventory_hostname] | default([]) }}"
+  loop_control: {label: "{{ item.nom }} {{ item.port }}"}
+  when: (item.port | string) not in deja
+  changed_when: true

@@ -19,12 +19,30 @@ tunnels_autossh:
     description: "agentgateway du VPS (GLM flash) visible sur la tour en 127.0.0.1:{{ graphiti_glm_port_tour }} (Graphiti)"
     options: "-R 127.0.0.1:{{ graphiti_glm_port_tour }}:127.0.0.1:5798"
     hote: tour
+  # ntfy (modules, lot 7, Ocyan 16/12 20:36 « alerte immédiate ») : depuis la tour, l'adresse publique du VPS ne répond
+  # pas (443 et 22, etat/diag_ntfy_tour.txt du 17/12 20:47 UTC) et, par le maillage, Traefik ne présente que son
+  # certificat par défaut. Le canari ntfy et Alertmanager de la tour passent donc par ce tunnel inverse, vers l'adresse
+  # locale de ntfy (NTFY_LOCAL de ntfy.env, l'adresse que Gatus sonde déjà), chiffrée par SSH.
+  - nom: ntfy-vers-tour
+    description: "ntfy du VPS visible sur la tour en 127.0.0.1:{{ ntfy_port_tour }} (canari ntfy, Alertmanager)"
+    options: "-R 127.0.0.1:{{ ntfy_port_tour }}:{{ ntfy_local_cible }}"
+    hote: tour
   # Passage obligé (rôle passage_litellm, Ocyan 17/12 21:12 UTC, issue #49) : le rappel Langfuse du proxy LiteLLM du VPS
   # écrit dans le Langfuse de la tour (127.0.0.1:3100 sur la tour), vu sur le VPS en 127.0.0.1:13100, sans l'ouvrir au maillage.
   - nom: langfuse-vers-vps
     description: "Langfuse de la tour visible sur le VPS en 127.0.0.1:13100 (traces du proxy LiteLLM)"
     options: "-L 127.0.0.1:13100:127.0.0.1:3100"
     hote: tour
+
+# Adresse locale de ntfy sur le VPS (NTFY_LOCAL de ~/.config/empire/ntfy.env, jamais dans Git), cible du tunnel
+# ntfy-vers-tour. Sans NTFY_LOCAL : l'adresse du conteneur ntfy que Gatus sonde (conf.d/00-base.yaml).
+ntfy_env_vps: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
+ntfy_local_url: >-
+  {{ (lookup('ansible.builtin.ini', 'NTFY_LOCAL', type='properties', file=ntfy_env_vps, default='')
+      if ntfy_env_vps is exists else '') or 'http://172.16.4.2' }}
+ntfy_local_cible: >-
+  {{ ntfy_local_url | urlsplit('hostname') }}:{{ ntfy_local_url | urlsplit('port')
+     or (443 if (ntfy_local_url | urlsplit('scheme')) == 'https' else 80) }}
 
 # Le VPS reste client Nomad mais en classe "leger" : aucun worker de calcul, il garde son CPU.
 nomad_classe: leger

@@ -20,6 +20,10 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations: {summary: "node_exporter de {{ '{{' }} $labels.machine {{ '}}' }} ne répond plus depuis 5 min."}
+      # OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt au moment du passage. Gatus slo-openslo compare ce
+      # nombre aux services Sloth chargés dans Prometheus (sloth_slo_info) : un objectif écrit mais pas chargé = rouge.
+      - record: empire:openslo_fichiers:total
+        expr: vector({{ verite_openslo_fichiers | default(0) }})
       - alert: CanariEnEchec
         expr: probe_success{job="canaris"} == 0
         for: 5m

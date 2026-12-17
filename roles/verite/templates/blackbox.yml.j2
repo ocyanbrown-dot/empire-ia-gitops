@@ -21,6 +21,14 @@ modules:
       valid_status_codes: [200]
       fail_if_body_not_matches_regexp: ['"healthy":\s*true']
 {% endif %}
+  # Santé de ntfy jointe par le tunnel ntfy-vers-tour (adresse locale de ntfy, sans Traefik).
+  ntfy_sante:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"healthy":\s*true']
 {% if verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0 %}
   # Canari ntfy (secours, Ocyan 16/12 20:36) : publie un message sur un sujet à part (jamais le sujet d'alerte du
   # téléphone), non gardé en cache, et exige la réponse « event: message » de ntfy (binwiederhier/ntfy).

@@ -72,6 +72,13 @@
       mdp: "{{ lookup('ansible.builtin.ini', 'NTFY_PASS', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
   no_log: true
 
+# La tour publie sur ntfy par le tunnel ntfy-vers-tour (host_vars/vps.yml), avec le schéma de l'adresse locale de ntfy.
+- name: Adresse de ntfy vue de la tour (tunnel ntfy-vers-tour)
+  ansible.builtin.set_fact:
+    verite_ntfy_tour: >-
+      {{ ((lookup('ansible.builtin.ini', 'NTFY_LOCAL', type='properties', file=verite_ntfy_env, default='')
+           if verite_ntfy_env is exists else '') or 'http://ntfy') | urlsplit('scheme') }}://127.0.0.1:{{ ntfy_port_tour }}
+
 - name: Configurations (Prometheus, règles, Alertmanager, blackbox)
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -147,7 +154,7 @@
   ansible.builtin.uri:
     url: >-
       http://127.0.0.1:{{ blackbox_port }}/probe?module=ntfy_canari&debug=true&target={{
-      ((verite_ntfy.url | regex_replace('/$', '')) ~ '/' ~ verite_ntfy.topic ~ '-canari') | urlencode }}
+      (verite_ntfy_tour ~ '/' ~ verite_ntfy.topic ~ '-canari') | urlencode }}
     return_content: true
   register: verite_diag_ntfy
   failed_when: false
@@ -170,6 +177,7 @@
     - {nom: "VPS, maillage, port 9100", module: tcp_connect, cible: "{{ verite_vps_maillage }}:9100"}
     - {nom: "Internet, 1.1.1.1 port 443", module: tcp_connect, cible: "1.1.1.1:443"}
     - {nom: "ntfy /v1/health par le maillage", module: ntfy_sante_maillage, cible: "https://{{ verite_vps_maillage }}/v1/health"}
+    - {nom: "ntfy /v1/health par le tunnel ntfy-vers-tour", module: ntfy_sante, cible: "{{ verite_ntfy_tour }}/v1/health"}
   loop_control: {label: "{{ item.nom }}"}
   register: verite_diag_routes
   failed_when: false
@@ -242,6 +250,9 @@
     - {nom: "Séries langfuse_queue_jobs_total", requete: 'count(langfuse_queue_jobs_total)'}
     - {nom: "Files et types vus (queue/type)", requete: 'count by (queue, type) (langfuse_queue_jobs_total)', etiquettes: true}
     - {nom: "Jobs ingestion terminés (1 h)", requete: 'sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h]))'}
+    - {nom: "Jobs otel_ingestion terminés (1 h)", requete: 'sum(increase(langfuse_queue_jobs_total{queue="otel_ingestion",type="completed"}[1h]))'}
+    - nom: "Jobs ingestion et otel_ingestion en échec définitif (1 h)"
+      requete: 'sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type="failed_terminal"}[1h]))'
     - {nom: "Canari langfuse réussi (dernier essai)", requete: 'probe_success{job="canari-langfuse"}'}
     - {nom: "Code HTTP du canari langfuse", requete: 'probe_http_status_code{job="canari-langfuse"}'}
   loop_control: {label: "{{ item.nom }}"}
