@@ -7,7 +7,13 @@ uv_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/uv"
 uv_venv: "{{ ansible_facts.env.HOME }}/.local/share/uv-outil"
 prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
 prefect_api_url: "http://127.0.0.1:4200/api"
-prefect_pool: tour
+# Lot « eau » (17/12, Ocyan 13:22 UTC « donc l'eau en priorité ») : UN SEUL pool « eau » pour toutes les machines. Chaque
+# machine y a sa file à son nom (le flux place une étape sur la machine la moins chargée en % de sa capacité) et toutes
+# écoutent la file « commun » : le travail sans machine imposée va au premier worker qui a une place, donc en proportion
+# de sa limite (VPS 1, tour 4, portables 2). Les anciens pools « vps » et « tour » restent dans Prefect, vides.
+prefect_pool: eau
+prefect_file: tour
+prefect_file_commune: commun
 prefect_nom_worker: tour-1
 # 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT » : modèle pull, chaque machine prend selon sa capacité (VPS 1, tour 4, portables 2).
 prefect_limite: 4

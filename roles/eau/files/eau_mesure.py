@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Preuve de la règle « eau » (Ocyan 16/12 18:40, 17/12 13:22 « donc l'eau en priorité ») : chaque machine au même % de
+sa capacité, VPS sous 25 % de CPU.
+
+Colle seulement : la mesure est celle de prometheus/node_exporter (déjà en service sur chaque machine), la preuve est
+Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « eau », une file par machine) et Nomad
+(spread). Ce script lit node_exporter deux fois à quelques secondes d'écart, calcule le % de CPU occupé de chaque
+machine (compteurs node_cpu_seconds_total) et sa charge load1 / cœurs, puis :
+  - écrit ~/empire-ia/etat/eau.txt (lisible) et eau.json, et ajoute une ligne à eau_historique.jsonl ;
+  - pousse deux sondes Gatus : eau-vps-sous-25 (VPS sous le plafond) et eau-ecart (écart entre la machine la plus
+    chargée et la moins chargée sous le seuil ; une machine illisible = rouge, cause écrite).
+
+  eau_mesure.py --conf ~/.config/empire-ia/eau.json
+  eau_mesure.py --tester      essai sans réseau ; imprime EAU_OK
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+
+HOME = os.path.expanduser("~")
+ETAT = os.path.join(HOME, "empire-ia", "etat")
+POINTEUR = os.path.join(HOME, ".config/empire/gatus_pointer.sh")
+GARDER = 720  # lignes d'historique gardées (24 h à un passage toutes les 2 min)
+
+RE_CPU = re.compile(r'^node_cpu_seconds_total\{cpu="(\d+)",mode="([a-z_]+)"\} ([0-9.eE+-]+)$', re.M)
+RE_LOAD = re.compile(r"^node_load1 ([0-9.eE+-]+)$", re.M)
+
+
+def lire(url, delai=5):
+    with urllib.request.urlopen(url, timeout=delai) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def compteurs(texte):
+    """(occupé, total, cœurs, load1) depuis un texte node_exporter. Inoccupé = idle + iowait."""
+    tot = occ = 0.0
+    coeurs = set()
+    for cpu, mode, val in RE_CPU.findall(texte):
+        v = float(val)
+        coeurs.add(cpu)
+        tot += v
+        if mode not in ("idle", "iowait"):
+            occ += v
+    m = RE_LOAD.search(texte)
+    if not coeurs or not m:
+        raise ValueError("node_cpu_seconds_total ou node_load1 absent")
+    return occ, tot, len(coeurs), float(m.group(1))
+
+
+def pourcent(avant, apres):
+    d_tot = apres[1] - avant[1]
+    if d_tot <= 0:
+        raise ValueError("compteurs CPU immobiles entre deux lectures")
+    return round(100.0 * (apres[0] - avant[0]) / d_tot, 1)
+
+
+def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
+    """Rend {nom: {cpu_pct, charge_pct, coeurs} ou {erreur}} pour chaque machine déclarée."""
+    avant, out = {}, {}
+    for nom, m in machines.items():
+        try:
+            avant[nom] = compteurs(lire_fn(m["url"]))
+        except Exception as e:
+            out[nom] = {"erreur": "node_exporter %s : %s" % (m["url"], str(e)[:100])}
+    if avant:
+        dormir(pause)
+    for nom in avant:
+        try:
+            apres = compteurs(lire_fn(machines[nom]["url"]))
+            out[nom] = {"cpu_pct": pourcent(avant[nom], apres), "coeurs": apres[2],
+                        "charge_pct": round(100.0 * apres[3] / apres[2], 1)}
+        except Exception as e:
+            out[nom] = {"erreur": "node_exporter %s : %s" % (machines[nom]["url"], str(e)[:100])}
+    return out
+
+
+def juger(mesures, conf):
+    """Verdicts des deux sondes : (vps_ok, vps_raison, ecart_ok, ecart_raison, ecart)."""
+    plafond = float(conf.get("vps_max_pct", 25))
+    seuil = float(conf.get("ecart_max_points", 30))
+    v = mesures.get(conf.get("machine_vps", "vps"), {})
+    if "cpu_pct" in v:
+        vps_ok = v["cpu_pct"] < plafond
+        vps_raison = "VPS à %.1f %% de CPU (plafond %.0f %%)" % (v["cpu_pct"], plafond)
+    else:
+        vps_ok, vps_raison = False, "VPS illisible : %s" % v.get("erreur", "pas déclaré")
+    illisibles = [n for n, m in mesures.items() if "cpu_pct" not in m]
+    lues = {n: m["cpu_pct"] for n, m in mesures.items() if "cpu_pct" in m}
+    ecart = round(max(lues.values()) - min(lues.values()), 1) if len(lues) >= 2 else None
+    if illisibles:
+        ecart_ok = False
+        ecart_raison = "machine(s) illisible(s) : %s" % ", ".join(sorted(illisibles))
+    elif ecart is None:
+        ecart_ok, ecart_raison = False, "moins de deux machines lues"
+    else:
+        haut = max(lues, key=lues.get)
+        bas = min(lues, key=lues.get)
+        ecart_ok = ecart <= seuil
+        ecart_raison = "écart %.1f points (%s %.1f %%, %s %.1f %%), seuil %.0f" % (ecart, haut, lues[haut], bas, lues[bas], seuil)
+    return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
+
+
+def texte_lisible(horodatage, mesures, verdicts, historique):
+    vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
+    lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
+    for nom in sorted(mesures):
+        m = mesures[nom]
+        if "cpu_pct" in m:
+            lignes.append("  %-16s CPU %5.1f %%   charge %5.1f %% (load1 / %d cœurs)" % (nom, m["cpu_pct"], m["charge_pct"], m["coeurs"]))
+        else:
+            lignes.append("  %-16s ILLISIBLE : %s" % (nom, m["erreur"]))
+    lignes += ["", "  VPS sous 25 %%   : %s (%s)" % ("OUI" if vps_ok else "NON", vps_raison),
+               "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison), "",
+               "Derniers passages (heure, CPU % par machine) :"]
+    for h in historique[-15:]:
+        lignes.append("  %s  %s" % (h["quand"], "  ".join("%s %s" % (n, h["cpu"].get(n, "?")) for n in sorted(h["cpu"]))))
+    return "\n".join(lignes) + "\n"
+
+
+def pousser(sonde, ok):
+    if os.path.exists(POINTEUR):
+        subprocess.run([POINTEUR, sonde, "true" if ok else "false"], capture_output=True, timeout=20)
+
+
+def passage(conf):
+    mesures = mesurer(conf["machines"])
+    verdicts = juger(mesures, conf)
+    quand = time.strftime("%Y-%m-%d %H:%M:%S")
+    os.makedirs(ETAT, exist_ok=True)
+    chemin_h = os.path.join(ETAT, "eau_historique.jsonl")
+    historique = []
+    if os.path.exists(chemin_h):
+        with open(chemin_h, encoding="utf-8") as f:
+            for ligne in f.readlines()[-(GARDER - 1):]:
+                try:
+                    historique.append(json.loads(ligne))
+                except ValueError:
+                    continue
+    historique.append({"quand": quand, "cpu": {n: m.get("cpu_pct", "illisible") for n, m in mesures.items()},
+                       "vps_ok": verdicts[0], "ecart": verdicts[4]})
+    with open(chemin_h + ".tmp", "w", encoding="utf-8") as f:
+        f.write("".join(json.dumps(h, ensure_ascii=False) + "\n" for h in historique))
+    os.replace(chemin_h + ".tmp", chemin_h)
+    resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
+                "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4]}
+    for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique))):
+        with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
+            f.write(contenu)
+        os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))
+    pousser("eau-vps-sous-25", verdicts[0])
+    pousser("eau-ecart", verdicts[2])
+    print("EAU vps=%s ecart=%s | %s | %s" % (verdicts[0], verdicts[2], verdicts[1], verdicts[3]))
+    return 0
+
+
+def faux_texte(occ, idle, load, coeurs=2):
+    lignes = []
+    for c in range(coeurs):
+        lignes.append('node_cpu_seconds_total{cpu="%d",mode="idle"} %s' % (c, idle / coeurs))
+        lignes.append('node_cpu_seconds_total{cpu="%d",mode="iowait"} 0' % c)
+        lignes.append('node_cpu_seconds_total{cpu="%d",mode="user"} %s' % (c, occ / coeurs))
+    lignes.append("node_load1 %s" % load)
+    return "\n".join(lignes) + "\n"
+
+
+def tester():
+    ko = []
+    # VPS : 10 s occupées sur 100 = 10 % ; tour : 60 s sur 100 = 60 %.
+    textes = {"http://v": [faux_texte(100, 900, 0.4), faux_texte(110, 990, 0.4)],
+              "http://t": [faux_texte(100, 900, 2.0, 4), faux_texte(160, 940, 2.0, 4)]}
+
+    def lire_faux(url):
+        if url == "http://absent":
+            raise OSError("refusé")
+        return textes[url].pop(0)
+
+    m = mesurer({"vps": {"url": "http://v"}, "tour": {"url": "http://t"}}, lire_fn=lire_faux, dormir=lambda s: None)
+    if m.get("vps", {}).get("cpu_pct") != 10.0 or m.get("tour", {}).get("cpu_pct") != 60.0:
+        ko.append("pourcentages %r" % m)
+    if m["vps"].get("charge_pct") != 20.0 or m["tour"].get("coeurs") != 4:
+        ko.append("charge %r" % m)
+    v = juger(m, {"vps_max_pct": 25, "ecart_max_points": 30})
+    if not v[0] or v[2] or v[4] != 50.0:
+        ko.append("verdict écart %r" % (v,))
+    v = juger({"vps": {"cpu_pct": 30.0}, "tour": {"cpu_pct": 35.0}}, {})
+    if v[0] or not v[2]:
+        ko.append("verdict plafond %r" % (v,))
+    m2 = mesurer({"vps": {"url": "http://absent"}}, lire_fn=lire_faux, dormir=lambda s: None)
+    v = juger(dict(m2, tour={"cpu_pct": 5.0}), {})
+    if v[0] or v[2] or "illisible" not in v[3]:
+        ko.append("machine illisible %r" % (v,))
+    t = texte_lisible("maintenant", m, juger(m, {}), [{"quand": "x", "cpu": {"vps": 10.0}}])
+    if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t:
+        ko.append("texte")
+    print("EAU_OK" if not ko else "EAU_KO " + " ; ".join(ko))
+    return 0 if not ko else 3
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--tester"]:
+        sys.exit(tester())
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--conf", default=os.path.join(HOME, ".config/empire-ia/eau.json"))
+    a = ap.parse_args()
+    with open(os.path.expanduser(a.conf), encoding="utf-8") as f:
+        sys.exit(passage(json.load(f)))

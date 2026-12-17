@@ -117,6 +117,16 @@
         - name: Échec de production_flux noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['production_flux'] }}"
+    - name: Module eau
+      tags: [eau]
+      block:
+        - name: Rôle eau
+          ansible.builtin.import_role:
+            name: eau
+      rescue:
+        - name: Échec de eau noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['eau'] }}"
     - name: Bilan, rouge si un module a échoué
       ansible.builtin.fail:
         msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"

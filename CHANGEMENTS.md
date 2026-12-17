@@ -1,5 +1,19 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : lot « eau », chaque machine au même % de sa capacité, VPS sous 25 %
+- Ocyan 17/12 13:22 UTC : « donc l'eau en priorité ». Cause de la charge du VPS lue avant d'écrire : une boucle maison
+  (alarme-file-gelee relance le dépileur chaque minute quand admission.py refuse pour cause de charge, environ 20 refus
+  par minute), environ 80 minuteries maison qui lancent du Python chaque minute, et le conteneur G0DM0D3 (pas inscrit
+  au registre) à 97 % d'un cœur au lot 5.
+- `prefect_worker` : un seul pool `eau`, chaque worker écoute la file à son nom et la file `commun` (`--work-queue`,
+  option officielle de Prefect). Les anciens pools `vps` et `tour` restent dans Prefect, vides (rien supprimé).
+- `production_flux` : déploiements `etape/<file>` sur le pool `eau` (la tour pose aussi `etape/commun`), carte des
+  ressources avec pool, file et worker de chaque machine, le flux compte seulement le worker de la machine.
+- `gatus_preuves` : `prefect-worker-vps` et `prefect-worker-tour` lisent l'état de leur file (READY = son worker l'écoute).
+- Rôle `eau` (nouveau, colle seulement) : `eau_mesure.py` lit node_exporter deux fois, écrit `etat/eau.txt`, `eau.json`,
+  l'historique, et pousse `eau-vps-sous-25` et `eau-ecart` ; minuterie 2 min, Nice 19 ; sondes dans `conf.d/55-eau.yaml`.
+- Bloc `amorcage/lot_eau.sh` : pose, preuve Prefect, Nomad spread, cause de la charge unité par unité (`etat/eau_cause.txt`).
+
 ## 17/12 13:00 UTC : lot 10d, la chaîne des Reels a enfin un chef d'orchestre et quelqu'un qui le lance
 - Cause racine de la production nulle : les modules existaient mais rien ne les appelait. Ocyan 17/12 02:05 :
   « c'est qui bordel… où est cette personne? ». Réponse posée : Hermes lance, Prefect orchestre, Gatus prouve.

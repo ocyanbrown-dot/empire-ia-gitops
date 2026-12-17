@@ -33,9 +33,10 @@
   failed_when: production_flux_essai.rc != 0 or 'FLUX_OK' not in production_flux_essai.stdout
   when: not ansible_check_mode
 
-- name: Déploiement de l'étape sur le pool de cette machine (les travaux placés ici)
+- name: Déploiement de l'étape sur la file de cette machine dans le pool « eau » (et la file commune depuis la tour)
   ansible.builtin.command:
-    argv: ["{{ production_flux_python.stdout }}", deployer_flux.py, --pool, "{{ prefect_pool }}", --dossier, "{{ production_flux_dossier }}"]
+    argv: "{{ [production_flux_python.stdout, 'deployer_flux.py', '--pool', prefect_pool, '--file', prefect_file, '--dossier', production_flux_dossier]
+              + (['--commune', prefect_file_commune] if prefect_file == 'tour' else []) }}"
     chdir: "{{ production_flux_dossier }}"
   environment:
     PREFECT_API_URL: "{{ production_flux_api }}"
@@ -44,7 +45,7 @@
   when: production_flux_deployer | bool and not ansible_check_mode
 
 - name: Partie VPS (flux lancé par Hermes, contrôle des visages, appels répétés, sondes, plan)
-  when: prefect_pool == 'vps'
+  when: prefect_file == 'vps'
   block:
     - name: Dossier de configuration d'Empire IA présent ?
       ansible.builtin.stat:

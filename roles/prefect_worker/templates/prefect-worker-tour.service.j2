@@ -1,11 +1,11 @@
 [Unit]
-Description=Prefect worker du pool {{ prefect_pool }}
+Description=Prefect worker {{ prefect_nom_worker }} du pool {{ prefect_pool }} (files {{ prefect_file }} et {{ prefect_file_commune }})
 After=network-online.target
 [Service]
 Environment=PREFECT_API_URL={{ prefect_api_url }}
 # Cache Prefect : un même appel avec les mêmes entrées n'est pas refait (résultats gardés sur disque).
 Environment=PREFECT_RESULTS_PERSIST_BY_DEFAULT=true
-ExecStart=%h/.local/bin/prefect worker start --pool {{ prefect_pool }} --name {{ prefect_nom_worker }} --type process --limit {{ prefect_limite }}
+ExecStart=%h/.local/bin/prefect worker start --pool {{ prefect_pool }} --work-queue {{ prefect_file }} --work-queue {{ prefect_file_commune }} --name {{ prefect_nom_worker }} --type process --limit {{ prefect_limite }}
 Restart=always
 RestartSec=10
 [Install]

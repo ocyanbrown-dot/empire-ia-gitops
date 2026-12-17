@@ -33,9 +33,9 @@ PREFECT_API_URL=http://127.0.0.1:4200/api "$P" - <<'PY' 2>&1 | tee -a "$S"
 from prefect.client.orchestration import get_client
 with get_client(sync_client=True) as c:
     for d in c.read_deployments():
-        if d.name in ("vps", "tour", "portable"):
-            print("   déploiement Prefect %s/%s -> pool %s" % (c.read_flow(d.flow_id).name, d.name, d.work_pool_name))
-    for pool in ("vps", "tour"):
+        if d.name in ("vps", "tour", "portable", "commun"):
+            print("   déploiement Prefect %s/%s -> pool %s, file %s" % (c.read_flow(d.flow_id).name, d.name, d.work_pool_name, d.work_queue_name))
+    for pool in ("eau",):  # lot « eau » : un seul pool, une file par machine
         try:
             w = [x.name for x in c.read_workers_for_work_pool(pool) if str(getattr(x.status, "value", x.status)).upper() == "ONLINE"]
             print("   pool %s : workers en ligne %s" % (pool, ", ".join(w) or "AUCUN"))

@@ -18,7 +18,7 @@ chaque étape, passe le résultat à la suivante, prouve que chaque étape a tou
 |---|---|---|
 | Chaque jour 05:30 | Hermes, tâche cron `chaine-reel-lancer` (script, **sans modèle**) | Lance le flux Prefect « reel » sur les deux comptes |
 | Toutes les 30 min | Hermes, tâche cron `chaine-reel-reparer` (le script de surveillance tourne ; le modèle ne se réveille **que si l'état change**) | Lit `etat/flux_reel/dernier.json`, trouve la cause racine de chaque étape branchée rouge, ouvre une tâche kanban « réparer reel-NN », répare lui-même sauf root, dépense, suppression ou envoi public, relance la chaîne |
-| Pendant le flux | Workers Prefect `vps` (vps-1) et `tour` (tour-1), puis portables | Reçoivent les étapes placées sur eux (règle « eau ») |
+| Pendant le flux | Pool Prefect `eau` : workers vps-1 (file vps) et tour-1 (file tour), puis portables | Reçoivent les étapes placées sur eux (règle « eau ») |
 | À chaque rendu | `controle_visages.py` (MediaPipe) | Refuse un rendu dont le texte touche un visage |
 | 11:00, 14:00, 17:00 | Publication (lot 22), seulement les Reels avec le OUI d'Ocyan | Décision du coordinateur, Ocyan peut changer |
 | Après chaque lot GitOps | Ocyan colle le bloc ; Claude lit le résumé | Rien ne s'applique tout seul (pause du 17/12 01:25) |
@@ -41,10 +41,18 @@ Ocyan 17/12 02:01 : « unifier toutes les ressources… le portable, la tour, le
 ComfyUI ». Chaque étape va à la machine la **moins chargée en % de sa capacité** (charge lue sur node_exporter,
 prometheus/node_exporter ★14 053). Une ressource payante passe après toutes les gratuites.
 
+**Lot « eau » (17/12, Ocyan 13:22 « donc l'eau en priorité »)** : un seul pool Prefect `eau` ; chaque machine y a sa file
+à son nom (`vps`, `tour`, puis `portable`) et toutes écoutent la file `commun`. Le travail sans machine imposée part au
+premier worker qui a une place, donc en proportion de sa limite (VPS 1, tour 4, portables 2). Nomad en mode spread.
+Preuve toutes les 2 min (rôle `eau`) : `etat/eau.txt` (% de CPU de chaque machine, node_exporter), sondes Gatus
+`eau-vps-sous-25` (VPS sous 25 % de CPU) et `eau-ecart` (rouge si l'écart entre machines dépasse 30 points, valeur de
+départ ajustable, après 3 passages de suite). La cause de la charge du VPS est relevée par le bloc dans `etat/eau_cause.txt` :
+ce qui tourne hors GitOps (minuteries maison, conteneur G0DM0D3 non inscrit) ne bouge que sur le oui d'Ocyan, ligne par ligne.
+
 | Ressource | Comment elle entre dans la réserve | Sait faire | État 17/12 |
 |---|---|---|---|
-| VPS (srv1928513) | worker Prefect `vps-1`, limite 1 | appels aux services en ligne, petits calculs | worker en ligne (sonde prefect-worker-vps) |
-| Tour (GTX 1050) | worker Prefect `tour-1`, limite 4, serveur Prefect | rendus, ffmpeg, GPU si sa mémoire suffit | joignable (lot 10b : ssh code 0) ; mémoire GPU lue par le flux |
+| VPS (srv1928513) | worker Prefect `vps-1`, limite 1, pool `eau`, file `vps` | appels aux services en ligne, petits calculs | worker en ligne (sonde prefect-worker-vps) |
+| Tour (GTX 1050) | worker Prefect `tour-1`, limite 4, pool `eau`, file `tour`, serveur Prefect | rendus, ffmpeg, GPU si sa mémoire suffit | joignable (lot 10b : ssh code 0) ; mémoire GPU lue par le flux |
 | Portable Windows d'Ocyan | worker Prefect (lot 10e), sur secteur seulement | calcul | pas encore de worker |
 | Portables du père (Ubuntu) | worker Prefect, quand Ocyan dit go | calcul | pas installés |
 | Claude (Claude Code, `claude -p`) | les 3 muscles | texte, juge, DM | revenu à 07:00 le 17/12 |

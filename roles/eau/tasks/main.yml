@@ -1,0 +1,75 @@
+---
+- name: Dossiers de base de l'utilisateur
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    - "{{ eau_conf | dirname }}"
+    - "{{ dossier_empire }}/etat"
+  check_mode: false
+
+- name: Script de mesure de l'eau (node_exporter -> etat/eau.txt + Gatus)
+  ansible.builtin.copy:
+    src: eau_mesure.py
+    dest: "{{ eau_script }}"
+    mode: "0755"
+
+- name: Machines mesurées et seuils
+  ansible.builtin.template:
+    src: eau.json.j2
+    dest: "{{ eau_conf }}"
+    mode: "0644"
+
+- name: Essai du script sans réseau
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, "{{ eau_script }}", --tester]
+  register: eau_essai
+  changed_when: false
+  failed_when: eau_essai.rc != 0 or 'EAU_OK' not in eau_essai.stdout
+  when: not ansible_check_mode
+
+- name: Dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ eau_gatus_confd }}"
+  register: eau_confd
+
+- name: Sondes Gatus de l'eau (files Prefect + VPS sous 25 % + écart)
+  ansible.builtin.template:
+    src: 55-eau.yaml.j2
+    dest: "{{ eau_gatus_confd }}/55-eau.yaml"
+    mode: "0644"
+  register: eau_conf_gatus
+  when: eau_confd.stat.exists
+
+- name: Le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git add services/gatus/conf.d/55-eau.yaml
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sondes de l'eau (files Prefect du pool eau, VPS sous 25 %, écart), rôle eau du dépôt GitOps"
+    echo commite
+  register: eau_commit_gatus
+  changed_when: "'commite' in eau_commit_gatus.stdout"
+  when: eau_conf_gatus is changed and not ansible_check_mode
+
+- name: Unités de la mesure (toutes les 2 minutes, Nice 19)
+  ansible.builtin.template:
+    src: "eau.{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-eau.{{ item }}"
+    mode: "0664"
+  loop: [service, timer]
+  register: eau_unites
+
+- name: Minuterie de l'eau active
+  ansible.builtin.systemd_service:
+    name: empire-eau.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ eau_unites.changed }}"
+  when: not (ansible_check_mode and eau_unites.changed)

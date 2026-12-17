@@ -1,0 +1,7 @@
+[Unit]
+Description=L'eau : % de CPU de chaque machine (node_exporter), preuve Gatus eau-vps-sous-25 et eau-ecart
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ eau_script }} --conf {{ eau_conf }}
+Nice=19
+TimeoutStartSec=60

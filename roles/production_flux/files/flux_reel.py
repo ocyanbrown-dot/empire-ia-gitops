@@ -193,17 +193,17 @@ def etape(nom: str, parametres: dict | None = None):
     return Failed(message=json.dumps({"machine": machine, "cause": "étape %r inconnue sur ce worker" % nom}, ensure_ascii=False))
 
 
-def lancer_sur(pool, nom, parametres=None, delai=300):
-    """Envoie une étape au worker du pool (deployment etape/<pool>) et rend (ok, dict du message)."""
+def lancer_sur(file, nom, parametres=None, delai=300):
+    """Envoie une étape à la file d'une machine du pool « eau » (deployment etape/<file>) et rend (ok, dict du message)."""
     from prefect.deployments import run_deployment
-    fr = run_deployment("etape/%s" % pool, parameters={"nom": nom, "parametres": parametres or {}}, timeout=delai, poll_interval=3)
+    fr = run_deployment("etape/%s" % file, parameters={"nom": nom, "parametres": parametres or {}}, timeout=delai, poll_interval=3)
     etat = fr.state
     try:
         donnees = json.loads(etat.message or "{}")
     except ValueError:
         donnees = {"message": etat.message}
     if not etat.is_final():
-        donnees.setdefault("cause", "pas fini après %d s (état %s) : worker du pool %s absent ou occupé" % (delai, etat.type.value, pool))
+        donnees.setdefault("cause", "pas fini après %d s (état %s) : worker de la file %s absent ou occupé" % (delai, etat.type.value, file))
     return bool(etat.is_completed()), donnees
 
 
@@ -220,11 +220,13 @@ def releve_ressources(conf: dict) -> dict:
             if pool:
                 try:
                     workers = client.read_workers_for_work_pool(pool)
-                    en_ligne = [w.name for w in workers if str(getattr(w.status, "value", w.status)).upper() == "ONLINE"]
+                    # Pool « eau » partagé : seul le worker de cette machine compte (r["worker"]).
+                    en_ligne = [w.name for w in workers if str(getattr(w.status, "value", w.status)).upper() == "ONLINE"
+                                and (not r.get("worker") or w.name == r["worker"])]
                     d["en_ligne"] = bool(en_ligne)
                     d["workers"] = en_ligne
                     if not en_ligne:
-                        d["cause"] = "pool Prefect « %s » : aucun worker en ligne" % pool
+                        d["cause"] = "pool Prefect « %s » : worker %s pas en ligne" % (pool, r.get("worker") or "")
                 except Exception as e:   # pool absent : dit tel quel
                     d["cause"] = "pool Prefect « %s » absent (%s)" % (pool, type(e).__name__)
             elif r.get("cli"):
@@ -244,7 +246,7 @@ def releve_ressources(conf: dict) -> dict:
             out[nom] = d
     tour = out.get("tour")
     if tour and tour.get("en_ligne"):
-        ok, g = lancer_sur(tour["pool"], "mesure_gpu", delai=180)
+        ok, g = lancer_sur(tour.get("file") or tour["pool"], "mesure_gpu", delai=180)
         tour["gpu"] = g
         # La mémoire « suffit » seulement quand un vrai travail SAM 2 / MatAnyone 2 / ProPainter y a tourné sans manque de
         # mémoire (etat/flux_reel/gpu_essais.json, écrit par le lot 19). Aucun seuil inventé.

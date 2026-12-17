@@ -1,0 +1,18 @@
+---
+# Lot « eau » (Ocyan 17/12 13:22 UTC « donc l'eau en priorité ») : preuve, toutes les 2 minutes, que chaque machine est
+# au même % de sa capacité et que le VPS reste sous 25 % de CPU. Mesure = prometheus/node_exporter (déjà en service),
+# preuve = Gatus (TwiN/gatus, déjà en service), répartition = Prefect (pool « eau ») et Nomad (spread).
+eau_conf: "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
+eau_script: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py"
+eau_vps_max_pct: 25
+# Écart toléré entre la machine la plus chargée et la moins chargée, en points de %. Valeur de départ, à ajuster sur les
+# vrais relevés de etat/eau.txt (Gatus ne passe au rouge qu'après 3 passages de suite, soit 6 minutes).
+eau_ecart_max_points: 30
+eau_machines:
+  vps: http://100.64.0.1:9100/metrics
+  tour: http://100.64.0.2:9100/metrics
+# Files du pool Prefect « eau » surveillées ici par Gatus (READY = un worker l'écoute en ce moment). Les files vps et tour
+# sont déjà sondées par prefect-worker-vps et prefect-worker-tour (rôle gatus_preuves) : pas de doublon.
+eau_files: [commun]
+eau_api_prefect: http://127.0.0.1:4200/api
+eau_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"

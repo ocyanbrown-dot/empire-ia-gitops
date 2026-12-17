@@ -1,0 +1,10 @@
+# Géré par GitOps (rôle eau, lot « eau » 17/12). Pool Prefect unique « eau » : une file par machine + la file commune.
+# READY = un worker écoute la file en ce moment (Prefect le dit lui-même). Les sondes eau-* sont poussées par
+# eau_mesure.py toutes les 2 min ; rouge après 3 passages de suite au-delà du seuil, ou 10 min sans passage.
+endpoints:
+{% for f in eau_files %}
+  - {name: prefect-file-{{ f }}, group: eau, url: "{{ eau_api_prefect }}/work_pools/eau/queues/{{ f }}", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"], alerts: [{type: custom, failure-threshold: 2}]}
+{% endfor %}
+external-endpoints:
+  - {name: eau-vps-sous-25, group: eau, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
+  - {name: eau-ecart, group: eau, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}

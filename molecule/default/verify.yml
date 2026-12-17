@@ -225,12 +225,14 @@
       changed_when: false
       failed_when: vfe.rc != 0 or 'FLUX_OK' not in vfe.stdout
 
-    - name: Chaîne des Reels, carte des ressources lisible (6 ressources dont RunPod marquée dépense)
+    - name: Chaîne des Reels, carte des ressources lisible (6 ressources dont RunPod marquée dépense, pool unique « eau »)
       ansible.builtin.command:
         argv:
           - python3
           - -c
-          - "import json,sys; d=json.load(open(sys.argv[1])); r=d['ressources']; assert len(r)==6 and r['runpod'].get('depense'), r; print('ok')"
+          - >-
+            import json,sys; d=json.load(open(sys.argv[1])); r=d['ressources'];
+            assert len(r)==6 and r['runpod'].get('depense') and r['vps']['pool']=='eau' and r['tour']['file']=='tour', r; print('ok')
           - "{{ ansible_facts.env.HOME }}/.config/empire-ia/ressources.json"
       changed_when: false
 
@@ -240,3 +242,38 @@
       register: vpv
       changed_when: false
       failed_when: vpv.stdout_lines | length != 2
+
+    - name: L'eau, essai de la mesure vert (pourcentages, plafond VPS, écart, machine illisible)
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py", --tester]
+      register: veau
+      changed_when: false
+      failed_when: veau.rc != 0 or 'EAU_OK' not in veau.stdout
+
+    - name: L'eau, configuration lisible (VPS et tour mesurés, plafond 25 %)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import json,sys; d=json.load(open(sys.argv[1])); assert set(d['machines'])=={'vps','tour'} and d['vps_max_pct']==25, d; print('ok')"
+          - "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
+      changed_when: false
+
+    - name: L'eau, minuterie active
+      ansible.builtin.systemd_service:
+        name: empire-eau.timer
+        scope: user
+      register: veau_minuterie
+      failed_when: veau_minuterie.status.UnitFileState | default('') != 'enabled'
+
+    - name: L'eau, un passage réel écrit etat/eau.txt (machines du maillage illisibles en CI, dit tel quel)
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py"]
+      register: veau_passage
+      changed_when: false
+      failed_when: veau_passage.rc != 0 or 'EAU vps=' not in veau_passage.stdout
+
+    - name: L'eau, le fichier lisible existe
+      ansible.builtin.command:
+        argv: [grep, -q, "L'EAU", "{{ dossier_empire }}/etat/eau.txt"]
+      changed_when: false
