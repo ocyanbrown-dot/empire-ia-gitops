@@ -150,6 +150,29 @@
     (hermes_actuel.mcp_servers | default({})) != (hermes_voulu.mcp_servers | default({})) or
     hermes_actuel != hermes_voulu
 
+# Preuve lue dans config.yaml tel qu'il est sur le VPS après écriture (pas la valeur voulue) : réglage extra_usage
+# du plugin claude-subscription-directsdk (coordinateur 17/12 20:12Z : « valeur exacte rapportée »).
+- name: Relire config.yaml après écriture (réglage extra_usage)
+  ansible.builtin.slurp:
+    src: "{{ hermes_config_fichier }}"
+  register: hermes_relu
+  no_log: true
+
+- name: Preuve écrite dans etat/extra_usage.txt
+  vars:
+    reglage: >-
+      {{ (((((hermes_relu.content | b64decode | from_yaml).plugins | default({})).entries | default({}))
+         ['claude-subscription-directsdk-experimental'] | default({})).settings | default({})) }}
+  ansible.builtin.copy:
+    content: |
+      # Réglage lu dans config.yaml de Hermes au passage ansible-pull.
+      plugin : claude-subscription-directsdk-experimental
+      extra_usage : {{ reglage.extra_usage | default('ABSENT') }}
+      extra_usage_reserve_percent : {{ reglage.extra_usage_reserve_percent | default('ABSENT') }}
+    dest: "/home/{{ utilisateur }}/empire-ia/etat/extra_usage.txt"
+    mode: "0644"
+  changed_when: false
+
 # --- cron/jobs.json suivi sans son état d'exécution ---
 # Mécanisme officiel : attribut "filter" de Git (gitattributes, section "filter") + jq (github.com/jqlang/jq).
 - name: Dossier des binaires de l'utilisateur
