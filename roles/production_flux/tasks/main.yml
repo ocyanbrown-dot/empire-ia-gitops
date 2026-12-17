@@ -128,7 +128,7 @@
         src: "hermes/{{ item }}"
         dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
         mode: "0755"
-      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh]
+      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh, gate_heartbeat.sh]
       when: production_flux_hermes | bool
 
     - name: Tâches cron d'Hermes déjà là ?
@@ -196,7 +196,44 @@
           - --deliver
           - local
       changed_when: true
-      when: production_flux_hermes | bool and not ansible_check_mode and 'chaine-reel-reparer' not in production_flux_cron.stdout.split()
+      when: >-
+        production_flux_hermes | bool and production_flux_reparer | bool and not ansible_check_mode
+        and 'chaine-reel-reparer' not in production_flux_cron.stdout.split()
+
+    # Ocyan 17/12 16:21 (docs/FOCUS.md) : « le procéder d'en ce moment pour les reels est obsolète » ; aucun lot ne
+    # répare ni ne contrôle la chaîne Reel actuelle. La tâche est mise en PAUSE (hermes cron pause, réversible par
+    # hermes cron resume), pas supprimée : ses verdicts restent des données et les modules en dormance la remplaceront.
+    - name: Tâche chaine-reel-reparer active ?
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - >-
+            import json,sys; j=json.load(open(sys.argv[1]));
+            x=[t for t in j.get('jobs',[]) if t.get('name')=='chaine-reel-reparer'];
+            print('active' if x and x[0].get('enabled',True) and x[0].get('state')!='paused' else 'non')
+          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
+      register: production_flux_reparer_etat
+      changed_when: false
+      check_mode: false
+      when: production_flux_hermes | bool and not (production_flux_reparer | bool)
+
+    - name: Tâche chaine-reel-reparer en pause tant que la chaîne Reel actuelle est obsolète
+      ansible.builtin.command:
+        argv: ["{{ production_flux_hermes_bin }}", cron, pause, chaine-reel-reparer]
+      changed_when: true
+      when: >-
+        production_flux_hermes | bool and not (production_flux_reparer | bool) and not ansible_check_mode
+        and (production_flux_reparer_etat.stdout | default('') | trim) == 'active'
+
+    - name: Essai du filtre de réveil de heartbeat-ame (réveil seulement sur un changement)
+      ansible.builtin.command:
+        argv: [bash, "{{ role_path }}/files/essai_gate_heartbeat.sh"]
+      register: production_flux_gate
+      changed_when: false
+      failed_when: production_flux_gate.rc != 0 or 'GATE_OK' not in production_flux_gate.stdout
+      check_mode: false
+      when: production_flux_hermes | bool
 
     - name: Dossier conf.d de Gatus présent ?
       ansible.builtin.stat:

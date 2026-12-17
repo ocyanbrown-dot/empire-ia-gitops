@@ -14,3 +14,5 @@ production_flux_hermes_bin: "{{ ansible_facts.env.HOME }}/.local/bin/hermes"
 # Heure où Hermes lance la chaîne (heure de Sherbrooke) : avant les publications de 11:00, 14:00, 17:00.
 production_flux_heure: "30 5 * * *"
 production_flux_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+# Ocyan 17/12 16:21 : chaîne Reel actuelle obsolète (docs/FOCUS.md) ; chaine-reel-reparer reste en pause tant que false.
+production_flux_reparer: false

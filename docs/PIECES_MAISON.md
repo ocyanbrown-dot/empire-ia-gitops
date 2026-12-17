@@ -166,3 +166,14 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
+
+## Tâches de Hermes mises en pause (pas retirées)
+
+- `chaine-reel-reparer` (tâche cron de Hermes, créée par le rôle production_flux) : en pause le 17/12 par
+  `hermes cron pause`, réversible par `hermes cron resume`. Raison : Ocyan 17/12 16:21 (docs/FOCUS.md), la méthode
+  actuelle des Reels est obsolète et aucun lot ne la répare ni ne la contrôle. Son remplaçant : les modules en dormance,
+  une fois EN SERVICE. Réglage : `production_flux_reparer` (false = en pause).
+- Crochets de Hermes `~/.hermes/agent-hooks/` (jev_pre_llm.py, jev_routes.py, garde_main.py, contexte_distille.py) :
+  pièces maison encore actives que l'inventaire zéro maison n'a pas vues (`amorcage/pieces_maison.py` ne lit pas ce
+  dossier). Remplaçants au registre : Honcho (mémoire de Hermes), skills de Hermes (routes), Guardrails AI (ligne 335).
+  Rien n'est retiré avant que chaque fonction ait son remplaçant vérifié.
