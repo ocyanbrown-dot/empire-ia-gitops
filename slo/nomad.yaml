@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: nomad-place-relance-rend-joignable
+  displayName: Nomad place chaque travail, le relance et le rend joignable par son nom
+  annotations:
+    raison_d_etre: "Répartir le travail sur l'appareil qui a de la place (l'eau, Ocyan 16/12 18:40) et le garder vivant sans personne."
+    mission: "Nomad fait X = chaque travail qu'on lui donne tourne sur un appareil, est relancé s'il tombe et se trouve par son nom (découverte native)."
+    question_live: "Chaque service confié à Nomad répond-il en ce moment à l'adresse que Nomad donne pour son nom ?"
+    type: "garde"
+    objectif: "95 % des sondes réussies sur les services trouvés par la découverte de Nomad, et le canari relancé puis rejoint au moins une fois par heure"
+    sli_requete: "probe_success du job nomad-services (Prometheus trouve chaque service par nomad_sd_configs, blackbox le sonde)"
+    slo_seuil: "0.95"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
+    verificateur: "Prometheus de la tour (nomad_sd_configs + blackbox_exporter), lu par Gatus slo-nomad et canari-nomad"
+    canari: "job canari-nomad : sa tâche s'arrête seule toutes les 15 minutes (panne injectée) ; Nomad doit la relancer, la réinscrire sous son nom, et blackbox doit la rejoindre"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "serveur Nomad de la tour, clients Nomad (tour, VPS), maillage Headscale, Prometheus et blackbox de la tour"
+spec:
+  service: nomad
+  description: "Part des sondes réussies sur les services que Prometheus trouve par la découverte native de Nomad."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(sum_over_time(probe_success{job="nomad-services",service!="canari-nomad"}[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(count_over_time(probe_success{job="nomad-services",service!="canari-nomad"}[{{.window}}]))
+      target: 0.95
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true

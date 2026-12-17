@@ -45,7 +45,38 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter]
+   prefect-exporter, langfuse, statsd-exporter, nomad, nomad-autoscaler]
+# Nomad (Issue #47) : API du serveur (découverte native des services) et agents dont Prometheus lit les métriques.
+verite_nomad_api: "http://{{ nomad_serveur_adresse }}:4646"
+verite_nomad_agents:
+  vps: "100.64.0.1:4646"
+  tour: "100.64.0.2:4646"
+# Preuve etat/nomad.txt (Issue #47) : réponses de Prometheus (vérificateur) lues à chaque passage complet. Les requêtes
+# santé, slo et canari sont celles des sondes Gatus nomad-agents, slo-nomad et canari-nomad, mot pour mot.
+verite_nomad_mesures:
+  - {cle: sante, requete: 'min(up{job="nomad"}) == 1 and on() count(nomad_client_unallocated_cpu) >= 2'}
+  - cle: slo
+    requete: >-
+      1 - (slo:sli_error:ratio_rate5m{sloth_service="nomad"}
+      > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service="nomad"}))
+  - {cle: erreur_5m, requete: 'slo:sli_error:ratio_rate5m{sloth_service="nomad"}'}
+  - cle: canari
+    requete: >-
+      sum(increase(nomad_client_allocs_restart{exported_job="canari-nomad"}[1h])) > 0
+      and on() max_over_time(probe_success{job="nomad-services",service="canari-nomad"}[15m]) == 1
+  - {cle: relances_canari_1h, requete: 'sum(increase(nomad_client_allocs_restart{exported_job="canari-nomad"}[1h]))'}
+  - {cle: sondes, requete: 'probe_success{job="nomad-services"}'}
+  - cle: as_slo
+    requete: >-
+      1 - (slo:sli_error:ratio_rate5m{sloth_service="nomad-autoscaler"}
+      > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service="nomad-autoscaler"}))
+  - {cle: as_politiques, requete: 'max(nomad_autoscaler_policy_total_num)'}
+  - {cle: as_evaluations_1h, requete: 'sum(increase(nomad_autoscaler_scale_evaluate_ms_count[1h]))'}
+  - {cle: cpu_maintenant, requete: 'machine:cpu_occupe:pourcent'}
+  - {cle: cpu_1h, requete: 'avg_over_time(machine:cpu_occupe:pourcent[1h])'}
+  - {cle: cpu_24h, requete: 'avg_over_time(machine:cpu_occupe:pourcent[24h])'}
+  - {cle: cpu_reserve, requete: 'nomad_client_allocated_cpu'}
+  - {cle: cpu_libre, requete: 'nomad_client_unallocated_cpu'}
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
 # la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
 verite_canaris_gatus:
@@ -68,12 +99,29 @@ verite_canaris_gatus:
     requete: >-
       max_over_time(probe_success{job="canari-langfuse"}[1h]) == 1
       and on() sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[1h])) > 0
+  # Nomad (Issue #47) : la tâche du canari s'est arrêtée seule (panne injectée), Nomad l'a relancée dans l'heure, et
+  # Prometheus l'a retrouvée par son nom et jointe dans les 15 dernières minutes.
+  - nom: canari-nomad
+    requete: >-
+      sum(increase(nomad_client_allocs_restart{exported_job="canari-nomad"}[1h])) > 0
+      and on() max_over_time(probe_success{job="nomad-services",service="canari-nomad"}[15m]) == 1
+  # Nomad Autoscaler : au moins une évaluation dans l'heure et au moins 2 politiques chargées.
+  - nom: canari-nomad-autoscaler
+    requete: >-
+      sum(increase(nomad_autoscaler_scale_evaluate_ms_count[1h])) > 0
+      and on() max(nomad_autoscaler_policy_total_num) >= 2
 # Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
 verite_sante_gatus:
   - nom: prometheus-prefect-exporter
     requete: 'max(up{job="prefect"}) == 1 and on() max(prefect_exporter_stream_connected) == 1'
   - nom: statsd-exporter-langfuse
     requete: 'max(up{job="langfuse"}) == 1'
+  # Nomad (Issue #47) : chaque agent (tour et VPS) lu en ce moment, et les 2 clients annoncent leur place libre.
+  - nom: nomad-agents
+    requete: 'min(up{job="nomad"}) == 1 and on() count(nomad_client_unallocated_cpu) >= 2'
+  # Nomad Autoscaler (Issue #47) : Prometheus lit ses métriques en ce moment, à l'adresse que Nomad donne pour son nom.
+  - nom: nomad-autoscaler-vivant
+    requete: 'max(up{job="nomad-autoscaler"}) == 1'
 # Exporteurs lus par Prometheus (tour) : PrefectHQ/prometheus-prefect-exporter (rôle prefect_serveur) et
 # prometheus/statsd_exporter de Langfuse (rôle langfuse_tour).
 verite_prefect_exporteur: "127.0.0.1:9394"

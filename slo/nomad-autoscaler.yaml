@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: nomad-autoscaler-evalue-sans-erreur
+  displayName: Le Nomad Autoscaler évalue ses politiques sans erreur
+  annotations:
+    raison_d_etre: "Ajouter ou retirer des copies selon la charge réelle, pour que l'eau aille partout où elle peut aller (Ocyan 15/12 23:12)."
+    mission: "Nomad Autoscaler fait X = il évalue chaque politique de mise à l'échelle des jobs et applique le nombre de copies voulu, sans erreur."
+    question_live: "L'autoscaler évalue-t-il en ce moment les politiques des jobs sans erreur ?"
+    type: "cadencé"
+    objectif: "99 % des évaluations et des mises à l'échelle sans erreur, au moins une évaluation par heure, au moins 2 politiques chargées"
+    sli_requete: "nomad_autoscaler_scale_evaluate_ms_count sur ce même total plus les erreurs (source de politiques et mises à l'échelle)"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; évaluation vue au moins une fois par heure"
+    verificateur: "Prometheus de la tour (lit /v1/metrics de l'autoscaler, trouvé par son nom dans Nomad), lu par Gatus slo-nomad-autoscaler et canari-nomad-autoscaler"
+    canari: "aucun (cadencé) ; Gatus exige au moins une évaluation par heure et 2 politiques (canari-nomad, prefect-worker-commun)"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "Nomad (API du client local, nomad-apm), jobs avec un bloc scaling"
+spec:
+  service: nomad-autoscaler
+  description: "Part des évaluations sans erreur de source de politique ni de mise à l'échelle."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(nomad_autoscaler_scale_evaluate_ms_count[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(nomad_autoscaler_scale_evaluate_ms_count[{{.window}}])) + sum(increase(nomad_autoscaler_policy_source_error_count[{{.window}}]) or vector(0)) + sum(increase(nomad_autoscaler_scale_invoke_error_count[{{.window}}]) or vector(0))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true

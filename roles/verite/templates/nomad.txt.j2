@@ -1,0 +1,78 @@
+{# Issue #47 : preuve de Nomad selon la charte des statuts (docs/CHARTE_STATUTS.md). Rien ici n'est écrit à la main :
+   chaque chiffre vient de Prometheus de la tour (vérificateur) ou de l'API du serveur Nomad, lus à ce passage. #}
+{% set p = {} %}
+{% for r in verite_nomad_prom.results %}
+{%   set ok = (r.status | default(0)) == 200 %}
+{%   set _ = p.update({r.item.cle: {'lu': ok, 'res': ((r.json | default({})).get('data', {}).get('result', []) if ok else [])}}) %}
+{% endfor %}
+{% macro un(cle) -%}{{ ('%g' | format(p[cle].res[0].value[1] | float)) if p[cle].res else '' }}{%- endmacro %}
+{% set vert = {} %}
+{% for cle in ['sante', 'slo', 'canari', 'as_slo'] %}
+{%   set _ = vert.update({cle: (p[cle].res | length > 0) and (p[cle].res[0].value[1] | float) == 1}) %}
+{% endfor %}
+{% set a = {} %}
+{% for r in verite_nomad_api_lu.results %}
+{%   set _ = a.update({r.item: (r.json if (r.status | default(0)) == 200 else none)}) %}
+{% endfor %}
+{% set noeuds = a.nodes or [] %}
+{% set prets = noeuds | selectattr('Status', 'equalto', 'ready') | list %}
+{# Même règle que compte_modules.py (etat/vrai_compte.txt) : la fiche de Nomad (numéro 42) est complète (Conftest). #}
+{% if not p.sante.lu %}
+{%   set niveau = 'NON MESURÉ (Prometheus injoignable)' %}
+{% elif p.slo.res and vert.slo and vert.canari %}
+{%   set niveau = '5 EN SERVICE' %}
+{% elif p.slo.res and vert.slo %}
+{%   set niveau = '4 RÉPOND (SLO tenu, canari pas encore traité dans l\'heure)' %}
+{% elif p.slo.res and vert.sante %}
+{%   set niveau = 'DÉGRADÉ (répond, SLO raté)' %}
+{% elif vert.sante %}
+{%   set niveau = '4 RÉPOND (aucune mesure de SLO encore)' %}
+{% elif prets %}
+{%   set niveau = '3 DÉMARRÉ (nœuds prêts dans l\'API, sonde de santé rouge)' %}
+{% else %}
+{%   set niveau = '1 DÉCIDÉ (aucun nœud prêt lu)' %}
+{% endif %}
+{% set err = un('erreur_5m') %}
+nomad : {{ niveau }} ({{ ('erreur 5 min %.2f %% pour un budget de 5 %%' | format(err | float * 100)) if err != '' else 'erreur 5 min non mesurée' }}, {{ now(utc=false).strftime('%d/%m %H:%M') }})
+Calculé depuis Prometheus de la tour ({{ verite_url_depuis_vps }}) : santé nomad-agents {{ 'VERTE' if vert.sante else 'ROUGE' }}, slo-nomad {{ 'VERT' if vert.slo else ('ROUGE' if p.slo.res else 'SANS MESURE') }}, canari-nomad {{ 'VERT' if vert.canari else 'ROUGE' }} ({{ un('relances_canari_1h') | default('?', true) }} relance(s) du canari dans l'heure). Source officielle du niveau : etat/vrai_compte.txt.
+nomad-autoscaler : slo-nomad-autoscaler {{ 'VERT' if vert.as_slo else ('ROUGE' if p.as_slo.res else 'SANS MESURE') }}, {{ un('as_politiques') | default('?', true) }} politique(s) chargée(s), {{ un('as_evaluations_1h') | default('?', true) }} évaluation(s) dans l'heure
+
+CPU par machine (node_exporter, règle machine:cpu_occupe:pourcent) ; objectif VPS sous 25 % :
+{% for r in p.cpu_maintenant.res %}
+{%   set m = r.metric.machine | default('?') %}
+{%   set h = p.cpu_1h.res | selectattr('metric.machine', 'equalto', m) | list %}
+{%   set j = p.cpu_24h.res | selectattr('metric.machine', 'equalto', m) | list %}
+- {{ m }} : maintenant {{ '%.1f' | format(r.value[1] | float) }} % ; moyenne 1 h {{ ('%.1f' | format(h[0].value[1] | float)) if h else '?' }} % ; moyenne 24 h {{ ('%.1f' | format(j[0].value[1] | float)) if j else '?' }} %{{ ' ; VPS sous 25 % : ' ~ ('OUI' if (r.value[1] | float) < 25 else 'NON') if m == 'vps' else '' }}
+{% else %}
+- NON MESURÉ (aucune réponse de Prometheus)
+{% endfor %}
+
+Nœuds (API Nomad {{ verite_nomad_api }}) :
+{% if a.nodes is none %}
+- NON MESURÉ (API Nomad injoignable)
+{% else %}
+{%   for n in noeuds | sort(attribute='Name') %}
+{%     set res = p.cpu_reserve.res | selectattr('metric.host', 'equalto', n.Name) | list %}
+{%     set lib = p.cpu_libre.res | selectattr('metric.host', 'equalto', n.Name) | list %}
+- {{ n.Name }} : {{ n.Status }}, classe {{ n.NodeClass | default('?', true) }}, placement {{ n.SchedulingEligibility }} ; CPU réservé par les jobs {{ (res[0].value[1] | int) if res else '?' }} MHz, libre {{ (lib[0].value[1] | int) if lib else '?' }} MHz
+{%   endfor %}
+{% endif %}
+
+Jobs et allocations (API Nomad) :
+{% if a.jobs is none or a.allocations is none %}
+- NON MESURÉ (API Nomad injoignable)
+{% else %}
+{%   for j in a.jobs | sort(attribute='ID') %}
+{%     set allocs = a.allocations | selectattr('JobID', 'equalto', j.ID) | selectattr('ClientStatus', 'equalto', 'running') | list %}
+{%     set relances = namespace(n=0) %}
+{%     for al in allocs %}{% for t in (al.TaskStates | default({}, true)).values() %}{% set relances.n = relances.n + (t.Restarts | default(0)) %}{% endfor %}{% endfor %}
+- {{ j.ID }} ({{ j.Type }}, {{ j.Status }}) : {{ allocs | length }} en marche sur {{ allocs | map(attribute='NodeName') | unique | join(', ') or 'aucun nœud' }} ; {{ relances.n }} relance(s) faite(s) par Nomad
+{%   endfor %}
+{% endif %}
+
+Services trouvés par leur nom (découverte native de Nomad) et sondés par blackbox à cette adresse :
+{% for s in p.sondes.res | sort(attribute='metric.service') %}
+- {{ s.metric.service | default('?') }} sur le nœud {{ s.metric.nomad_node | default('?') }} : {{ 'RÉPOND' if s.value[1] == '1' else 'NE RÉPOND PAS' }}
+{% else %}
+- aucun service trouvé ({{ 'Prometheus injoignable' if not p.sondes.lu else 'aucune cible nomad-services' }})
+{% endfor %}

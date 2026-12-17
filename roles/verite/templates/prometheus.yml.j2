@@ -36,6 +36,38 @@ scrape_configs:
 {% for m, cible in verite_machines.items() %}
       - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
 {% endfor %}
+  # Nomad (Issue #47) : métriques de chaque agent (placement, relances, CPU des allocations et des machines).
+  - job_name: nomad
+    metrics_path: /v1/metrics
+    params: {format: [prometheus]}
+    static_configs:
+{% for m, cible in verite_nomad_agents.items() %}
+      - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
+{% endfor %}
+  # Découverte native de Nomad (provider nomad) : Prometheus trouve chaque service PAR SON NOM, sans adresse écrite,
+  # et blackbox le sonde sur le chemin de son étiquette « sante=/chemin ». C'est le SLI de slo/nomad.yaml.
+  - job_name: nomad-services
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    nomad_sd_configs:
+      - {server: "{{ verite_nomad_api }}", refresh_interval: 30s}
+    relabel_configs:
+      - {source_labels: [__meta_nomad_service], target_label: service}
+      - {source_labels: [__meta_nomad_node_id], target_label: nomad_node}
+      - {target_label: __tmp_chemin, replacement: /}
+      - {source_labels: [__meta_nomad_tags], regex: '.*,sante=([^,]+),.*', target_label: __tmp_chemin, replacement: '$1'}
+      - {source_labels: [__address__, __tmp_chemin], separator: "", target_label: __param_target, replacement: 'http://$1'}
+      - {source_labels: [__meta_nomad_service], target_label: instance}
+      - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
+  # Nomad Autoscaler, trouvé par son nom dans Nomad (slo/nomad-autoscaler.yaml).
+  - job_name: nomad-autoscaler
+    metrics_path: /v1/metrics
+    params: {format: [prometheus]}
+    nomad_sd_configs:
+      - {server: "{{ verite_nomad_api }}", refresh_interval: 30s}
+    relabel_configs:
+      - {source_labels: [__meta_nomad_service], regex: nomad-autoscaler, action: keep}
+      - {target_label: instance, replacement: nomad-autoscaler}
   - job_name: canaris
     metrics_path: /probe
     params: {module: [http_2xx]}

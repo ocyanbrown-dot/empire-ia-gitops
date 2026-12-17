@@ -75,3 +75,35 @@
     dest: "{{ dossier_empire }}/etat/garde_derive.txt"
     mode: "0644"
   changed_when: false  # rapport réécrit à chaque passage (heure comprise), pas une configuration
+
+# Nomad EN SERVICE (Issue #47) : preuve etat/nomad.txt, réécrite à chaque passage. Chaque job, chaque nœud, la santé
+# de chaque service et le CPU du VPS. Le niveau est calculé ici depuis les réponses de Prometheus (vérificateur
+# indépendant), avec les requêtes des sondes Gatus nomad-agents, slo-nomad et canari-nomad ; jamais écrit à la main.
+# Lecture seule (module uri officiel) ; une source injoignable est écrite NON MESURÉ, jamais devinée.
+- name: Nomad, réponses de Prometheus (santé, SLO, canari, sondes des services, CPU)
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ item.requete | urlencode }}"
+    return_content: true
+    timeout: 15
+  loop: "{{ verite_nomad_mesures }}"
+  loop_control: {label: "{{ item.cle }}"}
+  register: verite_nomad_prom
+  failed_when: false
+  check_mode: false
+
+- name: Nomad, nœuds, jobs et allocations lus dans l'API du serveur
+  ansible.builtin.uri:
+    url: "{{ verite_nomad_api }}/v1/{{ item }}"
+    return_content: true
+    timeout: 15
+  loop: [nodes, jobs, allocations]
+  register: verite_nomad_api_lu
+  failed_when: false
+  check_mode: false
+
+- name: Nomad, preuve etat/nomad.txt
+  ansible.builtin.template:
+    src: nomad.txt.j2
+    dest: "{{ dossier_empire }}/etat/nomad.txt"
+    mode: "0644"
+  changed_when: false  # rapport réécrit à chaque passage (heure comprise), pas une configuration

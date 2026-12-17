@@ -25,6 +25,7 @@ job "autoscaler" {
       name     = "nomad-autoscaler"
       provider = "nomad"
       port     = "http"
+      tags     = ["sante=/v1/health", "metriques=/v1/metrics"]
 
       check {
         type     = "http"
@@ -72,6 +73,12 @@ apm "nomad-apm" {
 }
 strategy "target-value" {
   driver = "target-value"
+}
+# Métriques sur /v1/metrics?format=prometheus, lues par Prometheus de la tour qui trouve l'autoscaler par son nom
+# dans Nomad (slo/nomad-autoscaler.yaml, Issue #47).
+telemetry {
+  prometheus_metrics = true
+  disable_hostname   = true
 }
 EOT
       }

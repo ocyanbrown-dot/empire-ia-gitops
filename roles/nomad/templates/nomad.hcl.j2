@@ -33,6 +33,11 @@ client {
   node_pool  = "{{ 'portable' if nomad_classe == 'portable' else 'default' }}"
   servers    = ["{{ nomad_serveur_adresse }}"]
 
+  # Ports des tâches sur le maillage (Issue #47) : sans cette ligne, Nomad prend l'interface de la route par défaut,
+  # donc l'IP publique du VPS et l'IP du réseau local de la tour. Sur tailscale0, chaque service inscrit dans la
+  # découverte native de Nomad est joignable de toutes nos machines, jamais d'Internet.
+  network_interface = "tailscale0"
+
   reserved {
     cpu    = {{ nomad_cpu_reserve }}
     memory = {{ nomad_memoire_reserve }}
