@@ -42,8 +42,10 @@ def lancer(argv):
 
 def unites_actives(user):
     base = ["systemctl"] + (["--user"] if user else [])
-    sortie = lancer(base + ["list-units", "--type=service,scope", "--state=active", "--no-legend", "--plain"])
-    noms = [l.split()[0] for l in sortie.splitlines() if l.strip()]
+    sortie = lancer(base + ["list-units", "--type=service,scope", "--state=active,activating,deactivating,reloading",
+                                 "--no-legend", "--plain"])
+    # user@N.service contient toutes les unités utilisateur : le compter en plus les compterait deux fois.
+    noms = [l.split()[0] for l in sortie.splitlines() if l.strip() and not l.split()[0].startswith("user@")]
     res = {}
     for i in range(0, len(noms), 80):
         bloc = lancer(base + ["show", "-p", "Id", "-p", "CPUUsageNSec", "-p", "ActiveEnterTimestampMonotonic"]
@@ -78,8 +80,11 @@ def lire_journal(texte, user):
             e = json.loads(ligne)
         except ValueError:
             continue
-        unite = e.get("USER_UNIT") if user else e.get("UNIT")
-        unite = unite or e.get("UNIT") or e.get("USER_UNIT")
+        # Journal système : seulement ses unités (UNIT) ; les fins d'unités utilisateur (USER_UNIT) y figurent aussi
+        # et sont lues par journalctl --user : les prendre ici les compterait deux fois.
+        unite = e.get("USER_UNIT") if user else (None if e.get("USER_UNIT") else e.get("UNIT"))
+        if unite and unite.startswith("user@"):
+            continue
         cpu = e.get("CPU_USAGE_NSEC")
         if unite and isinstance(cpu, str) and cpu.isdigit():
             fins.append((int(e.get("__REALTIME_TIMESTAMP", "0")) / 1e6, unite, int(cpu)))
@@ -120,12 +125,16 @@ def calculer(ancien, neuf, fins):
                 # Invocation née dans la fenêtre (absente du relevé d'avant, ou relancée depuis) : tout compte.
                 # Née avant sans figurer au relevé d'avant : part inconnue, rien n'est inventé.
                 ajouter(unite, ns, portee)
-    for t, unite, ns, portee in fins:
+    deja = set()
+    for t, unite, ns, portee in sorted(fins):
         if t < ancien["t"]:
             continue
         vieux = ancien[portee].get(unite)
-        if vieux and unite not in neuf[portee]:
-            ns -= vieux[0]  # la part d'avant la fenêtre était déjà dans l'ancien relevé
+        if vieux and (portee, unite) not in deja:
+            # La première fin après l'ancien relevé est celle de l'invocation qui tournait alors : sa part d'avant la
+            # fenêtre y était déjà comptée. Les fins suivantes sont des invocations nées dans la fenêtre.
+            ns -= vieux[0]
+            deja.add((portee, unite))
         ajouter(unite, ns, portee)
     duree = neuf["t"] - ancien["t"]
     capacite = duree * neuf["coeurs"]
@@ -196,13 +205,16 @@ def tester():
     j = json.dumps({"USER_UNIT": "empire-gitops.service", "CPU_USAGE_NSEC": "300000000000",
                     "__REALTIME_TIMESTAMP": "1500000000"})
     assert lire_journal(j, True) == [(1500.0, "empire-gitops.service", 300000000000)]
+    assert lire_journal(j, False) == []  # une fin d'unité utilisateur lue dans le journal système n'est pas comptée
     ancien = {"t": 1000.0, "mono": 100.0, "occupe_s": 0.0, "coeurs": 2,
-              "sys": {"x.service": [10_000_000_000, "1"]}, "user": {"y.service": [5_000_000_000, "2"]}}
+              "sys": {"x.service": [10_000_000_000, "1"]},
+              "user": {"y.service": [5_000_000_000, "2"], "relance.service": [600_000_000_000, "3"]}}
     neuf = {"t": 2800.0, "occupe_s": 900.0, "coeurs": 2,
             "sys": {"x.service": [70_000_000_000, "1"], "neuve.scope": [4_000_000_000, "500000000"],
                     "ancienne.service": [99_000_000_000, "50000000"]}, "user": {}}
     fins = [(1500.0, "empire-gitops.service", 300_000_000_000, "user"),
-            (2000.0, "y.service", 25_000_000_000, "user"), (900.0, "vieux.service", 9_000_000_000, "user")]
+            (2000.0, "y.service", 25_000_000_000, "user"), (900.0, "vieux.service", 9_000_000_000, "user"),
+            (1200.0, "relance.service", 601_000_000_000, "user"), (2500.0, "relance.service", 2_000_000_000, "user")]
     r = calculer(ancien, neuf, fins)
     g = {x["groupe"]: x for x in r["groupes"]}
     assert g["empire-gitops.service"]["cpu_s"] == 300.0
@@ -210,7 +222,8 @@ def tester():
     assert g["y.service"]["cpu_s"] == 20.0  # 25 s au total, dont 5 s avant la fenêtre
     assert "vieux.service" not in g and "ancienne.service" not in g
     assert g["neuve.scope"]["cpu_s"] == 4.0
-    assert r["total_pct"] == 25.0 and r["hors_unites_pct"] == round(100 * 516 / 3600, 1)
+    assert g["relance.service"]["cpu_s"] == 3.0  # 1 s de la vieille invocation + 2 s de la nouvelle
+    assert r["total_pct"] == 25.0 and r["hors_unites_pct"] == round(100 * 513 / 3600, 1)
     print("CAUSE_OK")
     return 0
 
