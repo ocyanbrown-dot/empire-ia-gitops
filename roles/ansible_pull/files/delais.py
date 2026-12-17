@@ -24,6 +24,9 @@ ETAT = os.path.expanduser("~/empire-ia/etat")
 # Le fichier est créé par le rôle node_exporter (root) et appartient à l'utilisateur ; on l'écrit sur place.
 TEXTFILE = "/var/lib/prometheus/node-exporter/empire_gitops.prom"
 OBJECTIF_S = 300  # objectif d'Ocyan : un commit vert appliqué en moins de 5 min
+# Métriques DORA (délai de changement, fréquence de déploiement), coordination 17/12 22:02Z : histogramme Prometheus
+# officiel du délai « valide » -> appliqué ; p50/p95 = histogram_quantile, déploiements par heure = increase(..[1h]).
+SEUILS_S = (60, 120, 180, 300, 600, 1200, 1800, 3600)
 
 
 def iso(t):
@@ -60,6 +63,10 @@ def metriques(etat_compteurs, secondes, applique_ts, code):
     c = etat_compteurs
     c["appliques"] = int(c.get("appliques", 0)) + 1
     c["sous_objectif"] = int(c.get("sous_objectif", 0)) + (1 if secondes <= OBJECTIF_S else 0)
+    seaux = c.setdefault("seaux", {})
+    for s in SEUILS_S:
+        seaux[str(s)] = int(seaux.get(str(s), 0)) + (1 if secondes <= s else 0)
+    c["somme_s"] = int(c.get("somme_s", 0)) + int(secondes)
     lignes = [
         "# HELP empire_gitops_commits_appliques_total Commits verts appliqués sur la machine.",
         "# TYPE empire_gitops_commits_appliques_total counter",
@@ -76,7 +83,13 @@ def metriques(etat_compteurs, secondes, applique_ts, code):
         "# HELP empire_gitops_dernier_code_sortie Code de sortie du passage qui a appliqué le dernier commit.",
         "# TYPE empire_gitops_dernier_code_sortie gauge",
         "empire_gitops_dernier_code_sortie %s" % (code if str(code).isdigit() else "-1"),
+        "# HELP empire_gitops_valide_a_applique_secondes Délai de changement DORA : de « valide » à appliqué.",
+        "# TYPE empire_gitops_valide_a_applique_secondes histogram",
     ]
+    lignes += ['empire_gitops_valide_a_applique_secondes_bucket{le="%d"} %d' % (s, c["seaux"][str(s)]) for s in SEUILS_S]
+    lignes += ['empire_gitops_valide_a_applique_secondes_bucket{le="+Inf"} %d' % c["appliques"],
+               "empire_gitops_valide_a_applique_secondes_sum %d" % c["somme_s"],
+               "empire_gitops_valide_a_applique_secondes_count %d" % c["appliques"]]
     return "\n".join(lignes) + "\n"
 
 
@@ -138,8 +151,13 @@ def tester():
     c = {}
     t1 = metriques(c, 102, 1, 0)
     metriques(c, 430, 2, 1)
-    if c != {"appliques": 2, "sous_objectif": 1} or "empire_gitops_commits_appliques_total 1\n" not in t1:
+    t2 = metriques(c, 61, 3, 0)
+    if c["appliques"] != 3 or c["sous_objectif"] != 2 or "empire_gitops_commits_appliques_total 1\n" not in t1:
         ko.append("compteurs %s" % c)
+    for x in ('_bucket{le="60"} 0', '_bucket{le="120"} 2', '_bucket{le="300"} 2', '_bucket{le="600"} 3',
+              '_bucket{le="+Inf"} 3', "_sum 593", "_count 3"):
+        if "empire_gitops_valide_a_applique_secondes" + x + "\n" not in t2:
+            ko.append("histogramme " + x)
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
