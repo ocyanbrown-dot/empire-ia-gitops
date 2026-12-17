@@ -12,7 +12,14 @@ CPUWeight={{ gitops_cpu_poids }}
 Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
 # -n : si le passage complet tourne déjà, rien (il appliquera lui-même le dernier commit). -E 75 : ce cas sort
 # avec le code 75, que delais.py reconnaît pour ne rien écrire (sinon il lisait le clone en pleine mise à jour).
-ExecStart=/usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+# Eau (17/12) : chaque minute, ansible-pull --only-if-changed lançait Ansible (module git) juste pour voir que rien
+# n'avait bougé (1,2 s de processeur par essai sur une machine rapide, mesuré), presque toujours pour rien. Git seul
+# compare d'abord le commit de la branche sur GitHub et celui du clone : égaux = sortie 75 tout de suite, comme quand le
+# verrou est pris (rien d'appliqué, delais.py n'écrit rien). GitHub injoignable = réponse vide, donc différente :
+# ansible-pull tourne comme avant et dit lui-même ce qui ne va pas.
+SuccessExitStatus=75
+ExecStart=/bin/sh -c 'test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops \
+  /usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Délais mesurés (etat/delais.txt + etat/rythme.txt) et compte des modules, seulement quand un nouveau commit est appliqué.
 ExecStopPost=-/usr/bin/python3 {{ gitops_compte | dirname }}/delais.py %h/.cache/empire-ia-gitops $EXIT_STATUS {{ gitops_compte }}
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
