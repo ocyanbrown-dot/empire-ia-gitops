@@ -1,0 +1,309 @@
+---
+# Passage obligé (issue #49, décidé par Ocyan 17/12 21:12 UTC) : proxy officiel LiteLLM devant chaque appel Claude du VPS,
+# cache exact Redis, rappel Langfuse. Utilisateur seulement, aucun sudo. Focus : point 2 (un appel identique est servi par
+# le cache, sans modèle), point 6 (chaque appel tracé : Langfuse EN SERVICE), point 4 (preuve lue hors du proxy).
+# molecule-notest : la machine neuve du CI n'a ni le tunnel vers la tour, ni Gatus, ni Claude Code ; la règle de la preuve
+# est essayée sans réseau par preuve_passage.py --tester.
+
+- name: Docker et son greffon compose répondent
+  ansible.builtin.command:
+    argv: [docker, compose, version, --short]
+  changed_when: false
+  check_mode: false
+  tags: [molecule-notest]
+
+- name: Dossiers du proxy, de la configuration privée et des unités
+  ansible.builtin.file:
+    path: "{{ item.d }}"
+    state: directory
+    mode: "{{ item.m }}"
+  loop:
+    - {d: "{{ passage_litellm_dossier }}", m: "0755"}
+    - {d: "{{ ansible_facts.env.HOME }}/.config/empire", m: "0700"}
+    - {d: "{{ ansible_facts.env.HOME }}/.config/systemd/user", m: "0755"}
+    - {d: "{{ passage_litellm_preuve | dirname }}", m: "0755"}
+  loop_control:
+    label: "{{ item.d }}"
+
+# --- Secrets : jamais dans Git ni dans le journal ---
+- name: Mot de passe du Redis de cache (0600, généré une fois, jamais réécrit)
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_env_redis }}"
+    content: "REDIS_PASSWORD={{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}\n"
+    mode: "0600"
+    force: false
+  no_log: true
+
+# Clés du projet Langfuse de la tour, lues sur la tour par le rôle langfuse_tour (fait langfuse_canari_cles, même play
+# complet). Si la tour n'a pas été lue à ce passage, le fichier déjà posé reste tel quel.
+- name: Clés Langfuse du proxy (0600, écrites seulement quand la tour les a données)
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_env_langfuse }}"
+    content: |
+      LANGFUSE_PUBLIC_KEY={{ hostvars[passage_litellm_tour].langfuse_canari_cles.public }}
+      LANGFUSE_SECRET_KEY={{ hostvars[passage_litellm_tour].langfuse_canari_cles.secret }}
+    mode: "0600"
+  register: passage_litellm_cles
+  when:
+    - (hostvars[passage_litellm_tour].langfuse_canari_cles | default({})).public | default('') | length > 0
+    - (hostvars[passage_litellm_tour].langfuse_canari_cles | default({})).secret | default('') | length > 0
+  no_log: true
+
+- name: Le Langfuse de la tour est bien sur le port que le tunnel amène (sinon le rappel écrirait dans le vide)
+  ansible.builtin.assert:
+    that: hostvars[passage_litellm_tour].langfuse_web_url is search(':' ~ passage_litellm_langfuse_port_tour ~ '$')
+    fail_msg: >-
+      Langfuse de la tour publié sur {{ hostvars[passage_litellm_tour].langfuse_web_url }}, le tunnel langfuse-vers-vps vise
+      le port {{ passage_litellm_langfuse_port_tour }} : changer passage_litellm_langfuse_port_tour et le tunnel ensemble.
+  when: (hostvars[passage_litellm_tour].langfuse_web_url | default('')) | length > 0
+  tags: [molecule-notest]
+
+# Si le lancement casse, le bloc « always » remet quand même Claude Code sur sa route directe (le proxy ne doit jamais
+# couper Claude sur le VPS), puis le passage finit rouge en le disant.
+- name: Proxy LiteLLM lancé et jugé prêt
+  block:
+    # --- Configuration officielle, compose, puis les conteneurs ---
+    - name: Configuration du proxy LiteLLM (clés officielles de docs.litellm.ai/docs/proxy/configs)
+      ansible.builtin.template:
+        src: config.yaml.j2
+        dest: "{{ passage_litellm_dossier }}/config.yaml"
+        mode: "0644"
+      register: passage_litellm_conf
+
+    - name: Compose du proxy (LiteLLM + Redis, images figées par empreinte)
+      ansible.builtin.template:
+        src: compose.yaml.j2
+        dest: "{{ passage_litellm_dossier }}/compose.yaml"
+        mode: "0644"
+
+    - name: Compose relu par Docker avant tout lancement (refusé = rien ne change)
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ passage_litellm_projet }}", -f, "{{ passage_litellm_dossier }}/compose.yaml", config, --quiet]
+      changed_when: false
+      check_mode: false
+      tags: [molecule-notest]
+
+    - name: Conteneurs lancés (recréés seulement si le compose a changé ; attente de leur sonde de santé)
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ passage_litellm_projet }}", -f, "{{ passage_litellm_dossier }}/compose.yaml",
+               up, -d, --quiet-pull, --remove-orphans, --wait, --wait-timeout, "300"]
+      register: passage_litellm_up
+      changed_when: passage_litellm_up.stderr is search('(Started|Recreated|Created|Pulled)')
+      when: not ansible_check_mode
+      tags: [molecule-notest]
+
+    # Le proxy lit config.yaml et les clés Langfuse au démarrage seulement : relancé quand l'un d'eux change.
+    - name: Proxy relancé pour relire sa configuration ou ses clés Langfuse
+      ansible.builtin.command:
+        argv: [docker, compose, -p, "{{ passage_litellm_projet }}", -f, "{{ passage_litellm_dossier }}/compose.yaml",
+               up, -d, --force-recreate, --no-deps, --wait, --wait-timeout, "300", litellm]
+      changed_when: true
+      when:
+        - not ansible_check_mode
+        - passage_litellm_conf is changed or passage_litellm_cles is changed  # noqa: no-handler (sonde de santé juste après)
+        - passage_litellm_up is not changed
+      tags: [molecule-notest]
+
+    - name: Le proxy répond (sonde officielle /health/liveliness)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_url }}/health/liveliness"
+        timeout: 10
+      register: passage_litellm_sante
+      until: passage_litellm_sante.status == 200
+      retries: 12
+      delay: 10
+      failed_when: false   # jugé plus bas, après que Claude Code a été remis sur sa route directe si le proxy est tombé
+      when: not ansible_check_mode
+      tags: [molecule-notest]
+
+    - name: Le cache Redis du proxy répond (/cache/ping officiel)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_url }}/cache/ping"
+        timeout: 15
+        return_content: true
+      register: passage_litellm_cache
+      failed_when: false   # jugé plus bas (passage_litellm_pret)
+      when: not ansible_check_mode
+      tags: [molecule-notest]
+
+    # Passage direct jusqu'à Anthropic, sans dépenser un appel : un faux jeton OAuth (jamais un vrai) doit revenir avec le refus
+    # d'authentification d'Anthropic lui-même (AnthropicException / authentication_error). Un refus local de LiteLLM ou un nom de
+    # modèle inconnu = pas prêt, et Claude Code n'est pas routé.
+    - name: Le passage direct va jusqu'à Anthropic (faux jeton refusé par Anthropic, aucun appel de modèle)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_url }}/v1/messages"
+        method: POST
+        headers:
+          Authorization: "Bearer sk-ant-oat01-essai-passage-obligatoire-faux-jeton"
+          anthropic-version: "2023-06-01"
+        body_format: json
+        body: {model: "{{ passage_litellm_modele_essai }}", max_tokens: 1, messages: [{role: user, content: "essai"}]}
+        status_code: [-1, 200, 400, 401, 403, 404, 500, 502]
+        timeout: 30
+        return_content: true
+      register: passage_litellm_essai
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [molecule-notest]
+
+    - name: Proxy prêt à porter Claude Code (répond, cache sain, passage direct jusqu'à Anthropic)
+      ansible.builtin.set_fact:
+        passage_litellm_pret: >-
+          {{ (passage_litellm_sante.status | default(0)) == 200
+             and (passage_litellm_cache.json.status | default('')) == 'healthy'
+             and (passage_litellm_essai.status | default(0)) == 401
+             and (passage_litellm_essai.content | default('')) is search('AnthropicException|authentication_error')
+             and (passage_litellm_essai.content | default('')) is not search('Missing Anthropic API Key') }}
+      tags: [molecule-notest]
+
+  always:
+    # --- Claude Code du VPS (Hermes, son SDK Agent, toute session claude) : réglage officiel env.ANTHROPIC_BASE_URL ---
+    - name: Réglages utilisateur de Claude Code
+      ansible.builtin.slurp:
+        src: "{{ passage_litellm_reglages_claude }}"
+      register: passage_litellm_reglages_lus
+      failed_when: false
+      tags: [molecule-notest]
+
+    - name: Réglages lus (un fichier absent vaut des réglages vides)
+      ansible.builtin.set_fact:
+        passage_litellm_reglages: >-
+          {{ (passage_litellm_reglages_lus.content | b64decode | from_json)
+             if passage_litellm_reglages_lus.content is defined else {} }}
+      tags: [molecule-notest]
+
+    # Seule la clé env.ANTHROPIC_BASE_URL change ; une adresse posée par quelqu'un d'autre n'est jamais retirée.
+    - name: Environnement voulu de Claude Code
+      ansible.builtin.set_fact:
+        passage_litellm_env_voulu: >-
+          {{ actuel | combine({'ANTHROPIC_BASE_URL': passage_litellm_url}) if route
+             else (actuel | dict2items | rejectattr('key', 'eq', 'ANTHROPIC_BASE_URL') | items2dict)
+             if actuel.ANTHROPIC_BASE_URL | default('') == passage_litellm_url else actuel }}
+      vars:
+        actuel: "{{ passage_litellm_reglages.env | default({}) }}"
+        route: "{{ passage_litellm_router_claude | bool and passage_litellm_pret | default(false) | bool }}"
+      tags: [molecule-notest]
+
+    - name: Claude Code du VPS passe par le proxy (posé si prêt, retiré sinon ; une session déjà ouverte garde son réglage)
+      ansible.builtin.copy:
+        dest: "{{ passage_litellm_reglages_claude }}"
+        content: "{{ passage_litellm_reglages | combine({'env': passage_litellm_env_voulu}) | to_nice_json(indent=2) }}\n"
+        mode: "0600"
+      when:
+        - passage_litellm_reglages is mapping
+        - passage_litellm_env_voulu is mapping
+        - passage_litellm_env_voulu != (passage_litellm_reglages.env | default({}))
+      tags: [molecule-notest]
+
+- name: Bilan, rouge si le proxy n'est pas prêt (Claude Code reste alors sur sa route directe)
+  ansible.builtin.assert:
+    that: passage_litellm_pret | default(false) | bool
+    fail_msg: >-
+      Proxy LiteLLM pas prêt : santé {{ passage_litellm_sante.status | default('aucune') }}, cache
+      {{ passage_litellm_cache.json.status | default('illisible') }}, essai du passage direct {{ passage_litellm_essai.status | default('aucun') }}.
+      Claude Code du VPS n'est pas routé par le proxy.
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+# --- Gatus (VPS) : sonde de santé et battement de la preuve ---
+- name: Dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ passage_litellm_gatus_confd }}"
+  register: passage_litellm_confd
+  tags: [molecule-notest]
+
+- name: Sondes Gatus passage-litellm-sante et passage-litellm-preuve
+  ansible.builtin.template:
+    src: 60-passage.yaml.j2
+    dest: "{{ passage_litellm_gatus_confd }}/{{ passage_litellm_gatus_fichier }}"
+    mode: "0644"
+  register: passage_litellm_conf_gatus
+  when: passage_litellm_confd.stat.exists
+  tags: [molecule-notest]
+
+- name: Le changement de config Gatus est commité avec sa raison (la dérive le verrait sinon)
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+    git add services/gatus/conf.d/{{ passage_litellm_gatus_fichier }}
+    git diff --cached --quiet -- services/gatus/conf.d/{{ passage_litellm_gatus_fichier }} && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sondes du passage obligé (rôle passage_litellm du dépôt GitOps, issue #49)" \
+      -- services/gatus/conf.d/{{ passage_litellm_gatus_fichier }}
+    echo commite
+  args:
+    executable: /bin/bash
+  register: passage_litellm_commit_gatus
+  changed_when: "'commite' in passage_litellm_commit_gatus.stdout"
+  when: passage_litellm_conf_gatus is changed and not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      case "$f" in *passage-gatus.env) continue;; esac
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: passage_litellm_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Jeton Gatus du battement de la preuve (0600)
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_gatus_env }}"
+    content: "GATUS_TOKEN={{ passage_litellm_gatus_jeton_env | default('', true) or passage_litellm_jeton.stdout | default('') }}\n"
+    mode: "0600"
+  when: (passage_litellm_gatus_jeton_env | default('', true) or passage_litellm_jeton.stdout | default('')) | length > 0
+  no_log: true
+  tags: [molecule-notest]
+
+# --- Preuve toutes les 15 min ---
+- name: Script de la preuve
+  ansible.builtin.copy:
+    src: preuve_passage.py
+    dest: "{{ passage_litellm_dossier }}/preuve_passage.py"
+    mode: "0755"
+
+- name: Règles de la preuve essayées sur place (sans réseau)
+  ansible.builtin.command:
+    argv: [python3, -I, "{{ passage_litellm_dossier }}/preuve_passage.py", --tester]
+  register: passage_litellm_essai_preuve
+  changed_when: false
+  failed_when: "'PREUVE_PASSAGE_OK' not in passage_litellm_essai_preuve.stdout"
+  check_mode: false
+
+- name: Unités de la preuve (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [passage-preuve.service, passage-preuve.timer]
+  register: passage_litellm_unites
+
+- name: Minuterie de la preuve active
+  ansible.builtin.systemd_service:
+    name: passage-preuve.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ passage_litellm_unites.changed }}"
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Première preuve tout de suite (en tâche de fond) au lieu d'attendre la minuterie
+  ansible.builtin.systemd_service:
+    name: passage-preuve.service
+    scope: user
+    state: started
+    no_block: true
+  when: not ansible_check_mode and passage_litellm_unites.changed  # noqa: no-handler
+  tags: [molecule-notest]

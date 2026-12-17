@@ -27,6 +27,12 @@ tunnels_autossh:
     description: "ntfy du VPS visible sur la tour en 127.0.0.1:{{ ntfy_port_tour }} (canari ntfy, Alertmanager)"
     options: "-R 127.0.0.1:{{ ntfy_port_tour }}:{{ ntfy_local_cible }}"
     hote: tour
+  # Passage obligé (rôle passage_litellm, Ocyan 17/12 21:12 UTC, issue #49) : le rappel Langfuse du proxy LiteLLM du VPS
+  # écrit dans le Langfuse de la tour (127.0.0.1:3100 sur la tour), vu sur le VPS en 127.0.0.1:13100, sans l'ouvrir au maillage.
+  - nom: langfuse-vers-vps
+    description: "Langfuse de la tour visible sur le VPS en 127.0.0.1:13100 (traces du proxy LiteLLM)"
+    options: "-L 127.0.0.1:13100:127.0.0.1:3100"
+    hote: tour
 
 # Adresse locale de ntfy sur le VPS (NTFY_LOCAL de ~/.config/empire/ntfy.env, jamais dans Git), cible du tunnel
 # ntfy-vers-tour. Sans NTFY_LOCAL : l'adresse du conteneur ntfy que Gatus sonde (conf.d/00-base.yaml).

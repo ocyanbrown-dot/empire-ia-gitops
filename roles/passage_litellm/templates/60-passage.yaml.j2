@@ -1,0 +1,14 @@
+# Géré par GitOps (rôle passage_litellm). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Passage obligé (proxy LiteLLM, décidé par Ocyan 17/12 21:12 UTC, issue #49).
+#  - {{ passage_litellm_gatus_sante }} : le proxy répond (RÉPOND, niveau 4).
+#  - {{ passage_litellm_gatus_preuve }} : battement poussé par la preuve quand des appels passés par le proxy sont tracés dans
+#    Langfuse dans l'heure (travail réel, lu dans Langfuse et non dans le proxy). Rouge tout de suite si la preuve échoue.
+endpoints:
+  - name: {{ passage_litellm_gatus_sante }}
+    group: {{ passage_litellm_gatus_groupe }}
+    url: "{{ passage_litellm_url }}/health/liveliness"
+    interval: 1m
+    conditions: ["[STATUS] == 200"]
+    alerts: [{type: custom, failure-threshold: 2}]
+external-endpoints:
+  - {name: {{ passage_litellm_gatus_preuve }}, group: {{ passage_litellm_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ passage_litellm_gatus_battement }}}, alerts: [{type: custom, failure-threshold: 1}]}

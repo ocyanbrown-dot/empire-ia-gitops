@@ -1,0 +1,8 @@
+[Unit]
+Description=Passage obligé : preuve toutes les 15 min
+[Timer]
+OnCalendar={{ passage_litellm_preuve_heure }}
+RandomizedDelaySec=60
+Persistent=true
+[Install]
+WantedBy=timers.target

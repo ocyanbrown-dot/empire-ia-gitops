@@ -1,0 +1,33 @@
+# Géré par GitOps (rôle passage_litellm). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Configuration officielle du proxy LiteLLM (docs.litellm.ai/docs/proxy/configs). Aucun secret ici : le mot de passe de
+# Redis et les clés Langfuse arrivent par l'environnement (fichiers 0600 du VPS).
+model_list:
+  # Abonnement Claude en passage direct (docs.litellm.ai/docs/tutorials/claude_code_max_subscription) : aucune clé API
+  # configurée, LiteLLM transmet le jeton OAuth de l'appelant (en-tête Authorization) à Anthropic avec l'en-tête bêta OAuth.
+  - model_name: "anthropic/*"
+    litellm_params:
+      model: "anthropic/*"
+  # GLM flash seulement (Ocyan 16/12 17:57), par agentgateway du VPS ; l'appelant est nommé pour les budgets de la passerelle.
+  - model_name: "{{ passage_litellm_glm_alias }}"
+    litellm_params:
+      model: "openai/{{ passage_litellm_glm_modele }}"
+      api_base: "{{ passage_litellm_glm_url }}"
+      api_key: "aucune-cle-agentgateway"
+      extra_headers:
+        X-Porte-Appelant: passage-litellm
+
+litellm_settings:
+  # Cache exact Redis (docs.litellm.ai/docs/proxy/caching) : par défaut il couvre /chat/completions et /v1/messages.
+  cache: true
+  cache_params:
+    type: redis
+    ttl: {{ passage_litellm_cache_ttl }}
+  # Chaque appel, réussi ou raté, va dans Langfuse (docs.litellm.ai/docs/proxy/logging, LANGFUSE_* dans l'environnement).
+  success_callback: ["langfuse"]
+  failure_callback: ["langfuse"]
+  # Aucun repli d'un modèle vers un autre (Ocyan 15/12 « je ne veux pas qu'il y ait aucun fallback »).
+  drop_params: false
+
+general_settings:
+  # Pas de base de données : rien à garder hors de Redis et de Langfuse.
+  disable_spend_logs: true

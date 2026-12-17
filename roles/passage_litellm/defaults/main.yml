@@ -1,0 +1,69 @@
+---
+# Passage obligé (décidé par Ocyan 17/12 21:12 UTC : « fait ce qui a a faire », « ARRANGE MOI TOUT ÇA ET FAIS MARCHER
+# LANGFUSE (EN SERVICE) »). Issue #49. Proxy officiel LiteLLM (BerriAI/litellm) sur le VPS, devant chaque appel Claude :
+#  - l'abonnement passe tel quel (méthode officielle « Claude Code Max subscription » de LiteLLM : Claude Code envoie son
+#    jeton OAuth, LiteLLM le transmet à Anthropic ; aucune clé API, aucun jeton dans Git ni dans GitHub) ;
+#  - cache exact Redis : une requête identique déjà vue est servie sans appel au modèle (FOCUS point 2, squelette) ;
+#  - rappel Langfuse : chaque appel est tracé dans le Langfuse de la tour (FOCUS point 6, Langfuse EN SERVICE).
+# Unité et port distincts de l'ancienne litellm-glm.service (retirée, inventory/hosts.yml) : le port 5798 reste à agentgateway.
+passage_litellm_dossier: "{{ ansible_facts.env.HOME }}/.local/share/passage-litellm"
+passage_litellm_projet: passage   # projet Docker Compose : conteneurs passage-litellm et passage-redis
+
+# Images officielles figées par empreinte (lues le 17/12 sur ghcr.io et Docker Hub). Renovate monte étiquette et empreinte.
+# renovate: datasource=docker depName=ghcr.io/berriai/litellm
+passage_litellm_image: "v1.114.0@sha256:083269b7619034e75be8fbbd04aa05abadcdd509cc48b786338bd81bf5754ab4"
+# renovate: datasource=docker depName=redis
+passage_litellm_image_redis: "8.8-alpine@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180"
+
+# Le proxy n'écoute que sur le bouclage du VPS. Sans master_key (les clés virtuelles de LiteLLM exigent PostgreSQL,
+# ADR 0012) : le proxy ne porte aucune clé, il ne fait que transmettre le jeton de l'appelant.
+passage_litellm_hote: 127.0.0.1
+passage_litellm_port: 4000
+passage_litellm_url: "http://{{ passage_litellm_hote }}:{{ passage_litellm_port }}"
+# Redis à lui (le 6379 du VPS appartient à la porte GLM, session Pièces) : bouclage seulement, mot de passe 0600.
+passage_litellm_redis_port: 6390
+passage_litellm_cache_ttl: 86400   # une réponse servie par le cache au plus 24 h après l'appel qui l'a produite
+passage_litellm_env_redis: "{{ ansible_facts.env.HOME }}/.config/empire/passage-redis.env"
+passage_litellm_env_langfuse: "{{ ansible_facts.env.HOME }}/.config/empire/passage-langfuse.env"
+
+# Cache sémantique (redis-semantic) : PAS allumé sur ce trafic. La doc officielle de LiteLLM (proxy/caching_semantic) dit
+# qu'il « goes badly wrong on agentic traffic » : chaque tour d'un agent ressemble au précédent, le cache rejoue une vieille
+# réponse (souvent le même appel d'outil). Tout le trafic de ce proxy est agent (Claude Code, Hermes). LiteLLM ne prend
+# qu'un type de cache à la fois ; l'exact est le seul sûr ici.
+
+# Langfuse de la tour (127.0.0.1:3100 sur la tour), vu du VPS par le tunnel langfuse-vers-vps (host_vars/vps.yml).
+passage_litellm_langfuse_port_tour: 3100
+passage_litellm_langfuse_port_local: 13100
+passage_litellm_langfuse_url: "http://127.0.0.1:{{ passage_litellm_langfuse_port_local }}"
+passage_litellm_tour: tour
+
+# GLM flash (jamais le gros modèle) par agentgateway du VPS, pour HolmesGPT et tout appelant compatible OpenAI.
+passage_litellm_glm_url: "http://127.0.0.1:5798/v1"
+passage_litellm_glm_modele: glm-5-3-flash-uncensored
+passage_litellm_glm_alias: glm-flash
+
+# Routage de Claude Code sur le VPS (réglage officiel env.ANTHROPIC_BASE_URL de ~/.claude/settings.json, qui vaut pour
+# Hermes, son SDK Agent et toute session claude du VPS). Posé seulement si, au même passage, le proxy répond ET une
+# requête sans jeton revient avec le refus d'authentification d'Anthropic (preuve que le passage direct va bien jusqu'à
+# Anthropic) ; retiré sinon. Le verrou allowedProviders (réglages gérés, root) viendra après la preuve des appels réels.
+passage_litellm_router_claude: true
+passage_litellm_reglages_claude: "{{ ansible_facts.env.HOME }}/.claude/settings.json"
+passage_litellm_modele_essai: claude-haiku-4-5
+
+# Part du VPS (eau) : conteneurs bornés.
+passage_litellm_cpus: "0.5"
+passage_litellm_memoire: 768m
+passage_litellm_redis_memoire: 256m
+
+# Preuve (etat/passage_oblige.txt) toutes les 15 min, battement Gatus seulement si des appels sont tracés dans Langfuse.
+passage_litellm_preuve: "{{ dossier_empire }}/etat/passage_oblige.txt"
+passage_litellm_preuve_heure: "*:0/15"
+passage_litellm_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
+passage_litellm_gatus_groupe: passage
+passage_litellm_gatus_sante: passage-litellm-sante
+passage_litellm_gatus_preuve: passage-litellm-preuve
+passage_litellm_gatus_battement: 1h
+passage_litellm_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+passage_litellm_gatus_fichier: 60-passage.yaml
+passage_litellm_gatus_env: "{{ ansible_facts.env.HOME }}/.config/empire/passage-gatus.env"
+passage_litellm_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
