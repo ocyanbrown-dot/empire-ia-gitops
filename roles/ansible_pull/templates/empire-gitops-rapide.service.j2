@@ -17,10 +17,15 @@ Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
 # compare d'abord le commit de la branche sur GitHub et celui du clone : égaux = sortie 75 tout de suite, comme quand le
 # verrou est pris (rien d'appliqué, delais.py n'écrit rien). GitHub injoignable = réponse vide, donc différente :
 # ansible-pull tourne comme avant et dit lui-même ce qui ne va pas.
+# Eau (17/12 22:30Z, VPS à 96 %, une centaine de commits verts en 3 h) : les passages s'enchaînaient sans répit, Ansible
+# occupait le VPS en continu et chaque commit attendait 20 à 30 min. Un passage rapide commence au plus tôt
+# {{ gitops_rapide_ecart_min }} min après la fin du précédent ; il applique alors le dernier commit, donc tous ceux arrivés entre-temps
+# (rien n'est perdu). Le marqueur n'est écrit que par un passage qui a vraiment tourné (pas la sortie 75).
 SuccessExitStatus=75
-ExecStart=/bin/sh -c 'test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops \
+ExecStart=/bin/sh -c 'test -n "$$(find "$$2" -mmin -{{ gitops_rapide_ecart_min }} 2>/dev/null)" && exit 75; test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift 2; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops %h/.cache/empire-gitops-rapide.fin \
   /usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Délais mesurés (etat/delais.txt + etat/rythme.txt) et compte des modules, seulement quand un nouveau commit est appliqué.
+ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] || touch "$$0"' %h/.cache/empire-gitops-rapide.fin
 ExecStopPost=-/usr/bin/python3 {{ gitops_compte | dirname }}/delais.py %h/.cache/empire-ia-gitops $EXIT_STATUS {{ gitops_compte }}
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
 StandardError=append:%h/empire-ia/etat/ansible-pull.log

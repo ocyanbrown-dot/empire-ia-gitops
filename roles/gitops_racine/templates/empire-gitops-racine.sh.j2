@@ -54,8 +54,14 @@ git -C "$D" checkout -q -f --detach "$N" && git -C "$D" clean -q -fdx || echec "
 r "commit $N"
 cd "$D" || echec "dossier du dépôt absent" dossier
 
-"$V/bin/ansible-galaxy" collection install -r requirements.yml -p "$V/collections" >> "$J/galaxy.log" 2>&1 \
-  || echec "collections figées non installées" collections
+# Eau (17/12 22:30Z, VPS à 96 %) : ansible-galaxy relisait les collections à chaque commit vert (une centaine ce jour-là).
+# requirements.yml inchangé depuis le dernier commit appliqué et collections déjà là : elles sont déjà les bonnes.
+if [ -n "$P" ] && [ -d "$V/collections/ansible_collections" ] && git diff --quiet "$P" "$N" -- requirements.yml 2>/dev/null; then
+  r "collections : requirements.yml inchangé, rien à réinstaller"
+else
+  "$V/bin/ansible-galaxy" collection install -r requirements.yml -p "$V/collections" >> "$J/galaxy.log" 2>&1 \
+    || echec "collections figées non installées" collections
+fi
 export ANSIBLE_COLLECTIONS_PATH="$V/collections" ANSIBLE_ROLES_PATH="$D/roles" ANSIBLE_NOCOLOR=1 ANSIBLE_LOG_PATH="$J/ansible.log"
 A() { "$V/bin/ansible-playbook" -i inventory/hosts.yml site.yml --tags root --limit "$H" -e ansible_connection=local "$@"; }
 
@@ -74,13 +80,38 @@ if [ -n "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
   LISTE=$(A --list-tasks 2>/dev/null | sed -nE 's/^ {6}(.*)\tTAGS: \[(.*)\]$/\1|\2/p')
   ROLES=$(printf '%s\n' "$LISTE" | sed -nE 's/^([A-Za-z0-9_]+) : .*/\1/p' | sort -u | tr '\n' ' ')
   if [ -n "$ROLES" ]; then
-    CHEMINS=(site.yml inventory group_vars host_vars ansible.cfg requirements.yml)
+    # Eau (17/12 22:30Z) : presque chaque PR touche site.yml (un play utilisateur de plus, un commentaire), et chacune
+    # rejouait TOUS les plays root, à blanc puis pour de vrai. site.yml ne compte que si ce que root en lit a changé :
+    # les plays tagués root entiers, et dans les autres plays, leurs hôtes, leurs variables et leurs rôles tagués root.
+    # Python d'Ansible et son YAML ; une lecture impossible = site.yml compte comme changé (rien n'est sauté).
+    site_racine() {
+      git -C "$D" show "$1:site.yml" 2>/dev/null | "$V/bin/python3" -c '
+import json, sys, yaml
+def racine(t): return "root" in (t if isinstance(t, list) else [t] if t else [])
+garde = []
+for p in yaml.safe_load(sys.stdin) or []:
+    if racine(p.get("tags")):
+        garde.append(p); continue
+    r = [x for x in p.get("roles") or [] if isinstance(x, dict) and racine(x.get("tags"))]
+    if r:
+        garde.append({k: p.get(k) for k in ("hosts", "vars", "vars_files", "become", "gather_facts", "gather_subset")} | {"roles": r})
+print(json.dumps(garde, sort_keys=True, default=str))' 2>/dev/null
+    }
+    SITE_PAREIL=non
+    if git diff --quiet "$P" "$N" -- site.yml; then
+      SITE_PAREIL=oui
+    else
+      AVANT=$(site_racine "$P"); APRES=$(site_racine "$N")
+      if [ -n "$APRES" ] && [ "$AVANT" = "$APRES" ]; then SITE_PAREIL=oui; r "site.yml changé, mais pas ce que root en lit"; fi
+    fi
+    COMMUNS=(inventory group_vars host_vars ansible.cfg requirements.yml)
+    CHEMINS=("${COMMUNS[@]}")
     for x in $ROLES; do CHEMINS+=("roles/$x"); done
-    if git diff --quiet "$P" "$N" -- "${CHEMINS[@]}"; then
+    if [ "$SITE_PAREIL" = oui ] && git diff --quiet "$P" "$N" -- "${CHEMINS[@]}"; then
       r "rien pour root : aucun fichier des plays root changé depuis $P (rôles : ${ROLES% })"
       alerte true ""; fin "rien à faire pour root"; exit 0
     fi
-    if git diff --quiet "$P" "$N" -- "${CHEMINS[@]:0:6}"; then
+    if [ "$SITE_PAREIL" = oui ] && git diff --quiet "$P" "$N" -- "${COMMUNS[@]}"; then
       CHANGES=" "; for x in $ROLES; do git diff --quiet "$P" "$N" -- "roles/$x" || CHANGES+="$x "; done
       GARDE=" "; TOUS=" "
       while IFS='|' read -r t g; do

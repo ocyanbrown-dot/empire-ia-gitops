@@ -1,3 +1,17 @@
+## 17/12 22:45Z : eau, Ansible ne tourne plus sans arrêt sur le VPS (FOCUS point 3)
+- Mesure du VPS à 22:18Z (eau.txt, eau_top_vps.txt, eau_cause_vps.txt) : 96,2 % CPU, charge 373 %. En tête :
+  Ansible (AnsiballZ 51 %, ansible-playbook root à blanc 20 %, passage rapide 4,6 %). Cause : une centaine de commits
+  verts en 3 h, chacun relance un passage rapide complet (environ 200 s de processeur) et un passage root.
+- Passage rapide : il commence au plus tôt 8 min (gitops_rapide_ecart_min) après la fin du précédent, et applique
+  alors le dernier commit, donc tous ceux arrivés entre-temps. Rien n'est perdu ; le marqueur
+  ~/.cache/empire-gitops-rapide.fin n'est écrit que par un passage qui a vraiment tourné.
+- Passage root : ansible-galaxy n'est plus relancé quand requirements.yml n'a pas changé ; site.yml ne compte comme
+  changé pour root que si ce que root en lit a changé (plays tagués root, et hôtes, variables et rôles tagués root des
+  autres plays). Sur les 40 dernières fusions de main, site.yml a changé 12 fois, dont 3 seulement pour root : 9 passages
+  root complets (essai à blanc + application) évités.
+- Essais : 6 cas de la logique du passage rapide, 4 cas de l'extrait root (play utilisateur ajouté = pareil ; play root,
+  rôle tagué root = changé ; site.yml illisible = rien sauté), bash -n, systemd-analyze verify, ansible-lint production.
+
 ## 17/12 21:40Z : eau, la tour s'applique elle-même ses rôles, le VPS ne les joue plus qu'en secours (FOCUS point 3)
 - Ocyan 17/12 21:12Z : « plus viteeee ». Temps 2 sans attendre le bilan à blanc : le filet est dans le VPS.
 - La tour (rôle ansible_pull_tour, mode appliquer) : chaque minute, Git seul compare la branche valide au clone
