@@ -41,6 +41,9 @@ budget_bascule() {
   GARDE_PLAFOND_JOUR_JETONS=$(sed -n 's/^bascule_glm_plafond_jour_jetons: //p' roles/bascule_glm/defaults/main.yml) \
   GARDE_COUPURE_SEMAINE_PCT=$(sed -n 's/^bascule_glm_coupure_semaine_pct: //p' roles/bascule_glm/defaults/main.yml) \
     python3 roles/bascule_glm/files/garde_ghost.py essai-regles --sortie "$d/essai_regles.txt"
+  # Squelette 17/12 : la voie de Hermes suit la garde (Ghost coupé = voie claude), sinon 3 appels refusés par minute.
+  mkdir -p "$d/racine/etat"
+  BASCULE_RACINE="$d/racine" python3 roles/bascule_glm/files/bascule_glm.py essai
 }
 
 promtool() {

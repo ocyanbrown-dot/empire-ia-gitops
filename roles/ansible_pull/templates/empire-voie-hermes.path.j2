@@ -1,0 +1,13 @@
+# Géré par Ansible (empire-ia-gitops). Ne pas modifier à la main : modifier le dépôt.
+# Squelette 17/12 : la voie de Hermes (glm ou claude) ne doit jamais attendre le prochain passage complet (jusqu'à 30 min).
+# bascule_glm.py écrit une ligne dans ce journal seulement quand la bascule change (pose, retrait, garde qui coupe Ghost) ;
+# systemd (fonction officielle .path, PathChanged) relance alors tout de suite le seul rôle hermes_config.
+[Unit]
+Description=Voie de Hermes réappliquée dès que la bascule GLM change
+
+[Path]
+PathChanged=%h/empire-ia/etat/bascule_glm_historique.jsonl
+Unit=empire-voie-hermes.service
+
+[Install]
+WantedBy=default.target
