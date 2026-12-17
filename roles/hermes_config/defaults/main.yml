@@ -133,6 +133,18 @@ hermes_reglages:
     deny:
       - "*claude*--cloud*"
       - "*claude-tache*lancer*"
+  # Coordinateur 17/12 20:12Z + Ocyan 18:18Z : la voie Claude de Hermes passe par le plugin officiel
+  # NousResearch/hermes-official-plugins (claude-subscription-directsdk, réglage extra_usage, README section « Extra
+  # usage ») : stop = une requête qui serait facturée en usage supplémentaire est refusée avant que Claude Code parte ;
+  # Hermes bascule alors sur ses fallback_providers (GLM). Valeur inconnue = stop selon le plugin. reserve_percent 98 :
+  # règle d'Ocyan (« à 99-98% on prévoit la passation de flambeau à glm »), le refus arrive avant la première requête
+  # facturée. Clé exacte : plugins.entries.claude-subscription-directsdk-experimental.settings.extra_usage.
+  plugins:
+    entries:
+      claude-subscription-directsdk-experimental:
+        settings:
+          extra_usage: stop
+          extra_usage_reserve_percent: 98
   # Lot 8c : agentgateway (127.0.0.1:5798) ne demande aucune clé ; sans valeur, Hermes écrivait un avertissement
   # « no resolvable api_key » à chaque appel. Valeur fixe et publique, ce n'est PAS un secret.
   providers:
