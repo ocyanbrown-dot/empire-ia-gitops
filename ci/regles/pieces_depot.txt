@@ -29,3 +29,8 @@ roles/production_flux/files/hermes/squelette_compte.sh
 roles/production_flux/files/squelette.py
 roles/production_juge/files/juge_fiabilite.py
 roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
+# 17/12 18:50Z intégration : ajoutées après le relevé, raison écrite dans CHANGEMENTS.md.
+roles/graphiti_tour/files/preuve_graphiti.py
+roles/hermes_plugins/files/canari/canari_final_kanban.py
+roles/hermes_plugins/files/canari/flow_canari_garde.py
+roles/hermes_plugins/files/empire-garde-sortie/__init__.py

@@ -1,5 +1,13 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 18:50Z : intégration, pièces ajoutées à ci/regles/pieces_depot.txt (règle F-05)
+- roles/graphiti_tour/files/preuve_graphiti.py : client de preuve de la charte (niveau 5) qui parle au serveur MCP officiel
+  de Graphiti ; aucun module officiel ne prouve qu'un fait remplacé revient invalide à la bonne date. Remplaçant visé :
+  une sonde Gatus native le jour où Gatus sait appeler un outil MCP.
+- roles/hermes_plugins (canari_final_kanban.py, flow_canari_garde.py, empire-garde-sortie/__init__.py) : livrés par le
+  commit 7a23e01 juste après le relevé des pièces ; pièce maison déjà au registre (ligne 131), remplaçant décidé
+  Guardrails AI (ligne 335), comme le dit l'entrée ADR 0013 plus bas.
+
 ## 17/12 : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du message final kanban (ADR 0013, FOCUS point 4)
 - Le plugin (crochet officiel transform_llm_output, branche platform=kanban de t_b36a141d) était hors git : nouveau rôle
   hermes_plugins, qui le dépose octet pour octet dans ~/.hermes/plugins/empire-garde-sortie et le commite dans ~/.hermes.
