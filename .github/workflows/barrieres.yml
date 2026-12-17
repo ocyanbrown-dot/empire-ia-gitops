@@ -13,9 +13,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# Une seule passe à la fois, mais jamais annulée : avant, chaque push annulait la passe en cours (4 commits de suite
+# annulés le 17/12 entre 14:50 et 15:04, « valide » bloquée 30 min). GitHub ne garde qu'une passe en attente : la plus récente.
 concurrency:
   group: barrieres
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 env:
@@ -32,6 +34,11 @@ jobs:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
       - name: Outils officiels d'Ansible (versions figées)
         run: pip install "ansible-core==2.21.7" "ansible-lint==26.11.1" jinja2 pyyaml  # même ansible-core que le VPS
+      - name: Collections en cache (clé = requirements.yml)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ansible/collections
+          key: collections-${{ hashFiles('requirements.yml') }}
       - name: Collections figées dans requirements.yml
         run: ansible-galaxy collection install -r requirements.yml
       - name: Dossier du journal d'Ansible (ansible.cfg y écrit)
@@ -104,7 +111,7 @@ jobs:
 
   molecule:
     name: 2. Molecule sur Ubuntu 24.04
-    needs: lint
+    # en même temps que le lint (gagne 1 à 2 min) ; « valide » attend toujours les deux
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -114,6 +121,11 @@ jobs:
           python3 -m venv ~/ci
           ~/ci/bin/pip install "ansible-core==2.21.7" "molecule==26.12.0"  # même ansible-core que le VPS
           echo "$HOME/ci/bin" >> "$GITHUB_PATH"
+      - name: Collections en cache (clé = requirements.yml)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ansible/collections
+          key: collections-${{ hashFiles('requirements.yml') }}
       - name: Collections figées dans requirements.yml
         run: ansible-galaxy collection install -r requirements.yml
       - name: Session systemd de l'utilisateur gardée sans connexion (linger), comme godadmin
@@ -148,6 +160,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -159,3 +172,14 @@ jobs:
             git merge-base --is-ancestor origin/valide "$GITHUB_SHA" || { echo "valide n'est pas un ancêtre de ce commit, refus"; exit 1; }
           fi
           git push origin "$GITHUB_SHA:refs/heads/valide"
+      - name: Durée des barrières notée sur le commit (git notes, lue par la machine pour etat/delais.txt)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          j=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '[.jobs[] | select(.completed_at != null) | "\(.name | split(". ")[1] | split(" ")[0])=\(((.completed_at|fromdate)-(.started_at|fromdate)))s"] | join(" ")')
+          d=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          git config user.name "Barrières" && git config user.email "barrieres@users.noreply.github.com"
+          git fetch origin refs/notes/ci:refs/notes/ci 2>/dev/null || true
+          git notes --ref=ci add -f -m "barrieres_debut=$d valide=$(date -u +%Y-%m-%dT%H:%M:%SZ) $j" "$GITHUB_SHA"
+          git push origin refs/notes/ci || echo "note non poussée (la branche valide a bien avancé)"

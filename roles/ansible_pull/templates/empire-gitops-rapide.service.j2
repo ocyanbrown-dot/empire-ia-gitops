@@ -10,7 +10,7 @@ CPUQuota={{ gitops_cpu_max }}
 Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
 # -n : si le passage complet tourne déjà, rien (il appliquera lui-même le dernier commit).
 ExecStart=/usr/bin/flock -n {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
-# Rythme mesuré : secondes entre le commit et son application, écrit seulement quand un nouveau commit a été appliqué.
-ExecStopPost=-/bin/sh -c 'd=%h/.cache/empire-ia-gitops; e=%h/empire-ia/etat; c=$$(git -C $$d rev-parse --short HEAD); [ "$$c" = "$$(cat $$e/rythme_dernier 2>/dev/null)" ] && exit 0; echo "$$(date "+%%d/%%m %%H:%%M:%%S") commit $$c appliqué $$(( $$(date +%%s) - $$(git -C $$d log -1 --format=%%ct) )) s après sa création (barrières GitHub comprises), code de sortie $$EXIT_STATUS" >> $$e/rythme.txt; echo $$c > $$e/rythme_dernier; /usr/bin/python3 {{ gitops_compte }}'
+# Délais mesurés (etat/delais.txt + etat/rythme.txt) et compte des modules, seulement quand un nouveau commit est appliqué.
+ExecStopPost=-/usr/bin/python3 {{ gitops_compte | dirname }}/delais.py %h/.cache/empire-ia-gitops $EXIT_STATUS {{ gitops_compte }}
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
 StandardError=append:%h/empire-ia/etat/ansible-pull.log

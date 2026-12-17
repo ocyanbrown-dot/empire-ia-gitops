@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : moins d'attente entre un commit et la machine (Ocyan 15:11 « pk chaque étape prend autant de temps »)
+- Mesuré sur GitHub : barrières 5,5 à 7,5 min par commit (Molecule 3,5 à 4,5 min, installation des collections 25 à 65 s
+  dans chaque job, lint avant Molecule). Et surtout : chaque push annulait la passe en cours (cancel-in-progress), si bien
+  que 64bb3c8, 6128cc0, badedbb et 6013125 ont tous été annulés ; « valide » est restée sur 9cdfd37 de 14:48 à après 15:12.
+- Barrières : plus d'annulation (une passe à la fois, la plus récente attend), lint et Molecule en même temps, collections
+  en cache (actions/cache, clé requirements.yml). Gain attendu : environ 2 min par commit, et plus aucun commit perdu.
+- La 3e barrière note sur le commit (git notes, ref ci) le début des barrières, la durée du lint et de Molecule et l'heure
+  où valide a avancé. Après chaque passage, delais.py écrit etat/delais.txt : créé, attente, barrières, valide, appliqué, total.
+
 ## 17/12 : preuve du squelette (Ocyan 13:20 « je veux plus d'appels, c'est du code maintenant »)
 - `production_flux` : squelette.py compte, dans les journaux des modules déjà là, les appels de modèle par jour (sessions
   Hermes dont cron, porte, Langfuse) et ce qui est déjà du code : tâches cron d'Hermes en `--no-agent` (option officielle),

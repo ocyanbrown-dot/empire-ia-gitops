@@ -11,6 +11,19 @@
     dest: "{{ gitops_compte }}"
     mode: "0755"
 
+- name: Où part le temps entre un commit et son application (etat/delais.txt, après chaque passage)
+  ansible.builtin.copy:
+    src: delais.py
+    dest: "{{ gitops_compte | dirname }}/delais.py"
+    mode: "0755"
+
+- name: Essai du relevé des délais
+  ansible.builtin.command:
+    argv: [python3, "{{ gitops_compte | dirname }}/delais.py", --tester]
+  register: gitops_delais_essai
+  changed_when: false
+  failed_when: gitops_delais_essai.rc != 0 or 'DELAIS_OK' not in gitops_delais_essai.stdout
+
 # 17/12 14:15 : définition d'Ocyan de « en service » ; champs SLO de chaque module, lus par le vrai compte.
 - name: Dossier de l'état
   ansible.builtin.file:
