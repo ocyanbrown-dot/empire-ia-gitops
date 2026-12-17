@@ -43,7 +43,10 @@ P=$(cat "$J/dernier_applique" 2>/dev/null || true)
 if [ -n "$P" ] && ! git -C "$D" merge-base --is-ancestor "$P" "$N"; then echec "{{ gitops_racine_branche }} a reculé (dernier appliqué $P)" recul; fi
 # Rien de neuf sur valide et un passage complet il y a moins de {{ (gitops_racine_plein_toutes_s // 3600) | int }} h : on ne relance pas Ansible
 # (un passage complet coûte 10 à 20 min de processeur bridé). Gatus reçoit quand même son battement vert.
-A_FAIT=$(( $(date +%s) - $(stat -c %Y "$J/dernier_applique" 2>/dev/null || echo 0) ))
+# Âge du dernier passage COMPLET (dernier_complet, pris à la date de dernier_applique la première fois). Un passage
+# partiel (plus bas) écrit le commit appliqué sans rajeunir le passage complet.
+[ -e "$J/dernier_complet" ] || [ ! -e "$J/dernier_applique" ] || touch -r "$J/dernier_applique" "$J/dernier_complet"
+A_FAIT=$(( $(date +%s) - $(stat -c %Y "$J/dernier_complet" 2>/dev/null || echo 0) ))
 if [ "$N" = "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
   r "rien de neuf : $N déjà appliqué il y a $((A_FAIT / 60)) min"; alerte true ""; fin "rien à faire"; exit 0
 fi
@@ -62,8 +65,14 @@ A() { "$V/bin/ansible-playbook" -i inventory/hosts.yml site.yml --tags root --li
 # si aucun de leurs fichiers, ni site.yml, l'inventaire, les variables, ansible.cfg ou requirements.yml n'a changé
 # depuis le dernier commit appliqué, il n'y a rien à faire pour root. Le passage complet des {{ (gitops_racine_plein_toutes_s // 3600) | int }} h
 # (dérive faite à la main) n'est jamais sauté, et une liste illisible fait le passage complet.
+# Eau, 2e étape (17/12 20:40Z) : un commit qui touche UN play root (ex. falco seul, 196eecab) rejouait tous les plays
+# root (aide, osquery, nomad, gitops_racine...) : 20 min sous le plafond. Ansible liste chaque tâche root avec ses tags ;
+# les tags des plays dont aucun rôle n'a changé passent dans --skip-tags. Une tâche sans autre tag que root, une tâche
+# hors rôle ou un fichier commun changé (site.yml, inventaire, variables...) = rien n'est sauté.
+SAUTE=()
 if [ -n "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
-  ROLES=$(A --list-tasks 2>/dev/null | sed -nE 's/^ +([A-Za-z0-9_]+) : .*/\1/p' | sort -u | tr '\n' ' ')
+  LISTE=$(A --list-tasks 2>/dev/null | sed -nE 's/^ {6}(.*)\tTAGS: \[(.*)\]$/\1|\2/p')
+  ROLES=$(printf '%s\n' "$LISTE" | sed -nE 's/^([A-Za-z0-9_]+) : .*/\1/p' | sort -u | tr '\n' ' ')
   if [ -n "$ROLES" ]; then
     CHEMINS=(site.yml inventory group_vars host_vars ansible.cfg requirements.yml)
     for x in $ROLES; do CHEMINS+=("roles/$x"); done
@@ -71,19 +80,38 @@ if [ -n "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
       r "rien pour root : aucun fichier des plays root changé depuis $P (rôles : ${ROLES% })"
       alerte true ""; fin "rien à faire pour root"; exit 0
     fi
+    if git diff --quiet "$P" "$N" -- "${CHEMINS[@]:0:6}"; then
+      CHANGES=" "; for x in $ROLES; do git diff --quiet "$P" "$N" -- "roles/$x" || CHANGES+="$x "; done
+      GARDE=" "; TOUS=" "
+      while IFS='|' read -r t g; do
+        [ -n "$t" ] || continue
+        g=" $(printf '%s' "$g" | tr -d ' ' | tr ',' ' ') "
+        for y in $g; do [ "$y" = root ] || [[ "$TOUS" == *" $y "* ]] || TOUS+="$y "; done
+        role=""; [[ "$t" =~ ^([A-Za-z0-9_]+)\ :\  ]] && role=${BASH_REMATCH[1]}
+        if [ -z "$role" ] || [[ "$CHANGES" == *" $role "* ]]; then
+          for y in $g; do [[ "$GARDE" == *" $y "* ]] || GARDE+="$y "; done
+        fi
+      done <<< "$LISTE"
+      for y in $TOUS; do [[ "$GARDE" == *" $y "* ]] || SAUTE+=("$y"); done
+      if [ -n "${SAUTE[*]:-}" ]; then
+        S=$(IFS=,; echo "${SAUTE[*]}")
+        r "partiel : rôles changés${CHANGES% }, tags sautés $S"
+        SAUTE=(--skip-tags "$S")
+      fi
+    fi
   fi
 fi
 propre() { grep -qE "^$H +: ok=" "$1" && ! grep -qE "^$H +: .*(failed|unreachable|ignored)=[1-9]" "$1"; }
 bilan() { grep -E "^$H +: " "$1" | tr -s ' '; }
 
-A --check --diff > "$J/essai.log" 2>&1
+A --check --diff "${SAUTE[@]}" > "$J/essai.log" 2>&1
 if ! propre "$J/essai.log"; then
   r "essai à blanc : $(bilan "$J/essai.log")"
   grep -E "fatal:|FAILED|ERROR" "$J/essai.log" | head -5 | cut -c1-300 >> "$R"
   echec "essai à blanc pas propre" essai
 fi
 r "essai à blanc : $(bilan "$J/essai.log")"
-A > "$J/application.log" 2>&1
+A "${SAUTE[@]}" > "$J/application.log" 2>&1
 r "application : $(bilan "$J/application.log")"
 # Constats publiés par les rôles (messages « nom=valeur » des tâches debug, ex. bpftune_absent=noble) : écrits au résumé.
 grep -oE '"msg": "[a-z_]+=[^"]{0,120}"' "$J/application.log" | sort -u | sed 's/^"msg": "/constat : /; s/"$//' >> "$R"
@@ -92,5 +120,6 @@ if ! propre "$J/application.log"; then
   echec "application en échec" application
 fi
 echo "$N" > "$J/dernier_applique"
+[ -n "${SAUTE[*]:-}" ] || touch "$J/dernier_complet"
 alerte true ""
-fin "appliqué"
+if [ -n "${SAUTE[*]:-}" ]; then fin "appliqué (partiel)"; else fin "appliqué"; fi
