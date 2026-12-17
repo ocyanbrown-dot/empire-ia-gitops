@@ -455,3 +455,9 @@ Le bloc amorcage/bloc_nettoyage.txt les sort de Git (git rm --cached, les fichie
 - amorcage/lot10c.sh : les 10 Reels envoyés et pas jugés, réencodés sous 4 Mo (FFmpeg, 1080x1920, son gardé) depuis
   la copie reçue ou la plus proche d'avant l'envoi ; cause live de chaque rouge de production ; nom de l'appelant sans nom
   qui a vidé GLM ; cause des alertes Falco (exceptions au lot root).
+
+## 17/12 lot « zéro maison »
+Ocyan 14:01 UTC « je veux plus aucune pièce maison ». docs/PIECES_MAISON.md : chaque famille de pièce maison et le module
+officiel qui la remplace. amorcage/zero_maison.sh : osquery (sudo, sur son oui), inventaire VPS + tour
+(etat/pieces_maison.md), arrêt sur son oui, archive dans l'historique git de ~/empire-ia puis suppression sur son oui,
+sonde Gatus zero-maison (rouge tant qu'il reste une pièce), lignes TROU pour chaque fonction sans remplaçant en service.

@@ -8,3 +8,5 @@ endpoints:
 external-endpoints:
   - {name: eau-vps-sous-25, group: eau, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
   - {name: eau-ecart, group: eau, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
+  # Lot zéro maison (17/12) : rouge tant qu'il reste une seule pièce maison sur le VPS ou la tour (inventaire osquery).
+  - {name: zero-maison, group: maison, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
