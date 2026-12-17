@@ -5,6 +5,7 @@
   vars_files: [vars/main.yml]
   tasks:
     - name: Sonde l42 node_exporter sur 127.0.0.1
+      when: "'noyau' in lots_essai"
       ansible.builtin.uri:
         url: "http://127.0.0.1:9100/metrics"
         return_content: true
@@ -12,6 +13,7 @@
       failed_when: "'node_cpu_seconds_total' not in ne_local.content"
 
     - name: Node_exporter sur l'adresse du maillage
+      when: "'noyau' in lots_essai"
       ansible.builtin.uri:
         url: "http://{{ maillage_ip }}:9100/metrics"
         status_code: 200
@@ -20,32 +22,38 @@
       ansible.builtin.service_facts:
 
     - name: Atop actif
+      when: "'noyau' in lots_essai"
       ansible.builtin.assert:
         that: ansible_facts.services['atop.service'].state == 'running'
 
     - name: Binaire onWatch téléchargé et exécutable
+      when: "'outils' in lots_essai"
       ansible.builtin.stat:
         path: "{{ ansible_facts.env.HOME }}/.local/bin/onwatch"
       register: ow
       failed_when: not (ow.stat.exists and ow.stat.executable)
 
     - name: Table models.dev lisible avec les modèles anthropic
+      when: "'outils' in lots_essai"
       ansible.builtin.command: >-
         python3 -c "import json; d=json.load(open('{{ dossier_empire }}/etat/models_dev.json'));
         assert len(d['anthropic']['models']) > 0; print(len(d))"
       changed_when: false
 
     - name: Version de uv
+      when: "'prefect' in lots_essai"
       ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/uv --version"
       changed_when: false
 
     - name: Prefect à la version déclarée
+      when: "'prefect' in lots_essai"
       ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/prefect version"
       register: pv
       changed_when: false
       failed_when: "'3.9.8' not in pv.stdout"
 
     - name: Worker Prefect activé dans la session systemd de l'utilisateur
+      when: "'prefect' in lots_essai"
       ansible.builtin.systemd_service:
         name: prefect-worker-vps.service
         scope: user
@@ -53,28 +61,33 @@
       failed_when: pw.status.UnitFileState != 'enabled'
 
     - name: Ansible-core de root à la version figée
+      when: "'outils' in lots_essai"
       ansible.builtin.command: /opt/empire-ansible/bin/ansible-playbook --version
       register: ar
       changed_when: false
       failed_when: "'2.21.7' not in ar.stdout"
 
     - name: Script de réconciliation root lisible par bash
+      when: "'outils' in lots_essai"
       ansible.builtin.command: bash -n /usr/local/sbin/empire-gitops-racine
       changed_when: false
       become: true
 
     - name: Minuterie root posée et arrêtée sur le runner (sur le VPS et la tour elle tourne depuis le 17/12 13:20 UTC)
+      when: "'outils' in lots_essai"
       ansible.builtin.systemd_service:
         name: empire-gitops-racine.timer
       register: mr
       failed_when: mr.status.UnitFileState != 'disabled' or mr.status.ActiveState == 'active'
 
     - name: Unités root sans erreur pour systemd
+      when: "'outils' in lots_essai"
       ansible.builtin.command: systemd-analyze verify /etc/systemd/system/empire-gitops-racine.service /etc/systemd/system/empire-gitops-racine.timer
       changed_when: false
       become: true
 
     - name: La clé GitHub posée pour root est celle que GitHub présente vraiment
+      when: "'outils' in lots_essai"
       ansible.builtin.shell: |
         set -o pipefail
         ssh-keyscan -t ed25519 github.com 2>/dev/null | grep -F "$(cut -d' ' -f2- /root/.ssh/known_hosts_github)"
@@ -86,11 +99,13 @@
     # Falco : le vrai paquet officiel charge les règles officielles PUIS celles d'Empire IA (exceptions par override) ;
     # une règle refusée ici n'arrive jamais sur le VPS ni la tour.
     - name: Falco accepte la config et toutes les règles
+      when: "'noyau' in lots_essai"
       ansible.builtin.command: falco --dry-run
       changed_when: false
       become: true
 
     - name: Les règles d'Empire IA et les exceptions sont bien chargées
+      when: "'noyau' in lots_essai"
       ansible.builtin.shell: |
         set -o pipefail
         # json_output est activé : falco -L sort tout sur une ligne, on compte donc les noms trouvés, pas les lignes.
@@ -105,22 +120,26 @@
       become: true
 
     - name: Falco tourne vraiment (pilote modern_ebpf)
+      when: "'noyau' in lots_essai"
       ansible.builtin.systemd_service:
         name: falco-modern-bpf.service
       register: fs
       failed_when: fs.status.ActiveState != 'active'
 
     - name: Bilan Falco lisible par Python
+      when: "'noyau' in lots_essai"
       ansible.builtin.command: python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" /usr/local/sbin/empire-falco-bilan
       changed_when: false
       become: true
 
     - name: Bilan Falco lancé une fois, sans jeton Gatus en CI (il écrit son fichier et s'arrête proprement)
+      when: "'noyau' in lots_essai"
       ansible.builtin.command: /usr/local/sbin/empire-falco-bilan
       changed_when: false
       become: true
 
     - name: Fichier de bilan Falco écrit
+      when: "'noyau' in lots_essai"
       ansible.builtin.stat:
         path: /var/log/empire-falco/bilan.txt
       register: fb
@@ -128,12 +147,14 @@
       become: true
 
     - name: Minuterie du bilan Falco activée
+      when: "'noyau' in lots_essai"
       ansible.builtin.systemd_service:
         name: empire-falco-bilan.timer
       register: fbt
       failed_when: fbt.status.UnitFileState != 'enabled' or fbt.status.ActiveState != 'active'
 
     - name: Prix GLM remis (flash 0,20 $ / 0,80 $, gros modèle 3 $ / 5 $, aucune clé en double)
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv:
           - python3
@@ -151,6 +172,7 @@
       changed_when: false
 
     - name: Bascule GLM, essai à blanc vert (aucune bascule sans lecture live et datée, retour seul au reset)
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv: [python3, "{{ dossier_empire }}/scripts/bascule_glm.py", essai]
       register: bge
@@ -158,6 +180,7 @@
       failed_when: bge.rc != 0 or 'toutes les règles tiennent' not in bge.stdout
 
     - name: Bascule GLM, aucun drapeau sans lecture (le runner n'a ni mesure ni refus Anthropic)
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv:
           - python3
@@ -167,6 +190,7 @@
       changed_when: false
 
     - name: Bilan de 07:00 et relevé GLM écrits
+      when: "'glm' in lots_essai"
       ansible.builtin.stat:
         path: "{{ item }}"
       register: bgf
@@ -176,6 +200,7 @@
         - "{{ dossier_empire }}/etat/glm_consommation_semaine.txt"
 
     - name: Garde GLM, l'essai synthétique a coupé bascule_quota et compté comme la porte
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv: [grep, -c, "^OK  ", "{{ dossier_empire }}/etat/essai_garde_glm.txt"]
       register: gge
@@ -183,11 +208,13 @@
       failed_when: gge.stdout | int < 3
 
     - name: Garde GLM, minuterie d'une minute active
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv: [systemctl, --user, is-active, empire-garde-ghost.timer]
       changed_when: false
 
     - name: Quota Ghost, état écrit (code de la porte ou raison de l'échec, jamais vide)
+      when: "'glm' in lots_essai"
       ansible.builtin.command:
         argv:
           - python3
@@ -197,6 +224,7 @@
       changed_when: false
 
     - name: Compteur du juge, version GitOps posée et essai synthétique vert (les NON dits en conversation sont lus)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [python3, "{{ dossier_empire }}/scripts/juge_fiabilite.py", --tester]
       register: jfe
@@ -204,11 +232,13 @@
       failed_when: jfe.rc != 0 or 'cinq_non_en_conversation_lus 5 5' not in jfe.stdout
 
     - name: Chaîne des Reels, plan de production posé là où Hermes le lit d'abord
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [grep, -c, "Qui lance quoi, quand", "{{ dossier_empire }}/etat/plan_production.md"]
       changed_when: false
 
     - name: Chaîne des Reels, python de Prefect lu
+      when: "'prefect' in lots_essai"
       ansible.builtin.shell: |
         set -o pipefail
         readlink -f "$HOME/.local/bin/prefect" | xargs dirname | sed 's|$|/python|'
@@ -218,6 +248,7 @@
       changed_when: false
 
     - name: Chaîne des Reels, essai du flux vert (placement « eau », 10 étapes, 3 muscles en cache)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: ["{{ vfp.stdout }}", flux_reel.py, --tester]
         chdir: "{{ dossier_empire }}/prefect"
@@ -226,6 +257,7 @@
       failed_when: vfe.rc != 0 or 'FLUX_OK' not in vfe.stdout
 
     - name: Chaîne des Reels, carte des ressources lisible (6 ressources dont RunPod marquée dépense, pool unique « eau »)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv:
           - python3
@@ -237,6 +269,7 @@
       changed_when: false
 
     - name: NON d'Ocyan sur le texte posé sur les visages gardé par GitOps (paroles et verdicts)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [grep, -l, "texte sur les visages", "{{ dossier_empire }}/etat/paroles_ocyan.json", "{{ dossier_empire }}/etat/verdict_ocyan.json"]
       register: vpv
@@ -244,6 +277,7 @@
       failed_when: vpv.stdout_lines | length != 2
 
     - name: L'eau, essai de la mesure vert (pourcentages, plafond VPS, écart, machine illisible)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py", --tester]
       register: veau
@@ -251,6 +285,7 @@
       failed_when: veau.rc != 0 or 'EAU_OK' not in veau.stdout
 
     - name: L'eau, configuration lisible (VPS et tour mesurés, plafond 25 %)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv:
           - python3
@@ -260,6 +295,7 @@
       changed_when: false
 
     - name: L'eau, minuterie active
+      when: "'prefect' in lots_essai"
       ansible.builtin.systemd_service:
         name: empire-eau.timer
         scope: user
@@ -267,6 +303,7 @@
       failed_when: veau_minuterie.status.UnitFileState | default('') != 'enabled'
 
     - name: L'eau, un passage réel écrit etat/eau.txt (machines du maillage illisibles en CI, dit tel quel)
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py"]
       register: veau_passage
@@ -274,18 +311,21 @@
       failed_when: veau_passage.rc != 0 or 'EAU vps=' not in veau_passage.stdout
 
     - name: L'eau, le fichier lisible existe
+      when: "'prefect' in lots_essai"
       ansible.builtin.command:
         argv: [grep, -q, "L'EAU", "{{ dossier_empire }}/etat/eau.txt"]
       changed_when: false
 
     # 17/12 : rôles etat_runtime et derive sur le dépôt jetable (molecule/default/converge.yml).
     - name: Etat_runtime, dernier commit et fichiers qu'il contient
+      when: "'etat' in lots_essai"
       ansible.builtin.command:  # noqa: command-instead-of-module
         argv: [git, -C, "{{ depot_essai }}", show, --no-renames, --name-status, "--format=%s%n%an <%ae>", HEAD]
       register: er_commit
       changed_when: false
 
     - name: Etat_runtime a commité le runtime et la suppression du script maison, rien du voulu
+      when: "'etat' in lots_essai"
       ansible.builtin.assert:
         that:
           - "er_commit.stdout_lines[0] == 'etat runtime auto : 4 fichiers (rôle etat_runtime, empire-ia-gitops)'"
@@ -296,17 +336,20 @@
         fail_msg: "{{ er_commit.stdout_lines }}"
 
     - name: Etat_runtime, état du dépôt après le commit (index partagé compris)
+      when: "'etat' in lots_essai"
       ansible.builtin.command:  # noqa: command-instead-of-module
         argv: [git, -C, "{{ depot_essai }}", status, --porcelain]
       register: er_status
       changed_when: false
 
     - name: Le fichier voulu reste non commité, l'index de l'autre agent est intact, l'index partagé est resynchronisé
+      when: "'etat' in lots_essai"
       ansible.builtin.assert:
         that: (er_status.stdout_lines | sort | list) == [' M scripts/voulu.sh', 'A  scripts/agent.sh']
         fail_msg: "{{ er_status.stdout_lines }}"
 
     - name: Aucun index privé laissé dans .git
+      when: "'etat' in lots_essai"
       ansible.builtin.find:
         paths: "{{ depot_essai }}/.git"
         patterns: "etat_runtime.*"
@@ -315,11 +358,13 @@
       failed_when: er_restes.matched != 0
 
     - name: Derive, mesure écrite pour la sonde Gatus
+      when: "'etat' in lots_essai"
       ansible.builtin.slurp:
         src: "{{ ansible_facts.env.HOME }}/derive_essai.json"
       register: dv_json
 
     - name: Derive compte seulement le périmètre voulu (2 fichiers)
+      when: "'etat' in lots_essai"
       ansible.builtin.assert:
         that:
           - dv.n == 2
@@ -331,6 +376,7 @@
         dv: "{{ dv_json.content | b64decode | from_json }}"
 
     - name: Nouveau fichier runtime, puis secret dans le runtime
+      when: "'etat' in lots_essai"
       ansible.builtin.copy:
         dest: "{{ depot_essai }}/etat/{{ item.f }}"
         content: "{{ item.c }}"
@@ -341,6 +387,7 @@
       loop_control: {label: "{{ item.f }}"}
 
     - name: Derive rejouée avec un fichier runtime non commité
+      when: "'etat' in lots_essai"
       ansible.builtin.include_role:
         name: derive
       vars:
@@ -351,11 +398,13 @@
         derive_sonde_fichier: "{{ ansible_facts.env.HOME }}/derive_essai.json"
 
     - name: Derive, mesure relue
+      when: "'etat' in lots_essai"
       ansible.builtin.slurp:
         src: "{{ ansible_facts.env.HOME }}/derive_essai.json"
       register: dv_json2
 
     - name: Le fichier runtime n'est pas compté comme dérive
+      when: "'etat' in lots_essai"
       ansible.builtin.assert:
         that:
           - dv.n == 2
@@ -365,35 +414,41 @@
         dv: "{{ dv_json2.content | b64decode | from_json }}"
 
     - name: Commit avant l'essai du secret
+      when: "'etat' in lots_essai"
       ansible.builtin.command:  # noqa: command-instead-of-module
         argv: [git, -C, "{{ depot_essai }}", rev-parse, HEAD]
       register: er_avant
       changed_when: false
 
     - name: Etat_runtime rejoué avec un secret dans le runtime
+      when: "'etat' in lots_essai"
       ansible.builtin.include_role:
         name: etat_runtime
       vars:
         etat_runtime_depot: "{{ depot_essai }}"
 
     - name: Commit après l'essai du secret
+      when: "'etat' in lots_essai"
       ansible.builtin.command:  # noqa: command-instead-of-module
         argv: [git, -C, "{{ depot_essai }}", rev-parse, HEAD]
       register: er_apres
       changed_when: false
 
     - name: Gitleaks a refusé, rien commité
+      when: "'etat' in lots_essai"
       ansible.builtin.assert:
         that: er_avant.stdout == er_apres.stdout
         fail_msg: "un secret a été commité : {{ er_apres.stdout }}"
 
     - name: Secret retiré du dépôt d'essai
+      when: "'etat' in lots_essai"
       ansible.builtin.file:
         path: "{{ depot_essai }}/etat/secret.env"
         state: absent
 
     # ADR 0013 : plugin déposé octet pour octet, flow importable par le Python de Prefect 3.9.8 (celui du worker).
     - name: Plugin empire-garde-sortie identique au dépôt
+      when: "'prefect' in lots_essai"
       ansible.builtin.stat:
         path: "{{ ansible_facts.env.HOME }}/.hermes/plugins/empire-garde-sortie/{{ item }}"
         checksum_algorithm: sha256
@@ -404,6 +459,7 @@
         (lookup('ansible.builtin.file', playbook_dir ~ '/../../roles/hermes_plugins/files/empire-garde-sortie/' ~ item, rstrip=false) | hash('sha256'))
 
     - name: Flow garde-kanban-canari importable par le Python de Prefect (deux contrôles déclarés)
+      when: "'prefect' in lots_essai"
       ansible.builtin.shell: |
         set -o pipefail
         py=$(readlink -f "$HOME/.local/bin/prefect" | xargs dirname)/python

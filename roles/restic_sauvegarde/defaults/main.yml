@@ -52,6 +52,11 @@ restic_garder: {daily: 7, weekly: 4, monthly: 6}
 # Premier passage seulement : le dépôt n'est créé que si le VPS garde au moins cette marge après la première copie
 # (seuil d'admission des disques : 8 Go ; etat/disques.json).
 restic_marge_go: 15
+# La place de la première copie est mesurée par restic lui-même (backup --dry-run, après déduplication et compression),
+# plus par « du » (taille brute). La mesure relit toutes les sources : gardée ici, refaite au plus une fois par jour
+# ou dès que la liste des sources ou des exclusions change.
+restic_estimation: "{{ ansible_facts.env.HOME }}/.cache/empire-restic-estimation.json"
+restic_estimation_validite_min: 1440
 
 # Battement Gatus (sonde externe sauvegarde-restic, 26 h) : la tour voit Gatus du VPS en 127.0.0.1:18090 (tunnel gatus-vers-tour).
 restic_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"

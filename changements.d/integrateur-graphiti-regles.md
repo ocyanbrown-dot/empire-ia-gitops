@@ -62,3 +62,4 @@ Décidé par : Ocyan 17/12 18:18Z. Focus : point 6 (module livré avec sa preuve
   politique n'en exige pas pour un nouveau module, le vérificateur est la sonde externe Gatus comme pour restic.
 - Renovate : nouveau motif « étiquette@sha256 » pour faire monter l'étiquette et l'empreinte d'une image ensemble ; le
   motif d'avant ignore désormais une valeur avec « @ » (aucune ne l'avait), pour ne pas compter deux fois la même image.
+- Pièces listées (règle F-05) : roles/ansible_pull/files/passage_utile.sh et essai_passage_utile.sh, livrées par la session Eau. Raison : colle git de quelques lignes qui dit à ansible-pull si un play peut être sauté ; aucun module officiel d'ansible-pull ne fait ce tri par play. Successeur possible : le mode --only-if-changed d'ansible-pull, qui travaille sur tout le dépôt et non par play.

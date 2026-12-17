@@ -15,3 +15,7 @@ production_flux_deployer: false # pas de serveur Prefect sur la machine neuve
 # 17/12 : dépôt git jetable pour les rôles etat_runtime et derive (jamais ~/empire-ia, absent du runner).
 depot_essai: "{{ lookup('ansible.builtin.env', 'HOME') }}/depot-essai-derive"
 gitleaks_version: "8.30.1"
+# 17/12 (Ocyan 18:40Z, CI plus rapide) : lots rejoués, lus dans LOTS_ESSAI (posé par le CI d'une PR).
+# Absent = tous les lots de lots.json, en un seul passage : c'est toujours le cas sur main, avant la branche valide.
+lots_molecule: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/lots.json') | from_json }}"
+lots_essai: "{{ (lookup('ansible.builtin.env', 'LOTS_ESSAI') | default('', true) or (lots_molecule.lots.keys() | join(','))).split(',') }}"

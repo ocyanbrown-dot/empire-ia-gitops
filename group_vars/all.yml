@@ -25,3 +25,8 @@ graphiti_hote: "100.64.0.2"
 graphiti_port: 8020
 # Bout tour du tunnel glm-vers-tour (host_vars/vps.yml) : agentgateway du VPS (127.0.0.1:5798) vu de la tour.
 graphiti_glm_port_tour: 25798
+# Eau (17/12) : dernier commit appliqué par chaque play utilisateur sur chaque hôte, noté sur le contrôleur (le VPS) par
+# taches/passage_fin.yml et lu par taches/passage_debut.yml pour ne pas rejouer un play qu'un commit ne touche pas.
+passage_fichier: >-
+  {{ lookup('ansible.builtin.env', 'HOME') }}/.cache/empire-gitops-passages/{{ inventory_hostname }}-{{
+  ansible_play_name | regex_replace('[^A-Za-z0-9]+', '_') | trim('_') }}
