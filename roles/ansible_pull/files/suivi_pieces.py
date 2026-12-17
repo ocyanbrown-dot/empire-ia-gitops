@@ -73,11 +73,13 @@ def niveau_remplacant(sonde, vert, slo, niveau):
     """Niveau charte du module qui porte cette sonde ; sinon niveau déduit de la sonde seule."""
     if not sonde or sonde == "-":
         return None, "aucune sonde désignée"
-    for m in slo.get("modules", []):
-        cles = [m.get("sonde_sante") or "", m.get("sonde_slo") or "", m.get("cle_sonde") or ""]
-        if any(c and len(c) >= 4 and (c == sonde or c in sonde or sonde in c) for c in cles):
-            nv, pourquoi = niveau(m, vert)
-            return nv, "%s : %s" % (m["module"], pourquoi)
+    # Nom exact d'abord : « sauvegarde-restic » contient « garde » (clé de GARDE CoVe), qui gagnait avant restic.
+    for exact in (True, False):
+        for m in slo.get("modules", []):
+            cles = [m.get("sonde_sante") or "", m.get("sonde_slo") or "", m.get("cle_sonde") or ""]
+            if any(c and len(c) >= 4 and (c == sonde if exact else (c in sonde or sonde in c)) for c in cles):
+                nv, pourquoi = niveau(m, vert)
+                return nv, "%s : %s" % (m["module"], pourquoi)
     trouvees = [n for n in vert if sonde in n]
     if not trouvees:
         return "1 DÉCIDÉ", "sonde %s absente de Gatus" % sonde

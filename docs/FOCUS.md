@@ -24,3 +24,7 @@ Règles de travail qui vont avec :
   montre le travail attendu et absent). L'arrêt d'une pièce n'est pas une preuve : il faut d'abord vérifier si un
   autre module fait ce travail et si ce travail est attendu en ce moment. Ocyan 17/12 16:09 : « je ne publie même plus
   de vidéos depuis presque 2 semaines… eversell n'est pas brisé » (un TROU avait été annoncé comme des ventes perdues).
+- La méthode actuelle de fabrication des Reels est obsolète. Ocyan 17/12 16:21 : « mais t'occupes pas de ça la toi.
+  les modules en dormance vont tout savoir quoi faire une fois en place. le procéder d'en ce moment pour les reels est
+  obsolète. concentre toi sur le focus ». Aucun lot ne répare ni ne contrôle la chaîne Reel actuelle ; ses verdicts
+  restent des données (verdicts_ocyan.jsonl). Ce sont les modules en dormance, une fois EN SERVICE, qui la remplacent.

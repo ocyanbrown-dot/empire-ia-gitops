@@ -1,0 +1,294 @@
+---
+# Sauvegarde de la tour par restic (restic/restic) vers un dépôt sur le VPS. Utilisateur seulement, aucun sudo.
+# Les tâches marquées « VPS » sont déléguées au VPS, où tourne ansible-pull (connexion locale).
+- name: Binaire restic posé par outils_utilisateur
+  ansible.builtin.stat:
+    path: "{{ restic_bin }}"
+  register: restic_binaire
+
+- name: Sans restic, rien ne peut sauvegarder
+  ansible.builtin.fail:
+    msg: "restic absent de {{ restic_bin }} : le rôle outils_utilisateur doit passer avant (tag outils)."
+  when: not restic_binaire.stat.exists and not ansible_check_mode
+
+- name: Dossiers à sauvegarder présents sur la machine ?
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ restic_dossiers_possibles }}"
+  register: restic_dossiers_vus
+
+- name: Liste des dossiers sauvegardés (ceux qui existent)
+  ansible.builtin.set_fact:
+    restic_sources: "{{ restic_dossiers_vus.results | selectattr('stat.exists') | selectattr('stat.isdir') | map(attribute='item') | list }}"
+
+- name: Sans media-out, le rôle s'arrête au lieu de sauvegarder du vide
+  ansible.builtin.fail:
+    msg: "{{ restic_dossier_obligatoire }} introuvable sur {{ inventory_hostname }} : disque /mnt/hdd monté ?"
+  when: restic_dossier_obligatoire not in restic_sources
+
+- name: Dossiers de l'utilisateur (configuration privée, clés, unités, scripts)
+  ansible.builtin.file:
+    path: "{{ item.d }}"
+    state: directory
+    mode: "{{ item.m }}"
+  loop:
+    - {d: "{{ ansible_facts.env.HOME }}/.config/empire", m: "0700"}
+    - {d: "{{ ansible_facts.env.HOME }}/.ssh", m: "0700"}
+    - {d: "{{ ansible_facts.env.HOME }}/.config/systemd/user", m: "0755"}
+    - {d: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia", m: "0755"}
+  loop_control:
+    label: "{{ item.d }}"
+  check_mode: false
+
+# --- Accès de la tour au VPS : une clé qui n'ouvre que sftp ---
+- name: Clé SSH de la sauvegarde (créée une fois, jamais remplacée)
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "{{ restic_cle_nom }}", -f, "{{ restic_cle }}"]
+    creates: "{{ restic_cle }}"
+
+- name: Clé publique de la sauvegarde
+  ansible.builtin.slurp:
+    src: "{{ restic_cle }}.pub"
+  register: restic_cle_pub
+  when: not ansible_check_mode
+
+- name: VPS, la clé de la tour n'ouvre que sftp (commande forcée, aucun shell, aucun tunnel)
+  ansible.builtin.lineinfile:
+    path: "{{ restic_vps_maison }}/.ssh/authorized_keys"
+    regexp: " {{ restic_cle_nom }}$"
+    line: "restrict,command=\"{{ restic_vps_sftp_server }}\" {{ restic_cle_pub.content | b64decode | trim }}"
+    create: false
+  delegate_to: "{{ restic_vps }}"
+  when: not ansible_check_mode
+
+- name: VPS, clé d'hôte SSH (lue pour que la tour ne fasse confiance qu'au vrai VPS)
+  ansible.builtin.slurp:
+    src: "{{ restic_vps_cle_hote }}"
+  register: restic_vps_cle
+  delegate_to: "{{ restic_vps }}"
+
+- name: Tour, le VPS connu par sa clé d'hôte (fichier propre à la sauvegarde)
+  ansible.builtin.known_hosts:
+    path: "{{ restic_known_hosts }}"
+    name: "{{ restic_vps_hote }}"
+    key: "{{ restic_vps_hote }} {{ (restic_vps_cle.content | b64decode).split()[:2] | join(' ') }}"
+    state: present
+
+- name: VPS, dossier du dépôt (0700)
+  ansible.builtin.file:
+    path: "{{ restic_vps_dossier | dirname }}"
+    state: directory
+    mode: "0700"
+  delegate_to: "{{ restic_vps }}"
+
+# --- Mot de passe du dépôt : généré une fois, une copie sur chaque machine, jamais dans Git ---
+- name: Mot de passe déjà sur la tour ?
+  ansible.builtin.stat:
+    path: "{{ restic_env }}"
+  register: restic_env_tour
+
+- name: VPS, copie du mot de passe déjà là ?
+  ansible.builtin.stat:
+    path: "{{ restic_env_vps }}"
+  register: restic_env_copie
+  delegate_to: "{{ restic_vps }}"
+
+- name: VPS, copie du mot de passe lue (tour reconstruite, le dépôt garde son mot de passe)
+  ansible.builtin.slurp:
+    src: "{{ restic_env_vps }}"
+  register: restic_env_copie_lue
+  delegate_to: "{{ restic_vps }}"
+  when: not restic_env_tour.stat.exists and restic_env_copie.stat.exists
+  no_log: true
+
+- name: Tour, mot de passe du dépôt (0600, jamais réécrit une fois posé)
+  ansible.builtin.copy:
+    dest: "{{ restic_env }}"
+    content: >-
+      {{ (restic_env_copie_lue.content | b64decode)
+         if (restic_env_copie_lue.content is defined)
+         else ('RESTIC_PASSWORD=' ~ lookup('ansible.builtin.password', '/dev/null', length=48, chars=['ascii_letters', 'digits']) ~ '\n') }}
+    mode: "0600"
+    force: false
+  when: not restic_env_tour.stat.exists
+  no_log: true
+
+- name: Tour, mot de passe lu pour sa copie de secours
+  ansible.builtin.slurp:
+    src: "{{ restic_env }}"
+  register: restic_env_lu
+  when: not ansible_check_mode
+  no_log: true
+
+- name: VPS, dossier de configuration privé
+  ansible.builtin.file:
+    path: "{{ restic_env_vps | dirname }}"
+    state: directory
+    mode: "0700"
+  delegate_to: "{{ restic_vps }}"
+  when: not restic_env_copie.stat.exists
+
+- name: VPS, copie de secours du mot de passe (0600, jamais écrasée)
+  ansible.builtin.copy:
+    dest: "{{ restic_env_vps }}"
+    content: "{{ restic_env_lu.content | b64decode }}"
+    mode: "0600"
+    force: false
+  delegate_to: "{{ restic_vps }}"
+  when: not ansible_check_mode
+  no_log: true
+
+# --- Battement Gatus : sonde externe côté VPS, jeton posé sur la tour ---
+- name: VPS, dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ restic_gatus_confd }}"
+  register: restic_confd
+  delegate_to: "{{ restic_vps }}"
+
+- name: VPS, sonde externe sauvegarde-restic (battement 26 h)
+  ansible.builtin.template:
+    src: 58-sauvegarde.yaml.j2
+    dest: "{{ restic_gatus_confd }}/58-sauvegarde.yaml"
+    mode: "0644"
+  register: restic_conf_gatus
+  delegate_to: "{{ restic_vps }}"
+  when: restic_confd.stat.exists
+
+- name: VPS, le changement de config Gatus est commité avec sa raison
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+    git add services/gatus/conf.d/58-sauvegarde.yaml
+    git diff --cached --quiet && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sonde sauvegarde-restic (rôle restic_sauvegarde du dépôt GitOps, remplace backup-mirror)" \
+      -- services/gatus/conf.d/58-sauvegarde.yaml
+    echo commite
+  args:
+    executable: /bin/bash
+  register: restic_commit_gatus
+  changed_when: "'commite' in restic_commit_gatus.stdout"
+  delegate_to: "{{ restic_vps }}"
+  when: restic_conf_gatus is changed and not ansible_check_mode
+
+- name: VPS, jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ restic_vps_maison }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: restic_jeton_vps
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ restic_vps }}"
+  no_log: true
+
+- name: Tour, jeton Gatus du battement (0600)
+  ansible.builtin.copy:
+    dest: "{{ restic_gatus_env }}"
+    content: "GATUS_TOKEN={{ restic_gatus_jeton_env | default('', true) or restic_jeton_vps.stdout | default('') }}\n"
+    mode: "0600"
+  when: (restic_gatus_jeton_env | default('', true) or restic_jeton_vps.stdout | default('')) | length > 0
+  no_log: true
+
+# --- Unités systemd utilisateur ---
+- name: Script de la sauvegarde (vérifié par sh -n avant d'être posé)
+  ansible.builtin.template:
+    src: restic-sauvegarde.sh.j2
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sauvegarde.sh"
+    mode: "0755"
+    validate: sh -n %s
+
+- name: Unités (service + minuterie)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0664"
+  loop: [restic-sauvegarde.service, restic-sauvegarde.timer]
+  register: restic_unites
+
+# --- Dépôt : créé seulement s'il n'existe pas, et seulement si le VPS a la place ---
+- name: Dépôt restic déjà là ? (0 oui, 10 absent, autre = VPS injoignable)
+  ansible.builtin.command:
+    argv: ["{{ restic_bin }}", -o, "sftp.command={{ restic_sftp_commande }}", -r, "{{ restic_depot }}", cat, config]
+  environment:
+    RESTIC_PASSWORD_COMMAND: "{{ restic_mdp_commande }}"
+    RESTIC_CACHE_DIR: "{{ restic_cache }}"
+  register: restic_depot_vu
+  changed_when: false
+  failed_when: restic_depot_vu.rc not in [0, 10]
+  when: not ansible_check_mode
+
+- name: Premier passage, place nécessaire et place libre
+  when: not ansible_check_mode and restic_depot_vu.rc == 10
+  block:
+    - name: Taille des dossiers à sauvegarder (sans les exclusions)
+      ansible.builtin.command:
+        argv: "{{ ['du', '-scb'] + (restic_exclusions | map('regex_replace', '^', '--exclude=') | list) + restic_sources }}"
+      register: restic_taille
+      changed_when: false
+
+    - name: VPS, place libre
+      ansible.builtin.command:
+        argv: [df, -B1, --output=avail, "{{ restic_vps_dossier | dirname }}"]
+      register: restic_libre
+      changed_when: false
+      delegate_to: "{{ restic_vps }}"
+
+    - name: Calcul de la place (en octets)
+      ansible.builtin.set_fact:
+        restic_besoin: "{{ restic_taille.stdout_lines[-1].split()[0] | int }}"
+        restic_dispo: "{{ restic_libre.stdout_lines[-1] | trim | int }}"
+
+    - name: Place insuffisante, rien n'est créé et Gatus est mis au rouge avec la raison
+      ansible.builtin.uri:
+        url: "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=false&error=place-vps-insuffisante"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ restic_gatus_jeton_env | default('', true) or restic_jeton_vps.stdout | default('') }}"
+        status_code: [200]
+      when: (restic_besoin | int) + (restic_marge_go * 1073741824) > (restic_dispo | int)
+      failed_when: false
+      no_log: true
+
+    - name: Place insuffisante, expliquée dans le journal
+      ansible.builtin.debug:
+        msg: >-
+          restic : dépôt NON créé. Première copie {{ ((restic_besoin | int) / 1073741824) | round(1) }} Go, libre sur le VPS
+          {{ ((restic_dispo | int) / 1073741824) | round(1) }} Go, marge exigée {{ restic_marge_go }} Go.
+      when: (restic_besoin | int) + (restic_marge_go * 1073741824) > (restic_dispo | int)
+
+    - name: Création du dépôt restic sur le VPS (une seule fois)
+      ansible.builtin.command:
+        argv: ["{{ restic_bin }}", -o, "sftp.command={{ restic_sftp_commande }}", -r, "{{ restic_depot }}", init]
+      environment:
+        RESTIC_PASSWORD_COMMAND: "{{ restic_mdp_commande }}"
+        RESTIC_CACHE_DIR: "{{ restic_cache }}"
+      register: restic_init
+      changed_when: restic_init.rc == 0
+      when: (restic_besoin | int) + (restic_marge_go * 1073741824) <= (restic_dispo | int)
+
+- name: Minuterie active (seulement quand le dépôt existe)
+  ansible.builtin.systemd_service:
+    name: restic-sauvegarde.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ restic_unites.changed }}"
+  when: not ansible_check_mode and (restic_depot_vu.rc == 0 or (restic_init | default({})) is changed)
+
+# Les médias produits depuis le 13/12 n'ont aucune copie : la première sauvegarde part tout de suite, sans attendre 04:20
+# (priorité la plus basse, Nice 19 et disque en tâche de fond). Le battement Gatus dira si elle a réussi.
+- name: Première sauvegarde lancée tout de suite après la création du dépôt
+  ansible.builtin.systemd_service:
+    name: restic-sauvegarde.service
+    scope: user
+    state: started
+    no_block: true
+  when: not ansible_check_mode and (restic_init | default({})) is changed

@@ -1,0 +1,5 @@
+# Géré par GitOps (rôle restic_sauvegarde). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Battement poussé par la tour après chaque sauvegarde restic réussie (instantané neuf lu dans le dépôt du VPS).
+# Rouge tout de suite si une étape échoue (raison dans l'erreur), rouge aussi après 26 h sans battement.
+external-endpoints:
+  - {name: {{ restic_gatus_nom }}, group: {{ restic_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}

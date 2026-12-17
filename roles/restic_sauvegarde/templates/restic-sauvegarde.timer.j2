@@ -1,0 +1,7 @@
+[Unit]
+Description=restic : sauvegarde chaque jour à 04:20 (même heure que backup-mirror)
+[Timer]
+OnCalendar={{ restic_heure }}
+Persistent=true
+[Install]
+WantedBy=timers.target

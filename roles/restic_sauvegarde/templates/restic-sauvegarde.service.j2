@@ -1,0 +1,11 @@
+[Unit]
+Description=restic : sauvegarde de la tour vers le dépôt du VPS (remplace backup-mirror)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+EnvironmentFile={{ restic_env }}
+EnvironmentFile=-{{ restic_gatus_env }}
+ExecStart=/bin/sh {{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sauvegarde.sh
+Nice=19
+IOSchedulingClass=idle
