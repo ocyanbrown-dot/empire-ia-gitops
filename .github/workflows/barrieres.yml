@@ -35,7 +35,7 @@ jobs:
   issue:
     name: 0. Issue liée
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 3
     permissions:
       contents: read
@@ -95,7 +95,7 @@ jobs:
           exit "$ko"
   lint:
     name: 1. ansible-lint et syntaxe
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -180,7 +180,7 @@ jobs:
   # tout en un seul passage, comme avant : la branche valide n'avance que sur l'essai complet (sévérité inchangée).
   lots:
     name: 2a. Lots de Molecule à rejouer
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       matrice: ${{ steps.lots.outputs.matrice }}
@@ -211,7 +211,7 @@ jobs:
       fail-fast: false
       matrix:
         lot: ${{ fromJSON(needs.lots.outputs.matrice) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     env:
       LOTS_ESSAI: ${{ matrix.lot.lots }}
@@ -282,7 +282,7 @@ jobs:
     needs: [lint, molecule]
     # Seulement pour main : une PR ne fait jamais avancer valide.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       actions: read
