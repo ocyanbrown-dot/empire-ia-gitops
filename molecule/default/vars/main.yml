@@ -12,3 +12,6 @@ prefect_unite: prefect-worker-vps.service
 production_juge_mesurer: false   # pas d'approbations.jsonl sur la machine neuve
 production_flux_hermes: false   # pas de Hermes sur la machine neuve
 production_flux_deployer: false # pas de serveur Prefect sur la machine neuve
+# 17/12 : dépôt git jetable pour les rôles etat_runtime et derive (jamais ~/empire-ia, absent du runner).
+depot_essai: "{{ lookup('ansible.builtin.env', 'HOME') }}/depot-essai-derive"
+gitleaks_version: "8.30.1"

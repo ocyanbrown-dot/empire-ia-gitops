@@ -1,0 +1,53 @@
+---
+# Même méthode que roles/modules_retires (une unité déjà absente ne doit pas arrêter le passage). modules_retires garde
+# les fichiers sur disque ; ici la pièce maison est supprimée pour toujours, d'où ces tâches propres au rôle.
+- name: État de chargement des unités de la pièce maison etat-autocommit
+  ansible.builtin.command:
+    argv: [systemctl, --user, show, -p, LoadState, --value, "{{ item }}"]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: "{{ etat_runtime_piece_unites }}"
+  register: etat_runtime_piece_etat
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Minuterie etat-autocommit arrêtée et désactivée
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    scope: user
+    state: stopped
+    enabled: false
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: >-
+    {{ etat_runtime_piece_etat.results | selectattr('rc', 'eq', 0) | selectattr('stdout', 'eq', 'loaded')
+       | selectattr('item', 'match', '.*\.timer$') | list }}
+  loop_control: {label: "{{ item.item }}"}
+
+# Service oneshot sans section [Install] : arrêté seulement (« enabled » échouerait sur une unité statique).
+- name: Service etat-autocommit arrêté
+  ansible.builtin.systemd_service:
+    name: "{{ item.item }}"
+    scope: user
+    state: stopped
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  loop: >-
+    {{ etat_runtime_piece_etat.results | selectattr('rc', 'eq', 0) | selectattr('stdout', 'eq', 'loaded')
+       | selectattr('item', 'match', '.*\.service$') | list }}
+  loop_control: {label: "{{ item.item }}"}
+
+- name: Unités de la pièce maison supprimées
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ etat_runtime_piece_fichiers_hors_depot }}"
+  notify: Etat_runtime relit les unités systemd de l'utilisateur
+
+# Suppression commitée juste après par le commit de l'état runtime (commit.yml), sinon la dérive la verrait.
+- name: Script de la pièce maison supprimé du dépôt
+  ansible.builtin.file:
+    path: "{{ etat_runtime_depot }}/{{ item }}"
+    state: absent
+  loop: "{{ etat_runtime_piece_fichiers_depot }}"

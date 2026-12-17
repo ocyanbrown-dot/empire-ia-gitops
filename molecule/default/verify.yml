@@ -277,3 +277,117 @@
       ansible.builtin.command:
         argv: [grep, -q, "L'EAU", "{{ dossier_empire }}/etat/eau.txt"]
       changed_when: false
+
+    # 17/12 : rôles etat_runtime et derive sur le dépôt jetable (molecule/default/converge.yml).
+    - name: Etat_runtime, dernier commit et fichiers qu'il contient
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ depot_essai }}", show, --no-renames, --name-status, "--format=%s%n%an <%ae>", HEAD]
+      register: er_commit
+      changed_when: false
+
+    - name: Etat_runtime a commité le runtime et la suppression du script maison, rien du voulu
+      ansible.builtin.assert:
+        that:
+          - "er_commit.stdout_lines[0] == 'etat runtime auto : 4 fichiers (rôle etat_runtime, empire-ia-gitops)'"
+          - "er_commit.stdout_lines[1] == 'ansible (GitOps) <noreply@anthropic.com>'"
+          - >-
+            (er_commit.stdout_lines[2:] | select | map('split') | map('join', ' ') | sort | list) ==
+            ['A etat/b.txt', 'D scripts/etat_autocommit.sh', 'M config/runtime.json', 'M etat/a.txt']
+        fail_msg: "{{ er_commit.stdout_lines }}"
+
+    - name: Etat_runtime, état du dépôt après le commit (index partagé compris)
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ depot_essai }}", status, --porcelain]
+      register: er_status
+      changed_when: false
+
+    - name: Le fichier voulu reste non commité, l'index de l'autre agent est intact, l'index partagé est resynchronisé
+      ansible.builtin.assert:
+        that: (er_status.stdout_lines | sort | list) == [' M scripts/voulu.sh', 'A  scripts/agent.sh']
+        fail_msg: "{{ er_status.stdout_lines }}"
+
+    - name: Aucun index privé laissé dans .git
+      ansible.builtin.find:
+        paths: "{{ depot_essai }}/.git"
+        patterns: "etat_runtime.*"
+        file_type: any
+      register: er_restes
+      failed_when: er_restes.matched != 0
+
+    - name: Derive, mesure écrite pour la sonde Gatus
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.env.HOME }}/derive_essai.json"
+      register: dv_json
+
+    - name: Derive compte seulement le périmètre voulu (2 fichiers)
+      ansible.builtin.assert:
+        that:
+          - dv.n == 2
+          - (dv.fichiers | sort | list) == ['scripts/agent.sh', 'scripts/voulu.sh']
+          - dv.perimetre_voulu
+          - dv.heure is match('^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$')
+        fail_msg: "{{ dv | to_json }}"
+      vars:
+        dv: "{{ dv_json.content | b64decode | from_json }}"
+
+    - name: Nouveau fichier runtime, puis secret dans le runtime
+      ansible.builtin.copy:
+        dest: "{{ depot_essai }}/etat/{{ item.f }}"
+        content: "{{ item.c }}"
+        mode: "0644"
+      loop:
+        - {f: apres.txt, c: "runtime pas encore commité\n"}
+        - {f: secret.env, c: "token = \"ghp_{{ lookup('ansible.builtin.password', '/dev/null chars=ascii_letters,digits length=36') }}\"\n"}
+      loop_control: {label: "{{ item.f }}"}
+
+    - name: Derive rejouée avec un fichier runtime non commité
+      ansible.builtin.include_role:
+        name: derive
+      vars:
+        derive_depots: ["{{ depot_essai }}"]
+        derive_pathspec: "{{ {depot_essai: depot_essai ~ '/config/derive_voulu.pathspec'} }}"
+        derive_sonde: true
+        derive_sonde_depot: "{{ depot_essai }}"
+        derive_sonde_fichier: "{{ ansible_facts.env.HOME }}/derive_essai.json"
+
+    - name: Derive, mesure relue
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.env.HOME }}/derive_essai.json"
+      register: dv_json2
+
+    - name: Le fichier runtime n'est pas compté comme dérive
+      ansible.builtin.assert:
+        that:
+          - dv.n == 2
+          - "'etat/apres.txt' not in dv.fichiers"
+        fail_msg: "{{ dv | to_json }}"
+      vars:
+        dv: "{{ dv_json2.content | b64decode | from_json }}"
+
+    - name: Commit avant l'essai du secret
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ depot_essai }}", rev-parse, HEAD]
+      register: er_avant
+      changed_when: false
+
+    - name: Etat_runtime rejoué avec un secret dans le runtime
+      ansible.builtin.include_role:
+        name: etat_runtime
+      vars:
+        etat_runtime_depot: "{{ depot_essai }}"
+
+    - name: Commit après l'essai du secret
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ depot_essai }}", rev-parse, HEAD]
+      register: er_apres
+      changed_when: false
+
+    - name: Gitleaks a refusé, rien commité
+      ansible.builtin.assert:
+        that: er_avant.stdout == er_apres.stdout
+        fail_msg: "un secret a été commité : {{ er_apres.stdout }}"
+
+    - name: Secret retiré du dépôt d'essai
+      ansible.builtin.file:
+        path: "{{ depot_essai }}/etat/secret.env"
+        state: absent

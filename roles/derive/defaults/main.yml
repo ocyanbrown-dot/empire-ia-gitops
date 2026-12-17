@@ -4,3 +4,21 @@ derive_depots:
   - "{{ ansible_facts.env.HOME }}/.hermes"
   - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
   - "{{ ansible_facts.env.HOME }}/empire-ia"
+
+# 17/12 : dépôt -> fichier pathspec (sur l'hôte géré) du périmètre où un changement non commité est une vraie dérive.
+# Sans lui, ~/empire-ia comptait aussi tout l'état runtime (etat/, bibliotheque/, passations/...) : 114, 28 puis 476.
+# Un pathspec git par ligne, magie « :(exclude) » admise, lignes vides et « # » ignorées. Dépôt absent d'ici, ou fichier
+# absent sur l'hôte : « git status » sans pathspec, comme avant.
+# Écrit en expression : ansible-core 2.21 ne remplace pas les variables dans les clés d'un dictionnaire YAML.
+derive_pathspec: >-
+  {{ {ansible_facts.env.HOME ~ '/empire-ia': ansible_facts.env.HOME ~ '/empire-ia/config/derive_voulu.pathspec'} }}
+
+# Sonde Gatus du résultat (VPS seulement) : le compte du périmètre voulu de ce dépôt est poussé à Gatus
+# (derive-empire-ia, vert seulement si 0 avec le périmètre appliqué) et écrit dans etat/derive_empire_ia.json.
+derive_sonde: "{{ inventory_hostname == 'vps' }}"
+derive_sonde_depot: "{{ ansible_facts.env.HOME }}/empire-ia"
+derive_sonde_nom: derive-empire-ia
+derive_sonde_fichier: "{{ ansible_facts.env.HOME }}/empire-ia/etat/derive_empire_ia.json"
+derive_pointeur: "{{ ansible_facts.env.HOME }}/.config/empire/gatus_pointer.sh"
+# Fichiers listés au plus dans le résumé.
+derive_liste_max: 20

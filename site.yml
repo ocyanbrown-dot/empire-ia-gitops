@@ -10,6 +10,10 @@
       tags: [tunnels]
     - role: ansible_pull
       tags: [gitops]
+    # 17/12 : commite l'état runtime de ~/empire-ia (hors périmètre voulu) juste avant que la dérive ne mesure le voulu.
+    # Remplace la pièce maison etat_autocommit.sh (docs/PIECES_MAISON.md).
+    - role: etat_runtime
+      tags: [etat_runtime]
     - role: derive
       tags: [derive]
     - role: etckeeper

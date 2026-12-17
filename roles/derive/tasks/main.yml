@@ -1,6 +1,32 @@
 ---
+# 17/12 : la dérive voulue = seulement le périmètre écrit sur l'hôte (derive_pathspec). Le fichier est lu sur l'hôte géré
+# (slurp), pas sur le contrôleur. Absent ou illisible : status sans pathspec, comme avant.
+- name: Périmètre voulu de chaque dépôt (fichier pathspec lu sur l'hôte)
+  ansible.builtin.slurp:
+    src: "{{ item.value }}"
+  loop: "{{ derive_pathspec | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.key in derive_depots
+  register: derive_pathspec_lu
+  failed_when: false
+
+- name: Lignes du périmètre voulu (non vides, sans commentaire)
+  ansible.builtin.set_fact:
+    derive_perimetres: >-
+      {{ derive_perimetres | default({}) | combine({item.item.key:
+           (item.content | b64decode).splitlines() | map('trim') | reject('equalto', '') | reject('match', '#') | list}) }}
+  loop: "{{ derive_pathspec_lu.results | selectattr('content', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+# argv : chaque ligne est un argument à part, aucun shell, aucune quote à la main. Git 2.43 : status n'a pas
+# --pathspec-from-file. Un pathspec vide après filtrage = status sans pathspec (et pas « (périmètre voulu) »).
 - name: Changements faits à la main et pas encore commités
-  ansible.builtin.command: "git -C {{ item }} status --porcelain"  # noqa: command-instead-of-module
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    argv: >-
+      {{ ['git', '-C', item, 'status', '--porcelain']
+         + ((['--'] + derive_perimetres[item]) if (derive_perimetres | default({}))[item] | default([]) | length > 0 else []) }}
   loop: "{{ derive_depots }}"
   register: derive_etat
   changed_when: false
@@ -12,7 +38,54 @@
     msg: >-
       {{ item.item }} :
       {{ 'pas un dépôt Git' if item.rc != 0
-         else ((item.stdout_lines | length) ~ ' fichier(s) changé(s) sans commit') }}
+         else ((item.stdout_lines | length) ~ ' fichier(s) changé(s) sans commit'
+               ~ (' (périmètre voulu)' if derive_perimetre_ici else '')
+               ~ ((' : ' ~ (item.stdout_lines[:derive_liste_max] | map('trim') | join(', '))) if item.stdout_lines | length > 0 else '')
+               ~ ((', … +' ~ ((item.stdout_lines | length) - derive_liste_max) ~ ' autres')
+                  if item.stdout_lines | length > derive_liste_max else '')) }}
+  vars:
+    derive_perimetre_ici: "{{ (derive_perimetres | default({}))[item.item] | default([]) | length > 0 }}"
   loop: "{{ derive_etat.results }}"
   loop_control:
     label: "{{ item.item }}"
+
+# Sonde du résultat (VPS) : « ~/empire-ia a-t-il zéro changement non commité dans son périmètre voulu, en ce moment ? »
+# Mesuré ici par git, lu par Gatus (derive-empire-ia) : vert seulement si N == 0 avec le périmètre appliqué.
+# Aucun battement depuis 2 h = rouge (roles/gatus_preuves). Le fichier daté garde la liste pour qui veut la lire.
+- name: Sonde du périmètre voulu de ~/empire-ia
+  when:
+    - derive_sonde | bool
+    - derive_sonde_depot in derive_depots
+  vars:
+    derive_mesure: "{{ derive_etat.results | selectattr('item', 'eq', derive_sonde_depot) | first }}"
+    derive_mesure_perimetre: "{{ (derive_perimetres | default({}))[derive_sonde_depot] | default([]) | length > 0 }}"
+    derive_mesure_n: "{{ (derive_mesure.stdout_lines | length) if derive_mesure.rc == 0 else -1 }}"
+  block:
+    # changed_when false : c'est une mesure datée réécrite à chaque passage, pas un réglage de la machine.
+    - name: Compte écrit dans etat/derive_empire_ia.json
+      ansible.builtin.copy:
+        dest: "{{ derive_sonde_fichier }}"
+        mode: "0644"
+        content: >-
+          {{ {'heure': now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'n': derive_mesure_n | int,
+              'fichiers': derive_mesure.stdout_lines | default([]) | map('regex_replace', '^.. ', '') | list,
+              'perimetre_voulu': derive_mesure_perimetre | bool} | to_nice_json }}
+      changed_when: false
+
+    - name: Compte poussé à Gatus (derive-empire-ia, vert si 0 fichier dans le périmètre voulu)
+      ansible.builtin.command:
+        argv:
+          - sh
+          - "{{ derive_pointeur }}"
+          - "{{ derive_sonde_nom }}"
+          - "{{ (derive_mesure_n | int == 0 and derive_mesure_perimetre | bool) | ternary('true', 'false') }}"
+      register: derive_pousse
+      changed_when: false
+      failed_when: false
+      when: derive_pointeur is file
+  rescue:
+    # La sonde Gatus passe au rouge seule (aucun battement depuis 2 h) : le reste du passage continue.
+    - name: Sonde de la dérive non écrite, raison en clair
+      ansible.builtin.debug:
+        msg: "Sonde {{ derive_sonde_nom }} non écrite : {{ ansible_failed_result.msg | default(ansible_failed_result) }}"

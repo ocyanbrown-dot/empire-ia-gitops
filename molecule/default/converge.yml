@@ -20,6 +20,90 @@
           {"budget_jour_usd": 0.63, "prix_usd_mtok": {"glm-5-3-flash-uncensored": [0.2, 0.8],
            "glm-5-3-flash-uncensored": [3.0, 5.0], "defaut": [3.0, 5.0]}, "recharge_auto": false}
       check_mode: false
+    # 17/12 : gitleaks officiel (déjà dans ~/.local/bin du VPS), même chemin, somme de contrôle de la release.
+    - name: Dossier des binaires de l'utilisateur
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.local/bin"
+        state: directory
+        mode: "0755"
+      check_mode: false
+    - name: Archive gitleaks vérifiée
+      ansible.builtin.get_url:
+        url: "https://github.com/gitleaks/gitleaks/releases/download/v{{ gitleaks_version }}/gitleaks_{{ gitleaks_version }}_linux_x64.tar.gz"
+        dest: "/tmp/gitleaks_{{ gitleaks_version }}_linux_x64.tar.gz"
+        checksum: "sha256:https://github.com/gitleaks/gitleaks/releases/download/v{{ gitleaks_version }}/gitleaks_{{ gitleaks_version }}_checksums.txt"
+        mode: "0644"
+      check_mode: false
+    - name: Binaire gitleaks dans ~/.local/bin
+      ansible.builtin.unarchive:
+        src: "/tmp/gitleaks_{{ gitleaks_version }}_linux_x64.tar.gz"
+        dest: "{{ ansible_facts.env.HOME }}/.local/bin"
+        remote_src: true
+        include: [gitleaks]
+        creates: "{{ ansible_facts.env.HOME }}/.local/bin/gitleaks"
+      check_mode: false
+
+    # Dépôt jetable : un périmètre voulu (scripts/, config/ sauf config/runtime.json, .gitignore), de l'état runtime,
+    # et la pièce maison scripts/etat_autocommit.sh que le rôle doit supprimer ET commiter comme suppression.
+    - name: Dépôt d'essai déjà créé ?
+      ansible.builtin.stat:
+        path: "{{ depot_essai }}/.git"
+      register: depot_essai_git
+      check_mode: false
+    - name: Dépôt d'essai créé avec un premier commit
+      when: not depot_essai_git.stat.exists
+      check_mode: false
+      block:
+        - name: Dossiers du dépôt d'essai
+          ansible.builtin.file:
+            path: "{{ depot_essai }}/{{ item }}"
+            state: directory
+            mode: "0755"
+          loop: [scripts, config, etat]
+        - name: Fichiers du premier commit
+          ansible.builtin.copy:
+            dest: "{{ depot_essai }}/{{ item.f }}"
+            content: "{{ item.c }}"
+            mode: "0644"
+          loop:
+            - {f: config/derive_voulu.pathspec, c: "# périmètre voulu (essai)\n\nscripts/\nconfig/\n:(exclude)config/runtime.json\n.gitignore\n"}
+            - {f: scripts/voulu.sh, c: "v1\n"}
+            - {f: scripts/etat_autocommit.sh, c: "pièce maison\n"}
+            - {f: config/runtime.json, c: "{\"n\": 1}\n"}
+            - {f: etat/a.txt, c: "1\n"}
+            - {f: .gitignore, c: "*.tmp\n"}
+          loop_control: {label: "{{ item.f }}"}
+        - name: Premier commit du dépôt d'essai
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            argv: [git, -C, "{{ depot_essai }}", -c, init.defaultBranch=main, init, -q]
+          changed_when: true
+        - name: Premier commit (fichiers)
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            argv: [git, -C, "{{ depot_essai }}", add, -A]
+          changed_when: true
+        - name: Premier commit (objet)
+          ansible.builtin.command:  # noqa: command-instead-of-module
+            argv: [git, -C, "{{ depot_essai }}", -c, user.name=essai, -c, user.email=essai@exemple.invalid, commit, -q, -m, init]
+          changed_when: true
+    - name: Changements après le commit (voulu modifié, runtime modifié et nouveau, fichier ignoré)
+      ansible.builtin.copy:
+        dest: "{{ depot_essai }}/{{ item.f }}"
+        content: "{{ item.c }}"
+        mode: "0644"
+      loop:
+        - {f: scripts/voulu.sh, c: "v2 modifié à la main\n"}
+        - {f: config/runtime.json, c: "{\"n\": 2}\n"}
+        - {f: etat/a.txt, c: "2\n"}
+        - {f: etat/b.txt, c: "nouveau\n"}
+        - {f: etat/c.tmp, c: "ignoré\n"}
+        - {f: scripts/agent.sh, c: "indexé par un autre agent\n"}
+      loop_control: {label: "{{ item.f }}"}
+      check_mode: false
+    - name: Un autre agent a indexé un fichier voulu dans l'index partagé (il doit y rester, non commité)
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ depot_essai }}", add, scripts/agent.sh]
+      changed_when: false
+      check_mode: false
   roles:
     # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
     - role: modules_retires
@@ -36,3 +120,12 @@
     - production_juge
     - production_flux
     - eau
+    # 17/12 : état runtime commité sur un index privé, puis dérive du seul périmètre voulu (dépôt jetable).
+    - role: etat_runtime
+      etat_runtime_depot: "{{ depot_essai }}"
+    - role: derive
+      derive_depots: ["{{ depot_essai }}"]
+      derive_pathspec: "{{ {depot_essai: depot_essai ~ '/config/derive_voulu.pathspec'} }}"
+      derive_sonde: true
+      derive_sonde_depot: "{{ depot_essai }}"
+      derive_sonde_fichier: "{{ ansible_facts.env.HOME }}/derive_essai.json"

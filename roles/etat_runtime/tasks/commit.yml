@@ -1,0 +1,210 @@
+---
+# Index PRIVÉ (GIT_INDEX_FILE) : l'index partagé de ~/empire-ia n'est jamais utilisé pour préparer ce commit, car
+# d'autres agents commitent dans ce dépôt sans pathspec (ils embarqueraient le runtime, ou nous leurs fichiers indexés).
+# Le fichier vit dans le dossier .git : « read-tree --index-output » doit pouvoir y renommer son fichier verrou.
+- name: Dossier git et commit de départ du dépôt
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    argv: [git, -C, "{{ etat_runtime_depot }}", rev-parse, --absolute-git-dir, --verify, HEAD]
+  register: etat_runtime_rev
+  changed_when: false
+
+- name: Commit de l'état runtime (index privé, nettoyé quoi qu'il arrive)
+  vars:
+    etat_runtime_gitdir: "{{ etat_runtime_rev.stdout_lines[0] }}"
+    etat_runtime_head: "{{ etat_runtime_rev.stdout_lines[1] }}"
+    etat_runtime_index: "{{ etat_runtime_tmp.path }}/index"
+    etat_runtime_env: {GIT_INDEX_FILE: "{{ etat_runtime_tmp.path }}/index"}
+    etat_runtime_message: "etat runtime auto : {{ etat_runtime_liste | length }} fichiers (rôle etat_runtime, empire-ia-gitops)"
+  block:
+    - name: Dossier temporaire de l'index privé
+      ansible.builtin.tempfile:
+        state: directory
+        path: "{{ etat_runtime_gitdir }}"
+        prefix: etat_runtime.
+      register: etat_runtime_tmp
+      changed_when: false  # supprimé dans « always » : la machine n'est pas changée
+
+    # Index privé = l'arbre du commit de départ. Lu depuis l'index partagé (sans le modifier) pour reprendre ses
+    # empreintes de fichiers : git ne relit pas tout le dépôt à chaque passage. Index partagé en conflit : lecture nue.
+    - name: Index privé rempli avec l'arbre du commit de départ
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ etat_runtime_depot }}", read-tree, -m, "--index-output={{ etat_runtime_index }}", "{{ etat_runtime_head }}"]
+      register: etat_runtime_readtree
+      changed_when: false
+      failed_when: false
+
+    - name: Index privé rempli sans l'index partagé (celui-ci est en conflit)
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ etat_runtime_depot }}", read-tree, "{{ etat_runtime_head }}"]
+      environment: "{{ etat_runtime_env }}"
+      changed_when: false
+      when: etat_runtime_readtree.rc != 0
+
+    - name: Tout le dépôt sauf le périmètre voulu ajouté à l'index privé
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: "{{ ['git', '-C', etat_runtime_depot, 'add', '-A', '--', '.'] + etat_runtime_exclusions }}"
+      environment: "{{ etat_runtime_env }}"
+      changed_when: false
+
+    # « git add » refuse un chemin qui n'existe ni sur disque ni dans l'index : les inclusions (exclusions du voulu) et
+    # le script retiré sont d'abord résolus en fichiers réels par git ls-files (suivis, ou nouveaux et non ignorés).
+    - name: Fichiers réels des exclusions du voulu et du script retiré
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: >-
+          {{ ['git', '-C', etat_runtime_depot, '--literal-pathspecs', 'ls-files', '-z', '-c', '-o', '--exclude-standard', '--']
+             + etat_runtime_inclusions + etat_runtime_piece_fichiers_depot }}
+      environment: "{{ etat_runtime_env }}"
+      register: etat_runtime_inclus
+      changed_when: false
+
+    - name: Exclusions du voulu (runtime) ajoutées à l'index privé
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: "{{ ['git', '-C', etat_runtime_depot, '--literal-pathspecs', 'add', '-A', '--'] + etat_runtime_inclus_liste }}"
+      environment: "{{ etat_runtime_env }}"
+      changed_when: false
+      when: etat_runtime_inclus_liste | length > 0
+      vars:
+        etat_runtime_inclus_liste: "{{ etat_runtime_inclus.stdout.split('\x00') | select | unique | list }}"
+
+    - name: Liste des fichiers à commiter
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ etat_runtime_depot }}", diff, --cached, --name-only, -z, --no-renames, "{{ etat_runtime_head }}"]
+      environment: "{{ etat_runtime_env }}"
+      register: etat_runtime_diff
+      changed_when: false
+
+    - name: Fichiers runtime à commiter
+      ansible.builtin.set_fact:
+        etat_runtime_liste: "{{ etat_runtime_diff.stdout.split('\x00') | select | list }}"
+
+    - name: Rien à commiter
+      ansible.builtin.debug:
+        msg: "etat_runtime : rien à commiter dans {{ etat_runtime_depot }}."
+      when: etat_runtime_liste | length == 0
+
+    - name: Taille des fichiers à commiter (objets git de l'index privé ; un fichier supprimé ne compte pas)
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: "{{ ['git', '-C', etat_runtime_depot, '--literal-pathspecs', 'ls-files', '--format=%(objectsize)', '--'] + etat_runtime_liste }}"
+      environment: "{{ etat_runtime_env }}"
+      register: etat_runtime_tailles
+      changed_when: false
+      when: etat_runtime_liste | length > 0
+
+    - name: Total en octets
+      ansible.builtin.set_fact:
+        etat_runtime_octets: "{{ etat_runtime_tailles.stdout_lines | default([]) | map('int') | sum }}"
+
+    - name: Au-delà du plafond, refus (rien commité)
+      ansible.builtin.debug:
+        msg: >-
+          etat_runtime : REFUS, {{ etat_runtime_liste | length }} fichiers pour {{ (etat_runtime_octets | int / 1048576) | round(1) }} Mo
+          (plafond {{ (etat_runtime_plafond_octets / 1048576) | round(0) | int }} Mo) : rien commité. Ajouter au .gitignore
+          les gros fichiers runtime de cette liste : {{ etat_runtime_liste[:20] | join(', ') }}
+      when:
+        - etat_runtime_liste | length > 0
+        - etat_runtime_octets | int > etat_runtime_plafond_octets
+
+    - name: Secrets cherchés par gitleaks dans l'index privé
+      ansible.builtin.command:
+        argv: ["{{ etat_runtime_gitleaks }}", git, --staged, --no-banner, --redact, -l, error, .]
+        chdir: "{{ etat_runtime_depot }}"
+      environment: "{{ etat_runtime_env }}"
+      register: etat_runtime_gitleaks_res
+      changed_when: false
+      failed_when: false
+      when:
+        - etat_runtime_liste | length > 0
+        - etat_runtime_octets | int <= etat_runtime_plafond_octets
+
+    - name: Gitleaks en échec ou secret trouvé, refus (rien commité)
+      ansible.builtin.debug:
+        msg: >-
+          etat_runtime : REFUS, rien commité ; gitleaks rc={{ etat_runtime_gitleaks_res.rc | default('?') }}
+          {{ '(secret trouvé dans le runtime : « gitleaks git --staged -v » avec le même index pour le voir)'
+             if etat_runtime_gitleaks_res.rc | default(0) == 1 else '(gitleaks absent ou en erreur)' }} :
+          {{ (etat_runtime_gitleaks_res.stdout | default('') ~ ' ' ~ etat_runtime_gitleaks_res.stderr | default('')
+              ~ ' ' ~ etat_runtime_gitleaks_res.msg | default('')) | trim | truncate(1500) }}
+      when:
+        - etat_runtime_gitleaks_res is not skipped
+        - etat_runtime_gitleaks_res.rc | default(1) != 0
+
+    # Commit atomique : l'arbre de l'index privé, sur le commit de départ, et HEAD n'avance QUE s'il est encore sur ce
+    # commit (update-ref avec ancienne valeur). Si un agent a commité entre-temps, rien n'est écrasé : le passage suivant
+    # refait le travail sur son commit. Aucun crochet git (équivalent de --no-verify).
+    - name: Arbre de l'index privé
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ etat_runtime_depot }}", write-tree]
+      environment: "{{ etat_runtime_env }}"
+      register: etat_runtime_arbre
+      changed_when: false
+      when: &etat_runtime_ok
+        - etat_runtime_gitleaks_res is not skipped
+        - etat_runtime_gitleaks_res.rc | default(1) == 0
+
+    - name: Objet commit de l'état runtime
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv:
+          - git
+          - -C
+          - "{{ etat_runtime_depot }}"
+          - -c
+          - "user.name={{ etat_runtime_auteur }}"
+          - -c
+          - "user.email={{ etat_runtime_courriel }}"
+          - commit-tree
+          - "{{ etat_runtime_arbre.stdout }}"
+          - -p
+          - "{{ etat_runtime_head }}"
+          - -m
+          - "{{ etat_runtime_message }}"
+      register: etat_runtime_objet
+      changed_when: false
+      when: *etat_runtime_ok
+
+    - name: HEAD avance sur ce commit seulement s'il n'a pas bougé
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv:
+          - git
+          - -C
+          - "{{ etat_runtime_depot }}"
+          - update-ref
+          - -m
+          - "{{ etat_runtime_message }}"
+          - HEAD
+          - "{{ etat_runtime_objet.stdout }}"
+          - "{{ etat_runtime_head }}"
+      register: etat_runtime_commit
+      changed_when: etat_runtime_commit.rc == 0
+      failed_when: false
+      when: *etat_runtime_ok
+
+    - name: HEAD a bougé pendant le passage, rien écrasé (refait au passage suivant)
+      ansible.builtin.debug:
+        msg: "etat_runtime : {{ etat_runtime_commit.stderr | default('') }}"
+      when:
+        - etat_runtime_commit is not skipped
+        - etat_runtime_commit.rc != 0
+
+    # Sans l'index privé : l'index partagé est remis sur le nouveau HEAD pour ces seuls chemins (sinon chaque agent
+    # verrait ces fichiers comme « remis à l'ancienne version » et les recommiterait).
+    - name: Index partagé resynchronisé sur les seuls chemins commités
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: "{{ ['git', '-C', etat_runtime_depot, '--literal-pathspecs', 'reset', '-q', '--'] + etat_runtime_liste }}"
+      changed_when: true
+      when:
+        - etat_runtime_commit is not skipped
+        - etat_runtime_commit.rc == 0
+
+    - name: État runtime commité
+      ansible.builtin.debug:
+        msg: "etat_runtime : {{ etat_runtime_objet.stdout[:12] }} {{ etat_runtime_message }}"
+      when:
+        - etat_runtime_commit is not skipped
+        - etat_runtime_commit.rc == 0
+  always:
+    - name: Index privé supprimé
+      ansible.builtin.file:
+        path: "{{ etat_runtime_tmp.path }}"
+        state: absent
+      when: etat_runtime_tmp.path is defined
+      changed_when: false

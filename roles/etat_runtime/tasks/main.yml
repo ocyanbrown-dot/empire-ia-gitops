@@ -1,0 +1,54 @@
+---
+# Périmètre voulu = ce que la dérive surveille (rôle derive). L'état runtime = son inverse exact :
+#   ligne voulue « X »            -> « :(exclude)X » (le runtime ne touche pas au voulu)
+#   ligne voulue « :(exclude)Y »  -> inclusion « Y » (exclu du voulu, donc runtime)
+- name: Périmètre voulu lu sur l'hôte
+  ansible.builtin.slurp:
+    src: "{{ etat_runtime_pathspec }}"
+  register: etat_runtime_voulu_lu
+  failed_when: false
+
+- name: Pathspecs inverses du périmètre voulu
+  ansible.builtin.set_fact:
+    etat_runtime_exclusions: "{{ etat_runtime_lignes | reject('match', ':') | map('regex_replace', '^', ':(exclude)') | list }}"
+    etat_runtime_inclusions: "{{ etat_runtime_lignes | select('match', ':\\(exclude\\)') | map('regex_replace', '^:\\(exclude\\)', '') | list }}"
+    etat_runtime_magie_inconnue: "{{ etat_runtime_lignes | select('match', ':') | reject('match', ':\\(exclude\\)') | list }}"
+  vars:
+    etat_runtime_lignes: >-
+      {{ (etat_runtime_voulu_lu.content | b64decode).splitlines() | map('trim')
+         | reject('equalto', '') | reject('match', '#') | list }}
+  when: etat_runtime_voulu_lu.content is defined
+
+# Sans périmètre voulu lisible, on ne sait pas ce qui est runtime : rien n'est commité, et la pièce maison n'est pas
+# retirée (jamais retirée sans suite, docs/FOCUS.md point 5).
+- name: Périmètre voulu absent ou illisible, rien n'est fait
+  ansible.builtin.debug:
+    msg: >-
+      etat_runtime : {{ etat_runtime_pathspec }} absent ou illisible
+      ({{ etat_runtime_voulu_lu.msg | default('vide') }}) ; rien commité, etat_autocommit laissé en place.
+  when: etat_runtime_voulu_lu.content is not defined or etat_runtime_exclusions | default([]) | length == 0
+
+- name: Magie de pathspec non prise en charge, rien n'est fait
+  ansible.builtin.debug:
+    msg: "etat_runtime : seule la magie « :(exclude) » est admise dans {{ etat_runtime_pathspec }} ; lignes refusées : {{ etat_runtime_magie_inconnue }}"
+  when:
+    - etat_runtime_voulu_lu.content is defined
+    - etat_runtime_magie_inconnue | default([]) | length > 0
+
+- name: Pièce maison retirée puis état runtime commité
+  when:
+    - etat_runtime_voulu_lu.content is defined
+    - etat_runtime_exclusions | default([]) | length > 0
+    - etat_runtime_magie_inconnue | default([]) | length == 0
+  block:
+    - name: Pièce maison etat_autocommit retirée
+      ansible.builtin.import_tasks: retrait.yml
+
+    - name: Essai à blanc, rien n'est commité
+      ansible.builtin.debug:
+        msg: "etat_runtime : essai à blanc (--check), aucun index ni commit touché."
+      when: ansible_check_mode
+
+    - name: Commit de l'état runtime sur un index privé
+      ansible.builtin.import_tasks: commit.yml
+      when: not ansible_check_mode

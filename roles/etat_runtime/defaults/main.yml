@@ -1,0 +1,20 @@
+---
+# Rôle etat_runtime (17/12, tâche kanban t_0946cf79, ADR 0010 côté ~/empire-ia/docs/adr) : commite l'état runtime de
+# ~/empire-ia, c'est-à-dire tout ce qui est HORS du périmètre voulu (config/derive_voulu.pathspec), avec git et gitleaks
+# seulement. Remplace la pièce maison scripts/etat_autocommit.sh + etat-autocommit.{service,timer}.
+# etckeeper ne convient pas : « etckeeper commit » fait « git add -A » sur tout le dossier et masquerait la vraie dérive.
+etat_runtime_depot: "{{ ansible_facts.env.HOME }}/empire-ia"
+etat_runtime_pathspec: "{{ etat_runtime_depot }}/config/derive_voulu.pathspec"
+etat_runtime_gitleaks: "{{ ansible_facts.env.HOME }}/.local/bin/gitleaks"
+# Au-delà de 50 Mo (somme des fichiers à commiter), refus : rien n'est commité, le fichier doit aller au .gitignore.
+etat_runtime_plafond_octets: 52428800
+etat_runtime_auteur: "ansible (GitOps)"
+etat_runtime_courriel: noreply@anthropic.com
+
+# Pièce maison retirée (docs/PIECES_MAISON.md, ligne etat_autocommit*). Les unités sont arrêtées puis leurs fichiers
+# supprimés. Le script supprimé dans le dépôt est commité comme suppression par le même commit (pas de fausse dérive).
+etat_runtime_piece_unites: [etat-autocommit.timer, etat-autocommit.service]
+etat_runtime_piece_fichiers_hors_depot:
+  - "{{ ansible_facts.env.HOME }}/.config/systemd/user/etat-autocommit.timer"
+  - "{{ ansible_facts.env.HOME }}/.config/systemd/user/etat-autocommit.service"
+etat_runtime_piece_fichiers_depot: [scripts/etat_autocommit.sh]   # relatifs au dépôt

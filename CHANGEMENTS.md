@@ -1,5 +1,8 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : dérive mesurée sur le périmètre voulu ; état runtime commité par le rôle etat_runtime (kanban t_0946cf79)
+- roles/derive lit config/derive_voulu.pathspec sur l'hôte (476 fichiers runtime comptés ce matin) et pousse le compte à Gatus (derive-empire-ia) ; roles/etat_runtime remplace etat_autocommit.sh (git + gitleaks, index privé, ADR 0010).
+
 ## 17/12 : rappel Eversell ; règle « aucune panne sans preuve mesurée »
 - docs/RAPPELS.md : rappel 3 (Ocyan 16:09, REA Eversell, pas une priorité).
 - docs/FOCUS.md : une panne ou une perte ne s'annonce qu'avec la preuve mesurée du travail manquant. Le tri du 17/12

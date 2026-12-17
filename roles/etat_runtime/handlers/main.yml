@@ -1,0 +1,7 @@
+---
+- name: Etat_runtime relit les unités systemd de l'utilisateur
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    scope: user
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"

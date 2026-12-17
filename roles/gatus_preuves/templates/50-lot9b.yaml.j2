@@ -24,6 +24,9 @@ external-endpoints:
   - {name: ghost-quota-semaine, group: quotas, token: "${GATUS_TOKEN}", heartbeat: {interval: 5m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: garde-glm, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 5m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: racine-tour, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # 17/12 : dérive de ~/empire-ia dans son périmètre voulu (config/derive_voulu.pathspec), poussée par le rôle derive à
+  # chaque passage d'ansible-pull : vert seulement si 0 fichier changé sans commit. Aucun battement depuis 2 h = rouge.
+  - {name: derive-empire-ia, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-atop-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-osquery-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
