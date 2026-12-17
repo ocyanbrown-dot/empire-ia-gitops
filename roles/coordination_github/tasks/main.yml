@@ -88,6 +88,21 @@
   when: github_jeton.stat.exists
   check_mode: false
 
+- name: Appel réel au github-mcp-server (initialize puis list_issues en stdio)
+  ansible.builtin.script:
+    cmd: appel_mcp.py {{ github_mcp_bin }} {{ coordination_depot }}
+    executable: /usr/bin/python3
+  environment:
+    GITHUB_PERSONAL_ACCESS_TOKEN: "{{ lookup('ansible.builtin.file', github_jeton_fichier) | trim }}"
+    GITHUB_TOOLSETS: "{{ github_mcp_toolsets }}"
+  register: coordination_mcp
+  changed_when: false
+  failed_when: false
+  no_log: true
+  timeout: 90
+  when: github_jeton.stat.exists
+  check_mode: false
+
 - name: Preuve etat/coordination.txt
   ansible.builtin.template:
     src: coordination.txt.j2

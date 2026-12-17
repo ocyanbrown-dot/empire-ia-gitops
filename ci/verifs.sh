@@ -28,6 +28,7 @@ conftest() {
   python3 roles/ansible_pull/files/compte_modules.py --tester
   python3 roles/eau_top/files/eau_cause.py --tester
   python3 roles/coordination_github/files/questions_ocyan.py --tester
+  python3 roles/coordination_github/files/appel_mcp.py --tester
   bash roles/ansible_pull/files/essai_passage_utile.sh
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester

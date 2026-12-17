@@ -122,6 +122,9 @@
       when: "'prefect' in lots_essai"
     - role: gitops_racine
       when: "'outils' in lots_essai"
+    # Coordination par GitHub Issues : github-mcp-server téléchargé et vérifié par son fichier de sommes ; sans jeton.
+    - role: coordination_github
+      when: "'outils' in lots_essai"
     - role: falco
       when: "'noyau' in lots_essai"
     - role: budget_glm

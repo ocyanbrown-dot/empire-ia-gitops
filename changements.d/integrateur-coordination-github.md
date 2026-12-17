@@ -27,3 +27,4 @@
   chaque nouveau commentaire sur une issue question-ocyan part en ntfy à Ocyan (lien vers le commentaire), avec le
   ntfy.env déjà utilisé par compte_modules.py ; compte dans etat/questions_ocyan.txt et etat/coordination.txt. Rien
   tant que le jeton GitHub n'est pas posé. Essai `--tester` joué en CI.
+- Preuve renforcée (coordinateur 17/12 19:34Z) : chaque passage fait un vrai appel au github-mcp-server (initialize puis list_issues en stdio) et écrit « appel MCP réel » dans etat/coordination.txt. Molecule télécharge et lance le binaire (lot outils) pour attraper un mauvais nom d'archive avant le VPS.

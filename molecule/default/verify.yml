@@ -33,6 +33,13 @@
       register: ow
       failed_when: not (ow.stat.exists and ow.stat.executable)
 
+    - name: Binaire github-mcp-server téléchargé, vérifié et exécutable
+      when: "'outils' in lots_essai"
+      ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/github-mcp-server --version"
+      register: gms
+      changed_when: false
+      failed_when: gms.rc != 0
+
     - name: Table models.dev lisible avec les modèles anthropic
       when: "'outils' in lots_essai"
       ansible.builtin.command: >-
