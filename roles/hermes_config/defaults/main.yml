@@ -58,6 +58,11 @@ hermes_reglages:
   # On élargit la limite au lieu d'effacer : rien de ce que Hermes a retenu n'est perdu.
   memory:
     memory_char_limit: 4000
+  # 17/12 14:50 (Ocyan : « il faut utiliser le cloud de claude avec github ») : chaque tâche kanban lancée en local ouvre
+  # un processus claude et ses serveurs MCP sur le VPS (load 13 à 09:37). Une seule à la fois en local ; le travail de
+  # dépôt part en session Claude Code cloud (claude --cloud), règle écrite dans SOUL.md (docs/REGLES_PRODUCTION.md).
+  kanban:
+    max_in_progress: 1
   # Lot 8c : agentgateway (127.0.0.1:5798) ne demande aucune clé ; sans valeur, Hermes écrivait un avertissement
   # « no resolvable api_key » à chaque appel. Valeur fixe et publique, ce n'est PAS un secret.
   providers:

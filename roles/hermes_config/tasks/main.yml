@@ -188,3 +188,28 @@
   changed_when: false
   failed_when: false
   when: hermes_pointeur is file
+
+# 17/12 14:50 : le chemin vers le cloud de Claude existe-t-il dans la version de Claude Code du VPS ? (preuve écrite, lecture seule)
+- name: Claude Code du VPS sait ouvrir une session cloud (claude --cloud)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      date '+%d/%m %H:%M:%S';
+      echo "version : $(claude --version 2>&1 | head -1)";
+      if claude --help 2>&1 | grep -q -- '--cloud';
+      then echo 'claude --cloud : DISPONIBLE'; else echo 'claude --cloud : ABSENT (mettre Claude Code à jour)'; fi;
+      echo "processus claude locaux : $(pgrep -u "$USER" -x claude | wc -l)"
+    executable: /bin/bash
+  environment:
+    PATH: "/home/{{ utilisateur }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  register: hermes_cloud
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Preuve écrite dans etat/claude_cloud.txt
+  ansible.builtin.copy:
+    content: "{{ hermes_cloud.stdout }}\n"
+    dest: "/home/{{ utilisateur }}/empire-ia/etat/claude_cloud.txt"
+    mode: "0644"
+  changed_when: false

@@ -71,3 +71,16 @@ sens_attendu (hausse, baisse ou cible).
 ### Argent
 
 - Toute dépense (RunPod, Higgsfield, Ghost) attend le OK d'Ocyan par lot, avec le coût estimé affiché.
+
+## Le travail des agents part dans le cloud de Claude, pas sur le VPS (Ocyan 17/12 14:50 UTC)
+
+Ocyan : « non il faut utiliser le cloud de claude avec github. »
+
+- Tout travail de code, de dépôt ou de longue durée part dans une session Claude Code cloud reliée à GitHub :
+  `claude --cloud "<tâche précise, dépôt ocyanbrown-dot/empire-ia-gitops>" -n "<nom court>"`.
+  Le résultat est un commit sur le dépôt ; ansible-pull l'applique seul après les barrières de GitHub.
+- Jamais de nouvelle session claude locale sur le VPS ou la tour pour ce travail. Sur le VPS, une seule session claude :
+  celle de Hermes. Kanban : une seule tâche à la fois en local.
+- Aucun jeton Claude dans les secrets GitHub : le cloud passe par l'abonnement claude.ai, pas par GitHub Actions.
+- Preuve : etat/eau_top_vps.txt (processus claude locaux) et etat/eau.txt (VPS sous 25 %).
+
