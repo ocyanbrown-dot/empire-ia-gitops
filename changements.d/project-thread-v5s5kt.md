@@ -1,3 +1,15 @@
+## 17/12 21:40Z : eau, la tour s'applique elle-même ses rôles, le VPS ne les joue plus qu'en secours (FOCUS point 3)
+- Ocyan 17/12 21:12Z : « plus viteeee ». Temps 2 sans attendre le bilan à blanc : le filet est dans le VPS.
+- La tour (rôle ansible_pull_tour, mode appliquer) : chaque minute, Git seul compare la branche valide au clone
+  (git ls-remote, quelques ms) ; un commit vert est appliqué dans la minute ; rien de nouveau = ansible-pull ne tourne
+  pas, sauf passage complet si le dernier bilan a plus de 30 min.
+- site.yml : le play « Tour (empire-ia-tour) » ne garde que les 7 rôles locaux. Joué depuis le VPS, il s'arrête pour la
+  tour (une seule commande SSH au lieu d'une centaine de tâches) si le dernier passage appliqué de la tour a réussi il y
+  a moins de 75 min ; sinon le VPS les rejoue comme avant. Nouveau play « Tour, rôles liés au VPS » : ansible_pull_tour,
+  eau_top, verite, restic_sauvegarde, toujours joués depuis le VPS.
+- Preuve : etat/resume_gitops_tour.txt (première ligne « (appliquer) … code de sortie 0 ») et la baisse du passage du
+  VPS dans etat/eau_cause_vps.txt.
+
 ## 17/12 21:45Z : eau, la tour fait son propre passage ansible-pull, à blanc d'abord (FOCUS point 3)
 - Constat : le VPS paie tout le travail d'Ansible de la tour (play « Tour », par SSH) : environ 193 tâches par passage
   complet, dont 100 dans des rôles qui ne lisent rien sur le VPS (prefect_worker, prefect_serveur, langfuse_tour,
