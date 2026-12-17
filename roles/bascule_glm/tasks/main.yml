@@ -110,6 +110,9 @@
 
 - name: Budgets de bascule_quota dans agentgateway (module officiel, barrière 1)
   ansible.builtin.include_tasks: budget_passerelle.yml
+  # Molecule part d'une machine neuve sans agentgateway (posé au lot 4) : ces tâches y échoueraient à tort.
+  # Le même budget est prouvé sur le vrai binaire par la barrière 1 du CI (étape « Preuve du budget bascule_quota »).
+  tags: [molecule-notest]
 
 - name: Drapeau recalculé tout de suite avec la nouvelle règle (la minuterie d'une minute prend ensuite le relais)
   ansible.builtin.command:
