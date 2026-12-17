@@ -67,6 +67,8 @@ fi
 r "essai à blanc : $(bilan "$J/essai.log")"
 A > "$J/application.log" 2>&1
 r "application : $(bilan "$J/application.log")"
+# Constats publiés par les rôles (messages « nom=valeur » des tâches debug, ex. bpftune_absent=noble) : écrits au résumé.
+grep -oE '"msg": "[a-z_]+=[^"]{0,120}"' "$J/application.log" | sort -u | sed 's/^"msg": "/constat : /; s/"$//' >> "$R"
 if ! propre "$J/application.log"; then
   grep -E "fatal:|FAILED|ERROR" "$J/application.log" | head -5 | cut -c1-300 >> "$R"
   echec "application en échec" application
