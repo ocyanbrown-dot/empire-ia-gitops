@@ -20,3 +20,6 @@
 - Registre : ligne 78 DÉCIDÉ (Ocyan 17/12 19:05 UTC « GO »), ligne 241 marquée doublon de 78.
 - Reste : le tableau Projects « Empire IA » (l'API de ce dépôt ne crée pas de Projects v2 ; Hermes le crée avec
   projects_write une fois le jeton posé) ; github-mcp-server dans Molecule après la PR #9 (lots Molecule).
+- Fragments (go de la coordination 17/12 19:21Z) : changements.d/<branche>.md, un fichier par PR ; CHANGEMENTS.md figé.
+  Barrière : CHANGEMENTS.md intact, un fragment ajouté qui cite « FOCUS point N » (ou « intégration » dans son titre).
+  Les PR d'intégration #8, #9, #11, #13, #14 et celle-ci ont déplacé leur entrée dans leur fragment.

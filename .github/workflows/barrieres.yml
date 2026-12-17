@@ -58,6 +58,34 @@ jobs:
           echo "::error title=issue liée::PR #$PR sans issue liée. Ajoute au corps « Closes #N » ou « Refs #N »," \
             "#N étant l'issue que ta session a prise (session:<nom> et en-cours), puis relance."
           exit 1
+      # Fragments (changements.d/README.md, 17/12 19:21Z) : chaque PR écrit son fichier, CHANGEMENTS.md est figé.
+      - name: CHANGEMENTS.md intact et un fragment changements.d/<branche>.md qui cite son point du FOCUS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TETE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          R="$GITHUB_REPOSITORY"
+          gh api "repos/$R/pulls/$PR/files?per_page=100" --paginate --jq '.[] | "\(.status) \(.filename)"' > /tmp/fichiers.txt
+          ko=0
+          if grep -qE ' CHANGEMENTS\.md$' /tmp/fichiers.txt; then
+            echo "::error title=CHANGEMENTS.md figé::Cette PR modifie CHANGEMENTS.md. Mets ton entrée dans changements.d/<branche>.md (changements.d/README.md)."
+            ko=1
+          fi
+          frags=$(grep -E '^(added|modified|renamed) changements\.d/[^/]+\.md$' /tmp/fichiers.txt | grep -v README | cut -d' ' -f2)
+          if [ -z "$frags" ]; then
+            echo "::error title=fragment manquant::Aucun fragment changements.d/<branche>.md dans cette PR (changements.d/README.md)."
+            ko=1
+          fi
+          for f in $frags; do
+            c=$(gh api "repos/$R/contents/$f?ref=$TETE" --jq .content | base64 -d)
+            if ! grep -qiE 'focus\W{0,3}points?\s*[1-6]' <<<"$c" && ! head -1 <<<"$c" | grep -qi 'intégration'; then
+              echo "::error title=FOCUS::$f ne dit pas quel point du FOCUS il sert (« FOCUS point N »)."
+              ko=1
+            fi
+          done
+          [ "$ko" = 0 ] && echo "Fragments : $frags"
+          exit "$ko"
   lint:
     name: 1. ansible-lint et syntaxe
     runs-on: ubuntu-24.04

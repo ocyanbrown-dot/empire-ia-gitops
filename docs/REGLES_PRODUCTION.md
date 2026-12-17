@@ -99,6 +99,10 @@ Pour chaque session Claude Code (cloud ou locale) et pour Hermes, dépôt ocyanb
   modules, integration, hermes.
 - **Chaque PR cite son issue dans son corps** : `Closes #N` quand la PR finit la tâche, `Refs #N` quand l'issue continue.
   La barrière « 0. Issue liée » refuse une PR sans issue liée, et la fusion automatique ne la prend pas.
+- **Journal : un fichier par branche.** L'entrée de chaque PR va dans `changements.d/<branche sans « claude/ »>.md`
+  (méthode des fragments de towncrier), jamais dans CHANGEMENTS.md, figé depuis le 17/12 19:21Z. La barrière
+  « 0. Issue liée » refuse une PR qui touche CHANGEMENTS.md ou qui n'ajoute aucun fragment citant « FOCUS point N ».
+  Pourquoi : tout le monde écrivait en haut du même fichier, chaque fusion mettait toutes les PR en conflit.
 - **Une question pour Ocyan devient un commentaire sur l'issue**, et l'issue prend l'étiquette `question-ocyan`. On ne
   laisse jamais une question en attente dans une session. Quand Ocyan a répondu, on retire l'étiquette.
 - **Bloqué** : étiquette `bloque` et un commentaire qui dit par quoi. **Fini** : la PR liée ferme l'issue ; une session
