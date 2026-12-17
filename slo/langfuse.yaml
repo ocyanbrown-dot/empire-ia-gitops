@@ -13,7 +13,7 @@ metadata:
     slo_seuil: "0.99"
     fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
     verificateur: "Prometheus de la tour (statsd_exporter et blackbox_exporter), lu par Gatus slo-langfuse et canari-langfuse"
-    canari: "trace canari-langfuse envoyée par blackbox_exporter à l'API publique d'ingestion toutes les 5 minutes, réponse 207 puis rangée par le worker"
+    canari: "trace canari-langfuse en OTLP/HTTP JSON (blackbox_exporter, toutes les 5 min), réponse 200, rangée par le worker (otel_ingestion)"
     sens_attendu: "plus haut = mieux"
     proprietaire: "Ocyan"
     depend_de: "ClickHouse, Redis et MinIO du compose Langfuse, statsd_exporter, clés du projet initial (.env du compose)"
