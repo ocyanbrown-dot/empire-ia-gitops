@@ -4,3 +4,20 @@ modules:
     prober: http
     timeout: 10s
     http: {preferred_ip_protocol: ip4}
+{% if verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0 %}
+  # Canari ntfy (secours, Ocyan 16/12 20:36) : publie un message sur un sujet à part (jamais le sujet d'alerte du
+  # téléphone), non gardé en cache, et exige la réponse « event: message » de ntfy (binwiederhier/ntfy).
+  ntfy_canari:
+    prober: http
+    timeout: 10s
+    http:
+      method: POST
+      preferred_ip_protocol: ip4
+      headers: {Title: "canari blackbox", Priority: "1", Cache: "no", Tags: "test_tube"}
+      body: "canari de la tour : ntfy accepte et distribue"
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"event":"message"']
+{% if verite_ntfy.user | length > 0 %}
+      basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}
+{% endif %}
+{% endif %}

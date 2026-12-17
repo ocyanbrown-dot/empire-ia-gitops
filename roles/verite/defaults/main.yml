@@ -39,7 +39,16 @@ verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
-verite_slo: [eau, prometheus, blackbox, sloth, alertmanager]
+verite_slo: [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy]
+# Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
+# la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
+verite_canaris_gatus:
+  - nom: canari-ntfy
+    requete: 'max_over_time(probe_success{job="canari-ntfy"}[1h]) == 1'
+  - nom: canari-alertmanager
+    requete: >-
+      sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))
+      - sum(increase(alertmanager_notifications_failed_total{integration="webhook"}[1h])) > 0
 verite_opt: "{{ verite_dossier }}/opt"
 verite_prometheus_bin: "{{ verite_opt }}/prometheus-{{ prometheus_version }}.linux-amd64"
 verite_alertmanager_bin: "{{ verite_opt }}/alertmanager-{{ alertmanager_version }}.linux-amd64"
