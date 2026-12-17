@@ -59,4 +59,16 @@ with open(f + ".tmp", "w") as o:
     o.write("\n".join(lignes) + "\n")
 os.replace(f + ".tmp", f)
 ' "{{ dossier_empire }}/etat/gatus_rouges.txt"
+# Pour chaque battement « minuteur-X » rouge : état de X.timer et X.service, et dernières lignes d'erreur du journal
+# (masquées : jetons, clés, mots de passe). Écrit à la suite du relevé des rouges.
+F="{{ dossier_empire }}/etat/gatus_rouges.txt"
+for u in $(grep -oE '^battements/minuteur-[a-z0-9-]+' "$F" 2>/dev/null | sed 's#^battements/minuteur-##'); do
+  {
+    echo "-- minuteur $u : timer $(systemctl --user is-active "$u.timer" 2>&1) / $(systemctl --user is-enabled "$u.timer" 2>&1) ;" \
+      "service $(systemctl --user show "$u.service" -p Result -p ExecMainStatus -p ExecMainExitTimestamp 2>&1 | tr '\n' ' ')"
+    journalctl --user -u "$u.service" --since -6h -o cat 2>/dev/null | grep -iE 'error|erreur|traceback|exception|failed|echec|refus' | tail -4 \
+      | sed -E 's/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1…/g; s/((api[_-]?key|token|secret|password|authorization|bearer)["'"'"' :=]+)[^ ,"'"'"')]+/\1***/Ig' \
+      | cut -c1-220 | sed 's/^/   /'
+  } >> "$F"
+done
 exit 0
