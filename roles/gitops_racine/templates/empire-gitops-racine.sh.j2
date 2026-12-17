@@ -55,6 +55,24 @@ cd "$D" || echec "dossier du dépôt absent" dossier
   || echec "collections figées non installées" collections
 export ANSIBLE_COLLECTIONS_PATH="$V/collections" ANSIBLE_ROLES_PATH="$D/roles" ANSIBLE_NOCOLOR=1 ANSIBLE_LOG_PATH="$J/ansible.log"
 A() { "$V/bin/ansible-playbook" -i inventory/hosts.yml site.yml --tags root --limit "$H" -e ansible_connection=local "$@"; }
+
+# Eau (17/12, Ocyan 13:22 « l'eau en priorité ») : un essai à blanc puis une application coûtaient 19 min sous le
+# plafond de {{ gitops_racine_cpu_max }} pour CHAQUE commit vert (7a23e01 : 18:33 à 18:52 UTC), même quand le commit ne touchait
+# aucun play root. Ansible liste lui-même les rôles des plays root de ce commit (--list-tasks, rien n'est exécuté) ;
+# si aucun de leurs fichiers, ni site.yml, l'inventaire, les variables, ansible.cfg ou requirements.yml n'a changé
+# depuis le dernier commit appliqué, il n'y a rien à faire pour root. Le passage complet des {{ (gitops_racine_plein_toutes_s // 3600) | int }} h
+# (dérive faite à la main) n'est jamais sauté, et une liste illisible fait le passage complet.
+if [ -n "$P" ] && [ "$A_FAIT" -lt {{ gitops_racine_plein_toutes_s }} ]; then
+  ROLES=$(A --list-tasks 2>/dev/null | sed -nE 's/^ +([A-Za-z0-9_]+) : .*/\1/p' | sort -u | tr '\n' ' ')
+  if [ -n "$ROLES" ]; then
+    CHEMINS=(site.yml inventory group_vars host_vars ansible.cfg requirements.yml)
+    for x in $ROLES; do CHEMINS+=("roles/$x"); done
+    if git diff --quiet "$P" "$N" -- "${CHEMINS[@]}"; then
+      r "rien pour root : aucun fichier des plays root changé depuis $P (rôles : ${ROLES% })"
+      alerte true ""; fin "rien à faire pour root"; exit 0
+    fi
+  fi
+fi
 propre() { grep -qE "^$H +: ok=" "$1" && ! grep -qE "^$H +: .*(failed|unreachable|ignored)=[1-9]" "$1"; }
 bilan() { grep -E "^$H +: " "$1" | tr -s ' '; }
 
