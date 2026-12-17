@@ -5,10 +5,8 @@
   "extends": [
     "config:recommended"
   ],
-  "dependencyDashboard": {
-    "enabled": true,
-    "title": "Renovate : tableau des mises à jour"
-  },
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Renovate : tableau des mises à jour",
   "timezone": "America/Toronto",
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 3,
@@ -56,6 +54,16 @@
         "python"
       ],
       "enabled": false
+    },
+    {
+      "description": "ansible-core 2.22 et plus exigent Python 3.13 ; le VPS et la tour (Ubuntu 24.04) ont Python 3.12 : Renovate reste en 2.21.x (PR #54 : « No matching distribution found for ansible-core==2.22.1 » dans Molecule). La règle part quand le VPS passe à Python 3.13.",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchDepNames": [
+        "ansible-core"
+      ],
+      "allowedVersions": "<2.22"
     }
   ],
   "customManagers": [
@@ -88,5 +96,9 @@
   "ignoreTests": false,
   "prBodyNotes": [
     "Refs #2 (tableau de Renovate). Suivi : issue #46. FOCUS point 6 : aucun module ne vieillit hors du dépôt."
-  ]
+  ],
+  "constraints": {
+    "python": "==3.12"
+  },
+  "constraintsFiltering": "strict"
 }
