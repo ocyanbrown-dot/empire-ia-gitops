@@ -1,5 +1,12 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 01:35 UTC : retour aux blocs collés, application automatique en pause
+- Ocyan 01:25 UTC : « je veux recommencer à coller les blocs dans le terminal… je dois savoir tout ce qui se passe ».
+- `gitops_application_auto: false` et `gitops_racine_auto: false` : minuteries ansible-pull et root arrêtées et désactivées
+  sur le VPS et la tour, unités gardées. Rien ne s'applique sans un bloc collé.
+- `amorcage/lot10a.sh` : met la pause tout de suite (sudo une fois) et affiche tout ce qui a été posé depuis le lot 9b4,
+  ce qui attend dans le dépôt, les sondes rouges, la bascule, la garde, le quota Ghost et le bilan de 07:00.
+
 ## 17/12 01:20 UTC : garde GLM réparée à la racine et quota Ghost en direct
 - Avant : la garde vivait dans LiteLLM, arrêté le 16/12, et ne comptait plus rien (521 appels vus contre 1 142 servis).
 - Après : `garde_ghost.py`, chaque minute (minuterie utilisateur `empire-garde-ghost`), compte les mêmes appels que le

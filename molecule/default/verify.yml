@@ -63,11 +63,11 @@
       changed_when: false
       become: true
 
-    - name: Minuterie root activée
+    - name: Minuterie root en pause (Ocyan applique par blocs collés depuis le 17/12), unités en place
       ansible.builtin.systemd_service:
         name: empire-gitops-racine.timer
       register: mr
-      failed_when: mr.status.UnitFileState != 'enabled' or mr.status.ActiveState != 'active'
+      failed_when: mr.status.UnitFileState != 'disabled' or mr.status.ActiveState == 'active'
 
     - name: Unités root sans erreur pour systemd
       ansible.builtin.command: systemd-analyze verify /etc/systemd/system/empire-gitops-racine.service /etc/systemd/system/empire-gitops-racine.timer
