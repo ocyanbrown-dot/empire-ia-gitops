@@ -14,3 +14,9 @@ aussi qu'aucune PR de Renovate n'est ouverte depuis 7 jours ; fiche 98 : sonde_s
 Fusionné par la PR #53 : 210 modules décidés sur 210 à fiche complète dans docs/SLO_MODULES.json, Conftest
 (policy/registre/fiche.rego) refuse un module décidé sans fiche complète, renovate.json sans attente du lundi et
 fusion par Renovate quand les barrières sont vertes.
+
+## 17/12 22:00Z : Renovate ne propose plus une version qui exige un autre Python que celui du VPS (FOCUS point 6)
+
+- PR #54 de Renovate : Molecule refusait `ansible-core==2.22.1` (« Requires-Python >=3.13 »), le VPS et la tour ont Python 3.12.
+- renovate.json : `constraints.python = ==3.12` et `constraintsFiltering: strict` (toute dépendance pypi), plus une règle qui garde ansible-core sous 2.22 jusqu'au passage du VPS à Python 3.13.
+- renovate.json : `dependencyDashboard` remis en booléen + `dependencyDashboardTitle` (le validateur officiel refusait l'objet). Même titre, même tableau #2.
