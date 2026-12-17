@@ -1,10 +1,10 @@
 # Géré par Ansible (empire-ia-gitops, rôle gitops_racine).
 [Unit]
-Description=Réconciliation root toutes les 30 minutes
+Description=Réconciliation root : regarde chaque minute, applique dès que la branche bouge, passage plein toutes les 6 h
 
 [Timer]
 OnCalendar={{ gitops_racine_frequence }}
-RandomizedDelaySec=120
+AccuracySec=5s
 Persistent=true
 
 [Install]

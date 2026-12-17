@@ -8,6 +8,12 @@ gitops_url: "git@github-empire-gitops:ocyanbrown-dot/empire-ia-gitops.git"
 # (ansible-lint, puis Molecule sur Ubuntu 24.04) ; la branche « valide » n'avance que sur un commit vert.
 gitops_branche: valide
 gitops_frequence: "*:0/30"
+# 17/12 14:52 (Ocyan : « dès que le output sort on envoie le prochain ») : en plus du passage complet toutes les 30 min
+# (filet de secours, corrige aussi la dérive), une minuterie chaque minute lance ansible-pull --only-if-changed
+# (option officielle d'ansible-pull) : il ne joue le playbook que si la branche valide a bougé. Un commit vert est donc
+# appliqué moins d'une minute après son passage aux barrières, sans webhook ni secret à poser.
+gitops_rapide_frequence: "*:*:00"
+gitops_verrou: "%h/.cache/empire-gitops.lock"
 gitops_cpu_max: "20%"
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,
 # liens dans ~/.local/bin (étape 6). Celui d'Ubuntu (2.16.3) est trop vieux pour les collections figées.

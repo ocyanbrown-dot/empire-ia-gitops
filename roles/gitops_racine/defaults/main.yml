@@ -8,7 +8,9 @@ gitops_racine_clone: /var/lib/empire-ia-gitops
 gitops_racine_venv: /opt/empire-ansible
 gitops_racine_journal: /var/log/empire-gitops-racine
 # Décalée de 15 min sur la minuterie utilisateur (*:0/30) : jamais les deux en même temps.
-gitops_racine_frequence: "*:15/30"
+# 17/12 14:52 (« dès que le output sort on envoie le prochain ») : le script ne fait qu'un git fetch quand rien n'a bougé
+# (« rien de neuf ») ; il regarde donc chaque minute et applique tout de suite un nouveau commit vert.
+gitops_racine_frequence: "*:*:00"
 gitops_racine_cpu_max: "20%"
 # Clé de déploiement déjà posée pour godadmin sur le VPS (bloc_vps). Copiée pour root sur le VPS et sur la tour.
 gitops_racine_cle_source: "/home/{{ utilisateur }}/.ssh/empire_ia_gitops_deploy"

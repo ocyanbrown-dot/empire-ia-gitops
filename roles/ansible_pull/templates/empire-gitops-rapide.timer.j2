@@ -1,0 +1,10 @@
+# Géré par Ansible (empire-ia-gitops).
+[Unit]
+Description=Regarde chaque minute si la branche {{ gitops_branche }} a bougé, et l'applique tout de suite
+
+[Timer]
+OnCalendar={{ gitops_rapide_frequence }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

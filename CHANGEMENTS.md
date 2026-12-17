@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : le passage part dès qu'un commit est vert (Ocyan 14:52 « dès que le output sort on envoie le prochain »)
+- `ansible_pull` : nouveau minuteur `empire-gitops-rapide` chaque minute, `ansible-pull --only-if-changed` (option officielle :
+  ne lance le playbook que si la branche valide a bougé). Un verrou `flock` empêche deux passages en même temps ; le passage
+  complet attend le verrou au lieu de se chevaucher. Le minuteur de 30 min reste comme filet.
+- Preuve : etat/rythme.txt, une ligne par commit appliqué, « commit X appliqué N s après sa création (barrières GitHub
+  comprises) », puis compte_modules.py relancé pour que vrai_compte.txt suive. Les barrières CI (environ 8 min) restent le
+  plus gros du délai.
+- `gitops_racine` : la partie root regarde aussi chaque minute (elle sort déjà sur « rien de neuf » si le commit n'a pas bougé).
+
 ## 17/12 : couper la charge des deux machines (eau 09:32 : tour 99,9 %, VPS 97,1 %)
 - `langfuse_tour` (tour) : ClickHouse de Langfuse à 82 % de CPU. Réglages officiels de ClickHouse pour petite machine dans le
   clickhouse-sobre.xml que la surcouche monte déjà (4 fusions au lieu de 16, caches réduits, 15 journaux système coupés,

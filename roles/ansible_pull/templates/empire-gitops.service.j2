@@ -9,7 +9,8 @@ Nice=19
 CPUQuota={{ gitops_cpu_max }}
 Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
 ExecStartPre=-{{ ansible_bin }}/ansible-galaxy collection install -r %h/.cache/empire-ia-gitops/requirements.yml
-ExecStart={{ ansible_bin }}/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+# Un seul ansible-pull à la fois (passage complet et passage rapide partagent ce verrou).
+ExecStart=/usr/bin/flock -w 3600 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Compte des modules après chaque passage, réussi ou non (ExecStopPost tourne dans les deux cas).
 ExecStopPost=-/usr/bin/python3 {{ gitops_compte }}
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log

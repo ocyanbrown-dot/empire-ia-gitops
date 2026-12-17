@@ -1,6 +1,6 @@
 # Géré par Ansible (empire-ia-gitops).
 [Unit]
-Description=Lance ansible-pull toutes les 30 minutes
+Description=Lance le passage complet d'ansible-pull toutes les 30 minutes (filet de secours et dérive)
 
 [Timer]
 OnCalendar={{ gitops_frequence }}
