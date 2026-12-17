@@ -59,11 +59,13 @@ decl={}
 for f in glob.glob("roles/*/templates/*.y*ml.j2")+glob.glob("roles/*/files/*.y*ml"):
     for n,g in re.findall(r"\{name: *([A-Za-z0-9_.-]+), *group: *([A-Za-z0-9_-]+), *token:", open(f,encoding="utf-8").read()):
         decl[n]=(g,f)
+sources={v[1] for v in decl.values()}
 pointes=set()
 for f in glob.glob("roles/*/tasks/*.yml")+glob.glob("roles/*/files/*")+glob.glob("roles/*/templates/*"):
     try: t=open(f,encoding="utf-8").read()
     except (UnicodeDecodeError,IsADirectoryError): continue
     if "gatus_pointer" not in t and "pointeur" not in t.lower() and "POINTEUR" not in t: continue
+    if f in sources: continue  # le gabarit qui déclare les sondes ne pointe rien
     if "/api/v1/endpoints/" in t: continue  # ce fichier poste lui-même sur groupe_nom (ex. garde_ghost.py)
     pointes|={n for n in decl if re.search(r"[\"' :]%s[\"' ,}]" % re.escape(n), t)}
 # group chaine : routé par le pointeur (squelette, group chaine, vert le 17/12 20:56Z). Tout autre group = 404.
