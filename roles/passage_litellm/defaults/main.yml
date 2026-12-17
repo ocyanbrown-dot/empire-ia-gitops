@@ -13,7 +13,7 @@ passage_litellm_projet: passage   # projet Docker Compose : conteneurs passage-l
 # renovate: datasource=docker depName=ghcr.io/berriai/litellm
 passage_litellm_image: "v1.114.0@sha256:083269b7619034e75be8fbbd04aa05abadcdd509cc48b786338bd81bf5754ab4"
 # renovate: datasource=docker depName=redis
-passage_litellm_image_redis: "8.8-alpine@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180"
+passage_litellm_image_redis: "8.12-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2"
 
 # Le proxy n'écoute que sur le bouclage du VPS. Sans master_key (les clés virtuelles de LiteLLM exigent PostgreSQL,
 # ADR 0012) : le proxy ne porte aucune clé, il ne fait que transmettre le jeton de l'appelant.

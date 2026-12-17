@@ -7,10 +7,10 @@ collections:
     version: "1.2.1"
   # github.com/ansible-collections/ansible.windows (maintenu par l'équipe Ansible)
   - name: ansible.windows
-    version: "3.3.0"
+    version: "3.9.2"
   # github.com/ansible-collections/community.windows
   - name: community.windows
-    version: "3.1.0"
+    version: "3.3.0"
   # github.com/ansible-collections/community.general (git_config, etc.)
   - name: community.general
     version: "12.6.8"
