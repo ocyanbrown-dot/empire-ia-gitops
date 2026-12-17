@@ -1,3 +1,8 @@
+## 17/12 22:00Z : modules, fraîcheur de la jauge quota (26) mesurée par Prometheus, FOCUS point 6
+- slo/jauge-quota.yaml : part du temps où Gatus a reçu au moins 2 relevés de la jauge Ghost en 5 min (cible 99 %).
+- Canari : battement Gatus canari-jauge-figee jamais poussé (jauge figée injectée), que Gatus doit marquer périmé.
+- Fiche 26 : sonde_slo slo-jauge-quota, sonde_canari canari-jauge-quota.
+
 ## 17/12 21:55Z : modules, canari Langfuse par la voie OpenTelemetry, FOCUS point 6
 - Mesure du 21:37Z : aucune file « ingestion », les traces passent par otel_ingestion (23 tâches terminées/h).
 - Le canari envoie une trace OTLP JSON à /api/public/otel/v1/traces, attend 200, puis le compteur otel_ingestion.
