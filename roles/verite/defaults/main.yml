@@ -33,18 +33,22 @@ verite_canaris:
   - "http://127.0.0.1:{{ alertmanager_port }}/-/ready"
   - "http://127.0.0.1:4200/api/health"
   - "http://100.64.0.1:9100/metrics"
+# Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
+verite_gatus_metriques: "127.0.0.1:18090"
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
-verite_slo: [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy]
+verite_slo: [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus]
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
 # la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
 verite_canaris_gatus:
   - nom: canari-ntfy
     requete: 'max_over_time(probe_success{job="canari-ntfy"}[1h]) == 1'
+  - nom: canari-gatus
+    requete: 'sum(increase(gatus_results_total{name="canari-gatus-panne",success="true"}[1h])) > 0'
   - nom: canari-alertmanager
     requete: >-
       sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))

@@ -17,6 +17,9 @@ scrape_configs:
     static_configs: [{targets: ["127.0.0.1:{{ alertmanager_port }}"]}]
   - job_name: blackbox
     static_configs: [{targets: ["127.0.0.1:{{ blackbox_port }}"]}]
+  # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
+  - job_name: gatus
+    static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]
   - job_name: node
     static_configs:
 {% for m, cible in verite_machines.items() %}
