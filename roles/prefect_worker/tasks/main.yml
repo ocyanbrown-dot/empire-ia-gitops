@@ -156,3 +156,20 @@
   changed_when: false
   failed_when: prefect_canari_deploi.rc != 0 or 'CANARI canari/' not in prefect_canari_deploi.stdout
   when: not ansible_check_mode and prefect_canari_serveur.status | default(0) == 200
+
+# Module 348 (Prefect Automations) : flux témoin temoin-echec, échec voulu toutes les heures, sur la file de la tour
+# seulement (le VPS ne porte rien de plus). L'automatisation temoin-echec-vers-ntfy-canari (rôle verite) l'annonce sur
+# un sujet ntfy à part, relu par blackbox_exporter : c'est le canari de la garde.
+- name: Déploiement du flux témoin des Prefect Automations (tour, toutes les heures)
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", canari_prefect.py, --deployer, --temoin, --pool, "{{ prefect_pool }}",
+           --file, "{{ prefect_file }}", --dossier, "{{ prefect_canari_dossier }}"]
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  register: prefect_temoin_deploi
+  changed_when: false
+  failed_when: prefect_temoin_deploi.rc != 0 or 'CANARI temoin-echec/' not in prefect_temoin_deploi.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200

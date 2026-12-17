@@ -63,6 +63,19 @@ scrape_configs:
       - {source_labels: [__address__], target_label: __param_target}
       - {target_label: instance, replacement: ntfy-canari}
       - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
+  # Module 348 : le message du flux témoin de Prefect est-il arrivé sur son sujet ntfy dans les 65 dernières minutes ?
+  - job_name: canari-prefect-automation
+    scrape_interval: 2m
+    scrape_timeout: 15s
+    metrics_path: /probe
+    params: {module: [ntfy_lecture_temoin_prefect]}
+    static_configs:
+      - targets: ["{{ verite_ntfy_tour }}/{{ verite_ntfy.topic }}-canari-prefect/json?poll=1&since=65m"]
+        labels: {module: prefect-automations}
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {target_label: instance, replacement: canari-prefect-automation}
+      - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
 {% endif %}
 {% if (langfuse_canari_cles | default({})).public | default('') | length > 0 and (langfuse_canari_cles | default({})).secret | default('') | length > 0 %}
   # Langfuse (canari, lot service 3) : une trace canari envoyée à l'API publique d'ingestion toutes les 5 minutes.

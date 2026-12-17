@@ -45,6 +45,19 @@ modules:
 {% if verite_ntfy.user | length > 0 %}
       basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}
 {% endif %}
+  # Canari du module 348 (Prefect Automations) : relit le sujet à part du flux témoin (temoin-echec, toutes les heures)
+  # par l'API de lecture de ntfy (poll, messages des 65 dernières minutes) ; le message du témoin doit y être.
+  ntfy_lecture_temoin_prefect:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"title":"Prefect : temoin-echec Failed"']
+{% if verite_ntfy.user | length > 0 %}
+      basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}
+{% endif %}
 {% endif %}
 {% if (langfuse_canari_cles | default({})).public | default('') | length > 0 and (langfuse_canari_cles | default({})).secret | default('') | length > 0 %}
   # Canari Langfuse : une trace « canari-langfuse » envoyée en OTLP/HTTP JSON à l'adresse OpenTelemetry de Langfuse

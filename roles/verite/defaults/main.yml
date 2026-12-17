@@ -45,7 +45,7 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter, openslo, jauge-quota]
+   prefect-exporter, langfuse, statsd-exporter, openslo, jauge-quota, prefect-automations]
 # OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt, comparé par Gatus slo-openslo aux services Sloth chargés.
 verite_openslo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
@@ -58,6 +58,9 @@ verite_canaris_gatus:
   # Module 26 : la jauge figée injectée (battement canari-jauge-figee) a été marquée périmée dans l'heure.
   - nom: canari-jauge-quota
     requete: 'sum(increase(gatus_results_total{name="canari-jauge-figee",success="false"}[1h])) > 0'
+  # Module 348 : le dernier échec voulu du flux témoin (toutes les heures) est arrivé sur ntfy dans les 65 dernières min.
+  - nom: canari-prefect-automation
+    requete: 'max_over_time(probe_success{job="canari-prefect-automation"}[10m]) == 1'
   - nom: canari-alertmanager
     requete: >-
       sum(increase(alertmanager_notifications_total{integration="webhook"}[1h]))
@@ -82,6 +85,10 @@ verite_sante_gatus:
 # Exporteurs lus par Prometheus (tour) : PrefectHQ/prometheus-prefect-exporter (rôle prefect_serveur) et
 # prometheus/statsd_exporter de Langfuse (rôle langfuse_tour).
 verite_prefect_exporteur: "127.0.0.1:9394"
+# Module 348, Prefect Automations : enregistrées sur le serveur Prefect de la tour par le SDK officiel (tâches verite).
+verite_prefect_api: "http://127.0.0.1:4200/api"
+verite_prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
+verite_automations_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-automations"
 verite_langfuse_statsd: "127.0.0.1:9102"
 verite_langfuse_url: "http://127.0.0.1:3000"
 verite_opt: "{{ verite_dossier }}/opt"

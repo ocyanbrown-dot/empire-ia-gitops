@@ -44,3 +44,4 @@ roles/production_flux/files/hermes/squelette_compte.sh
 roles/production_flux/files/squelette.py
 roles/production_juge/files/juge_fiabilite.py
 roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
+roles/verite/files/automations_prefect.py
