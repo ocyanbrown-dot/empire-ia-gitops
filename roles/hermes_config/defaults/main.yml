@@ -90,6 +90,15 @@ hermes_reglages:
     # voie Claude/GLM, cron, règles chargées). Relance : remplacer 0 par 1 ici (même plafond que max_in_progress), par
     # commit ; docs/RAPPELS.md le rappelle. Ne pas retirer la ligne : config.yaml garderait le 0.
     max_spawn: 0
+  # Même pause [R-04], 2e porte (17/12 19:45Z) : heartbeat-ame (HEARTBEAT.md, « claude-tache lancer ») et
+  # approfondissement lancent eux-mêmes `claude --cloud`, sans passer par le répartiteur kanban (relevé : session
+  # restic-tour-absent lancée par le battement de 14:25 EST). approvals.deny est la règle officielle de Hermes qui bloque
+  # une commande avant tout mode d'approbation (même approvals.mode off et cron approve), relue à chaque commande.
+  # Relance : deny: [] ici, par commit (retirer la clé laisserait la liste dans config.yaml).
+  approvals:
+    deny:
+      - "*claude*--cloud*"
+      - "*claude-tache*lancer*"
   # Lot 8c : agentgateway (127.0.0.1:5798) ne demande aucune clé ; sans valeur, Hermes écrivait un avertissement
   # « no resolvable api_key » à chaque appel. Valeur fixe et publique, ce n'est PAS un secret.
   providers:
