@@ -1,5 +1,14 @@
 # Journal des changements (quoi + pourquoi)
 
+## 17/12 : plugin Hermes empire-garde-sortie versionné, canari horaire sans modèle du message final kanban (ADR 0013, FOCUS point 4)
+- Le plugin (crochet officiel transform_llm_output, branche platform=kanban de t_b36a141d) était hors git : nouveau rôle
+  hermes_plugins, qui le dépose octet pour octet dans ~/.hermes/plugins/empire-garde-sortie et le commite dans ~/.hermes.
+- Flow Prefect garde-kanban-canari/horaire versionné, 2e contrôle canari_final_kanban.py : plugins chargés par
+  discover_plugins, puis apply_llm_output_transform(platform=kanban) sur « Fait. CANARI-GARDE-FINAL », zéro appel de
+  modèle (l'ancienne sonde ouvrait une vraie session). Deployment (ré)enregistré par ansible seulement s'il change.
+- Gatus : garde-final-kanban (battement 2 h, rôle gatus_preuves) ; fiche SLO 361 (type garde) ; essai du canari sur un faux
+  Hermes dans le rôle et dans Molecule.
+
 ## 17/12 18:20Z : intégration, fusion de lot-service-2 (Modules), du correctif Eau et de lot-squelette-3
 - lot-service-2 : fiche Gatus complète, SLO de Gatus mesuré par Prometheus (slo/gatus.yaml), canari de panne injectée.
 - Eau : conflit dans ci/verifs.sh résolu en gardant les deux essais (eau_cause, squelette, appels répétés).
