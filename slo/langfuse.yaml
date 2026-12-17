@@ -1,0 +1,38 @@
+apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: langfuse-ingestion
+  displayName: Langfuse ingère chaque trace reçue
+  annotations:
+    raison_d_etre: "Apprendre de chaque appel LLM et de chaque verdict d'Ocyan."
+    mission: "Langfuse fait X = il reçoit des traces et des scores et les range, sans en perdre."
+    question_live: "Langfuse range-t-il en ce moment les traces reçues, la trace canari comprise ?"
+    type: "garde"
+    objectif: "99 % des tâches d'ingestion terminées sans échec définitif, et la trace canari acceptée et rangée chaque heure"
+    sli_requete: "langfuse_queue_jobs_total{queue=\"ingestion\"} : completed sur completed + failed_terminal (StatsD du worker)"
+    slo_seuil: "0.99"
+    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
+    verificateur: "Prometheus de la tour (statsd_exporter et blackbox_exporter), lu par Gatus slo-langfuse et canari-langfuse"
+    canari: "trace canari-langfuse envoyée par blackbox_exporter à l'API publique d'ingestion toutes les 5 minutes, réponse 207 puis rangée par le worker"
+    sens_attendu: "plus haut = mieux"
+    proprietaire: "Ocyan"
+    depend_de: "ClickHouse, Redis et MinIO du compose Langfuse, statsd_exporter, clés du projet initial (.env du compose)"
+spec:
+  service: langfuse
+  description: "Part des tâches d'ingestion terminées par le worker de Langfuse, sans échec définitif."
+  budgetingMethod: Occurrences
+  objectives:
+    - ratioMetrics:
+        good:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(langfuse_queue_jobs_total{queue="ingestion",type="completed"}[{{.window}}]))
+        total:
+          source: prometheus
+          queryType: promql
+          query: sum(increase(langfuse_queue_jobs_total{queue="ingestion",type=~"completed|failed_terminal"}[{{.window}}]))
+      target: 0.99
+  timeWindows:
+    - count: 30
+      unit: Day
+      isRolling: true
