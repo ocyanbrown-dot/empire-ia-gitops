@@ -1,0 +1,41 @@
+---
+# Zéro maison ([F-17], Ocyan 18/12 18:54Z : « en exterminant tout ce qui est homemade puis en le remplaçant par les
+# modules officiels »). L'inventaire des pièces maison est fait par Ansible (find, win_find, systemctl, crontab, tâches
+# planifiées de Windows) sur le VPS, la tour et le portable, puis écrit par un gabarit sur le VPS. Il remplace le script
+# maison amorcage/pieces_maison.py (VPS et tour seulement). Lecture seule : rien n'est arrêté ni supprimé ici.
+# Ce rôle lit docs/PIECES_MAISON.md : chaque lot qui retire une pièce met ce document à jour, donc le rejoue.
+- name: Relevé d'une machine Linux
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_facts['os_family'] != 'Windows'
+
+- name: Relevé du portable Windows
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_facts['os_family'] == 'Windows'
+
+- name: Scripts livrés par le dépôt (colle déclarée, ci/regles/pieces_depot.txt)
+  ansible.builtin.find:
+    paths: "{{ playbook_dir }}/roles"
+    patterns: "{{ inventaire_maison_extensions + inventaire_maison_extensions_windows
+                  + (inventaire_maison_extensions | map('regex_replace', '$', '.j2') | list) }}"
+    recurse: true
+  delegate_to: localhost
+  run_once: true
+  register: inventaire_maison_depot_trouve
+
+- name: Pièces maison des trois machines écrites sur le VPS (etat/pieces_maison.md)
+  ansible.builtin.template:
+    src: pieces_maison.md.j2
+    dest: "{{ inventaire_maison_sortie }}"
+    mode: "0644"
+  vars:
+    inventaire_maison_quand: "{{ now(fmt='%d/%m %H:%M') }}"
+    inventaire_maison_doc: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/docs/PIECES_MAISON.md') }}"
+    inventaire_maison_depot: "{{ inventaire_maison_depot_trouve.files | map(attribute='path') | map('basename')
+                                 | map('regex_replace', '\\.j2$', '') | unique | list }}"
+    inventaire_maison_machines: "{{ ansible_play_hosts_all }}"
+    # Machine injoignable (portable éteint ou sur batterie) : pas de relevé, le gabarit l'écrit.
+    inventaire_maison_releves: >-
+      {% set ns = namespace(d={}) %}{% for h in ansible_play_hosts_all if hostvars[h].inventaire_maison_releve is defined
+      %}{% set ns.d = ns.d | combine({h: hostvars[h].inventaire_maison_releve}) %}{% endfor %}{{ ns.d }}
+  delegate_to: vps
+  run_once: true

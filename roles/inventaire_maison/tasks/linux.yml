@@ -1,0 +1,52 @@
+---
+- name: Scripts dans nos dossiers
+  ansible.builtin.find:
+    paths: "{{ inventaire_maison_racines_linux | map('regex_replace', '^', '~/') | list }}"
+    patterns: "{{ inventaire_maison_extensions }}"
+    recurse: true
+    file_type: file
+  register: inventaire_maison_trouve
+
+- name: Scripts à nous dans ~/.local/bin (sans extension, ils nomment empire)
+  ansible.builtin.find:
+    paths: ["~/.local/bin"]
+    patterns: ["*"]
+    contains: "empire"
+    size: "-200k"
+    file_type: file
+  register: inventaire_maison_bin
+
+- name: Unités systemd chargées, utilisateur et système (programme lancé, état, minuterie)
+  ansible.builtin.command:
+    argv: "{{ ['systemctl'] + item + ['show', '--property=Id,ExecStart,ExecStartPre,ExecStartPost,ExecStopPost,ActiveState,UnitFileState,Triggers', '*'] }}"
+  loop: [["--user"], []]
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  register: inventaire_maison_unites
+  changed_when: false
+  failed_when: false
+
+- name: Crontab de l'utilisateur
+  ansible.builtin.command:
+    argv: [crontab, -l]
+  register: inventaire_maison_cron
+  changed_when: false
+  failed_when: false
+
+- name: Ce que Hermes lance (tâches cron, config)
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: ["~/.hermes/cron/jobs.json", "~/.hermes/config.yaml"]
+  register: inventaire_maison_hermes
+  failed_when: false
+
+- name: Relevé de la machine
+  ansible.builtin.set_fact:
+    inventaire_maison_releve:
+      windows: false
+      home: "{{ ansible_facts['user_dir'] }}"
+      fichiers: "{{ (inventaire_maison_trouve.files + inventaire_maison_bin.files) | map(attribute='path') | list }}"
+      unites: "{{ inventaire_maison_unites.results | map(attribute='stdout') | map('default', '') | join('\n\n') }}"
+      cron: "{{ inventaire_maison_cron.stdout | default('') }}"
+      hermes: "{{ inventaire_maison_hermes.results | selectattr('content', 'defined') | map(attribute='content')
+                  | map('b64decode') | join('\n') }}"
