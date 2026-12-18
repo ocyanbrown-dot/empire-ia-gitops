@@ -28,3 +28,11 @@ Règles de travail qui vont avec :
   les modules en dormance vont tout savoir quoi faire une fois en place. le procéder d'en ce moment pour les reels est
   obsolète. concentre toi sur le focus ». Aucun lot ne répare ni ne contrôle la chaîne Reel actuelle ; ses verdicts
   restent des données (verdicts_ocyan.jsonl). Ce sont les modules en dormance, une fois EN SERVICE, qui la remplacent.
+- [F-12] Ocyan 18/12 07:49Z, seul périmètre jusqu'à ce que les quatre soient EN SERVICE (charte, niveau 5) : « Il faut
+  donc prioriser l'eau, le python ouvert en tout temps, + jouer seul le module touché + le squelette. That's it! (Les
+  modules qui sont inclues dans le pack sont acceptés) ». Ordre : 1) jouer seul le rôle touché par chaque commit
+  (roles_a_jouer.py, contrôleur sur la tour, preuve : 3 commits de suite appliqués en moins de 5 min) ; 2) Python
+  ouvert en tout temps = Mitogen sur le VPS et la tour (jamais sur le portable Windows) ; 3) l'eau (clients Nomad sur
+  le VPS, la tour et le portable sur secteur, pool Prefect eau ; preuve etat/eau.txt : VPS sous 25 %, écart sous 30
+  points, aucun swap saturé) ; 4) le squelette (tout appel de modèle vu deux fois devient du code ; etat/squelette.txt).
+  Seuls les modules officiels dont ces quatre ont besoin sont acceptés en plus ; rien d'autre ne démarre avant.
