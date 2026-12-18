@@ -41,12 +41,13 @@ fi
 # état précédent : dernier réveil, unités en échec, file et sondes rouges au passage d'avant (absent ou illisible => 0)
 LU=$(ETAT="$ETAT" python3 -c '
 import json,os
-try: j=json.load(open(os.environ["ETAT"])); print(int(j.get("dernier_reveil",0)), int(j.get("failed",0)), int(j.get("actifs",0)), " ".join(j.get("rouges",[])))
-except Exception: print(0, 0, 0, "")' 2>/dev/null) || LU="0 0 0 "
-read -r DERNIER FAILED_AVANT ACTIFS_AVANT RESTE <<<"$LU"
+try: j=json.load(open(os.environ["ETAT"])); print(int(j.get("dernier_reveil",0)), int(j.get("failed",0)), int(j.get("actifs",0)), int(j.get("retard",0)), " ".join(j.get("rouges",[])))
+except Exception: print(0, 0, 0, 0, "")' 2>/dev/null) || LU="0 0 0 0 "
+read -r DERNIER FAILED_AVANT ACTIFS_AVANT RETARD_AVANT RESTE <<<"$LU"
 [[ "${FAILED_AVANT:-}" =~ ^[0-9]+$ ]] || FAILED_AVANT=0
 [[ "${DERNIER:-}" =~ ^[0-9]+$ ]] || DERNIER=0
 [[ "${ACTIFS_AVANT:-}" =~ ^[0-9]+$ ]] || ACTIFS_AVANT=0
+[[ "${RETARD_AVANT:-}" =~ ^[0-9]+$ ]] || RETARD_AVANT=0
 ANC=" ${RESTE:-} "
 
 [ -n "${ERR_G:-}" ] && RAISONS+=("$ERR_G")
@@ -56,7 +57,9 @@ ANC=" ${RESTE:-} "
 [ "$ACTIFS" -eq 0 ] && [ "$ACTIFS_AVANT" -gt 0 ] && RAISONS+=("file qui vient de se vider : plus aucune tache du bras en cours")
 NOUV=""; for r in $ROUGES; do case "$ANC" in *" $r "*) ;; *) NOUV="$NOUV $r";; esac; done
 [ -n "$NOUV" ] && RAISONS+=("nouvelle(s) sonde(s) rouge(s) :$NOUV")
-[ "$RETARD" -gt 0 ] && RAISONS+=("$RETARD carte(s) todo du plan-jour en retard")
+# Eau 18/12 : une carte déjà en retard au passage d'avant a déjà réveillé Hermes (12:30 et 13:00 réveillés pour la
+# même carte t_ac5a8ea5, VPS 34 % et 40 % à :02). Elle revient au plus tard avec la règle des 3 h, comme une unité en échec.
+[ "$RETARD" -gt "$RETARD_AVANT" ] && RAISONS+=("$RETARD carte(s) todo du plan-jour en retard (etait $RETARD_AVANT)")
 [ $((NOW-DERNIER)) -ge 10800 ] && RAISONS+=("3 h ou plus depuis le dernier reveil")
 [ "$(date -d @"$NOW" +%F)" != "$(date -d @"$DERNIER" +%F)" ] && RAISONS+=("premier passage du jour")
 
@@ -64,7 +67,7 @@ ecrire(){ # $1 = dernier_reveil
   mkdir -p "$(dirname "$ETAT")" 2>/dev/null
   python3 -c '
 import json,sys
-json.dump({"dernier_reveil":int(sys.argv[1]),"failed":int(sys.argv[2]),"actifs":int(sys.argv[3]),"rouges":sys.argv[4].split()},open(sys.argv[5],"w"))' "$1" "$FAILED" "$ACTIFS" "$ROUGES" "$ETAT" 2>/dev/null \
+json.dump({"dernier_reveil":int(sys.argv[1]),"failed":int(sys.argv[2]),"actifs":int(sys.argv[3]),"rouges":sys.argv[4].split(),"retard":int(sys.argv[6])},open(sys.argv[5],"w"))' "$1" "$FAILED" "$ACTIFS" "$ROUGES" "$ETAT" "$RETARD" 2>/dev/null \
   || echo "gate_heartbeat : ecriture de l'etat impossible ($ETAT)" >&2
 }
 

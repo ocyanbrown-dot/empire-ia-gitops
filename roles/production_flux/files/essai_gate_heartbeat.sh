@@ -19,6 +19,8 @@ done <<'CAS'
 12600 0 a 3 true 0 la_file_se_vide
 14400 0 a,b 3 true 0 nouvelle_sonde_rouge
 16200 0 a,b 3 true 1 carte_en_retard
+18000 0 a,b 3 false 1 meme_carte_toujours_en_retard
+18900 0 a,b 3 true 2 une_carte_de_plus_en_retard
 19800 0 a 3 false 0 sonde_redevenue_verte
 30600 0 a 3 true 0 trois_heures_sans_reveil
 CAS
