@@ -51,6 +51,32 @@
   loop_control: {label: "{{ item.source }}"}
   register: gatus_litellm_retiree
 
+- name: Fichiers Gatus des pointeurs de lots
+  ansible.builtin.slurp:
+    src: "{{ gatus_confd }}/{{ item.key }}"
+  loop: "{{ gatus_groupes_retires_par_fichier | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  register: gatus_lots_texte
+  failed_when: false
+
+- name: Battements des pointeurs de lots retirés (sondes HTTP gardées, groupe production intact)
+  ansible.builtin.copy:
+    dest: "{{ gatus_confd }}/{{ item.item.key }}"
+    mode: "0644"
+    content: |
+      # Réécrit par le rôle gatus_preuves du dépôt GitOps (eau, 18/12) : battements des pointeurs de lots retirés,
+      # pièces maison remplacées par les battements du groupe production (prod-*.yaml). Version d'avant : git de ~/empire-ia.
+      {{ gatus_sans_battements | to_nice_yaml(indent=2, width=200) }}
+  vars:
+    gatus_lu: "{{ item.content | b64decode | from_yaml }}"
+    gatus_groupes: "{{ item.item.value }}"
+    gatus_sans_battements: >-
+      {{ gatus_lu | combine({'external-endpoints': gatus_lu['external-endpoints'] | rejectattr('group', 'in', gatus_groupes) | list}
+                            if 'external-endpoints' in gatus_lu else {}) }}
+  loop: "{{ gatus_lots_texte.results | selectattr('content', 'defined') | list }}"
+  loop_control: {label: "{{ item.item.key }}"}
+  register: gatus_battements_retires
+
 - name: Sonde de la passerelle agentgateway (remplace l41-litellm-http)
   ansible.builtin.template:
     src: 51-passerelle.yaml.j2
@@ -72,7 +98,8 @@
     cd "{{ dossier_empire }}"
     git add -- services/gatus/conf.d/50-lot9b.yaml services/gatus/conf.d/51-passerelle.yaml \
       services/gatus/conf.d/53-garde-final-kanban.yaml \
-      {{ gatus_litellm_retiree.results | selectattr('changed') | map(attribute='item.source') | map('quote') | join(' ') }}
+      {{ gatus_litellm_retiree.results | selectattr('changed') | map(attribute='item.source') | map('quote') | join(' ') }} \
+      {{ gatus_battements_retires.results | selectattr('changed') | map(attribute='dest') | map('quote') | join(' ') }}
     git diff --cached --quiet && exit 0
     git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
       commit -q -m "Gatus : sondes du lot 9b, de la passerelle agentgateway (ADR 0011) et du canari final kanban (ADR 0013), rôle gatus_preuves du dépôt GitOps"
@@ -80,7 +107,8 @@
   register: commit_gatus
   changed_when: "'commite' in commit_gatus.stdout"
   when: >-
-    (conf_gatus.changed or conf_gatus_passerelle.changed or conf_gatus_final_kanban.changed or gatus_litellm_retiree.changed)
+    (conf_gatus.changed or conf_gatus_passerelle.changed or conf_gatus_final_kanban.changed or gatus_litellm_retiree.changed
+     or gatus_battements_retires.changed)
     and not ansible_check_mode
 
 - name: Dossier des scripts

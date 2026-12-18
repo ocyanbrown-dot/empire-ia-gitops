@@ -5,6 +5,12 @@ modules_retires_utilisateur: []   # unités systemd --user (godadmin)
 # Retraits décidés par Ocyan, ajoutés dans host_vars/<machine>.yml : une variable de host_vars ne fait rejouer que les
 # rôles qui la lisent (roles_a_jouer.py), alors que toucher inventory/ rejoue tout (règle R-06, jamais de relecture complète).
 modules_retires_decides_utilisateur: []
+# Eau (18/12, Ocyan 09:10 « Oui aux deux », coordination 14:48Z) : pièces maison remplacées par un module officiel qui
+# fait déjà leur travail. Pointeurs de lots (vole/lot-*/pointer.sh, 3,9 % du VPS) : rejouaient un test toutes les 30 min
+# pour pointer Gatus ; remplacés par les sondes HTTP du groupe modules et les battements du groupe production, poussés
+# par le vrai programme après un vrai travail (Gatus, API external-endpoints). Unité absente ailleurs = rien à faire.
+# Dans les defaults du rôle et pas dans inventory/ ni host_vars/ : seul ce rôle est rejoué (règle R-06).
+modules_retires_remplaces_utilisateur: [lot-1-10-pointer.timer, lot-1-10-pointer.service, lot-21-30-pointer.timer, lot-21-30-pointer.service]
 modules_retires_systeme: []       # unités systemd système (sudo, tag root)
 # ADR 0011 : unités --user dont le programme n'existe plus (pièce maison supprimée) : arrêtées, désactivées, puis leur
 # fichier retiré de ~/.config/systemd/user (l'historique git de ~/empire-ia garde la version d'avant).
