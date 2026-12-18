@@ -503,6 +503,18 @@ leur règle de comptage ; somme des fenêtres refaite.
 Réfutée : « Nomad trois serveurs (290) a déjà ses trois machines ». Sa fiche demande un 3e serveur toujours branché,
 un portable du père sous Ubuntu ; le portable d'Ocyan quitte le pool sur batterie.
 
+## 12. Trous trouvés (règle [R-16], point 3)
+
+Ocyan 18/12 21:31Z : le cycle « annoncer, puis corriger » doit être exterminé. Tout trou trouvé par une session ou par
+Hermes s'écrit ici, par PR, avant d'être annoncé : heure, preuve mesurée, module officiel qui le règle, étape du plan.
+Une cause non vérifiée n'entre pas ici : elle se vérifie d'abord (point 2). Les pannes connues d'un module, lues avant
+son installation, vont dans docs/erreurs_connues/ ([R-15], section 5.1).
+
+| trouvé | trou | preuve | module officiel qui le règle | étape |
+|---|---|---|---|---|
+| 18/12 09:19 ET | le compteur maison compte_modules.py donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure au seuil de la fiche | ansible-pull affiché EN SERVICE avec 20 % d'échecs pour un budget de 1 % ([R-09]) | alarmes de brûlure Sloth dans Prometheus, puis Backstage Tech Insights | 1 (fondateurs) |
+| 18/12 09:19 ET | la fiche de Mitogen le cherche sur le mauvais hôte : il reste DÉCIDÉ alors qu'il vit sur la tour | vérificateur lu à 09:19 ET : « Mitogen : DÉCIDÉ » ([R-09]) | osquery (requête de la fiche corrigée) | 1 |
+
 ## Annexe : tous les modules décidés pas encore EN SERVICE, par étape
 
 Colonnes : niveau lu à 15:25 ET ; ce qui manque selon la charte ; modules dont il dépend qui ne sont pas EN SERVICE ;

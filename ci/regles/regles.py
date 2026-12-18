@@ -395,7 +395,49 @@ def t_erreurs_connues(racine):
     return fautes
 
 
+
+def bloc_r16(racine):
+    rappels = lire(racine, "docs/RAPPELS.md")
+    i = rappels.find("[R-16]")
+    return rappels[i:] if i >= 0 else ""
+
+
+def t_niveau_mesure_seulement(racine):
+    """[R-16] point 1 (Ocyan 18/12 21:31Z) : aucun niveau ni compte rapporté sans le vérificateur indépendant (Sloth,
+    Tech Insights), avec sa lecture et son heure ; un chiffre du compteur maison porte toujours l'avertissement [R-09]."""
+    b = bloc_r16(racine)
+    fautes = [] if b else ["docs/RAPPELS.md n'a pas de règle [R-16]"]
+    for mot in ("1. Niveau mesuré seulement", "Sloth", "Tech Insights", "sa lecture et son heure", "[R-09]"):
+        if mot not in b:
+            fautes.append("docs/RAPPELS.md [R-16] point 1 : « %s » absent" % mot)
+    return fautes
+
+
+def t_cause_verifiee_seulement(racine):
+    """[R-16] point 2 : aucune hypothèse envoyée à Ocyan comme cause ; vérifier d'abord (diagnosing-bugs) ou se taire."""
+    b = bloc_r16(racine)
+    return ["docs/RAPPELS.md [R-16] point 2 : « %s » absent" % m
+            for m in ("2. Cause vérifiée seulement", "Vérifier d'abord", "diagnosing-bugs", "ou ne rien dire") if m not in b]
+
+
+def t_trou_au_plan(racine):
+    """[R-16] point 3 : tout trou trouvé entre au plan (section 12, tableau daté avec preuve et module officiel) ;
+    point 4 renvoie à [R-15] (pannes connues, docs/erreurs_connues/)."""
+    b = bloc_r16(racine)
+    fautes = [] if "3. Trou au plan" in b else ["docs/RAPPELS.md [R-16] point 3 absent"]
+    if "4. Pannes connues d'abord" not in b or "[R-15]" not in b:
+        fautes.append("docs/RAPPELS.md [R-16] point 4 ne renvoie plus à [R-15]")
+    plan = lire(racine, PLAN_F20) if os.path.isfile(os.path.join(racine, PLAN_F20)) else ""
+    if "## 12. Trous trouvés" not in plan:
+        return fautes + ["%s : section « ## 12. Trous trouvés » absente" % PLAN_F20]
+    if "| trouvé | trou | preuve | module officiel qui le règle | étape |" not in plan:
+        fautes.append("%s section 12 : tableau des trous (trouvé, trou, preuve, module officiel, étape) absent" % PLAN_F20)
+    return fautes
+
 TESTS = {
+    "niveau_mesure_seulement": t_niveau_mesure_seulement,
+    "cause_verifiee_seulement": t_cause_verifiee_seulement,
+    "trou_au_plan": t_trou_au_plan,
     "erreurs_connues": t_erreurs_connues,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
@@ -437,6 +479,12 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("niveau_mesure_seulement", "un compte du compteur maison cité sans l'avertissement [R-09]",
+     remplacer("docs/RAPPELS.md", "avec l'avertissement [R-09]", "tel quel")),
+    ("cause_verifiee_seulement", "hypothèse permise comme cause",
+     remplacer("docs/RAPPELS.md", "Vérifier d'abord (skill", "Supposer (skill")),
+    ("trou_au_plan", "tableau des trous retiré du plan",
+     remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| trouvé | trou | preuve |", "| trou |")),
     ("erreurs_connues", "nouveau rôle sans ses pannes connues",
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
