@@ -1,38 +1,30 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: prefect-worker-tour-termine
-  displayName: Le worker de la tour termine les flux de sa file
-  annotations:
-    raison_d_etre: "Exécuter les flux là où il reste de la capacité (l'eau)."
-    mission: "Le worker Prefect de la tour fait X = il prend les flux de la file tour et les termine sans plantage."
-    question_live: "Le worker de la tour termine-t-il en ce moment les flux de la file tour, canari compris ?"
-    type: "garde"
-    objectif: "99 % des flux de la file tour terminés sans état Crashed, et le flux canari de la tour en Completed chaque heure"
-    sli_requete: "sum(increase(prefect_flow_runs_terminal_total{work_queue_name=\"tour\",state_type!=\"CRASHED\"})) sur le total de la file tour"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "Prometheus de la tour (lit PrefectHQ/prometheus-prefect-exporter), lu par Gatus slo-prefect-worker-tour et canari-prefect"
-    canari: "flux canari déployé sur la file tour toutes les 10 minutes, qui doit finir en Completed"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prefect serveur de la tour, prometheus-prefect-exporter"
-spec:
-  service: prefect-worker-tour
-  description: "Part des flux de la file tour arrivés à un état final sans plantage (Crashed)."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour",state_type!="CRASHED"}[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-prefect-worker-tour.
+version: prometheus/v1
+service: prefect-worker-tour
+labels:
+  proprietaire: ocyan
+slos:
+  - name: prefect-worker-tour-termine
+    objective: 99.0
+    description: Part des flux de la file tour arrivés à un état final sans plantage (Crashed).
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}])))
+          - (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour",state_type!="CRASHED"}[{{.window}}])))
+        total_query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))
+    alerting:
+      name: SloBudgetPrefectWorkerTourTermine
+      labels:
+        objectif: prefect-worker-tour
+      annotations:
+        summary: 'SLO Le worker de la tour termine les flux de sa file : le budget d''erreur brûle trop
+          vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

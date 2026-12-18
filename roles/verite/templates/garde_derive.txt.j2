@@ -20,8 +20,8 @@ Source : Prometheus de la tour ({{ verite_url_depuis_vps }}), vérificateur ind�
     dernière alerte : {% if siennes %}{% for a in siennes %}{{ a.labels.alertname }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC){{ ', ' if not loop.last }}{% endfor %}{% else %}aucune en cours{% endif %}
 
 {% endfor %}
-SLO dont le budget brûle (toutes les fiches slo/*.yaml) :
-{% set slo_alertes = actives | selectattr('labels.alertname', 'in', ['SloBudgetBruleVite', 'SloBudgetGlisse']) | list %}
+SLO dont le budget brûle (alertes page et ticket de Sloth, slo/*.yaml) :
+{% set slo_alertes = actives | selectattr('labels.alertname', 'match', 'SloBudget') | list %}
 {% if slo_alertes %}{% for a in slo_alertes %}  - {{ a.labels.sloth_service | default('?') }} : {{ a.labels.alertname }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC)
 {% endfor %}{% else %}  aucun
 {% endif %}

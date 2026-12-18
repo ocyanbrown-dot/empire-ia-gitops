@@ -1,40 +1,31 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: sloth-regles
-  displayName: Les règles compilées par Sloth sont évaluées sans échec
-  annotations:
-    raison_d_etre: "Transformer chaque objectif écrit en mesure vivante, sans code maison."
-    mission: "Sloth fait X = ses règles sont chargées dans Prometheus et évaluées sans échec."
-    question_live: "Les règles SLO compilées par Sloth sont-elles évaluées sans échec en ce moment ?"
-    type: "cadencé"
-    objectif: "99 % des évaluations de règles Sloth sans échec"
-    sli_requete: "prometheus_rule_evaluations_total moins prometheus_rule_evaluation_failures_total, groupes sloth"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes"
-    verificateur: "Gatus slo-sloth qui lit Prometheus"
-    canari: "aucun (cadencé)"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prometheus, fichiers slo/ du dépôt"
-spec:
-  service: sloth
-  description: "Part des évaluations de règles Sloth sans échec."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: >-
-            sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
-            - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-sloth.
+version: prometheus/v1
+service: sloth
+labels:
+  proprietaire: ocyan
+slos:
+  - name: sloth-regles
+    objective: 99.0
+    description: Part des évaluations de règles Sloth sans échec.
+    sli:
+      events:
+        error_query: >-
+          (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])))
+          - (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
+          - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}])))
+        total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
+    alerting:
+      name: SloBudgetSlothRegles
+      labels:
+        objectif: sloth
+      annotations:
+        summary: 'SLO Les règles compilées par Sloth sont évaluées sans échec : le budget d''erreur brûle
+          trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

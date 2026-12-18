@@ -1,38 +1,31 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: jauge-quota-fraiche
-  displayName: La jauge du quota Ghost est relue sans trou de plus de 5 minutes
-  annotations:
-    raison_d_etre: "Rendre la jauge quota vraie : une jauge figée ne doit jamais être lue comme réelle (Ocyan 15/12 17:18)."
-    mission: "Le contrôle de fraîcheur fait X = une jauge quota plus vieille que 5 minutes est marquée périmée et n'est jamais montrée comme vraie."
-    question_live: "La jauge quota lue en ce moment a-t-elle moins de 5 minutes, ou est-elle marquée périmée ?"
-    type: "garde"
-    objectif: "99 % du temps, au moins 2 relevés de la jauge Ghost reçus par Gatus dans les 5 dernières minutes"
-    sli_requete: "pas de 30 s où sum(increase(gatus_results_total{name=\"ghost-quota-semaine\"}[5m])) >= 2, sur tous les pas"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "Prometheus de la tour (lit /metrics de Gatus), lu par Gatus slo-jauge-quota et canari-jauge-quota"
-    canari: "jauge figée injectée : battement Gatus canari-jauge-figee jamais poussé, que Gatus doit marquer périmé toutes les 5 min"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Gatus (battement ghost-quota-semaine, 5 min), relevé du quota Ghost chaque minute, Prometheus de la tour"
-spec:
-  service: jauge-quota
-  description: "Part du temps où la jauge du quota Ghost a été relue au moins 2 fois dans les 5 dernières minutes."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time((sum(increase(gatus_results_total{name="ghost-quota-semaine"}[5m])) >= 2)[{{.window}}:30s]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-jauge-quota.
+version: prometheus/v1
+service: jauge-quota
+labels:
+  proprietaire: ocyan
+slos:
+  - name: jauge-quota-fraiche
+    objective: 99.0
+    description: Part du temps où la jauge du quota Ghost a été relue au moins 2 fois dans les 5 dernières
+      minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total{name="ghost-quota-semaine"}[5m]))
+          >= 2)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetJaugeQuotaFraiche
+      labels:
+        objectif: jauge-quota
+      annotations:
+        summary: 'SLO La jauge du quota Ghost est relue sans trou de plus de 5 minutes : le budget d''erreur
+          brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

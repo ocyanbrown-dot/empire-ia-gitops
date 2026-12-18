@@ -1,6 +1,6 @@
 ---
 # Lot « vérité » (Ocyan 17/12 14:20 UTC « OUI AJOUTE MAIS MET LES EN SERVICE LIVE UP ») : la chaîne officielle qui dit,
-# pour chaque module, OUI ou NON « fait-il X en ce moment même ? ». OpenSLO (slo/*.yaml) -> Sloth -> règles Prometheus ;
+# pour chaque module, OUI ou NON « fait-il X en ce moment même ? ». Sloth natif (slo/*.yaml, prometheus/v1) -> règles et alertes Prometheus ;
 # Prometheus mesure (vérificateur indépendant), blackbox_exporter envoie les canaris, Alertmanager prévient sur ntfy,
 # Gatus (VPS) lit les réponses de Prometheus. Tout en espace utilisateur sur la tour, sans sudo, binaires officiels
 # vérifiés par l'empreinte publiée avec chaque version.
@@ -51,9 +51,10 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 verite_slo_alertes: [eau]
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter, openslo, jauge-quota, prefect-automations, ansible-pull]
-# OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt, comparé par Gatus slo-openslo aux services Sloth chargés.
-verite_openslo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
+   prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull]
+# Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
+# dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
+verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
 # Canaris lus par Gatus (sonde_canari de docs/SLO_MODULES.json) : 1 si le canari a été traité au moins une fois dans
 # la fenêtre (charte, condition d). La requête rend une série seulement quand c'est vrai ; absente = rouge.
 verite_canaris_gatus:
@@ -159,6 +160,3 @@ verite_fonctions_eteintes:
   - module: blackbox_exporter
     fonction: "sondes dns, grpc, unix, websocket"
     raison: "aucune cible de ce type dans le système pour l'instant"
-  - module: sloth
-    fonction: "alertes page/ticket multi-fenêtres"
-    raison: "impossibles au format OpenSLO (doc Sloth : No alerting support) ; demande le format Sloth, décision d'Ocyan"

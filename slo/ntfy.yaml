@@ -1,38 +1,28 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: ntfy-publication
-  displayName: ntfy accepte et distribue chaque message
-  annotations:
-    raison_d_etre: "Prévenir Ocyan tout de suite quand quelque chose meurt (Ocyan 16/12 20:36)."
-    mission: "ntfy fait X = un message envoyé de la tour est accepté et distribué dans les 10 secondes."
-    question_live: "ntfy accepte-t-il et distribue-t-il un message en ce moment ?"
-    type: "secours"
-    objectif: "99 % des messages canari acceptés en moins de 10 s"
-    sli_requete: "sum_over_time(probe_success{job=\"canari-ntfy\"}) sur count_over_time(probe_success{job=\"canari-ntfy\"})"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "blackbox_exporter de la tour (publie de l'extérieur du VPS) mesuré par Prometheus, lu par Gatus slo-ntfy et canari-ntfy"
-    canari: "message canari publié toutes les 5 minutes sur un sujet à part (sujet d'alerte suffixé -canari), réponse event=message exigée"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "tunnel autossh ntfy-vers-tour (adresse locale de ntfy, NTFY_LOCAL), accès ntfy (ntfy.env du VPS)"
-spec:
-  service: ntfy
-  description: "Part des messages canari acceptés par ntfy (publication HTTP authentifiée depuis la tour)."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(sum_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-ntfy.
+version: prometheus/v1
+service: ntfy
+labels:
+  proprietaire: ocyan
+slos:
+  - name: ntfy-publication
+    objective: 99.0
+    description: Part des messages canari acceptés par ntfy (publication HTTP authentifiée depuis la tour).
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canari-ntfy"}[{{.window}}])))
+        total_query: sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))
+    alerting:
+      name: SloBudgetNtfyPublication
+      labels:
+        objectif: ntfy
+      annotations:
+        summary: 'SLO ntfy accepte et distribue chaque message : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

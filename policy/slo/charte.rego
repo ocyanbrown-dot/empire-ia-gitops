@@ -1,50 +1,45 @@
-# Charte des statuts (docs/CHARTE_STATUTS.md, Ocyan 17/12 14:34 UTC) : chaque SLO du dépôt porte la fiche complète.
-# Sans fiche complète, un module ne peut pas dépasser RÉPOND ; la CI refuse donc toute fiche incomplète.
+# Charte des statuts (docs/CHARTE_STATUTS.md) et règle d'Ocyan 18/12 18:13Z (« toutes les options et toutes les
+# fonctionnalités d'un module doivent toutes être activées ») : chaque objectif de slo/ est au format natif de Sloth
+# (prometheus/v1, slok/sloth) avec ses alertes page et ticket allumées. La fiche de la charte (raison d'être, mission,
+# vérificateur, canari) vit dans docs/SLO_MODULES.json et est contrôlée par policy/registre.
 package main
 
 import rego.v1
 
-champs := ["raison_d_etre", "mission", "question_live", "type", "objectif", "sli_requete", "slo_seuil",
-	"fenetre", "verificateur", "canari", "sens_attendu", "proprietaire", "depend_de"]
-
-types := {"cadencé", "événementiel", "garde", "secours"}
-
-annot := object.get(input, ["metadata", "annotations"], {})
-
 deny contains msg if {
-	input.kind == "SLO"
-	some c in champs
-	v := object.get(annot, c, "")
-	trim_space(v) == ""
-	msg := sprintf("%s : champ « %s » vide ou absent (charte des statuts)", [input.metadata.name, c])
+	input.version != "prometheus/v1"
+	msg := sprintf("%v : format « %v », attendu prometheus/v1 (format natif de Sloth)", [object.get(input, "service", "?"), object.get(input, "version", "")])
 }
 
 deny contains msg if {
-	input.kind == "SLO"
-	some c in champs
-	lower(trim_space(object.get(annot, c, ""))) == "à définir"
-	msg := sprintf("%s : champ « %s » encore « à définir » (charte des statuts)", [input.metadata.name, c])
+	count(object.get(input, "slos", [])) == 0
+	msg := sprintf("%v : aucun objectif sous slos", [object.get(input, "service", "?")])
 }
 
 deny contains msg if {
-	input.kind == "SLO"
-	not annot.type in types
-	msg := sprintf("%s : type « %v » hors charte (cadencé, événementiel, garde, secours)", [input.metadata.name, object.get(annot, "type", "")])
+	some s in input.slos
+	not startswith(object.get(object.get(s, "alerting", {}), "name", ""), "SloBudget")
+	msg := sprintf("%v : alerting.name doit commencer par SloBudget (lu par Gatus slo-<service>-alertes)", [s.name])
 }
 
-# Le vérificateur n'est jamais le module lui-même ni Hermes.
 deny contains msg if {
-	input.kind == "SLO"
-	v := lower(object.get(annot, "verificateur", ""))
-	some interdit in ["hermes", lower(input.spec.service)]
-	startswith(trim_space(v), interdit)
-	msg := sprintf("%s : vérificateur « %s » = le module ou Hermes (interdit par la charte)", [input.metadata.name, annot.verificateur])
+	some s in input.slos
+	some genre in ["page_alert", "ticket_alert"]
+	a := object.get(s, "alerting", {})
+	not genre in object.keys(a)
+	msg := sprintf("%v : alerte « %s » de Sloth absente (fonction qui dort)", [s.name, genre])
 }
 
-# garde, secours et événementiel : un canari est obligatoire.
 deny contains msg if {
-	input.kind == "SLO"
-	annot.type != "cadencé"
-	startswith(lower(trim_space(object.get(annot, "canari", ""))), "aucun")
-	msg := sprintf("%s : type %s sans canari (obligatoire sauf cadencé)", [input.metadata.name, annot.type])
+	some s in input.slos
+	some genre in ["page_alert", "ticket_alert"]
+	object.get(object.get(object.get(s, "alerting", {}), genre, {}), "disable", false) == true
+	msg := sprintf("%v : alerte « %s » de Sloth éteinte sans raison écrite", [s.name, genre])
+}
+
+# 14,4 fois le budget au-dessus de 1 : l'alerte page ne peut jamais partir, elle dormirait.
+deny contains msg if {
+	some s in input.slos
+	14.4 * (1 - (s.objective / 100)) >= 1
+	msg := sprintf("%v : objectif %v %% trop bas, l'alerte page de Sloth ne peut jamais partir", [s.name, s.objective])
 }

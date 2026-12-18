@@ -4,7 +4,7 @@
 Personne n'écrit un statut à la main : ni Ocyan, ni Hermes, ni Claude, ni aucun agent.
 Le statut est CALCULÉ par le vérificateur. Tout autre statut est faux.
 
-## La fiche obligatoire de chaque module (Backstage catalog-info + OpenSLO)
+## La fiche obligatoire de chaque module (Backstage catalog-info + objectif au format natif de Sloth)
 - raison_d_etre : pourquoi il existe, en une phrase
 - mission : « ce module doit faire X »
 - question_live : « fait-il X en ce moment même ? »
@@ -41,7 +41,7 @@ Si on ne sait pas : dire le niveau prouvé le plus haut, rien de plus.
 
 ## Les modules officiels qui appliquent la charte
 Backstage (catalogue + Tech Insights scorecards qui bloquent EN SERVICE sans fiche complète, plugin Prometheus qui affiche le OUI/NON live),
-OpenSLO (format des fiches), Sloth (règles et alertes SLO), Prometheus + blackbox_exporter (vérificateur indépendant, canaris),
+Sloth (format natif des objectifs, règles et alertes SLO page et ticket), Prometheus + blackbox_exporter (vérificateur indépendant, canaris),
 Gatus (sondes RÉPOND), Alertmanager → ntfy (alerte instantanée à Ocyan sur toute baisse de niveau),
 Conftest en CI (refuse un commit qui écrit un statut à la main ou une fiche incomplète).
 

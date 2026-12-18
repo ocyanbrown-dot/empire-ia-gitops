@@ -1,38 +1,28 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: blackbox-canaris
-  displayName: Les canaris blackbox passent
-  annotations:
-    raison_d_etre: "Prouver de l'extérieur, par une entrée synthétique, qu'un module de garde ou de secours traite vraiment une demande (définition du 17/12)."
-    mission: "blackbox_exporter fait X = chaque canari reçoit une vraie réponse."
-    question_live: "Les canaris HTTP passent-ils en ce moment ?"
-    type: "garde"
-    objectif: "99 % des sondes canari réussies"
-    sli_requete: "probe_success du job canaris"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes"
-    verificateur: "Prometheus de la tour lu par Gatus slo-blackbox"
-    canari: "sondes /-/ready, /api/health de Prefect et /metrics du VPS, toutes les 30 s"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prometheus, Prefect, node_exporter"
-spec:
-  service: blackbox
-  description: "Part des sondes canari réussies."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(sum_over_time(probe_success{job="canaris"}[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-blackbox.
+version: prometheus/v1
+service: blackbox
+labels:
+  proprietaire: ocyan
+slos:
+  - name: blackbox-canaris
+    objective: 99.0
+    description: Part des sondes canari réussies.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canaris"}[{{.window}}])))
+        total_query: sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))
+    alerting:
+      name: SloBudgetBlackboxCanaris
+      labels:
+        objectif: blackbox
+      annotations:
+        summary: 'SLO Les canaris blackbox passent : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

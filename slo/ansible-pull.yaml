@@ -1,38 +1,32 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: ansible-pull-passage
-  displayName: Le VPS porte le dernier commit vert, appliqué sans erreur, en moins de 6 minutes
-  annotations:
-    raison_d_etre: "Appliquer le dépôt GitOps sur le VPS et la tour sans geste d'Ocyan (Ocyan 17/12 13:20, application automatique)."
-    mission: "ansible-pull fait X = chaque commit vert de la branche valide est appliqué sur le VPS en moins de 5 min, et le dernier passage finit à 0."
-    question_live: "Le VPS porte-t-il en ce moment le dernier commit de valide, avec un dernier passage sorti à 0 ?"
-    type: "cadencé"
-    objectif: "99 % du temps, le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0) depuis moins de 6 minutes"
-    sli_requete: "pas de 30 s où time() - max(empire_gitops_synchro_timestamp_secondes) < 360 (max des machines, contrôleur = la tour depuis le 18/12)"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; relevé attendu chaque minute"
-    verificateur: "node_exporter de la tour (écrit par ExecStopPost du contrôleur), Prometheus de la tour, puis Gatus slo-ansible-pull"
-    canari: "aucun (cadencé)"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "VPS, tour, dépôt GitHub (branche valide), barrières CI, systemd utilisateur, node_exporter du VPS, Prometheus de la tour"
-spec:
-  service: ansible-pull
-  description: "Part du temps où le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0) depuis moins de 6 minutes."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes) < 360)[{{.window}}:30s]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-ansible-pull.
+version: prometheus/v1
+service: ansible-pull
+labels:
+  proprietaire: ocyan
+slos:
+  - name: ansible-pull-passage
+    objective: 99.0
+    description: >-
+      Part du temps où le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0)
+      depuis moins de 6 minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes)
+          < 360)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetAnsiblePullPassage
+      labels:
+        objectif: ansible-pull
+      annotations:
+        summary: 'SLO Le VPS porte le dernier commit vert, appliqué sans erreur, en moins de 6 minutes
+          : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -39,7 +39,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-03 | `essai:roles/eau_top/files/eau_cause.py` | exécution | la mesure de la cause de la charge passe son essai en CI |
 | F-03 | `conftest:policy/eau` | statique | partiel : apt update_cache sans cache_valid_time (cause mesurée du VPS à 95 %) est refusé |
 | F-04 | `conftest:policy/registre` | statique | aucun statut écrit à la main dans docs/SLO_MODULES.json (charte, règle 0) |
-| F-04 | `conftest:policy/slo` | statique | chaque fiche SLO est complète, vérificateur ni le module ni Hermes, canari si pas cadencé |
+| F-04 | `conftest:policy/slo` | statique | chaque objectif est au format natif de Sloth avec ses alertes page et ticket allumées (fiche complète : policy/registre) |
 | F-04 | `charte_vue_par_tous` | statique | AGENTS.md et CLAUDE.md chargent focus, rappels et charte ; hermes_config l'écrit chez les autres agents |
 | F-04 | `sonde:charte-chargee` | exécution | dire « en service » sans preuve est une façon de parler : liée à la sonde qui prouve la charte chargée dans Hermes |
 | F-05 | `pieces_depot_listees` | statique | aucun nouveau script maison dans roles/*/files ou templates hors de ci/regles/pieces_depot.txt |

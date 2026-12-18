@@ -1,38 +1,29 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: prefect-exporter-flux-evenements
-  displayName: L'exporteur Prefect reste branché au flux d'événements
-  annotations:
-    raison_d_etre: "Donner à Prometheus les chiffres de Prefect (flux terminés, en retard, files) pour juger Prefect de l'extérieur (Ocyan 17/12 18:11)."
-    mission: "prometheus-prefect-exporter fait X = il reste branché au flux d'événements de Prefect et publie chaque flux terminé."
-    question_live: "L'exporteur est-il branché au flux d'événements de Prefect en ce moment, et a-t-il compté le dernier canari ?"
-    type: "garde"
-    objectif: "99 % des lectures avec le flux d'événements branché, et le flux canari compté chaque heure"
-    sli_requete: "sum_over_time(prefect_exporter_stream_connected) sur count_over_time(up{job=\"prefect\"})"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "Prometheus de la tour (lit /metrics de l'exporteur), lu par Gatus slo-prefect-exporter et canari-prefect"
-    canari: "flux canari Prefect toutes les 10 minutes sur chaque file : l'exporteur doit le compter en Completed"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prefect serveur de la tour (127.0.0.1:4200), Docker de la tour"
-spec:
-  service: prefect-exporter
-  description: "Part des lectures de Prometheus où l'exporteur est branché au flux d'événements de Prefect."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(sum_over_time(prefect_exporter_stream_connected[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(up{job="prefect"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-prefect-exporter.
+version: prometheus/v1
+service: prefect-exporter
+labels:
+  proprietaire: ocyan
+slos:
+  - name: prefect-exporter-flux-evenements
+    objective: 99.0
+    description: Part des lectures de Prometheus où l'exporteur est branché au flux d'événements de Prefect.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(up{job="prefect"}[{{.window}}]))) - (sum(sum_over_time(prefect_exporter_stream_connected[{{.window}}])))
+        total_query: sum(count_over_time(up{job="prefect"}[{{.window}}]))
+    alerting:
+      name: SloBudgetPrefectExporterFluxEvenements
+      labels:
+        objectif: prefect-exporter
+      annotations:
+        summary: 'SLO L''exporteur Prefect reste branché au flux d''événements : le budget d''erreur brûle
+          trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

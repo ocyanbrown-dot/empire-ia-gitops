@@ -18,8 +18,8 @@ Condition ajoutée par Ocyan (17/12 14:20 UTC) : « la raison d'être du module 
 doit être claire et ça doit être facile de se dire : est-ce que ce module qui est sensé faire X fait vraiment X en ce
 moment même ». Un module sans raison_d_etre ni mission écrites ne peut pas être EN SERVICE (il reste au plus RÉPOND).
 La mission s'écrit en une phrase « Ce module fait X », et la question « fait-il X en ce moment même ? » doit avoir une
-réponse OUI/NON lue dans son SLO. Modules officiels de la chaîne (décidés par Ocyan 17/12 14:20) : OpenSLO (format des
-objectifs), Sloth (slok/sloth, compile OpenSLO en règles Prometheus), Prometheus et Alertmanager (vers ntfy),
+réponse OUI/NON lue dans son SLO. Modules officiels de la chaîne (décidés par Ocyan 17/12 14:20) : Sloth (slok/sloth,
+format natif des objectifs prometheus/v1 avec alertes page et ticket, remplace OpenSLO le 18/12), Prometheus et Alertmanager (vers ntfy),
 blackbox_exporter (vérificateur indépendant et canaris), Backstage (catalog-info : raison d'être, mission, propriétaire)
 avec Tech Insights (bloque EN SERVICE si la mission ou le SLO manque).
 
