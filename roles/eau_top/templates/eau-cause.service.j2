@@ -7,3 +7,8 @@ ExecStart=/usr/bin/python3 %h/.local/libexec/empire-ia/eau_cause.py --machine {{
 Nice=19
 CPUWeight=20
 TimeoutStartSec=90
+{% if inventory_hostname != 'vps' %}
+# Swap (Ocyan 18/12 14:03Z) : le rapport de root (rôle atop, swap_cause.py) est recopié dans etat/swap_tour.txt du VPS
+# (dossier monté), seulement s'il est plus récent. Absent = rien à faire.
+ExecStartPost=-/bin/sh -c 'test -r /var/log/empire-swap/swap_{{ inventory_hostname }}.txt && cp -u /var/log/empire-swap/swap_{{ inventory_hostname }}.txt %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt || true'
+{% endif %}
