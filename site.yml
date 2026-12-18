@@ -33,6 +33,29 @@
       changed_when: false
       check_mode: false
       when: gitops_controleur == 'tour'
+    # Bilan du passage précédent de la tour (tâches échouées, PLAY RECAP), ses délais et son CPU recopiés sur le VPS dès le
+    # début, avant tout ce qui peut échouer : en passage rapide le rôle ansible_pull_tour joue rarement, et un échec avant
+    # lui laissait etat/resume_gitops_tour.txt figé (18/12, resté à 07:39Z après deux passages en code 2).
+    - name: Bilan, délais et CPU du passage précédent lus sur la tour
+      ansible.builtin.slurp:
+        src: "{{ item.src }}"
+      loop: "{{ gitops_controleur_bilans_tour }}"
+      loop_control: {label: "{{ item.dest }}"}
+      register: gitops_controleur_bilans
+      delegate_to: tour
+      failed_when: false
+      when: gitops_controleur == 'tour'
+    - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
+      ansible.builtin.copy:
+        content: "{{ item.content | b64decode }}"
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/{{ item.item.dest }}"
+        mode: "0644"
+      loop: "{{ gitops_controleur_bilans.results | default([]) | selectattr('content', 'defined') | list }}"
+      loop_control: {label: "{{ item.item.dest }}"}
+      failed_when: false
+      when:
+        - gitops_controleur == 'tour'
+        - not ansible_check_mode
 
 - name: Tour, ansible-pull de la tour (avant tout le reste)
   hosts: tour

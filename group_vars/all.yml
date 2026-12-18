@@ -42,6 +42,11 @@ gitops_controleur: vps
 # quand rien n'est à faire). Les unités ansible-pull du VPS ne rejouent rien tant que l'un des deux a moins de
 # gitops_controleur_relais_min minutes (plus que la durée maximale d'un passage) : si la tour se tait, le VPS reprend seul.
 gitops_controleur_repere: "/home/{{ utilisateur }}/.cache/empire-gitops-controleur-tour"
+# Fichiers de la tour recopiés sur le VPS au début de chaque passage lancé par la tour (site.yml, premier play).
+gitops_controleur_bilans_tour:
+  - {src: "~/.cache/empire-gitops-tour.resume", dest: resume_gitops_tour.txt}
+  - {src: "~/empire-ia/etat/delais.txt", dest: delais_tour.txt}
+  - {src: "~/empire-ia/etat/passages_cpu.txt", dest: passages_cpu_tour.txt}
 gitops_controleur_relais_min: 100
 # Verrou des passages du VPS (même fichier que gitops_verrou du rôle ansible_pull) : la tour attend qu'il soit libre.
 gitops_controleur_verrou_vps: "/home/{{ utilisateur }}/.cache/empire-gitops.lock"
