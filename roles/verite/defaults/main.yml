@@ -40,7 +40,7 @@ verite_gatus_metriques: "127.0.0.1:18090"
 verite_vps_maillage: "100.64.0.1"
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
-verite_ntfy_env: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
+verite_ntfy_env: "{{ ntfy_env_vps }}"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 verite_slo:

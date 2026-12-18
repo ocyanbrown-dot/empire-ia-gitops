@@ -246,6 +246,14 @@
   register: hermes_soul
   tags: [battements]  # aussi joué par empire-battements.timer (roles/ansible_pull), hors passage complet
 
+# Présence du pointeur vue sur le VPS (stat), pas sur le contrôleur (« is file »), qui peut être la tour (18/12).
+- name: Pointeur Gatus présent sur le VPS ?
+  ansible.builtin.stat:
+    path: "{{ hermes_pointeur }}"
+    get_checksum: false
+  register: hermes_pointeur_stat
+  tags: [battements]
+
 - name: Sondes Gatus hermes-regles et charte-chargee (vertes seulement si SOUL.md contient la version du dépôt)
   ansible.builtin.command:
     argv:
@@ -260,7 +268,7 @@
   register: hermes_regles_push
   changed_when: false
   failed_when: false
-  when: hermes_pointeur is file
+  when: hermes_pointeur_stat.stat.exists | default(false)
   tags: [battements]
 
 # 17/12 14:50 : le chemin vers le cloud de Claude existe-t-il dans la version de Claude Code du VPS ? (preuve écrite, lecture seule)

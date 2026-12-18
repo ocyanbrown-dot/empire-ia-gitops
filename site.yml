@@ -7,6 +7,19 @@
   pre_tasks:
     - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
       ansible.builtin.import_tasks: taches/passage_debut.yml
+    # Tunnel ntfy-vers-tour (host_vars/vps.yml) : NTFY_LOCAL lu sur le VPS lui-même, quel que soit le contrôleur (18/12).
+    - name: Fichier ntfy.env lu sur le VPS (adresse locale de ntfy pour le tunnel)
+      ansible.builtin.slurp:
+        src: "{{ ntfy_env_vps }}"
+      register: ntfy_env_lu
+      failed_when: false
+      no_log: true
+      tags: [tunnels]
+    - name: Valeurs de ntfy.env (KEY=VALUE)
+      ansible.builtin.set_fact:
+        ntfy_env_valeurs: "{{ dict((ntfy_env_lu.content | default('') | b64decode) | regex_findall(env_cle_valeur)) }}"
+      no_log: true
+      tags: [tunnels]
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
@@ -56,10 +69,16 @@
   hosts: vps
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   vars:
-    lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or ((lookup('ansible.builtin.env', 'HOME') ~ '/empire-ia/etat/lot9b_fait') is exists) }}"
+    # Lu sur le VPS lui-même (stat ci-dessous), pas sur le contrôleur : la tour peut lancer ce play (18/12, ansible-pull sur la tour).
+    lot9b_ici: "{{ (lot9b_actif | default(false) | bool) or (lot9b_fait_vps.stat.exists | default(false)) }}"
   pre_tasks:
     - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
       ansible.builtin.import_tasks: taches/passage_debut.yml
+    - name: Lot 9b déjà passé sur le VPS ? (etat/lot9b_fait)
+      ansible.builtin.stat:
+        path: "{{ dossier_empire }}/etat/lot9b_fait"
+        get_checksum: false
+      register: lot9b_fait_vps
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
@@ -374,9 +393,9 @@
         - name: Cause de l'échec de Graphiti écrite dans etat/graphiti_cause.txt (VPS)
           ansible.builtin.copy:
             content: "{{ graphiti_cause.stdout | default('relevé impossible') }}\n"
-            dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/graphiti_cause.txt"
+            dest: "{{ dossier_empire }}/etat/graphiti_cause.txt"
             mode: "0644"
-          delegate_to: localhost
+          delegate_to: vps
           failed_when: false
           when: not ansible_check_mode
           tags: [molecule-notest]

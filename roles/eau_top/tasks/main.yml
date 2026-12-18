@@ -16,7 +16,7 @@
 - name: Écrit sur le VPS (etat/eau_top_<machine>.txt)
   ansible.builtin.copy:
     content: "{{ eau_top_ps.stdout }}\n"
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/eau_top_{{ inventory_hostname }}.txt"
+    dest: "{{ dossier_empire }}/etat/eau_top_{{ inventory_hostname }}.txt"
     mode: "0644"
   delegate_to: vps
   changed_when: false
@@ -76,7 +76,7 @@
 - name: Cause de la tour recopiée sur le VPS (etat/eau_cause_tour.txt)
   ansible.builtin.copy:
     content: "{{ eau_cause_tour.content | b64decode }}"
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/eau_cause_{{ inventory_hostname }}.txt"
+    dest: "{{ dossier_empire }}/etat/eau_cause_{{ inventory_hostname }}.txt"
     mode: "0644"
   delegate_to: vps
   changed_when: false
@@ -116,7 +116,7 @@
 - name: Écrit sur le VPS (etat/machine_<machine>.txt)
   ansible.builtin.copy:
     content: "{{ eau_top_machine.stdout }}\n{{ eau_top_machine.stderr | default('') }}\n"
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/machine_{{ inventory_hostname }}.txt"
+    dest: "{{ dossier_empire }}/etat/machine_{{ inventory_hostname }}.txt"
     mode: "0644"
   delegate_to: vps
   changed_when: false

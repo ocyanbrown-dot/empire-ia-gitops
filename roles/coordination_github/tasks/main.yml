@@ -79,12 +79,20 @@
     mode: "0600"
   when: github_jeton.stat.exists
 
+# Lu sur l'hôte (slurp), pas par lookup : un lookup lirait le fichier du contrôleur, qui peut être la tour (18/12).
+- name: Jeton GitHub lu sur l'hôte (jamais dans Git, jamais copié ailleurs)
+  ansible.builtin.slurp:
+    src: "{{ github_jeton_fichier }}"
+  register: github_jeton_lu
+  no_log: true
+  when: github_jeton.stat.exists
+
 - name: Issues ouvertes du dépôt lues avec le jeton (qui tient quoi, questions pour Ocyan)
   ansible.builtin.uri:
     url: "https://api.github.com/repos/{{ coordination_depot }}/issues?state=open&per_page=100"
     headers:
       Accept: application/vnd.github+json
-      Authorization: "Bearer {{ lookup('ansible.builtin.file', github_jeton_fichier) | trim }}"
+      Authorization: "Bearer {{ github_jeton_lu.content | b64decode | trim }}"
     return_content: true
   register: coordination_issues
   failed_when: false
@@ -97,7 +105,7 @@
     cmd: appel_mcp.py {{ github_mcp_bin }} {{ coordination_depot }}
     executable: /usr/bin/python3
   environment:
-    GITHUB_PERSONAL_ACCESS_TOKEN: "{{ lookup('ansible.builtin.file', github_jeton_fichier) | trim }}"
+    GITHUB_PERSONAL_ACCESS_TOKEN: "{{ github_jeton_lu.content | b64decode | trim }}"
     GITHUB_TOOLSETS: "{{ github_mcp_toolsets }}"
   register: coordination_mcp
   changed_when: false
