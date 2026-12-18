@@ -54,6 +54,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-10 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | un 429 de Ghost est lu « quota », jamais « panne » (essai du compte en CI) |
 | F-11 | `sans test` | sans test | aucun lot ne répare la chaîne Reel actuelle : c'est une priorité de travail, aucun fichier ne la dit |
 | F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
+| F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et compte_modules.py appelle suivi_pieces |
@@ -62,3 +63,4 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-03 | `sans test` | sans test | Eversell seul répondeur DM : service en ligne hors du dépôt, aucune sonde ne le vérifie |
 | R-04 | `motif:ci/verifs.sh:PAUSE_KANBAN_OK` | exécution | tant que le rappel 4 est ouvert, ci/verifs.sh refuse un kanban.max_spawn de Hermes différent de 0 |
 | R-05 | `motif:host_vars/tour.yml:ansible_pull_tour_controleur: true` | exécution | la tour est le contrôleur d'Ansible, la charge des passages sort du VPS bridé |
+| R-06 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | aucun passage ne rejoue tous les rôles ; roles_a_jouer.py ne rend jamais TOUT |

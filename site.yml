@@ -744,7 +744,7 @@
               "$(date '+%d/%m %H:%M:%S')" "$1" "$m" $((c / 1000000)) $((c / 100000 % 10)) "$t" $((c / 10000 / t)) >> "$2"
             touch "$0.fin"
           - "{{ gitops_controleur_repere }}"
-          - "{{ gitops_passage | default('complet') }}"
+          - "{{ gitops_passage | default('rapide') }}"
           - "{{ dossier_empire }}/etat/passages_cpu.txt"
       failed_when: false
       changed_when: false

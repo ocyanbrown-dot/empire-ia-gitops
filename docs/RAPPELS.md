@@ -34,3 +34,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    (etat/eau_cause_vps.txt). Les crédits ne remontent que si la demande baisse. Ocyan le sait déjà (18/12 06:35Z « On le
    sait déja ») : ne jamais le lui présenter comme une nouvelle. Remède : sortir la charge du VPS (la tour contrôleur
    d'Ansible, host_vars/tour.yml, puis l'eau).
+6. [R-06] **18/12, plus jamais de relecture de tous les modules.** Ocyan 18/12 07:53Z : « Plus de relecture de tous les
+   modules. C'est terminé ». Aucun passage ne rejoue tous les rôles : ni passage complet, ni premier passage complet de
+   la tour, ni contrôle de dérive nocturne. Chaque commit joue seulement les rôles que ses chemins touchent
+   (roles_a_jouer.py), à partir du commit de référence gitops_reference_depart (group_vars/all.yml) quand aucun
+   passage n'est encore noté. Un en-tête de site.yml touché ne rejoue rien. ci/verifs.sh (jamais_tout) refuse toute
+   unité qui lance site.yml sans -e gitops_passage=rapide ni --tags.

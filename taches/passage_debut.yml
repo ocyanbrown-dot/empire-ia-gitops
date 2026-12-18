@@ -3,8 +3,10 @@
 # vert, toutes les 8 à 10 min ce jour-là) rejouait tous les plays, la tour par SSH depuis le VPS, même pour un commit
 # qui ne touchait aucun fichier que le play lit (31 des 60 commits du 17/12 pour le play de la tour). Ici, Git dit
 # quels fichiers ont changé depuis le dernier commit appliqué par ce play sur cet hôte ; si le play n'en lit aucun, il
-# s'arrête pour cet hôte. Le passage complet (6 h après le précédent) ne saute jamais rien ; les battements Gatus ont
-# leur propre minuterie (empire-battements.timer, tag battements). Un doute (pas de commit noté, Git en échec) = le play est joué.
+# s'arrête pour cet hôte. Les battements Gatus ont leur propre minuterie (empire-battements.timer, tag battements).
+# Ocyan 18/12 07:53Z : « Plus de relecture de tous les modules. C'est terminé » (docs/RAPPELS.md [R-06]) : il n'y a plus
+# de passage complet, chaque passage est un passage rapide. Pas de commit noté pour ce play sur cet hôte (nouveau
+# contrôleur, par exemple) = le commit de référence gitops_reference_depart ; Git en échec = seuls les rôles tombés.
 - name: Commit en cours d'application (clone d'ansible-pull, sur le VPS)
   ansible.builtin.command:
     argv: [git, -C, "{{ playbook_dir }}", rev-parse, HEAD]
@@ -13,13 +15,12 @@
   changed_when: false
   failed_when: false
 
-- name: Dernier commit appliqué par ce play sur cet hôte (passage rapide seulement)
+- name: Dernier commit appliqué par ce play sur cet hôte
   ansible.builtin.slurp:
     src: "{{ passage_fichier }}"
   delegate_to: localhost
   register: passage_dernier
   failed_when: false
-  when: gitops_passage | default('complet') == 'rapide'
 
 # 17/12 21:53Z (Ocyan : « qu'est-ce qui fait que rien ne passe à l'acte? ») : de « valide » à appliqué, 650 à 1000 s par
 # commit, parce que le play était rejoué EN ENTIER dès qu'un seul de ses rôles changeait (13 rôles dans le play du lot 9b,
@@ -29,25 +30,25 @@
 - name: Rôles de ce play que le commit touche (Git, sur le VPS), ou TOUT
   ansible.builtin.command:
     argv: "{{ [ansible_playbook_python, playbook_dir ~ '/roles/ansible_pull/files/roles_a_jouer.py', playbook_dir,
-             (passage_dernier.content | b64decode).splitlines() | first | default('') | trim,
-             '--play', ansible_play_name, '--echec',
-             ((passage_dernier.content | b64decode).splitlines()[1:2] | first | default('')) | regex_replace('^echec:', '') | trim]
+             (passage_dernier.content | default('') | b64decode).splitlines() | first | default('') | trim,
+             '--depart', gitops_reference_depart, '--play', ansible_play_name, '--echec',
+             ((passage_dernier.content | default('') | b64decode).splitlines()[1:2] | first | default(''))
+             | regex_replace('^echec:', '') | trim]
             + ansible_role_names }}"
   delegate_to: localhost
   register: passage_utile
   changed_when: false
   failed_when: false
-  when: passage_dernier.content is defined
 
-- name: Rien que ce play lit n'a changé, il est sauté jusqu'au prochain commit utile ou au passage complet
+- name: Rien que ce play lit n'a changé, il est sauté jusqu'au prochain commit utile
   ansible.builtin.meta: end_host
   when:
     - passage_utile.rc is defined
     - passage_utile.rc == 0
     - passage_utile.stdout | trim | length == 0
 
-- name: Rôles du play que ce commit ne touche pas, sautés (tout le play est joué sur TOUT ou sur un doute)
+- name: Rôles du play que ce commit ne touche pas, sautés
   ansible.builtin.set_fact:
     passage_saute: >-
       {{ ansible_role_names | difference(passage_utile.stdout_lines)
-         if (passage_utile.rc | default(1) == 0 and 'TOUT' not in passage_utile.stdout_lines) else [] }}
+         if passage_utile.rc | default(1) == 0 else ansible_role_names }}

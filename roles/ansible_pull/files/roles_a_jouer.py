@@ -9,10 +9,15 @@ play du lot 9b compte 13 rôles, dont une tâche de 122 s), et rejoué encore à
 
 Usage : roles_a_jouer.py <clone> <dernier commit appliqué par ce play> --play <nom du play> [--echec r1,r2] [rôles...]
 Sortie, une ligne par nom :
-  TOUT          le play est joué en entier (site.yml du play, taches/, inventaire, variable lue par le play...)
   <rôle>        seulement ces rôles du play
   (rien)        rien que ce play lit n'a changé, il est sauté
-Code 0 = réponse fiable ; tout autre code = on ne sait pas, le play est joué en entier (jamais sauté sur un doute).
+
+Ocyan 18/12 07:53Z : « Plus de relecture de tous les modules. C'est terminé » (docs/RAPPELS.md [R-06]). Ce script ne
+répond donc plus jamais TOUT : un changement lu seulement par l'en-tête d'un play, par taches/, l'inventaire,
+ansible.cfg ou requirements.yml ne rejoue aucun rôle (il est noté sur la sortie d'erreur, « EN-TÊTE »). Seuls les rôles
+que le commit touche, et ceux tombés au passage précédent, sont joués. --depart <commit> : commit de référence ; un
+dernier commit inconnu, absent ou plus ancien que lui est remplacé par lui. Un doute (Git en échec) = seuls les rôles
+tombés au passage précédent sont rejoués, jamais tout le play.
 """
 import os
 import re
@@ -162,9 +167,19 @@ def roles_a_jouer(d, p, play, roles, echec=()):
                 touches.add(r)
         else:
             chemin_lu(f)
-    if tout or (not roles and touches):
-        return ["TOUT"]
+    if tout:
+        print("EN-TÊTE : changement lu par le play %r hors de ses rôles, aucun rôle rejoué pour lui" % play, file=sys.stderr)
     return [r for r in roles if r in touches]
+
+
+def depart_ou_dernier(d, p, depart):
+    """Le dernier commit appliqué, sauf s'il est absent, inconnu ou plus ancien que le commit de référence."""
+    if not depart:
+        return p
+    if not p:
+        return depart
+    r = subprocess.run(["git", "-C", d, "merge-base", "--is-ancestor", depart, p], capture_output=True)
+    return p if r.returncode == 0 else depart
 
 
 def valeur(vars_txt, k):
@@ -227,21 +242,39 @@ def tester():
     cas("chemin lu par ra", ajoute("slo/a.yaml", "y\n"), ["ra"])
     cas("document lu par personne", ajoute("docs/LU.md", "y\n"), [])
     cas("variable lue par rb seulement", remplace("group_vars/all.yml", "var_b: 2", "var_b: 5"), ["rb"])
-    cas("variable lue par le play", remplace("group_vars/all.yml", "var_p: 3", "var_p: 4"), ["TOUT"])
+    cas("variable lue par le play", remplace("group_vars/all.yml", "var_p: 3", "var_p: 4"), [])
     cas("chemin voisin d'un nom (empire-outils/)", ajoute("outils/o.py", "y\n"), [])
     cas("clé au nom d'un rôle", lambda: ecrire("group_vars/all.yml", open(os.path.join(d, "group_vars/all.yml")).read()
                                                  + "rb: [1]\n"), ["rb"])
-    cas("tâches communes", ajoute("taches/t.yml", "y\n"), ["TOUT"])
+    cas("tâches communes", ajoute("taches/t.yml", "y\n"), [])
     cas("site.yml, ligne de rb", remplace("site.yml", "tags: [rb]", "tags: [rb, b]"), ["rb"])
-    cas("site.yml, en-tête du play", remplace("site.yml", "hosts: vps", "hosts: vps:tour"), ["TOUT"])
+    cas("site.yml, en-tête du play", remplace("site.yml", "hosts: vps", "hosts: vps:tour"), [])
     cas("site.yml, autre play", remplace("site.yml", "hosts: tour", "hosts: tour2"), [])
     cas("site.yml, commentaire", remplace("site.yml", "  roles:\n    - role: ra", "  # note\n  roles:\n    - role: ra"), [])
     cas("échec précédent rejoué", ajoute("CHANGEMENTS.md", "y\n"), ["rb"], echec=("rb", "zz"))
-    # Commit inconnu : on ne sait pas, le play est joué en entier (code non nul).
-    r = subprocess.run([sys.executable, os.path.abspath(__file__), d, "0" * 40, "--play", "Play un", "ra"],
-                       capture_output=True, text=True)
-    if r.returncode == 0:
-        ko.append("commit inconnu accepté")
+    # Commit inconnu sans référence : seuls les rôles tombés au passage précédent, jamais tout le play.
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), d, "0" * 40, "--play", "Play un", "--echec", "rb",
+                        "ra", "rb"], capture_output=True, text=True)
+    if r.returncode != 0 or r.stdout.split() != ["rb"]:
+        ko.append("commit inconnu : attendu rb seul, obtenu %r (code %d)" % (r.stdout, r.returncode))
+    # Commit inconnu ou absent avec référence : la référence remplace le dernier commit.
+    ecrire("roles/rb/tasks/main.yml", "- debug: msg=b2\n")
+    g("commit", "-qam", "c1")
+    c1 = g("rev-parse", "HEAD").strip()
+    ajoute("roles/ra/tasks/main.yml", "z\n")()
+    g("commit", "-qam", "c2")
+    for dernier in ("0" * 40, "", c0):
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), d, dernier, "--depart", c1, "--play", "Play un",
+                            "ra", "rb"], capture_output=True, text=True)
+        if r.returncode != 0 or r.stdout.split() != ["ra"]:
+            ko.append("référence (dernier %r) : attendu ra seul, obtenu %r" % (dernier[:7], r.stdout))
+    # Jamais TOUT, quel que soit le changement (Ocyan 18/12 07:53Z).
+    g("reset", "-q", "--hard", c0)
+    for f in ("taches/t.yml", "site.yml", "group_vars/all.yml"):
+        ajoute(f, "\n# x\nzz: 1\n" if f != "site.yml" else "\n")()
+    g("commit", "-qam", "c3")
+    if "TOUT" in roles_a_jouer(d, c0, "Play un", ["ra", "rb"]):
+        ko.append("TOUT répondu")
     subprocess.run(["rm", "-rf", "--", d], check=False)
     if ko:
         print("ÉCHEC : " + " ; ".join(ko))
@@ -254,21 +287,23 @@ def principal(argv):
     if argv == ["--tester"]:
         return tester()
     d, p, reste = argv[0], argv[1], argv[2:]
-    play, echec, roles = "", [], []
+    play, echec, roles, depart = "", [], [], ""
     i = 0
     while i < len(reste):
         if reste[i] == "--play":
             play, i = reste[i + 1], i + 2
+        elif reste[i] == "--depart":
+            depart, i = reste[i + 1].strip(), i + 2
         elif reste[i] == "--echec":
             echec, i = [e for e in reste[i + 1].split(",") if e], i + 2
         else:
             roles.append(reste[i])
             i += 1
     try:
-        sortie = roles_a_jouer(d, p.strip(), play, roles, echec)
-    except Exception as e:  # noqa: BLE001 - un doute = tout le play est joué
+        sortie = roles_a_jouer(d, depart_ou_dernier(d, p.strip(), depart), play, roles, echec)
+    except Exception as e:  # noqa: BLE001 - un doute = seuls les rôles tombés au passage précédent
         print("DOUTE : %s" % e, file=sys.stderr)
-        return 3
+        sortie = [r for r in dict.fromkeys(roles) if r in echec]
     for n in sortie:
         print(n)
     return 0

@@ -48,9 +48,8 @@ ansible_pull_tour_cle_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_
 ansible_pull_tour_cle_vps_nom: empire-controleur-tour
 ansible_pull_tour_known_hosts_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_known_hosts"
 ansible_pull_tour_vps_cle_hote: /etc/ssh/ssh_host_ed25519_key.pub
-# Contrôleur : un commit nouveau = passage rapide (plays et rôles touchés seulement, comme le VPS) ; passage complet
-# toutes les 6 h (même cadence que le passage complet du VPS). Durée maximale : attente du verrou plus un passage.
-ansible_pull_tour_complet_controleur_minutes: 360
+# Contrôleur : chaque commit nouveau = passage rapide (rôles touchés seulement), jamais de passage complet ([R-06]).
+# Durée maximale : attente du verrou plus un passage.
 ansible_pull_tour_duree_max: 5400
 # Délais (SLO : chaque commit appliqué en moins de 5 min, p95) mesurés sur la tour par le même delais.py, recopiés sur
 # le VPS (etat/delais_tour.txt, etat/passages_cpu_tour.txt) où le connecteur les lit.
