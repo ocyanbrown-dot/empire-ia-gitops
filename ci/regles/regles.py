@@ -268,14 +268,18 @@ def t_charte_vue_par_tous(racine):
 def t_eau_nomad_prefect(racine):
     """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-18] (Ocyan 18/12 21:51Z,
     « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
-    lance « prefect worker » ne contraint le nom ou l'appareil, ni ne vise un groupe de machines à part."""
+    lance « prefect worker » n'a de contrainte ou d'affinité sur le nom, l'appareil ou la classe d'une machine, ni ne
+    vise un groupe de machines à part."""
     fautes = []
     for f in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
         rel = os.path.relpath(f, racine)
         texte = lire(racine, rel)
         if not re.search(r"prefect\W[^\n]*worker", texte):
             continue
-        if re.search(r"\$\{(node\.unique\.name|node\.unique\.id|meta\.appareil|attr\.unique\.hostname)\}", texte) \
+        # Une contrainte ou une affinité qui vise une machine impose la machine ; lire son nom pour nommer le worker,
+        # non.
+        blocs = re.findall(r"(?s)\b(?:constraint|affinity)\s*\{.*?\}", texte)
+        if any(re.search(r"node\.unique\.|meta\.appareil|attr\.unique\.hostname|node\.class", b) for b in blocs) \
                 or re.search(r'(?m)^\s*node_pool\s*=\s*"(?!default|all)', texte):
             fautes.append("%s : worker Prefect avec une machine imposée ; Nomad le place ([R-18])" % rel)
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
@@ -287,6 +291,36 @@ def t_eau_nomad_prefect(racine):
                       "(Ocyan 18/12 21:51Z)")
     return fautes
 
+
+JOB_WORKERS = "nomad/jobs/prefect-worker.nomad.hcl"
+
+
+def t_workers_prefect_nomad(racine):
+    """[R-18] point 3 (Ocyan 18/12 21:51Z) : le job des workers Prefect existe dans nomad/jobs, de type system (un worker
+    par machine du groupe « default », posé par Nomad), écoute la file commune du pool eau, et le rôle nomad le lance
+    lui-même sur le serveur (nomad job plan, puis nomad job run). Partiel : la preuve qu'un travail y atterrit est
+    lue dans Nomad et dans eau.txt, pas ici."""
+    fautes = []
+    job = lire(racine, JOB_WORKERS)
+    if not job:
+        return ["%s absent : les workers Prefect ne sont pas des jobs Nomad" % JOB_WORKERS]
+    if not re.search(r'(?m)^\s*type\s*=\s*"system"', job):
+        fautes.append("%s : pas de type system (un worker par machine, posé par Nomad)" % JOB_WORKERS)
+    n = job.count("\"worker\", \"start\"")
+    if not n or job.count("\"--pool\", \"eau\"") != n or job.count("\"--work-queue\", \"commun\"") != n:
+        fautes.append("%s : un worker n'écoute pas la file commun du pool eau" % JOB_WORKERS)
+    defauts = lire(racine, "roles/nomad/defaults/main.yml")
+    if not re.search(r"(?m)^nomad_jobs_lances:\n(\s+- .*\n)*\s+- prefect-worker$", defauts):
+        fautes.append("roles/nomad/defaults/main.yml : prefect-worker absent de nomad_jobs_lances")
+    taches = lire(racine, "roles/nomad/tasks/main.yml")
+    for m in ("nomad job plan -diff", "nomad job run -detach"):
+        if m not in taches:
+            fautes.append("roles/nomad/tasks/main.yml : « %s » absent ; le job des workers n'est jamais lancé" % m)
+    for gabarit in ("roles/nomad/templates/nomad.hcl.j2", "roles/portable_windows/templates/nomad.hcl.j2"):
+        g = lire(racine, gabarit)
+        if "prefect_file" not in g or "prefect_limite" not in g:
+            fautes.append("%s : meta prefect_file ou prefect_limite absente (lue par le job des workers)" % gabarit)
+    return fautes
 
 PHRASE_F17 = "reprend la mise en service complète de tous les modules confondus dans le bon ordre"
 
@@ -632,6 +666,7 @@ def t_carte_fonctionnalites(racine):
 
 
 TESTS = {
+    "workers_prefect_nomad": t_workers_prefect_nomad,
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
@@ -683,6 +718,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("workers_prefect_nomad", "job des workers Prefect en service au lieu de system",
+     remplacer("nomad/jobs/prefect-worker.nomad.hcl", 'type        = "system"', 'type        = "service"')),
     ("portable_pause", "portable rangé dans un groupe à part",
      remplacer("roles/portable_windows/templates/nomad.hcl.j2", 'node_pool  = "default"', 'node_pool  = "portable"')),
     ("nomad_par_defaut", "mots d'Ocyan du 18/12 21:42Z retirés de RAPPELS.md",
