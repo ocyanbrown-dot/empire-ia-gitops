@@ -7,7 +7,7 @@
 2. [F-02] **Squelette au maximum.** Le moins d'appels de modèle possible : tout appel qui revient devient du code (tâche Hermes
    --no-agent, filtre de réveil, cache Prefect INPUTS). Mesure : etat/squelette.txt.
 3. [F-03] **L'eau et le cloud d'Anthropic.** Chaque machine porte la même part de sa capacité ; le travail des agents part dans
-   le cloud d'Anthropic. Mesure : etat/eau.txt, VPS sous 25 %. Ocyan 18/12 18:15Z :
+   le cloud d'Anthropic. Mesure : etat/eau.txt, VPS sous 30 %, tour et portable jusqu'à 85 % (Ocyan 18/12 19:23Z, [F-18]). Ocyan 18/12 18:15Z :
    l'eau = Nomad (répartition de charge) ; Prefect = orchestration (étapes, horaires, reprises, cache).
 4. [F-04] **La charte des statuts comprise et appliquée par tous** (docs/CHARTE_STATUTS.md). Personne ne dit « en service »
    sans la preuve de niveau 5, au format « module : NIVEAU (chiffre, heure) ».
@@ -36,7 +36,7 @@ Règles de travail qui vont avec :
   (roles_a_jouer.py, contrôleur sur la tour, preuve : 3 commits de suite appliqués en moins de 5 min) ; 2) Python
   ouvert en tout temps = Mitogen sur le VPS et la tour (jamais sur le portable Windows) ; 3) l'eau (clients Nomad sur
   le VPS, la tour et le portable sur secteur, pool Prefect eau ; preuve etat/eau.txt : VPS sous 25 %, écart sous 30
-  points, aucun swap saturé) ; 4) le squelette (tout appel de modèle vu deux fois devient du code ; etat/squelette.txt).
+  points, aucun swap saturé ; plafonds remplacés le 18/12 19:23Z par [F-18]) ; 4) le squelette (tout appel de modèle vu deux fois devient du code ; etat/squelette.txt).
   Seuls les modules officiels dont ces quatre ont besoin sont acceptés en plus ; rien d'autre ne démarre avant.
 - [F-13] Ocyan 18/12 07:53Z, « Plus de relecture de tous les modules. C'est terminé » : le premier point du périmètre
   [F-12] est absolu, aucun passage (VPS, tour, filet de 6 h) ne rejoue tous les rôles, voir docs/RAPPELS.md [R-06].
@@ -68,6 +68,21 @@ Règles de travail qui vont avec :
   module à la fois jusqu'à sa preuve de charte, ses dépendances directes permises. Chaque pièce maison sort dans le
   lot du module officiel qui la remplace : le remplaçant prouvé EN SERVICE d'abord, puis la pièce arrêtée et
   supprimée (historique git seulement). Chaque installation et chaque job lourd est placé par Nomad selon la place
-  libre (tour, portable sur secteur, VPS sous 25 %) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
+  libre (tour et portable sur secteur jusqu'à 85 %, VPS sous 30 %, [F-18]) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
   lecture en direct sur 15 min). [F-11] et [F-13] restent : rien sur la chaîne Reel actuelle, jamais tous les rôles
   rejoués d'un coup.
+- [F-18] Ocyan 18/12 19:23Z, plafonds de CPU de l'eau (toutes les CPU de chaque machine confondues) : « la charge du
+  CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC
+  portable peut également monter à 85. » Remplace la cible « VPS sous 25 % » et la règle « écart sous 30 points »
+  (l'écart reste affiché pour information). Le portable ne calcule que sur secteur. Mesure : etat/eau.txt
+  (roles/eau, eau_plafonds_pct) ; placement Nomad et Prefect, règles Prometheus et SLO Sloth suivent ces plafonds.
+- [F-19] Ocyan 18/12 19:25Z, les modules fondateurs d'abord : « Assure-toi de d'abord mettre en service les modules
+  fondateurs. Ceux qui font chier tout le reste s'ils ne sont pas implémentés. Un petit exemple, c'est Slot puis
+  Backstage puis Prometheus. Plus le suivi constant avec la charte de en service. » Ordre en tête du socle de [F-17],
+  chacun avec toutes ses fonctionnalités et extensions actives :
+  1. Prometheus (avec node_exporter, blackbox_exporter et Alertmanager) : toutes les mesures, les alertes et la
+     preuve de la charte en dépendent ;
+  2. Sloth : les SLO et les alertes de brûlure de budget, la condition « SLO tenu » de la charte ;
+  3. Backstage + Tech Insights (avec le plugin Prometheus) : le suivi constant des niveaux de la charte, à la place
+     du compteur maison compte_modules.py (retiré seulement une fois Tech Insights prouvé EN SERVICE).
+  Ensuite le reste du socle de [F-17] dans son ordre.
