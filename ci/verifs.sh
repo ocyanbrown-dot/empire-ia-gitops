@@ -40,6 +40,7 @@ PY
   python3 roles/coordination_github/files/appel_mcp.py --tester
   python3 roles/ansible_pull/files/roles_a_jouer.py --tester
   python3 ci/unite_tour_essai.py
+  jamais_tout
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
   python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester
@@ -98,6 +99,27 @@ PY
   "$d/conftest" test --policy policy/maillage "$d/adresses.json"
   local a
   for a in "$d"/fautifs/*.attendu; do refuse "$a"; done
+}
+
+jamais_tout() {
+  # Ocyan 18/12 07:53Z : « Plus de relecture de tous les modules. C'est terminé » (docs/RAPPELS.md [R-06]). Rouge si une
+  # unité lance site.yml sans « -e gitops_passage=rapide » ni étiquettes (--tags), si « complet » revient comme passage, ou si roles_a_jouer.py
+  # peut encore répondre TOUT.
+  local f l ko=0
+  for f in roles/*/templates/*.service.j2; do
+    while IFS= read -r l; do
+      case "$l" in *"site.yml"*) grep -qE -- "-e gitops_passage=rapide|--tags [a-z_]" <<<"$l" || {
+        echo "::error title=relecture de tous les modules::$f lance site.yml sans -e gitops_passage=rapide ni --tags"; ko=1; } ;; esac
+    done < <(grep -E -- "ansible-(pull|playbook) " "$f")
+  done
+  if grep -rnE -- "gitops_passage=complet|P=complet|default\('complet'\)" roles site.yml taches; then
+    echo "::error title=relecture de tous les modules::passage complet encore présent"; ko=1
+  fi
+  if grep -nE -- "return \[\"TOUT\"\]|print\(\"TOUT\"\)" roles/ansible_pull/files/roles_a_jouer.py; then
+    echo "::error title=relecture de tous les modules::roles_a_jouer.py peut encore répondre TOUT"; ko=1
+  fi
+  [ "$ko" = 0 ] && echo JAMAIS_TOUT_OK
+  return "$ko"
 }
 
 refuse() {

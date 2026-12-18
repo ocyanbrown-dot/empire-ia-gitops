@@ -36,3 +36,5 @@ Règles de travail qui vont avec :
   le VPS, la tour et le portable sur secteur, pool Prefect eau ; preuve etat/eau.txt : VPS sous 25 %, écart sous 30
   points, aucun swap saturé) ; 4) le squelette (tout appel de modèle vu deux fois devient du code ; etat/squelette.txt).
   Seuls les modules officiels dont ces quatre ont besoin sont acceptés en plus ; rien d'autre ne démarre avant.
+- [F-13] Ocyan 18/12 07:53Z, « Plus de relecture de tous les modules. C'est terminé » : le premier point du périmètre
+  [F-12] est absolu, aucun passage (VPS, tour, filet de 6 h) ne rejoue tous les rôles, voir docs/RAPPELS.md [R-06].
