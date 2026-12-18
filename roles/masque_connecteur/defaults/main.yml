@@ -8,6 +8,10 @@ masque_connecteur_libexec: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-i
 masque_connecteur_dossier: "{{ dossier_empire }}/masque_connecteur"
 masque_connecteur_ancien: "{{ dossier_empire }}/vole/mcp-duet/masque.json"
 masque_connecteur_rapport: "{{ dossier_empire }}/etat/masque_gitleaks.txt"
-# Décalé de l'ancien masque (:00 et :30) pour ne pas s'empiler sur lui pendant l'ombre.
-masque_connecteur_calendrier: "*:15,45"
-masque_connecteur_cpu_quota: "25%"
+# Toutes les 15 min, décalé de l'ancien masque (:00 et :30) : le passage complet du jour avance par tranches.
+masque_connecteur_calendrier: "*:07,22,37,52"
+# Plafond du VPS (Ocyan 18/12 19:23Z) : moins de 30 % de tout son processeur. Le 18/12 de 15:45 à 16:18, 25 % d'un
+# cœur pendant 30 min ont poussé le VPS de 26 à 37 %. Bridé à 10 % d'un cœur (5 % du VPS), 4 min de lecture par
+# passage au plus ; le passage complet du jour se fait par tranches sur plusieurs passages.
+masque_connecteur_cpu_quota: "10%"
+masque_connecteur_budget_s: 240

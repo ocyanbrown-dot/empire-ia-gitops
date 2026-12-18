@@ -86,3 +86,8 @@ Règles de travail qui vont avec :
   3. Backstage + Tech Insights (avec le plugin Prometheus) : le suivi constant des niveaux de la charte, à la place
      du compteur maison compte_modules.py (retiré seulement une fois Tech Insights prouvé EN SERVICE).
   Ensuite le reste du socle de [F-17] dans son ordre.
+- [F-20] Ocyan 18/12 20:40Z, le plan : « Je veux un plan concret MAINTENANT qui calcul et considère tous les facteurs vers
+  l'objectif qui est la mise en service de tous les modules. » Puis 20:46Z, zéro maison : « J'en veux plus un seul, même
+  pas un. Je veux 0. » Le plan est docs/PLAN_MISE_EN_SERVICE.md : chaque lot suit son ordre d'étapes, ses règles
+  d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
+  de sa section 9 ou une étape finie le met à jour par PR.

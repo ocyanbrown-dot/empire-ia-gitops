@@ -34,7 +34,7 @@ DOUBLE = textwrap.dedent(r'''
     fichiers = [cible] if os.path.isfile(cible) else [os.path.join(d, f) for d, _, fs in os.walk(cible) for f in fs]
     for f in fichiers:
         if lus:
-            open(lus, "a").write(f + "\n")
+            open(lus, "a").write(os.path.realpath(f) + "\n")
         if motif.search(open(f, "rb").read()):
             trouves.append({"File": f, "RuleID": "anthropic-api-key", "Secret": "REDACTED"})
     json.dump(trouves, open(rapport, "w"))
@@ -161,3 +161,52 @@ def test_comparaison_avec_l_ancien_masque(tmp_path):
     passer(home, gl, tmp_path, "--comparer", str(vieux), "--rapport", str(rap))
     t = rap.read_text()
     assert "cachés par l'ancien et pas par gitleaks : 1" in t and "oubli.db" in t
+
+
+def test_rapport_dit_en_cours_puis_echec(tmp_path):
+    """18/12 15:56 ET : la 1re passe de 15:45 n'avait rien écrit, en cours ou échouée, invisible par le connecteur
+    (l'échec n'allait qu'au journal systemd). Le rapport dit « en cours » dès le début, puis l'échec avec sa cause."""
+    home, gl = preparer(tmp_path)
+    rap = tmp_path / "rapport.txt"
+    r, _, _ = passer(home, gl, tmp_path, "--rapport", str(rap), env={"DOUBLE_ECHEC": "1"})
+    assert r.returncode == 1
+    t = rap.read_text()
+    assert "ÉCHEC" in t and "code 2" in t, t
+    # Le début du passage est écrit avant le travail : un passage tué en route laisse « en cours ».
+    src = open(SCRIPT, encoding="utf-8").read()
+    assert src.index("en cours") < src.index("for lot in lots("), "« en cours » écrit avant gitleaks"
+
+
+def test_passage_complet_par_tranches(tmp_path):
+    """18/12 16:18 ET : la 1re passe complète, d'un seul tenant à 25 % d'un cœur, n'a pas fini en 30 min et a poussé
+    le VPS au-dessus de son plafond de 30 % (etat/eau.txt : 31,7 à 36,9 % de 16:08 à 16:18). Le passage complet est
+    découpé : chaque passage lit les fichiers modifiés puis des lots du passage complet jusqu'à son budget de temps,
+    et le reste attend le passage suivant. Gitleaks lit chaque lot d'un coup (liens dans un dossier temporaire)."""
+    home, gl = preparer(tmp_path)
+    for i in range(5):
+        (home / f"duet/f{i}.txt").write_text("rien\n")
+    (home / "duet/zz_cle.txt").write_text(SECRET)
+    rap = tmp_path / "rapport.txt"
+    total, tours, m = 0, 0, None
+    while tours < 20:
+        tours += 1
+        r, m, n = passer(home, gl, tmp_path, "--budget", "0", "--lot-fichiers", "2", "--rapport", str(rap))
+        assert r.returncode in (0, 10), r.stderr
+        assert n <= 2, "un seul lot par passage avec un budget nul"
+        total += n
+        if m["mode"] == "modifies":
+            break
+        assert "restants" in rap.read_text()
+    assert tours > 3, "le passage complet a bien été découpé"
+    assert m["lus"] == 0 and total == 9, "chaque fichier lu une fois : 3 de départ + 6"
+    assert str(home / "duet/zz_cle.txt") in m["chemins"] and str(home / "empire-ia/cle.txt") in m["chemins"]
+
+
+def test_unite_bridee_sous_le_plafond_du_vps():
+    """Plafond du VPS (Ocyan 18/12 19:23Z) : moins de 30 % de tout son processeur. Le masque prend au plus 10 % d'un
+    cœur (5 % du VPS à 2 cœurs) et s'arrête à son budget de temps."""
+    d = open(os.path.join(RACINE, "roles/masque_connecteur/defaults/main.yml"), encoding="utf-8").read()
+    q = int(re.search(r'masque_connecteur_cpu_quota: "(\d+)%"', d).group(1))
+    assert q <= 10
+    svc = open(os.path.join(RACINE, "roles/masque_connecteur/templates/masque-gitleaks.service.j2"), encoding="utf-8").read()
+    assert "--budget" in svc
