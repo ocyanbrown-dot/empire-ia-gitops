@@ -53,6 +53,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | F-10 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | un 429 de Ghost est lu « quota », jamais « panne » (essai du compte en CI) |
 | F-11 | `sans test` | sans test | aucun lot ne répare la chaîne Reel actuelle : c'est une priorité de travail, aucun fichier ne la dit |
+| F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et compte_modules.py appelle suivi_pieces |
