@@ -29,7 +29,8 @@ Règles de travail qui vont avec :
   les modules en dormance vont tout savoir quoi faire une fois en place. le procéder d'en ce moment pour les reels est
   obsolète. concentre toi sur le focus ». Aucun lot ne répare ni ne contrôle la chaîne Reel actuelle ; ses verdicts
   restent des données (verdicts_ocyan.jsonl). Ce sont les modules en dormance, une fois EN SERVICE, qui la remplacent.
-- [F-12] Ocyan 18/12 07:49Z, seul périmètre jusqu'à ce que les quatre soient EN SERVICE (charte, niveau 5) : « Il faut
+- [F-12] (Périmètre remplacé le 18/12 18:54Z par [F-17].) Ocyan 18/12 07:49Z, seul périmètre jusqu'à ce que les quatre
+  soient EN SERVICE (charte, niveau 5) : « Il faut
   donc prioriser l'eau, le python ouvert en tout temps, + jouer seul le module touché + le squelette. That's it! (Les
   modules qui sont inclues dans le pack sont acceptés) ». Ordre : 1) jouer seul le rôle touché par chaque commit
   (roles_a_jouer.py, contrôleur sur la tour, preuve : 3 commits de suite appliqués en moins de 5 min) ; 2) Python
@@ -57,3 +58,16 @@ Règles de travail qui vont avec :
   et PASSE sur la tête (skills tdd et diagnosing-bugs). ci/preuve_rouge_vert.py le vérifie dans la barrière 1 et
   refuse la PR sinon ; seule exception, « Comportement inchangé » écrit dans la PR, tests verts partout, sans compter
   comme preuve. Le niveau de skills-pocock suit la charte (fiche, SLI mesuré de l'extérieur, canari), jamais Gatus seul.
+- [F-17] Ocyan 18/12 18:54Z, remplace le périmètre de [F-12] :
+  « reprend la mise en service complète de tous les modules confondus dans le bon ordre, sans griller aucune étape,
+  en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. Puis là,
+  si l'eau fonctionne pour de vrai en ce moment, le travail va être réparti sur la tour, sur le portable et sur le
+  VPS. Go! » Ordre (Ocyan 17/12 21:46) : 1) le socle (LiteLLM porte + cache, Langfuse, garde de quota + GLM, Prefect +
+  Nomad (l'eau), maillage, ntfy, Alertmanager, Gatus, Sloth, Prometheus, ansible-pull, Backstage + Tech Insights) ;
+  2) les modules de la chaîne Reel (audit-production/inventaire_modules_production.md) ; 3) le reste du registre. Un
+  module à la fois jusqu'à sa preuve de charte, ses dépendances directes permises. Chaque pièce maison sort dans le
+  lot du module officiel qui la remplace : le remplaçant prouvé EN SERVICE d'abord, puis la pièce arrêtée et
+  supprimée (historique git seulement). Chaque installation et chaque job lourd est placé par Nomad selon la place
+  libre (tour, portable sur secteur, VPS sous 25 %) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
+  lecture en direct sur 15 min). [F-11] et [F-13] restent : rien sur la chaîne Reel actuelle, jamais tous les rôles
+  rejoués d'un coup.

@@ -66,3 +66,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    que j'appelais low [l'eau], c'était le module qui fait en sorte que la charge se répartit sur tous les appareils … Mais prefect, c'est bien aussi. »
    Nomad décide où tourne le travail (le plus de place libre) ; Prefect garde les étapes, les horaires, les reprises et
    le cache. Les workers Prefect ne sont pas forcés dans Nomad.
+11. [R-11] **18/12, mise en service complète, zéro maison.**
+   Ocyan 18/12 18:54Z :
+   « reprend la mise en service complète de tous les modules confondus dans le bon ordre, sans griller aucune étape,
+   en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. »
+   Ordre : socle, puis modules de la chaîne Reel, puis le reste du registre, un module à la fois (docs/FOCUS.md
+   [F-17]). Une pièce maison n'est arrêtée qu'une fois son module officiel prouvé EN SERVICE.
