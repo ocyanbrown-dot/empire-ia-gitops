@@ -64,7 +64,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ocyan 18/12 18:15Z : « Juste à dire que l'eau, c'est nomade. » et 18:16Z : « Non, t'es trop extrémiste. Mais ce
    que j'appelais low [l'eau], c'était le module qui fait en sorte que la charge se répartit sur tous les appareils … Mais prefect, c'est bien aussi. »
    Nomad décide où tourne le travail (le plus de place libre) ; Prefect garde les étapes, les horaires, les reprises et
-   le cache. Les workers Prefect ne sont pas forcés dans Nomad.
+   le cache. Nomad ne remplace pas Prefect. Les workers Prefect tournent comme jobs Nomad, sans machine imposée (Ocyan
+   18/12 21:51Z, « parfait » à cette voie, [R-17]) ; Prefect donne chaque exécution au worker libre.
 11. [R-11] **18/12, mise en service complète, zéro maison.**
    Ocyan 18/12 18:54Z :
    « reprend la mise en service complète de tous les modules confondus dans le bon ordre, sans griller aucune étape,

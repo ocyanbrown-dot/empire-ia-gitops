@@ -266,17 +266,25 @@ def t_charte_vue_par_tous(racine):
 
 
 def t_eau_nomad_prefect(racine):
-    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Les workers Prefect ne sont pas forcés
-    dans Nomad : aucun job Nomad en service (nomad/jobs) ne lance « prefect worker » (brouillons à part), et la règle
-    est écrite dans FOCUS.md et RAPPELS.md, chargés par Hermes."""
+    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-17] (Ocyan 18/12 21:51Z,
+    « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
+    lance « prefect worker » ne contraint le nom ou l'appareil, ni ne vise un groupe de machines à part."""
     fautes = []
     for f in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
-        if re.search(r"prefect\W[^\n]*worker", lire(racine, os.path.relpath(f, racine))):
-            fautes.append("%s lance un worker Prefect dans Nomad (Ocyan 18/12 18:16Z : ne pas forcer Prefect dans Nomad)"
-                          % os.path.relpath(f, racine))
+        rel = os.path.relpath(f, racine)
+        texte = lire(racine, rel)
+        if not re.search(r"prefect\W[^\n]*worker", texte):
+            continue
+        if re.search(r"\$\{(node\.unique\.name|node\.unique\.id|meta\.appareil|attr\.unique\.hostname)\}", texte) \
+                or re.search(r'(?m)^\s*node_pool\s*=\s*"(?!default|all)', texte):
+            fautes.append("%s : worker Prefect avec une machine imposée ; Nomad le place ([R-17])" % rel)
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
         if "l'eau = Nomad (répartition de charge) ; Prefect = orchestration" not in lire(racine, doc):
             fautes.append("%s ne dit pas « l'eau = Nomad (répartition de charge) ; Prefect = orchestration »" % doc)
+    if "Les workers Prefect tournent comme jobs Nomad, sans machine imposée (Ocyan 18/12 21:51Z" \
+            not in lire(racine, "docs/RAPPELS.md").replace("\n   ", " "):
+        fautes.append("docs/RAPPELS.md [R-10] ne dit pas que les workers Prefect tournent comme jobs Nomad "
+                      "(Ocyan 18/12 21:51Z)")
     return fautes
 
 
@@ -617,9 +625,9 @@ FIXTURES_PY = [
      remplacer("docs/FOCUS.md", "  2. Sloth :", "  2. Backstage :")),
     ("mise_en_service_complete", "consigne du 18/12 18:54Z retirée de FOCUS.md",
      remplacer("docs/FOCUS.md", "« reprend la mise en service complète", "« reprend la")),
-    ("eau_nomad_prefect", "worker Prefect forcé dans un job Nomad",
-     ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" { group "g" { task "t" { driver = "raw_exec"\n'
-                     '  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
+    ("eau_nomad_prefect", "worker Prefect cloué à une machine dans un job Nomad",
+     ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" {\n  node_pool = "portable"\n group "g" { task "t" {'
+                     ' driver = "raw_exec"\n  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
     ("focus_par_lot", "nouvelle entrée de lot sans point du FOCUS",
      ajouter_fichier("changements.d/lot-qui-ne-dit-rien.md", "## 18/12 : lot qui ne dit rien\n- Un changement.\n")),
     ("hermes_charge_focus_rappels", "rappels plus chargés après le focus",
