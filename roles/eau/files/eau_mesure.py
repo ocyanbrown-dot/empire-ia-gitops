@@ -31,6 +31,10 @@ RE_CPU = re.compile(r'^node_cpu_seconds_total\{cpu="(\d+)",mode="([a-z_]+)"\} ([
 RE_LOAD = re.compile(r"^node_load1 ([0-9.eE+-]+)$", re.M)
 # RAM et swap (coordinateur 17/12 20:12Z, point 3) : compteurs node_memory_* de node_exporter (collecteur meminfo).
 RE_MEM = re.compile(r"^node_memory_(MemTotal|MemAvailable|SwapTotal|SwapFree)_bytes ([0-9.eE+-]+)$", re.M)
+# Activité du swap (FOCUS [F-12] point 3, « aucun swap saturé ») : pages entrées et sorties du swap, compteurs
+# node_vmstat_pswpin et node_vmstat_pswpout du collecteur vmstat de node_exporter (actif par défaut sous Linux).
+RE_PSWP = re.compile(r"^node_vmstat_(pswpin|pswpout) ([0-9.eE+-]+)$", re.M)
+SWAP_SATURE_PCT = 90.0
 GIO = 1024.0 ** 3
 
 
@@ -71,6 +75,12 @@ def memoire(texte):
     return out
 
 
+def pages_swap(texte):
+    """Pages entrées + sorties du swap depuis le démarrage ; None si le collecteur vmstat ne les donne pas."""
+    v = dict(RE_PSWP.findall(texte))
+    return float(v["pswpin"]) + float(v["pswpout"]) if "pswpin" in v and "pswpout" in v else None
+
+
 def pourcent(avant, apres):
     d_tot = apres[1] - avant[1]
     if d_tot <= 0:
@@ -80,10 +90,12 @@ def pourcent(avant, apres):
 
 def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
     """Rend {nom: {cpu_pct, charge_pct, coeurs} ou {erreur}} pour chaque machine déclarée."""
-    avant, out = {}, {}
+    avant, swap_avant, out = {}, {}, {}
     for nom, m in machines.items():
         try:
-            avant[nom] = compteurs(lire_fn(m["url"]))
+            texte_avant = lire_fn(m["url"])
+            avant[nom] = compteurs(texte_avant)
+            swap_avant[nom] = pages_swap(texte_avant)
         except Exception as e:
             out[nom] = {"erreur": "node_exporter %s : %s" % (m["url"], str(e)[:100])}
     if avant:
@@ -96,6 +108,9 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
                         "charge_pct": round(100.0 * apres[3] / apres[2], 1),
                         "steal_pct": round(100.0 * (apres[4] - avant[nom][4]) / (apres[1] - avant[nom][1]), 1)}
             out[nom].update(memoire(texte))
+            pages = pages_swap(texte)
+            if pages is not None and swap_avant.get(nom) is not None and pause > 0:
+                out[nom]["swap_pages_s"] = round(max(0.0, pages - swap_avant[nom]) / pause, 1)
         except Exception as e:
             out[nom] = {"erreur": "node_exporter %s : %s" % (machines[nom]["url"], str(e)[:100])}
     return out
@@ -127,16 +142,30 @@ def juger(mesures, conf):
     return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
 
 
+def juger_swap(mesures, conf):
+    """(ok, raison) : un swap plein à SWAP_SATURE_PCT % ou plus est saturé (plus de place si la RAM manque)."""
+    seuil = float(conf.get("swap_max_pct", SWAP_SATURE_PCT))
+    pleins = ["%s %.1f %%" % (n, m["swap_pct"]) for n, m in sorted(mesures.items())
+              if m.get("swap_gio", 0) > 0 and m.get("swap_pct", 0) >= seuil]
+    illisibles = sorted(n for n, m in mesures.items() if "swap_pct" not in m)
+    if pleins:
+        return False, "saturé : %s (seuil %.0f %%)" % (", ".join(pleins), seuil)
+    if illisibles:
+        return False, "swap illisible : %s" % ", ".join(illisibles)
+    return True, "aucun swap à %.0f %% ou plus" % seuil
+
+
 def texte_memoire(m):
     ram = "RAM %5.1f %% de %.1f Gio" % (m["ram_pct"], m["ram_gio"]) if "ram_pct" in m else "RAM illisible"
     if "swap_pct" not in m:
         return ram + "   swap illisible"
     if m["swap_gio"] == 0:
         return ram + "   swap aucun"
-    return ram + "   swap %5.1f %% de %.1f Gio" % (m["swap_pct"], m["swap_gio"])
+    activite = "   activité %.1f pages/s" % m["swap_pages_s"] if "swap_pages_s" in m else ""
+    return ram + "   swap %5.1f %% de %.1f Gio%s" % (m["swap_pct"], m["swap_gio"], activite)
 
 
-def texte_lisible(horodatage, mesures, verdicts, historique):
+def texte_lisible(horodatage, mesures, verdicts, historique, swap=None):
     vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
     lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
     for nom in sorted(mesures):
@@ -152,7 +181,10 @@ def texte_lisible(horodatage, mesures, verdicts, historique):
         else:
             lignes.append("  %-16s ILLISIBLE : %s" % (nom, m["erreur"]))
     lignes += ["", "  VPS sous 25 %%   : %s (%s)" % ("OUI" if vps_ok else "NON", vps_raison),
-               "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison), "",
+               "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison)]
+    if swap is not None:
+        lignes.append("  Swap            : %s (%s)" % ("OK" if swap[0] else "SATURÉ", swap[1]))
+    lignes += ["",
                "Derniers passages (heure, CPU % par machine) :"]
     for h in historique[-15:]:
         lignes.append("  %s  %s" % (h["quand"], "  ".join("%s %s" % (n, h["cpu"].get(n, "?")) for n in sorted(h["cpu"]))))
@@ -167,6 +199,7 @@ def pousser(sonde, ok):
 def passage(conf):
     mesures = mesurer(conf["machines"])
     verdicts = juger(mesures, conf)
+    swap = juger_swap(mesures, conf)
     quand = time.strftime("%Y-%m-%d %H:%M:%S")
     os.makedirs(ETAT, exist_ok=True)
     chemin_h = os.path.join(ETAT, "eau_historique.jsonl")
@@ -186,19 +219,21 @@ def passage(conf):
         f.write("".join(json.dumps(h, ensure_ascii=False) + "\n" for h in historique))
     os.replace(chemin_h + ".tmp", chemin_h)
     resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
-                "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4]}
+                "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4],
+                "swap_ok": swap[0], "swap_raison": swap[1]}
     for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
-                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique))):
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap))):
         with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
             f.write(contenu)
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))
     pousser("eau-vps-sous-25", verdicts[0])
     pousser("eau-ecart", verdicts[2])
-    print("EAU vps=%s ecart=%s | %s | %s" % (verdicts[0], verdicts[2], verdicts[1], verdicts[3]))
+    print("EAU vps=%s ecart=%s swap=%s | %s | %s | %s" % (verdicts[0], verdicts[2], swap[0], verdicts[1], verdicts[3],
+                                                         swap[1]))
     return 0
 
 
-def faux_texte(occ, idle, load, coeurs=2, vol=0):
+def faux_texte(occ, idle, load, coeurs=2, vol=0, pswp=0):
     lignes = []
     for c in range(coeurs):
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="steal"} %s' % (c, vol / coeurs))
@@ -210,13 +245,15 @@ def faux_texte(occ, idle, load, coeurs=2, vol=0):
     lignes.append("node_memory_MemAvailable_bytes %s" % (3 * GIO))
     lignes.append("node_memory_SwapTotal_bytes %s" % (2 * GIO))
     lignes.append("node_memory_SwapFree_bytes %s" % (GIO / 2))
+    lignes.append("node_vmstat_pswpin %s" % pswp)
+    lignes.append("node_vmstat_pswpout %s" % pswp)
     return "\n".join(lignes) + "\n"
 
 
 def tester():
     ko = []
     # VPS : 10 s occupées sur 100 = 10 % ; tour : 60 s sur 100 = 60 %.
-    textes = {"http://v": [faux_texte(90, 900, 0.4, vol=10), faux_texte(96, 990, 0.4, vol=14)],
+    textes = {"http://v": [faux_texte(90, 900, 0.4, vol=10), faux_texte(96, 990, 0.4, vol=14, pswp=25)],
               "http://t": [faux_texte(100, 900, 2.0, 4), faux_texte(160, 940, 2.0, 4)]}
 
     def lire_faux(url):
@@ -251,6 +288,19 @@ def tester():
         ko.append("texte steal")
     if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t or "swap  75.0 % de 2.0 Gio" not in t:
         ko.append("texte")
+    if m["vps"].get("swap_pages_s") != 10.0 or m["tour"].get("swap_pages_s") != 0.0:
+        ko.append("activité swap %r" % m)
+    s1 = juger_swap(m, {})
+    if not s1[0] or juger_swap(m, {"swap_max_pct": 75})[0]:
+        ko.append("verdict swap plein %r" % (s1,))
+    if juger_swap({"vps": {"swap_pct": 50.0, "swap_gio": 2.0}, "tour": {"swap_pct": 0.0, "swap_gio": 0.0}}, {}) != (
+            True, "aucun swap à 90 % ou plus"):
+        ko.append("verdict swap OK")
+    t2 = texte_lisible("x", {"tour": {"cpu_pct": 1.0, "charge_pct": 1.0, "coeurs": 4, "ram_pct": 1.0, "ram_gio": 1.0,
+                                      "swap_pct": 99.2, "swap_gio": 4.0, "swap_pages_s": 0.0}},
+                       juger({}, {}), [], juger_swap({"tour": {"swap_pct": 99.2, "swap_gio": 4.0}}, {}))
+    if "Swap            : SATURÉ (saturé : tour 99.2 % (seuil 90 %))" not in t2 or "activité 0.0 pages/s" not in t2:
+        ko.append("texte swap")
     print("EAU_OK" if not ko else "EAU_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
