@@ -1,38 +1,27 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: prometheus-collecte
-  displayName: Prometheus collecte toutes ses cibles
-  annotations:
-    raison_d_etre: "Avoir un vérificateur indépendant qui mesure ce que chaque module produit, jamais le module lui-même (Ocyan 17/12 14:09)."
-    mission: "Prometheus fait X = il collecte toutes ses cibles à chaque passage."
-    question_live: "Prometheus collecte-t-il toutes ses cibles en ce moment ?"
-    type: "cadencé"
-    objectif: "99 % des collectes réussies"
-    sli_requete: "sum_over_time(up) sur count_over_time(up)"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes"
-    verificateur: "Gatus slo-prometheus (sonde externe à Prometheus) et la sonde canari blackbox"
-    canari: "aucun (cadencé)"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "node_exporter vps et tour, maillage Headscale"
-spec:
-  service: prometheus
-  description: "Part des collectes réussies sur toutes les cibles."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(sum_over_time(up[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(up[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-prometheus.
+version: prometheus/v1
+service: prometheus
+labels:
+  proprietaire: ocyan
+slos:
+- name: prometheus-collecte
+  objective: 99.0
+  description: Part des collectes réussies sur toutes les cibles.
+  sli:
+    events:
+      error_query: (sum(count_over_time(up[{{.window}}]))) - (sum(sum_over_time(up[{{.window}}])))
+      total_query: sum(count_over_time(up[{{.window}}]))
+  alerting:
+    name: SloBudgetPrometheusCollecte
+    labels:
+      objectif: prometheus
+    annotations:
+      summary: 'SLO Prometheus collecte toutes ses cibles : le budget d''erreur brûle trop vite.'
+    page_alert:
+      labels:
+        severity: page
+    ticket_alert:
+      labels:
+        severity: ticket

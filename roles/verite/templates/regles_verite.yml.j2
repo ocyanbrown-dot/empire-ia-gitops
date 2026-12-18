@@ -20,10 +20,10 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations: {summary: "node_exporter de {{ '{{' }} $labels.machine {{ '}}' }} ne répond plus depuis 5 min."}
-      # OpenSLO (fiche 355) : nombre de fichiers slo/*.yaml du dépôt au moment du passage. Gatus slo-openslo compare ce
+      # Fiche 355 (format natif de Sloth) : nombre de fichiers slo/*.yaml du dépôt au moment du passage. Gatus slo-sloth-specs compare ce
       # nombre aux services Sloth chargés dans Prometheus (sloth_slo_info) : un objectif écrit mais pas chargé = rouge.
-      - record: empire:openslo_fichiers:total
-        expr: vector({{ verite_openslo_fichiers | default(0) }})
+      - record: empire:slo_fichiers:total
+        expr: vector({{ verite_slo_fichiers | default(0) }})
       - alert: CanariEnEchec
         expr: probe_success{job="canaris"} == 0
         for: 5m
@@ -87,20 +87,5 @@ groups:
           and time() - max(empire_gitops_dernier_applique_timestamp_secondes) <= 3600
         labels: {severity: avertir, objectif: avancee-par-heure}
         annotations: {summary: "Rien d'appliqué depuis 45 min : l'objectif d'une avancée par heure va glisser dans 15 min."}
-      # Tous les SLO de slo/*.yaml : le budget d'erreur brûle trop vite (deux fenêtres, pour ne pas crier sur un pic).
-      - alert: SloBudgetBruleVite
-        expr: >-
-          (slo:sli_error:ratio_rate1h > on(sloth_id) group_left() clamp_max(6 * (1 - slo:objective:ratio), 0.9))
-          and on(sloth_id)
-          (slo:sli_error:ratio_rate5m > on(sloth_id) group_left() clamp_max(6 * (1 - slo:objective:ratio), 0.9))
-        for: 2m
-        labels: {severity: page}
-        annotations: {summary: "SLO {{ '{{' }} $labels.sloth_service {{ '}}' }} : le budget d'erreur brûle 6 fois trop vite (1 h et 5 min)."}
-      - alert: SloBudgetGlisse
-        expr: >-
-          (slo:sli_error:ratio_rate6h > on(sloth_id) group_left() (1 - slo:objective:ratio))
-          and on(sloth_id)
-          (slo:sli_error:ratio_rate30m > on(sloth_id) group_left() (1 - slo:objective:ratio))
-        for: 15m
-        labels: {severity: avertir}
-        annotations: {summary: "SLO {{ '{{' }} $labels.sloth_service {{ '}}' }} : au-dessus de son objectif depuis 6 h (et encore sur 30 min)."}
+      # Brûlure du budget de chaque SLO de slo/*.yaml : alertes page et ticket générées par Sloth lui-même
+      # (format natif, multi-fenêtres et multi-vitesses), dans regles/sloth/. Plus rien d'écrit à la main ici.

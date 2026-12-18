@@ -1,38 +1,29 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: prefect-automations-alerte
-  displayName: Chaque échec ou retard d'un flux Prefect est annoncé sur ntfy
-  annotations:
-    raison_d_etre: "Prévenir Ocyan tout de suite quand une tâche Prefect échoue ou reste en retard (Ocyan 16/12 21:03)."
-    mission: "Prefect Automations fait X = chaque flux Prefect en échec, planté, hors délai ou en retard envoie un message ntfy."
-    question_live: "Le flux témoin en échec de la dernière heure a-t-il fait partir son message ntfy ?"
-    type: "garde"
-    objectif: "99 % du temps, le message du dernier échec voulu du flux témoin est sur ntfy (65 dernières minutes)"
-    sli_requete: "pas de 30 s où probe_success{job=\"canari-prefect-automation\"} vaut 1 (blackbox relit ntfy), sur tous les pas"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "blackbox_exporter et Prometheus de la tour (relisent ntfy), lus par Gatus slo-prefect-automations"
-    canari: "flux Prefect temoin-echec qui échoue exprès toutes les heures, annoncé sur un sujet ntfy à part"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "serveur Prefect de la tour, worker de la file tour, tunnel ntfy-vers-tour, ntfy du VPS, Gatus"
-spec:
-  service: prefect-automations
-  description: "Part du temps où l'alerte du flux témoin de la dernière heure est arrivée sur ntfy."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time((max(probe_success{job="canari-prefect-automation"}) == 1)[{{.window}}:30s]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-prefect-automations.
+version: prometheus/v1
+service: prefect-automations
+labels:
+  proprietaire: ocyan
+slos:
+- name: prefect-automations-alerte
+  objective: 99.0
+  description: Part du temps où l'alerte du flux témoin de la dernière heure est arrivée sur ntfy.
+  sli:
+    events:
+      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((max(probe_success{job="canari-prefect-automation"})
+        == 1)[{{.window}}:30s])))
+      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+  alerting:
+    name: SloBudgetPrefectAutomationsAlerte
+    labels:
+      objectif: prefect-automations
+    annotations:
+      summary: 'SLO Chaque échec ou retard d''un flux Prefect est annoncé sur ntfy : le budget d''erreur brûle trop
+        vite.'
+    page_alert:
+      labels:
+        severity: page
+    ticket_alert:
+      labels:
+        severity: ticket

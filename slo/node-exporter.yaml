@@ -1,38 +1,27 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: node-exporter-mesures
-  displayName: node_exporter donne les mesures de chaque machine
-  annotations:
-    raison_d_etre: "Mesurer la charge de chaque machine pour l'eau et prévenir quand elle monte (Ocyan 16/12 19:21, « OUI À TOUT »)."
-    mission: "node_exporter fait X = le VPS et la tour donnent leurs mesures à chaque collecte."
-    question_live: "node_exporter donne-t-il en ce moment les mesures du VPS et de la tour ?"
-    type: "cadencé"
-    objectif: "99 % des collectes réussies sur le VPS et la tour"
-    sli_requete: "sum_over_time(up{job=\"node\"}) sur count_over_time(up{job=\"node\"})"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes"
-    verificateur: "Prometheus de la tour (collecte de l'extérieur, par le maillage) lu par Gatus slo-node-exporter"
-    canari: "aucun (cadencé)"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prometheus de la tour, maillage Headscale"
-spec:
-  service: node-exporter
-  description: "Part des collectes réussies de node_exporter sur le VPS et la tour."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(sum_over_time(up{job="node"}[{{.window}}]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(up{job="node"}[{{.window}}]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-node-exporter.
+version: prometheus/v1
+service: node-exporter
+labels:
+  proprietaire: ocyan
+slos:
+- name: node-exporter-mesures
+  objective: 99.0
+  description: Part des collectes réussies de node_exporter sur le VPS et la tour.
+  sli:
+    events:
+      error_query: (sum(count_over_time(up{job="node"}[{{.window}}]))) - (sum(sum_over_time(up{job="node"}[{{.window}}])))
+      total_query: sum(count_over_time(up{job="node"}[{{.window}}]))
+  alerting:
+    name: SloBudgetNodeExporterMesures
+    labels:
+      objectif: node-exporter
+    annotations:
+      summary: 'SLO node_exporter donne les mesures de chaque machine : le budget d''erreur brûle trop vite.'
+    page_alert:
+      labels:
+        severity: page
+    ticket_alert:
+      labels:
+        severity: ticket

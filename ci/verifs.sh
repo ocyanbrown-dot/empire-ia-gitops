@@ -172,6 +172,19 @@ promtool() {
   python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
     > /tmp/regles_verite.yml
   "$d/promtool" check rules /tmp/regles_verite.yml
+  # Sloth natif (oui d'Ocyan 18/12 18:13Z) : objectifs validés, compilés avec leurs alertes page et ticket, règles
+  # vérifiées par promtool et alertes de l'eau testées (outils/tests_prometheus/sloth_eau.yml).
+  local sv sb
+  sv=$(python3 -c "import yaml;print(yaml.safe_load(open('roles/verite/defaults/main.yml'))['sloth_version'])")
+  sb="https://github.com/slok/sloth/releases/download/${sv}"
+  curl -sSfL --retry 4 -o "$d/sloth-linux-amd64" "$sb/sloth-linux-amd64"
+  curl -sSfL --retry 4 -o "$d/sloth-checksums.txt" "$sb/checksums.txt"
+  (cd "$d" && grep " sloth-linux-amd64$" sloth-checksums.txt | sha256sum -c -)
+  chmod +x "$d/sloth-linux-amd64"
+  "$d/sloth-linux-amd64" validate --no-log -i slo -n '\.yaml$'
+  rm -rf /tmp/regles_sloth && mkdir -p /tmp/regles_sloth
+  "$d/sloth-linux-amd64" generate --no-log -i slo -n '\.yaml$' -o /tmp/regles_sloth
+  "$d/promtool" check rules /tmp/regles_sloth/*.yaml
   "$d/promtool" test rules outils/tests_prometheus/*.yml
 }
 

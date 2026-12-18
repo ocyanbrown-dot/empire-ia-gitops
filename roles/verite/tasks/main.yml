@@ -49,12 +49,27 @@
   retries: 5
   delay: 15
 
-- name: Objectifs OpenSLO du dépôt (raison d'être, mission, SLO de chaque module)
+- name: Objectifs du dépôt au format natif de Sloth (SLO et alertes page et ticket de chaque module)
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/slo/"
     dest: "{{ verite_conf }}/slo/"
     mode: "0644"
   register: verite_slo_copie
+
+- name: Objectifs et règles présents sur la tour (pour retirer ceux que le dépôt n'a plus)
+  ansible.builtin.find:
+    paths: ["{{ verite_conf }}/slo", "{{ verite_conf }}/regles/sloth"]
+    patterns: "*.yaml"
+  register: verite_slo_presents
+
+- name: Objectif retiré du dépôt retiré aussi de la tour (ex. openslo.yaml devenu sloth-specs.yaml le 18/12)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ verite_slo_presents.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: (item.path | basename | regex_replace('\\.yaml$', '')) not in verite_slo
 
 - name: Sloth valide les objectifs avant de les compiler (sloth validate)
   ansible.builtin.command:

@@ -1,0 +1,29 @@
+# Alertes de Sloth lui-même (format natif, oui d'Ocyan 18/12 18:13Z) : règles générées par `sloth generate` depuis
+# slo/eau.yaml dans /tmp/regles_sloth (ci/verifs.sh promtool). VPS à 90 % : l'alerte page part ; VPS à 10 % : rien.
+rule_files: [/tmp/regles_sloth/eau.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'
+        values: '0+6x90'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
+        values: '0+54x90'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: SloBudgetEauVpsSous25
+        exp_alerts:
+          - exp_labels: {objectif: eau, proprietaire: ocyan, severity: page, sloth_id: eau-eau-vps-sous-25, sloth_service: eau, sloth_severity: page, sloth_slo: eau-vps-sous-25}
+            exp_annotations: {summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite.", title: "(page) eau eau-vps-sous-25 SLO error budget burn rate is too fast."}
+          - exp_labels: {objectif: eau, proprietaire: ocyan, severity: ticket, sloth_id: eau-eau-vps-sous-25, sloth_service: eau, sloth_severity: ticket, sloth_slo: eau-vps-sous-25}
+            exp_annotations: {summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite.", title: "(ticket) eau eau-vps-sous-25 SLO error budget burn rate is too fast."}
+  - interval: 1m
+    input_series:
+      - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'
+        values: '0+54x90'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
+        values: '0+6x90'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: SloBudgetEauVpsSous25
+        exp_alerts: []

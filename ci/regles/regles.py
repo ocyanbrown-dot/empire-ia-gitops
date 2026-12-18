@@ -345,8 +345,8 @@ FIXTURES_CONFTEST = [
      remplacer("site.yml", "- name: VPS (srv1928513)\n  hosts: vps", "- name: VPS (srv1928513)\n  hosts: tour"), "[F-01]"),
     ("statut_ecrit_main", "policy/registre", "docs/SLO_MODULES.json",
      remplacer("docs/SLO_MODULES.json", '"numero":', '"statut": "EN SERVICE", "numero":'), "écrit à la main"),
-    ("fiche_slo_incomplete", "policy/slo", "slo/eau.yaml",
-     remplacer("slo/eau.yaml", '    verificateur: "Prometheus', '    autre: "Prometheus'), "« verificateur » vide ou absent"),
+    ("alerte_slo_eteinte", "policy/slo", "slo/eau.yaml",
+     remplacer("slo/eau.yaml", "    page_alert:", "    page_alerte_retiree:"), "« page_alert » de Sloth absente"),
     ("apt_sans_cache", "policy/eau", "roles/atop/tasks/main.yml",
      remplacer("roles/atop/tasks/main.yml", "    cache_valid_time: 3600", "    # cache retiré"), "sans cache_valid_time"),
 ]

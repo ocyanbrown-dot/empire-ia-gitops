@@ -1,38 +1,28 @@
-apiVersion: openslo/v1alpha
-kind: SLO
-metadata:
-  name: gatus-mesure
-  displayName: Gatus mesure chaque sonde sans trou
-  annotations:
-    raison_d_etre: "Savoir à la minute ce qui marche ou non, et le dire à Ocyan tout de suite (Ocyan 16/12 20:36)."
-    mission: "Gatus fait X = il mesure ses sondes sans arrêt et note chaque panne qu'il voit."
-    question_live: "Gatus produit-il des résultats de sonde en ce moment, sans trou de plus de 2 minutes ?"
-    type: "garde"
-    objectif: "99 % du temps, au moins un résultat de sonde produit dans les 2 dernières minutes"
-    sli_requete: "pas de 30 s où sum(increase(gatus_results_total[2m])) > 0, sur tous les pas de 30 s"
-    slo_seuil: "0.99"
-    fenetre: "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure"
-    verificateur: "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus slo-gatus et canari-gatus"
-    canari: "panne injectée toutes les 5 minutes (adresse inexistante de Prometheus, réponse 404) que Gatus doit voir et noter"
-    sens_attendu: "plus haut = mieux"
-    proprietaire: "Ocyan"
-    depend_de: "Prometheus de la tour, autossh gatus-vers-tour, métriques Gatus (metrics: true)"
-spec:
-  service: gatus
-  description: "Part du temps où Gatus a produit au moins un résultat de sonde dans les 2 dernières minutes."
-  budgetingMethod: Occurrences
-  objectives:
-    - ratioMetrics:
-        good:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time((sum(increase(gatus_results_total[2m])) > 0)[{{.window}}:30s]))
-        total:
-          source: prometheus
-          queryType: promql
-          query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-      target: 0.99
-  timeWindows:
-    - count: 30
-      unit: Day
-      isRolling: true
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-gatus.
+version: prometheus/v1
+service: gatus
+labels:
+  proprietaire: ocyan
+slos:
+- name: gatus-mesure
+  objective: 99.0
+  description: Part du temps où Gatus a produit au moins un résultat de sonde dans les 2 dernières minutes.
+  sli:
+    events:
+      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total[2m]))
+        > 0)[{{.window}}:30s])))
+      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+  alerting:
+    name: SloBudgetGatusMesure
+    labels:
+      objectif: gatus
+    annotations:
+      summary: 'SLO Gatus mesure chaque sonde sans trou : le budget d''erreur brûle trop vite.'
+    page_alert:
+      labels:
+        severity: page
+    ticket_alert:
+      labels:
+        severity: ticket
