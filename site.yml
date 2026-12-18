@@ -47,6 +47,31 @@
       delegate_to: tour
       failed_when: false
       when: gitops_controleur == 'tour'
+    # [R-18] 18/12 22:41Z : le bilan root de la tour est absent de la tour même. systemd dit, sans root, si la minuterie
+    # root est posée et active et comment son dernier passage a fini (recopié dans etat/racine_tour_systemd.txt).
+    - name: Minuterie root de la tour lue par systemd (rôle nomad sur le serveur Nomad)
+      ansible.builtin.command:
+        argv: [systemctl, show, empire-gitops-racine.timer, empire-gitops-racine.service, --no-pager,
+               -p, "Id,LoadState,ActiveState,SubState,UnitFileState,LastTriggerUSec,NextElapseUSecRealtime",
+               -p, "Result,ExecMainStatus,ExecMainStartTimestamp,ExecMainExitTimestamp"]
+      register: gitops_controleur_racine_tour
+      delegate_to: tour
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: gitops_controleur == 'tour'
+    - name: Minuterie root de la tour recopiée sur le VPS (etat/racine_tour_systemd.txt)
+      ansible.builtin.copy:
+        content: |
+          lu {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} (code {{ gitops_controleur_racine_tour.rc | default('?') }})
+          {{ gitops_controleur_racine_tour.stdout | default('') }}
+          {{ gitops_controleur_racine_tour.stderr | default('') }}
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/racine_tour_systemd.txt"
+        mode: "0644"
+      failed_when: false
+      when:
+        - gitops_controleur == 'tour'
+        - not ansible_check_mode
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"

@@ -15,3 +15,17 @@ def test_bilan_racine_tour_recopie():
     assert lecture, "tâche de lecture des bilans de la tour absente"
     boucle = str(lecture[0].get("loop"))
     assert "resume_gitops_racine_tour.txt" in boucle and "empire-ia/etat/resume_gitops_racine_tour.txt" in boucle
+
+
+def test_minuterie_root_de_la_tour_lue_par_systemd():
+    """18/12 22:41Z : le bilan root de la tour n'existe pas sur la tour (lecture « absent », passage code 0). La
+    minuterie root est-elle posée, active, et son dernier passage a-t-il réussi ? systemd le dit sans root
+    (systemctl show) : recopié sur le VPS dans etat/racine_tour_systemd.txt."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    texte = yaml.safe_dump(taches, allow_unicode=True)
+    assert "systemctl" in texte and "empire-gitops-racine.timer" in texte and "empire-gitops-racine.service" in texte
+    assert "racine_tour_systemd.txt" in texte
+    lecture = [t for t in taches if "systemctl" in yaml.safe_dump(t, allow_unicode=True)]
+    assert lecture and lecture[0].get("delegate_to") == "tour" and lecture[0].get("failed_when") is False
