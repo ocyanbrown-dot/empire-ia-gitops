@@ -396,19 +396,78 @@ def t_erreurs_connues(racine):
     return fautes
 
 
-MOTS_F21 = "mature et compétent"
-EXTENSIONS_F21 = ("flux_reel.py", "controle_visages.py", "empire-garde-sortie", "Tech Insights")
+
+def bloc_r16(racine):
+    rappels = lire(racine, "docs/RAPPELS.md")
+    i = rappels.find("[R-16]")
+    return rappels[i:] if i >= 0 else ""
+
+
+def t_niveau_mesure_seulement(racine):
+    """[R-16] point 1 (Ocyan 18/12 21:31Z) : aucun niveau ni compte rapporté sans le vérificateur indépendant (Sloth,
+    Tech Insights), avec sa lecture et son heure ; un chiffre du compteur maison porte toujours l'avertissement [R-09]."""
+    b = bloc_r16(racine)
+    fautes = [] if b else ["docs/RAPPELS.md n'a pas de règle [R-16]"]
+    for mot in ("1. Niveau mesuré seulement", "Sloth", "Tech Insights", "sa lecture et son heure", "[R-09]"):
+        if mot not in b:
+            fautes.append("docs/RAPPELS.md [R-16] point 1 : « %s » absent" % mot)
+    return fautes
+
+
+def t_cause_verifiee_seulement(racine):
+    """[R-16] point 2 : aucune hypothèse envoyée à Ocyan comme cause ; vérifier d'abord (diagnosing-bugs) ou se taire."""
+    b = bloc_r16(racine)
+    return ["docs/RAPPELS.md [R-16] point 2 : « %s » absent" % m
+            for m in ("2. Cause vérifiée seulement", "Vérifier d'abord", "diagnosing-bugs", "ou ne rien dire") if m not in b]
+
+
+def t_trou_au_plan(racine):
+    """[R-16] point 3 : tout trou trouvé entre au plan (section 12, tableau daté avec preuve et module officiel) ;
+    point 4 renvoie à [R-15] (pannes connues, docs/erreurs_connues/)."""
+    b = bloc_r16(racine)
+    fautes = [] if "3. Trou au plan" in b else ["docs/RAPPELS.md [R-16] point 3 absent"]
+    if "4. Pannes connues d'abord" not in b or "[R-15]" not in b:
+        fautes.append("docs/RAPPELS.md [R-16] point 4 ne renvoie plus à [R-15]")
+    plan = lire(racine, PLAN_F20) if os.path.isfile(os.path.join(racine, PLAN_F20)) else ""
+    if "## 12. Trous trouvés" not in plan:
+        return fautes + ["%s : section « ## 12. Trous trouvés » absente" % PLAN_F20]
+    if "| trouvé | trou | preuve | module officiel qui le règle | étape |" not in plan:
+        fautes.append("%s section 12 : tableau des trous (trouvé, trou, preuve, module officiel, étape) absent" % PLAN_F20)
+    return fautes
+
+
+MOTS_F21 = "OUI JE DIS OUI"
+
+
+def t_preuve_chevauche(racine):
+    """[F-21] (Ocyan 18/12 21:24Z, décision 1 du plan) : un seul module en travail ; dès qu'il est fini et en preuve, le
+    suivant commence ; s'il rate sa preuve, il repasse en tête. FOCUS.md garde ses mots, le plan dit la décision tranchée."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-21]")
+    bloc = focus[i:].replace("\n  ", " ") if i >= 0 else ""
+    if MOTS_F21 not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne garde pas les mots d'Ocyan du 18/12 21:24Z (« %s »)" % MOTS_F21)
+    if "il repasse en tête" not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne dit pas qu'un module qui rate sa preuve repasse en tête")
+    if "Un module à la fois » pendant la fenêtre de preuve : DÉCIDÉ, oui" not in lire(racine, PLAN_F20):
+        fautes.append("%s : la décision 1 n'est pas marquée tranchée par Ocyan le 18/12 21:24Z" % PLAN_F20)
+    return fautes
+
+
+MOTS_F22 = "mature et compétent"
+EXTENSIONS_F22 = ("flux_reel.py", "controle_visages.py", "empire-garde-sortie", "Tech Insights")
 
 
 def t_rien_de_maison(racine):
-    """[F-21] (Ocyan 18/12 21:34Z et 21:36Z) : pendant la construction, rien de ce qu'on a écrit nous-mêmes ne fait de
+    """[F-22] (Ocyan 18/12 21:34Z et 21:36Z) : pendant la construction, rien de ce qu'on a écrit nous-mêmes ne fait de
     travail. FOCUS.md garde la décision avec ses mots ; le plan garde la définition (section 6) et le remplaçant de
     chacune des 4 extensions (section 6.5). Partiel : le compte des scripts est le test pieces_depot_listees."""
     fautes = []
     focus = lire(racine, "docs/FOCUS.md")
-    i = focus.find("[F-21]")
-    if i < 0 or MOTS_F21 not in focus[i:]:
-        fautes.append("docs/FOCUS.md n'a plus la décision [F-21] (rien de maison pendant la construction)")
+    i = focus.find("[F-22]")
+    if i < 0 or MOTS_F22 not in focus[i:]:
+        fautes.append("docs/FOCUS.md n'a plus la décision [F-22] (rien de maison pendant la construction)")
     plan = lire(racine, PLAN_F20)
     if "**maison :**" not in plan or "**pas maison," not in plan:
         fautes.append("%s : la définition du maison (section 6) est absente" % PLAN_F20)
@@ -417,7 +476,7 @@ def t_rien_de_maison(racine):
         fautes.append("%s : section 6.5 (les 4 extensions et leur remplaçant) absente" % PLAN_F20)
     else:
         bloc = plan[j:plan.find("\n## ", j)]
-        for x in EXTENSIONS_F21:
+        for x in EXTENSIONS_F22:
             if x not in bloc:
                 fautes.append("%s section 6.5 : l'extension %s n'a plus de remplaçant écrit" % (PLAN_F20, x))
     return fautes
@@ -429,14 +488,14 @@ SECTIONS_R16 = ("Version figée", "Sources lues", "## Fonctionnalités", "## Ce 
 
 
 def t_carte_fonctionnalites(racine):
-    """[R-16] (Ocyan 18/12 21:37Z) : chaque module a sa carte des fonctionnalités, lue avant de chercher un nouveau
+    """[R-17] (Ocyan 18/12 21:37Z) : chaque module a sa carte des fonctionnalités, lue avant de chercher un nouveau
     module ou de déclarer un trou. RAPPELS.md et la section 5.3 du plan disent la règle, le modèle existe, chaque carte
     a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent. Partiel : on ne vérifie
     pas qu'une carte liste toutes les fonctionnalités du module."""
     fautes = []
     rappels = lire(racine, "docs/RAPPELS.md")
-    if "[R-16]" not in rappels or DOSSIER_R16 + "/" not in rappels:
-        fautes.append("docs/RAPPELS.md n'a plus la règle [R-16] (carte des fonctionnalités)")
+    if "[R-17]" not in rappels or DOSSIER_R16 + "/" not in rappels:
+        fautes.append("docs/RAPPELS.md n'a plus la règle [R-17] (carte des fonctionnalités)")
     if "### 5.3 La carte des fonctionnalités" not in lire(racine, PLAN_F20):
         fautes.append("%s : section 5.3 (carte des fonctionnalités) absente" % PLAN_F20)
     dossier = os.path.join(racine, DOSSIER_R16)
@@ -455,6 +514,10 @@ def t_carte_fonctionnalites(racine):
 
 
 TESTS = {
+    "preuve_chevauche": t_preuve_chevauche,
+    "niveau_mesure_seulement": t_niveau_mesure_seulement,
+    "cause_verifiee_seulement": t_cause_verifiee_seulement,
+    "trou_au_plan": t_trou_au_plan,
     "rien_de_maison": t_rien_de_maison,
     "carte_fonctionnalites": t_carte_fonctionnalites,
     "erreurs_connues": t_erreurs_connues,
@@ -498,6 +561,14 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
+     remplacer("docs/FOCUS.md", "« OUI JE DIS OUI. »", "« oui. »")),
+    ("niveau_mesure_seulement", "un compte du compteur maison cité sans l'avertissement [R-09]",
+     remplacer("docs/RAPPELS.md", "avec l'avertissement [R-09]", "tel quel")),
+    ("cause_verifiee_seulement", "hypothèse permise comme cause",
+     remplacer("docs/RAPPELS.md", "Vérifier d'abord (skill", "Supposer (skill")),
+    ("trou_au_plan", "tableau des trous retiré du plan",
+     remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| trouvé | trou | preuve |", "| trou |")),
     ("rien_de_maison", "remplaçant de la garde de sortie retiré de la section 6.5",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| garde de sortie de Hermes (`empire-garde-sortie`", "| garde de sortie de Hermes (")),
     ("carte_fonctionnalites", "carte sans sa version figée",

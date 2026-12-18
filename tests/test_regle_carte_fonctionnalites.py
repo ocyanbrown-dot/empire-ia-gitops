@@ -1,4 +1,4 @@
-"""[R-16] (Ocyan 18/12 21:37Z) : chaque module a sa carte des fonctionnalités, lue avant de chercher un nouveau module
+"""[R-17] (Ocyan 18/12 21:37Z) : chaque module a sa carte des fonctionnalités, lue avant de chercher un nouveau module
 ou de déclarer un trou. Le test statique carte_fonctionnalites de ci/regles/regles.py existe, passe sur le dépôt, et
 refuse une carte manquante, une carte sans version figée ou un rappel retiré.
 Rouge sur main : ni le test, ni le dossier docs/fonctionnalites, ni le rappel n'existent."""
@@ -29,5 +29,5 @@ def test_carte_fonctionnalites(charger, tmp_path):
 
     copie = _copie(tmp_path / "c")
     r = copie / "docs/RAPPELS.md"
-    r.write_text(r.read_text(encoding="utf-8").replace("[R-16]", "[R-99]"), encoding="utf-8")
-    assert any("[R-16]" in x for x in regles.TESTS["carte_fonctionnalites"](str(copie)))
+    r.write_text(r.read_text(encoding="utf-8").replace("[R-17]", "[R-99]"), encoding="utf-8")
+    assert any("[R-17]" in x for x in regles.TESTS["carte_fonctionnalites"](str(copie)))

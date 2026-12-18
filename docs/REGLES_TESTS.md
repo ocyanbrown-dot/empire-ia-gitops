@@ -60,7 +60,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 30, tour 85, portable 85) |
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-20 | `plan_mise_en_service` | statique | FOCUS.md cite docs/PLAN_MISE_EN_SERVICE.md ; le plan garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison (objectif 0), ses goulots et les décisions d'Ocyan |
-| F-21 | `rien_de_maison` | statique | partiel : FOCUS.md garde la décision 2 avec les mots d'Ocyan ; le plan garde sa définition du maison (section 6) et le remplaçant des 4 extensions (section 6.5) ; le compte des scripts reste dans `pieces_depot_listees` |
+| F-21 | `preuve_chevauche` | statique | FOCUS.md garde les mots d'Ocyan du 18/12 21:24Z (« OUI JE DIS OUI ») et « il repasse en tête » ; le plan dit la décision 1 tranchée |
+| F-22 | `rien_de_maison` | statique | partiel : FOCUS.md garde la décision 2 avec les mots d'Ocyan ; le plan garde sa définition du maison (section 6) et le remplaçant des 4 extensions (section 6.5) ; le compte des scripts reste dans `pieces_depot_listees` |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
@@ -80,4 +81,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
 | R-14 | `motif:roles/hermes_config/tasks/main.yml:Skills de Matt Pocock (mattpocock/skills)` | exécution | Hermes reçoit les skills de Matt Pocock à chaque passage du rôle hermes_config ; les sessions les ont dans .claude/skills |
 | R-15 | `erreurs_connues` | statique | partiel : la méthode est dans RAPPELS.md et la section 5.1 du plan, le modèle docs/erreurs_connues/MODELE.md existe, et chaque rôle créé après la règle a son docs/erreurs_connues/<rôle>.md ; un module posé dans un rôle existant n'est pas vu |
-| R-16 | `carte_fonctionnalites` | statique | partiel : la règle est dans RAPPELS.md et la section 5.3 du plan, le modèle docs/fonctionnalites/MODELE.md existe, chaque carte a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent ; l'exhaustivité d'une carte n'est pas vérifiée |
+| R-16 | `niveau_mesure_seulement` | statique | point 1 : aucun niveau ni compte sans le vérificateur indépendant (Sloth, Tech Insights), lecture et heure citées ; un chiffre du compteur maison porte l'avertissement [R-09] |
+| R-16 | `cause_verifiee_seulement` | statique | point 2 : aucune hypothèse envoyée comme cause ; vérifier d'abord (diagnosing-bugs) ou ne rien dire |
+| R-16 | `trou_au_plan` | statique | point 3 : le plan a sa section 12 et son tableau des trous (trouvé, preuve, module officiel, étape) ; point 4 renvoie à [R-15] |
+| R-17 | `carte_fonctionnalites` | statique | partiel : la règle est dans RAPPELS.md et la section 5.3 du plan, le modèle docs/fonctionnalites/MODELE.md existe, chaque carte a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent ; l'exhaustivité d'une carte n'est pas vérifiée |

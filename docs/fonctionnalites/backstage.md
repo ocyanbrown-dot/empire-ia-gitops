@@ -1,6 +1,6 @@
 # Carte des fonctionnalités : Backstage (avec Tech Insights et le plugin Prometheus de Roadie)
 
-Règle [R-16] (Ocyan 18/12 21:37Z) : « Il suffit d'être assez proche des modules qu'on a déjà, puis de savoir exactement
+Règle [R-17] (Ocyan 18/12 21:37Z) : « Il suffit d'être assez proche des modules qu'on a déjà, puis de savoir exactement
 toutes les fonctionnalités que les modules qu'on a déjà font vraiment. » Avant de chercher un nouveau module ou de
 déclarer un trou, on cherche ici si un module qu'on a déjà fait le travail.
 

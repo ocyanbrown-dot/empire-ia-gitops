@@ -93,7 +93,12 @@ Règles de travail qui vont avec :
   pas un. Je veux 0. » Le plan est docs/PLAN_MISE_EN_SERVICE.md : chaque lot suit son ordre d'étapes, ses règles
   d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
   de sa section 9 ou une étape finie le met à jour par PR.
-- [F-21] Ocyan 18/12 21:34Z, décision 2 de docs/PLAN_MISE_EN_SERVICE.md, ce qui compte comme maison : « durant la
+- [F-21] Ocyan 18/12 21:24Z, décision 1 du plan, en réponse à « Le module suivant peut-il commencer pendant que le
+  précédent se prouve ? » : « OUI JE DIS OUI. » Un seul module en travail à la fois ([R-08] tient) ; dès que son
+  travail est fini et qu'il est en train de se prouver (fenêtre de SLO, canari), le module suivant commence. Si sa
+  preuve échoue, il repasse en tête : le travail en cours s'arrête à un point propre et on répare le module tombé
+  d'abord. Seules les fenêtres de preuve se chevauchent, jamais le travail.
+- [F-22] Ocyan 18/12 21:34Z, décision 2 de docs/PLAN_MISE_EN_SERVICE.md, ce qui compte comme maison : « durant la
   construction du système (en ce moment) rien qu'on a créer nous même n'est valide. tout simplement parce que: they
   know better. notre système aura le droit de faire du homemade lorsqu'il sera mature et compétent. en ce moment ce
   n'est pas le cas. » Puis 21:36Z : « Mais Prefect... Et Prometheus... C'est officiel, ça, non? [...] si on les a pas,
@@ -101,5 +106,5 @@ Règles de travail qui vont avec :
   traitement) : script, plugin, crochet, extension, logique d'un flux. Restent seulement : les fichiers de réglage d'un
   module officiel dans son format (YAML, HCL, règles Prometheus et Sloth, sondes Gatus, Colang, app-config, rôles
   Ansible), un flux Prefect qui ne fait qu'enchaîner des modules officiels, et les tests de preuve de [F-16]. Un
-  travail sans module trouvé attend : on cherche d'abord dans la carte des fonctionnalités ([R-16]), puis dehors ; on
+  travail sans module trouvé attend : on cherche d'abord dans la carte des fonctionnalités ([R-17]), puis dehors ; on
   ne l'écrit pas. Le droit au maison revient le jour où Ocyan dit le système mature et compétent.

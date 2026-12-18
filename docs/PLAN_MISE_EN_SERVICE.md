@@ -47,11 +47,11 @@ Relu par un agent neuf sans contexte le 18/12 vers 16:10 ET ; ses 15 remarques s
    réglage et en test rouge avant d'installer (base d'erreurs connues, section 5.1, [R-15]).
 9. **Décisions d'Ocyan :** 12 au départ, chacune avec une recommandation (section 9) ; la 1 (oui, 18/12 21:24Z) et
    la 2 (rien de maison pendant la construction, 21:34Z) sont prises, 10 restent, la 3 en tête.
-10. **Rien de maison pendant la construction ([F-21]) :** aucun code de nous ne fait de travail. Restent les fichiers
+10. **Rien de maison pendant la construction ([F-22]) :** aucun code de nous ne fait de travail. Restent les fichiers
    de réglage des modules officiels, les flux Prefect qui ne font qu'enchaîner des modules officiels, et les tests de
    preuve. Les 4 extensions qu'on gardait (flux des Reels, contrôle des visages, garde de sortie de Hermes, lecteur
    Prometheus de Tech Insights) passent dans le compteur maison ; leur remplaçant est en section 6.5.
-11. **La carte des fonctionnalités ([R-16]) :** chaque module décidé reçoit la liste complète de ses fonctionnalités,
+11. **La carte des fonctionnalités ([R-17]) :** chaque module décidé reçoit la liste complète de ses fonctionnalités,
    lue dans sa doc officielle, avec ON ou OFF. Avant de chercher un nouveau module ou de déclarer un trou, on regarde
    d'abord si un module qu'on a déjà fait le travail. Elle se fait en parallèle, dans le dépôt seulement (section 5.3).
 
@@ -277,7 +277,7 @@ un nouveau rôle n'entre pas sans son fichier `docs/erreurs_connues/<rôle>.md` 
   cadencés de la chaîne (sonde `plancher-reels-jour` : au moins 6 Reels prêts par jour) ne se prouvent qu'avec cette
   production. Aucun coût n'est estimé dans ce plan : le premier lot de l'étape 3 le chiffre.
 
-### 5.3 La carte des fonctionnalités, menée en parallèle ([R-16])
+### 5.3 La carte des fonctionnalités, menée en parallèle ([R-17])
 
 Ocyan 18/12 21:37Z : « Il suffit d'être assez proche des modules qu'on a déjà, puis de savoir exactement toutes les
 fonctionnalités que les modules qu'on a déjà font vraiment. D'où l'importance de savoir toutes les fonctionnalités d'un
@@ -291,7 +291,7 @@ rythme. Une bonne vitesse de croisière ».
 - Une fois Backstage EN SERVICE, chaque carte est liée à la fiche du module dans le catalogue (annotation de
   documentation de catalog-info) ; le fichier du dépôt reste la source.
 - Avant de chercher un nouveau module ou de déclarer un trou, on lit les cartes. Un travail qu'aucun module qu'on a ne
-  fait va ensuite à la recherche d'un module officiel ([F-21] : « tout existe »).
+  fait va ensuite à la recherche d'un module officiel ([F-22] : « tout existe »).
 - Ce travail touche le dépôt seulement (lecture de doc et écriture de fichiers), jamais une machine : il ne compte pas
   comme un deuxième module en travail ([F-17], décision 1). Il passe par lots de PR, dans l'ordre des étapes.
 - Fait le 18/12 : Prefect, Prometheus (avec Alertmanager, blackbox_exporter, node_exporter), Backstage, Hermes Agent et
@@ -305,7 +305,7 @@ officiel, une fois ce module prouvé EN SERVICE ; elle n'est jamais retirée san
 
 Ce qui compte comme maison, décision 2, Ocyan 18/12 21:34Z : « durant la construction du système (en ce moment) rien
 qu'on a créer nous même n'est valide. tout simplement parce que: they know better. notre système aura le droit de
-faire du homemade lorsqu'il sera mature et compétent. en ce moment ce n'est pas le cas. » ([F-21]). Lecture appliquée
+faire du homemade lorsqu'il sera mature et compétent. en ce moment ce n'est pas le cas. » ([F-22]). Lecture appliquée
 ici, à corriger par Ocyan si ce n'est pas son sens :
 - **maison :** tout code écrit par nous qui fait un travail (calcul, décision, traitement), qu'il soit un script, un
   plugin, un crochet, un « fact retriever » ou la logique d'un flux ;
@@ -403,7 +403,7 @@ du module.
 | extension | ce qui fait ce travail en config seule | modules qu'on a déjà | ce qui reste à trouver ou à prouver | étape |
 |---|---|---|---|---|
 | lecteur Prometheus de Tech Insights (prévu pour remplacer `compte_modules.py`) | aucun « fact retriever » Prometheus n'existe, ni officiel ni communautaire. Le calcul passe ailleurs : les 5 niveaux de la charte s'écrivent en règles d'enregistrement Prometheus (DÉCIDÉ et INSTALLÉ par des séries posées par Ansible, DÉMARRÉ par le collecteur systemd de node_exporter, RÉPOND par `probe_success`, EN SERVICE par la fiche, Sloth et le canari). Backstage les affiche par fiche avec le plugin Prometheus de Roadie (`@roadiehq/backstage-plugin-prometheus` v3.0.0, RoadieHQ/roadie-backstage-plugins, 344 étoiles le 01/10, annotations `prometheus.io/rule` et `prometheus.io/alert`). La fiche complète se vérifie en CI par Conftest (158) ; Tech Insights garde ses 3 retrievers intégrés (titre, description, tags, propriétaire, TechDocs) et ses contrôles jsonfc en YAML | Prometheus, Sloth, Backstage, Conftest, node_exporter | les unités `--user` vues par le collecteur systemd (à vérifier), un exporter osquery officiel (aucun trouvé : INSTALLÉ passe par Ansible en attendant), la fin du fichier texte `vrai_compte.txt` | 1 |
-| garde de sortie de Hermes (`empire-garde-sortie`, et les gardes d'entrée `jev_pre_llm.py`, `garde_main.py`) | Hermes Agent (NousResearch/hermes-agent, 263,7k étoiles le 16/11) n'a pas de garde de sortie en config : ses crochets `transform_llm_output` et `pre_llm_call` sont des plugins Python, ses crochets shell en YAML ne couvrent que `pre_tool_call`. En config seule, la garde se pose dans la porte LLM : rails de sortie de NVIDIA NeMo Guardrails (NVIDIA/NeMo-Guardrails, 7,4k étoiles le 31/10, v0.24.1, config.yml et Colang, mode passerelle `proxy.yaml`), ou gardes `post_call` de LiteLLM dans config.yaml (BerriAI/litellm, 61,3k étoiles le 15/10, v1.106.6 : Presidio, modération OpenAI, Guardrails AI). Dans Hermes, en config : `approvals.deny`, `approvals.mode`, `command_allowlist` et le contrat de fin par PR du kanban | LiteLLM (23), agentgateway (169), Guardrails AI (335), Hermes Agent | la garde ne voit que ce qui passe par la porte : il faut d'abord la voie Claude prouvée par la porte (décisions 3 et 12). Les contrôles « promesse sans preuve » et CoVe deviennent un rail de sortie NeMo (un appel de modèle par réponse, à mesurer pour le squelette) ; Guardrails AI demande un `config.py` Python, donc à écarter tant que [F-21] tient | 2a, puis 4a |
+| garde de sortie de Hermes (`empire-garde-sortie`, et les gardes d'entrée `jev_pre_llm.py`, `garde_main.py`) | Hermes Agent (NousResearch/hermes-agent, 263,7k étoiles le 16/11) n'a pas de garde de sortie en config : ses crochets `transform_llm_output` et `pre_llm_call` sont des plugins Python, ses crochets shell en YAML ne couvrent que `pre_tool_call`. En config seule, la garde se pose dans la porte LLM : rails de sortie de NVIDIA NeMo Guardrails (NVIDIA/NeMo-Guardrails, 7,4k étoiles le 31/10, v0.24.1, config.yml et Colang, mode passerelle `proxy.yaml`), ou gardes `post_call` de LiteLLM dans config.yaml (BerriAI/litellm, 61,3k étoiles le 15/10, v1.106.6 : Presidio, modération OpenAI, Guardrails AI). Dans Hermes, en config : `approvals.deny`, `approvals.mode`, `command_allowlist` et le contrat de fin par PR du kanban | LiteLLM (23), agentgateway (169), Guardrails AI (335), Hermes Agent | la garde ne voit que ce qui passe par la porte : il faut d'abord la voie Claude prouvée par la porte (décisions 3 et 12). Les contrôles « promesse sans preuve » et CoVe deviennent un rail de sortie NeMo (un appel de modèle par réponse, à mesurer pour le squelette) ; Guardrails AI demande un `config.py` Python, donc à écarter tant que [F-22] tient | 2a, puis 4a |
 | contrôle « jamais de texte sur un visage » (`controle_visages.py`) | aucun outil ne le fait en config seule. MediaPipe s'utilise par son API, donc par du code. Deux voies avec des modules qu'on a : un évaluateur juge de Langfuse (langfuse/langfuse, 36,1k étoiles le 20/10), réglé dans l'interface, qui accepte des images (pas la vidéo : le flux attache des images du rendu à la trace par le SDK officiel) ; ou la détection de visage MediaPipe native de ComfyUI (Comfy-Org/ComfyUI, 143,5k étoiles le 27/10), qui sort des masques de visage, sur RunPod (dépense, OK d'Ocyan par lot) | Langfuse et son juge calibré (259), ComfyUI, RunPod | ComfyUI n'a ni OCR natif ni comparaison texte contre visage dans ses nœuds intégrés (seulement des nœuds communautaires) ; le juge Langfuse coûte un appel de modèle par rendu. Recommandation : le juge Langfuse, prouvé par un canari (une vidéo avec du texte sur un visage, chaque jour) | 3 |
 | flux Prefect des Reels (`flux_reel.py`) | Prefect est officiel : un flux qui ne fait qu'enchaîner des modules officiels reste. Permis : le `@flow`, le cache INPUTS, les résultats persistés, les reprises, `run_deployment`, l'horaire et la pause `suspend_flow_run(wait_for_input)` pour le oui d'Ocyan avant publication. Maison, donc confié à un module : les statuts écrits à la main (Prometheus, Sloth, Backstage), le choix de la machine selon la charge (Nomad), les relevés de ressources (workers Prefect `--with-healthcheck`), l'appel de commandes (prefect-shell), les fichiers d'état (exporter et artefacts Prefect), l'état du quota Claude (Langfuse). Une autre voie existe en config seule : Kestra (kestra-io/kestra, 30,2k étoiles le 06/11, flux YAML, Apache-2.0) ; n8n, déjà décidé, a des flux en JSON | Prefect, Nomad, Langfuse, prefect-shell, n8n | rien n'est touché sur la chaîne actuelle ([F-11]) : le flux est refait dans l'étape 3, chaque étape confiée à son module ; la CI vérifie qu'un flux ne contient que des appels de modules | 3 |
 
@@ -490,7 +490,7 @@ DevLake), pas le CPU.
    « rien qu'on a créer nous même n'est valide. tout simplement parce que: they know better. notre système aura le
    droit de faire du homemade lorsqu'il sera mature et compétent. » Puis 21:36Z : « Prefect... Et Prometheus... C'est
    officiel, ça, non? [...] tout existe. » Ce qui reste, ce qui sort et ce qui remplace les 4 extensions : section 6
-   et 6.5, [F-21]. Le jour où le système est « mature et compétent », c'est Ocyan qui le dit.
+   et 6.5, [F-22]. Le jour où le système est « mature et compétent », c'est Ocyan qui le dit.
 3. **La porte LLM unique.** 10 modules décidés disent tous « chaque appel de modèle passe par moi » (2a) : agentgateway,
    LiteLLM, Bifrost, Agent Router, TensorZero, Kong AI Gateway, new-api, Higress, et la porte 5799 et routeur_modeles
    qui sont maison. Depuis la décision 2, la garde de sortie de Hermes se pose aussi dans cette porte (section 6.5).
@@ -537,16 +537,16 @@ DevLake), pas le CPU.
   l'heure sont en tête.
 - Test de CI `plan_mise_en_service` ([F-20], `ci/regles/regles.py`) : FOCUS cite ce plan, le plan garde les fondateurs
   dans l'ordre de [F-19], les 4 compteurs maison avec l'objectif 0, et ses sections de goulots et de décisions.
-- Test de CI `rien_de_maison` ([F-21]) : FOCUS garde la décision 2 avec les mots d'Ocyan, et le plan garde sa
+- Test de CI `rien_de_maison` ([F-22]) : FOCUS garde la décision 2 avec les mots d'Ocyan, et le plan garde sa
   définition (section 6) et le remplaçant des 4 extensions (section 6.5).
-- Test de CI `carte_fonctionnalites` ([R-16]) : la règle est dans RAPPELS, le modèle existe, et chaque carte a sa
+- Test de CI `carte_fonctionnalites` ([R-17]) : la règle est dans RAPPELS, le modèle existe, et chaque carte a sa
   version figée, ses sources et ses sections.
 - Test de CI `erreurs_connues` ([R-15]) : la méthode de la section 5.1 reste écrite, le modèle existe, et chaque rôle
   créé après la règle a son fichier `docs/erreurs_connues/<rôle>.md`.
 
-Changements de la v3 (18/12 vers 17:10 ET) : décision 2 prise (rien de maison pendant la construction, [F-21]) ;
+Changements de la v3 (18/12 vers 17:10 ET) : décision 2 prise (rien de maison pendant la construction, [F-22]) ;
 ce qui reste et ce qui sort (section 6) ; les 4 extensions et leur remplaçant (section 6.5) ; carte des fonctionnalités
-en parallèle ([R-16], section 5.3, 5 premières cartes) ; décision 3 refaite avec la garde de sortie dans la porte.
+en parallèle ([R-17], section 5.3, 5 premières cartes) ; décision 3 refaite avec la garde de sortie dans la porte.
 
 Changements de la v2 (18/12 vers 16:50 ET) : voie Claude par défaut avec bascule facile vers GLM (Ocyan 21:21Z) ;
 étape obligatoire des pannes connues avant chaque installation (section 5.1, [R-15]) ; décision 1 prise (Ocyan
@@ -563,6 +563,18 @@ chemin de la chaîne Reel ; levier L6 séparé (décision 9 bis) ; comptes « li
 leur règle de comptage ; somme des fenêtres refaite.
 Réfutée : « Nomad trois serveurs (290) a déjà ses trois machines ». Sa fiche demande un 3e serveur toujours branché,
 un portable du père sous Ubuntu ; le portable d'Ocyan quitte le pool sur batterie.
+
+## 12. Trous trouvés (règle [R-16], point 3)
+
+Ocyan 18/12 21:31Z : le cycle « annoncer, puis corriger » doit être exterminé. Tout trou trouvé par une session ou par
+Hermes s'écrit ici, par PR, avant d'être annoncé : heure, preuve mesurée, module officiel qui le règle, étape du plan.
+Une cause non vérifiée n'entre pas ici : elle se vérifie d'abord (point 2). Les pannes connues d'un module, lues avant
+son installation, vont dans docs/erreurs_connues/ ([R-15], section 5.1).
+
+| trouvé | trou | preuve | module officiel qui le règle | étape |
+|---|---|---|---|---|
+| 18/12 09:19 ET | le compteur maison compte_modules.py donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure au seuil de la fiche | ansible-pull affiché EN SERVICE avec 20 % d'échecs pour un budget de 1 % ([R-09]) | alarmes de brûlure Sloth dans Prometheus, puis Backstage Tech Insights | 1 (fondateurs) |
+| 18/12 09:19 ET | la fiche de Mitogen le cherche sur le mauvais hôte : il reste DÉCIDÉ alors qu'il vit sur la tour | vérificateur lu à 09:19 ET : « Mitogen : DÉCIDÉ » ([R-09]) | osquery (requête de la fiche corrigée) | 1 |
 
 ## Annexe : tous les modules décidés pas encore EN SERVICE, par étape
 
