@@ -95,6 +95,12 @@ def cles_changees(d, p, f):
     return {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
 
 
+# Réponse quand un changement est lu par les tâches propres d'un play (tasks:) : ces tâches jouent, aucun rôle n'est
+# rejoué (ce n'est le nom d'aucun rôle, donc passage_saute garde tous les rôles du play). 18/12 : le play « Jobs Nomad »,
+# sans rôle, était sauté à chaque commit et n'a jamais soumis le job prefect-worker.
+MARQUE_TACHES = "TACHES_DU_PLAY"
+
+
 def roles_a_jouer(d, p, play, roles, echec=()):
     git(d, "cat-file", "-e", p + "^{commit}")
     changes = [f for f in git(d, "diff", "--name-only", p, "HEAD").splitlines() if f]
@@ -169,7 +175,10 @@ def roles_a_jouer(d, p, play, roles, echec=()):
             chemin_lu(f)
     if tout:
         print("EN-TÊTE : changement lu par le play %r hors de ses rôles, aucun rôle rejoué pour lui" % play, file=sys.stderr)
-    return [r for r in roles if r in touches]
+    sortie = [r for r in roles if r in touches]
+    if tout and re.search(r"^  tasks:", texte_play, re.M):
+        sortie.append(MARQUE_TACHES)
+    return sortie
 
 
 def connu(d, rev):
@@ -235,7 +244,9 @@ def tester():
     ecrire("taches/t.yml", "x\n")
     ecrire("site.yml", "---\n- name: Play un\n  # règles (slo/*.yaml)\n  hosts: vps\n  vars: {p: '{{ var_p }}'}\n  roles:\n    - role: ra\n"
                        "      tags: [ra]\n    - role: rb\n      tags: [rb]\n\n- name: Play deux\n  hosts: tour\n"
-                       "  roles:\n    - role: rc\n")
+                       "  roles:\n    - role: rc\n\n- name: Play trois\n  hosts: vps\n  tasks:\n"
+                       "    - command: nomad job run {{ playbook_dir }}/nomad/jobs/j.nomad.hcl\n")
+    ecrire("nomad/jobs/j.nomad.hcl", "x\n")
     g("add", "-A")
     g("commit", "-qm", "c0")
     c0 = g("rev-parse", "HEAD").strip()
@@ -275,6 +286,17 @@ def tester():
     cas("site.yml, autre play", remplace("site.yml", "hosts: tour", "hosts: tour2"), [])
     cas("site.yml, commentaire", remplace("site.yml", "  roles:\n    - role: ra", "  # note\n  roles:\n    - role: ra"), [])
     cas("échec précédent rejoué", ajoute("CHANGEMENTS.md", "y\n"), ["rb"], echec=("rb", "zz"))
+    # 18/12 18:40 ET : le play « Jobs Nomad » n'a que des tâches (aucun rôle). Un job changé dans nomad/jobs donnait une
+    # réponse vide, donc le play était sauté : le job prefect-worker n'a jamais été soumis. Un changement lu par les
+    # tâches propres d'un play fait jouer ces tâches (marqueur TACHES_DU_PLAY), jamais ses rôles.
+    ajoute("nomad/jobs/j.nomad.hcl", "y\n")()
+    g("commit", "-qam", "job")
+    for nom_play, roles_play, attendu in (("Play trois", [], [MARQUE_TACHES]), ("Play deux", ["rc"], [])):
+        obtenu = roles_a_jouer(d, c0, nom_play, roles_play)
+        if obtenu != attendu:
+            ko.append("tâches propres (%s) : attendu %s, obtenu %s" % (nom_play, attendu, obtenu))
+    g("reset", "-q", "--hard", c0)
+    cas("en-tête d'un play à rôles sans tâches propres", remplace("site.yml", "hosts: vps\n  vars", "hosts: vps:tour\n  vars"), [])
     # Commit inconnu sans référence : seuls les rôles tombés au passage précédent, jamais tout le play.
     r = subprocess.run([sys.executable, os.path.abspath(__file__), d, "0" * 40, "--play", "Play un", "--echec", "rb",
                         "ra", "rb"], capture_output=True, text=True)
