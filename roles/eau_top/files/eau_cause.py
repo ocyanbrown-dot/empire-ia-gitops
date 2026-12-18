@@ -218,6 +218,29 @@ def calculer(ancien, neuf, fins):
                         for g, d in lignes]}
 
 
+def ligne_pointe(r, quand, plafond, garder=6):
+    """Une ligne datée quand le travail des services (total moins steal) d'une fenêtre courte dépasse le plafond, avec
+    les groupes d'unités qui l'ont pris ; None sinon. Pour les pointes que la fenêtre de 30 min lisse (eau, 18/12)."""
+    steal = (r.get("detail_hors") or {}).get("steal", 0.0)
+    services = round(r["total_pct"] - steal, 1)
+    if services <= plafond:
+        return None
+    tete = ", ".join(f"{g['groupe']} {g['pct']:.1f} %" for g in r["groupes"][:garder])
+    return (f"{quand}  services {services} % (plafond {plafond} %)  steal {steal} %  hors unités {r['hors_unites_pct']} %"
+            f"  fenêtre {r['duree_s'] // 60} min : {tete}")
+
+
+def ecrire_pointe(machine, ligne, garder=300):
+    chemin = os.path.join(ETAT, f"eau_pointes_{machine}.txt")
+    lignes = []
+    if os.path.exists(chemin):
+        with open(chemin) as f:
+            lignes = [l.rstrip("\n") for l in f if l.strip()]
+    lignes = (lignes + [ligne])[-garder:]
+    with open(chemin, "w") as f:
+        f.write("\n".join(lignes) + "\n")
+
+
 def texte(machine, quand, r, plafond):
     out = [f"CAUSE DE LA CHARGE, {machine}, relevé {quand} (comptabilité CPU de systemd, fenêtre {r['duree_s'] // 60} min,"
            f" {r['coeurs']} cœurs)", "",
@@ -273,6 +296,14 @@ def passage(machine, plafond):
         json.dump(r, f, ensure_ascii=False, indent=1)
     with open(os.path.join(ETAT, f"eau_cause_{machine}.txt"), "w") as f:
         f.write(texte(machine, quand, r, plafond))
+    # Pointe des 5 dernières minutes (relevé précédent, toutes les 5 min) : la fenêtre de 30 min la lisse.
+    court = [a for a in anciens if 240 <= neuf["t"] - a["t"] <= 420]
+    if court:
+        dernier = court[-1]
+        r5 = calculer(dernier, dict(neuf, minuteries=neuf_minuteries), [f for f in fins if f[0] >= dernier["t"]])
+        ligne = ligne_pointe(r5, quand, plafond)
+        if ligne:
+            ecrire_pointe(machine, ligne)
     print(f"CAUSE_OK {machine} {r['total_pct']} %")
     return 0
 
