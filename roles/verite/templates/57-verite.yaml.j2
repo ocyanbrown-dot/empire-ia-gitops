@@ -23,6 +23,16 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
+# Preuve de niveau 5 de l'eau (et des services de verite_slo_alertes) : zéro alerte de brûlure SloBudget* en feu,
+# lu en direct dans ALERTS du Prometheus de la tour (garde_derive.txt n'est réécrit qu'au passage du rôle).
+{% for s in verite_slo_alertes %}
+  - name: slo-{{ s }}-alertes
+    group: verite
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('count(ALERTS{alertstate=\"firing\",alertname=~\"SloBudget.*\",sloth_service=\"' ~ s ~ '\"}) or on() vector(0)') | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 0"]
+    alerts: [{type: custom, failure-threshold: 2}]
+{% endfor %}
 {% for c in verite_canaris_gatus %}
   - name: {{ c.nom }}
     group: verite
