@@ -1,0 +1,14 @@
+## 18/12 21:40Z : plan, plan de mise en service de tous les modules (FOCUS point 6)
+
+Ocyan 18/12 20:40Z : « Je veux un plan concret MAINTENANT qui calcul et considère tous les facteurs vers l'objectif qui
+est la mise en service de tous les modules. » Puis 20:46Z : zéro maison, « Je veux 0 ».
+
+- `docs/PLAN_MISE_EN_SERVICE.md` : état réel par niveau (vrai_compte 15:25 ET), 627 morceaux de mesure manquants comptés
+  dans les fiches, ordre calculé sur les dépendances (boucles, modules en aval), étapes 1 à 5 avec les fondateurs en
+  tête ([F-19]), 4 compteurs maison avec l'objectif 0 et le module officiel de chaque pièce, débits mesurés, goulots,
+  leviers et 12 décisions pour Ocyan. Relu par un agent neuf, ses remarques prises en compte (section 11).
+- FOCUS [F-20] cite le plan, donc Hermes le charge avec FOCUS dans SOUL.md.
+- Test statique `plan_mise_en_service` (ci/regles/regles.py), ses deux échantillons fautifs, la ligne F-20 de
+  docs/REGLES_TESTS.md.
+
+Test rouge d'abord : `tests/test_regle_plan_mise_en_service.py` (échoue sur main : ni le test, ni la règle, ni le plan).

@@ -59,6 +59,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-15 | `sans test` | sans test | journal privé de Hermes : dépôt privé empire-ia-journal ; aucun vérificateur ne le lit encore (le dépôt public ne peut pas le tester) |
 | F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 30, tour 85, portable 85) |
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
+| F-20 | `plan_mise_en_service` | statique | FOCUS.md cite docs/PLAN_MISE_EN_SERVICE.md ; le plan garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison (objectif 0), ses goulots et les décisions d'Ocyan |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
