@@ -34,6 +34,25 @@
       check_mode: false
       when: gitops_controleur == 'tour'
 
+- name: Tour, ansible-pull de la tour (avant tout le reste)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution
+  # 18/12 : ce rôle pose la tour comme contrôleur (clé, unité). Il était au milieu de site.yml : le passage du VPS de
+  # 00:40 ET, sur un VPS saturé, a été arrêté par sa limite de 30 min (01:10 ET) avant de l'atteindre, et la bascule qui
+  # doit soulager le VPS n'arrivait jamais. Joué en premier, il passe même quand le reste du passage est coupé.
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  roles:
+    # Eau (17/12) : pose l'ansible-pull de la tour (clé, alias SSH, unités) et recopie son bilan dans
+    # etat/resume_gitops_tour.txt.
+    - role: ansible_pull_tour
+      when: "'ansible_pull_tour' not in passage_saute | default([])"
+      tags: [gitops_tour]
+
 - name: VPS (srv1928513)
   hosts: vps
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
@@ -340,11 +359,7 @@
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
-    # Eau (17/12) : pose l'ansible-pull de la tour (clé, alias SSH, unités) et recopie son bilan dans
-    # etat/resume_gitops_tour.txt.
-    - role: ansible_pull_tour
-      when: "'ansible_pull_tour' not in passage_saute | default([])"
-      tags: [gitops_tour]
+    # ansible_pull_tour : joué plus haut, dans son propre play « Tour, ansible-pull de la tour » (18/12).
     - role: eau_top
       when: "'eau_top' not in passage_saute | default([])"
       tags: [eau]
