@@ -1,0 +1,49 @@
+---
+# Cause racine des pointes du VPS à :02 et :32 (18/12) : le masque maison du connecteur relisait tout le contenu de
+# ~/.hermes, ~/empire-ia et ~/duet toutes les 30 min (180 s). Remplacé par gitleaks (gitleaks/gitleaks) qui ne relit
+# que les fichiers modifiés (tests/test_masque_gitleaks.py). Ombre d'abord : l'ancien reste en place.
+- name: Gitleaks présent sur le VPS
+  ansible.builtin.stat:
+    path: "{{ masque_connecteur_gitleaks }}"
+  register: masque_connecteur_gl
+
+- name: Gitleaks exécutable, sinon rien n'est posé
+  ansible.builtin.assert:
+    that: masque_connecteur_gl.stat.executable | default(false)
+    fail_msg: "gitleaks absent de {{ masque_connecteur_gitleaks }} : le masque par gitleaks n'est pas posé"
+
+- name: Dossiers du masque
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ masque_connecteur_libexec }}"
+    - "{{ masque_connecteur_dossier }}"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+
+- name: Script et règles de gitleaks du masque
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ masque_connecteur_libexec }}/{{ item.src }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {src: masque_gitleaks.py, mode: "0755"}
+    - {src: gitleaks_masque.toml, mode: "0644"}
+
+- name: Unités du masque par gitleaks
+  ansible.builtin.template:
+    src: "masque-gitleaks.{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-masque-gitleaks.{{ item }}"
+    mode: "0644"
+  loop: [service, timer]
+  register: masque_connecteur_unites
+
+- name: Minuterie du masque par gitleaks active
+  ansible.builtin.systemd_service:
+    name: empire-masque-gitleaks.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ masque_connecteur_unites.changed }}"
+  when: not (ansible_check_mode and masque_connecteur_unites.changed)

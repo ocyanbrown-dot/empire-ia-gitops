@@ -134,6 +134,10 @@
     - role: prefect_serveur
       when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
+    # 18/12 : masque du connecteur par gitleaks, fichiers modifiés seulement (remplace generer_masque.py, en ombre).
+    - role: masque_connecteur
+      when: "'masque_connecteur' not in passage_saute | default([])"
+      tags: [masque]
 
 # Lot 9b (Ocyan 16/12 18:53 et 19:21 UTC « GÉNIAL JE VEUX TOUT », « OUI À TOUT »). La minuterie ansible-pull ne les
 # applique qu'une fois le lot 9b passé (fichier etat/lot9b_fait) : sinon Gatus sonnerait pour des outils pas encore là.

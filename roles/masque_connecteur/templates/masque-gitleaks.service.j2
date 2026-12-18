@@ -1,0 +1,12 @@
+# Géré par Ansible (empire-ia-gitops, rôle masque_connecteur). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=Masque du connecteur mcp-duet par gitleaks (fichiers modifiés seulement, complet une fois par jour)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ masque_connecteur_libexec }}/masque_gitleaks.py --gitleaks {{ masque_connecteur_gitleaks }} --config {{ masque_connecteur_libexec }}/gitleaks_masque.toml --sortie {{ masque_connecteur_dossier }}/masque.json --rapport {{ masque_connecteur_rapport }} --comparer {{ masque_connecteur_ancien }}{{ '' if masque_connecteur_ombre else ' --appliquer' }}
+SuccessExitStatus=10
+Nice=19
+CPUWeight=20
+CPUQuota={{ masque_connecteur_cpu_quota }}
+IOSchedulingClass=idle
+TimeoutStartSec=1800

@@ -1,0 +1,9 @@
+# Géré par Ansible (empire-ia-gitops, rôle masque_connecteur).
+[Unit]
+Description=Masque du connecteur mcp-duet par gitleaks, toutes les 30 minutes
+[Timer]
+OnCalendar={{ masque_connecteur_calendrier }}
+AccuracySec=30s
+Persistent=false
+[Install]
+WantedBy=timers.target
