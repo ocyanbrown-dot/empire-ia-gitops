@@ -5,3 +5,15 @@ tailscale_msi_url: https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd6
 # renovate: datasource=github-releases depName=hashicorp/nomad extractVersion=^v(?<version>.+)$
 nomad_version_windows: "2.1.1"   # dernière version publiée le 16/12 ; le lot 5 affiche celle de la tour pour comparer
 nomad_dossier: 'C:\nomad'
+# Eau (Ocyan 18/12 14:25Z « Mon portable est prêt à avoir de la charge CPU ») : le portable est mesuré comme le VPS et la
+# tour, par l'exportateur officiel prometheus-community/windows_exporter (★3,6k), installeur MSI de la page des
+# versions, vérifié par son sha256sums.txt. Collecteurs lus par eau_mesure.py : cpu, memory, pagefile (fichier
+# d'échange = swap). Port 9182 ouvert dans le pare-feu de Windows au seul VPS sur le maillage (eau_mesure.py y tourne).
+# renovate: datasource=github-releases depName=prometheus-community/windows_exporter extractVersion=^v(?<version>.+)$
+windows_exporter_version: "0.32.1"
+windows_exporter_nom: "windows_exporter-{{ windows_exporter_version }}-amd64.msi"
+windows_exporter_msi: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/{{ windows_exporter_nom }}"
+windows_exporter_sommes: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/sha256sums.txt"
+windows_exporter_dossier: 'C:\empire-ia\windows_exporter'
+windows_exporter_collecteurs: cpu,memory,pagefile,os,system,logical_disk,net
+windows_exporter_lecteur: 100.64.0.1

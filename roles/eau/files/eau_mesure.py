@@ -35,6 +35,13 @@ RE_MEM = re.compile(r"^node_memory_(MemTotal|MemAvailable|SwapTotal|SwapFree)_by
 # Activité du swap (FOCUS [F-12] point 3, « aucun swap saturé ») : pages entrées et sorties du swap, compteurs
 # node_vmstat_pswpin et node_vmstat_pswpout du collecteur vmstat de node_exporter (actif par défaut sous Linux).
 RE_PSWP = re.compile(r"^node_vmstat_(pswpin|pswpout) ([0-9.eE+-]+)$", re.M)
+# Portable Windows (Ocyan 18/12 14:25Z « Mon portable est prêt à avoir de la charge CPU ») : mesuré par
+# prometheus-community/windows_exporter (collecteurs cpu, memory et pagefile, actifs par défaut). Windows n'a pas de
+# load1 : la charge n'y est pas affichée. Le fichier d'échange (pagefile) tient le rôle du swap.
+RE_WCPU = re.compile(r'^windows_cpu_time_total\{core="([0-9,]+)",mode="([a-z_]+)"\} ([0-9.eE+-]+)$', re.M)
+RE_WMEM = re.compile(r"^windows_memory_(physical_total|available)_bytes ([0-9.eE+-]+)$", re.M)
+RE_WPAGE = re.compile(r"^windows_pagefile_(limit|free)_bytes\{[^}]*\} ([0-9.eE+-]+)$", re.M)
+RE_WPSWP = re.compile(r"^windows_memory_swap_page_operations_total ([0-9.eE+-]+)$", re.M)
 SWAP_SATURE_PCT = 90.0
 GIO = 1024.0 ** 3
 
@@ -49,6 +56,14 @@ def compteurs(texte):
     que l'hyperviseur n'a pas donné à la machine : compté dans l'occupé (la machine ne l'a pas eu), montré à part."""
     tot = occ = vol = 0.0
     coeurs = set()
+    windows = RE_WCPU.findall(texte)
+    if windows and not RE_CPU.search(texte):
+        for cpu, mode, val in windows:
+            coeurs.add(cpu)
+            tot += float(val)
+            if mode != "idle":
+                occ += float(val)
+        return occ, tot, len(coeurs), None, 0.0
     for cpu, mode, val in RE_CPU.findall(texte):
         v = float(val)
         coeurs.add(cpu)
@@ -66,6 +81,13 @@ def compteurs(texte):
 def memoire(texte):
     """{ram_pct, ram_gio, swap_pct, swap_gio} depuis node_exporter ; ram ou swap absent = clé absente."""
     v = {k: float(x) for k, x in RE_MEM.findall(texte)}
+    w = {k: float(x) for k, x in RE_WMEM.findall(texte)}
+    if "physical_total" in w and "available" in w and "MemTotal" not in v:
+        v["MemTotal"], v["MemAvailable"] = w["physical_total"], w["available"]
+        pages = RE_WPAGE.findall(texte)
+        if pages:
+            v["SwapTotal"] = sum(float(x) for k, x in pages if k == "limit")
+            v["SwapFree"] = sum(float(x) for k, x in pages if k == "free")
     out = {}
     if v.get("MemTotal", 0) > 0 and "MemAvailable" in v:
         out["ram_pct"] = round(100.0 * (v["MemTotal"] - v["MemAvailable"]) / v["MemTotal"], 1)
@@ -79,6 +101,9 @@ def memoire(texte):
 def pages_swap(texte):
     """Pages entrées + sorties du swap depuis le démarrage ; None si le collecteur vmstat ne les donne pas."""
     v = dict(RE_PSWP.findall(texte))
+    w = RE_WPSWP.search(texte)
+    if w and not v:
+        return float(w.group(1))
     return float(v["pswpin"]) + float(v["pswpout"]) if "pswpin" in v and "pswpout" in v else None
 
 
@@ -106,7 +131,7 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
             texte = lire_fn(machines[nom]["url"])
             apres = compteurs(texte)
             out[nom] = {"cpu_pct": pourcent(avant[nom], apres), "coeurs": apres[2],
-                        "charge_pct": round(100.0 * apres[3] / apres[2], 1),
+                        "charge_pct": round(100.0 * apres[3] / apres[2], 1) if apres[3] is not None else None,
                         "steal_pct": round(100.0 * (apres[4] - avant[nom][4]) / (apres[1] - avant[nom][1]), 1)}
             out[nom].update(memoire(texte))
             pages = pages_swap(texte)
@@ -152,6 +177,16 @@ def juger(mesures, conf):
     return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
 
 
+def juger_presence(mesures, conf):
+    """(ok, raison) : chaque machine attendue dans l'eau (conf machines_attendues) est mesurée en ce moment. Une
+    machine absente ou illisible = l'eau ne peut pas être prouvée (le portable compte, Ocyan 18/12 14:25Z)."""
+    attendues = conf.get("machines_attendues") or sorted(mesures)
+    manquent = [n for n in attendues if "cpu_pct" not in mesures.get(n, {})]
+    if manquent:
+        return False, "non mesurée(s) : %s" % ", ".join(manquent)
+    return True, "%s mesurées" % ", ".join(attendues)
+
+
 def juger_swap(mesures, conf):
     """(ok, raison) : un swap plein à SWAP_SATURE_PCT % ou plus est saturé (plus de place si la RAM manque)."""
     seuil = float(conf.get("swap_max_pct", SWAP_SATURE_PCT))
@@ -181,8 +216,9 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None):
     for nom in sorted(mesures):
         m = mesures[nom]
         if "cpu_pct" in m:
-            lignes.append("  %-16s CPU %5.1f %%   charge %5.1f %% (load1 / %d cœurs)   %s" % (
-                nom, m["cpu_pct"], m["charge_pct"], m["coeurs"], texte_memoire(m)))
+            charge = ("charge %5.1f %% (load1 / %d cœurs)" % (m["charge_pct"], m["coeurs"])
+                      if m.get("charge_pct") is not None else "%d cœurs (Windows, pas de load1)" % m["coeurs"])
+            lignes.append("  %-16s CPU %5.1f %%   %s   %s" % (nom, m["cpu_pct"], charge, texte_memoire(m)))
             if m.get("steal_pct", 0) > 0:
                 # 18/12 : 57 % du VPS pris par l'hyperviseur (crédits CPU de l'hébergeur). Compté dans le CPU (la machine ne
                 # l'a pas eu), et dit à part : le travail des services est le reste.
@@ -209,6 +245,10 @@ def pousser(sonde, ok):
 def passage(conf):
     mesures = mesurer(conf["machines"])
     verdicts = juger(mesures, conf)
+    presence = juger_presence(mesures, conf)
+    if not presence[0]:
+        # Une machine attendue manque : l'écart ne peut pas être jugé sur les trois machines (sonde eau-ecart rouge).
+        verdicts = (verdicts[0], verdicts[1], False, "%s ; %s" % (presence[1], verdicts[3]), verdicts[4])
     swap = juger_swap(mesures, conf)
     quand = time.strftime("%Y-%m-%d %H:%M:%S")
     os.makedirs(ETAT, exist_ok=True)

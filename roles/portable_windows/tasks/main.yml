@@ -102,6 +102,43 @@
   changed_when: portable_nomad_lance.rc == 0
   failed_when: false
 
+- name: Eau, le portable mesuré par windows_exporter (officiel, prometheus-community)
+  block:
+    - name: Dossier de l'installeur de windows_exporter
+      ansible.windows.win_file:
+        path: "{{ windows_exporter_dossier }}"
+        state: directory
+
+    - name: Installeur MSI de windows_exporter téléchargé, vérifié par sha256sums.txt de la version
+      ansible.windows.win_get_url:
+        url: "{{ windows_exporter_msi }}"
+        dest: "{{ windows_exporter_dossier }}\\{{ windows_exporter_nom }}"
+        checksum_url: "{{ windows_exporter_sommes }}"
+        checksum_algorithm: sha256
+        timeout: 60
+      register: portable_exporter_msi
+      until: portable_exporter_msi is succeeded
+      retries: 5
+      delay: 15
+
+    - name: Exportateur windows_exporter installé (service Windows, port 9182 ouvert au seul VPS sur le maillage)
+      ansible.windows.win_package:
+        path: "{{ windows_exporter_dossier }}\\{{ windows_exporter_nom }}"
+        state: present
+        arguments: >-
+          ENABLED_COLLECTORS={{ windows_exporter_collecteurs }} LISTEN_PORT=9182
+          ADDLOCAL=FirewallException REMOTE_ADDR={{ windows_exporter_lecteur }}
+
+    - name: Service windows_exporter démarré et lancé au démarrage
+      ansible.windows.win_service:
+        name: windows_exporter
+        state: started
+        start_mode: auto
+  rescue:
+    - name: Échec écrit dans le passage (l'eau dit « portable non mesuré », sonde eau-ecart rouge)
+      ansible.builtin.debug:
+        msg: "windows_exporter n'a pas pu être posé sur le portable : {{ ansible_failed_result.msg | default('cause non lue') }}"
+
 - name: Bonjour et la protection LSA (diagnostic ; réparation sur oui d'Ocyan)
   ansible.builtin.import_tasks: bonjour.yml
   tags: [bonjour]

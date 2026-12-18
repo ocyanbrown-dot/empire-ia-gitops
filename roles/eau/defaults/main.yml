@@ -11,6 +11,10 @@ eau_ecart_max_points: 30
 eau_machines:
   vps: http://100.64.0.1:9100/metrics
   tour: http://100.64.0.2:9100/metrics
+  # Portable Windows (18/12 14:25Z) : windows_exporter, port 9182 ouvert au seul VPS.
+  portable: http://100.64.0.3:9182/metrics
+# Machines sans lesquelles l'eau n'est pas prouvée : une absente ou illisible rend eau-ecart rouge (eau_mesure.py).
+eau_machines_attendues: [vps, tour, portable]
 # Files du pool Prefect « eau » surveillées ici par Gatus (READY = un worker l'écoute en ce moment). Les files vps et tour
 # sont déjà sondées par prefect-worker-vps et prefect-worker-tour (rôle gatus_preuves) : pas de doublon.
 eau_files: [commun]
