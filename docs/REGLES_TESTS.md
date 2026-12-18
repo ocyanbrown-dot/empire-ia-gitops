@@ -57,6 +57,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |
 | F-15 | `sans test` | sans test | journal privé de Hermes : dépôt privé empire-ia-journal ; aucun vérificateur ne le lit encore (le dépôt public ne peut pas le tester) |
+| F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 30, tour 85, portable 85) |
+| F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
@@ -71,4 +73,6 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-08 | `sans test` | sans test | une seule pièce à la fois : rien dans le dépôt ne dit encore quelle pièce est en cours |
 | R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
 | R-10 | `eau_nomad_prefect` | statique | aucun job Nomad en service ne lance un worker Prefect ; la règle est écrite dans FOCUS.md et RAPPELS.md |
+| R-12 | `plafonds_eau` | statique | même règle que F-18 |
+| R-13 | `fondateurs_d_abord` | statique | même règle que F-19 |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |

@@ -72,3 +72,14 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. »
    Ordre : socle, puis modules de la chaîne Reel, puis le reste du registre, un module à la fois (docs/FOCUS.md
    [F-17]). Une pièce maison n'est arrêtée qu'une fois son module officiel prouvé EN SERVICE.
+12. [R-12] **18/12, plafonds de CPU de l'eau.**
+   Ocyan 18/12 19:23Z : « Puis la charge du VPS, ça peut rester à 30. La charge du CPU, ben là je parle de toutes les
+   CPU confondues, mais la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85.
+   Puis la charge du CPU du PC portable peut également monter à 85. »
+   Remplace « VPS sous 25 % » et « écart sous 30 points ». Le portable calcule sur secteur seulement (docs/FOCUS.md
+   [F-18]).
+13. [R-13] **18/12, les modules fondateurs d'abord.**
+   Ocyan 18/12 19:25Z : « Assure-toi de d'abord mettre en service les modules fondateurs. Ceux qui font chier tout le
+   reste s'ils ne sont pas implémentés. Un petit exemple, c'est Slot puis Backstage puis Prometheus. Plus le suivi
+   constant avec la charte de en service. »
+   Ordre : Prometheus, Sloth, Backstage + Tech Insights, puis le reste du socle (docs/FOCUS.md [F-19]).

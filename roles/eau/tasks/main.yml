@@ -36,7 +36,7 @@
     path: "{{ eau_gatus_confd }}"
   register: eau_confd
 
-- name: Sondes Gatus de l'eau (files Prefect + VPS sous 25 % + écart)
+- name: Sondes Gatus de l'eau (files Prefect + plafonds VPS, tour et portable)
   ansible.builtin.template:
     src: 55-eau.yaml.j2
     dest: "{{ eau_gatus_confd }}/55-eau.yaml"
@@ -51,7 +51,7 @@
     git add services/gatus/conf.d/55-eau.yaml
     git diff --cached --quiet && exit 0
     git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
-      commit -q -m "Gatus : sondes de l'eau (files Prefect du pool eau, VPS sous 25 %, écart), rôle eau du dépôt GitOps"
+      commit -q -m "Gatus : sondes de l'eau (files Prefect du pool eau, VPS sous 30 %, tour et portable jusqu'à 85 %), rôle eau du dépôt GitOps"
     echo commite
   register: eau_commit_gatus
   changed_when: "'commite' in eau_commit_gatus.stdout"
