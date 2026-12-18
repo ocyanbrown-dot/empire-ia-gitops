@@ -650,9 +650,20 @@
   # Mitogen ne gère pas Windows (PowerShell, pas de Python) : ce play reste en stratégie normale (18/12, plantage relevé).
   strategy: ansible.builtin.linear
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
-  tags: [root, portable]
+  # 18/12 (eau) : joué par le contrôleur de la tour comme les autres plays, rôles touchés seulement ([R-06]). Rien ne
+  # demande root sur le VPS ou la tour (le portable est joint en SSH, compte administrateur) : plus sous l'étiquette root.
+  # Portable éteint, sur batterie ou hors du maillage : injoignable ignoré, le passage finit quand même en code 0.
+  ignore_unreachable: true
+  tags: [portable]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
   roles:
-    - portable_windows
+    - role: portable_windows
+      when: "'portable_windows' not in passage_saute | default([])"
 
 # Eau (Ocyan 18/12 03:34Z « Mon portable a le meilleure cpu et il est branché en ce moment ») : avant d'en faire un
 # contrôleur d'Ansible (qui ne tourne pas nativement sous Windows, il faut WSL2), relevé en lecture seule de ce qu'il a.

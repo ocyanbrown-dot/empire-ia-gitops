@@ -48,6 +48,12 @@ ansible_pull_tour_cle_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_
 ansible_pull_tour_cle_vps_nom: empire-controleur-tour
 ansible_pull_tour_known_hosts_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_known_hosts"
 ansible_pull_tour_vps_cle_hote: /etc/ssh/ssh_host_ed25519_key.pub
+# Eau (18/12) : clé de la tour vers le portable Windows (compte administrateur ocyan), créée sur la tour, autorisée sur le
+# portable par le VPS (qui le joint déjà) ; n'ouvre que depuis l'adresse de la tour sur le maillage (from=).
+ansible_pull_tour_cle_portable: "{{ ansible_facts.env.HOME }}/.ssh/empire_portable_tour"
+ansible_pull_tour_cle_portable_nom: empire-portable-tour
+ansible_pull_tour_known_hosts_portable: "{{ ansible_facts.env.HOME }}/.ssh/empire_portable_known_hosts"
+ansible_pull_tour_cle_portable_vps: "/home/{{ utilisateur }}/.ssh/empire_portable"
 # Contrôleur : chaque commit nouveau = passage rapide (rôles touchés seulement), jamais de passage complet ([R-06]).
 # Durée maximale : attente du verrou plus un passage.
 ansible_pull_tour_duree_max: 5400

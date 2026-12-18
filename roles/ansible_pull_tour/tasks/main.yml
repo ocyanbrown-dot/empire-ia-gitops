@@ -97,6 +97,72 @@
     - ansible_pull_tour_controleur | bool
     - ansible_pull_tour_vps_cle.content is defined
 
+# Eau (18/12, FOCUS [F-12] point 3) : la tour contrôleur applique aussi le portable Windows. Clé propre à la tour
+# (celle du VPS ne quitte jamais le VPS), autorisée sur le portable par le VPS qui le joint déjà ; n'ouvre que depuis
+# l'adresse de la tour sur le maillage (from=). Portable éteint ou injoignable : rien n'échoue, refait au passage suivant.
+- name: Clé SSH de la tour vers le portable, créée une fois sur la tour
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "{{ ansible_pull_tour_cle_portable_nom }}", -f, "{{ ansible_pull_tour_cle_portable }}"]
+    creates: "{{ ansible_pull_tour_cle_portable }}"
+  when: ansible_pull_tour_controleur | bool
+
+- name: Clé publique de la tour vers le portable
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_tour_cle_portable }}.pub"
+  register: ansible_pull_tour_cle_portable_pub
+  when:
+    - ansible_pull_tour_controleur | bool
+    - not ansible_check_mode
+
+- name: Portable, clé de la tour autorisée (administrators_authorized_keys, posée depuis le VPS)
+  vars:
+    portable_ligne: "from=\"{{ maillage_ip }}\" {{ ansible_pull_tour_cle_portable_pub.content | b64decode | trim }}"
+    portable_script: |
+      $f = 'C:\ProgramData\ssh\administrators_authorized_keys'
+      $k = '{{ portable_ligne }}'
+      $l = @()
+      if (Test-Path $f) { $l = @(Get-Content $f | Where-Object { $_ -notmatch '{{ ansible_pull_tour_cle_portable_nom }}$' }) }
+      if ((Test-Path $f) -and (@(Get-Content $f) -contains $k)) { 'DEJA' } else { Set-Content -Path $f -Value ($l + $k) -Encoding ascii; 'AJOUTE' }
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -i
+      - "{{ ansible_pull_tour_cle_portable_vps }}"
+      - -o
+      - BatchMode=yes
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - ConnectTimeout=15
+      - "{{ hostvars['portable'].ansible_user }}@{{ hostvars['portable'].ansible_host }}"
+      - powershell -NoProfile -NonInteractive -EncodedCommand {{ portable_script | b64encode(encoding='utf-16-le') }}
+  delegate_to: vps
+  register: ansible_pull_tour_portable_cle
+  changed_when: "'AJOUTE' in ansible_pull_tour_portable_cle.stdout | default('')"
+  failed_when: false
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_cle_portable_pub.content is defined
+
+- name: Portable, clés d'hôte SSH lues sur le VPS (la tour ne fait confiance qu'au vrai portable)
+  ansible.builtin.command:
+    argv: [ssh-keygen, -F, "{{ hostvars['portable'].ansible_host }}"]
+  delegate_to: vps
+  register: ansible_pull_tour_portable_hote
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: ansible_pull_tour_controleur | bool
+
+- name: Tour, le portable connu par ses clés d'hôte (fichier propre au contrôleur)
+  ansible.builtin.known_hosts:
+    path: "{{ ansible_pull_tour_known_hosts_portable }}"
+    name: "{{ hostvars['portable'].ansible_host }}"
+    key: "{{ hostvars['portable'].ansible_host }} {{ item.split()[-2:] | join(' ') }}"
+  loop: "{{ ansible_pull_tour_portable_hote.stdout_lines | default([]) | reject('match', '^#') | list }}"
+  loop_control: {label: "{{ item.split()[-2] | default('?') }}"}
+  when: ansible_pull_tour_controleur | bool
+
 - name: Mitogen pour le contrôleur de la tour (mitogen-hq/mitogen), dans un dossier de godadmin
   ansible.builtin.shell: |
     set -eu
