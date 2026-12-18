@@ -126,6 +126,15 @@ def gitleaks(exe, conf, cible):
         return {x["File"] for x in json.load(open(rapport)) if x.get("File")}
 
 
+def ecrire_rapport(chemin, lignes):
+    """Rapport lisible par le connecteur (etat/masque_gitleaks.txt), remplacé d'un coup."""
+    if not chemin:
+        return
+    with open(chemin + ".tmp", "w") as fh:
+        fh.write("\n".join(lignes) + "\n")
+    os.replace(chemin + ".tmp", chemin)
+
+
 def ecrire_json(chemin, donnees):
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin + ".tmp", "w") as fh:
@@ -150,6 +159,9 @@ def main():
         etat = {}
     debut = time.time()
     complet = "debut" not in etat or debut - etat.get("complet", 0) >= UN_JOUR
+    mode = "complet" if complet else "modifies"
+    # Écrit avant le travail : un passage tué en route (délai de systemd) laisse « en cours » visible.
+    ecrire_rapport(a.rapport, [f"{time.strftime('%d/%m %H:%M:%S')} MASQUE gitleaks : passage {mode} en cours"])
     par_nom, a_lire, presents, ecartes = parcourir(None if complet else etat["debut"])
     trouves = set()
     try:
@@ -157,6 +169,8 @@ def main():
             trouves |= gitleaks(a.gitleaks, conf, c) & presents
     except RuntimeError as e:
         print("MASQUE : ÉCHEC, rien écrit, tout sera relu au prochain passage :", e)
+        ecrire_rapport(a.rapport, [f"{time.strftime('%d/%m %H:%M:%S')} MASQUE gitleaks : ÉCHEC du passage {mode} "
+                                   f"après {round(time.time() - debut, 1)} s, masque inchangé : {str(e)[:200]}"])
         return 1
     relus = set(presents) if complet else set(a_lire)
     contenu = {p for p in etat.get("contenu", []) if p in presents and p not in relus} | trouves
@@ -173,7 +187,7 @@ def main():
                            "sceau": sceau, "chemins": fin})
     ecrire_json(f_etat, {"debut": debut, "complet": debut if complet else etat["complet"], "contenu": sorted(contenu)})
     if a.rapport:
-        lignes = [f"{time.strftime('%d/%m %H:%M:%S')} MASQUE gitleaks : mode {'complet' if complet else 'modifies'}, "
+        lignes = [f"{time.strftime('%d/%m %H:%M:%S')} MASQUE gitleaks : mode {mode}, "
                   f"{len(a_lire)} fichiers lus, {round(time.time() - debut, 1)} s, {len(fin)} chemins cachés"]
         if a.comparer:
             try:
@@ -185,9 +199,7 @@ def main():
                 lignes += ["  " + m for m in manque[:200]]
             except (OSError, ValueError) as e:
                 lignes.append(f"ancien masque illisible : {e}")
-        with open(a.rapport + ".tmp", "w") as fh:
-            fh.write("\n".join(lignes) + "\n")
-        os.replace(a.rapport + ".tmp", a.rapport)
+        ecrire_rapport(a.rapport, lignes)
     if ancien == sceau:
         print(f"MASQUE inchangé : {len(fin)} chemins, {len(a_lire)} fichiers lus par gitleaks")
         return 0
