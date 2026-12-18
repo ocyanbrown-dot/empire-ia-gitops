@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 IGNORES = ("CHANGEMENTS.md", "README.md", "AGENTS.md", "CLAUDE.md", "renovate.json")
-IGNORES_DOSSIERS = (".github/", "ci/", "molecule/", "policy/", "changements.d/")
+IGNORES_DOSSIERS = (".github/", "ci/", "molecule/", "policy/", "changements.d/", "tests/")  # tests/ : pytest de la CI
 TOUT_FICHIERS = ("ansible.cfg", "requirements.yml")
 TOUT_DOSSIERS = ("taches/", "inventory/")
 VARIABLES = ("group_vars/", "host_vars/")
@@ -230,7 +230,8 @@ def tester():
     ecrire("slo/a.yaml", "x\n")
     ecrire("CHANGEMENTS.md", "x\n")
     ecrire("outils/o.py", "x\n")
-    ecrire("roles/rb/defaults/main.yml", 'cache: "{{ h }}/empire-outils/x"\nrb: []\n')
+    ecrire("roles/rb/defaults/main.yml", 'cache: "{{ h }}/empire-outils/x"\nrb: []\n# vu dans tests/agent/a.py\n')
+    ecrire("tests/test_x.py", "x\n")
     ecrire("taches/t.yml", "x\n")
     ecrire("site.yml", "---\n- name: Play un\n  # règles (slo/*.yaml)\n  hosts: vps\n  vars: {p: '{{ var_p }}'}\n  roles:\n    - role: ra\n"
                        "      tags: [ra]\n    - role: rb\n      tags: [rb]\n\n- name: Play deux\n  hosts: tour\n"
@@ -267,6 +268,8 @@ def tester():
     cas("clé au nom d'un rôle", lambda: ecrire("group_vars/all.yml", open(os.path.join(d, "group_vars/all.yml")).read()
                                                  + "rb: [1]\n"), ["rb"])
     cas("tâches communes", ajoute("taches/t.yml", "y\n"), [])
+    # 18/12 : un rôle qui cite « tests/... » dans un commentaire était rejoué pour chaque nouveau test pytest.
+    cas("test pytest seul (CI)", ajoute("tests/test_x.py", "y\n"), [])
     cas("site.yml, ligne de rb", remplace("site.yml", "tags: [rb]", "tags: [rb, b]"), ["rb"])
     cas("site.yml, en-tête du play", remplace("site.yml", "hosts: vps", "hosts: vps:tour"), [])
     cas("site.yml, autre play", remplace("site.yml", "hosts: tour", "hosts: tour2"), [])
