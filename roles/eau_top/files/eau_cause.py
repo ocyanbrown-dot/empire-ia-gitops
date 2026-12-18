@@ -225,8 +225,10 @@ def texte(machine, quand, r, plafond):
            f"  hors unités (noyau, divers) : {r['hors_unites_pct']} %"]
     d = r.get("detail_hors") or {}
     if d:
-        out.append(f"    dont temps pris par l'hyperviseur (steal) : {d['steal']} %, interruptions (irq, softirq) :"
-                   f" {d['interruptions']} %")
+        # 18/12 : steal 57 % pour 16.7 % hors unités : le steal n'est pas une part de « hors unités ». Il est dans le total, et
+        # le temps compté à chaque service peut l'inclure (le service attendait le processeur que l'hyperviseur gardait).
+        out.append(f"  pris par l'hyperviseur (steal) : {d['steal']} % de la capacité, dans le total ci-dessus ; le temps"
+                   f" des services ci-dessous peut l'inclure. Interruptions (irq, softirq) : {d['interruptions']} %")
     if r.get("systeme_termine_pct") is not None:
         out.append(f"  services système terminés dans la fenêtre : {r['systeme_termine_pct']} %"
                    + (f" (minuteries parties : {', '.join(r['lances'])})" if r.get("lances") else ""))
