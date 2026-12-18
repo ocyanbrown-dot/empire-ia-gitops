@@ -342,7 +342,36 @@ def t_fondateurs_d_abord(racine):
     return fautes
 
 
+PLAN_F20 = "docs/PLAN_MISE_EN_SERVICE.md"
+COMPTEURS_MAISON_F20 = ("A", "B", "C", "D")
+SECTIONS_F20 = ("## 7. Capacité mesurée et goulots", "## 9. Décisions qui reviennent à Ocyan")
+
+
+def t_plan_mise_en_service(racine):
+    """[F-20] (Ocyan 18/12 20:40Z et 20:46Z) : le plan de mise en service est cité par FOCUS.md (donc chargé par Hermes),
+    il garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison avec l'objectif 0, ses goulots chiffrés et les
+    décisions qui reviennent à Ocyan."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-20]")
+    if i < 0 or PLAN_F20 not in focus[i:]:
+        fautes.append("docs/FOCUS.md [F-20] ne cite pas le plan %s" % PLAN_F20)
+    if not os.path.isfile(os.path.join(racine, PLAN_F20)):
+        return fautes + ["%s absent" % PLAN_F20]
+    plan = lire(racine, PLAN_F20)
+    if ", ".join(FONDATEURS_F19) not in plan:
+        fautes.append("%s ne cite pas les fondateurs dans l'ordre de [F-19] (%s)" % (PLAN_F20, ", ".join(FONDATEURS_F19)))
+    for c in COMPTEURS_MAISON_F20:
+        if not re.search(r"(?m)^\| %s\. .*\| 0" % c, plan):
+            fautes.append("%s : compteur maison %s absent ou sans l'objectif 0" % (PLAN_F20, c))
+    for s in SECTIONS_F20:
+        if s not in plan:
+            fautes.append("%s : section « %s » absente" % (PLAN_F20, s))
+    return fautes
+
+
 TESTS = {
+    "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
     "eau_nomad_prefect": t_eau_nomad_prefect,
@@ -382,6 +411,10 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
+     remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
+    ("plan_mise_en_service", "compteur maison D retiré du plan",
+     remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| D. lignes", "| lignes")),
     ("plafonds_eau", "plafond du VPS remis à 25 %",
      remplacer("roles/eau/defaults/main.yml", "{vps: 30,", "{vps: 25,")),
     ("plafonds_eau", "consigne du 18/12 19:23Z retirée de RAPPELS.md",
