@@ -83,3 +83,7 @@ ansible_ssh_private_key_file: ~/.ssh/empire_controleur_vps
 ansible_ssh_args: >-
   -C -o ControlMaster=auto -o ControlPersist=2h -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
   -o UserKnownHostsFile=~/.ssh/empire_controleur_known_hosts
+# Interpréteur Python fixé (18/12, code 4 du passage de 00:31 ET) : avec delegate_to dans une boucle, l'interpréteur
+# découvert sur un hôte (python3.12 du VPS) était réutilisé pour l'hôte délégué (la tour, qui n'a pas python3.12) :
+# « /usr/bin/python3.12: No such file or directory », hôte injoignable. Un interpréteur par hôte = aucune découverte.
+ansible_python_interpreter: /usr/bin/python3
