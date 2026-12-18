@@ -12,13 +12,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    supprimé pour voir si un module l'a bel et bien remplacé ou non. rappelle toi en. » Suivi automatique à chaque
    passage : etat/pieces_maison_suivi.md (verdict REMPLACÉE seulement si le remplaçant est EN SERVICE selon la charte,
    sinon RÉPOND ou TROU). Chaque TROU devient un lot (docs/FOCUS.md, point 5).
-2. [R-02] **16/12, les portables de son père.** Ses mots : « mon père au moins 5 ordinateurs portable qui ne servent pas…
-   mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en » et « tu me diras quand il faudra le
-   faire ». À dire à Ocyan quand l'eau tient sur le VPS, la tour et le portable (etat/eau.txt) : chaque portable entre
-   alors dans le pool Prefect et le maillage Headscale. Étape d'Ocyan : installer Ubuntu sur chacun.
-3. [R-03] **17/12, Eversell.** Ses mots : « idéalement il va falloir REA eversell. on peux très bien le faire nous même et
-   arrêter de payer se service. rappelle toi en » et « se n'est pas une priorité pour l'instant ». Eversell fonctionne
-   (vérifié par Ocyan le 17/12 11:09) et reste le seul répondeur DM jusque-là. À reprendre quand Ocyan le dira.
+2. [R-02] **16/12, rappel personnel (famille), dans le dépôt privé.** Son texte, avec ses mots, est dans
+   empire-ia-journal, RAPPELS_PRIVES.md (déplacé le 18/12 20:05Z, issue #171 : rien de personnel dans ce dépôt
+   public). hermes_config l'écrit dans SOUL.md à chaque battement ; sonde Gatus journal-prive-charge.
+3. [R-03] **17/12, rappel personnel (un service qu'il paie), dans le dépôt privé.** Même endroit et même chargement
+   que [R-02] : empire-ia-journal, RAPPELS_PRIVES.md, écrit dans SOUL.md, sonde journal-prive-charge.
 4. [R-04] **17/12 18:53 UTC, lancement de sessions par Hermes en pause.** Ses mots, en réponse à la proposition de ne mettre en
    pause que ce lancement : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Hermes ne lance
    plus aucune nouvelle session (ouvriers du kanban, qui partaient en claude --cloud) jusqu'à : tous les modules EN

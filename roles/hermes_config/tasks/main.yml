@@ -247,6 +247,68 @@
     block: "{{ hermes_charte_texte }}"
   loop: "{{ hermes_agents_regles }}"
 
+# 18/12 (issue #171, docs/FOCUS.md [F-15]) : ce qui est personnel à Ocyan vit dans le dépôt privé empire-ia-journal
+# (PREFERENCES_OCYAN.md, RAPPELS_PRIVES.md), jamais dans ce dépôt public. À chaque battement (20 min), le VPS relit ce
+# dépôt avec le jeton GitHub d'Ocyan, passé en en-tête par l'environnement (jamais écrit sur le disque ni dans un
+# journal), et écrit ces fichiers dans SOUL.md, juste après les règles du dépôt, avec le commit lu. La sonde Gatus
+# journal-prive-charge n'est verte que si SOUL.md porte ce commit.
+- name: Jeton GitHub d'Ocyan présent ? (lecture du journal privé)
+  ansible.builtin.stat:
+    path: "{{ hermes_github_jeton }}"
+    get_checksum: false
+  register: hermes_journal_jeton_stat
+  tags: [battements]
+
+- name: Jeton GitHub lu pour le journal privé (jamais montré)
+  ansible.builtin.slurp:
+    src: "{{ hermes_github_jeton }}"
+  register: hermes_journal_jeton
+  no_log: true
+  when: hermes_journal_jeton_stat.stat.exists
+  tags: [battements]
+
+- name: Journal privé empire-ia-journal à jour sur le VPS
+  ansible.builtin.git:
+    repo: "https://github.com/{{ hermes_journal_depot }}.git"
+    dest: "{{ hermes_journal_dossier }}"
+    version: main
+  environment:
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader"
+    GIT_CONFIG_VALUE_0: >-
+      AUTHORIZATION: basic {{ ('x-access-token:' ~ (hermes_journal_jeton.content | b64decode | trim)) | b64encode }}
+    GIT_TERMINAL_PROMPT: "0"
+  register: hermes_journal_git
+  no_log: true
+  failed_when: false
+  check_mode: false
+  when: hermes_journal_jeton_stat.stat.exists
+  tags: [battements]
+
+- name: Fichiers du journal privé lus pour Hermes
+  ansible.builtin.slurp:
+    src: "{{ hermes_journal_dossier }}/{{ item }}"
+  loop: "{{ hermes_journal_fichiers }}"
+  register: hermes_journal_lus
+  failed_when: false
+  when: (hermes_journal_git.after | default('')) | length > 0
+  tags: [battements]
+
+- name: Journal privé écrit dans SOUL.md, juste après les règles du dépôt (chargé par Hermes à chaque session)
+  ansible.builtin.blockinfile:
+    path: "{{ hermes_dossier }}/SOUL.md"
+    marker: "<!-- {mark} JOURNAL PRIVÉ (empire-ia-journal, écrit par empire-ia-gitops, ne pas modifier ici) -->"
+    insertafter: "^<!-- END RÈGLES DE PRODUCTION"
+    block: "{{ hermes_journal_texte }}\n\nVersion du journal : {{ hermes_journal_git.after[:7] }}"
+  vars:
+    hermes_journal_texte: >-
+      {{ hermes_journal_lus.results | selectattr('content', 'defined') | map(attribute='content')
+         | map('b64decode') | join('\n\n') }}
+  when: >-
+    (hermes_journal_lus.results | default([]) | selectattr('content', 'defined') | list | length)
+    == (hermes_journal_fichiers | length)
+  tags: [battements]
+
 # Vérificateur indépendant de Hermes : Ansible relit SOUL.md et compare aux fichiers du dépôt, puis le dit à Gatus.
 - name: Relire SOUL.md
   ansible.builtin.slurp:
@@ -262,7 +324,7 @@
   register: hermes_pointeur_stat
   tags: [battements]
 
-- name: Sondes Gatus hermes-regles et charte-chargee (vertes seulement si SOUL.md contient la version du dépôt)
+- name: Sondes Gatus hermes-regles, charte-chargee et journal-prive-charge (vertes seulement si SOUL.md est à jour)
   ansible.builtin.command:
     argv:
       - sh
@@ -272,6 +334,7 @@
   loop:
     - {sonde: hermes-regles, texte: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/' ~ hermes_regles_source) }}"}
     - {sonde: charte-chargee, texte: "{{ hermes_charte_texte }}"}
+    - {sonde: journal-prive-charge, texte: "Version du journal : {{ (hermes_journal_git.after | default('absent!'))[:7] }}"}
   loop_control: {label: "{{ item.sonde }}"}
   register: hermes_regles_push
   changed_when: false

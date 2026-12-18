@@ -80,6 +80,13 @@ hermes_mcp_http_sondes:
 hermes_github_mcp_bin: "/home/{{ utilisateur }}/.local/bin/github-mcp-server"
 hermes_github_jeton: "/home/{{ utilisateur }}/.config/empire/github_token"
 hermes_github_toolsets: "context,issues,labels,pull_requests,projects,repos"
+# 18/12 (issue #171, docs/FOCUS.md [F-15]) : le dépôt privé empire-ia-journal garde ce qui est personnel à Ocyan. Ces
+# fichiers y sont lus à chaque battement et écrits dans SOUL.md (bloc JOURNAL PRIVÉ), jamais copiés dans ce dépôt public.
+hermes_journal_depot: ocyanbrown-dot/empire-ia-journal
+hermes_journal_dossier: "/home/{{ utilisateur }}/empire-ia/journal-prive"
+hermes_journal_fichiers:
+  - PREFERENCES_OCYAN.md
+  - RAPPELS_PRIVES.md
 hermes_mcp_github:
   github:
     command: /bin/bash

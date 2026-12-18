@@ -9,3 +9,16 @@ FOCUS point 4 (la charte et les règles comprises et appliquées par tous) et po
   docs/REGLES_TESTS.md ; [R-08] dit que son ordre est remplacé par [R-11]. CLAUDE.md et AGENTS.md le disent aussi.
 - docs/SLO_MODULES.json : 215 modules nommés dans Claude Duet et absents du registre, inscrits avec la décision d'Ocyan
   telle quelle : 61 « approuvé, fiche à écrire » (ses mots dans decide_par), 141 « non décidé », 13 « écarté ».
+
+# Le personnel d'Ocyan sort du dépôt public, Hermes le charge du dépôt privé (issue #171)
+
+FOCUS point 4 (les règles comprises et appliquées par tous, Hermes compris) et [F-15] (le personnel ne va jamais dans
+ce dépôt public).
+
+- docs/RAPPELS.md : [R-02] et [R-03] gardent leur numéro ; leur texte est dans empire-ia-journal, RAPPELS_PRIVES.md.
+- docs/REGLES_PRODUCTION.md : les deux sections Production vont dans empire-ia-journal, PREFERENCES_OCYAN.md.
+- roles/hermes_config : à chaque battement, le VPS relit empire-ia-journal (jeton passé en en-tête, jamais sur le disque)
+  et écrit PREFERENCES_OCYAN.md et RAPPELS_PRIVES.md dans SOUL.md avec le commit lu ; sonde Gatus journal-prive-charge.
+- Test rouge puis vert : tests/test_journal_prive.py (3 échecs sur main, 3 succès sur la tête).
+- docs/SLO_MODULES.json : Backstage Tech Insights (227) prend la décision d'Ocyan du 18/12 18:13Z, « approuvé, fiche à
+  écrire » ; sa fiche suit l'ordre des fondateurs ([F-19]).

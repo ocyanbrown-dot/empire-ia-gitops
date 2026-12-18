@@ -68,13 +68,6 @@ sens_attendu (hausse, baisse ou cible).
   jusqu'à 85 %, portable jusqu'à 85 %. « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
   peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85 ».
 
-### Production
-
-- Le texte n'est JAMAIS sur les visages ; il est centré (17/12 02:05).
-- Pour faire du bon contenu : prendre du contenu ultra viral, le disséquer, comprendre pourquoi, le copier en mieux
-  (17/12 01:22).
-- Eversell est le seul répondeur DM. Publication à 11 h, 14 h, 17 h (heure de l'Est).
-- Chaque verdict d'Ocyan entre dans la boucle d'apprentissage (jeu de données Langfuse) (17/12 13:50).
 
 ### Argent
 
@@ -158,7 +151,8 @@ pour Hermes et .claude/skills pour les sessions) :
 
 Ocyan 18/12 19:13Z : « Je veux que tu fasses un audit de tout Claude Duet au complet. Que tu regardes tout ce qui n'est
 pas dans Hermès. Puis tu le mets. » Ces lignes complètent les sections ci-dessus sans les répéter. Ce qui est
-personnel est dans le dépôt privé empire-ia-journal (PREFERENCES_OCYAN.md), que Hermes lit par son serveur MCP GitHub.
+personnel, dont ses règles de production de contenu (déplacées le 18/12 20:05Z, issue #171), est dans le dépôt
+privé empire-ia-journal (PREFERENCES_OCYAN.md, RAPPELS_PRIVES.md), écrit dans SOUL.md de Hermes à chaque battement.
 
 ### Méthode de travail
 
@@ -249,12 +243,3 @@ personnel est dans le dépôt privé empire-ia-journal (PREFERENCES_OCYAN.md), q
 
 - Tout est interconnecté : chaque agent est branché à la source des autres. « si tout le monde était branché à la source
   de chacun yaurait pas de trous de communication » (17/12 19:00Z).
-
-### Production
-
-- Les agents de production chargent en complément le savoir des dossiers « production ai ugc » et « qc conversation
-  complète », sans le prendre au pied de la lettre. « tout le savoir est dans /production ai ugc + /qc conversation
-  complete » (15/12 01:20Z), « pas tout prendre au pied de la lettre mais ce n'est pas à négliger » (17/12 01:48Z).
-- Après le système, audit production et ventes : suivre chaque compte, chaque vidéo et chaque boutique pour savoir
-  quelle vidéo vend. « toutes les vidéos individuellemnt pour savoir exactement quel vidéo… » (16/12 22:02Z), « chaque
-  cose en son temps » (16/12 21:59Z).

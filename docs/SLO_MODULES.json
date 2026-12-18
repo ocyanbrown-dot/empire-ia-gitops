@@ -5417,7 +5417,7 @@
    "numero": 227,
    "module": "Backstage Tech Insights",
    "depot": "backstage/community-plugins (★433, plugin tech-insights)",
-   "decision": "non décidé",
+   "decision": "approuvé, fiche à écrire",
    "cle_sonde": "backstage",
    "type": "à définir",
    "objectif": "à définir",
@@ -5429,12 +5429,14 @@
    "sens_attendu": "à définir",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir",
+   "raison_d_etre": "à définir (rôle proposé : calculer en continu le niveau de charte de chaque module, à la place du compteur maison compte_modules.py)",
    "mission": "à définir",
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "decide_par": "18/12 18:13Z : « j'ai dit oui à tout » (Backstage sur la tour avec PostgreSQL, Tech Insights, le plugin Prometheus et toutes ses extensions)",
+   "source_audit": "audit Claude Duet du 18/12/2026 (issue #171) : canal principal, 18/12 18:13Z ; ordre des fondateurs [F-19]"
   },
   {
    "numero": 228,

@@ -56,7 +56,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |
-| F-15 | `sans test` | sans test | journal privé de Hermes : dépôt privé empire-ia-journal ; aucun vérificateur ne le lit encore (le dépôt public ne peut pas le tester) |
+| F-15 | `sonde:journal-prive-charge` | exécution | journal privé de Hermes : hermes_config relit empire-ia-journal à chaque battement et l'écrit dans SOUL.md ; la sonde n'est verte que si SOUL.md porte le dernier commit lu (issue #171) |
 | F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 30, tour 85, portable 85) |
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
@@ -64,8 +64,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et compte_modules.py appelle suivi_pieces |
 | R-01 | `motif:roles/ansible_pull/files/compte_modules.py:suivi_pieces` | exécution | le suivi REMPLACÉE, RÉPOND ou TROU tourne à chaque passage |
-| R-02 | `sans test` | sans test | prévenir Ocyan quand l'eau tient sur 3 machines : aucun vérificateur ne relie etat/eau.txt à ce rappel |
-| R-03 | `sans test` | sans test | Eversell seul répondeur DM : service en ligne hors du dépôt, aucune sonde ne le vérifie |
+| R-02 | `sonde:journal-prive-charge` | exécution | rappel personnel déplacé dans le dépôt privé (RAPPELS_PRIVES.md) ; la sonde dit que SOUL.md porte sa dernière version |
+| R-03 | `sonde:journal-prive-charge` | exécution | rappel personnel déplacé dans le dépôt privé (RAPPELS_PRIVES.md) ; la sonde dit que SOUL.md porte sa dernière version |
 | R-04 | `motif:ci/verifs.sh:PAUSE_KANBAN_OK` | exécution | tant que le rappel 4 est ouvert, ci/verifs.sh refuse un kanban.max_spawn de Hermes différent de 0 |
 | R-05 | `motif:host_vars/tour.yml:ansible_pull_tour_controleur: true` | exécution | la tour est le contrôleur d'Ansible, la charge des passages sort du VPS bridé |
 | R-06 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | aucun passage ne rejoue tous les rôles ; roles_a_jouer.py ne rend jamais TOUT |
