@@ -38,7 +38,7 @@ RE_PSWP = re.compile(r"^node_vmstat_(pswpin|pswpout) ([0-9.eE+-]+)$", re.M)
 # Portable Windows (Ocyan 18/12 14:25Z « Mon portable est prêt à avoir de la charge CPU ») : mesuré par
 # prometheus-community/windows_exporter (collecteurs cpu, memory et pagefile, actifs par défaut). Windows n'a pas de
 # load1 : la charge n'y est pas affichée. Le fichier d'échange (pagefile) tient le rôle du swap.
-RE_WCPU = re.compile(r'^windows_cpu_time_total\{core="([0-9,]+)",mode="([a-z_]+)"\} ([0-9.eE+-]+)$', re.M)
+RE_WCPU = re.compile(r'^windows_cpu_time(?:_seconds)?_total\{core="([0-9,]+)",mode="([a-z_]+)"\} ([0-9.eE+-]+)$', re.M)
 RE_WMEM = re.compile(r"^windows_memory_(physical_total|available)_bytes ([0-9.eE+-]+)$", re.M)
 RE_WPAGE = re.compile(r"^windows_pagefile_(limit|free)_bytes\{[^}]*\} ([0-9.eE+-]+)$", re.M)
 RE_WPSWP = re.compile(r"^windows_memory_swap_page_operations_total ([0-9.eE+-]+)$", re.M)
