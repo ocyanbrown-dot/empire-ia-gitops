@@ -54,8 +54,11 @@ def execstarts(texte):
     return lignes
 
 
-def jouer(ligne, tmp):
+def jouer(ligne, tmp, meme_commit=False, echec_age=None):
+    """meme_commit : le faux git rend le même commit pour GitHub et le clone. echec_age : âge en minutes du repère
+    d'échec (None = absent). Rend (faute, flock_lancé)."""
     ligne = ligne.replace("$$", "$").replace("%h", "/home/essai").replace("%n", "empire-gitops-tour.service")
+    ligne = ligne.replace("/home/essai", tmp)  # aussi les chemins écrits dans le script (repère d'échec)
     args = shlex.split(ligne)
     if args[:2] != ["/bin/sh", "-c"]:
         return "ExecStart ne commence pas par /bin/sh -c"
@@ -65,7 +68,8 @@ def jouer(ligne, tmp):
         f.write('#!/bin/sh\nprintf "%s\\n" "$@" > "' + note + '"\n')
     faux_git = os.path.join(tmp, "git")
     with open(faux_git, "w") as f:
-        f.write("#!/bin/sh\nexit 0\n")
+        f.write('#!/bin/sh\n[ "$1" = ls-remote ] && printf "abc123\\trefs/heads/valide\\n" || echo abc123\n'
+                if meme_commit else "#!/bin/sh\nexit 0\n")
     for p in (faux_flock, faux_git):
         os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
     args = [faux_flock if a == "/usr/bin/flock" else a for a in args]
@@ -73,7 +77,13 @@ def jouer(ligne, tmp):
     args = [re.sub(r"^/home/essai", tmp, a) for a in args]
     if os.path.exists(note):
         os.remove(note)
+    repere = os.path.join(tmp, ".cache", "empire-gitops-tour.echec")
+    if echec_age is not None:
+        open(repere, "w").close()
+        os.utime(repere, (0, os.path.getmtime(repere) - 60 * echec_age))
     r = subprocess.run(args, env={"PATH": tmp + ":/usr/bin:/bin"}, capture_output=True, text=True, timeout=30)
+    if meme_commit:
+        return None, os.path.exists(note), r.returncode
     if r.returncode == 127 or not os.path.exists(note):
         return "code %d, flock jamais lancé (la commande après les arguments du script est mal décalée)" % r.returncode
     vu = open(note).read().split("\n")
@@ -98,6 +108,17 @@ def main():
             faute = jouer(lignes[0], tmp)
         if faute:
             fautes.append("variante contrôleur=%s : %s" % (controleur, faute))
+        if not controleur:
+            continue
+        # Même commit : rien à faire (75), sauf un passage raté il y a plus de 10 min, rejoué (18/12, PR 120).
+        for age, attendu in ((None, False), (2, False), (15, True)):
+            with tempfile.TemporaryDirectory() as tmp:
+                os.makedirs(os.path.join(tmp, ".cache"), exist_ok=True)
+                _, lance, code = jouer(lignes[0], tmp, meme_commit=True, echec_age=age)
+            if lance != attendu or (not attendu and code != 75):
+                fautes.append("même commit, repère d'échec %s : passage %s (code %d), attendu %s" % (
+                    "absent" if age is None else "de %d min" % age, "lancé" if lance else "pas lancé", code,
+                    "lancé" if attendu else "sortie 75"))
     for f in fautes:
         print("::error title=unité de la tour::" + f)
     if fautes:
