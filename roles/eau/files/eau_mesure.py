@@ -51,6 +51,40 @@ def lire(url, delai=5):
         return r.read().decode("utf-8", "replace")
 
 
+def lire_post(url, corps, delai=10):
+    req = urllib.request.Request(url, data=json.dumps(corps).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=delai) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def part_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=3600):
+    """Part du travail de chaque machine : exécutions Prefect finies sur la dernière heure, par file du pool eau
+    (API officielle POST /flow_runs/filter). Rien n'est inventé : une API illisible donne {"erreur": ...}."""
+    apres = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(maintenant() - fenetre_s))
+    corps = {"flow_runs": {"end_time": {"after_": apres}}, "limit": 200}
+    try:
+        runs = json.loads(lire_post(api.rstrip("/") + "/flow_runs/filter", corps))
+    except Exception as e:  # noqa: BLE001 : toute panne de lecture est dite telle quelle dans eau.txt
+        return {"erreur": str(e)[:120]}
+    part = {}
+    for r in runs:
+        c = part.setdefault(r.get("work_queue_name") or "?", {"ok": 0, "ko": 0})
+        c["ok" if r.get("state_type") == "COMPLETED" else "ko"] += 1
+    return part
+
+
+def texte_part(part):
+    if part is None:
+        return []
+    if "erreur" in part:
+        return ["", "Part du travail : Prefect illisible (%s)" % part["erreur"]]
+    files = ", ".join("%s %d finies OK%s" % (f, c["ok"], ", %d en échec" % c["ko"] if c["ko"] else "")
+                      for f, c in sorted(part.items())) or "aucune exécution finie"
+    return ["", "Part du travail (Prefect, exécutions finies sur 1 h, par file) : " + files,
+            "  (les échecs de la tour comptent temoin-echec, qui échoue exprès une fois par heure)"]
+
+
 def compteurs(texte):
     """(occupé, total, cœurs, load1, steal) depuis un texte node_exporter. Inoccupé = idle + iowait. steal = temps
     que l'hyperviseur n'a pas donné à la machine : compté dans l'occupé (la machine ne l'a pas eu), montré à part."""
@@ -230,7 +264,7 @@ def texte_memoire(m):
     return ram + "   swap %5.1f %% de %.1f Gio%s" % (m["swap_pct"], m["swap_gio"], activite)
 
 
-def texte_lisible(horodatage, mesures, verdicts, historique, swap=None):
+def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None):
     vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
     lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
     for nom in sorted(mesures):
@@ -251,6 +285,7 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None):
                "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison)]
     if swap is not None:
         lignes.append("  Swap            : %s (%s)" % ("OK" if swap[0] else "SATURÉ", swap[1]))
+    lignes += texte_part(part)
     lignes += ["",
                "Derniers passages (heure, CPU % par machine) :"]
     for h in historique[-15:]:
@@ -299,11 +334,12 @@ def passage(conf):
     with open(chemin_h + ".tmp", "w", encoding="utf-8") as f:
         f.write("".join(json.dumps(h, ensure_ascii=False) + "\n" for h in historique))
     os.replace(chemin_h + ".tmp", chemin_h)
+    part = part_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
     resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
                 "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4],
-                "swap_ok": swap[0], "swap_raison": swap[1]}
+                "swap_ok": swap[0], "swap_raison": swap[1], "part_prefect": part}
     for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
-                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap))):
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part))):
         with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
             f.write(contenu)
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))

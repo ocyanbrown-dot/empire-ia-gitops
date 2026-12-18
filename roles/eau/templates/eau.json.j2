@@ -1,5 +1,6 @@
 {# Géré par GitOps (rôle eau). Machines mesurées par eau_mesure.py ; un portable s'ajoute ici quand son worker entre. #}
 {"vps_max_pct": {{ eau_vps_max_pct }}, "ecart_max_points": {{ eau_ecart_max_points }}, "machine_vps": "vps",
+ "prefect_api": "{{ eau_api_prefect }}",
  "machines_attendues": {{ eau_machines_attendues | to_json }},
  "machines": {
 {% for nom, url in eau_machines.items() %}
