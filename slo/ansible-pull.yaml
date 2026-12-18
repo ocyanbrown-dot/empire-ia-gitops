@@ -26,7 +26,7 @@ spec:
         good:
           source: prometheus
           queryType: promql
-          query: sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes{machine="vps"}) < 360)[{{.window}}:30s]))
+          query: sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes) < 360)[{{.window}}:30s]))
         total:
           source: prometheus
           queryType: promql

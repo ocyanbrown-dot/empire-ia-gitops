@@ -35,36 +35,38 @@ groups:
   - name: garde_derive
     rules:
       # Objectif 1 : un commit vert appliqué en moins de 5 min.
+      # Issue #113 : les séries viennent du contrôleur, la machine qui a appliqué en dernier (la tour depuis la PR 97,
+      # le VPS quand il reprend en relais), plus de machine="vps" figé qui lisait un clone arrêté.
       - alert: GitopsCommitTropLent
-        expr: empire_gitops_dernier_valide_a_applique_secondes{machine="vps"} > 300
+        expr: (empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) > 300
         labels: {severity: page, objectif: commit-sous-5min}
-        annotations: {summary: "Le dernier commit vert a mis {{ '{{' }} $value | humanizeDuration {{ '}}' }} pour arriver sur le VPS (objectif 5 min)."}
+        annotations: {summary: "Le dernier commit vert a mis {{ '{{' }} $value | humanizeDuration {{ '}}' }} pour être appliqué (objectif 5 min)."}
       - alert: GitopsCommitVaGlisser
         expr: >-
-          predict_linear(empire_gitops_dernier_valide_a_applique_secondes{machine="vps"}[6h], 3600) > 300
-          and empire_gitops_dernier_valide_a_applique_secondes{machine="vps"} <= 300
+          predict_linear(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m], 3600) > 300
+          and on() max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) <= 300
         for: 10m
         labels: {severity: avertir, objectif: commit-sous-5min}
         annotations: {summary: "Le délai commit -> VPS monte : à ce rythme il dépassera 5 min dans l'heure."}
       - alert: GitopsPassageEnEchec
-        expr: empire_gitops_dernier_code_sortie{machine="vps"} != 0
+        expr: (empire_gitops_dernier_code_sortie and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) != 0
         labels: {severity: page, objectif: commit-sous-5min}
         annotations: {summary: "Le passage qui a appliqué le dernier commit est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
       # Module 16 : chaque passage, même sans nouveau commit (code de systemd, ExecStopPost de delais.py).
       - alert: GitopsDernierPassageEnEchec
-        expr: empire_gitops_passage_code_sortie{machine="vps"} != 0
+        expr: (empire_gitops_passage_code_sortie and on(machine) topk(1, empire_gitops_passage_fin_timestamp_secondes)) != 0
         labels: {severity: page, objectif: ansible-pull}
-        annotations: {summary: "Le dernier passage ansible-pull du VPS est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
+        annotations: {summary: "Le dernier passage ansible-pull du contrôleur est sorti en erreur (code {{ '{{' }} $value {{ '}}' }})."}
       # Passage complet aux 6 h (PR 68) : sans commit neuf, le passage réussi le plus récent peut dater de 6 h.
       - alert: GitopsAucunPassageReussi7h
-        expr: time() - empire_gitops_passage_reussi_timestamp_secondes{machine="vps"} > 25200
+        expr: time() - max(empire_gitops_passage_reussi_timestamp_secondes) > 25200
         labels: {severity: page, objectif: ansible-pull}
-        annotations: {summary: "Aucun passage ansible-pull réussi sur le VPS depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
+        annotations: {summary: "Aucun passage ansible-pull réussi depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
       # Module 16, SLI : en synchro = le VPS porte le dernier commit de valide avec un dernier passage à 0.
       - alert: GitopsHorsSynchro6min
-        expr: time() - empire_gitops_synchro_timestamp_secondes{machine="vps"} > 360
+        expr: time() - max(empire_gitops_synchro_timestamp_secondes) > 360
         labels: {severity: page, objectif: ansible-pull}
-        annotations: {summary: "Le VPS n'est plus en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
+        annotations: {summary: "Aucune machine n'est en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
       # Objectif 2 : le VPS sous 25 % de CPU (l'eau).
       - alert: EauVpsVaDepasser25
         expr: >-
@@ -75,14 +77,14 @@ groups:
         annotations: {summary: "Le CPU du VPS monte : à ce rythme il dépassera 25 % dans 30 min."}
       # Objectif 3 : au moins une avancée mesurée par heure (un commit vert appliqué).
       - alert: AucuneAvanceeDepuis1h
-        expr: time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"} > 3600
+        expr: time() - max(empire_gitops_dernier_applique_timestamp_secondes) > 3600
         for: 5m
         labels: {severity: page, objectif: avancee-par-heure}
-        annotations: {summary: "Aucun commit appliqué sur le VPS depuis plus d'une heure."}
+        annotations: {summary: "Aucun commit appliqué depuis plus d'une heure."}
       - alert: AucuneAvanceeVaArriver
         expr: >-
-          time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"} > 2700
-          and time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"} <= 3600
+          time() - max(empire_gitops_dernier_applique_timestamp_secondes) > 2700
+          and time() - max(empire_gitops_dernier_applique_timestamp_secondes) <= 3600
         labels: {severity: avertir, objectif: avancee-par-heure}
         annotations: {summary: "Rien d'appliqué depuis 45 min : l'objectif d'une avancée par heure va glisser dans 15 min."}
       # Tous les SLO de slo/*.yaml : le budget d'erreur brûle trop vite (deux fenêtres, pour ne pas crier sur un pic).

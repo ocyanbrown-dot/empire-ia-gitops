@@ -20,7 +20,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: page, objectif: commit-sous-5min, machine: vps}
             exp_annotations:
-              summary: "Le dernier commit vert a mis 6m 40s pour arriver sur le VPS (objectif 5 min)."
+              summary: "Le dernier commit vert a mis 6m 40s pour être appliqué (objectif 5 min)."
       - eval_time: 5m
         alertname: SloBudgetBruleVite
         exp_alerts:
@@ -30,6 +30,39 @@ tests:
       - eval_time: 66m
         alertname: AucuneAvanceeDepuis1h
         exp_alerts:
-          - exp_labels: {severity: page, objectif: avancee-par-heure, machine: vps}
+          - exp_labels: {severity: page, objectif: avancee-par-heure}
             exp_annotations:
-              summary: "Aucun commit appliqué sur le VPS depuis plus d'une heure."
+              summary: "Aucun commit appliqué depuis plus d'une heure."
+  # Issue #113 : la tour est le contrôleur. Le VPS garde un vieux délai (400 s) d'un passage ancien ; la tour, qui a
+  # appliqué en dernier, est à 120 s : pas d'alerte. Quand la tour dépasse 300 s, l'alerte porte machine=tour.
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="vps"}'
+        values: '400x20'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
+        values: '0x20'
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="tour"}'
+        values: '120x9 400x10'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="tour"}'
+        values: '100x20'
+      - series: 'empire_gitops_passage_code_sortie{machine="vps"}'
+        values: '2x20'
+      - series: 'empire_gitops_passage_fin_timestamp_secondes{machine="vps"}'
+        values: '0x20'
+      - series: 'empire_gitops_passage_code_sortie{machine="tour"}'
+        values: '0x20'
+      - series: 'empire_gitops_passage_fin_timestamp_secondes{machine="tour"}'
+        values: '100x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: GitopsCommitTropLent
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: GitopsDernierPassageEnEchec
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: GitopsCommitTropLent
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: commit-sous-5min, machine: tour}
+            exp_annotations:
+              summary: "Le dernier commit vert a mis 6m 40s pour être appliqué (objectif 5 min)."
