@@ -35,6 +35,9 @@ ansible_pull_tour_known_hosts: "{{ ansible_facts.env.HOME }}/.ssh/known_hosts_gi
 
 ansible_pull_tour_journal: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.log"
 ansible_pull_tour_resume: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.resume"
+# Repère d'un passage en échec : le même commit est rejoué toutes les N minutes tant qu'il est là.
+ansible_pull_tour_echec: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.echec"
+ansible_pull_tour_reessai_minutes: 10
 ansible_pull_tour_resume_vps: "/home/{{ utilisateur }}/empire-ia/etat/resume_gitops_tour.txt"
 ansible_pull_tour_etat_vps: "/home/{{ utilisateur }}/empire-ia/etat"
 
