@@ -9,3 +9,4 @@ Configuration du dépôt par le skill setup-matt-pocock-skills : bloc « Agent s
 (suivi des issues, étiquettes de tri, documents du domaine), étiquettes de tri et `architecture` créées sur GitHub.
 Fiche de charte 366 (cadencé : au moins une issue architecture par 72 h, lue par Gatus dans l'API GitHub). Mise à jour
 des skills : `npx skills@1.10.1 update -p -y`, puis PR (Renovate ne sait pas recopier les fichiers d'un skill).
+- FOCUS point 4 : [F-15] nomme le journal privé de Hermes, le dépôt GitHub privé empire-ia-journal (un fichier par jour, lu par le serveur MCP GitHub de Hermes). Aucun contenu du journal dans ce dépôt public. Refs #109.

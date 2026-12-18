@@ -46,4 +46,6 @@ Règles de travail qui vont avec :
 - [F-15] Ocyan 18/12 10:03Z : « hermes doit être au courant de tout ce qu'on fait. pas lui personnellement mais il doit y
   avoir des traces de tout ce que je te dis ici et de tout ce qu'on fait/ ce qu'on essaye de faire / les défis / les
   blocages ». Ce journal est personnel : il ne va jamais dans ce dépôt, public depuis le 18/12 ; il va dans un stockage
-  privé que Hermes lit (choix noté dans l'issue #109).
+  privé que Hermes lit : le dépôt GitHub privé ocyanbrown-dot/empire-ia-journal (Ocyan 18/12 14:03Z « j'ai dit oui
+  pour créer le GitHub privé »), un fichier par jour journal/AAAA/AAAA-MM-JJ.md, lu par Hermes avec son serveur MCP
+  GitHub (rôle hermes_config). Avant de reprendre un travail, Hermes lit le fichier du jour et celui de la veille.
