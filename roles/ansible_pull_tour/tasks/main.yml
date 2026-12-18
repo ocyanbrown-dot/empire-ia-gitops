@@ -97,6 +97,59 @@
     - ansible_pull_tour_controleur | bool
     - ansible_pull_tour_vps_cle.content is defined
 
+- name: Mitogen pour le contrôleur de la tour (mitogen-hq/mitogen), dans un dossier de godadmin
+  ansible.builtin.shell: |
+    set -eu
+    D="{{ ansible_pull_tour_mitogen_dossier }}"; V="{{ ansible_pull_tour_mitogen_version }}"
+    P="{{ ansible_pull_tour_venv }}/bin/python"
+    if [ "$(PYTHONPATH="$D" "$P" -c 'import importlib.metadata as m; print(m.version("mitogen"))' 2>/dev/null)" = "$V" ]; then
+      echo DEJA; exit 0
+    fi
+    rm -rf "$D.neuf"; "$P" -m pip install -q --disable-pip-version-check --target "$D.neuf" "mitogen==$V"
+    rm -rf "$D"; mv "$D.neuf" "$D"; echo INSTALLE
+  args:
+    executable: /bin/bash
+  register: ansible_pull_tour_mitogen_pip
+  changed_when: "'INSTALLE' in ansible_pull_tour_mitogen_pip.stdout"
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_mitogen | bool
+    - ansible_pull_tour_bin.stat.exists
+    - not ansible_check_mode
+
+- name: Dossier du fichier d'activation de Mitogen
+  ansible.builtin.file:
+    path: "{{ ansible_pull_tour_mitogen_env | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Coupure de Mitogen sur la tour (passage cassé sous Mitogen)
+  ansible.builtin.stat:
+    path: "{{ ansible_pull_tour_mitogen_env }}.coupe"
+  register: ansible_pull_tour_mitogen_coupe
+
+- name: Mitogen activé pour les passages de la tour contrôleur (lu par l'unité, EnvironmentFile)
+  ansible.builtin.copy:
+    dest: "{{ ansible_pull_tour_mitogen_env }}"
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle ansible_pull_tour). Python ouvert en tout temps : stratégie mitogen_linear.
+      PYTHONPATH={{ ansible_pull_tour_mitogen_dossier }}
+      ANSIBLE_STRATEGY=mitogen_linear
+      ANSIBLE_STRATEGY_PLUGINS={{ ansible_pull_tour_mitogen_dossier }}/ansible_mitogen/plugins/strategy
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_mitogen | bool
+    - ansible_pull_tour_mitogen_pip is succeeded
+    - ansible_pull_tour_mitogen_pip is not skipped
+    - not ansible_pull_tour_mitogen_coupe.stat.exists
+
+- name: Mitogen retiré des passages de la tour (pas contrôleur, ou Mitogen désactivé)
+  ansible.builtin.file:
+    path: "{{ ansible_pull_tour_mitogen_env }}"
+    state: absent
+  when: not (ansible_pull_tour_controleur | bool and ansible_pull_tour_mitogen | bool)
+
 - name: Unités ansible-pull de la tour (service + minuterie)
   ansible.builtin.template:
     src: "{{ item }}.j2"
