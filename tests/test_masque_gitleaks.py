@@ -150,3 +150,14 @@ def test_config_gitleaks_garde_le_motif_de_l_ancien_masque():
     assert re.search(r"(?m)^useDefault\s*=\s*true", conf)
     for morceau in ("sk-ant-", "BEGIN [A-Z ]*PRIVATE KEY", "AKIA[0-9A-Z]{16}", "ghp_", "xox[abp]-"):
         assert morceau in conf, morceau
+
+
+def test_comparaison_avec_l_ancien_masque(tmp_path):
+    home, gl = preparer(tmp_path)
+    vieux = tmp_path / "ancien.json"
+    vieux.write_text(json.dumps({"genere": "x", "nb": 2,
+                                 "chemins": [str(home / "empire-ia/cle.txt"), str(home / "empire-ia/oubli.db")]}))
+    rap = tmp_path / "rapport.txt"
+    passer(home, gl, tmp_path, "--comparer", str(vieux), "--rapport", str(rap))
+    t = rap.read_text()
+    assert "cachés par l'ancien et pas par gitleaks : 1" in t and "oubli.db" in t

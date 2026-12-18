@@ -27,6 +27,7 @@ roles/graphiti_tour/files/preuve_graphiti.py
 roles/hermes_plugins/files/canari/canari_final_kanban.py
 roles/hermes_plugins/files/canari/flow_canari_garde.py
 roles/hermes_plugins/files/empire-garde-sortie/__init__.py
+roles/masque_connecteur/files/masque_gitleaks.py
 roles/models_dev/templates/models-dev.sh.j2
 roles/passage_litellm/files/preuve_passage.py
 roles/prefect_worker/files/canari_prefect.py

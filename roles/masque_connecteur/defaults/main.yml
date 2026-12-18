@@ -1,0 +1,13 @@
+---
+# Masque du connecteur « Cloudfare MPC » par gitleaks (remplace generer_masque.py, pièce maison). 18/12 : d'abord en
+# ombre (masque_connecteur_ombre: true) : il écrit son propre masque et le compare à l'ancien, sans toucher mcp-duet.
+# La bascule (mcp-duet lit ce masque, l'ancien arrêté) vient seulement après la preuve, dans un autre commit.
+masque_connecteur_ombre: true
+masque_connecteur_gitleaks: "{{ ansible_facts.env.HOME }}/.local/bin/gitleaks"
+masque_connecteur_libexec: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia"
+masque_connecteur_dossier: "{{ dossier_empire }}/masque_connecteur"
+masque_connecteur_ancien: "{{ dossier_empire }}/vole/mcp-duet/masque.json"
+masque_connecteur_rapport: "{{ dossier_empire }}/etat/masque_gitleaks.txt"
+# Décalé de l'ancien masque (:00 et :30) pour ne pas s'empiler sur lui pendant l'ombre.
+masque_connecteur_calendrier: "*:15,45"
+masque_connecteur_cpu_quota: "25%"

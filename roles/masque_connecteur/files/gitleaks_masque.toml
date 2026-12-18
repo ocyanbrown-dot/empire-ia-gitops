@@ -1,0 +1,11 @@
+# Règles de gitleaks pour le masque du connecteur : toutes celles de gitleaks, plus le motif de l'ancien masque maison
+# (generer_masque.py) pour ne rien cacher de moins que lui.
+title = "masque du connecteur mcp-duet"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ancien-masque-connecteur"
+description = "Motif de l'ancien masque (clés Anthropic, OpenAI, Telegram, GitHub, Slack, AWS, clés privées, VAR=valeur)"
+regex = '''sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{32,}|BEGIN [A-Z ]*PRIVATE KEY|[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}|(API_KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z_]*=["']?[A-Za-z0-9/+_.-]{16,}|ghp_[A-Za-z0-9]{30,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}'''
