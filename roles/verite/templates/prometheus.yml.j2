@@ -4,6 +4,9 @@ global:
   scrape_interval: 30s
   evaluation_interval: 30s
   external_labels: {verificateur: prometheus-tour}
+  # Histogrammes natifs et mesures de chaque collecte (Prometheus 3.x, réglages de configuration officiels).
+  scrape_native_histograms: true
+  extra_scrape_metrics: true
 rule_files:
   - "{{ verite_conf }}/regles/sloth/*.yaml"
   - "{{ verite_conf }}/regles/verite.yml"
@@ -36,6 +39,15 @@ scrape_configs:
 {% for m, cible in verite_machines.items() %}
       - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
 {% endfor %}
+  # blackbox, sonde icmp : le VPS répond-il au ping par le maillage (hors HTTP) ?
+  - job_name: icmp_maillage
+    metrics_path: /probe
+    params: {module: [icmp]}
+    static_configs: [{targets: ["{{ verite_vps_maillage }}"], labels: {machine: vps}}]
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {source_labels: [__param_target], target_label: instance}
+      - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
   - job_name: canaris
     metrics_path: /probe
     params: {module: [http_2xx]}

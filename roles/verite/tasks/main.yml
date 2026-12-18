@@ -56,6 +56,12 @@
     mode: "0644"
   register: verite_slo_copie
 
+- name: Sloth valide les objectifs avant de les compiler (sloth validate)
+  ansible.builtin.command:
+    argv: ["{{ verite_sloth }}", validate, --no-log, -i, "{{ verite_conf }}/slo", -n, '\.yaml$']
+  changed_when: false
+  when: not ansible_check_mode
+
 - name: Sloth compile les objectifs en règles Prometheus (à chaque passage)
   ansible.builtin.command:
     argv: ["{{ verite_sloth }}", generate, --no-log, -i, "{{ verite_conf }}/slo", -n, '\.yaml$', -o, "{{ verite_conf }}/regles/sloth"]
@@ -98,10 +104,12 @@
     src: "{{ item.src }}"
     dest: "{{ verite_conf }}/{{ item.dest }}"
     mode: "0600"
+    # Une configuration refusée par l'outil officiel ne remplace jamais celle qui tourne.
+    validate: "{{ item.validate | default(omit) }}"
   loop:
-    - {src: prometheus.yml.j2, dest: prometheus.yml}
+    - {src: prometheus.yml.j2, dest: prometheus.yml, validate: "{{ verite_prometheus_bin }}/promtool check config %s"}
     - {src: regles_verite.yml.j2, dest: regles/verite.yml}
-    - {src: alertmanager.yml.j2, dest: alertmanager.yml}
+    - {src: alertmanager.yml.j2, dest: alertmanager.yml, validate: "{{ verite_alertmanager_bin }}/amtool check-config %s"}
     - {src: blackbox.yml.j2, dest: blackbox.yml}
   loop_control: {label: "{{ item.dest }}"}
   no_log: true
@@ -117,12 +125,12 @@
   changed_when: false
   when: not ansible_check_mode
 
-- name: Unités des trois services
+- name: Unités des services (Prometheus, Alertmanager, blackbox, interface de Sloth)
   ansible.builtin.template:
     src: "verite-{{ item }}.service.j2"
     dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/verite-{{ item }}.service"
     mode: "0644"
-  loop: [prometheus, alertmanager, blackbox]
+  loop: [prometheus, alertmanager, blackbox, sloth]
   register: verite_unites
 
 - name: Services actifs et lancés au démarrage (relancés si leur unité ou leur config a changé)
@@ -132,7 +140,7 @@
     enabled: true
     state: "{{ 'restarted' if (verite_unites.changed or verite_confs.changed or verite_archives.changed) else 'started' }}"
     daemon_reload: "{{ verite_unites.changed }}"
-  loop: [blackbox, alertmanager, prometheus]
+  loop: [blackbox, alertmanager, prometheus, sloth]
   when: not ansible_check_mode
 
 - name: Prometheus prêt

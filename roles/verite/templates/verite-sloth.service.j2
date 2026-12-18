@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérité : interface de Sloth (rôle verite du dépôt GitOps, toutes les fonctions, 18/12)
+After=verite-prometheus.service
+[Service]
+ExecStart={{ verite_sloth_commande }}
+Restart=on-failure
+RestartSec=30
+Nice=10
+[Install]
+WantedBy=default.target
