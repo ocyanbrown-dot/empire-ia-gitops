@@ -39,3 +39,50 @@
     state: "{{ 'restarted' if atop_reglage.changed else 'started' }}"
   become: true
   when: not ansible_check_mode
+
+- name: Cause du swap plein et swap vidé une fois (tour seulement, oui d'Ocyan 18/12 14:03Z)
+  when:
+    - inventory_hostname in atop_swap_vider_sur
+    - not ansible_check_mode
+  block:
+    - name: Dossier du rapport (lisible par l'utilisateur, recopié sur le VPS par la minuterie eau-cause)
+      ansible.builtin.file:
+        path: "{{ atop_swap_rapport | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Script de la cause du swap (colle autour d'atopsar et atop -P PRM)
+      ansible.builtin.copy:
+        src: swap_cause.py
+        dest: /usr/local/libexec/empire-swap-cause.py
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+
+    - name: Essai du script sans atop
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, /usr/local/libexec/empire-swap-cause.py, --tester]
+      register: atop_swap_essai
+      changed_when: false
+      failed_when: atop_swap_essai.rc != 0 or 'SWAP_OK' not in atop_swap_essai.stdout
+
+    - name: Cause lue dans atop, puis swap vidé une seule fois si la RAM disponible suffit
+      ansible.builtin.command:
+        argv: "{{ ['/usr/bin/python3', '/usr/local/libexec/empire-swap-cause.py', '--appliquer', '--jours'] + atop_swap_jours }}"
+        creates: /var/lib/empire-swap/vide
+      register: atop_swap_cause
+      become: true
+
+    - name: Rapport écrit (la minuterie eau-cause le recopie dans etat/swap_tour.txt du VPS)
+      ansible.builtin.copy:
+        content: "{{ atop_swap_cause.stdout }}\n"
+        dest: "{{ atop_swap_rapport }}"
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      when: atop_swap_cause is not skipped

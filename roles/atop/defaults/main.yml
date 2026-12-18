@@ -3,3 +3,10 @@
 # Une photo par minute, gardée 28 jours : quel processus, quelle commande, quelle unité a pris le processeur.
 atop_intervalle: 60
 atop_jours: 28
+# Swap de la tour plein à 99 % depuis le 17/12 (eau.txt : SATURÉ). Ocyan 18/12 14:03Z : « j'ai dit oui pour vider le
+# swap de la tour » (sudo), et « C'est quoi qui a causé cette situation-là? ». swap_cause.py lit la cause dans
+# l'historique d'atop (atopsar -m, atop -P PRM), puis vide le swap UNE fois (swapoff -a, swapon -a ; rien n'est
+# supprimé, les pages reviennent en RAM), seulement si la RAM disponible dépasse le swap utilisé de 1,5 Gio.
+atop_swap_vider_sur: [tour]
+atop_swap_jours: ["20261216", "20261217", "20261218"]
+atop_swap_rapport: "/var/log/empire-swap/swap_{{ inventory_hostname }}.txt"
