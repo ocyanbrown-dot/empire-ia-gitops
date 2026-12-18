@@ -45,7 +45,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    « Ok, ça part, on va voir le résultat ». Peut-être une 50aine de fois. » Méthode (mattpocock/skills, tdd et
    diagnosing-bugs, étoiles non revérifiées) : chaque changement commence par un test qui échoue et montre le défaut
    (rouge), puis le correctif, puis le même test vert. Le message de la PR cite le test rouge puis le test vert. Aucun
-   lancement sans test qui dit d'avance ce qui doit changer.
+   lancement sans test qui dit d'avance ce qui doit changer. Barrière en CI : ci/preuve_rouge_vert.py ([F-16]).
 8. [R-08] **18/12, une seule pièce à la fois : l'eau jusqu'à EN SERVICE.** Ocyan 18/12 14:25Z : « j'interdis de lancer
    plusieurs modules en même temps tant que l'eau est pas réellement opérationnelle, réellement en service … Mon
    portable est prêt à avoir de la charge CPU … tout ce qui nous limite d'avancer plus vite, c'est le bordel de CPU. »
