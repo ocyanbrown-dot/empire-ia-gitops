@@ -1,0 +1,10 @@
+# Géré par Ansible (empire-ia-gitops, rôle ansible_pull_tour).
+[Unit]
+Description=Battements Gatus joués par la tour sur le VPS, {{ ansible_pull_tour_battements_frequence }}
+
+[Timer]
+OnCalendar={{ ansible_pull_tour_battements_frequence }}
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

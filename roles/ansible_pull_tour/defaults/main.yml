@@ -71,3 +71,5 @@ ansible_pull_tour_mitogen: true
 ansible_pull_tour_mitogen_version: "0.3.55"
 ansible_pull_tour_mitogen_dossier: "{{ ansible_facts.env.HOME }}/.local/share/empire-mitogen"
 ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gitops-tour-mitogen.env"
+# Battements Gatus joués par la tour sur le VPS quand elle est le contrôleur (même cadence que gitops_battements_frequence).
+ansible_pull_tour_battements_frequence: "*:0/20"

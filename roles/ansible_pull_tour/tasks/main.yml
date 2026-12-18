@@ -236,6 +236,29 @@
     - ansible_pull_tour_bin.stat.exists
     - not (ansible_check_mode and ansible_pull_tour_unites.changed)
 
+# L'eau (18/12) : les battements Gatus du VPS (dérive, règles de Hermes) sont joués par la tour quand elle est le
+# contrôleur. Le VPS saute les siens tant que le repère de la tour est frais (rôle ansible_pull).
+- name: Unités des battements joués par la tour sur le VPS
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop: [empire-battements-tour.service, empire-battements-tour.timer]
+  register: ansible_pull_tour_battements
+  when: ansible_pull_tour_controleur | bool
+
+- name: Minuterie des battements de la tour active (contrôleur), arrêtée sinon
+  ansible.builtin.systemd_service:
+    name: empire-battements-tour.timer
+    scope: user
+    enabled: "{{ ansible_pull_tour_controleur | bool }}"
+    state: "{{ ('restarted' if ansible_pull_tour_battements.changed else 'started') if ansible_pull_tour_controleur | bool else 'stopped' }}"
+    daemon_reload: "{{ ansible_pull_tour_battements.changed | default(false) }}"
+  failed_when: false
+  when:
+    - ansible_pull_tour_bin.stat.exists
+    - not (ansible_check_mode and ansible_pull_tour_battements.changed | default(false))
+
 - name: Bilan du dernier passage de la tour
   ansible.builtin.slurp:
     src: "{{ ansible_pull_tour_resume }}"

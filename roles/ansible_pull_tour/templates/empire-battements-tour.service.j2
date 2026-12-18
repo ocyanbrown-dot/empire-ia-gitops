@@ -1,0 +1,22 @@
+# Géré par Ansible (empire-ia-gitops, rôle ansible_pull_tour). Ne pas modifier à la main : modifier le dépôt.
+[Unit]
+Description=Battements Gatus de la dérive et des règles de Hermes, joués par la tour (contrôleur) sur le VPS
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+CPUWeight={{ ansible_pull_tour_cpu_poids }}
+Environment=ANSIBLE_COLLECTIONS_PATH={{ ansible_pull_tour_collections }}
+Environment=ANSIBLE_LOG_PATH=%h/.cache/empire-battements-tour.ansible.log
+Environment=ANSIBLE_NOCOLOR=1
+EnvironmentFile=-{{ ansible_pull_tour_mitogen_env }}
+# L'eau (18/12) : empire-battements.service tournait ansible-playbook sur le VPS toutes les 20 min, 70 s de CPU du VPS
+# par passage (etat/eau_cause_vps.txt, 05:10 ET). Ici le Python d'Ansible tourne sur la tour ; le VPS n'exécute que les
+# modules. Mêmes tâches (--tags battements), depuis la copie du dépôt de la tour. Passage de la tour en cours
+# (verrou pris) : rien, il envoie lui-même ces battements. Le VPS reprend seul si la tour se tait (repère, relais).
+SuccessExitStatus=75
+WorkingDirectory={{ ansible_pull_tour_clone }}
+ExecStart=/usr/bin/flock -n -E 75 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-playbook -i inventory/hosts.yml --limit vps -e gitops_controleur=tour --tags battements --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+StandardOutput=append:%h/.cache/empire-battements-tour.log
+StandardError=append:%h/.cache/empire-battements-tour.log
