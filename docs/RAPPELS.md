@@ -60,3 +60,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    reste DÉCIDÉ parce que sa fiche le cherche au mauvais endroit. Remplacement prévu après l'eau : alertes de brûlure
    Sloth dans Prometheus pour la condition « SLO tenu », Backstage Tech Insights comme calculateur des niveaux.
    compte_modules.py n'est pas supprimé tant que le remplaçant ne fait pas le travail.
+10. [R-10] **18/12, la règle de l'eau.**
+   l'eau = Nomad (répartition de charge) ; Prefect = orchestration.
+   Ocyan 18/12 18:15Z : « Juste à dire que l'eau, c'est nomade. » et 18:16Z : « Non, t'es trop extrémiste. Mais ce
+   que j'appelais low [l'eau], c'était le module qui fait en sorte que la charge se répartit sur tous les appareils … Mais prefect, c'est bien aussi. »
+   Nomad décide où tourne le travail (le plus de place libre) ; Prefect garde les étapes, les horaires, les reprises et
+   le cache. Les workers Prefect ne sont pas forcés dans Nomad.

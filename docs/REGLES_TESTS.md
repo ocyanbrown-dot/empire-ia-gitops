@@ -70,3 +70,4 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-07 | `motif:ci/verifs.sh:python3 ci/preuve_rouge_vert.py pr` | exécution | même règle que F-16 : une PR de code apporte un test pytest rouge sur main puis vert sur la tête |
 | R-08 | `sans test` | sans test | une seule pièce à la fois : rien dans le dépôt ne dit encore quelle pièce est en cours |
 | R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
+| R-10 | `eau_nomad_prefect` | statique | aucun job Nomad en service ne lance un worker Prefect ; la règle est écrite dans FOCUS.md et RAPPELS.md |
