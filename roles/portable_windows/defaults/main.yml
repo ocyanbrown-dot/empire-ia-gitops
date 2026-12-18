@@ -43,15 +43,16 @@ prefect_portable_profil_systeme: 'C:\Windows\System32\config\systemprofile\.pref
 # les heures, par Prefect sur la file portable. Somme SHA-256 lue dans trufflehog_<version>_checksums.txt officiel.
 # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
 trufflehog_version_portable: "3.100.1"
-trufflehog_portable_depot: "https://github.com/trufflesecurity/trufflehog/releases/download"
+trufflehog_portable_depot: "https://github.com/trufflesecurity/trufflehog"
 trufflehog_portable_archive: >-
-  {{ trufflehog_portable_depot }}/v{{ trufflehog_version_portable }}/trufflehog_{{ trufflehog_version_portable }}_windows_amd64.tar.gz
+  {{ trufflehog_portable_depot }}/releases/download/v{{ trufflehog_version_portable }}/trufflehog_{{ trufflehog_version_portable }}_windows_amd64.tar.gz
 trufflehog_portable_sha256: "c09bf4660d3d38adb270932bb5cd58ee572867b315cf70dccfe3d217654016ea"
 # TruffleHog clone avec git ; le portable n'en a pas : MinGit (git-for-windows/git, archive officielle portable, sans
 # installeur). Somme SHA-256 calculée le 18/12 sur l'archive officielle de la version.
 # renovate: datasource=github-releases depName=git-for-windows/git extractVersion=^v(?<version>\d+\.\d+\.\d+)\.windows\.1$
 mingit_version_portable: "2.56.1"
-mingit_portable_depot: "https://github.com/git-for-windows/git/releases/download"
-mingit_portable_archive: "{{ mingit_portable_depot }}/v{{ mingit_version_portable }}.windows.1/MinGit-{{ mingit_version_portable }}-64-bit.zip"
+mingit_portable_depot: "https://github.com/git-for-windows/git"
+mingit_portable_archive: >-
+  {{ mingit_portable_depot }}/releases/download/v{{ mingit_version_portable }}.windows.1/MinGit-{{ mingit_version_portable }}-64-bit.zip
 mingit_portable_sha256: "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
 portable_outils: 'C:\empire-ia\outils'
