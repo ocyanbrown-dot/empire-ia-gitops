@@ -83,3 +83,6 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-16 | `niveau_mesure_seulement` | statique | point 1 : aucun niveau ni compte sans le vérificateur indépendant (Sloth, Tech Insights), lecture et heure citées ; un chiffre du compteur maison porte l'avertissement [R-09] |
 | R-16 | `cause_verifiee_seulement` | statique | point 2 : aucune hypothèse envoyée comme cause ; vérifier d'abord (diagnosing-bugs) ou ne rien dire |
 | R-16 | `trou_au_plan` | statique | point 3 : le plan a sa section 12 et son tableau des trous (trouvé, preuve, module officiel, étape) ; point 4 renvoie à [R-15] |
+| R-17 | `nomad_par_defaut` | statique | RAPPELS.md garde les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z) et les quatre points |
+| R-17 | `hors_nomad_exception` | statique | tout fichier d'unité systemd (.service, .timer) ou compose posé par un rôle est une exception écrite (catégorie et raison) ou dans la liste figée « à migrer », qui ne peut pas grandir ; partiel : un conteneur lancé par une commande dans une tâche n'est pas vu |
+| R-17 | `nomad_reglages` | statique | le rôle nomad impose spread par l'API à chaque passage et réserve le CPU selon les plafonds (VPS 30, tour 85, portable 85) depuis la puissance mesurée par Nomad |

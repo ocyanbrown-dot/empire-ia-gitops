@@ -112,3 +112,20 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
       heure, sa preuve et son module officiel, avant d'être annoncé.
    4. Pannes connues d'abord : avant chaque module, les pannes connues sont lues et écrites, selon [R-15]
       (docs/erreurs_connues/, section 5.1 du plan).
+17. [R-17] **18/12, Nomad distribue tout le travail, par défaut.**
+   Ocyan 18/12 21:42Z : « bah il faut que ça se fasse tout seul par défault. il ne faut pas qu'on est a niaiser avec
+   ça. il faut que ce soit EN SERVICE de base base base. comme ça c'est nomad qui distribue tout le travail
+   équitablement. » 21:43Z : « on s'assure donc de terminé tout travail en cours ou si possible de l'arrêter a un
+   checkpoint ou il peut reprendre sur nomad par défault. » 21:44Z : « c'est la priorité. comment mettre mettre nomad
+   par défault? et assigner comme orchestrateur de la charge de travail? »
+   1. Tout nouveau service ou travail de module se déploie comme job Nomad, sans machine imposée : Nomad le place
+      (algorithme spread, imposé à chaque passage par le rôle nomad) dans la place libre sous les plafonds, réservés
+      dans chaque client Nomad (VPS 30 %, tour 85 %, portable 85 % et sur le secteur seulement).
+   2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf
+      exception écrite avec sa raison dans ci/regles/hors_nomad_exceptions.txt : il lit les fichiers d'une machine,
+      c'est une sonde du noyau, c'est le cerveau de Hermes, ou c'est l'entrée Internet. Les services d'avant la règle
+      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre.
+   3. Les workers Prefect tournent comme jobs Nomad, un par machine ; Prefect donne chaque exécution au worker libre du
+      pool (aucune intégration officielle Prefect vers Nomad n'existe, rien d'inventé).
+   4. Aucun travail perdu ni repris de zéro : un travail en cours se termine, ou s'arrête à un point de reprise
+      (résultats Prefect persistés et cache, arrêt propre de Nomad) et reprend sur Nomad.
