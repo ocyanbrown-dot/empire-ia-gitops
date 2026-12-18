@@ -1,0 +1,25 @@
+# Géré par GitOps (rôle gatus_preuves). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Remplace ruche-sentinelle (pièce maison, arrêtée par le rôle modules_retires) : le maillage est sondé par Gatus
+# sur les API officielles de Headscale (juanfont/headscale, /health) et de Nomad (hashicorp/nomad, /v1/status/leader,
+# /v1/nodes). Pas de sonde de réveil (Wake-on-LAN) ni de réparation WireGuard : aucun remplaçant officiel posé.
+endpoints:
+  - name: headscale-sante
+    group: maillage
+    url: "{{ maillage_headscale_url }}/health"
+    interval: {{ maillage_intervalle }}
+    conditions: ["[STATUS] == 200"]
+    alerts: [{type: custom}]
+{% for nom, adresse in maillage_nomad.items() %}
+  - name: nomad-leader-{{ nom }}
+    group: maillage
+    url: "{{ adresse }}/v1/status/leader"
+    interval: {{ maillage_intervalle }}
+    conditions: ["[STATUS] == 200", "len([BODY]) > 2"]
+    alerts: [{type: custom}]
+{% endfor %}
+  - name: nomad-noeuds-prets
+    group: maillage
+    url: "{{ maillage_nomad.vps }}/v1/nodes?filter=Status%3D%3D%22ready%22"
+    interval: {{ maillage_intervalle }}
+    conditions: ["[STATUS] == 200", "len([BODY]) >= {{ maillage_noeuds_min }}"]
+    alerts: [{type: custom}]
