@@ -290,6 +290,8 @@
     - name: Essai de la source monitor de approfondissement (sortie stable, réveil seulement sur changement)
       ansible.builtin.command:
         argv: [bash, "{{ role_path }}/files/essai_approfondissement_sujet.sh"]
+      # Essai des fichiers du dépôt : sur le contrôleur, où role_path existe (la tour applique au VPS, 18/12).
+      delegate_to: localhost
       register: production_flux_sujet
       changed_when: false
       failed_when: production_flux_sujet.rc != 0 or 'SUJET_OK' not in production_flux_sujet.stdout
@@ -299,6 +301,8 @@
     - name: Essai du filtre de réveil de heartbeat-ame (réveil seulement sur un changement)
       ansible.builtin.command:
         argv: [bash, "{{ role_path }}/files/essai_gate_heartbeat.sh"]
+      # Essai des fichiers du dépôt : sur le contrôleur, où role_path existe (la tour applique au VPS, 18/12).
+      delegate_to: localhost
       register: production_flux_gate
       changed_when: false
       failed_when: production_flux_gate.rc != 0 or 'GATE_OK' not in production_flux_gate.stdout

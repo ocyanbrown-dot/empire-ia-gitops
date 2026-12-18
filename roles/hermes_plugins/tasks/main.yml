@@ -41,6 +41,8 @@
 - name: Essai du canari sur un faux Hermes
   ansible.builtin.command:
     argv: [python3, "{{ role_path }}/files/canari/canari_final_kanban.py", --tester]
+  # Essai des fichiers du dépôt : sur le contrôleur, où role_path existe (la tour applique au VPS, 18/12).
+  delegate_to: localhost
   register: hermes_plugins_essai
   changed_when: false
   check_mode: false
