@@ -13,6 +13,34 @@
   failed_when: false
   check_mode: false
 
+# 18/12 (eau, FOCUS [F-12] point 3) : litellm-glm.service, retirée le 17/12, a tourné 11 fois en 30 min sur le VPS
+# (13,9 % de sa capacité, etat/eau_cause_vps.txt 03:20 ET) : arrêtée et désactivée, quelque chose la relance. Une
+# condition systemd jamais vraie (ConditionPathExists, mécanisme officiel de systemd) l'empêche de démarrer, quel que
+# soit l'appelant, sans supprimer son fichier ; une unité qui la demande (Wants= ou Requires=) démarre quand même, et
+# le journal montre « condition check » à chaque tentative, ce qui nomme l'appelant.
+- name: Dossiers de surcharge des modules retirés (unités utilisateur)
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/.config/systemd/user/{{ item.item }}.d"
+    state: directory
+    mode: "0755"
+  loop: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'ne', 'not-found') | list }}"
+  loop_control: {label: "{{ item.item }}"}
+
+- name: Modules retirés empêchés de redémarrer (condition jamais vraie)
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts['env']['HOME'] }}/.config/systemd/user/{{ item.item }}.d/retire.conf"
+    content: |
+      # Module retiré (inventory/hosts.yml, modules_retires_utilisateur) : ne démarre plus, quel que soit l'appelant.
+      [Unit]
+      ConditionPathExists={{ modules_retires_condition }}
+    mode: "0644"
+  loop: "{{ modules_retires_etat_utilisateur.results | selectattr('stdout', 'ne', 'not-found') | list }}"
+  loop_control: {label: "{{ item.item }}"}
+  notify: Unités utilisateur relues après la surcharge des modules retirés
+
+- name: Surcharge lue par systemd avant l'arrêt
+  ansible.builtin.meta: flush_handlers
+
 - name: Modules retirés (unités utilisateur) arrêtés et désactivés
   ansible.builtin.systemd_service:
     name: "{{ item.item }}"
