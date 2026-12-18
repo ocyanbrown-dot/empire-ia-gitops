@@ -610,7 +610,8 @@
         "memoire_go : $([math]::Round($cs.TotalPhysicalMemory / 1GB, 1))"
         "windows : $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
         "virtualisation_firmware : $($cpu.VirtualizationFirmwareEnabled) ; hyperviseur_present : $($cs.HypervisorPresent)"
-        $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        $moi = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+        $admin = $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
         "session_ssh_admin : $admin"
         foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
           try { "fonction_$f : $((Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction Stop).State)" }
