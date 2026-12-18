@@ -9,6 +9,11 @@ route:
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
       repeat_interval: 10m
+# Une machine muette rend fausses toutes ses autres alertes : seule MachineMuette part pour cette machine.
+inhibit_rules:
+  - source_matchers: ['alertname="MachineMuette"']
+    target_matchers: ['alertname!="MachineMuette"']
+    equal: [machine]
 receivers:
   - name: ntfy
 {% if verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0 %}

@@ -102,11 +102,20 @@ verite_prometheus_commande: >-
   {{ verite_prometheus_bin }}/prometheus --config.file={{ verite_conf }}/prometheus.yml
   --storage.tsdb.path={{ verite_dossier }}/prometheus-donnees --storage.tsdb.retention.time={{ verite_retention }}
   --web.listen-address=127.0.0.1:{{ prometheus_port }} --web.listen-address={{ maillage_ip }}:{{ prometheus_port }}
-  --web.enable-lifecycle
+  --web.enable-lifecycle --web.external-url=http://{{ maillage_ip }}:{{ prometheus_port }}
+  --enable-feature=concurrent-rule-eval,memory-snapshot-on-shutdown,exemplar-storage
+  --config.auto-reload --config.auto-reload-interval=30s --web.enable-remote-write-receiver --web.enable-otlp-receiver
 verite_alertmanager_commande: >-
   {{ verite_alertmanager_bin }}/alertmanager --config.file={{ verite_conf }}/alertmanager.yml
   --storage.path={{ verite_dossier }}/alertmanager-donnees --web.listen-address=127.0.0.1:{{ alertmanager_port }}
-  --cluster.listen-address=
+  --cluster.listen-address= --web.external-url=http://127.0.0.1:{{ alertmanager_port }}
+  --enable-feature=receiver-name-in-metrics,alert-names-in-metrics,group-key-in-metrics --auto-gomemlimit
+# Sloth v0.16.0 : interface web officielle (sloth server), lit les SLO dans Prometheus. Ports à part (8080 et 8081 pris).
+sloth_ui_port: 8082
+sloth_statut_port: 8083
+verite_sloth_commande: >-
+  {{ verite_sloth }} server --prometheus-address=http://127.0.0.1:{{ prometheus_port }}
+  --app-listen-address=127.0.0.1:{{ sloth_ui_port }} --status-listen-address=127.0.0.1:{{ sloth_statut_port }}
 verite_blackbox_commande: >-
   {{ verite_blackbox_bin }}/blackbox_exporter --config.file={{ verite_conf }}/blackbox.yml
   --web.listen-address=127.0.0.1:{{ blackbox_port }}
@@ -128,3 +137,24 @@ verite_objectifs_derive:
     seuil: 3600
     unite: s
     groupe: avancee-par-heure
+# Ocyan 18/12 17:42Z : toutes les fonctions allumées, sauf celles éteintes exprès avec une raison écrite (inventaire sur
+# la doc officielle de chaque version figée, tests/test_verite_fonctions.py).
+verite_fonctions_eteintes:
+  - module: prometheus
+    fonction: "--web.enable-admin-api"
+    raison: "écoute aussi sur le maillage sans authentification : l'API d'administration permettrait d'effacer les données"
+  - module: prometheus
+    fonction: "drapeaux expérimentaux (promql-experimental-functions, mode agent, old-ui)"
+    raison: "expérimentaux ou contraires au rôle de vérificateur (le mode agent n'évalue pas les règles)"
+  - module: alertmanager
+    fonction: "grappe (cluster)"
+    raison: "un seul Alertmanager, sur la tour : la grappe n'a pas de pair et ouvrirait un port pour rien"
+  - module: alertmanager
+    fonction: "time_intervals (heures calmes)"
+    raison: "Ocyan veut l'alerte instantanée sur toute mort (16/12 20:36) : aucune heure calme"
+  - module: blackbox_exporter
+    fonction: "sondes dns, grpc, unix, websocket"
+    raison: "aucune cible de ce type dans le système pour l'instant"
+  - module: sloth
+    fonction: "alertes page/ticket multi-fenêtres"
+    raison: "impossibles au format OpenSLO (doc Sloth : No alerting support) ; demande le format Sloth, décision d'Ocyan"

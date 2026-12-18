@@ -4,6 +4,11 @@ modules:
     prober: http
     timeout: 10s
     http: {preferred_ip_protocol: ip4}
+  # Ping par le maillage (sans root : ping non privilégié, net.ipv4.ping_group_range d'Ubuntu).
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp: {preferred_ip_protocol: ip4}
   # Ouverture TCP seule : sert au diagnostic des routes de la tour (adresse publique, maillage, Internet).
   tcp_connect:
     prober: tcp
