@@ -20,4 +20,7 @@ eau_machines_attendues: [vps, tour, portable]
 # sont déjà sondées par prefect-worker-vps et prefect-worker-tour (rôle gatus_preuves) : pas de doublon.
 eau_files: [commun]
 eau_api_prefect: http://127.0.0.1:4200/api
+# [R-18] Preuve de Nomad par défaut : jobs en cours par machine, lus dans l'API du serveur Nomad (tour), comme le play
+# « Jobs Nomad » qui soumet les jobs depuis le VPS.
+eau_api_nomad: "http://{{ nomad_serveur_adresse }}:4646"
 eau_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
