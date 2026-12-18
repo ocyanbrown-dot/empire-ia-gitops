@@ -17,6 +17,9 @@ EnvironmentFile=-{{ gitops_mitogen_env }}
 # verrou, rien (il envoie lui-même ces battements), prochain essai à la minuterie suivante.
 SuccessExitStatus=75
 WorkingDirectory=%h/.cache/empire-ia-gitops
+# L'eau (18/12) : la tour (contrôleur) joue ces battements elle-même (empire-battements-tour). Repère de la tour de moins
+# de {{ gitops_controleur_relais_min }} min = rien ici (75) ; tour éteinte ou en panne : le VPS reprend seul.
+ExecCondition=/bin/sh -c 'test -z "$$(find {{ gitops_controleur_repere }}.debut {{ gitops_controleur_repere }}.vivant -mmin -{{ gitops_controleur_relais_min }} 2>/dev/null)"'
 ExecStart=/usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-playbook -i inventory/hosts.yml --limit vps --tags battements --skip-tags root{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 StandardOutput=append:%h/empire-ia/etat/ansible-pull.log
 StandardError=append:%h/empire-ia/etat/ansible-pull.log
