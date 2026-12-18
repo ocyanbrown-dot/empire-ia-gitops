@@ -9,6 +9,9 @@
 # Rien de tout ça quand le VPS est le contrôleur.
 - name: Contrôleur, début du passage lancé par la tour
   hosts: vps
+  # 18/12 18:11 ET : ce play lit l'agent Nomad du portable (Windows) par délégation ; sous Mitogen le passage est resté
+  # figé sur cette lecture. Mitogen ne gère pas Windows : stratégie normale (tests/test_portable_sans_mitogen.py).
+  strategy: ansible.builtin.linear
   gather_facts: false
   any_errors_fatal: true
   tags: [always]
@@ -81,6 +84,7 @@
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
       register: gitops_controleur_nomad_serveur
+      timeout: 60
       changed_when: false
       failed_when: false
       check_mode: false
@@ -94,6 +98,7 @@
         if (Test-Path 'C:\nomad\nomad.log') { Get-Content 'C:\nomad\nomad.log' -Tail 40 } else { 'nomad.log absent' }
       register: gitops_controleur_nomad_portable
       delegate_to: portable
+      timeout: 120
       ignore_unreachable: true
       changed_when: false
       failed_when: false
@@ -830,6 +835,7 @@
           "secteur : $secteur (BatteryStatus $($b.BatteryStatus), charge $($b.EstimatedChargeRemaining) %)"
         } else { "secteur : pas de batterie lue" }
       delegate_to: portable
+      timeout: 300
       register: portable_releve_sortie
       changed_when: false
       failed_when: false
