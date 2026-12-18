@@ -27,6 +27,10 @@ permissions:
   contents: read
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
+# 18/12 09:19Z : les 2000 minutes gratuites de GitHub Actions du mois sont épuisées (courriel de GitHub). Ocyan refuse
+# de payer : chaque job tourne sur le runner officiel auto-hébergé (actions/runner), sans frais pour un dépôt privé
+# (doc de facturation GitHub : « Self-hosted runners » restent gratuits). Il vit dans une machine virtuelle Incus jetable
+# de la tour (ci-tour), jamais sur la tour elle-même : les jobs y font sudo, apt et Molecule comme sur un runner GitHub.
 jobs:
   # Ocyan 17/12 19:05 UTC « GO » : chaque PR est liée à son issue. Le corps de la PR doit citer une issue ouverte ou
   # fermée du dépôt (Closes #N, Fixes #N, Resolves #N, ou Refs #N quand l'issue continue après la PR). Sans issue liée,
@@ -35,7 +39,7 @@ jobs:
   issue:
     name: 0. Issue liée
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, tour]
     timeout-minutes: 3
     permissions:
       contents: read
@@ -95,7 +99,7 @@ jobs:
           exit "$ko"
   lint:
     name: 1. ansible-lint et syntaxe
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, tour]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -180,7 +184,7 @@ jobs:
   # tout en un seul passage, comme avant : la branche valide n'avance que sur l'essai complet (sévérité inchangée).
   lots:
     name: 2a. Lots de Molecule à rejouer
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, tour]
     timeout-minutes: 5
     outputs:
       matrice: ${{ steps.lots.outputs.matrice }}
@@ -211,7 +215,7 @@ jobs:
       fail-fast: false
       matrix:
         lot: ${{ fromJSON(needs.lots.outputs.matrice) }}
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, tour]
     timeout-minutes: 40
     env:
       LOTS_ESSAI: ${{ matrix.lot.lots }}
@@ -282,7 +286,7 @@ jobs:
     needs: [lint, molecule]
     # Seulement pour main : une PR ne fait jamais avancer valide.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-26.04
+    runs-on: [self-hosted, tour]
     permissions:
       contents: write
       actions: read
