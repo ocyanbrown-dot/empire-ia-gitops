@@ -40,3 +40,23 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    (roles_a_jouer.py), à partir du commit de référence gitops_reference_depart (group_vars/all.yml) quand aucun
    passage n'est encore noté. Un en-tête de site.yml touché ne rejoue rien. ci/verifs.sh (jamais_tout) refuse toute
    unité qui lance site.yml sans -e gitops_passage=rapide ni --tags.
+7. [R-07] **18/12, test qui échoue d'abord, plus de « ça part, on verra ».** Ocyan 18/12 14:14Z : « ce qui a tout cassé,
+   mon système, c'est la manière de travailler … On répare à l'infini … je sais pas le nombre de fois que tu m'as dit
+   « Ok, ça part, on va voir le résultat ». Peut-être une 50aine de fois. » Méthode (mattpocock/skills, tdd et
+   diagnosing-bugs, étoiles non revérifiées) : chaque changement commence par un test qui échoue et montre le défaut
+   (rouge), puis le correctif, puis le même test vert. Le message de la PR cite le test rouge puis le test vert. Aucun
+   lancement sans test qui dit d'avance ce qui doit changer.
+8. [R-08] **18/12, une seule pièce à la fois : l'eau jusqu'à EN SERVICE.** Ocyan 18/12 14:25Z : « j'interdis de lancer
+   plusieurs modules en même temps tant que l'eau est pas réellement opérationnelle, réellement en service … Mon
+   portable est prêt à avoir de la charge CPU … tout ce qui nous limite d'avancer plus vite, c'est le bordel de CPU. »
+   Seule exception : une dépendance directe de l'eau. La preuve EN SERVICE de l'eau se lit dans les alertes de brûlure
+   de budget générées par Sloth pour le SLO eau dans Prometheus (fenêtre courte), jamais dans une moyenne sur 30 jours
+   ni dans une sonde Gatus verte seule. Le portable et la tour doivent prendre de la charge, mesurée. Ensuite le
+   squelette.
+9. [R-09] **18/12, compteur des niveaux faux, à traiter juste après l'eau.** Ocyan 18/12 14:21Z : « Donc mitogène n'est
+   pas en service??? » et 14:25Z : « rien de maison tolérée. La moyenne sur 30 jours. » Défaut constaté :
+   compte_modules.py (pièce maison) donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure
+   au seuil de la fiche (ansible-pull EN SERVICE avec 20 % d'erreurs sur 5 min pour un budget de 1 %), et Mitogen
+   reste DÉCIDÉ parce que sa fiche le cherche au mauvais endroit. Remplacement prévu après l'eau : alertes de brûlure
+   Sloth dans Prometheus pour la condition « SLO tenu », Backstage Tech Insights comme calculateur des niveaux.
+   compte_modules.py n'est pas supprimé tant que le remplaçant ne fait pas le travail.

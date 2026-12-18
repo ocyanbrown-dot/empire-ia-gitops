@@ -67,3 +67,6 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-04 | `motif:ci/verifs.sh:PAUSE_KANBAN_OK` | exécution | tant que le rappel 4 est ouvert, ci/verifs.sh refuse un kanban.max_spawn de Hermes différent de 0 |
 | R-05 | `motif:host_vars/tour.yml:ansible_pull_tour_controleur: true` | exécution | la tour est le contrôleur d'Ansible, la charge des passages sort du VPS bridé |
 | R-06 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | aucun passage ne rejoue tous les rôles ; roles_a_jouer.py ne rend jamais TOUT |
+| R-07 | `essai:roles/eau/files/eau_mesure.py` | exécution | l'eau, première pièce sous la règle : son essai porte les cas rouges écrits avant chaque correctif |
+| R-08 | `sans test` | sans test | une seule pièce à la fois : rien dans le dépôt ne dit encore quelle pièce est en cours |
+| R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
