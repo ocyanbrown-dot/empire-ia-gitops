@@ -134,3 +134,15 @@ Pour chaque session Claude Code (cloud ou locale) et pour Hermes, dépôt ocyanb
   compte, dépôt privé gratuit sans protection de branche) : c'est la règle ci-dessus qui l'impose.
 - Preuve : etat/coordination.txt (chaque issue ouverte, sa session, en-cours, et le nombre de questions pour Ocyan).
 - Beads (steveyegge/beads) seulement si GitHub s'avère trop lent pour réclamer les tâches.
+
+## Preuve rouge puis vert sur tout changement de code (Ocyan 18/12 14:18Z et 14:19Z)
+
+Ocyan : « je veux des vraies preuves… comment tu vas l'imposer dans le système pour de bon » ; « Gatus peut se tromper.
+Il faut des preuves d'accomplissement ». Skills de Matt Pocock (mattpocock/skills, dans ~/empire-ia/skills/mattpocock
+pour Hermes et .claude/skills pour les sessions) :
+- Avant toute réparation : skill diagnosing-bugs, une commande qui passe au rouge sur le défaut, lancée avant toute
+  hypothèse. Jamais de réparation sur une théorie.
+- Puis skill tdd : un test pytest tests/test_*.py qui échoue sur main, puis le code qui le fait passer.
+- La barrière 1 du dépôt (ci/preuve_rouge_vert.py) refuse toute PR qui change du code sans cette preuve. Quand Hermes
+  confie une tâche de code à la session cloud, la consigne le dit.
+
