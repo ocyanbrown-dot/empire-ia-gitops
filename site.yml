@@ -659,6 +659,25 @@
   roles:
     - osquery
 
+# Zéro maison ([F-17], Ocyan 18/12 18:54Z) : inventaire des pièces maison du VPS, de la tour et du portable par Ansible
+# lui-même (lecture seule), écrit dans etat/pieces_maison.md sur le VPS. Remplace le script maison du 17/12.
+- name: Inventaire des pièces maison (VPS, tour, portable)
+  hosts: vps:tour:portable
+  # Le portable est sous Windows : Mitogen ne le gère pas (18/12), stratégie normale pour ce play.
+  strategy: ansible.builtin.linear
+  gather_subset: [min]
+  ignore_unreachable: true
+  tags: [inventaire_maison]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  roles:
+    - role: inventaire_maison
+      when: "'inventaire_maison' not in passage_saute | default([])"
+
 - name: Réconciliation root (minuterie systemd de root, essai à blanc puis application de la branche valide)
   # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
   # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.

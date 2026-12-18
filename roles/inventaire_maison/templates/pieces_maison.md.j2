@@ -1,0 +1,108 @@
+{#- Zéro maison ([F-17], Ocyan 18/12 18:54Z). Écrit par le rôle inventaire_maison (Ansible, modules officiels), lu par
+    suivi_pieces.py. Une pièce maison = un script à nous (pas un module installé par apt, pip, npm ou une archive
+    officielle). Statut : active = une unité systemd en marche ou activée, une minuterie active, une ligne de crontab,
+    Hermes (cron, config, crochets) ou une tâche planifiée de Windows la lance ; depot = colle livrée par ce dépôt
+    (ci/regles/pieces_depot.txt) ; fichier = rien ne la lance. -#}
+{%- set ignores = '(^|[\\\\/])(node_modules|\\.venv|venv|site-packages|__pycache__|\\.git|dist|build)([\\\\/]|$)' -%}
+{%- set familles = inventaire_maison_doc | regex_findall('^\\| `([^`]+)` \\| ([^|]*) \\| ([^|]*) \\| ([^|]*) \\|', multiline=True) -%}
+{%- set releves = inventaire_maison_releves if inventaire_maison_releves is mapping else (inventaire_maison_releves | from_yaml) -%}
+{%- set ns = namespace(sections=[], actives=0, fichiers=0, depot=0, par=[]) -%}
+{%- for machine in inventaire_maison_machines -%}
+{%-   set r = releves.get(machine) -%}
+{%-   if r is none -%}
+{%-     set ns.sections = ns.sections + [{'machine': machine, 'injoignable': true, 'lignes': []}] -%}
+{%-   else -%}
+{%-     set home = r.home -%}
+{#-     Unités qui tournent : en marche, activées, ou déclenchées par une minuterie active. -#}
+{%-     set lance = namespace(texte='', minuteries=[]) -%}
+{%-     if not r.windows -%}
+{%-       set blocs = (r.unites | default('')) | regex_replace('\\r', '') | split('\n\n') -%}
+{%-       for b in blocs -%}
+{%-         if b is search('(?m)^ActiveState=active') and b is search('(?m)^Triggers=\\S') -%}
+{%-           set lance.minuteries = lance.minuteries + (b | regex_search('(?m)^Triggers=(.*)$', '\\1') | first | split(' ')) -%}
+{%-         endif -%}
+{%-       endfor -%}
+{%-       for b in blocs -%}
+{%-         set id = b | regex_search('(?m)^Id=(\\S+)', '\\1') -%}
+{%-         set id = id | first if id else '' -%}
+{%-         if b is search('(?m)^ActiveState=(active|activating|reloading)') or b is search('(?m)^UnitFileState=enabled')
+              or id in lance.minuteries -%}
+{%-           set lance.texte = lance.texte ~ '\n' ~ b -%}
+{%-         endif -%}
+{%-       endfor -%}
+{%-       set cron = ((r.cron | default('')).splitlines() | reject('match', '\\s*(#|$)') | join('\n')) -%}
+{%-     endif -%}
+{%-     set ln = namespace(l=[]) -%}
+{#-     Portable : C:\empire-ia\outils garde des binaires officiels (TruffleHog, MinGit et leurs scripts). -#}
+{%-     set ign = ignores | replace('|build)', '|build|outils|Lib|Scripts)') if r.windows else ignores -%}
+{%-     for p in r.fichiers | sort | unique if not p is search(ign) -%}
+{%-       set nom = p | win_basename if r.windows else p | basename -%}
+{%-       if r.windows -%}
+{%-         set affiche = p -%}
+{%-         if nom in inventaire_maison_depot -%}
+{%-           set statut, pourquoi = 'depot', 'livrée par le dépôt GitOps' -%}
+{%-         elif p | lower in (r.taches | default('') | lower) -%}
+{%-           set statut, pourquoi = 'active', 'tâche planifiée de Windows' -%}
+{%-         else -%}
+{%-           set statut, pourquoi = 'fichier', 'rien ne la lance' -%}
+{%-         endif -%}
+{%-       else -%}
+{%-         set tilde = '~' ~ p[home | length:] if p.startswith(home ~ '/') else p -%}
+{%-         set variantes = [p, tilde, '%h' ~ p[home | length:]] -%}
+{%-         set affiche = tilde -%}
+{%-         set herm = (r.hermes | default('')) -%}
+{%-         if nom in inventaire_maison_depot -%}
+{%-           set statut, pourquoi = 'depot', 'livrée par le dépôt GitOps' -%}
+{%-         elif variantes | select('in', lance.texte) | list -%}
+{%-           set statut, pourquoi = 'active', 'unité systemd' -%}
+{%-         elif variantes | select('in', cron) | list -%}
+{%-           set statut, pourquoi = 'active', 'crontab' -%}
+{%-         elif variantes | select('in', herm) | list or ('scripts/' ~ nom) in herm
+              or (tilde.startswith('~/.hermes/') and ('"' ~ nom ~ '"') in herm) -%}
+{%-           set statut, pourquoi = 'active', 'Hermes' -%}
+{%-         else -%}
+{%-           set statut, pourquoi = 'fichier', 'rien ne la lance' -%}
+{%-         endif -%}
+{%-       endif -%}
+{%-       set fam = namespace(trouve=false, f=['(à décrire : lire la pièce)', 'à désigner', '-']) -%}
+{%-       for motif, fonction, module, sonde in familles -%}
+{%-         if not fam.trouve and nom is match('^' ~ (motif | regex_escape | replace('\\*', '.*') | replace('\\?', '.')) ~ '$') -%}
+{%-           set fam.trouve = true -%}
+{%-           set fam.f = [fonction | trim, module | trim, sonde | trim] -%}
+{%-         endif -%}
+{%-       endfor -%}
+{%-       set ln.l = ln.l + [{'piece': affiche | replace('|', '/'), 'statut': statut, 'pourquoi': pourquoi,
+                             'faisait': fam.f[0], 'module': fam.f[1], 'sonde': fam.f[2]}] -%}
+{%-     endfor -%}
+{%-     set lignes = ln.l -%}
+{%-     set a = lignes | selectattr('statut', 'equalto', 'active') | list | length -%}
+{%-     set ns.actives = ns.actives + a -%}
+{%-     set ns.fichiers = ns.fichiers + (lignes | selectattr('statut', 'equalto', 'fichier') | list | length) -%}
+{%-     set ns.depot = ns.depot + (lignes | selectattr('statut', 'equalto', 'depot') | list | length) -%}
+{%-     if a -%}{%- set ns.par = ns.par + [machine ~ ' ' ~ a] -%}{%- endif -%}
+{%-     set ns.sections = ns.sections + [{'machine': machine, 'injoignable': false, 'lignes': lignes}] -%}
+{%-   endif -%}
+{%- endfor -%}
+# Pièces maison ({{ inventaire_maison_quand }}), relevé d'Ansible sur {{ inventaire_maison_machines | join(', ') }}
+
+Pièces maison qui tournent encore : {{ ns.actives }}{% if ns.par %} ({{ ns.par | join(', ') }}){% endif %}
+
+Fichiers maison que rien ne lance : {{ ns.fichiers }}
+Colle livrée par le dépôt (ci/regles/pieces_depot.txt) : {{ ns.depot }}
+
+Chaque pièce qui tourne sort dans le lot du module officiel qui la remplace, une fois ce module prouvé EN SERVICE
+(docs/FOCUS.md [F-17]). Famille et module : premier motif de docs/PIECES_MAISON.md qui correspond au nom.
+{% for s in ns.sections %}
+
+{% if s.injoignable %}
+## {{ s.machine }} : injoignable à {{ inventaire_maison_quand }}, pas relevée
+{% else %}
+## {{ s.machine }} : {{ s.lignes | length }}
+
+| pièce | statut | pourquoi | ce qu'elle faisait | module officiel | sonde du remplaçant |
+|---|---|---|---|---|---|
+{% for l in s.lignes | sort(attribute='piece') | sort(attribute='statut') %}
+| {{ l.piece }} | {{ l.statut }} | {{ l.pourquoi }} | {{ l.faisait }} | {{ l.module }} | {{ l.sonde }} |
+{% endfor %}
+{% endif %}
+{% endfor %}

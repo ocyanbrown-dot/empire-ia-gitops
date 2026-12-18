@@ -1,0 +1,16 @@
+---
+# Zéro maison ([F-17], Ocyan 18/12 18:54Z). Où chercher les pièces maison sur chaque machine (mêmes dossiers que
+# l'inventaire du 17/12, plus les crochets de Hermes qu'il ne lisait pas, docs/PIECES_MAISON.md).
+inventaire_maison_racines_linux:
+  - empire-ia/scripts
+  - empire-ia/services
+  - empire-ia/porte
+  - .config/empire
+  - .local/libexec/empire-ia
+  - .hermes/scripts
+  - .hermes/agent-hooks
+inventaire_maison_extensions: ["*.py", "*.sh", "*.mjs", "*.js", "*.ps1", "*.bash"]
+inventaire_maison_racines_windows: ['C:\empire-ia']
+inventaire_maison_extensions_windows: ["*.py", "*.ps1", "*.js", "*.mjs", "*.sh", "*.bat", "*.cmd"]
+# Résultat : lu par suivi_pieces.py (compte des TROU à chaque passage) sur le VPS.
+inventaire_maison_sortie: "~/empire-ia/etat/pieces_maison.md"
