@@ -1,6 +1,6 @@
 # Alertes de Sloth lui-même (format natif, oui d'Ocyan 18/12 18:13Z) : règles générées par `sloth generate` depuis
-# slo/eau.yaml dans /tmp/regles_sloth (ci/verifs.sh promtool). VPS à 90 % : l'alerte page part ; VPS à 10 % : rien. Tour à 95 % : l'alerte de la tour part ; tour à 80 % :
-# rien (plafonds d'Ocyan 18/12 19:23Z : VPS 30 %, tour et portable 85 %).
+# slo/eau.yaml dans /tmp/regles_sloth (ci/verifs.sh promtool). VPS à 90 % : l'alerte page part ; VPS à 10 % : rien.
+# Tour à 95 % : l'alerte de la tour part ; tour à 80 % : rien (plafonds d'Ocyan 18/12 19:23Z : VPS 30 %, tour et portable 85 %).
 rule_files: [/tmp/regles_sloth/eau.yaml]
 evaluation_interval: 1m
 tests:
