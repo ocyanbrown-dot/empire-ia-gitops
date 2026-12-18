@@ -5,13 +5,21 @@
 # n'existe : rien d'inventé, c'est la commande officielle « prefect worker start » lancée par le pilote raw_exec.
 # Chaque client Nomad annonce dans sa meta sa file Prefect et sa limite (VPS 1, tour 4, portable 2, Ocyan 16/12
 # 18:53 UTC) : le job les lit pour nommer le worker, il ne vise aucune machine.
-# Lancé par le rôle nomad sur le serveur (nomad job plan, puis nomad job run s'il y a un changement).
+# Soumis par le play « Jobs Nomad » de site.yml (tout fichier de nomad/jobs, nomad job plan puis nomad job run).
+# Contrainte « is_set » sur meta.prefect_file : vise toute machine qui annonce sa file Prefect, aucune en particulier.
+# Tant que la meta n'est pas posée sur un client (rôle nomad, minuterie root), Nomad n'y pose pas de worker : jamais un
+# worker sans file ni limite.
 # Portable sur batterie : « nomad node drain -enable » arrête son worker, « -disable » le repose (rôle portable_windows).
 
 job "prefect-worker" {
   datacenters = ["empire"]
   type        = "system"
   priority    = 60
+
+  constraint {
+    attribute = "${meta.prefect_file}"
+    operator  = "is_set"
+  }
 
   group "linux" {
     constraint {
