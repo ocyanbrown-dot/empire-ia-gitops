@@ -3,7 +3,7 @@
    et seulement avec l'OK d'Ocyan pour le lot (fichier_ok posé par lui, jamais par un agent). Lot « eau » (17/12) : un seul
    pool Prefect « eau », une file et un worker par machine. #}
 {"ressources": {
-  "vps": {"pool": "eau", "file": "vps", "worker": "vps-1", "types": ["cpu", "saas"], "node_exporter": "http://100.64.0.1:9100/metrics",
+  "vps": {"pool": "eau", "file": "vps", "worker": "vps-1", "types": ["cpu", "saas"], "plafond_pct": 25, "node_exporter": "http://100.64.0.1:9100/metrics",
           "role": "VPS : appels aux services en ligne (Higgsfield, Eversell, LinkTwin, Graph) et petits calculs"},
   "tour": {"pool": "eau", "file": "tour", "worker": "tour-1", "types": ["cpu", "gpu"], "gpu_a_mesurer": true, "node_exporter": "http://100.64.0.2:9100/metrics",
            "role": "tour GTX 1050 : rendus, ffmpeg, SAM 2 / MatAnyone 2 / ProPainter si sa mémoire suffit (mesurée)"},
