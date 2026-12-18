@@ -297,8 +297,8 @@ JOB_WORKERS = "nomad/jobs/prefect-worker.nomad.hcl"
 
 def t_workers_prefect_nomad(racine):
     """[R-18] point 3 (Ocyan 18/12 21:51Z) : le job des workers Prefect existe dans nomad/jobs, de type system (un worker
-    par machine du groupe « default », posé par Nomad), écoute la file commune du pool eau, et le rôle nomad le lance
-    lui-même sur le serveur (nomad job plan, puis nomad job run). Partiel : la preuve qu'un travail y atterrit est
+    par machine du groupe « default », posé par Nomad), écoute la file commune du pool eau, n'est posé que là où le client
+    annonce sa file (meta prefect_file is_set), et n'est soumis que par le play « Jobs Nomad » du VPS. Partiel : la preuve qu'un travail y atterrit est
     lue dans Nomad et dans eau.txt, pas ici."""
     fautes = []
     job = lire(racine, JOB_WORKERS)
@@ -309,13 +309,17 @@ def t_workers_prefect_nomad(racine):
     n = job.count("\"worker\", \"start\"")
     if not n or job.count("\"--pool\", \"eau\"") != n or job.count("\"--work-queue\", \"commun\"") != n:
         fautes.append("%s : un worker n'écoute pas la file commun du pool eau" % JOB_WORKERS)
-    defauts = lire(racine, "roles/nomad/defaults/main.yml")
-    if not re.search(r"(?m)^nomad_jobs_lances:\n(\s+- .*\n)*\s+- prefect-worker$", defauts):
-        fautes.append("roles/nomad/defaults/main.yml : prefect-worker absent de nomad_jobs_lances")
-    taches = lire(racine, "roles/nomad/tasks/main.yml")
-    for m in ("nomad job plan -diff", "nomad job run -detach"):
-        if m not in taches:
-            fautes.append("roles/nomad/tasks/main.yml : « %s » absent ; le job des workers n'est jamais lancé" % m)
+    if not re.search(r'constraint\s*\{\s*attribute\s*=\s*"\$\{meta\.prefect_file\}"\s*operator\s*=\s*"is_set"', job):
+        fautes.append("%s : pas de contrainte is_set sur meta.prefect_file (un worker sans file ni limite serait posé "
+                      "avant que la meta arrive)" % JOB_WORKERS)
+    site = lire(racine, "site.yml")
+    m = re.search(r"(?ms)^- name: Jobs Nomad .*?(?=^- name: )", site)
+    if not m or "/nomad/jobs/*.nomad.hcl" not in m.group(0) or "nomad job run -detach" not in m.group(0):
+        fautes.append("site.yml : le play « Jobs Nomad » ne soumet pas tout fichier de nomad/jobs (plan puis run) ; "
+                      "le job des workers n'est jamais lancé")
+    if "nomad job run" in lire(racine, "roles/nomad/tasks/main.yml"):
+        fautes.append("roles/nomad/tasks/main.yml soumet aussi des jobs : deux chemins de soumission, un seul est "
+                      "permis (le play « Jobs Nomad »)")
     for gabarit in ("roles/nomad/templates/nomad.hcl.j2", "roles/portable_windows/templates/nomad.hcl.j2"):
         g = lire(racine, gabarit)
         if "prefect_file" not in g or "prefect_limite" not in g:

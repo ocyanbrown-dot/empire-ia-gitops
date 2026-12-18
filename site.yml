@@ -589,7 +589,8 @@
     - alimentation_portable
 
 # Les jobs Nomad sont soumis depuis le VPS au serveur de la tour, après l'installation.
-# Les workers Prefect sont dans nomad/brouillons/ (pas soumis) : le worker de la tour tourne déjà en service systemd.
+# [R-18] point 3 : les workers Prefect sont un job de nomad/jobs (prefect-worker, type system), soumis ici comme les autres.
+# Seul chemin de soumission des jobs du dépôt : le rôle nomad ne les soumet pas une seconde fois.
 - name: Jobs Nomad (tout fichier de nomad/jobs, soumis seul toutes les 30 min par ansible-pull)
   # Plus de tag root : « nomad job run » n'a pas besoin de sudo (pas d'ACL tant que le maillage
   # Tailscale reste privé). Ajouter un fichier *.nomad.hcl dans nomad/jobs suffit : au prochain

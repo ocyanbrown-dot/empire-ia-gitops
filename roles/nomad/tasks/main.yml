@@ -101,49 +101,8 @@
       or not (ordo.MemoryOversubscriptionEnabled | default(false))
       or not ((ordo.PreemptionConfig | default({})).values() | list | select | list | length >= 4)
 
-# [R-18] point 3 : les workers Prefect tournent comme jobs Nomad (Ocyan 18/12 21:51Z). Le rôle lance lui-même les jobs
-# du dépôt sur le serveur avec la commande officielle : « nomad job plan -diff » dit s'il y a un changement, « nomad job
-# run » le pose. Rien n'est lancé à la main.
-- name: Dossier des jobs Nomad du dépôt
-  ansible.builtin.file:
-    path: "{{ nomad_jobs_dossier }}"
-    state: directory
-    mode: "0755"
-  become: true
-  when: inventory_hostname in groups['nomad_serveurs']
-
-- name: Jobs Nomad du dépôt posés sur le serveur
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/nomad/jobs/{{ item }}.nomad.hcl"
-    dest: "{{ nomad_jobs_dossier }}/{{ item }}.nomad.hcl"
-    mode: "0644"
-  become: true
-  loop: "{{ nomad_jobs_lances }}"
-  when: inventory_hostname in groups['nomad_serveurs']
-
-- name: Changement de chaque job lu (nomad job plan -diff, 0 ou 1 = lu, 255 = erreur)
-  ansible.builtin.command: "nomad job plan -diff -no-color {{ nomad_jobs_dossier }}/{{ item }}.nomad.hcl"
-  environment:
-    NOMAD_ADDR: "{{ nomad_adresse_locale }}"
-  register: nomad_jobs_plan
-  changed_when: false
-  failed_when: nomad_jobs_plan.rc not in [0, 1]
-  check_mode: false
-  loop: "{{ nomad_jobs_lances }}"
-  when: inventory_hostname in groups['nomad_serveurs'] and not ansible_check_mode
-
-- name: Job nouveau ou changé lancé (nomad job run)
-  ansible.builtin.command: "nomad job run -detach {{ nomad_jobs_dossier }}/{{ item.item }}.nomad.hcl"
-  environment:
-    NOMAD_ADDR: "{{ nomad_adresse_locale }}"
-  changed_when: true
-  loop: "{{ nomad_jobs_plan.results | default([]) }}"
-  loop_control:
-    label: "{{ item.item | default('') }}"
-  when:
-    - inventory_hostname in groups['nomad_serveurs']
-    - item.stdout is defined
-    - item.stdout is search('(?m)^(\\+|\\+/-|-) Job:')
+# [R-18] point 3 : les jobs du dépôt (nomad/jobs, workers Prefect compris) sont soumis par un seul chemin, le play
+# « Jobs Nomad » de site.yml sur le VPS (plan, puis soumission s'il y a un changement). Pas ici.
 
 - name: Portable Linux, secteur seulement au démarrage (ConditionACPower, natif systemd)
   ansible.builtin.copy:
