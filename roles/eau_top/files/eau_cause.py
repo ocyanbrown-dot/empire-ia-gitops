@@ -150,11 +150,78 @@ def lire_minuteries(texte):
     return res
 
 
+def lire_pression(texte):
+    """Secondes cumulées d'attente d'un fichier /proc/pressure/<ressource> (PSI du noyau, Documentation/accounting/
+    psi.rst) : some = au moins une tâche attendait, full = toutes attendaient. Une ligne absente n'est pas inventée."""
+    res = {}
+    for ligne in texte.splitlines():
+        champs = ligne.split()
+        if not champs or champs[0] not in ("some", "full"):
+            continue
+        for c in champs[1:]:
+            k, _, v = c.partition("=")
+            if k == "total" and v.isdigit():
+                res[champs[0]] = int(v) / 1e6
+    return res
+
+
+def pression(proc="/proc"):
+    res = {}
+    for ressource in ("io", "cpu", "memory"):
+        try:
+            with open(os.path.join(proc, "pressure", ressource)) as f:
+                res[ressource] = lire_pression(f.read())
+        except OSError:
+            pass
+    return res
+
+
+def bloques(proc="/proc"):
+    """Processus en attente non interruptible (état D, le plus souvent le disque) : ils comptent dans load1 sans
+    prendre de CPU. Instantané au moment du relevé."""
+    res = []
+    for nom in os.listdir(proc):
+        if not nom.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc, nom, "stat")) as f:
+                ligne = f.read()
+        except OSError:
+            continue
+        debut, fin = ligne.find("("), ligne.rfind(")")
+        if debut < 0 or fin < 0:
+            continue
+        if ligne[fin + 1:].split()[:1] == ["D"]:
+            res.append((int(nom), ligne[debut + 1:fin]))
+    return sorted(res)
+
+
+def charge(proc="/proc"):
+    with open(os.path.join(proc, "loadavg")) as f:
+        return float(f.read().split()[0])
+
+
 def releve():
     modes = proc_stat()
     return {"t": time.time(), "mono": time.monotonic(), "occupe_s": occupe(modes), "modes": modes,
             "coeurs": os.cpu_count() or 1, "sys": unites_actives(False), "user": unites_actives(True),
-            "system_slice_s": usage_cgroup("system.slice")}
+            "system_slice_s": usage_cgroup("system.slice"), "pression": pression()}
+
+
+def attente(ancien, neuf, duree, capacite):
+    """Temps d'attente sur la fenêtre (coordination 18/12 17:19Z : la tour montrait load1 176 % pour 24 % de CPU).
+    iowait en part de la capacité (comme le CPU) ; PSI en part du temps réel (définition du noyau)."""
+    res = {}
+    mv, mn = ancien.get("modes") or {}, neuf.get("modes") or {}
+    if "iowait" in mv and "iowait" in mn:
+        res["iowait_pct"] = round(100 * (mn["iowait"] - mv["iowait"]) / capacite, 1)
+    pv, pn = ancien.get("pression") or {}, neuf.get("pression") or {}
+    for ressource in ("io", "cpu", "memory"):
+        for genre in ("some", "full"):
+            a, b = (pv.get(ressource) or {}).get(genre), (pn.get(ressource) or {}).get(genre)
+            if a is not None and b is not None and b >= a:
+                res[f"{ressource}_{genre}_pct"] = round(100 * (b - a) / duree, 1)
+    return res
 
 
 def calculer(ancien, neuf, fins):
@@ -210,6 +277,7 @@ def calculer(ancien, neuf, fins):
         for nom, modes in (("steal", ("steal",)), ("interruptions", ("irq", "softirq"))):
             detail[nom] = round(100 * sum(mn.get(m, 0) - mv.get(m, 0) for m in modes) / capacite, 1)
     return {"duree_s": round(duree), "coeurs": neuf["coeurs"], "total_pct": round(100 * total / capacite, 1),
+            "attente": attente(ancien, neuf, duree, capacite),
             "hors_unites_pct": round(100 * max(0.0, total - attribue) / capacite, 1), "detail_hors": detail,
             "systeme_termine_pct": None if systeme_termine is None else round(100 * systeme_termine / capacite, 1),
             "lances": sorted(u for u, t in (neuf.get("minuteries") or {}).items() if t >= ancien["t"]),
@@ -255,6 +323,25 @@ def texte(machine, quand, r, plafond):
     if r.get("systeme_termine_pct") is not None:
         out.append(f"  services système terminés dans la fenêtre : {r['systeme_termine_pct']} %"
                    + (f" (minuteries parties : {', '.join(r['lances'])})" if r.get("lances") else ""))
+    a = r.get("attente") or {}
+    if a or r.get("charge_load1") is not None:
+        # Charge (load1) = tâches qui tournent + tâches bloquées (état D). Écart charge / CPU = attente, pas calcul.
+        morceaux = []
+        if r.get("charge_load1") is not None:
+            morceaux.append(f"load1 {r['charge_load1']:.2f} ({100 * r['charge_load1'] / r['coeurs']:.0f} % de {r['coeurs']} cœurs)")
+        if "iowait_pct" in a:
+            morceaux.append(f"iowait {a['iowait_pct']} % de la capacité")
+        out.append("  charge : " + ", ".join(morceaux))
+        for ressource, nom in (("io", "attente du disque"), ("cpu", "attente du processeur"),
+                               ("memory", "attente de la mémoire")):
+            if f"{ressource}_some_pct" in a:
+                full = a.get(f"{ressource}_full_pct")
+                out.append(f"  {nom} (PSI, part du temps) : au moins une tâche {a[f'{ressource}_some_pct']} %"
+                           + (f", toutes {full} %" if full is not None else ""))
+    if r.get("bloques") is not None:
+        b = r["bloques"]
+        out.append(f"  processus bloqués (état D) au relevé : {len(b)}"
+                   + (" : " + ", ".join(f"{c} ({p})" for p, c in b[:15]) if b else ""))
     out += ["",
            "  % capacité  CPU s   fois  portée  groupe d'unités"]
     for g in r["groupes"][:30]:
@@ -292,6 +379,8 @@ def passage(machine, plafond):
     r = calculer(ancien, dict(neuf, minuteries=neuf_minuteries), fins)
     r["quand"] = quand
     r["machine"] = machine
+    r["charge_load1"] = charge()
+    r["bloques"] = bloques()
     with open(os.path.join(ETAT, f"eau_cause_{machine}.json"), "w") as f:
         json.dump(r, f, ensure_ascii=False, indent=1)
     with open(os.path.join(ETAT, f"eau_cause_{machine}.txt"), "w") as f:
