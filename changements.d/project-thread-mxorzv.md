@@ -13,3 +13,6 @@ des skills : `npx skills@1.10.1 update -p -y`, puis PR (Renovate ne sait pas rec
 - 18/12 14:40Z, FOCUS point 6, [F-16] : barrière « preuve rouge puis vert » (ci/preuve_rouge_vert.py, pytest 9.2.0) dans
   la barrière 1 : une PR qui change du code apporte un test qui échoue sur main et passe sur la tête, sinon rouge.
   Canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py). Règle écrite dans FOCUS, REGLES_PRODUCTION et CLAUDE.md.
+- 18/12 14:35Z, FOCUS point 6, [F-16] : fiche 366 (skills-pocock) passée en type garde selon la charte : mission « toute PR
+  de code fusionnée a sa preuve rouge puis vert », SLI mesuré de l'extérieur (json_exporter, #134), canari quotidien (#135).
+
