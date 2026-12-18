@@ -13,8 +13,9 @@ models_dev_fichier: "{{ dossier_empire }}/etat/models_dev.json"
 gatus_url: http://127.0.0.1:8090
 # ADR 0011 : sonde de disponibilité officielle d'agentgateway (readinessAddr posé au lot 4, amorcage/lot4.sh).
 gatus_agentgateway_pret: 127.0.0.1:15021
-# Sondes du fichier Gatus écrit à la main qui visaient LiteLLM : retirées par ce rôle, remplacées dans 51-passerelle.yaml.
-gatus_sondes_retirees: [l41-litellm-http]
+# Sondes des fichiers Gatus écrits à la main dont la pièce est partie : l41-litellm-http (LiteLLM, remplacé dans
+# 51-passerelle.yaml) et minuteur-ruche-sentinelle (ruche-sentinelle, remplacée par 54-maillage.yaml).
+gatus_sondes_retirees: [l41-litellm-http, minuteur-ruche-sentinelle]
 # Eau (18/12) : battements nourris par les pointeurs de lots (pièces maison arrêtées par le rôle modules_retires).
 # Retirés de leur fichier écrit à la main ; les sondes HTTP du groupe modules de ces fichiers restent, et le groupe
 # production (prod-*.yaml, poussé par le vrai programme) n'est pas touché.
