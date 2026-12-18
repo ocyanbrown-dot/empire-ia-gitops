@@ -15,3 +15,7 @@ falco_gatus_url: http://127.0.0.1:18090
 # Contrôleur (18/12, Ocyan 04:25Z « on prend juste de l'officiel ») : la tour lance ansible-pull pour elle-même et pour le
 # VPS (SSH sur le maillage, clé restreinte à l'IP de la tour) ; le VPS ne garde qu'un relais s'il ne la voit plus.
 ansible_pull_tour_controleur: true
+# Interpréteur Python fixé (18/12, code 4 du passage de 00:31 ET) : avec delegate_to dans une boucle, l'interpréteur
+# découvert sur un hôte (python3.12 du VPS) était réutilisé pour l'hôte délégué (la tour, qui n'a pas python3.12) :
+# « /usr/bin/python3.12: No such file or directory », hôte injoignable. Un interpréteur par hôte = aucune découverte.
+ansible_python_interpreter: /usr/bin/python3
