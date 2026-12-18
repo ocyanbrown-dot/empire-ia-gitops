@@ -150,3 +150,16 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    la raison, avec la source lue et sa date. Avant de déclarer une fonction impossible parce qu'elle est payante, on
    cherche son remplaçant officiel libre et on l'écrit là. Le socle et les fondateurs d'abord, puis chaque module
    avec sa carte des fonctionnalités ([R-17]).
+20. [R-20] **18/12, une erreur corrigée = toute sa classe bloquée (CAPA).**
+   Ocyan 18/12 22:24Z : « Tout ça, là, s'il y a une correction, là, faut pas que ça soit à chaque fois du cas par cas.
+   C'est pas juste, OK, pour ce problème-là, pour cette erreur-là, on va la corriger. Là, on va recommencer pour
+   d'autres. On va refaire la même erreur pour d'autres affaires. Pareil. Puis on va tourner en boucle parce qu'on est
+   con. Non. Je veux pas de ça. Soit tu trouves le module officiel qui empêche de faire ces erreurs-là. Ou tu trouves le
+   gap. Ou tu trouves la manière que ça arrive plus jamais. »
+   1. Chaque erreur a sa ligne dans docs/CAPA.md : ce qui est arrivé, sa classe (ce qui permettrait la même erreur
+      ailleurs), et la garde qui bloque toute la classe, un test de ci/regles/regles.py. La CI refuse une garde qui
+      n'existe pas. Une erreur sans garde de classe n'est pas corrigée.
+   2. La classe « code jamais joué pour de vrai » est gardée par Molecule (ansible/molecule, cadre de test officiel
+      d'Ansible) : séquence complète syntax, check, converge, idempotence, verify, avec un verify qui lit le résultat
+      réel. Tout nouveau rôle y entre ; les rôles d'avant sont dans ci/regles/molecule_a_couvrir.txt, liste figée qui
+      ne peut que descendre.

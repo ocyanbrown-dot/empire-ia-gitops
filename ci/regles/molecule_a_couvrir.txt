@@ -1,0 +1,30 @@
+# [R-20] Rôles pas encore essayés pour de vrai par Molecule (séquence complète : syntax, check, converge, idempotence,
+# verify). Liste figée le 18/12 ; elle ne peut que descendre (MOLECULE_A_COUVRIR_MAX dans ci/regles/regles.py).
+# Tout nouveau rôle entre dans molecule/default/converge.yml et lots.json, avec un verify sur son résultat réel.
+aide_resserre
+alimentation_portable
+ansible_pull
+ansible_pull_tour
+bpftune
+claude_code_router
+eau_top
+etckeeper
+gatus_preuves
+graphiti_tour
+headscale_serveur
+hermes_config
+holmes_garde
+inventaire_maison
+langfuse_tour
+maillage_preuve
+maillage_serve
+masque_connecteur
+nomad
+osquery
+outils_utilisateur
+passage_litellm
+portable_windows
+prefect_serveur
+restic_sauvegarde
+tunnels_autossh
+verite

@@ -1,0 +1,11 @@
+# Actions correctives et préventives (CAPA), règle [R-20]
+
+Ocyan 18/12 22:24Z : « s'il y a une correction, là, faut pas que ça soit à chaque fois du cas par cas. » Chaque erreur
+a sa ligne : ce qui est arrivé, la classe d'erreur (ce qui permettrait la même erreur ailleurs), et la garde qui bloque
+toute la classe. La garde est l'identifiant d'un test de ci/regles/regles.py (la CI refuse un identifiant qui n'existe
+pas). Une erreur sans garde de classe n'est pas corrigée.
+
+| Date | Erreur | Classe | Garde de classe | PR |
+|------|--------|--------|-----------------|----|
+| 2026-12-18 | PR 190 : le rôle nomad soumettait aussi les jobs déjà soumis par le play « Jobs Nomad », et le job lisait une meta pas encore posée | code écrit sans lire ce qui fait déjà la même chose, et testé seulement par un test du même auteur, jamais joué pour de vrai | workers_prefect_nomad | #191 |
+| 2026-12-18 | même erreur : Molecule ne joue que 17 rôles sur 44 (pas nomad), sa barrière a été sautée sur la PR 190 | rôle jamais essayé pour de vrai par Molecule | molecule_couverture | #193 |

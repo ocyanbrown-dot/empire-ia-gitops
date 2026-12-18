@@ -731,9 +731,64 @@ def t_fonctions_payantes(racine):
     return fautes
 
 
+CAPA = "docs/CAPA.md"
+MOLECULE_A_COUVRIR = "ci/regles/molecule_a_couvrir.txt"
+MOLECULE_A_COUVRIR_MAX = 27  # taille de la liste figée le 18/12 ; elle ne peut que descendre
+PHRASE_R20 = "faut pas que ça soit à chaque fois du cas par cas"
+
+
+def t_capa_classe(racine):
+    """[R-20] (Ocyan 18/12 22:24Z) : RAPPELS.md garde ses mots, et chaque erreur de docs/CAPA.md nomme une garde de
+    classe qui existe (un identifiant de test de ce fichier). Partiel : qu'une garde bloque vraiment toute sa classe
+    est jugé à la revue, pas ici."""
+    fautes = []
+    rappels = lire(racine, "docs/RAPPELS.md").replace("\n   ", " ")
+    if "[R-20]" not in rappels or PHRASE_R20 not in rappels:
+        fautes.append("docs/RAPPELS.md n'a pas la règle [R-20] avec les mots d'Ocyan (« %s »)" % PHRASE_R20)
+    capa = lire(racine, CAPA)
+    if not capa:
+        return fautes + ["%s absent : aucune erreur n'a sa garde de classe" % CAPA]
+    lignes = [l for l in capa.splitlines() if re.match(r"^\| \d{4}-\d{2}-\d{2} \|", l)]
+    if not lignes:
+        fautes.append("%s : aucune erreur écrite" % CAPA)
+    for l in lignes:
+        cases = [c.strip() for c in l.strip("|").split("|")]
+        if len(cases) != 5:
+            fautes.append("%s : ligne mal formée (%s)" % (CAPA, l[:60]))
+        elif cases[3] not in TESTS:
+            fautes.append("%s : garde de classe « %s » inexistante dans ci/regles/regles.py" % (CAPA, cases[3]))
+    return fautes
+
+
+def t_molecule_couverture(racine):
+    """[R-20] classe « code jamais joué pour de vrai » : tout rôle est dans Molecule (converge.yml et lots.json,
+    séquence complète syntax, check, converge, idempotence, verify), sauf la liste figée qui ne peut que descendre."""
+    fautes = []
+    try:
+        lots = json.loads(lire(racine, "molecule/default/lots.json") or "{}")
+    except ValueError as e:
+        return ["molecule/default/lots.json illisible : %s" % e]
+    couverts = {r for l in (lots.get("lots") or {}).values() for r in l.get("roles", [])}
+    sequence = lire(racine, "molecule/default/molecule.yml")
+    for etape in ("syntax", "check", "converge", "idempotence", "verify"):
+        if not re.search(r"(?m)^\s+- %s\b" % etape, sequence):
+            fautes.append("molecule/default/molecule.yml : étape %s absente de la séquence" % etape)
+    a_couvrir = [l.strip() for l in lire(racine, MOLECULE_A_COUVRIR).splitlines()
+                 if l.strip() and not l.startswith("#")]
+    if len(a_couvrir) > MOLECULE_A_COUVRIR_MAX:
+        fautes.append("%s : %d rôles, plus que %d ; la liste ne peut que descendre"
+                      % (MOLECULE_A_COUVRIR, len(a_couvrir), MOLECULE_A_COUVRIR_MAX))
+    for r in sorted(os.listdir(os.path.join(racine, "roles"))):
+        if os.path.isdir(os.path.join(racine, "roles", r)) and r not in couverts and r not in a_couvrir:
+            fautes.append("rôle %s jamais joué par Molecule (ni dans lots.json ni dans la liste figée)" % r)
+    return fautes
+
+
 TESTS = {
     "porte_llm_unique": t_porte_llm_unique,
     "workers_prefect_nomad": t_workers_prefect_nomad,
+    "capa_classe": t_capa_classe,
+    "molecule_couverture": t_molecule_couverture,
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
