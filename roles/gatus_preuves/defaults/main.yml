@@ -14,16 +14,22 @@ gatus_url: http://127.0.0.1:8090
 # ADR 0011 : sonde de disponibilité officielle d'agentgateway (readinessAddr posé au lot 4, amorcage/lot4.sh).
 gatus_agentgateway_pret: 127.0.0.1:15021
 # Sondes des fichiers Gatus écrits à la main dont la pièce est partie : l41-litellm-http (LiteLLM, remplacé dans
-# 51-passerelle.yaml) et minuteur-ruche-sentinelle (ruche-sentinelle, remplacée par 54-maillage.yaml).
-gatus_sondes_retirees: [l41-litellm-http, minuteur-ruche-sentinelle]
+# 51-passerelle.yaml), minuteur-ruche-sentinelle (ruche-sentinelle, remplacée par 54-maillage.yaml) et
+# minuteur-porte-sentinelle (porte-sentinelle, remplacée par 55-porte.yaml et les règles Falco de la porte).
+gatus_sondes_retirees: [l41-litellm-http, minuteur-ruche-sentinelle, minuteur-porte-sentinelle]
 # Eau (18/12) : battements nourris par les pointeurs de lots (pièces maison arrêtées par le rôle modules_retires).
 # Retirés de leur fichier écrit à la main ; les sondes HTTP du groupe modules de ces fichiers restent, et le groupe
 # production (prod-*.yaml, poussé par le vrai programme) n'est pas touché.
 gatus_groupes_retires_par_fichier: {lot-1-10.yaml: [battements], lot-21-30.yaml: [battements]}
 # Fichiers Gatus écrits par ce dépôt : jamais réécrits par le retrait ci-dessus.
-gatus_fichiers_geres: [50-lot9b.yaml, 51-passerelle.yaml, 52-budget-bascule.yaml, 53-garde-final-kanban.yaml, 54-maillage.yaml, 57-verite.yaml]
+gatus_fichiers_geres: [50-lot9b.yaml, 51-passerelle.yaml, 52-budget-bascule.yaml, 53-garde-final-kanban.yaml, 54-maillage.yaml, 55-porte.yaml, 57-verite.yaml]
 # Maillage (remplace ruche-sentinelle) : API officielles de Headscale et de Nomad, sondées toutes les 5 min (CPU du VPS).
 maillage_intervalle: 5m
 maillage_headscale_url: http://10.77.0.1:8080
 maillage_nomad: {vps: "http://100.64.0.1:4646", tour: "http://100.64.0.2:4646"}
 maillage_noeuds_min: 2
+# Porte 5799 (remplace porte-sentinelle) : elle répond, et elle refuse un chemin hors liste blanche sans appel amont.
+porte_url: http://127.0.0.1:5799
+porte_chemin_refuse: /claude/v1/organizations
+porte_intervalle_sante: 2m
+porte_intervalle_refus: 5m

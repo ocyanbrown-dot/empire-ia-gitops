@@ -91,6 +91,13 @@
     mode: "0644"
   register: conf_gatus_maillage
 
+- name: Sondes de la porte 5799 (remplace porte-sentinelle)
+  ansible.builtin.template:
+    src: 55-porte.yaml.j2
+    dest: "{{ gatus_confd }}/55-porte.yaml"
+    mode: "0644"
+  register: conf_gatus_porte
+
 # ADR 0013 (t_bd847f56) : canari horaire sans modèle du message final kanban (rôle hermes_plugins).
 - name: Sonde du canari du message final kanban (garde-final-kanban)
   ansible.builtin.template:
@@ -105,6 +112,7 @@
     cd "{{ dossier_empire }}"
     git add -- services/gatus/conf.d/50-lot9b.yaml services/gatus/conf.d/51-passerelle.yaml \
       services/gatus/conf.d/53-garde-final-kanban.yaml services/gatus/conf.d/54-maillage.yaml \
+      services/gatus/conf.d/55-porte.yaml \
       {{ gatus_litellm_retiree.results | selectattr('changed') | map(attribute='item.source') | map('quote') | join(' ') }} \
       {{ gatus_battements_retires.results | selectattr('changed') | map(attribute='dest') | map('quote') | join(' ') }}
     git diff --cached --quiet && exit 0
@@ -115,7 +123,7 @@
   changed_when: "'commite' in commit_gatus.stdout"
   when: >-
     (conf_gatus.changed or conf_gatus_passerelle.changed or conf_gatus_final_kanban.changed or gatus_litellm_retiree.changed
-     or gatus_battements_retires.changed or conf_gatus_maillage.changed)
+     or gatus_battements_retires.changed or conf_gatus_maillage.changed or conf_gatus_porte.changed)
     and not ansible_check_mode
 
 - name: Dossier des scripts

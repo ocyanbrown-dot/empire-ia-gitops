@@ -118,12 +118,13 @@
         # json_output est activé : falco -L sort tout sur une ligne, on compte donc les noms trouvés, pas les lignes.
         falco -L 2>/dev/null | grep -o \
           -e "Ecriture dans un dossier systeme (Empire IA)" -e "Ecriture dans un dossier stable de godadmin (Empire IA)" \
-          -e "Read sensitive file untrusted" -e "Fileless execution via memfd_create" | sort -u | wc -l
+          -e "Read sensitive file untrusted" -e "Fileless execution via memfd_create" \
+          -e "Lecture du coffre de la porte (Empire IA)" -e "Sortie directe vers un fournisseur de modele (Empire IA)" | sort -u | wc -l
       args:
         executable: /bin/bash
       register: falco_regles_vues
       changed_when: false
-      failed_when: falco_regles_vues.stdout | int < 4
+      failed_when: falco_regles_vues.stdout | int < 6
       become: true
 
     - name: Falco tourne vraiment (pilote modern_ebpf)

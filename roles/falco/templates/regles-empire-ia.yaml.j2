@@ -67,6 +67,33 @@
   priority: NOTICE
   tags: [empire_ia, aide_relais, filesystem]
 
+# Porte 5799 (remplace porte-sentinelle, pièce maison qui balayait ~360 000 fichiers toutes les 5 min) :
+# les clés des fournisseurs ne vivent que dans {{ falco_porte_coffre }} (compte {{ falco_porte_compte }}, mode 600) ;
+# toute lecture par un autre compte, et toute connexion directe d'un autre compte vers un fournisseur, est vue à l'instant.
+- list: empire_fournisseurs_porte
+  items: [{{ falco_fournisseurs_porte | join(', ') }}]
+
+- rule: Lecture du coffre de la porte (Empire IA)
+  desc: Lecture d'un fichier de {{ falco_porte_coffre }} par un autre compte que {{ falco_porte_compte }} ou root, hors Ansible.
+  condition: >
+    evt.type in (open, openat, openat2) and evt.is_open_read=true and fd.typechar='f' and fd.num>=0
+    and fd.name startswith {{ falco_porte_coffre }}
+    and not user.name in ({{ falco_porte_compte }}, root) and not empire_ansible
+    and container.id = host
+  output: "Lecture coffre porte fichier=%fd.name programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
+  priority: WARNING
+  tags: [empire_ia, porte, filesystem]
+
+- rule: Sortie directe vers un fournisseur de modele (Empire IA)
+  desc: Connexion vers un fournisseur de modele par un autre compte que {{ falco_porte_compte }} (tout appel doit passer par la porte 5799).
+  condition: >
+    evt.type = connect and evt.dir=< and (fd.typechar=4 or fd.typechar=6)
+    and fd.sip.name in (empire_fournisseurs_porte)
+    and not user.name = {{ falco_porte_compte }}
+  output: "Sortie directe fournisseur cible=%fd.sip.name connexion=%fd.name programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
+  priority: WARNING
+  tags: [empire_ia, porte, network]
+
 # --- Exceptions précises aux règles officielles (falcosecurity/rules), par leurs points d'extension prévus ---
 # 16/12, tour, 3 h : 5 578 lectures de /etc/shadow par pg_isready, le test de santé d'un conteneur Postgres officiel,
 # dans le /etc du conteneur ; et Ansible (python avec sudo) qui lit /etc/shadow pour gérer les comptes.
