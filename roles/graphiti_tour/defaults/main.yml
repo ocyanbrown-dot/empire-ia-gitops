@@ -14,7 +14,10 @@ graphiti_tour_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti.env"
 # renovate: datasource=docker depName=zepai/knowledge-graph-mcp
 graphiti_tour_image_mcp: "1.1.5-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597"
 # renovate: datasource=docker depName=falkordb/falkordb
-graphiti_tour_image_falkordb: "6.2.1@sha256:56160275dcd432daf441e761873c0747016ae222d9be4218433f5d009bf02079"
+# Variante « -redis » : depuis 6.2, l'étiquette nue lance Valkey 9.2, qui ne relit pas les fichiers écrits par Redis 7.4 et plus
+# (volume falkordb_donnees écrit par v4.24.1). La variante -redis garde Redis 8.10.2 et relit ce volume (docs.falkordb.com,
+# operations/docker). Renovate reste sur le même suffixe.
+graphiti_tour_image_falkordb: "6.2.1-redis@sha256:50f95836dbd6b6624f407ffdf1372dfc076bd0c57588a7eb3c610345a431dc0c"
 
 # Le serveur MCP écoute sur l'adresse de la tour dans le maillage seulement (Hermes le joint depuis le VPS).
 # graphiti_hote et graphiti_port viennent de group_vars/all.yml (partagés avec hermes_config).
