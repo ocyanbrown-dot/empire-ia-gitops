@@ -147,6 +147,24 @@ pour Hermes et .claude/skills pour les sessions) :
 - La barrière 1 du dépôt (ci/preuve_rouge_vert.py) refuse toute PR qui change du code sans cette preuve. Quand Hermes
   confie une tâche de code à la session cloud, la consigne le dit.
 
+## Skills d'Addy Osmani en complément de la bible Pocock (Ocyan 18/12 21:21Z, issue #178)
+
+Ocyan : « here's more to add to the knowloedge foundation: https://github.com/addyosmani/agent-skills ». Il remplace
+l'écart du 16/12 17:13Z (« mattpocock/skills remplace addyosmani/agent-skills »).
+- Skills d'Addy Osmani (addyosmani/agent-skills, MIT, commit figé dans `skills-lock.json`), ajoutés au savoir par Ocyan
+  18/12 21:21Z (issue #178) : 18 skills dans `.claude/skills` et, pour Hermes, `~/empire-ia/skills/addyosmani`. Pocock d'abord :
+  sur un même travail, le skill de Matt Pocock passe avant (bible, [R-14]). Les 8 doublons d'Addy ne sont pas installés
+  (test-driven-development, debugging-and-error-recovery, code-review-and-quality, interview-me, spec-driven-development,
+  planning-and-task-breakdown, incremental-implementation, using-agent-skills). Addy sert là où Pocock ne couvre rien :
+  doubt-driven-development, security-and-hardening, observability-and-instrumentation, performance-optimization,
+  ci-cd-and-automation, shipping-and-launch, deprecation-and-migration, source-driven-development et les autres. Recouvrements
+  partiels, Pocock d'abord : code-simplification (improve-codebase-architecture), documentation-and-adrs (domain-modeling),
+  context-engineering (writing-for-agents), idea-refine (grill-me), git-workflow-and-versioning (pr).
+- Conseil de la vidéo qu'il a envoyée (Rob Shocks, « Pocock vs Pstack vs Osmani », notes dans le journal privé,
+  savoir/) : la cérémonie suit l'enjeu. Petit changement : le faire et le vérifier ; risque, production ou geste
+  irréversible : revue complète et doubt-driven-development. Trop de skills gonflent le contexte et se déclenchent par
+  erreur : un skill qui ne sert pas se retire par PR.
+
 ## Règles d'Ocyan retrouvées par l'audit de Claude Duet (18/12 19:13Z, issue #168)
 
 Ocyan 18/12 19:13Z : « Je veux que tu fasses un audit de tout Claude Duet au complet. Que tu regardes tout ce qui n'est

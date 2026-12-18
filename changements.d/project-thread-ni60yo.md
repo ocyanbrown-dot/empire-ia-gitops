@@ -22,3 +22,14 @@ ce dépôt public).
 - Test rouge puis vert : tests/test_journal_prive.py (3 échecs sur main, 3 succès sur la tête).
 - docs/SLO_MODULES.json : Backstage Tech Insights (227) prend la décision d'Ocyan du 18/12 18:13Z, « approuvé, fiche à
   écrire » ; sa fiche suit l'ordre des fondateurs ([F-19]).
+
+## Skills d'Addy Osmani et notes de la vidéo « Pocock vs Pstack vs Osmani » dans le savoir d'Hermes (issue #178)
+
+FOCUS point 5 (modules officiels) et [F-14]. Ocyan 18/12 21:21Z : « here's more to add to the knowloedge foundation:
+https://github.com/addyosmani/agent-skills + extract this transcript ». 18 skills d'addyosmani/agent-skills (MIT,
+commit 57d90c8, version 0.6.19) copiés par l'outil officiel vercel-labs/skills 1.10.1 dans `.claude/skills`, figés
+dans `skills-lock.json`. Les 8 doublons d'un skill de Matt Pocock restent dehors : Pocock d'abord ([R-14]). hermes_config
+copie chaque paquet dans son dossier (`~/empire-ia/skills/mattpocock`, `~/empire-ia/skills/addyosmani`) d'après
+`skills-lock.json` et les déclare dans `skills.external_dirs`. Les notes de la vidéo sont dans le dépôt privé
+empire-ia-journal (savoir/), et `savoir/INDEX.md` entre dans SOUL.md à chaque battement. Registre 431 : de « écarté »
+(16/12) à « approuvé, fiche à écrire ». Preuve rouge puis vert : tests/test_skills_addy.py.

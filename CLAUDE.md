@@ -19,6 +19,16 @@ Skills de Matt Pocock (mattpocock/skills, MIT), la bible de tout le système (Oc
 dans `.claude/skills/`, commit figé dans `skills-lock.json`
 (Ocyan 18/12 10:03Z, issue #109). Lancer `improve-codebase-architecture` tous les deux ou trois jours.
 
+Skills d'Addy Osmani (addyosmani/agent-skills, MIT, commit figé dans `skills-lock.json`), ajoutés au savoir par Ocyan
+18/12 21:21Z (issue #178) : 18 skills dans `.claude/skills` et, pour Hermes, `~/empire-ia/skills/addyosmani`. Pocock d'abord :
+sur un même travail, le skill de Matt Pocock passe avant (bible, [R-14]). Les 8 doublons d'Addy ne sont pas installés
+(test-driven-development, debugging-and-error-recovery, code-review-and-quality, interview-me, spec-driven-development,
+planning-and-task-breakdown, incremental-implementation, using-agent-skills). Addy sert là où Pocock ne couvre rien :
+doubt-driven-development, security-and-hardening, observability-and-instrumentation, performance-optimization,
+ci-cd-and-automation, shipping-and-launch, deprecation-and-migration, source-driven-development et les autres. Recouvrements
+partiels, Pocock d'abord : code-simplification (improve-codebase-architecture), documentation-and-adrs (domain-modeling),
+context-engineering (writing-for-agents), idea-refine (grill-me), git-workflow-and-versioning (pr).
+
 ### Preuve rouge puis vert (Ocyan 18/12 14:18Z, [F-16])
 
 Tout changement de code commence par `diagnosing-bugs` (une commande qui passe au rouge sur le défaut) puis `tdd` :

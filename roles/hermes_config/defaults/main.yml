@@ -87,6 +87,8 @@ hermes_journal_dossier: "/home/{{ utilisateur }}/empire-ia/journal-prive"
 hermes_journal_fichiers:
   - PREFERENCES_OCYAN.md
   - RAPPELS_PRIVES.md
+  # Ocyan 18/12 21:21Z (issue #178) : index du savoir de référence (notes de vidéos, skills de Pocock et d'Addy).
+  - savoir/INDEX.md
 hermes_mcp_github:
   github:
     command: /bin/bash
@@ -116,6 +118,11 @@ hermes_session_cloud: session_01LuhA4hZNig3WfZoAd3XBrg
 # (npx skills@1.10.1 add ... --copy), commit figé dans skills-lock.json à la racine du dépôt. Les sessions Claude Code
 # lisent .claude/skills du dépôt ; Hermes lit la même copie, poussée ici sur le VPS.
 hermes_skills_pocock_dossier: "/home/{{ utilisateur }}/empire-ia/skills/mattpocock"
+# Ocyan 18/12 21:21Z (issue #178) : addyosmani/agent-skills (MIT) ajouté au savoir, même outil et même verrou. Un
+# dossier par paquet, nommé par le propriétaire du dépôt source (skills-lock.json, champ source) : les paquets ne se
+# mélangent pas. Règle : Pocock d'abord ([R-14]) ; les 8 doublons d'Addy ne sont pas installés (tests/test_skills_addy.py).
+hermes_skills_racine: "/home/{{ utilisateur }}/empire-ia/skills"
+hermes_skills_addy_dossier: "{{ hermes_skills_racine }}/addyosmani"
 
 hermes_reglages:
   skills:
@@ -124,6 +131,7 @@ hermes_reglages:
     # officiel de Hermes : skills.external_dirs, dossiers de skills lus en plus de ~/.hermes/skills.
     external_dirs:
       - "{{ hermes_skills_pocock_dossier }}"
+      - "{{ hermes_skills_addy_dossier }}"
   # Lot 8c : MEMORY.md de Hermes faisait 2 521 caractères pour 2 200 permis, et Hermes bloquait tout ajout.
   # On élargit la limite au lieu d'effacer : rien de ce que Hermes a retenu n'est perdu.
   memory:

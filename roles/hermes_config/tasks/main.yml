@@ -108,11 +108,15 @@
 
 # Ocyan 18/12 10:03Z (issue #109) : les skills de Matt Pocock pour Hermes, la même copie que .claude/skills du dépôt
 # (outil officiel vercel-labs/skills, commit figé dans skills-lock.json). Lue par skills.external_dirs (hermes_reglages).
-- name: Skills de Matt Pocock (mattpocock/skills) copiés pour Hermes depuis .claude/skills du dépôt
+# Ocyan 18/12 21:21Z (issue #178) : un dossier par paquet (mattpocock, addyosmani), lu dans skills-lock.json.
+- name: Skills de Matt Pocock (mattpocock/skills) et d'Addy Osmani copiés pour Hermes, un dossier par paquet (skills-lock.json)
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/.claude/skills/"
-    dest: "{{ hermes_skills_pocock_dossier }}/"
+    src: "{{ playbook_dir }}/.claude/skills/{{ item.key }}/"
+    dest: "{{ hermes_skills_racine }}/{{ item.value.source.split('/')[0] }}/{{ item.key }}/"
     mode: "u=rwX,go=rX"
+  loop: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/skills-lock.json') | from_json).skills | dict2items }}"
+  loop_control:
+    label: "{{ item.value.source }} {{ item.key }}"
 
 - name: Calculer la config voulue (section model, et les serveurs MCP déclarés dans Git)
   ansible.builtin.set_fact:
