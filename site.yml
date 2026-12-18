@@ -585,6 +585,68 @@
   roles:
     - portable_windows
 
+# Eau (Ocyan 18/12 03:34Z « Mon portable a le meilleure cpu et il est branché en ce moment ») : avant d'en faire un
+# contrôleur d'Ansible (qui ne tourne pas nativement sous Windows, il faut WSL2), relevé en lecture seule de ce qu'il a.
+# Joué une fois (fichier absent) ; rien n'est changé sur le portable. Injoignable = le relevé le dit, le passage continue.
+- name: Portable, relevé de WSL2, du processeur et du secteur (lecture seule, une fois)
+  hosts: vps
+  gather_facts: false
+  tags: [portable_releve]
+  vars:
+    portable_releve: "/home/{{ utilisateur }}/empire-ia/etat/portable_wsl.txt"
+  tasks:
+    - name: Relevé déjà fait ?
+      ansible.builtin.stat:
+        path: "{{ portable_releve }}"
+      register: portable_releve_etat
+    - name: Relevé sur le portable (WSL2, virtualisation, droits, processeur, secteur)
+      ansible.windows.win_shell: |
+        $env:WSL_UTF8 = '1'
+        "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+        $cs = Get-CimInstance Win32_ComputerSystem
+        $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+        $fils = $cpu.NumberOfLogicalProcessors
+        "processeur : $($cpu.Name.Trim()) ; $($cpu.NumberOfCores) cœurs, $fils fils ; charge $($cpu.LoadPercentage) %"
+        "memoire_go : $([math]::Round($cs.TotalPhysicalMemory / 1GB, 1))"
+        "windows : $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
+        "virtualisation_firmware : $($cpu.VirtualizationFirmwareEnabled) ; hyperviseur_present : $($cs.HypervisorPresent)"
+        $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        "session_ssh_admin : $admin"
+        foreach ($f in 'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform') {
+          try { "fonction_$f : $((Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction Stop).State)" }
+          catch { "fonction_$f : illisible ($($_.Exception.Message.Split([Environment]::NewLine)[0]))" }
+        }
+        $w = Get-Command wsl.exe -ErrorAction SilentlyContinue
+        if ($w) {
+          "wsl_version :"; (& wsl.exe --version 2>&1 | Out-String).Trim()
+          "wsl_status :"; (& wsl.exe --status 2>&1 | Out-String).Trim()
+          "wsl_distributions :"; (& wsl.exe --list --verbose 2>&1 | Out-String).Trim()
+        } else { "wsl_exe : absent" }
+        $b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($b) {
+          $secteur = @(2, 6, 7, 8, 9) -contains $b.BatteryStatus
+          "secteur : $secteur (BatteryStatus $($b.BatteryStatus), charge $($b.EstimatedChargeRemaining) %)"
+        } else { "secteur : pas de batterie lue" }
+      delegate_to: portable
+      register: portable_releve_sortie
+      changed_when: false
+      failed_when: false
+      when: not portable_releve_etat.stat.exists
+      tags: [molecule-notest]
+    - name: Relevé écrit dans etat/portable_wsl.txt
+      ansible.builtin.copy:
+        content: >-
+          {{ (portable_releve_sortie.stdout | default(''))
+             if (portable_releve_sortie.rc | default(1)) == 0
+             else 'portable injoignable ou relevé en erreur : '
+                  ~ (portable_releve_sortie.msg | default(portable_releve_sortie.stderr | default('')))[:400] }}
+        dest: "{{ portable_releve }}"
+        mode: "0644"
+      when:
+        - not portable_releve_etat.stat.exists
+        - not ansible_check_mode
+      tags: [molecule-notest]
+
 # Bilan du lot 9b, toujours en dernier (ADR 0014). Avant, il était à la fin du play du lot 9b : un module tombé y
 # retirait le VPS, seul hôte du play, et Ansible arrêtait alors tout le passage (tour, sondes vérité, Nomad… jamais
 # joués). Maintenant tout le reste est joué, puis le passage finit quand même rouge en nommant chaque module tombé.
