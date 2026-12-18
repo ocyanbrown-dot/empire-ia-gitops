@@ -10,3 +10,5 @@ onwatch_intervalle: 10
 onwatch_maison: "{{ ansible_facts.env.HOME }}/.local/share/onwatch-maison"
 # Clé Z.ai : trouvée sur l'hôte par le lot et passée en variable d'environnement, jamais dans Git.
 onwatch_cle_zai: "{{ lookup('ansible.builtin.env', 'EMPIRE_ZAI_KEY') }}"
+# Mot de passe du tableau de bord : fichier sur l'hôte seulement, jamais dans Git.
+onwatch_mdp_fichier: "{{ ansible_facts.env.HOME }}/.config/onwatch/admin_pass"

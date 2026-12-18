@@ -22,6 +22,14 @@
     arguments: /quiet
   when: portable_ip_maillage.rc != 0
 
+- name: Clé d'inscription du maillage lue sur le VPS (jamais dans Git, jamais copiée ailleurs)
+  ansible.builtin.slurp:
+    src: "{{ maillage_cle_fichier }}"
+  delegate_to: vps
+  register: maillage_cle_lue
+  no_log: true
+  when: portable_ip_maillage.stdout is not search('^100\\.64\\.', multiline=True)
+
 - name: Rejoindre le maillage (clé lue sur le VPS), seulement s'il n'y est pas déjà
   ansible.windows.win_command: >-
     "C:\Program Files\Tailscale\tailscale.exe" up --login-server {{ maillage_url }}

@@ -42,10 +42,8 @@ tunnels_autossh:
 
 # Adresse locale de ntfy sur le VPS (NTFY_LOCAL de ~/.config/empire/ntfy.env, jamais dans Git), cible du tunnel
 # ntfy-vers-tour. Sans NTFY_LOCAL : l'adresse du conteneur ntfy que Gatus sonde (conf.d/00-base.yaml).
-ntfy_env_vps: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/ntfy.env"
-ntfy_local_url: >-
-  {{ (lookup('ansible.builtin.ini', 'NTFY_LOCAL', type='properties', file=ntfy_env_vps, default='')
-      if ntfy_env_vps is exists else '') or 'http://172.16.4.2' }}
+# ntfy.env est lu sur le VPS par la pré-tâche du premier play de site.yml (fait ntfy_env_valeurs), pas par lookup.
+ntfy_local_url: "{{ (ntfy_env_valeurs | default({})).NTFY_LOCAL | default('', true) or 'http://172.16.4.2' }}"
 ntfy_local_cible: >-
   {{ ntfy_local_url | urlsplit('hostname') }}:{{ ntfy_local_url | urlsplit('port')
      or (443 if (ntfy_local_url | urlsplit('scheme')) == 'https' else 80) }}

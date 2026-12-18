@@ -7,9 +7,15 @@ maillage_url: "http://10.77.0.1:8080"   # Headscale 0.29.8 déjà en service (lu
 maillage_domaine: maillage.empire
 # Clé d'inscription Headscale (pre-auth key) : fichier sur le VPS seulement, jamais dans Git, droits 600.
 maillage_cle_fichier: "/home/{{ utilisateur }}/.config/empire-ia/headscale_preauth.key"
+# Adresse, sujet et accès de ntfy : fichier sur le VPS seulement, jamais dans Git, lu sur le VPS (slurp), jamais par lookup
+# (un lookup lit le fichier du contrôleur, et le contrôleur peut être la tour, 18/12).
+ntfy_env_vps: "/home/{{ utilisateur }}/.config/empire/ntfy.env"
+# Valeurs KEY=VALUE d'un fichier .env (format de ntfy.env), lues comme le lookup ini properties.
+env_cle_valeur: '(?m)^[ \t]*([A-Za-z_][A-Za-z0-9_.]*)[ \t]*[=:][ \t]*(.*?)[ \t]*$'
 
 # Rôle officiel artis3n.tailscale.machine : client Tailscale relié à notre Headscale.
-tailscale_authkey: "{{ lookup('ansible.builtin.file', maillage_cle_fichier) }}"
+# Lue sur le VPS (slurp délégué au VPS, fait maillage_cle_lue), jamais par lookup : le contrôleur peut être la tour (18/12).
+tailscale_authkey: "{{ maillage_cle_lue.content | default('') | b64decode | trim }}"
 tailscale_args: "--login-server={{ maillage_url }} --hostname={{ maillage_nom | default(inventory_hostname) }}"
 
 # Nomad (répartition automatique du travail)

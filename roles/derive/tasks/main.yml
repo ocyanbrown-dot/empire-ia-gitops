@@ -52,6 +52,13 @@
 # Sonde du résultat (VPS) : « ~/empire-ia a-t-il zéro changement non commité dans son périmètre voulu, en ce moment ? »
 # Mesuré ici par git, lu par Gatus (derive-empire-ia) : vert seulement si N == 0 avec le périmètre appliqué.
 # Aucun battement depuis 2 h = rouge (roles/gatus_preuves). Le fichier daté garde la liste pour qui veut la lire.
+# Présence du pointeur vue sur l'hôte (stat), pas sur le contrôleur (« is file »), qui peut être la tour (18/12).
+- name: Pointeur Gatus présent sur l'hôte ?
+  ansible.builtin.stat:
+    path: "{{ derive_pointeur }}"
+    get_checksum: false
+  register: derive_pointeur_stat
+
 - name: Sonde du périmètre voulu de ~/empire-ia
   when:
     - derive_sonde | bool
@@ -83,7 +90,7 @@
       register: derive_pousse
       changed_when: false
       failed_when: false
-      when: derive_pointeur is file
+      when: derive_pointeur_stat.stat.exists | default(false)
   rescue:
     # La sonde Gatus passe au rouge seule (aucun battement depuis 2 h) : le reste du passage continue.
     - name: Sonde de la dérive non écrite, raison en clair

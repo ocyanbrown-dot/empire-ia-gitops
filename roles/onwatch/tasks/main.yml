@@ -41,12 +41,43 @@
     state: link
     force: true
 
-- name: Mot de passe du tableau de bord (créé une fois sur l'hôte, jamais dans Git)
+# Créé une fois et lu SUR L'HÔTE (18/12) : le lookup password lisait et créait le fichier sur le contrôleur, qui peut
+# être la tour ; il aurait tiré un autre mot de passe et réécrit la config d'onWatch.
+- name: Mot de passe du tableau de bord déjà créé sur l'hôte ?
+  ansible.builtin.stat:
+    path: "{{ onwatch_mdp_fichier }}"
+    get_checksum: false
+  register: onwatch_mdp_stat
+
+- name: Mot de passe du tableau de bord lu sur l'hôte (jamais dans Git)
+  ansible.builtin.slurp:
+    src: "{{ onwatch_mdp_fichier }}"
+  register: onwatch_mdp_lu
+  no_log: true
+  when: onwatch_mdp_stat.stat.exists
+
+# Même format que le lookup password : le mot de passe, éventuellement suivi de « salt=… », puis une fin de ligne.
+- name: Mot de passe du tableau de bord (lu, ou tiré une fois s'il n'existe pas encore)
   ansible.builtin.set_fact:
     onwatch_mdp: >-
-      {{ lookup('ansible.builtin.password', ansible_facts.env.HOME ~ '/.config/onwatch/admin_pass',
-                length=32, chars=['ascii_letters', 'digits']) }}
+      {{ ((onwatch_mdp_lu.content | b64decode).split(' salt=') | first | trim) if onwatch_mdp_stat.stat.exists
+         else lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}
   no_log: true
+
+- name: Dossier du mot de passe (droits 700, comme le lookup password)
+  ansible.builtin.file:
+    path: "{{ onwatch_mdp_fichier | dirname }}"
+    state: directory
+    mode: "0700"
+  when: not onwatch_mdp_stat.stat.exists
+
+- name: Mot de passe du tableau de bord écrit une fois sur l'hôte (droits 600)
+  ansible.builtin.copy:
+    dest: "{{ onwatch_mdp_fichier }}"
+    content: "{{ onwatch_mdp }}\n"
+    mode: "0600"
+  no_log: true
+  when: not onwatch_mdp_stat.stat.exists
 
 - name: Config d'onWatch (clé Z.ai et mot de passe, droits 600), écrite seulement quand le lot fournit la clé
   ansible.builtin.copy:

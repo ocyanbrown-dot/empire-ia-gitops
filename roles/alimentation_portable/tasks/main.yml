@@ -58,6 +58,13 @@
 
 # Réglages de l'appareil appliqués dès qu'il entre dans le système : rien ne doit le couper du réseau
 # sur le secteur (Wi-Fi en économie d'énergie, carte réseau USB mise en veille, mise en veille de GNOME).
+# Présence vue sur le portable (stat), pas sur le contrôleur (« is file » lisait le VPS ou la tour).
+- name: NetworkManager présent sur le portable ?
+  ansible.builtin.stat:
+    path: /usr/sbin/NetworkManager
+    get_checksum: false
+  register: alimentation_nm
+
 - name: Wi-Fi sans économie d'énergie (NetworkManager, si présent)
   ansible.builtin.copy:
     dest: /etc/NetworkManager/conf.d/90-empire-ia-wifi.conf
@@ -66,7 +73,7 @@
       # Géré par Ansible (rôle alimentation_portable). 2 = économie d'énergie Wi-Fi désactivée.
       [connection]
       wifi.powersave = 2
-  when: "'/usr/sbin/NetworkManager' is file"
+  when: alimentation_nm.stat.exists | default(false)
   notify: Relire NetworkManager
 
 - name: Cartes réseau jamais mises en veille par le noyau (udev)

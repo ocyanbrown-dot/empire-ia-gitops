@@ -63,21 +63,35 @@
   changed_when: false
   when: not ansible_check_mode
 
+# ntfy.env reste sur le VPS (jamais dans Git, jamais copié sur la tour) : lu sur le VPS lui-même, pas par lookup, car le
+# contrôleur peut être la tour (18/12, ansible-pull sur la tour).
+- name: Fichier ntfy.env lu sur le VPS (adresse et accès, jamais dans Git)
+  ansible.builtin.slurp:
+    src: "{{ verite_ntfy_env }}"
+  delegate_to: vps
+  register: verite_ntfy_lu
+  failed_when: false
+  no_log: true
+
 - name: Adresse ntfy (adresse et accès lus sur le VPS, jamais dans Git)
   ansible.builtin.set_fact:
+    verite_ntfy_valeurs: "{{ dict((verite_ntfy_lu.content | default('') | b64decode) | regex_findall(env_cle_valeur)) }}"
+  no_log: true
+
+- name: Adresse ntfy, champs utilisés par les configurations
+  ansible.builtin.set_fact:
     verite_ntfy:
-      url: "{{ lookup('ansible.builtin.ini', 'NTFY_URL', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
-      topic: "{{ lookup('ansible.builtin.ini', 'NTFY_TOPIC', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
-      user: "{{ lookup('ansible.builtin.ini', 'NTFY_USER', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
-      mdp: "{{ lookup('ansible.builtin.ini', 'NTFY_PASS', type='properties', file=verite_ntfy_env, default='') if verite_ntfy_env is exists else '' }}"
+      url: "{{ verite_ntfy_valeurs.NTFY_URL | default('') }}"
+      topic: "{{ verite_ntfy_valeurs.NTFY_TOPIC | default('') }}"
+      user: "{{ verite_ntfy_valeurs.NTFY_USER | default('') }}"
+      mdp: "{{ verite_ntfy_valeurs.NTFY_PASS | default('') }}"
   no_log: true
 
 # La tour publie sur ntfy par le tunnel ntfy-vers-tour (host_vars/vps.yml), avec le schéma de l'adresse locale de ntfy.
 - name: Adresse de ntfy vue de la tour (tunnel ntfy-vers-tour)
   ansible.builtin.set_fact:
     verite_ntfy_tour: >-
-      {{ ((lookup('ansible.builtin.ini', 'NTFY_LOCAL', type='properties', file=verite_ntfy_env, default='')
-           if verite_ntfy_env is exists else '') or 'http://ntfy') | urlsplit('scheme') }}://127.0.0.1:{{ ntfy_port_tour }}
+      {{ (verite_ntfy_valeurs.NTFY_LOCAL | default('', true) or 'http://ntfy') | urlsplit('scheme') }}://127.0.0.1:{{ ntfy_port_tour }}
 
 - name: Configurations (Prometheus, règles, Alertmanager, blackbox)
   ansible.builtin.template:
@@ -205,7 +219,7 @@
 
 - name: Diagnostic ntfy de la tour écrit sur le VPS (adresse, sujet et accès masqués)
   ansible.builtin.copy:
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_ntfy_tour.txt"
+    dest: "{{ dossier_empire }}/etat/diag_ntfy_tour.txt"
     mode: "0644"
     content: |
       Diagnostic ntfy vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
@@ -236,7 +250,7 @@
       {{ l | replace(verite_ntfy.url | regex_replace('/$', ''), '<ntfy>') | replace(verite_ntfy.topic, '<sujet>')
          | replace(verite_ntfy.user or '§aucun§', '<utilisateur>') | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
       {% endfor %}
-  delegate_to: localhost
+  delegate_to: vps
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0 and verite_ntfy.topic | length > 0
 
@@ -263,7 +277,7 @@
 
 - name: Diagnostic Langfuse de la tour écrit sur le VPS (aucune clé, seulement présent ou absent)
   ansible.builtin.copy:
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_langfuse_tour.txt"
+    dest: "{{ dossier_empire }}/etat/diag_langfuse_tour.txt"
     mode: "0644"
     content: |
       Diagnostic Langfuse vu de la tour ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
@@ -282,7 +296,7 @@
          | map('join', '/') | list | join(', ')) if r.item.etiquettes | default(false)
          else (res | map(attribute='value') | map('last') | list | join(', ')) or 'aucune donnée' }}
       {% endfor %}
-  delegate_to: localhost
+  delegate_to: vps
   when: not ansible_check_mode
 
 # Module 348, Prefect Automations (Ocyan 16/12 21:03 « OKAY a tout ») : fonction intégrée du serveur Prefect de la tour.
@@ -365,7 +379,7 @@
 
 - name: Diagnostic Prefect Automations écrit sur le VPS (sujet et accès ntfy masqués)
   ansible.builtin.copy:
-    dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia/etat/diag_prefect_automations.txt"
+    dest: "{{ dossier_empire }}/etat/diag_prefect_automations.txt"
     mode: "0644"
     content: |
       Prefect Automations, module 348 ({{ now(utc=true).strftime('%d/%m %H:%M') }} UTC), passage ansible-pull.
@@ -378,6 +392,6 @@
       {{ l | replace(verite_ntfy.topic or '§aucun§', '<sujet>') | replace(verite_ntfy.user or '§aucun§', '<utilisateur>')
          | replace(verite_ntfy.mdp or '§aucun§', '<secret>') }}
       {% endfor %}
-  delegate_to: localhost
+  delegate_to: vps
   no_log: true
   when: not ansible_check_mode
