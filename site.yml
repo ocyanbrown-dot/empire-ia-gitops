@@ -92,6 +92,8 @@
     - name: Agent Nomad du portable lu (agent-info, tâche planifiée EmpireIA-Nomad, fin de C:\nomad\nomad.log)
       ansible.windows.win_shell: |
         & 'C:\nomad\bin\nomad.exe' agent-info -address=http://100.64.0.3:4646 2>&1 | Select-Object -First 40
+        '--- validation de la config (nomad config validate)'
+        & 'C:\nomad\bin\nomad.exe' config validate 'C:\nomad\config' 2>&1 | Select-Object -First 30
         '--- tâche planifiée'
         schtasks /Query /TN EmpireIA-Nomad /V /FO LIST 2>&1 | Select-String 'Status|Statut|Last Result|Dernier|Next Run'
         '--- fin du journal'

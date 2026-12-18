@@ -50,3 +50,14 @@ def test_nomad_lu_sur_le_serveur_et_sur_le_portable():
     assert "agent-info" in texte and "EmpireIA-Nomad" in texte and "nomad.log" in texte
     gabarit = open(RACINE + "/roles/portable_windows/templates/nomad.hcl.j2", encoding="utf-8").read()
     assert "log_file" in gabarit and "nomad.log" in gabarit
+
+
+def test_config_du_portable_validee_par_nomad():
+    """18/12 18:40 ET : l'agent du portable sort en code 1 (tâche EmpireIA-Nomad, « Dernier résultat 1 ») sans écrire
+    son journal : il s'arrête avant, à la lecture de sa config. La commande officielle nomad config validate dit
+    pourquoi ; elle est lue à chaque passage avec l'agent."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    portable = [t for t in taches if t.get("delegate_to") == "portable"]
+    assert portable and "config validate" in str(portable[0].get("ansible.windows.win_shell"))
