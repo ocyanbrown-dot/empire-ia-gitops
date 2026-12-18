@@ -77,6 +77,23 @@
   changed_when: false
   when: gitops_mitogen | bool
 
+- name: Repère du dernier nouvel essai de Mitogen (gitops_mitogen_reessai)
+  ansible.builtin.copy:
+    dest: "{{ gitops_mitogen_env }}.reessai"
+    mode: "0644"
+    content: "{{ gitops_mitogen_reessai }}\n"
+  register: gitops_mitogen_reessai_repere
+  when: gitops_mitogen | bool
+
+# Tâche et non gestionnaire : la coupure doit être levée avant le relevé ci-dessous, dans ce même passage.
+- name: Coupure de Mitogen levée une fois (cause corrigée), le canari décide de nouveau  # noqa: no-handler
+  ansible.builtin.file:
+    path: "{{ gitops_mitogen_env }}.coupe"
+    state: absent
+  when:
+    - gitops_mitogen | bool
+    - gitops_mitogen_reessai_repere is changed
+
 - name: État de l'activation de Mitogen (actif, ou coupé après un passage cassé)
   ansible.builtin.stat:
     path: "{{ item }}"

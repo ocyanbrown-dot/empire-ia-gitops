@@ -580,6 +580,8 @@
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
+  # Mitogen ne gère pas Windows (PowerShell, pas de Python) : ce play reste en stratégie normale (18/12, plantage relevé).
+  strategy: ansible.builtin.linear
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, portable]
   roles:
@@ -591,6 +593,9 @@
 - name: Portable, relevé de WSL2, du processeur et du secteur (lecture seule, une fois)
   hosts: vps
   gather_facts: false
+  # 18/12 22:49 ET : sous Mitogen, la connexion au portable (Windows, PowerShell) a planté dans Mitogen (texte Windows
+  # hors UTF-8, octet 0xae) et le passage est resté figé. Mitogen ne gère pas Windows : stratégie normale pour ce play.
+  strategy: ansible.builtin.linear
   tags: [portable_releve]
   vars:
     portable_releve: "/home/{{ utilisateur }}/empire-ia/etat/portable_wsl.txt"
