@@ -12,13 +12,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    supprimé pour voir si un module l'a bel et bien remplacé ou non. rappelle toi en. » Suivi automatique à chaque
    passage : etat/pieces_maison_suivi.md (verdict REMPLACÉE seulement si le remplaçant est EN SERVICE selon la charte,
    sinon RÉPOND ou TROU). Chaque TROU devient un lot (docs/FOCUS.md, point 5).
-2. [R-02] **16/12, les portables de son père.** Ses mots : « mon père au moins 5 ordinateurs portable qui ne servent pas…
-   mettre ubuntu sur chacun et les faire rentrer dans le système… rappelle toi en » et « tu me diras quand il faudra le
-   faire ». À dire à Ocyan quand l'eau tient sur le VPS, la tour et le portable (etat/eau.txt) : chaque portable entre
-   alors dans le pool Prefect et le maillage Headscale. Étape d'Ocyan : installer Ubuntu sur chacun.
-3. [R-03] **17/12, Eversell.** Ses mots : « idéalement il va falloir REA eversell. on peux très bien le faire nous même et
-   arrêter de payer se service. rappelle toi en » et « se n'est pas une priorité pour l'instant ». Eversell fonctionne
-   (vérifié par Ocyan le 17/12 11:09) et reste le seul répondeur DM jusque-là. À reprendre quand Ocyan le dira.
+2. [R-02] **16/12, rappel personnel (famille), dans le dépôt privé.** Son texte, avec ses mots, est dans
+   empire-ia-journal, RAPPELS_PRIVES.md (déplacé le 18/12 20:05Z, issue #171 : rien de personnel dans ce dépôt
+   public). hermes_config l'écrit dans SOUL.md à chaque battement ; sonde Gatus journal-prive-charge.
+3. [R-03] **17/12, rappel personnel (un service qu'il paie), dans le dépôt privé.** Même endroit et même chargement
+   que [R-02] : empire-ia-journal, RAPPELS_PRIVES.md, écrit dans SOUL.md, sonde journal-prive-charge.
 4. [R-04] **17/12 18:53 UTC, lancement de sessions par Hermes en pause.** Ses mots, en réponse à la proposition de ne mettre en
    pause que ce lancement : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Hermes ne lance
    plus aucune nouvelle session (ouvriers du kanban, qui partaient en claude --cloud) jusqu'à : tous les modules EN
@@ -92,3 +90,25 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    .claude/skills (CLAUDE.md). Avant toute tâche, l'agent cherche le skill qui la couvre (diagnosing-bugs, tdd,
    improve-codebase-architecture, to-tickets, handoff, triage, grill-me…) et le suit. Une méthode maison ne remplace
    jamais un skill de ce module.
+15. [R-15] **18/12, les pannes connues de chaque module lues avant de l'installer.**
+   Ocyan 18/12 21:21Z : « how is it called when a module knows every "issues" encountered with a repo to avoid doing
+   them us as well [...] install the module from start to EN SERVICE without any bugs occuring, blocages, errors ».
+   Méthode (base d'erreurs connues d'ITIL 4, pré-mortem, AMDEC) : avant le premier changement sur une machine, la
+   session lit avec github-mcp-server (ou `gh api`) les issues ouvertes et fermées, les notes de version et la doc de
+   dépannage du module pour sa version figée ; chaque panne qui nous touche devient un réglage du rôle et un test rouge,
+   écrits dans docs/erreurs_connues/<module>.md (modèle MODELE.md), dans la même PR que l'installation
+   (docs/PLAN_MISE_EN_SERVICE.md section 5.1). La CI refuse un nouveau rôle sans ce fichier.
+16. [R-16] **18/12, exterminer le cycle « annoncer, puis corriger ».**
+   Ocyan 18/12 21:31Z : « J'ai trouvé ce qui tue notre système … cela doit être exterminé pour de bon » (issue #181).
+   Ce qui le tue : un niveau annoncé puis corrigé plus tard, une cause supposée donnée comme vraie, un trou découvert au
+   fil de ses questions. Quatre règles, pour Hermes et chaque session, chacune vérifiée en CI :
+   1. Niveau mesuré seulement : aucun niveau ni compte de modules n'est rapporté s'il ne vient pas du vérificateur
+      indépendant (alarmes Sloth dans Prometheus, Backstage Tech Insights), cité avec sa lecture et son heure. Tant que
+      ces deux ne sont pas EN SERVICE, un chiffre de etat/vrai_compte.txt se cite toujours avec l'avertissement [R-09]
+      (compteur maison qui ne compare pas la mesure au seuil), jamais seul.
+   2. Cause vérifiée seulement : aucune hypothèse n'est envoyée à Ocyan comme cause. Vérifier d'abord (skill
+      diagnosing-bugs : une commande qui passe au rouge sur le défaut), ou ne rien dire.
+   3. Trou au plan, pas en surprise : tout trou trouvé entre dans docs/PLAN_MISE_EN_SERVICE.md, section 12, avec son
+      heure, sa preuve et son module officiel, avant d'être annoncé.
+   4. Pannes connues d'abord : avant chaque module, les pannes connues sont lues et écrites, selon [R-15]
+      (docs/erreurs_connues/, section 5.1 du plan).

@@ -12,3 +12,15 @@ est la mise en service de tous les modules. » Puis 20:46Z : zéro maison, « Je
   docs/REGLES_TESTS.md.
 
 Test rouge d'abord : `tests/test_regle_plan_mise_en_service.py` (échoue sur main : ni le test, ni la règle, ni le plan).
+
+## 18/12 21:50Z : plan v2, pannes connues avant chaque installation, décision 1 (FOCUS point 6)
+
+- Ocyan 21:21Z : tout passe sur Claude, bascule facile vers GLM. Le plan ne bloque plus 59 modules sur la semaine Ghost
+  une fois la voie Claude prouvée ; elle passe en tête de l'étape 2a.
+- Ocyan 21:21Z, son idée : lire d'avance les pannes connues d'un module. Base d'erreurs connues (ITIL 4), pré-mortem,
+  AMDEC : section 5.1 du plan, [R-15] dans RAPPELS.md, modèle docs/erreurs_connues/MODELE.md, liste
+  ci/regles/roles_avant_r15.txt et test statique `erreurs_connues` (un nouveau rôle sans son fichier est refusé).
+- Ocyan 21:24Z, décision 1 : « OUI JE DIS OUI » ; le suivant commence pendant la preuve du précédent ([F-17] et plan).
+- Quota Claude : le squelette retire les appels des machines ; le travail de la session qui installe reste à mesurer.
+
+Test rouge d'abord : `tests/test_regle_erreurs_connues.py` (échoue sur main : ni le test, ni le modèle, ni le rappel).

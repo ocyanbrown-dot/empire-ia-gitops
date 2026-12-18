@@ -32,6 +32,6 @@ def test_preuve_chevauche(charger, tmp_path):
 
     copie = _copie(tmp_path / "c")
     p = copie / "docs/PLAN_MISE_EN_SERVICE.md"
-    p.write_text(p.read_text(encoding="utf-8").replace("Tranchée par Ocyan le 18/12 21:24Z", "Recommandation"),
+    p.write_text(p.read_text(encoding="utf-8").replace(": DÉCIDÉ, oui.", ": à décider."),
                  encoding="utf-8")
     assert any("décision 1" in x for x in regles.TESTS["preuve_chevauche"](str(copie)))

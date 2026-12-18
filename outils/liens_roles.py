@@ -38,7 +38,10 @@ for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/m
             u = u.rstrip(".,)")
             # Notre dépôt privé (api.github.com/repos/ocyanbrown-dot/...) répond 404 sans jeton : ce n'est pas un téléchargement,
             # c'est une lecture avec le jeton d'Ocyan, vérifiée à chaque passage par etat/coordination.txt (API 200 ou non).
-            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire|api\.github\.com/repos/ocyanbrown-dot/)", u):
+            # Même cas pour le dépôt privé empire-ia-journal (clone avec le jeton, sonde Gatus journal-prive-charge) ;
+            # « http.https://github.com/.extraheader » est le nom d'une clé de git config, pas une adresse (issue #171).
+            if not re.search(r"//(127\.|10\.|100\.64\.|localhost|github-empire|api\.github\.com/repos/ocyanbrown-dot/"
+                             r"|github\.com/ocyanbrown-dot/empire-ia-journal|github\.com/\.extraheader)", u):
                 # 17/12 (#42) : l'API de GitHub répond 403 à lychee sans jeton (limite de débit), même quand la release existe.
                 # Même vérification sur la page publique de la release, qui ne dépend pas de cette limite.
                 u = re.sub(r"^https://api\.github\.com/repos/([^/]+/[^/]+)/releases/tags/", r"https://github.com/\1/releases/tag/", u)

@@ -65,7 +65,9 @@ Règles de travail qui vont avec :
   VPS. Go! » Ordre (Ocyan 17/12 21:46) : 1) le socle (LiteLLM porte + cache, Langfuse, garde de quota + GLM, Prefect +
   Nomad (l'eau), maillage, ntfy, Alertmanager, Gatus, Sloth, Prometheus, ansible-pull, Backstage + Tech Insights) ;
   2) les modules de la chaîne Reel (audit-production/inventaire_modules_production.md) ; 3) le reste du registre. Un
-  module à la fois jusqu'à sa preuve de charte, ses dépendances directes permises. Chaque pièce maison sort dans le
+  module à la fois jusqu'à sa preuve de charte, ses dépendances directes permises. Ocyan 18/12 21:24Z, « OUI JE DIS
+  OUI » (décision 1 de docs/PLAN_MISE_EN_SERVICE.md) : le suivant commence dès que le travail du précédent est fini,
+  pendant sa fenêtre de preuve ; un module qui rate sa preuve repasse en tête. Chaque pièce maison sort dans le
   lot du module officiel qui la remplace : le remplaçant prouvé EN SERVICE d'abord, puis la pièce arrêtée et
   supprimée (historique git seulement). Chaque installation et chaque job lourd est placé par Nomad selon la place
   libre (tour et portable sur secteur jusqu'à 85 %, VPS sous 30 %, [F-18]) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,

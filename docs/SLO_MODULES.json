@@ -5417,7 +5417,7 @@
    "numero": 227,
    "module": "Backstage Tech Insights",
    "depot": "backstage/community-plugins (★433, plugin tech-insights)",
-   "decision": "non décidé",
+   "decision": "approuvé, fiche à écrire",
    "cle_sonde": "backstage",
    "type": "à définir",
    "objectif": "à définir",
@@ -5429,12 +5429,14 @@
    "sens_attendu": "à définir",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir",
+   "raison_d_etre": "à définir (rôle proposé : calculer en continu le niveau de charte de chaque module, à la place du compteur maison compte_modules.py)",
    "mission": "à définir",
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "decide_par": "18/12 18:13Z : « j'ai dit oui à tout » (Backstage sur la tour avec PostgreSQL, Tech Insights, le plugin Prometheus et toutes ses extensions)",
+   "source_audit": "audit Claude Duet du 18/12/2026 (issue #171) : canal principal, 18/12 18:13Z ; ordre des fondateurs [F-19]"
   },
   {
    "numero": 228,
@@ -10359,8 +10361,8 @@
   {
    "numero": 431,
    "module": "agent-skills (Addy Osmani)",
-   "depot": "addyosmani/agent-skills",
-   "decision": "écarté",
+   "depot": "addyosmani/agent-skills (MIT ; commit figé 57d90c8b288b6d87787e6451f24af6e095ef4488, version 0.6.19, dans skills-lock.json, copié par l'outil officiel vercel-labs/skills 1.10.1 : 18 skills, les 8 doublons de mattpocock/skills laissés de côté) : .claude/skills du dépôt pour Claude Code, ~/empire-ia/skills/addyosmani pour Hermes (rôle hermes_config, skills.external_dirs)",
+   "decision": "approuvé, fiche à écrire",
    "cle_sonde": "agent-skills-addy-osmani",
    "type": "à définir",
    "objectif": "à définir",
@@ -10372,14 +10374,14 @@
    "sens_attendu": "à définir",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir (rôle proposé : Compétences d'ingénierie pour agent, remplacées par mattpocock/skills.)",
+   "raison_d_etre": "à définir (rôle proposé : compléter la bible mattpocock/skills là où elle ne couvre rien : doute en cours de travail, sécurité, observabilité, performance, CI/CD, mise en production, dépréciation ; Pocock d'abord sur tout recouvrement, [R-14])",
    "mission": "à définir",
    "question_live": "à définir",
    "proprietaire": "à définir",
    "depend_de": "à définir",
    "sonde_canari": "",
-   "decide_par": "16/12 17:13Z, à « 4 modules sont remplacés par de mieux classés : Douyin_TikTok_Download_API remplace TikTok-Api ; mattpocock/skills remplace addyosmani/agent-skills ; PaddleOCR remplace tesseract ; cli-gh est retiré » : « OK. »",
-   "source_audit": "audit Claude Duet du 18/12/2026 : audit-modules/mise_en_service_modules_enfouis.md et modules_enfouis_sessions.md (canal principal, 16/12 16:47Z à 17:13Z)"
+   "decide_par": "18/12 21:21Z : « here's more to add to the knowloedge foundation: https://github.com/addyosmani/agent-skills » (remplace l'écart du 16/12 17:13Z, « mattpocock/skills remplace addyosmani/agent-skills » : « OK. »)",
+   "source_audit": "canal principal, 18/12 21:21Z (issue #178) ; écart d'origine : audit-modules/mise_en_service_modules_enfouis.md (16/12 17:13Z)"
   },
   {
    "numero": 432,

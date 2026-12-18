@@ -1,4 +1,4 @@
-# Plan de mise en service de tous les modules (v1, 18/12/2026, 16:30 ET)
+# Plan de mise en service de tous les modules (v2, 18/12/2026, 16:50 ET)
 
 Demande d'Ocyan, 18/12 20:40Z : « Je veux un plan concret MAINTENANT qui calcul et considère tous les facteurs vers
 l'objectif qui est la mise en service de tous les modules. » Puis 20:46Z : « pas oublier de complètement exterminer tous
@@ -28,18 +28,25 @@ Relu par un agent neuf sans contexte le 18/12 vers 16:10 ET ; ses 15 remarques s
    [F-19]) avec les modules dont dépend leur propre mesure ou leur placement (Headscale, Tailscale, autossh, osquery,
    Docker, Nomad, ansible-core) ; étape 2, le reste du socle ; étape 3, la chaîne des Reels ; étape 4, le reste ;
    étape 5, les fiches à écrire et les modules à décider.
-4. **Ce qui freine le plus :** les fenêtres de preuve. Parmi les 163, 80 se prouvent sur un jour et 23 sur une semaine.
-   En série stricte, ces attentes s'additionnent (au moins 80 jours plus 23 semaines). Le levier le plus fort est une
-   décision d'Ocyan : un seul module en travail, mais les modules finis se prouvent pendant ce temps.
-5. **Ce qui bloque à date fixe ou par une étape d'Ocyan :** 59 des 163 dépendent de GLM, et la semaine Ghost est vide
-   jusqu'au lundi 21/12 06:00 ET. 32 attendent une étape d'Ocyan, chez eux ou en amont. 79 n'attendent ni l'un ni
+4. **Les fenêtres de preuve se chevauchent :** parmi les 163, 80 se prouvent sur un jour et 23 sur une semaine. En
+   série stricte, ces attentes s'additionnaient (au moins 80 jours plus 23 semaines). Ocyan 18/12 21:24Z, décision 1 :
+   « OUI JE DIS OUI » : un seul module en travail, et le suivant commence pendant que le précédent se prouve. Il ne
+   reste en série que le travail ; un module qui rate sa preuve repasse en tête.
+5. **Ce qui bloque à date fixe ou par une étape d'Ocyan :** 59 des 163 passent par la porte LLM. Ocyan 18/12 21:21Z :
+   tout se branche sur Claude au lieu de GLM, avec une bascule facile vers GLM quand il le veut. Une fois cette voie
+   Claude prouvée, ces 59 modules n'attendent plus la semaine Ghost (vide jusqu'au lundi 21/12 06:00 ET) ; leur limite
+   devient le quota Claude, lu en direct. 32 attendent une étape d'Ocyan, chez eux ou en amont. 79 n'attendent ni l'un ni
    l'autre ; 39 de ceux-là n'ont aussi aucun module en amont à prouver d'abord.
 6. **Le VPS n'a plus de marge :** à 16:04 ET, le travail des services était à 35,4 % pour un plafond de 30 %, avec une
    pointe à 62 % à 15:46. Chaque module ajouté sur le VPS doit d'abord retirer de la charge.
 7. **Zéro maison :** 4 compteurs suivis, objectif 0 pour chacun : 7 pièces actives, 294 fichiers dormants, 44 scripts
    de colle dans le dépôt, 58 lignes maison du registre (28 décidées, 30 marquées « maison »). Chaque pièce a son
    module officiel et l'étape où elle sort (section 6).
-8. **Décisions d'Ocyan :** 12, chacune avec une recommandation (section 9).
+8. **Avant chaque installation, les pannes connues :** une étape obligatoire lit d'avance les issues GitHub, les notes
+   de version et la doc de dépannage du module, pour sa version figée, et transforme chaque panne qui nous concerne en
+   réglage et en test rouge avant d'installer (base d'erreurs connues, section 5.1, [R-15]).
+9. **Décisions d'Ocyan :** 12 au départ, chacune avec une recommandation (section 9) ; la 1 est prise (oui, 18/12
+   21:24Z), 11 restent, la 2 en tête.
 
 ## 1. Où on en est (mesuré à 15:25 ET)
 
@@ -134,10 +141,11 @@ Cloudflare Tunnel et mcp-duet ; LiteLLM et son cache Redis ; Langfuse et statsd_
 ### 3.3 Les étapes
 
 L'ordre suit Ocyan : le socle, puis la chaîne des Reels, puis le reste (17/12 21:46 et [F-17]), les fondateurs en tête
-([F-19]). Dans chaque étape : d'abord ce qui n'attend ni GLM ni une étape d'Ocyan, puis les modules qui en débloquent le
-plus, puis ceux qui sont le plus près du niveau 5. Les colonnes GLM et Ocyan ne comptent pas les pièces maison.
+([F-19]). Dans chaque étape : d'abord ce qui n'attend ni la porte LLM ni une étape d'Ocyan, puis les modules qui en
+débloquent le plus, puis ceux qui sont le plus près du niveau 5. Les deux dernières colonnes ne comptent pas les pièces
+maison.
 
-| étape | modules | déjà comptés EN SERVICE | pièces maison | attendent GLM | attendent une étape d'Ocyan |
+| étape | modules | déjà comptés EN SERVICE | pièces maison | passent par la porte LLM | attendent une étape d'Ocyan |
 |---|---|---|---|---|---|
 | 1 Fondateurs et leur chaîne de mesure | 15 | 6 | 0 | 0 | 0 |
 | 2a Porte LLM et cache | 18 | 0 | 3 | 10 | 6 |
@@ -155,8 +163,10 @@ plus, puis ceux qui sont le plus près du niveau 5. Les colonnes GLM et Ocyan ne
 | 5 Fiches à écrire (61) et modules à décider (219) | 280 | - | - | - | décision d'Ocyan |
 
 Les étapes 2a à 2g suivent l'ordre du socle donné par Ocyan le 17/12 21:46, qui commence par « LiteLLM porte + cache ».
-Mais 18 des 30 modules de 2a à 2c attendent GLM, vide jusqu'au lundi 21/12 06:00 ET. Faire passer 2d à 2g avant est
-proposé, pas décidé : décision 12.
+18 des 30 modules de 2a à 2c passent par la porte LLM. Depuis le 18/12 21:21Z (Ocyan : tout sur Claude, bascule facile
+vers GLM), ils n'attendent plus la semaine Ghost dès que la voie Claude est prouvée ; cette voie (bascule 25, porte 169,
+claude-code-router 171) passe donc en tête de 2a. Tant qu'elle n'est pas prouvée, faire passer 2d à 2g avant 2a à 2c
+reste proposé, pas décidé : décision 12.
 
 ## 4. Étape 1 en détail
 
@@ -195,18 +205,53 @@ Points connus avant de commencer Backstage :
 ## 5. Étapes 2 à 4
 
 La liste complète, module par module, est dans l'annexe. Règles d'exécution pour chaque module :
-1. Lire la fiche ; si un champ dit « à définir », écrire la fiche d'abord.
+1. Lire la fiche ; si un champ dit « à définir », écrire la fiche d'abord. Puis la base d'erreurs connues du module
+   (section 5.1), avant toute installation.
 2. Test rouge puis vert ([F-16], [R-07]) pour tout code ; une sonde Gatus nouvelle se teste par son échantillon fautif.
 3. Rôle Ansible, rôles touchés seulement ([R-06]) ; placement par Nomad selon la place libre aux plafonds ([F-18]).
    Sur le VPS, chaque ajout retire d'abord autant de charge qu'il en apporte (section 7.2).
 4. Sonde de santé, sonde de SLO (règle Sloth), canari ; toutes les fonctions et extensions allumées, ou éteintes avec
-   raison écrite. Un canari qui appelle GLM compte dans la semaine Ghost : le moins souvent possible, et jamais avant
-   lundi 06:00 ET.
+   raison écrite. Un canari qui appelle un modèle compte dans le quota (Claude par défaut, GLM après bascule) : le
+   moins souvent possible.
 5. La pièce maison que le module remplace sort dans le même lot, une fois le module prouvé EN SERVICE ([F-17]).
-6. Le module suivant commence quand celui-ci a fini son travail, pendant que sa fenêtre de preuve court (décision 1,
-   [F-21]) ; si la preuve échoue, il repasse en tête.
+6. Le module suivant commence dès que celui-ci a fini son travail, pendant sa fenêtre de preuve (décision 1, Ocyan
+   18/12 21:24Z). Un module qui rate sa preuve repasse en tête, avant tout nouveau module.
 
-Cas particuliers déjà connus :
+### 5.1 Étape obligatoire avant chaque installation : les pannes connues
+
+Ocyan 18/12 21:21Z : « how is it called when a module knows every "issues" encountered with a repo to avoid doing them
+us as well [...] install the module from start to EN SERVICE without any bugs occuring, blocages, errors ». Noms
+officiels : base d'erreurs connues (Known Error Database, gestion des problèmes d'ITIL 4), analyse pré-mortem, et
+AMDEC (analyse des modes de défaillance, de leurs effets et de leur criticité ; FMEA, norme IEC 60812).
+
+Pour chaque module, avant le premier changement sur une machine :
+1. **Version figée :** celle du rôle (`defaults/main.yml`, `requirements.yml`, `skills-lock.json` ou l'image).
+2. **Lire, avec github-mcp-server** (serveur MCP officiel de GitHub, déjà posé sur le VPS par le rôle
+   `coordination_github`), ou l'API REST de GitHub par `gh api` pour une session Claude Code :
+   - les issues ouvertes et fermées du dépôt du module (`search_issues`) : étiquettes bug, regression, breaking, puis
+     les mots de notre installation (Ubuntu 24.04, systemd, Docker, Windows, Nomad, la version figée, chaque fonction
+     ou extension que l'on allume), en commençant par les plus commentées ;
+   - les notes de version de notre version jusqu'à la dernière (`list_releases`) : changements cassants, pannes connues ;
+   - la doc officielle de dépannage, de mise à niveau et la FAQ du module ;
+   - les failles connues de la version figée par Trivy (module 114).
+3. **Trier :** garder chaque panne qui touche notre machine, notre version ou une fonction que l'on allume (on les
+   allume toutes, donc on en hérite de plus). Noter pour chacune la gravité, la probabilité et la difficulté à la voir
+   venir, de 1 à 5 (AMDEC) ; l'ordre suit leur produit.
+4. **Transformer :** chaque panne gardée devient un réglage dans le rôle, posé avant l'installation, et un test rouge
+   qui la reproduit ou la détecte (pytest, vérification Molecule ou échantillon fautif d'une sonde Gatus), selon
+   [F-16] et [R-07].
+5. **Écrire :** `docs/erreurs_connues/<module>.md` sur le modèle `docs/erreurs_connues/MODELE.md`, dans la même PR que
+   l'installation : sources lues (requêtes, intervalle de versions, pages), nombre d'issues lues, une ligne par panne.
+6. **Tenir à jour :** chaque panne rencontrée ensuite s'y ajoute avec sa cause ; chaque montée de version proposée par
+   Renovate relit l'intervalle de notes de version avant la fusion.
+
+Limite, dite franchement : cette lecture réduit les pannes, elle ne les supprime pas toutes. Une panne que personne n'a
+encore signalée reste possible ; c'est la sonde de SLO et le canari qui la verront. Coût : une lecture par module,
+faite par la session qui installe (un appel de modèle à un moment clé, comme le veut le squelette). Contrôle en CI :
+un nouveau rôle n'entre pas sans son fichier `docs/erreurs_connues/<rôle>.md` (test `erreurs_connues`).
+
+### 5.2 Cas particuliers déjà connus
+
 - **Porte LLM (2a) :** 10 modules décidés ont des missions qui s'excluent (« chaque appel de modèle passe par lui ») :
   LiteLLM (23, 52), agentgateway (169), Bifrost (164), Agent Router (166), TensorZero (167), Kong (168), new-api (170),
   Higress (172), claude-code-router (171). Une seule porte peut tenir cette mission : décision 3.
@@ -220,7 +265,7 @@ Cas particuliers déjà connus :
   mais la règle ne le dit pas : décision 11.
 - **Chaîne des Reels (3) :** [F-11] interdit de réparer la méthode actuelle. Le chemin est l'ordre en 14 points de
   `audit-production/inventaire_modules_production.md` (ce qui a vendu d'abord). Le premier Reel réel demande : une
-  porte LLM qui répond (GLM lundi, ou Claude), la génération Higgsfield ou RunPod avec le OK d'Ocyan par lot et son
+  porte LLM qui répond (Claude par défaut, GLM par bascule), la génération Higgsfield ou RunPod avec le OK d'Ocyan par lot et son
   coût estimé avant (estimation officielle de Higgsfield), puis MediaPipe pour le texte hors des visages. Les modules
   cadencés de la chaîne (sonde `plancher-reels-jour` : au moins 6 Reels prêts par jour) ne se prouvent qu'avec cette
   production. Aucun coût n'est estimé dans ce plan : le premier lot de l'étape 3 le chiffre.
@@ -337,23 +382,34 @@ DevLake), pas le CPU.
 
 ### 7.3 Goulots, du plus coûteux au moins coûteux
 
-1. **Fenêtres de preuve en série.** Parmi les 163 modules à prouver, 80 se prouvent sur un jour (battements de 24 à
-   26 h), 23 sur une semaine, 59 sur une heure ou moins (Sloth lit sa fenêtre courte de 5 min), 1 sur 30 jours sans
-   fenêtre courte. Si chaque module attend la fin de la preuve du précédent, ces attentes s'additionnent : au moins
-   80 jours plus 23 semaines.
+1. **Fenêtres de preuve.** Parmi les 163 modules à prouver, 80 se prouvent sur un jour (battements de 24 à 26 h),
+   23 sur une semaine, 59 sur une heure ou moins (Sloth lit sa fenêtre courte de 5 min), 1 sur 30 jours sans fenêtre
+   courte. En série, ces attentes s'additionnaient à au moins 80 jours plus 23 semaines ; depuis la décision 1 (Ocyan
+   18/12 21:24Z), elles se chevauchent. Ce qui reste : un module ne compte EN SERVICE qu'à la fin de sa fenêtre, et
+   chaque module qui rate sa preuve repasse en tête.
 2. **Le travail de mesure :** 627 morceaux (section 2). L'eau a pris environ 36 PR parce qu'il a fallu construire sa
    mesure (portable, causes des pointes, plafonds).
 3. **Le VPS au plafond :** chaque ajout sur le VPS doit retirer de la charge d'abord (section 7.2).
-4. **GLM vide jusqu'au lundi 21/12 06:00 ET :** 59 modules en dépendent. Aucun repli n'est permis (règle d'Ocyan du 15/12).
-   Les canaris qui appellent GLM consomment la semaine Ghost : la sonde GLM passe toutes les 30 min (222 appels du 14
-   au 18/12, `etat/squelette.txt`), et chaque nouveau canari GLM s'y ajoute.
+4. **La porte LLM :** 59 modules passent par elle. Ocyan 18/12 21:21Z : « branche tout a hermes/claude au lieu de
+   hermes/glm avec possibilité de facilement faire un switch lorsqu'on veut sans aucun problème ». Tant que la voie
+   Claude n'est pas prouvée, ces modules attendent ; ensuite, c'est le quota Claude qui limite (point 8). Les canaris
+   qui appellent un modèle consomment ce quota : la sonde GLM passait toutes les 30 min (222 appels du 14 au 18/12,
+   `etat/squelette.txt`), et chaque nouveau canari s'y ajoute.
 5. **Étapes d'Ocyan :** 32 modules (comptes, jetons, achat, portables du père, portable allumé avec sa session).
 6. **Coût d'une application :** un changement de documents rejoue 6 rôles entiers (le 18/12 de 14:04 à 14:12 ET, la
    session SSH a pris 22,5 % du CPU du VPS) ; Molecule prend environ 5,5 min de chaque passage de CI.
 7. **Pas de travail réel :** 0 tâche lancée et 0 Reel prêt aujourd'hui ; les modules qui comptent des résultats réels ne
    peuvent pas se prouver sans production (section 5).
-8. **Quota Claude de la session qui exécute :** il n'est pas lisible d'ici. Il se lit en direct (règle d'Ocyan du 16/12)
-   avant chaque lot ; à 98 ou 99 %, la passation vers GLM se prépare (règle du 15/12), sauf avant lundi 06:00 ET.
+8. **Quota Claude :** il n'est pas lisible d'ici ; il se lit en direct (règle d'Ocyan du 16/12) avant chaque lot ; à
+   98 ou 99 %, la passation vers GLM se prépare (règle du 15/12), sauf avant lundi 06:00 ET. Avec tout le système sur
+   Claude, deux consommations sont à séparer :
+   - **les appels des machines** (Hermes, crochets, sondes, canaris) : c'est ce que le squelette retire. Ocyan 18/12
+     21:24Z : « grâce au squelette la plupart des appels seront exterminé ». Mesuré dans `etat/squelette.txt` : la
+     porte est passée de 3 619 à 7 028 appels par jour du 12 au 17/12 à 404 le 18/12 jusqu'à 15:18 ; il reste 714 groupes
+     d'appels répétés à changer en code ou à servir par le cache (0 servi par le cache Prefect à ce jour) ;
+   - **le travail de la session qui installe** (lire les pannes connues, écrire rôles, sondes et tests) : le squelette
+     ne le retire pas ; c'est lui qui pèse le plus pendant la mise en service. Ce plan ne le chiffre pas encore : la
+     session GitOps note le quota lu avant et après chaque module dans son rapport, et le plan reprend la moyenne.
 9. **Pannes extérieures :** GitHub a refusé les connexions vers 14:57 ET le 18/12 ; les minutes d'Actions étaient
    épuisées le 18/12 à 09:19Z, réglé en rendant le dépôt public (Actions gratuit sur un dépôt public, doc GitHub).
 
@@ -361,10 +417,10 @@ DevLake), pas le CPU.
 
 | levier | ce qu'il change, chiffré | qui décide |
 |---|---|---|
-| L1. Un module en travail, les modules finis se prouvent pendant ce temps | l'attente des fenêtres (au moins 80 jours plus 23 semaines en série) ne s'additionne plus : seul le travail reste en série | Ocyan : oui, 18/12 21:24Z ([F-21]) |
+| L1. Un module en travail, les modules finis se prouvent pendant ce temps | l'attente des fenêtres (au moins 80 jours plus 23 semaines en série) ne s'additionne plus : seul le travail reste en série | décidé : oui (Ocyan 18/12 21:24Z) |
 | L2. Un changement de documents ne rejoue que les tâches qui copient ces documents | supprime 6 rôles rejoués par PR de documents (environ 8 min et jusqu'à 22,5 % du CPU du VPS) | déjà prévu par la session GitOps |
 | L3. Molecule seulement sur les rôles touchés (dorny/paths-filter) | réduit la partie Molecule (environ 330 s) d'une PR qui ne touche pas de rôle ; gain réel à mesurer sur 10 PR | session GitOps |
-| L4. Jusqu'au lundi 06:00 ET, seulement les modules qui n'attendent pas GLM | 79 modules n'attendent ni GLM ni Ocyan ; 39 d'entre eux n'ont aucun amont à prouver d'abord | Ocyan (décision 12) |
+| L4. La voie Claude prouvée d'abord, puis les modules de la porte LLM | 59 modules débloqués ; en attendant, 79 modules n'attendent ni la porte ni Ocyan, dont 39 sans amont à prouver d'abord | Ocyan l'a demandé le 18/12 21:21Z ; l'ordre est la décision 12 |
 | L5. Les étapes d'Ocyan en une seule séance | 32 modules débloqués d'un coup au lieu d'interruptions au fil de l'eau | Ocyan (décision 6) |
 | L6. Sondes, requêtes osquery et canaris écrits par famille de modules, sans toucher aux machines | les 627 morceaux se préparent sans attendre que chaque module ait son tour | Ocyan (décision 9 bis : c'est du travail en parallèle, que [R-08] interdit aujourd'hui) |
 | L7. Charge sortie du VPS et services lourds placés par Nomad sur la tour, le portable sur secteur, puis les portables du père | rend de la place au VPS ; environ 16 Gio de RAM libre sur le portable contre 4,9 sur la tour | placement Nomad ([F-17]) ; portables du père : étape d'Ocyan |
@@ -372,15 +428,20 @@ DevLake), pas le CPU.
 
 ## 9. Décisions qui reviennent à Ocyan
 
-1. **« Un module à la fois » pendant la fenêtre de preuve.** Tranchée par Ocyan le 18/12 21:24Z : « OUI JE DIS OUI »
-   ([F-21]). Un seul module en travail à la fois ;
-   dès que son travail est fini et qu'il est en train de se prouver, le suivant commence. Si sa preuve échoue, il
-   repasse en tête. En série stricte, les seules attentes s'additionnent à au moins 80 jours plus 23 semaines.
-2. **Ce qui compte comme « maison ».** Recommandation : 0 script qui fait un travail qu'un module officiel fait. Un
-   fichier de configuration d'un module officiel (YAML, HCL, `prefect.yaml`, règle Sloth, sonde Gatus) n'est pas
-   maison. Un flux Prefect, ou une extension officielle comme le « fact retriever » de Tech Insights, est accepté
-   seulement s'il ne fait qu'appeler des modules officiels, vérifié en CI. Les tests sous `tests/` et `ci/` restent,
-   parce qu'ils sont la preuve exigée par [F-16]. Le compteur C descend à 0 sur cette définition.
+1. **« Un module à la fois » pendant la fenêtre de preuve : DÉCIDÉ, oui.** Ocyan 18/12 21:24Z : « OUI JE DIS OUI ».
+   Un seul module en travail ; dès que son travail est fini et qu'il est en train de se prouver, le suivant commence.
+   Si sa preuve échoue, il repasse en tête.
+2. **Ce qui compte comme « maison ».** Les 44 scripts du compteur C se rangent en trois familles :
+   - 39 font eux-mêmes un travail qu'un module officiel fait (section 6.2) : à remplacer, dans tous les cas ;
+   - 3 sont écrits dans un point d'extension officiel parce qu'aucun module ne fait ce travail : le flux Prefect des
+     Reels (`flux_reel.py`), le contrôle du texte sur les visages qui appelle MediaPipe (`controle_visages.py`), le
+     plugin de garde de Hermes (`empire-garde-sortie`). Le « fact retriever » de Tech Insights serait le 4e ;
+   - 2 sont des essais de CI (`essai_*.sh`), comme tous les tests sous `tests/` et `ci/`, exigés par [F-16].
+   Option A, recommandée : est maison tout script qui fait un travail qu'un module officiel fait ; les extensions qui ne
+   font qu'appeler un module officiel, dans son point d'extension prévu, sont permises, listées à part et vérifiées en
+   CI ; les tests restent. Option B : aucune ligne à nous hors des tests ; alors Tech Insights ne peut pas lire les SLO
+   dans Prometheus (le calcul des niveaux reste ailleurs), et le flux des Reels, le contrôle des visages et la garde
+   de Hermes doivent attendre un module officiel qui fait ce travail.
 3. **La porte LLM unique.** 10 modules décidés disent tous « chaque appel passe par moi ». Recommandation : agentgateway
    comme porte (il répond, et son budget par appelant est déjà compté EN SERVICE), avec LiteLLM derrière pour le cache
    et les alias si Ocyan garde ce qu'il a dit le 17/12 21:46 (« LiteLLM porte + cache ») ; Bifrost, Agent Router,
@@ -412,8 +473,8 @@ DevLake), pas le CPU.
 11. **Modèles d'embeddings et de classement sur la tour** (120, 195, 306, 364) contre la règle « aucun LLM sur la tour ».
    Recommandation : écrire que la règle vise les LLM de génération et que ces petits modèles restent sur la tour ;
    sinon, les placer sur le portable sur secteur, ce qui les rend absents sur batterie.
-12. **L'ordre du socle :** passer 2d à 2g avant 2a à 2c tant que GLM est vide (jusqu'au lundi 21/12 06:00 ET), puis
-   revenir à l'ordre du 17/12 21:46. Recommandation : oui.
+12. **L'ordre du socle :** prouver d'abord la voie Claude (bascule, porte, claude-code-router), puis revenir à l'ordre du
+   17/12 21:46. Tant qu'elle n'est pas prouvée, passer 2d à 2g avant le reste de 2a à 2c. Recommandation : oui.
 
 ## 10. Comment ce plan est suivi
 
@@ -423,6 +484,12 @@ DevLake), pas le CPU.
   l'heure sont en tête.
 - Test de CI `plan_mise_en_service` ([F-20], `ci/regles/regles.py`) : FOCUS cite ce plan, le plan garde les fondateurs
   dans l'ordre de [F-19], les 4 compteurs maison avec l'objectif 0, et ses sections de goulots et de décisions.
+- Test de CI `erreurs_connues` ([R-15]) : la méthode de la section 5.1 reste écrite, le modèle existe, et chaque rôle
+  créé après la règle a son fichier `docs/erreurs_connues/<rôle>.md`.
+
+Changements de la v2 (18/12 vers 16:50 ET) : voie Claude par défaut avec bascule facile vers GLM (Ocyan 21:21Z) ;
+étape obligatoire des pannes connues avant chaque installation (section 5.1, [R-15]) ; décision 1 prise (Ocyan
+21:24Z) ; quota Claude séparé entre appels des machines (squelette) et travail de la session ; décision 2 détaillée.
 
 ## 11. Relecture par un agent neuf (18/12 vers 16:10 ET)
 
@@ -436,10 +503,22 @@ leur règle de comptage ; somme des fenêtres refaite.
 Réfutée : « Nomad trois serveurs (290) a déjà ses trois machines ». Sa fiche demande un 3e serveur toujours branché,
 un portable du père sous Ubuntu ; le portable d'Ocyan quitte le pool sur batterie.
 
+## 12. Trous trouvés (règle [R-16], point 3)
+
+Ocyan 18/12 21:31Z : le cycle « annoncer, puis corriger » doit être exterminé. Tout trou trouvé par une session ou par
+Hermes s'écrit ici, par PR, avant d'être annoncé : heure, preuve mesurée, module officiel qui le règle, étape du plan.
+Une cause non vérifiée n'entre pas ici : elle se vérifie d'abord (point 2). Les pannes connues d'un module, lues avant
+son installation, vont dans docs/erreurs_connues/ ([R-15], section 5.1).
+
+| trouvé | trou | preuve | module officiel qui le règle | étape |
+|---|---|---|---|---|
+| 18/12 09:19 ET | le compteur maison compte_modules.py donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure au seuil de la fiche | ansible-pull affiché EN SERVICE avec 20 % d'échecs pour un budget de 1 % ([R-09]) | alarmes de brûlure Sloth dans Prometheus, puis Backstage Tech Insights | 1 (fondateurs) |
+| 18/12 09:19 ET | la fiche de Mitogen le cherche sur le mauvais hôte : il reste DÉCIDÉ alors qu'il vit sur la tour | vérificateur lu à 09:19 ET : « Mitogen : DÉCIDÉ » ([R-09]) | osquery (requête de la fiche corrigée) | 1 |
+
 ## Annexe : tous les modules décidés pas encore EN SERVICE, par étape
 
 Colonnes : niveau lu à 15:25 ET ; ce qui manque selon la charte ; modules dont il dépend qui ne sont pas EN SERVICE ;
-autres attentes (GLM, étape d'Ocyan). Les modules déjà comptés EN SERVICE de l'étape 1 restent listés pour l'état zéro
+autres attentes (porte LLM, étape d'Ocyan). Les modules déjà comptés EN SERVICE de l'étape 1 restent listés pour l'état zéro
 et la vérification de toutes leurs fonctions. Une pièce maison n'a aucune mesure à construire : elle sort par son
 remplaçant.
 
@@ -468,45 +547,45 @@ remplaçant.
 | # | module | niveau (15:25 ET) | ce qui manque | attend (amont pas EN SERVICE) | attend aussi |
 |---|---|---|---|---|---|
 | 51 | semantic-router (routeur_semantique.py) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | - | - |
-| 169 | agentgateway | RÉPOND | sonde SLO | 24 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 23 | LiteLLM proxy (port 5798, service litellm-glm) | RÉPOND | sonde SLO, canari | 103, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 23 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 52 | LiteLLM router par coût + cache redis-semantic | RÉPOND | sonde SLO, canari | 23, 103, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 27 | Porte 5799 : liste d'appelants + coupe-circuit | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 118 | Alias de modèles LiteLLM = point unique de bascule de moteur | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169, 327 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 119 | Appels LLM texte de Honcho (deriver, dialectic) via un alias LiteLLM | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 3, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 121 | Rappel garde_glm (callback LiteLLM) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 171 | claude-code-router | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 23, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 133 | routeur_modeles.py (cran « libre » qwen) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 306 | vLLM Semantic Router (routage des modèles par tâche) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 37, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 169 | agentgateway | RÉPOND | sonde SLO | 24 | porte LLM (voie Claude à prouver) |
+| 23 | LiteLLM proxy (port 5798, service litellm-glm) | RÉPOND | sonde SLO, canari | 103, 169 | porte LLM (voie Claude à prouver) |
+| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 23 | porte LLM (voie Claude à prouver) |
+| 52 | LiteLLM router par coût + cache redis-semantic | RÉPOND | sonde SLO, canari | 23, 103, 169 | porte LLM (voie Claude à prouver) |
+| 27 | Porte 5799 : liste d'appelants + coupe-circuit | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24, 169 | porte LLM (voie Claude à prouver) |
+| 118 | Alias de modèles LiteLLM = point unique de bascule de moteur | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169, 327 | porte LLM (voie Claude à prouver) |
+| 119 | Appels LLM texte de Honcho (deriver, dialectic) via un alias LiteLLM | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 3, 169 | porte LLM (voie Claude à prouver) |
+| 121 | Rappel garde_glm (callback LiteLLM) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24, 169 | porte LLM (voie Claude à prouver) |
+| 171 | claude-code-router | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 23, 24, 169 | porte LLM (voie Claude à prouver) |
+| 133 | routeur_modeles.py (cran « libre » qwen) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24, 169 | porte LLM (voie Claude à prouver) |
+| 306 | vLLM Semantic Router (routage des modèles par tâche) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 37, 169 | porte LLM (voie Claude à prouver) |
 | 166 | Agent Router (ex Envoy AI Gateway) | RÉPOND | sonde SLO, canari | - | étape ou décision d'Ocyan |
 | 167 | TensorZero | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | machine pas encore là ou pas choisie |
 | 168 | Kong AI Gateway | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | machine pas encore là ou pas choisie |
 | 170 | new-api | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | machine pas encore là ou pas choisie |
 | 172 | Higress | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | étape ou décision d'Ocyan |
-| 164 | Bifrost (passerelle LLM) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | machine pas encore là ou pas choisie; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 164 | Bifrost (passerelle LLM) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | machine pas encore là ou pas choisie; porte LLM (voie Claude à prouver) |
 
 ### Étape 2b Langfuse (6 modules)
 
 | # | module | niveau (15:25 ET) | ce qui manque | attend (amont pas EN SERVICE) | attend aussi |
 |---|---|---|---|---|---|
-| 35 | Évaluateurs Langfuse (6 en ligne) | RÉPOND | sonde SLO, canari | 37, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 259 | Juge LLM calibré dans Langfuse (porte de qualité) | RÉPOND | sonde SLO, canari | 24, 35, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 260 | Jeux de tests et expériences Langfuse (non-régression) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 261 | DSPy + GEPA (amélioration automatique des consignes) | RÉPOND | sonde SLO, canari | 24, 169, 259, 260 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 104 | Détection des appels répétés dans Langfuse | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | - | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 126 | Plugin Hermes langfuse | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 37 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 35 | Évaluateurs Langfuse (6 en ligne) | RÉPOND | sonde SLO, canari | 37, 169 | porte LLM (voie Claude à prouver) |
+| 259 | Juge LLM calibré dans Langfuse (porte de qualité) | RÉPOND | sonde SLO, canari | 24, 35, 169 | porte LLM (voie Claude à prouver) |
+| 260 | Jeux de tests et expériences Langfuse (non-régression) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | porte LLM (voie Claude à prouver) |
+| 261 | DSPy + GEPA (amélioration automatique des consignes) | RÉPOND | sonde SLO, canari | 24, 169, 259, 260 | porte LLM (voie Claude à prouver) |
+| 104 | Détection des appels répétés dans Langfuse | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | - | porte LLM (voie Claude à prouver) |
+| 126 | Plugin Hermes langfuse | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 37 | porte LLM (voie Claude à prouver) |
 
 ### Étape 2c Garde de quota et GLM (6 modules)
 
 | # | module | niveau (15:25 ET) | ce qui manque | attend (amont pas EN SERVICE) | attend aussi |
 |---|---|---|---|---|---|
 | 326 | onWatch (quotas en direct : GLM chez Z.ai) | INSTALLÉ | démarrage, sonde santé, sonde SLO | - | - |
-| 24 | GLM glm-5-3-flash-uncensored, fournisseur ghost | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169, 326 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 25 | Bascule GLM (bascule_glm.py, bascule-glm.timer, passation) | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 149 | budget_glm.json + passation_quota.md | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 169, 326 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 323 | Règle GLM = toujours flash (glm-5-3-flash-uncensored), sauf demande... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 142 | socle/SOCLE.md + skill doctrine-quota | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 24 | GLM glm-5-3-flash-uncensored, fournisseur ghost | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169, 326 | porte LLM (voie Claude à prouver) |
+| 25 | Bascule GLM (bascule_glm.py, bascule-glm.timer, passation) | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | porte LLM (voie Claude à prouver) |
+| 149 | budget_glm.json + passation_quota.md | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 169, 326 | porte LLM (voie Claude à prouver) |
+| 323 | Règle GLM = toujours flash (glm-5-3-flash-uncensored), sauf demande... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169 | porte LLM (voie Claude à prouver) |
+| 142 | socle/SOCLE.md + skill doctrine-quota | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | porte LLM (voie Claude à prouver) |
 
 ### Étape 2d Prefect et Nomad (l'eau) (14 modules)
 
@@ -575,8 +654,8 @@ remplaçant.
 | 293 | Betterleaks (successeur de gitleaks pour le connecteur) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 10 | Git + .gitignore (séparation configuration / état) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 100 | - |
 | 141 | SOUL.md règles 31 à 33 | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 100 | - |
-| 101 | Collection community.general 12.6.8 (git_config) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 100 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 140 | audit-doctrine | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 100, 158 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 101 | Collection community.general 12.6.8 (git_config) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 100 | porte LLM (voie Claude à prouver) |
+| 140 | audit-doctrine | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 100, 158 | porte LLM (voie Claude à prouver) |
 | 15 | Collections ansible.windows 3.3.0 + community.windows 3.1.0 | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 37, 100 | portable allumé avec sa session |
 
 ### Étape 3 Chaîne des Reels (24 modules)
@@ -591,22 +670,22 @@ remplaçant.
 | 173 | MoneyPrinterTurbo (« Montage MPT ») | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 278 | Scrapling (collecte web pour l'expertise) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 338 | changedetection.io (pages de nouveautés sans flux) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 37 | - |
-| 336 | Horizon (veille IA en direct : collecte, note, doublons, résumé, MCP) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 184 | GPT Researcher | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 185 | browser-use | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 186 | Guardrails AI | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 335 | Guardrails AI, validateur de sortie (remplace la GARDE r25 maison) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 337 | RSSHub (flux pour les sites qui n'en ont pas) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 336 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 262 | Ootto-AI (copie des dépôts publics MIT) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1, 100 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 263 | rea-unlimited (version d'Ocyan de morluto/rea) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 281 | rea (original de rea-unlimited) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 336 | Horizon (veille IA en direct : collecte, note, doublons, résumé, MCP) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1, 24, 169 | porte LLM (voie Claude à prouver) |
+| 184 | GPT Researcher | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24 | porte LLM (voie Claude à prouver) |
+| 185 | browser-use | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169 | porte LLM (voie Claude à prouver) |
+| 186 | Guardrails AI | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 335 | Guardrails AI, validateur de sortie (remplace la GARDE r25 maison) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 337 | RSSHub (flux pour les sites qui n'en ont pas) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 336 | porte LLM (voie Claude à prouver) |
+| 262 | Ootto-AI (copie des dépôts publics MIT) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1, 100 | porte LLM (voie Claude à prouver) |
+| 263 | rea-unlimited (version d'Ocyan de morluto/rea) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 281 | rea (original de rea-unlimited) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
 | 175 | Postiz (version postiz-cheap) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | connexion ou jeton d'un compte d'Ocyan |
 | 183 | analytix | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | - | connexion ou jeton d'un compte d'Ocyan |
 | 349 | Lecture des ventes Amazon Associates (un identifiant de suivi par c... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 50 | étape ou décision d'Ocyan |
-| 176 | shopify-mcp | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | connexion ou jeton d'un compte d'Ocyan; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 177 | DSers MCP | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | connexion ou jeton d'un compte d'Ocyan; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 179 | instagram-account-mcp | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | étape ou décision d'Ocyan; connexion ou jeton d'un compte d'Ocyan; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 229 | MCP Instagram (compte pro) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | étape ou décision d'Ocyan; connexion ou jeton d'un compte d'Ocyan; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 176 | shopify-mcp | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | connexion ou jeton d'un compte d'Ocyan; porte LLM (voie Claude à prouver) |
+| 177 | DSers MCP | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | connexion ou jeton d'un compte d'Ocyan; porte LLM (voie Claude à prouver) |
+| 179 | instagram-account-mcp | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | étape ou décision d'Ocyan; connexion ou jeton d'un compte d'Ocyan; porte LLM (voie Claude à prouver) |
+| 229 | MCP Instagram (compte pro) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | étape ou décision d'Ocyan; connexion ou jeton d'un compte d'Ocyan; porte LLM (voie Claude à prouver) |
 
 ### Étape 4a Pièces maison du registre (remplacées) (17 modules)
 
@@ -617,16 +696,16 @@ remplaçant.
 | 148 | verifier-live | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 6, 7 | - |
 | 150 | suite-chemin-critique.service + chemin_critique.md | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | - | - |
 | 151 | minuteurs battants (bascule-passation, branchements-sonde, canal-ap... | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | - | - |
-| 139 | heartbeat-ame | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 145 | GARDE CoVe | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 131 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 137 | coeur-veille | INSTALLÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 132 | Crochets jev_pre_llm.py + jev_routes.py | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 3 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 134 | crochet_fond.py (STORM, GraphRAG, contradicteur) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 135 | contradicteur.py + banc_refus.py | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 138 | gate_heartbeat.sh + filtre wakeAgent | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 143 | strangler-executeur | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 144 | cerveau_entite | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 146 | claude-tache, claude-empire | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 139 | heartbeat-ame | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
+| 145 | GARDE CoVe | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 131 | porte LLM (voie Claude à prouver) |
+| 137 | coeur-veille | INSTALLÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
+| 132 | Crochets jev_pre_llm.py + jev_routes.py | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 3 | porte LLM (voie Claude à prouver) |
+| 134 | crochet_fond.py (STORM, GraphRAG, contradicteur) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1, 24, 169 | porte LLM (voie Claude à prouver) |
+| 135 | contradicteur.py + banc_refus.py | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24 | porte LLM (voie Claude à prouver) |
+| 138 | gate_heartbeat.sh + filtre wakeAgent | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
+| 143 | strangler-executeur | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
+| 144 | cerveau_entite | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
+| 146 | claude-tache, claude-empire | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 1 | porte LLM (voie Claude à prouver) |
 | 76 | 45 minuteries en pause depuis le 9/12 | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | - | étape ou décision d'Ocyan |
 | 147 | bureau.ps1 | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 37 | portable allumé avec sa session |
 
@@ -634,36 +713,36 @@ remplaçant.
 
 | # | module | niveau (15:25 ET) | ce qui manque | attend (amont pas EN SERVICE) | attend aussi |
 |---|---|---|---|---|---|
-| 2 | Mémoire native Hermes (MEMORY.md, USER.md, session_search) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 105 | Skills natives de Hermes (SKILL.md, revue tous les 10 tours) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 2 | Mémoire native Hermes (MEMORY.md, USER.md, session_search) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 105 | Skills natives de Hermes (SKILL.md, revue tous les 10 tours) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
 | 6 | Serveur MCP filesystem « Cloudfare MPC » (mcp-duet, fastmcp) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 7 | - |
 | 5 | Claude Code + Remote Control (claude-rc.service, tmux, linger) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 251 | Générateur MCP depuis une API officielle | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | - | - |
 | 325 | Règle : face à une erreur, réparer la cause, jamais supprimer pour... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
-| 1 | Hermes Agent | RÉPOND | sonde SLO | 24, 100, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 3 | Honcho | RÉPOND | sonde SLO, canari | 169, 195 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 364 | Graphiti (mémoire temporelle des faits et des décisions, serveur MC... | DÉGRADÉ | réparer le SLO | 3, 24, 37, 124, 169, 195 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 195 | Conteneur honcho-ollama (embeddings nomic-embed-text) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 3, 37, 124, 364 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 131 | Plugin Hermes empire-garde-sortie (GARDE r25) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 44 | Hermes Agent API Server (hermes gateway, port 8642, /api/sessions)... | RÉPOND | sonde SLO, canari | 1, 7 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 49 | WhatsApp (passerelle Hermes) | RÉPOND | sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 188 | Hermes self-evolution | RÉPOND | sonde SLO | 1, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 258 | Agent Skills (standard ouvert), une compétence par rôle | RÉPOND | sonde SLO, canari | 1, 100 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 295 | hermes sessions export (export officiel des sessions) | RÉPOND | sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 341 | Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit... | RÉPOND | sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 125 | Plugin Hermes empire-glm | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 130 | Plugin Hermes empire-parler | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 182 | ProactiveAgent | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 307 | Choix des compétences et outils par Hermes (natif) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 318 | CLI-Anything (une CLI et un MCP pour chaque logiciel qui n'en a pas... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 321 | gpt-researcher (recherche approfondie obligatoire avant tout verdic... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 322 | verification-before-completion (compétence Superpowers) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 131 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 324 | systematic-debugging (compétence Superpowers) : aucune correction s... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 53 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 1 | Hermes Agent | RÉPOND | sonde SLO | 24, 100, 169 | porte LLM (voie Claude à prouver) |
+| 3 | Honcho | RÉPOND | sonde SLO, canari | 169, 195 | porte LLM (voie Claude à prouver) |
+| 364 | Graphiti (mémoire temporelle des faits et des décisions, serveur MC... | DÉGRADÉ | réparer le SLO | 3, 24, 37, 124, 169, 195 | porte LLM (voie Claude à prouver) |
+| 195 | Conteneur honcho-ollama (embeddings nomic-embed-text) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 3, 37, 124, 364 | porte LLM (voie Claude à prouver) |
+| 131 | Plugin Hermes empire-garde-sortie (GARDE r25) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 44 | Hermes Agent API Server (hermes gateway, port 8642, /api/sessions)... | RÉPOND | sonde SLO, canari | 1, 7 | porte LLM (voie Claude à prouver) |
+| 49 | WhatsApp (passerelle Hermes) | RÉPOND | sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 188 | Hermes self-evolution | RÉPOND | sonde SLO | 1, 169 | porte LLM (voie Claude à prouver) |
+| 258 | Agent Skills (standard ouvert), une compétence par rôle | RÉPOND | sonde SLO, canari | 1, 100 | porte LLM (voie Claude à prouver) |
+| 295 | hermes sessions export (export officiel des sessions) | RÉPOND | sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 341 | Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit... | RÉPOND | sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 125 | Plugin Hermes empire-glm | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 24, 169 | porte LLM (voie Claude à prouver) |
+| 130 | Plugin Hermes empire-parler | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 182 | ProactiveAgent | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 169 | porte LLM (voie Claude à prouver) |
+| 307 | Choix des compétences et outils par Hermes (natif) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 318 | CLI-Anything (une CLI et un MCP pour chaque logiciel qui n'en a pas... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 1 | porte LLM (voie Claude à prouver) |
+| 321 | gpt-researcher (recherche approfondie obligatoire avant tout verdic... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 24, 169 | porte LLM (voie Claude à prouver) |
+| 322 | verification-before-completion (compétence Superpowers) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 131 | porte LLM (voie Claude à prouver) |
+| 324 | systematic-debugging (compétence Superpowers) : aucune correction s... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1, 53 | porte LLM (voie Claude à prouver) |
 | 7 | Cloudflare Tunnel + Access (Managed OAuth, One-time PIN, WAF) | DÉMARRÉ | sonde santé, sonde SLO, canari | 6 | connexion ou jeton d'un compte d'Ocyan |
 | 78 | github/github-mcp-server (serveur MCP officiel de GitHub) + GitHub... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | étape ou décision d'Ocyan |
 | 36 | MCP Inspector --cli (test de contrat) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 6, 7 | connexion ou jeton d'un compte d'Ocyan |
 | 241 | MCP GitHub (officiel GitHub) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 78 | étape ou décision d'Ocyan |
-| 320 | icm-architect (compétence Hermes : carte du système + restructurer) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | étape ou décision d'Ocyan; GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 320 | icm-architect (compétence Hermes : carte du système + restructurer) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 1 | étape ou décision d'Ocyan; porte LLM (voie Claude à prouver) |
 
 ### Étape 4c Sécurité et sauvegardes (11 modules)
 
@@ -677,8 +756,8 @@ remplaçant.
 | 276 | TruffleHog (détection des secrets sur tout le disque) | INSTALLÉ | démarrage, sonde santé, sonde SLO, canari | - | - |
 | 277 | OpenBao (coffre des secrets) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 37 | - |
 | 351 | CrowdSec (bloque les attaques, Falco les voit seulement) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | - | - |
-| 269 | Litestream (SQLite sans perte) | INSTALLÉ | démarrage, sonde santé, sonde SLO | 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 267 | pgBackRest (Postgres sans perte) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO | 3 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 269 | Litestream (SQLite sans perte) | INSTALLÉ | démarrage, sonde santé, sonde SLO | 169 | porte LLM (voie Claude à prouver) |
+| 267 | pgBackRest (Postgres sans perte) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO | 3 | porte LLM (voie Claude à prouver) |
 | 275 | Onyx (recherche dans tout ton savoir, branchée aux agents) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 37, 124 | connexion ou jeton d'un compte d'Ocyan |
 
 ### Étape 4d Appareils, écran et outils (19 modules)
@@ -698,9 +777,9 @@ remplaçant.
 | 154 | OpenSSF Scorecard | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 53 | - |
 | 174 | Voyager | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 343 | Beszel (charge de chaque appareil en direct, pour l'écran d'état) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO | 37, 342 | - |
-| 75 | Open WebUI | RÉPOND | sonde SLO, canari | 24, 124, 169 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 366 | Skills de Matt Pocock (mattpocock/skills : improve-codebase-archite... | DÉMARRÉ | sonde santé, sonde SLO, canari | 1 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
-| 120 | Embeddings de Honcho sur nomic-embed-text | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 3, 124, 195, 364 | GLM (semaine Ghost vide jusqu'au lun 21/12 06:00 ET) |
+| 75 | Open WebUI | RÉPOND | sonde SLO, canari | 24, 124, 169 | porte LLM (voie Claude à prouver) |
+| 366 | Skills de Matt Pocock (mattpocock/skills : improve-codebase-archite... | DÉMARRÉ | sonde santé, sonde SLO, canari | 1 | porte LLM (voie Claude à prouver) |
+| 120 | Embeddings de Honcho sur nomic-embed-text | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 3, 124, 195, 364 | porte LLM (voie Claude à prouver) |
 | 319 | Windows-MCP (piloter le bureau Windows du portable) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 37 | portable allumé avec sa session |
 | 291 | NUT (Network UPS Tools) + onduleur | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | - | étape ou décision d'Ocyan |
 | 339 | Claude Desktop avec l'utilisation de l'ordinateur (pilotage du port... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 37, 319 | portable allumé avec sa session |

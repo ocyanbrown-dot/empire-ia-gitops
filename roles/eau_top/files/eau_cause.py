@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -286,6 +287,52 @@ def calculer(ancien, neuf, fins):
                         for g, d in lignes]}
 
 
+# Fils du noyau : ils ne sont dans aucune unité systemd (cgroup racine) et forment le gros de « hors unités ».
+RE_NOYAU = re.compile(r"^(kworker|kswapd|ksoftirqd|kcompactd|khugepaged|kthreadd|rcu_|migration|cpuhp|irq/|watchdog|"
+                      r"kauditd|khungtaskd|writeback|oom_reaper|ksmd|kblockd|jbd2|kdmflush|scsi_|loop\d|xfs|ext4|napi/|"
+                      r"idle_inject|kintegrityd|kthrotld|kstrp|zswap|psimon|ipv6_addrconf|mm_percpu_wq|netns|inet_frag)")
+RE_PRC = re.compile(r"^PRC \S+ \d+ \S+ \S+ \d+ (\d+) \((.*)\) \S (\d+) (\d+) (\d+) (?:\S+ ){6}(\d+) ([yn])\s*$")
+
+
+def lire_atop_prc(texte):
+    """Lignes « atop -r -P PRC » (Atoptool/atop) -> processus triés par CPU (utime + stime, en s), fils du noyau marqués.
+    Seules les lignes de processus comptent (isproc y) : un fil (n) est déjà dans son processus. Les fils du noyau par
+    processeur (kworker/u4:2, ksoftirqd/0...) sont regroupés sous leur préfixe."""
+    par = {}
+    for ligne in texte.splitlines():
+        m = RE_PRC.match(ligne)
+        if not m or m.group(7) != "y":
+            continue
+        nom, hz = m.group(2), int(m.group(3)) or 100
+        noyau = bool(RE_NOYAU.match(nom))
+        if noyau and "/" in nom:
+            nom = nom.split("/")[0] + "/*"
+        d = par.setdefault(nom, {"nom": nom, "cpu_s": 0.0, "noyau": noyau})
+        d["cpu_s"] += (int(m.group(4)) + int(m.group(5))) / hz
+    out = sorted(par.values(), key=lambda d: -d["cpu_s"])
+    for d in out:
+        d["cpu_s"] = round(d["cpu_s"], 1)
+    return out
+
+
+def atop_fenetre(debut, fin, dossier="/var/log/atop"):
+    """Processus de la fenêtre [debut, fin] lus dans le journal d'atop du jour (photo par minute, rôle atop) ; None si
+    le journal manque ou ne se lit pas. atop -b/-e prennent l'heure locale."""
+    journal = os.path.join(dossier, time.strftime("atop_%Y%m%d", time.localtime(fin)))
+    if not os.access(journal, os.R_OK) or not shutil.which("atop"):
+        return None
+    b = time.strftime("%H:%M", time.localtime(debut))
+    if time.localtime(debut).tm_mday != time.localtime(fin).tm_mday:
+        b = "00:00"  # fenêtre à cheval sur minuit : seule la part du jour du journal est lue
+    e = time.strftime("%H:%M", time.localtime(fin))
+    try:
+        sortie = subprocess.run(["atop", "-r", journal, "-b", b, "-e", e, "-P", "PRC"], capture_output=True, text=True,
+                                timeout=120).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return lire_atop_prc(sortie) or None
+
+
 def ligne_pointe(r, quand, plafond, garder=6):
     """Une ligne datée quand le travail des services (total moins steal) d'une fenêtre courte dépasse le plafond, avec
     les groupes d'unités qui l'ont pris ; None sinon. Pour les pointes que la fenêtre de 30 min lisse (eau, 18/12)."""
@@ -342,6 +389,14 @@ def texte(machine, quand, r, plafond):
         b = r["bloques"]
         out.append(f"  processus bloqués (état D) au relevé : {len(b)}"
                    + (" : " + ", ".join(f"{c} ({p})" for p, c in b[:15]) if b else ""))
+    at = r.get("atop")
+    if at and at.get("processus"):
+        cap = at["capacite_s"]
+        noyau = sum(x["cpu_s"] for x in at["processus"] if x["noyau"])
+        out += ["", f"  processus les plus lourds (journal atop, même fenêtre, photo par minute) ; fils du noyau :"
+                    f" {100 * noyau / cap:.1f} % de la capacité"]
+        for x in at["processus"][:12]:
+            out.append(f"  {100 * x['cpu_s'] / cap:9.2f}  {x['cpu_s']:6.1f}  {x['nom']}" + (" (noyau)" if x["noyau"] else ""))
     out += ["",
            "  % capacité  CPU s   fois  portée  groupe d'unités"]
     for g in r["groupes"][:30]:
@@ -381,6 +436,9 @@ def passage(machine, plafond):
     r["machine"] = machine
     r["charge_load1"] = charge()
     r["bloques"] = bloques()
+    processus = atop_fenetre(ancien["t"], neuf["t"])
+    if processus:
+        r["atop"] = {"processus": processus[:40], "capacite_s": (neuf["t"] - ancien["t"]) * neuf["coeurs"]}
     with open(os.path.join(ETAT, f"eau_cause_{machine}.json"), "w") as f:
         json.dump(r, f, ensure_ascii=False, indent=1)
     with open(os.path.join(ETAT, f"eau_cause_{machine}.txt"), "w") as f:
