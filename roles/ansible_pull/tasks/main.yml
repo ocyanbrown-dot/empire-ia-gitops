@@ -119,6 +119,8 @@
     - gitops_mitogen | bool
     - not ansible_check_mode
     - not (gitops_mitogen_etat.results | map(attribute='stat.exists') | select | list)
+    # role_path est la copie du dépôt du contrôleur : le canari ne vaut que pour les passages que cet hôte lance lui-même.
+    - inventory_hostname == gitops_controleur
 
 - name: Mitogen activé pour les passages (le canari a réussi)
   ansible.builtin.copy:
