@@ -370,7 +370,33 @@ def t_plan_mise_en_service(racine):
     return fautes
 
 
+ROLES_AVANT_R15 = "ci/regles/roles_avant_r15.txt"
+DOSSIER_R15 = "docs/erreurs_connues"
+
+
+def t_erreurs_connues(racine):
+    """[R-15] (Ocyan 18/12 21:21Z) : les pannes connues d'un module sont lues avant de l'installer (base d'erreurs
+    connues). RAPPELS.md et la section 5.1 du plan disent la méthode, le modèle existe, et chaque rôle créé après la
+    règle a son fichier docs/erreurs_connues/<rôle>.md. Partiel : un module posé dans un rôle existant n'est pas vu."""
+    fautes = []
+    rappels = lire(racine, "docs/RAPPELS.md")
+    if "[R-15]" not in rappels or "docs/erreurs_connues/" not in rappels:
+        fautes.append("docs/RAPPELS.md n'a plus la règle [R-15] (pannes connues lues avant d'installer)")
+    if "### 5.1 Étape obligatoire avant chaque installation" not in lire(racine, PLAN_F20):
+        fautes.append("%s : section 5.1 (pannes connues avant chaque installation) absente" % PLAN_F20)
+    if not os.path.isfile(os.path.join(racine, DOSSIER_R15, "MODELE.md")):
+        fautes.append("%s/MODELE.md absent" % DOSSIER_R15)
+    avant = {l.strip() for l in lire(racine, ROLES_AVANT_R15).splitlines() if l.strip() and not l.startswith("#")}
+    for r in sorted(os.listdir(os.path.join(racine, "roles"))):
+        if os.path.isdir(os.path.join(racine, "roles", r)) and r not in avant \
+                and not os.path.isfile(os.path.join(racine, DOSSIER_R15, r + ".md")):
+            fautes.append("rôle %s créé après [R-15] sans %s/%s.md (pannes connues lues avant l'installation)"
+                          % (r, DOSSIER_R15, r))
+    return fautes
+
+
 TESTS = {
+    "erreurs_connues": t_erreurs_connues,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -411,6 +437,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("erreurs_connues", "nouveau rôle sans ses pannes connues",
+     ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",

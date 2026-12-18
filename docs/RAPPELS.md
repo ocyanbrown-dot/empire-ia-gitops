@@ -92,3 +92,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    .claude/skills (CLAUDE.md). Avant toute tâche, l'agent cherche le skill qui la couvre (diagnosing-bugs, tdd,
    improve-codebase-architecture, to-tickets, handoff, triage, grill-me…) et le suit. Une méthode maison ne remplace
    jamais un skill de ce module.
+15. [R-15] **18/12, les pannes connues de chaque module lues avant de l'installer.**
+   Ocyan 18/12 21:21Z : « how is it called when a module knows every "issues" encountered with a repo to avoid doing
+   them us as well [...] install the module from start to EN SERVICE without any bugs occuring, blocages, errors ».
+   Méthode (base d'erreurs connues d'ITIL 4, pré-mortem, AMDEC) : avant le premier changement sur une machine, la
+   session lit avec github-mcp-server (ou `gh api`) les issues ouvertes et fermées, les notes de version et la doc de
+   dépannage du module pour sa version figée ; chaque panne qui nous touche devient un réglage du rôle et un test rouge,
+   écrits dans docs/erreurs_connues/<module>.md (modèle MODELE.md), dans la même PR que l'installation
+   (docs/PLAN_MISE_EN_SERVICE.md section 5.1). La CI refuse un nouveau rôle sans ce fichier.
