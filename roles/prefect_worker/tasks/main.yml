@@ -173,3 +173,27 @@
   when: >-
     not ansible_check_mode and inventory_hostname == 'tour'
     and prefect_canari_serveur.status | default(0) == 200
+
+# Preuve de Nomad par défaut ([R-18], coordination 18/12 22:46Z, Ocyan « Charge-le à 85% maximum ») : le scan TruffleHog
+# quotidien du dépôt public, sans machine imposée. Code tiré du dépôt Git (branche valide), file « nomad » écoutée par
+# les workers que Nomad pose (job prefect-worker, VPS exclu par son plafond de 30 %), une exécution à la fois, première
+# lancée tout de suite une seule fois. Déployé par la tour seulement (un seul déploiement).
+- name: Flux fuites-depot à côté du canari (la tour le déploie)
+  ansible.builtin.copy:
+    src: fuites_depot.py
+    dest: "{{ prefect_canari_dossier }}/fuites_depot.py"
+    mode: "0755"
+  when: inventory_hostname == 'tour'
+
+- name: Déploiement du scan TruffleHog sans machine imposée (file nomad, une fois par jour)
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", fuites_depot.py, --deployer-nomad, --pool, "{{ prefect_pool }}"]
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  register: prefect_fuites_nomad
+  changed_when: false
+  failed_when: prefect_fuites_nomad.rc != 0 or 'FUITES_NOMAD' not in prefect_fuites_nomad.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200
