@@ -62,6 +62,19 @@ ce qui tourne hors GitOps (minuteries maison, conteneur G0DM0D3 non inscrit) ne 
 si un vrai essai** y a tourné sans manque de mémoire (`etat/flux_reel/gpu_essais.json`, lot 19), sinon RunPod après l'OK.
 Aucun seuil de mémoire inventé.
 
+## 4 bis. Hermes superviseur (après la preuve de l'eau, Ocyan 18/12 18:01 « comment hermes peut tout superviser lui-même? »)
+
+Pas avant que l'eau (Nomad par défaut) soit EN SERVICE ; un seul module à la fois. Modules officiels seulement :
+1. Alertmanager (prometheus/alertmanager) envoie chaque alerte (Gatus, Prometheus, Falco) par webhook à la boîte d'Hermes
+   (Hermes API server, port 8642), en plus de ntfy.
+2. Accès natif d'Hermes à Nomad, Prefect, Prometheus/Alertmanager, Gatus et Langfuse : MCP officiel de chaque module, ou
+   passerelle officielle API vers MCP là où il n'en existe pas.
+3. La réparation simple est faite par les modules eux-mêmes : check_restart de Nomad, Nomad Autoscaler avec de vraies
+   politiques, retries de Prefect. Hermes ne traite que ce qu'ils ne couvrent pas.
+4. Hermes rapporte à Ocyan par ntfy.
+
+Preuve EN SERVICE : une panne provoquée exprès, vue, traitée et rapportée par Hermes sans intervention, avec l'heure.
+
 ## 5. La chaîne d'un Reel (10 étapes, ordre de fabrication)
 
 | # | Étape | Modules (officiels) | Où | Sonde Gatus | Lot qui la branche | État 17/12 |
