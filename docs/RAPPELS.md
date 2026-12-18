@@ -98,3 +98,17 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    dépannage du module pour sa version figée ; chaque panne qui nous touche devient un réglage du rôle et un test rouge,
    écrits dans docs/erreurs_connues/<module>.md (modèle MODELE.md), dans la même PR que l'installation
    (docs/PLAN_MISE_EN_SERVICE.md section 5.1). La CI refuse un nouveau rôle sans ce fichier.
+16. [R-16] **18/12, exterminer le cycle « annoncer, puis corriger ».**
+   Ocyan 18/12 21:31Z : « J'ai trouvé ce qui tue notre système … cela doit être exterminé pour de bon » (issue #181).
+   Ce qui le tue : un niveau annoncé puis corrigé plus tard, une cause supposée donnée comme vraie, un trou découvert au
+   fil de ses questions. Quatre règles, pour Hermes et chaque session, chacune vérifiée en CI :
+   1. Niveau mesuré seulement : aucun niveau ni compte de modules n'est rapporté s'il ne vient pas du vérificateur
+      indépendant (alarmes Sloth dans Prometheus, Backstage Tech Insights), cité avec sa lecture et son heure. Tant que
+      ces deux ne sont pas EN SERVICE, un chiffre de etat/vrai_compte.txt se cite toujours avec l'avertissement [R-09]
+      (compteur maison qui ne compare pas la mesure au seuil), jamais seul.
+   2. Cause vérifiée seulement : aucune hypothèse n'est envoyée à Ocyan comme cause. Vérifier d'abord (skill
+      diagnosing-bugs : une commande qui passe au rouge sur le défaut), ou ne rien dire.
+   3. Trou au plan, pas en surprise : tout trou trouvé entre dans docs/PLAN_MISE_EN_SERVICE.md, section 12, avec son
+      heure, sa preuve et son module officiel, avant d'être annoncé.
+   4. Pannes connues d'abord : avant chaque module, les pannes connues sont lues et écrites, selon [R-15]
+      (docs/erreurs_connues/, section 5.1 du plan).

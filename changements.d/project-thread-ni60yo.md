@@ -33,3 +33,11 @@ copie chaque paquet dans son dossier (`~/empire-ia/skills/mattpocock`, `~/empire
 `skills-lock.json` et les déclare dans `skills.external_dirs`. Les notes de la vidéo sont dans le dépôt privé
 empire-ia-journal (savoir/), et `savoir/INDEX.md` entre dans SOUL.md à chaque battement. Registre 431 : de « écarté »
 (16/12) à « approuvé, fiche à écrire ». Preuve rouge puis vert : tests/test_skills_addy.py.
+
+## [R-16] Exterminer le cycle « annoncer, puis corriger » (issue #181)
+
+FOCUS point 4 (la charte comprise et appliquée par tous). Ocyan 18/12 21:31Z : « J'ai trouvé ce qui tue notre système …
+cela doit être exterminé pour de bon ». Règle [R-16] dans docs/RAPPELS.md (SOUL.md de Hermes, CLAUDE.md des sessions),
+quatre points, trois tests statiques avec leur échantillon fautif en CI (ci/regles/regles.py) : niveau mesuré
+seulement, cause vérifiée seulement, trou au plan (section 12 du plan, tableau des trous) ; pannes connues d'abord
+renvoie à [R-15], déjà écrite par la session GitOps. Preuve rouge puis vert : tests/test_regle_r16.py.
