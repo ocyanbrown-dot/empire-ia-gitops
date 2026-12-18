@@ -74,6 +74,47 @@ def part_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=3600)
     return part
 
 
+def direct_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=900):
+    """En direct (Ocyan 18/12 18:27Z « voir en live que la charge elle travaille sur mon PC portable puis sur la tour ») :
+    exécutions Prefect finies sur les 15 dernières minutes, par machine (file du pool eau) et par déploiement, lues dans
+    l'API officielle (POST /flow_runs/filter, puis POST /deployments/filter pour les noms). Une API illisible donne
+    {"erreur": ...}."""
+    apres = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(maintenant() - fenetre_s))
+    try:
+        runs = json.loads(lire_post(api.rstrip("/") + "/flow_runs/filter",
+                                    {"flow_runs": {"end_time": {"after_": apres}}, "limit": 200}))
+        ids = sorted({r.get("deployment_id") for r in runs if r.get("deployment_id")})
+        noms = {}
+        if ids:
+            deps = json.loads(lire_post(api.rstrip("/") + "/deployments/filter",
+                                        {"deployments": {"id": {"any_": ids}}, "limit": 200}))
+            noms = {d.get("id"): d.get("name") for d in deps}
+    except Exception as e:  # noqa: BLE001 : toute panne de lecture est dite telle quelle dans eau.txt
+        return {"erreur": str(e)[:120]}
+    direct = {}
+    for r in runs:
+        nom = noms.get(r.get("deployment_id")) or "sans déploiement"
+        c = direct.setdefault(r.get("work_queue_name") or "?", {}).setdefault(nom, {"ok": 0, "ko": 0})
+        c["ok" if r.get("state_type") == "COMPLETED" else "ko"] += 1
+    return direct
+
+
+def texte_direct(direct):
+    if direct is None:
+        return []
+    if "erreur" in direct:
+        return ["", "En direct : Prefect illisible (%s)" % direct["erreur"]]
+    lignes = ["", "En direct (Prefect, 15 dernières minutes, par machine) :"]
+    if not direct:
+        lignes.append("  aucune exécution finie")
+    for machine, deps in sorted(direct.items()):
+        total = sum(c["ok"] + c["ko"] for c in deps.values())
+        detail = ", ".join("%s %d%s" % (n, c["ok"] + c["ko"], " (%d en échec)" % c["ko"] if c["ko"] else "")
+                           for n, c in sorted(deps.items(), key=lambda x: (-(x[1]["ok"] + x[1]["ko"]), x[0])))
+        lignes.append("  %s %d : %s" % (machine, total, detail))
+    return lignes
+
+
 def texte_part(part):
     if part is None:
         return []
@@ -264,7 +305,7 @@ def texte_memoire(m):
     return ram + "   swap %5.1f %% de %.1f Gio%s" % (m["swap_pct"], m["swap_gio"], activite)
 
 
-def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None):
+def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None, direct=None):
     vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
     lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
     for nom in sorted(mesures):
@@ -285,6 +326,7 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=Non
                "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison)]
     if swap is not None:
         lignes.append("  Swap            : %s (%s)" % ("OK" if swap[0] else "SATURÉ", swap[1]))
+    lignes += texte_direct(direct)
     lignes += texte_part(part)
     lignes += ["",
                "Derniers passages (heure, CPU % par machine) :"]
@@ -335,11 +377,13 @@ def passage(conf):
         f.write("".join(json.dumps(h, ensure_ascii=False) + "\n" for h in historique))
     os.replace(chemin_h + ".tmp", chemin_h)
     part = part_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
+    direct = direct_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
     resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
                 "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4],
-                "swap_ok": swap[0], "swap_raison": swap[1], "part_prefect": part}
+                "swap_ok": swap[0], "swap_raison": swap[1], "part_prefect": part,
+                "direct_prefect_15min": direct}
     for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
-                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part))):
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part, direct))):
         with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
             f.write(contenu)
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))
