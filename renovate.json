@@ -40,11 +40,11 @@
       "groupName": "mises à jour de la semaine"
     },
     {
-      "description": "Versions majeures : une PR chacune, même chemin (barrières vertes = fusion) ; la CI (Molecule, Conftest) doit attraper la casse avant la mise en place",
+      "description": "Versions majeures : une PR chacune, ouverte seulement après approbation dans le tableau de Renovate (18/12, pratique documentée des opérateurs seuls : une majeure change souvent les données ou la configuration, la CI ne voit pas tout ; FalkorDB #73)",
       "matchUpdateTypes": [
         "major"
       ],
-      "dependencyDashboardApproval": false
+      "dependencyDashboardApproval": true
     },
     {
       "description": "Images qui gardent des données (bases de données, files, stockage) : aucune mise à jour sans approbation dans le tableau de Renovate, quel que soit son type. Le 17/12, la montée #73 de FalkorDB v4.24.1 à 6.2.1 a fusionné, et la 6.2.1 ne relisait pas le volume écrit par la v4 (« effects buffer is version 2, this build reads 3 ») : Graphiti en panne et ansible-pull en code 2 jusqu'au retour à la v4.24.1 (PR 87). Une montée de ces images passe par une migration du volume, approuvée.",
