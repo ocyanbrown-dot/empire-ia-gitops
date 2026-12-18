@@ -18,7 +18,7 @@ def taches():
 
 def test_archive_deja_la_pas_retelechargee():
     t = taches()
-    dl = next(x for x in t if x.get("name", "").startswith("Archives officielles"))
+    dl = next(x for x in t if x.get("name", "").startswith("Archives officielles") and "ansible.builtin.get_url" in x)
     assert "version" in dl["ansible.builtin.get_url"]["dest"]
     quand = " ".join(dl.get("when", []) if isinstance(dl.get("when"), list) else [str(dl.get("when", ""))])
     assert "stat.exists" in quand, "le téléchargement doit être sauté quand l'archive est déjà là"
