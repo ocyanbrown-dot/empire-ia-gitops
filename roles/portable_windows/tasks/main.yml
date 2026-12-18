@@ -64,10 +64,30 @@
     dest: "{{ nomad_dossier }}\\bin"
     creates: "{{ nomad_dossier }}\\bin\\nomad.exe"
 
+# [R-17] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - 85) %, réservée dans le client. Premier
+# passage (agent pas encore lancé) : aucune réservation, le passage suivant la pose.
+- name: Puissance CPU mesurée par Nomad sur le portable (empreinte cpu.totalcompute)
+  ansible.windows.win_command: >-
+    "{{ nomad_dossier }}\\bin\\nomad.exe" node status -self -json -address={{ portable_nomad_adresse }}
+  register: portable_empreinte
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Réservation CPU selon le plafond du portable
+  ansible.builtin.set_fact:
+    portable_cpu_reserve_mesuree: >-
+      {{ ((portable_total | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
+  vars:
+    portable_total: >-
+      {{ ((portable_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
+         if portable_empreinte.rc == 0 else 0 }}
+
 - name: Config Nomad
   ansible.windows.win_template:
     src: nomad.hcl.j2
     dest: "{{ nomad_dossier }}\\config\\nomad.hcl"
+  notify: Relancer Nomad du portable
 
 # Tâche planifiée plutôt que service Windows : seul le Planificateur de tâches de Windows sait « secteur seulement »
 # et « relancer au rebranchement » nativement ; un service Windows n'a pas ces conditions.
@@ -79,7 +99,8 @@
         arguments: "agent -config {{ nomad_dossier }}\\config"
     # Démarre au démarrage, à l'ouverture de session, et à chaque changement de source d'alimentation
     # (journal Système, Microsoft-Windows-Kernel-Power, événement 105) : rebranché = relancé.
-    # Débranché : Windows arrête la tâche (stop_if_going_on_batteries) et refuse de la relancer sur batterie.
+    # [R-17] Débranché : l'agent n'est plus tué (pause par drain, tâches EmpireIA-Nomad-Batterie et -Secteur
+    # ci-dessous) ; au démarrage sur batterie, Windows refuse encore de le lancer.
     triggers:
       - type: boot
       - type: logon
@@ -89,12 +110,51 @@
     username: SYSTEM
     run_level: highest
     disallow_start_if_on_batteries: true
-    stop_if_going_on_batteries: true
+    stop_if_going_on_batteries: false
     execution_time_limit: PT0S
     restart_count: 999
     restart_interval: PT1M
     state: present
     enabled: true
+
+# [R-17] Pause sur batterie, reprise au secteur (Ocyan 18/12 21:51Z). Fonctions officielles de Nomad (open source) :
+# drain -enable = plus aucun travail neuf, le travail en cours (batch) finit dans le délai, les services partent
+# ailleurs ; drain -disable = le portable redevient éligible. Déclenché par le Planificateur de tâches sur l'événement
+# 105 de Kernel-Power filtré par AcOnline. Figer une tâche en cours (nomad alloc pause) est réservé à Nomad Enterprise.
+- name: Pause du portable au débranchement, reprise au rebranchement (tâches planifiées Windows)
+  community.windows.win_scheduled_task:
+    name: "{{ item.nom }}"
+    actions:
+      - path: "{{ nomad_dossier }}\\bin\\nomad.exe"
+        arguments: "{{ item.arguments }}"
+    # Démarrage sur le secteur (tâche -Secteur seulement) : reprise même si le portable s'était éteint en pause.
+    triggers: "{{ [portable_evenement_105] + ([{'type': 'boot'}] if item.secteur == 'true' else []) }}"
+    username: SYSTEM
+    run_level: highest
+    # -Secteur ne démarre que sur le secteur ; l'agent peut mettre une minute à répondre : 10 essais, 1 par minute.
+    disallow_start_if_on_batteries: "{{ item.secteur == 'true' }}"
+    stop_if_going_on_batteries: false
+    execution_time_limit: PT5M
+    restart_count: 10
+    restart_interval: PT1M
+    state: present
+    enabled: true
+  vars:
+    portable_evenement_105:
+      type: event
+      subscription: >-
+        <QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power']
+        and EventID=105]] and *[EventData[Data[@Name='AcOnline']='{{ item.secteur }}']]</Select></Query></QueryList>
+  loop:
+    - nom: EmpireIA-Nomad-Batterie
+      secteur: "false"
+      arguments: >-
+        node drain -self -enable -deadline {{ portable_pause_delai }} -detach -yes -address={{ portable_nomad_adresse }}
+    - nom: EmpireIA-Nomad-Secteur
+      secteur: "true"
+      arguments: "node drain -self -disable -yes -address={{ portable_nomad_adresse }}"
+  loop_control:
+    label: "{{ item.nom }}"
 
 - name: Nomad démarré tout de suite (Windows refuse si le portable est sur batterie)
   ansible.windows.win_command: schtasks /Run /TN EmpireIA-Nomad

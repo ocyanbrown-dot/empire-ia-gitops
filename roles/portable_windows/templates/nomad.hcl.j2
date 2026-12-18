@@ -5,10 +5,15 @@ name       = "portable"
 bind_addr  = {% raw %}"{{ GetInterfaceIP \"Tailscale\" }}"{% endraw %}
 client {
   enabled    = true
-  node_pool  = "portable"
+  # [R-17] groupe « default » : un travail sans machine imposée peut y aller (Nomad ne place hors du groupe « default »
+  # que les jobs qui le visent). Plafond 85 % : réservation = puissance mesurée par Nomad x 15 %.
+  node_pool  = "default"
   node_class = "portable"
   servers    = ["{{ nomad_serveur_adresse }}"]
   meta { appareil = "portable" }
+  reserved {
+    cpu = {{ portable_cpu_reserve_mesuree | default(0) }}
+  }
   # Arrêt propre (redémarrage Windows) : le travail part d'abord ailleurs.
   drain_on_shutdown {
     deadline           = "1m"

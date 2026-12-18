@@ -548,10 +548,35 @@ def t_nomad_reglages(racine):
     return fautes
 
 
+def t_portable_pause(racine):
+    """[R-17] (Ocyan 18/12 21:51Z) : le portable est dans le groupe « default », sa réservation CPU suit le plafond de
+    85 % mesuré par Nomad, et il est mis en pause au débranchement (drain -enable) puis repris au rebranchement
+    (drain -disable), sur l'événement 105 de Kernel-Power ; l'agent n'est plus tué sur batterie."""
+    fautes = []
+    gabarit = lire(racine, "roles/portable_windows/templates/nomad.hcl.j2")
+    if not re.search(r'(?m)^\s*node_pool\s*=\s*"default"', gabarit):
+        fautes.append("portable_windows nomad.hcl.j2 : le portable n'est pas dans le groupe « default » ; un travail "
+                      "sans machine imposée ne l'atteint pas")
+    if "portable_cpu_reserve_mesuree" not in gabarit:
+        fautes.append("portable_windows nomad.hcl.j2 : réservation CPU absente (plafond 85 %)")
+    if not re.search(r"(?m)^portable_plafond_cpu: 85$", lire(racine, "roles/portable_windows/defaults/main.yml")):
+        fautes.append("portable_windows defaults : plafond 85 % absent (portable_plafond_cpu)")
+    taches = lire(racine, "roles/portable_windows/tasks/main.yml")
+    if "node drain -self -enable" not in taches or "AcOnline" not in taches:
+        fautes.append("portable_windows : pause au débranchement absente (drain -enable sur l'événement 105, AcOnline)")
+    if "node drain -self -disable" not in taches:
+        fautes.append("portable_windows : reprise au rebranchement absente (drain -disable)")
+    i = taches.find("name: EmpireIA-Nomad\n")
+    if i < 0 or "stop_if_going_on_batteries: false" not in taches[i:i + 1500]:
+        fautes.append("portable_windows : l'agent Nomad est encore tué sur batterie (stop_if_going_on_batteries)")
+    return fautes
+
+
 TESTS = {
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
+    "portable_pause": t_portable_pause,
     "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
@@ -597,6 +622,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("portable_pause", "portable rangé dans un groupe à part",
+     remplacer("roles/portable_windows/templates/nomad.hcl.j2", 'node_pool  = "default"', 'node_pool  = "portable"')),
     ("nomad_par_defaut", "mots d'Ocyan du 18/12 21:42Z retirés de RAPPELS.md",
      remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
     ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
