@@ -47,3 +47,6 @@ external-endpoints:
   - {name: hermes-regles, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
   # 17/12 14:34 : SOUL.md de Hermes contient la charte des statuts à jour (docs/CHARTE_STATUTS.md).
   - {name: charte-chargee, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # 18/12 (issue #171) : SOUL.md de Hermes porte le dernier commit lu du dépôt privé empire-ia-journal (PREFERENCES_OCYAN.md,
+  # RAPPELS_PRIVES.md), relu à chaque battement par hermes_config. Rouge si le jeton manque ou si le dépôt ne se lit pas.
+  - {name: journal-prive-charge, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}

@@ -68,13 +68,6 @@ sens_attendu (hausse, baisse ou cible).
   jusqu'à 85 %, portable jusqu'à 85 %. « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
   peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85 ».
 
-### Production
-
-- Le texte n'est JAMAIS sur les visages ; il est centré (17/12 02:05).
-- Pour faire du bon contenu : prendre du contenu ultra viral, le disséquer, comprendre pourquoi, le copier en mieux
-  (17/12 01:22).
-- Eversell est le seul répondeur DM. Publication à 11 h, 14 h, 17 h (heure de l'Est).
-- Chaque verdict d'Ocyan entre dans la boucle d'apprentissage (jeu de données Langfuse) (17/12 13:50).
 
 ### Argent
 
@@ -154,11 +147,30 @@ pour Hermes et .claude/skills pour les sessions) :
 - La barrière 1 du dépôt (ci/preuve_rouge_vert.py) refuse toute PR qui change du code sans cette preuve. Quand Hermes
   confie une tâche de code à la session cloud, la consigne le dit.
 
+## Skills d'Addy Osmani en complément de la bible Pocock (Ocyan 18/12 21:21Z, issue #178)
+
+Ocyan : « here's more to add to the knowloedge foundation: https://github.com/addyosmani/agent-skills ». Il remplace
+l'écart du 16/12 17:13Z (« mattpocock/skills remplace addyosmani/agent-skills »).
+- Skills d'Addy Osmani (addyosmani/agent-skills, MIT, commit figé dans `skills-lock.json`), ajoutés au savoir par Ocyan
+  18/12 21:21Z (issue #178) : 18 skills dans `.claude/skills` et, pour Hermes, `~/empire-ia/skills/addyosmani`. Pocock d'abord :
+  sur un même travail, le skill de Matt Pocock passe avant (bible, [R-14]). Les 8 doublons d'Addy ne sont pas installés
+  (test-driven-development, debugging-and-error-recovery, code-review-and-quality, interview-me, spec-driven-development,
+  planning-and-task-breakdown, incremental-implementation, using-agent-skills). Addy sert là où Pocock ne couvre rien :
+  doubt-driven-development, security-and-hardening, observability-and-instrumentation, performance-optimization,
+  ci-cd-and-automation, shipping-and-launch, deprecation-and-migration, source-driven-development et les autres. Recouvrements
+  partiels, Pocock d'abord : code-simplification (improve-codebase-architecture), documentation-and-adrs (domain-modeling),
+  context-engineering (writing-for-agents), idea-refine (grill-me), git-workflow-and-versioning (pr).
+- Conseil de la vidéo qu'il a envoyée (Rob Shocks, « Pocock vs Pstack vs Osmani », notes dans le journal privé,
+  savoir/) : la cérémonie suit l'enjeu. Petit changement : le faire et le vérifier ; risque, production ou geste
+  irréversible : revue complète et doubt-driven-development. Trop de skills gonflent le contexte et se déclenchent par
+  erreur : un skill qui ne sert pas se retire par PR.
+
 ## Règles d'Ocyan retrouvées par l'audit de Claude Duet (18/12 19:13Z, issue #168)
 
 Ocyan 18/12 19:13Z : « Je veux que tu fasses un audit de tout Claude Duet au complet. Que tu regardes tout ce qui n'est
 pas dans Hermès. Puis tu le mets. » Ces lignes complètent les sections ci-dessus sans les répéter. Ce qui est
-personnel est dans le dépôt privé empire-ia-journal (PREFERENCES_OCYAN.md), que Hermes lit par son serveur MCP GitHub.
+personnel, dont ses règles de production de contenu (déplacées le 18/12 20:05Z, issue #171), est dans le dépôt
+privé empire-ia-journal (PREFERENCES_OCYAN.md, RAPPELS_PRIVES.md), écrit dans SOUL.md de Hermes à chaque battement.
 
 ### Méthode de travail
 
@@ -249,12 +261,3 @@ personnel est dans le dépôt privé empire-ia-journal (PREFERENCES_OCYAN.md), q
 
 - Tout est interconnecté : chaque agent est branché à la source des autres. « si tout le monde était branché à la source
   de chacun yaurait pas de trous de communication » (17/12 19:00Z).
-
-### Production
-
-- Les agents de production chargent en complément le savoir des dossiers « production ai ugc » et « qc conversation
-  complète », sans le prendre au pied de la lettre. « tout le savoir est dans /production ai ugc + /qc conversation
-  complete » (15/12 01:20Z), « pas tout prendre au pied de la lettre mais ce n'est pas à négliger » (17/12 01:48Z).
-- Après le système, audit production et ventes : suivre chaque compte, chaque vidéo et chaque boutique pour savoir
-  quelle vidéo vend. « toutes les vidéos individuellemnt pour savoir exactement quel vidéo… » (16/12 22:02Z), « chaque
-  cose en son temps » (16/12 21:59Z).
