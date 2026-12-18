@@ -53,6 +53,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    de budget générées par Sloth pour le SLO eau dans Prometheus (fenêtre courte), jamais dans une moyenne sur 30 jours
    ni dans une sonde Gatus verte seule. Le portable et la tour doivent prendre de la charge, mesurée. Ensuite le
    squelette.
+   L'ordre « l'eau puis le squelette » est remplacé le 18/12 18:54Z par [R-11] ; une seule pièce à la fois reste.
 9. [R-09] **18/12, compteur des niveaux faux, à traiter juste après l'eau.** Ocyan 18/12 14:21Z : « Donc mitogène n'est
    pas en service??? » et 14:25Z : « rien de maison tolérée. La moyenne sur 30 jours. » Défaut constaté :
    compte_modules.py (pièce maison) donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure
@@ -72,3 +73,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. »
    Ordre : socle, puis modules de la chaîne Reel, puis le reste du registre, un module à la fois (docs/FOCUS.md
    [F-17]). Une pièce maison n'est arrêtée qu'une fois son module officiel prouvé EN SERVICE.
+12. [R-12] **18/12, les skills de Matt Pocock sont la bible de tout le système.**
+   Ocyan 18/12 19:25Z : « Puis je veux également que le module skill de Matt Pocock devienne une bible pour l'ensemble
+   du système, parce que tout ce qu'il y a là-dedans, c'est de l'or. »
+   Hermes et chaque session Claude Code travaillent d'abord avec mattpocock/skills (commit figé dans skills-lock.json) :
+   Hermes les lit dans ~/empire-ia/skills/mattpocock (skills.external_dirs, rôle hermes_config), les sessions dans
+   .claude/skills (CLAUDE.md). Avant toute tâche, l'agent cherche le skill qui la couvre (diagnosing-bugs, tdd,
+   improve-codebase-architecture, to-tickets, handoff, triage, grill-me…) et le suit. Une méthode maison ne remplace
+   jamais un skill de ce module.

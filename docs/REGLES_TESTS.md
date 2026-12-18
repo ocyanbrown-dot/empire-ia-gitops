@@ -72,3 +72,4 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
 | R-10 | `eau_nomad_prefect` | statique | aucun job Nomad en service ne lance un worker Prefect ; la règle est écrite dans FOCUS.md et RAPPELS.md |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
+| R-12 | `motif:roles/hermes_config/tasks/main.yml:Skills de Matt Pocock (mattpocock/skills)` | exécution | Hermes reçoit les skills de Matt Pocock à chaque passage du rôle hermes_config ; les sessions les ont dans .claude/skills |
