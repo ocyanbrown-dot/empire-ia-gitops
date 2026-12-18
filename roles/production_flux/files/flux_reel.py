@@ -35,6 +35,7 @@ HOME = os.path.expanduser("~")
 E = os.path.join(HOME, "empire-ia")
 RESSOURCES = os.environ.get("FLUX_RESSOURCES", os.path.join(HOME, ".config/empire-ia/ressources.json"))
 ETAT = os.environ.get("FLUX_ETAT", os.path.join(E, "etat/flux_reel"))
+EAU_JSON = os.environ.get("FLUX_EAU_JSON", os.path.join(E, "etat/eau.json"))
 POINTEUR = os.path.join(HOME, ".config/empire/gatus_pointer.sh")
 ET = ZoneInfo("America/Toronto")
 COMPTES = ["alwaysgraceblair", "nicoleandjacques"]
@@ -107,6 +108,20 @@ def charge_node_exporter(url, delai=5):
     return round(100.0 * float(m.group(1)) / len(coeurs), 1), len(coeurs)
 
 
+def charge_eau(chemin, nom, age_max=600):
+    """Charge d'une machine lue dans etat/eau.json (eau_mesure.py, toutes les 2 min) : rend (pct, coeurs).
+    Couvre le portable Windows (windows_exporter, sans node_exporter). Le pct est le travail des services : CPU occupé
+    moins la part de l'hébergeur (steal), même mesure que la sonde eau-vps-sous-25. Lève ValueError si trop vieux."""
+    age = time.time() - os.path.getmtime(chemin)
+    if age > age_max:
+        raise ValueError("eau.json trop vieux (%d s)" % age)
+    with open(chemin, encoding="utf-8") as f:
+        m = json.load(f).get("machines", {}).get(nom) or {}
+    if "cpu_pct" not in m:
+        raise ValueError("%s absent ou illisible dans eau.json (%s)" % (nom, m.get("erreur", "pas de mesure")))
+    return round(max(0.0, m["cpu_pct"] - m.get("steal_pct", 0.0)), 1), m.get("coeurs")
+
+
 def choisir(type_etape, ressources):
     """Choisit la ressource d'une étape. ressources = {nom: {pool, en_ligne, charge_pct, types, cause}}.
     Rend (nom, raison) ou (None, cause). Règle « eau » : parmi celles qui savent faire ce type, la moins chargée en %."""
@@ -124,14 +139,19 @@ def choisir(type_etape, ressources):
         if r.get("depense") and not r.get("ok_ocyan"):
             refus.append("%s : dépense, attend l'OK d'Ocyan pour ce lot" % nom)
             continue
-        # Une ressource payante (RunPod) passe après toutes les gratuites, même moins chargée.
-        candidates.append((1 if r.get("depense") else 0, r.get("charge_pct") if r.get("charge_pct") is not None else 1000.0, nom))
+        pct = r.get("charge_pct") if r.get("charge_pct") is not None else 1000.0
+        # Une ressource payante (RunPod) passe après toutes les gratuites, même moins chargée. Une machine au-dessus
+        # de son plafond (VPS 25 %, règle « eau » d'Ocyan) passe après toutes celles qui sont sous le leur.
+        dessus = 1 if r.get("plafond_pct") is not None and pct >= float(r["plafond_pct"]) else 0
+        candidates.append((1 if r.get("depense") else 0, dessus, pct, nom))
     if not candidates:
         return None, "aucune ressource pour « %s » : %s" % (type_etape, " ; ".join(refus) or "aucune déclarée")
     candidates.sort()
-    _, pct, nom = candidates[0]
-    autres = ", ".join(("%s %.0f %%" % (n, p)) if p < 1000 else n for _, p, n in candidates[1:])
+    _, dessus, pct, nom = candidates[0]
+    autres = ", ".join(("%s %.0f %%" % (n, p)) if p < 1000 else n for _, _, p, n in candidates[1:])
     lu = ("à %.0f %% de sa capacité" % pct) if pct < 1000 else "(charge non mesurée)"
+    if dessus:
+        lu += ", au-dessus de son plafond de %.0f %% (aucune autre machine en ligne)" % float(ressources[nom]["plafond_pct"])
     return nom, "%s %s%s" % (nom, lu, (" (autres : %s)" % autres) if autres else "")
 
 
@@ -233,7 +253,12 @@ def releve_ressources(conf: dict) -> dict:
                 d["en_ligne"] = os.path.exists(os.path.expanduser(r["cli"]))
                 if not d["en_ligne"]:
                     d["cause"] = "%s introuvable" % r["cli"]
-            if r.get("node_exporter"):
+            if pool:
+                try:
+                    d["charge_pct"], d["coeurs"] = charge_eau(EAU_JSON, nom)
+                except Exception as e:
+                    d["cause_charge"] = "eau.json : %s" % str(e)[:80]
+            if d.get("charge_pct") is None and r.get("node_exporter"):
                 try:
                     d["charge_pct"], d["coeurs"] = charge_node_exporter(r["node_exporter"])
                 except Exception as e:
@@ -337,6 +362,7 @@ def tester():
     if ou != "tour":
         ko.append("eau_cpu_va_au_moins_charge:%s" % ou)
     ress["tour"]["charge_pct"] = 90.0
+    ress["vps"]["charge_pct"] = 20.0
     ou, _ = choisir("cpu", ress)
     if ou != "vps":
         ko.append("eau_bascule_vers_vps:%s" % ou)
