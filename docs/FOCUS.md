@@ -7,7 +7,8 @@
 2. [F-02] **Squelette au maximum.** Le moins d'appels de modèle possible : tout appel qui revient devient du code (tâche Hermes
    --no-agent, filtre de réveil, cache Prefect INPUTS). Mesure : etat/squelette.txt.
 3. [F-03] **L'eau et le cloud d'Anthropic.** Chaque machine porte la même part de sa capacité ; le travail des agents part dans
-   le cloud d'Anthropic. Mesure : etat/eau.txt, VPS sous 25 %.
+   le cloud d'Anthropic. Mesure : etat/eau.txt, VPS sous 25 %. Ocyan 18/12 18:15Z :
+   l'eau = Nomad (répartition de charge) ; Prefect = orchestration (étapes, horaires, reprises, cache).
 4. [F-04] **La charte des statuts comprise et appliquée par tous** (docs/CHARTE_STATUTS.md). Personne ne dit « en service »
    sans la preuve de niveau 5, au format « module : NIVEAU (chiffre, heure) ».
 5. [F-05] **Zéro maison, mais jamais retiré sans suite.** Chaque pièce maison retirée est remplacée par son module officiel EN

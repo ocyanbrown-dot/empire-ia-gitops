@@ -265,7 +265,23 @@ def t_charte_vue_par_tous(racine):
     return fautes
 
 
+def t_eau_nomad_prefect(racine):
+    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Les workers Prefect ne sont pas forcés
+    dans Nomad : aucun job Nomad en service (nomad/jobs) ne lance « prefect worker » (brouillons à part), et la règle
+    est écrite dans FOCUS.md et RAPPELS.md, chargés par Hermes."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
+        if re.search(r"prefect\W[^\n]*worker", lire(racine, os.path.relpath(f, racine))):
+            fautes.append("%s lance un worker Prefect dans Nomad (Ocyan 18/12 18:16Z : ne pas forcer Prefect dans Nomad)"
+                          % os.path.relpath(f, racine))
+    for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
+        if "l'eau = Nomad (répartition de charge) ; Prefect = orchestration" not in lire(racine, doc):
+            fautes.append("%s ne dit pas « l'eau = Nomad (répartition de charge) ; Prefect = orchestration »" % doc)
+    return fautes
+
+
 TESTS = {
+    "eau_nomad_prefect": t_eau_nomad_prefect,
     "focus_par_lot": t_focus_par_lot,
     "hermes_charge_focus_rappels": t_hermes_charge_focus_rappels,
     "pieces_depot_listees": t_pieces_depot_listees,
@@ -301,6 +317,9 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("eau_nomad_prefect", "worker Prefect forcé dans un job Nomad",
+     ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" { group "g" { task "t" { driver = "raw_exec"\n'
+                     '  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
     ("focus_par_lot", "nouvelle entrée de lot sans point du FOCUS",
      ajouter_fichier("changements.d/lot-qui-ne-dit-rien.md", "## 18/12 : lot qui ne dit rien\n- Un changement.\n")),
     ("hermes_charge_focus_rappels", "rappels plus chargés après le focus",
