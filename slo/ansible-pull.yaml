@@ -6,25 +6,27 @@ service: ansible-pull
 labels:
   proprietaire: ocyan
 slos:
-- name: ansible-pull-passage
-  objective: 99.0
-  description: Part du temps où le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0)
-    depuis moins de 6 minutes.
-  sli:
-    events:
-      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes)
-        < 360)[{{.window}}:30s])))
-      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-  alerting:
-    name: SloBudgetAnsiblePullPassage
-    labels:
-      objectif: ansible-pull
-    annotations:
-      summary: 'SLO Le VPS porte le dernier commit vert, appliqué sans erreur, en moins de 6 minutes : le budget
-        d''erreur brûle trop vite.'
-    page_alert:
+  - name: ansible-pull-passage
+    objective: 99.0
+    description: >-
+      Part du temps où le VPS est en synchro avec valide (dernier commit appliqué, dernier passage à 0)
+      depuis moins de 6 minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((time() - max(empire_gitops_synchro_timestamp_secondes)
+          < 360)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetAnsiblePullPassage
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: ansible-pull
+      annotations:
+        summary: 'SLO Le VPS porte le dernier commit vert, appliqué sans erreur, en moins de 6 minutes
+          : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

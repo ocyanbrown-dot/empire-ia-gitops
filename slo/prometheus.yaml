@@ -6,22 +6,22 @@ service: prometheus
 labels:
   proprietaire: ocyan
 slos:
-- name: prometheus-collecte
-  objective: 99.0
-  description: Part des collectes réussies sur toutes les cibles.
-  sli:
-    events:
-      error_query: (sum(count_over_time(up[{{.window}}]))) - (sum(sum_over_time(up[{{.window}}])))
-      total_query: sum(count_over_time(up[{{.window}}]))
-  alerting:
-    name: SloBudgetPrometheusCollecte
-    labels:
-      objectif: prometheus
-    annotations:
-      summary: 'SLO Prometheus collecte toutes ses cibles : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: prometheus-collecte
+    objective: 99.0
+    description: Part des collectes réussies sur toutes les cibles.
+    sli:
+      events:
+        error_query: (sum(count_over_time(up[{{.window}}]))) - (sum(sum_over_time(up[{{.window}}])))
+        total_query: sum(count_over_time(up[{{.window}}]))
+    alerting:
+      name: SloBudgetPrometheusCollecte
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: prometheus
+      annotations:
+        summary: 'SLO Prometheus collecte toutes ses cibles : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

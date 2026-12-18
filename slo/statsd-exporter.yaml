@@ -6,24 +6,26 @@ service: statsd-exporter
 labels:
   proprietaire: ocyan
 slos:
-- name: statsd-exporter-langfuse-recoit
-  objective: 99.0
-  description: Part du temps où statsd_exporter a reçu des compteurs StatsD de Langfuse dans les 2 dernières minutes.
-  sli:
-    events:
-      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(statsd_exporter_samples_total{job="langfuse"}[2m]))
-        > 0)[{{.window}}:30s])))
-      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-  alerting:
-    name: SloBudgetStatsdExporterLangfuseRecoit
-    labels:
-      objectif: statsd-exporter
-    annotations:
-      summary: 'SLO statsd_exporter reçoit les compteurs de Langfuse sans trou : le budget d''erreur brûle trop
-        vite.'
-    page_alert:
+  - name: statsd-exporter-langfuse-recoit
+    objective: 99.0
+    description: Part du temps où statsd_exporter a reçu des compteurs StatsD de Langfuse dans les 2 dernières
+      minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(statsd_exporter_samples_total{job="langfuse"}[2m]))
+          > 0)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetStatsdExporterLangfuseRecoit
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: statsd-exporter
+      annotations:
+        summary: 'SLO statsd_exporter reçoit les compteurs de Langfuse sans trou : le budget d''erreur
+          brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

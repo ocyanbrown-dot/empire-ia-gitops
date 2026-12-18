@@ -6,23 +6,24 @@ service: alertmanager
 labels:
   proprietaire: ocyan
 slos:
-- name: alertmanager-livraison
-  objective: 99.0
-  description: Part des envois de notification réussis (Watchdog renvoyé toutes les 10 min).
-  sli:
-    events:
-      error_query: (sum(increase(alertmanager_notifications_total[{{.window}}]))) - (sum(increase(alertmanager_notifications_total[{{.window}}]))
-        - sum(increase(alertmanager_notifications_failed_total[{{.window}}])))
-      total_query: sum(increase(alertmanager_notifications_total[{{.window}}]))
-  alerting:
-    name: SloBudgetAlertmanagerLivraison
-    labels:
-      objectif: alertmanager
-    annotations:
-      summary: 'SLO Alertmanager livre les alertes à ntfy : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: alertmanager-livraison
+    objective: 99.0
+    description: Part des envois de notification réussis (Watchdog renvoyé toutes les 10 min).
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(alertmanager_notifications_total[{{.window}}]))) - (sum(increase(alertmanager_notifications_total[{{.window}}]))
+          - sum(increase(alertmanager_notifications_failed_total[{{.window}}])))
+        total_query: sum(increase(alertmanager_notifications_total[{{.window}}]))
+    alerting:
+      name: SloBudgetAlertmanagerLivraison
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: alertmanager
+      annotations:
+        summary: 'SLO Alertmanager livre les alertes à ntfy : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

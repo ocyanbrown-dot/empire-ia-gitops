@@ -6,22 +6,24 @@ service: prefect-exporter
 labels:
   proprietaire: ocyan
 slos:
-- name: prefect-exporter-flux-evenements
-  objective: 99.0
-  description: Part des lectures de Prometheus où l'exporteur est branché au flux d'événements de Prefect.
-  sli:
-    events:
-      error_query: (sum(count_over_time(up{job="prefect"}[{{.window}}]))) - (sum(sum_over_time(prefect_exporter_stream_connected[{{.window}}])))
-      total_query: sum(count_over_time(up{job="prefect"}[{{.window}}]))
-  alerting:
-    name: SloBudgetPrefectExporterFluxEvenements
-    labels:
-      objectif: prefect-exporter
-    annotations:
-      summary: 'SLO L''exporteur Prefect reste branché au flux d''événements : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: prefect-exporter-flux-evenements
+    objective: 99.0
+    description: Part des lectures de Prometheus où l'exporteur est branché au flux d'événements de Prefect.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(up{job="prefect"}[{{.window}}]))) - (sum(sum_over_time(prefect_exporter_stream_connected[{{.window}}])))
+        total_query: sum(count_over_time(up{job="prefect"}[{{.window}}]))
+    alerting:
+      name: SloBudgetPrefectExporterFluxEvenements
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: prefect-exporter
+      annotations:
+        summary: 'SLO L''exporteur Prefect reste branché au flux d''événements : le budget d''erreur brûle
+          trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

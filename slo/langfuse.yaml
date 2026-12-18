@@ -6,24 +6,27 @@ service: langfuse
 labels:
   proprietaire: ocyan
 slos:
-- name: langfuse-ingestion
-  objective: 99.0
-  description: Part des tâches d'ingestion (API publique et OpenTelemetry) terminées par le worker de Langfuse,
-    sans échec définitif.
-  sli:
-    events:
-      error_query: (sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type=~"completed|failed_terminal"}[{{.window}}])))
-        - (sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type="completed"}[{{.window}}])))
-      total_query: sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type=~"completed|failed_terminal"}[{{.window}}]))
-  alerting:
-    name: SloBudgetLangfuseIngestion
-    labels:
-      objectif: langfuse
-    annotations:
-      summary: 'SLO Langfuse ingère chaque trace reçue : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: langfuse-ingestion
+    objective: 99.0
+    description: >-
+      Part des tâches d'ingestion (API publique et OpenTelemetry) terminées par le worker de Langfuse,
+      sans échec définitif.
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type=~"completed|failed_terminal"}[{{.window}}])))
+          - (sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type="completed"}[{{.window}}])))
+        total_query: >-
+          sum(increase(langfuse_queue_jobs_total{queue=~"ingestion|otel_ingestion",type=~"completed|failed_terminal"}[{{.window}}]))
+    alerting:
+      name: SloBudgetLangfuseIngestion
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: langfuse
+      annotations:
+        summary: 'SLO Langfuse ingère chaque trace reçue : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

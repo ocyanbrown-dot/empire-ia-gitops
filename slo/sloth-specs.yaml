@@ -6,24 +6,26 @@ service: sloth-specs
 labels:
   proprietaire: ocyan
 slos:
-- name: sloth-specs-chargees
-  objective: 99.0
-  description: Part des fichiers slo/ du dépôt (format natif de Sloth) dont les règles sont chargées dans Prometheus.
-  sli:
-    events:
-      error_query: (max(max_over_time(empire:slo_fichiers:total[{{.window}}]))) - (count(count by (sloth_service)
-        (count_over_time(sloth_slo_info[{{.window}}]))))
-      total_query: max(max_over_time(empire:slo_fichiers:total[{{.window}}]))
-  alerting:
-    name: SloBudgetSlothSpecsChargees
-    labels:
-      objectif: sloth-specs
-    annotations:
-      summary: 'SLO Chaque objectif écrit au format natif de Sloth dans le dépôt est chargé dans Prometheus : le
-        budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: sloth-specs-chargees
+    objective: 99.0
+    description: >-
+      Part des fichiers slo/ du dépôt (format natif de Sloth) dont les règles sont chargées dans Prometheus.
+    sli:
+      events:
+        error_query: >-
+          (max(max_over_time(empire:slo_fichiers:total[{{.window}}]))) - (count(count by (sloth_service)
+          (count_over_time(sloth_slo_info[{{.window}}]))))
+        total_query: max(max_over_time(empire:slo_fichiers:total[{{.window}}]))
+    alerting:
+      name: SloBudgetSlothSpecsChargees
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: sloth-specs
+      annotations:
+        summary: 'SLO Chaque objectif écrit au format natif de Sloth dans le dépôt est chargé dans Prometheus
+          : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -13,10 +13,28 @@ tests:
       - eval_time: 40m
         alertname: SloBudgetEauVpsSous25
         exp_alerts:
-          - exp_labels: {objectif: eau, proprietaire: ocyan, severity: page, sloth_id: eau-eau-vps-sous-25, sloth_service: eau, sloth_severity: page, sloth_slo: eau-vps-sous-25}
-            exp_annotations: {summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite.", title: "(page) eau eau-vps-sous-25 SLO error budget burn rate is too fast."}
-          - exp_labels: {objectif: eau, proprietaire: ocyan, severity: ticket, sloth_id: eau-eau-vps-sous-25, sloth_service: eau, sloth_severity: ticket, sloth_slo: eau-vps-sous-25}
-            exp_annotations: {summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite.", title: "(ticket) eau eau-vps-sous-25 SLO error budget burn rate is too fast."}
+          - exp_labels:
+              objectif: eau
+              proprietaire: ocyan
+              severity: page
+              sloth_id: eau-eau-vps-sous-25
+              sloth_service: eau
+              sloth_severity: page
+              sloth_slo: eau-vps-sous-25
+            exp_annotations:
+              summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite."
+              title: "(page) eau eau-vps-sous-25 SLO error budget burn rate is too fast."
+          - exp_labels:
+              objectif: eau
+              proprietaire: ocyan
+              severity: ticket
+              sloth_id: eau-eau-vps-sous-25
+              sloth_service: eau
+              sloth_severity: ticket
+              sloth_slo: eau-vps-sous-25
+            exp_annotations:
+              summary: "SLO L'eau, le VPS sous 25 % de CPU : le budget d'erreur brûle trop vite."
+              title: "(ticket) eau eau-vps-sous-25 SLO error budget burn rate is too fast."
   - interval: 1m
     input_series:
       - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'

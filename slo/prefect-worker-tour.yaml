@@ -6,22 +6,25 @@ service: prefect-worker-tour
 labels:
   proprietaire: ocyan
 slos:
-- name: prefect-worker-tour-termine
-  objective: 99.0
-  description: Part des flux de la file tour arrivés à un état final sans plantage (Crashed).
-  sli:
-    events:
-      error_query: (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))) - (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour",state_type!="CRASHED"}[{{.window}}])))
-      total_query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))
-  alerting:
-    name: SloBudgetPrefectWorkerTourTermine
-    labels:
-      objectif: prefect-worker-tour
-    annotations:
-      summary: 'SLO Le worker de la tour termine les flux de sa file : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: prefect-worker-tour-termine
+    objective: 99.0
+    description: Part des flux de la file tour arrivés à un état final sans plantage (Crashed).
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}])))
+          - (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour",state_type!="CRASHED"}[{{.window}}])))
+        total_query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))
+    alerting:
+      name: SloBudgetPrefectWorkerTourTermine
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: prefect-worker-tour
+      annotations:
+        summary: 'SLO Le worker de la tour termine les flux de sa file : le budget d''erreur brûle trop
+          vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

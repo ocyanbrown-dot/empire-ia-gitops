@@ -6,24 +6,25 @@ service: prefect-automations
 labels:
   proprietaire: ocyan
 slos:
-- name: prefect-automations-alerte
-  objective: 99.0
-  description: Part du temps où l'alerte du flux témoin de la dernière heure est arrivée sur ntfy.
-  sli:
-    events:
-      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((max(probe_success{job="canari-prefect-automation"})
-        == 1)[{{.window}}:30s])))
-      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-  alerting:
-    name: SloBudgetPrefectAutomationsAlerte
-    labels:
-      objectif: prefect-automations
-    annotations:
-      summary: 'SLO Chaque échec ou retard d''un flux Prefect est annoncé sur ntfy : le budget d''erreur brûle trop
-        vite.'
-    page_alert:
+  - name: prefect-automations-alerte
+    objective: 99.0
+    description: Part du temps où l'alerte du flux témoin de la dernière heure est arrivée sur ntfy.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((max(probe_success{job="canari-prefect-automation"})
+          == 1)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetPrefectAutomationsAlerte
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: prefect-automations
+      annotations:
+        summary: 'SLO Chaque échec ou retard d''un flux Prefect est annoncé sur ntfy : le budget d''erreur
+          brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

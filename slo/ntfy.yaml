@@ -6,22 +6,23 @@ service: ntfy
 labels:
   proprietaire: ocyan
 slos:
-- name: ntfy-publication
-  objective: 99.0
-  description: Part des messages canari acceptés par ntfy (publication HTTP authentifiée depuis la tour).
-  sli:
-    events:
-      error_query: (sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canari-ntfy"}[{{.window}}])))
-      total_query: sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))
-  alerting:
-    name: SloBudgetNtfyPublication
-    labels:
-      objectif: ntfy
-    annotations:
-      summary: 'SLO ntfy accepte et distribue chaque message : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: ntfy-publication
+    objective: 99.0
+    description: Part des messages canari acceptés par ntfy (publication HTTP authentifiée depuis la tour).
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canari-ntfy"}[{{.window}}])))
+        total_query: sum(count_over_time(probe_success{job="canari-ntfy"}[{{.window}}]))
+    alerting:
+      name: SloBudgetNtfyPublication
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: ntfy
+      annotations:
+        summary: 'SLO ntfy accepte et distribue chaque message : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

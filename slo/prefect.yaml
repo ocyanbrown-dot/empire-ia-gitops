@@ -6,23 +6,26 @@ service: prefect
 labels:
   proprietaire: ocyan
 slos:
-- name: prefect-flux-termines
-  objective: 99.0
-  description: Part des flux arrivés à un état final sans plantage d'infrastructure (Crashed), sur tout le pool
-    eau.
-  sli:
-    events:
-      error_query: (sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))) - (sum(increase(prefect_flow_runs_terminal_total{state_type!="CRASHED"}[{{.window}}])))
-      total_query: sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))
-  alerting:
-    name: SloBudgetPrefectFluxTermines
-    labels:
-      objectif: prefect
-    annotations:
-      summary: 'SLO Prefect serveur fait aller chaque flux jusqu''au bout : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: prefect-flux-termines
+    objective: 99.0
+    description: >-
+      Part des flux arrivés à un état final sans plantage d'infrastructure (Crashed), sur tout le pool
+      eau.
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))) - (sum(increase(prefect_flow_runs_terminal_total{state_type!="CRASHED"}[{{.window}}])))
+        total_query: sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))
+    alerting:
+      name: SloBudgetPrefectFluxTermines
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: prefect
+      annotations:
+        summary: 'SLO Prefect serveur fait aller chaque flux jusqu''au bout : le budget d''erreur brûle
+          trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

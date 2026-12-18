@@ -6,22 +6,23 @@ service: blackbox
 labels:
   proprietaire: ocyan
 slos:
-- name: blackbox-canaris
-  objective: 99.0
-  description: Part des sondes canari réussies.
-  sli:
-    events:
-      error_query: (sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canaris"}[{{.window}}])))
-      total_query: sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))
-  alerting:
-    name: SloBudgetBlackboxCanaris
-    labels:
-      objectif: blackbox
-    annotations:
-      summary: 'SLO Les canaris blackbox passent : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: blackbox-canaris
+    objective: 99.0
+    description: Part des sondes canari réussies.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))) - (sum(sum_over_time(probe_success{job="canaris"}[{{.window}}])))
+        total_query: sum(count_over_time(probe_success{job="canaris"}[{{.window}}]))
+    alerting:
+      name: SloBudgetBlackboxCanaris
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: blackbox
+      annotations:
+        summary: 'SLO Les canaris blackbox passent : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -6,22 +6,24 @@ service: node-exporter
 labels:
   proprietaire: ocyan
 slos:
-- name: node-exporter-mesures
-  objective: 99.0
-  description: Part des collectes réussies de node_exporter sur le VPS et la tour.
-  sli:
-    events:
-      error_query: (sum(count_over_time(up{job="node"}[{{.window}}]))) - (sum(sum_over_time(up{job="node"}[{{.window}}])))
-      total_query: sum(count_over_time(up{job="node"}[{{.window}}]))
-  alerting:
-    name: SloBudgetNodeExporterMesures
-    labels:
-      objectif: node-exporter
-    annotations:
-      summary: 'SLO node_exporter donne les mesures de chaque machine : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: node-exporter-mesures
+    objective: 99.0
+    description: Part des collectes réussies de node_exporter sur le VPS et la tour.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(up{job="node"}[{{.window}}]))) - (sum(sum_over_time(up{job="node"}[{{.window}}])))
+        total_query: sum(count_over_time(up{job="node"}[{{.window}}]))
+    alerting:
+      name: SloBudgetNodeExporterMesures
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: node-exporter
+      annotations:
+        summary: 'SLO node_exporter donne les mesures de chaque machine : le budget d''erreur brûle trop
+          vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -6,23 +6,25 @@ service: eau
 labels:
   proprietaire: ocyan
 slos:
-- name: eau-vps-sous-25
-  objective: 99
-  description: 'Part du temps où le travail de nos services sur le VPS dépasse 25 % de son CPU (hébergeur et attente
-    disque exclus) ; visé : 99 % du temps sous 25 %.'
-  sli:
-    raw:
-      error_ratio_query: avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="vps",mode=~"idle|iowait|steal"}[2m]))
-        / sum(rate(node_cpu_seconds_total{machine="vps"}[2m]))) > bool 0.25)[{{.window}}:1m])
-  alerting:
-    name: SloBudgetEauVpsSous25
-    labels:
-      objectif: eau
-    annotations:
-      summary: 'SLO L''eau, le VPS sous 25 % de CPU : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: eau-vps-sous-25
+    objective: 99
+    description: >-
+      Part du temps où le travail de nos services sur le VPS dépasse 25 % de son CPU (hébergeur et attente
+      disque exclus) ; visé : 99 % du temps sous 25 %.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="vps",mode=~"idle|iowait|steal"}[2m]))
+          / sum(rate(node_cpu_seconds_total{machine="vps"}[2m]))) > bool 0.25)[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEauVpsSous25
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: eau
+      annotations:
+        summary: 'SLO L''eau, le VPS sous 25 % de CPU : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

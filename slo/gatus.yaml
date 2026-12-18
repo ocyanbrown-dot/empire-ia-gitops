@@ -6,23 +6,24 @@ service: gatus
 labels:
   proprietaire: ocyan
 slos:
-- name: gatus-mesure
-  objective: 99.0
-  description: Part du temps où Gatus a produit au moins un résultat de sonde dans les 2 dernières minutes.
-  sli:
-    events:
-      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total[2m]))
-        > 0)[{{.window}}:30s])))
-      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-  alerting:
-    name: SloBudgetGatusMesure
-    labels:
-      objectif: gatus
-    annotations:
-      summary: 'SLO Gatus mesure chaque sonde sans trou : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: gatus-mesure
+    objective: 99.0
+    description: Part du temps où Gatus a produit au moins un résultat de sonde dans les 2 dernières minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total[2m]))
+          > 0)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetGatusMesure
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: gatus
+      annotations:
+        summary: 'SLO Gatus mesure chaque sonde sans trou : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

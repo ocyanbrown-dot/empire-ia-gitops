@@ -6,24 +6,26 @@ service: jauge-quota
 labels:
   proprietaire: ocyan
 slos:
-- name: jauge-quota-fraiche
-  objective: 99.0
-  description: Part du temps où la jauge du quota Ghost a été relue au moins 2 fois dans les 5 dernières minutes.
-  sli:
-    events:
-      error_query: (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total{name="ghost-quota-semaine"}[5m]))
-        >= 2)[{{.window}}:30s])))
-      total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
-  alerting:
-    name: SloBudgetJaugeQuotaFraiche
-    labels:
-      objectif: jauge-quota
-    annotations:
-      summary: 'SLO La jauge du quota Ghost est relue sans trou de plus de 5 minutes : le budget d''erreur brûle
-        trop vite.'
-    page_alert:
+  - name: jauge-quota-fraiche
+    objective: 99.0
+    description: Part du temps où la jauge du quota Ghost a été relue au moins 2 fois dans les 5 dernières
+      minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((sum(increase(gatus_results_total{name="ghost-quota-semaine"}[5m]))
+          >= 2)[{{.window}}:30s])))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetJaugeQuotaFraiche
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: jauge-quota
+      annotations:
+        summary: 'SLO La jauge du quota Ghost est relue sans trou de plus de 5 minutes : le budget d''erreur
+          brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

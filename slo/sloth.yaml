@@ -6,23 +6,26 @@ service: sloth
 labels:
   proprietaire: ocyan
 slos:
-- name: sloth-regles
-  objective: 99.0
-  description: Part des évaluations de règles Sloth sans échec.
-  sli:
-    events:
-      error_query: (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))) - (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
-        - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}])))
-      total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
-  alerting:
-    name: SloBudgetSlothRegles
-    labels:
-      objectif: sloth
-    annotations:
-      summary: 'SLO Les règles compilées par Sloth sont évaluées sans échec : le budget d''erreur brûle trop vite.'
-    page_alert:
+  - name: sloth-regles
+    objective: 99.0
+    description: Part des évaluations de règles Sloth sans échec.
+    sli:
+      events:
+        error_query: >-
+          (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])))
+          - (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
+          - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}])))
+        total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
+    alerting:
+      name: SloBudgetSlothRegles
       labels:
-        severity: page
-    ticket_alert:
-      labels:
-        severity: ticket
+        objectif: sloth
+      annotations:
+        summary: 'SLO Les règles compilées par Sloth sont évaluées sans échec : le budget d''erreur brûle
+          trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
