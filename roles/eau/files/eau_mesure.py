@@ -7,8 +7,9 @@ Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « ea
 (spread). Ce script lit node_exporter deux fois à quelques secondes d'écart, calcule le % de CPU occupé de chaque
 machine (compteurs node_cpu_seconds_total), sa charge load1 / cœurs, sa RAM et son swap occupés (node_memory_*), puis :
   - écrit ~/empire-ia/etat/eau.txt (lisible) et eau.json, et ajoute une ligne à eau_historique.jsonl ;
-  - pousse deux sondes Gatus : eau-vps-sous-25 (VPS sous le plafond) et eau-ecart (écart entre la machine la plus
-    chargée et la moins chargée sous le seuil ; une machine illisible = rouge, cause écrite).
+  - pousse trois sondes Gatus : eau-vps-sous-25 (VPS sous le plafond), eau-ecart (écart entre la machine la plus
+    chargée et la moins chargée sous le seuil ; une machine illisible = rouge, cause écrite) et eau-swap (aucune
+    machine au swap saturé, 3e condition de la preuve de l'eau, coordination 18/12 07:19Z).
 
   eau_mesure.py --conf ~/.config/empire-ia/eau.json
   eau_mesure.py --tester      essai sans réseau ; imprime EAU_OK
@@ -237,6 +238,7 @@ def passage(conf):
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))
     pousser("eau-vps-sous-25", verdicts[0])
     pousser("eau-ecart", verdicts[2])
+    pousser("eau-swap", swap[0])
     print("EAU vps=%s ecart=%s swap=%s | %s | %s | %s" % (verdicts[0], verdicts[2], swap[0], verdicts[1], verdicts[3],
                                                          swap[1]))
     return 0

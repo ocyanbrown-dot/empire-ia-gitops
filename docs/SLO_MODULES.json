@@ -402,10 +402,10 @@
    "cle_sonde": "minuterie",
    "type": "cadencé",
    "objectif": "99 % du temps, le VPS est en synchro avec la branche valide (dernier commit vert appliqué, dernier passage sorti à 0, code lu par systemd) depuis moins de 6 minutes ; donc chaque commit vert appliqué en moins de 5 min.",
-   "sli_requete": "slo/ansible-pull.yaml : part des pas de 30 s où time() - empire_gitops_synchro_timestamp_secondes{machine=\"vps\"} < 360 (fichier node_exporter écrit chaque minute par ExecStopPost de la minuterie rapide : tête du clone = tête de valide sur GitHub ET dernier $EXIT_STATUS de systemd = 0)",
+   "sli_requete": "slo/ansible-pull.yaml : part des pas de 30 s où time() - max(empire_gitops_synchro_timestamp_secondes) < 360, max sur les machines (depuis le 18/12 le contrôleur est la tour : son fichier node_exporter, écrit à chaque passage par ExecStopPost d'empire-gitops-tour, dit si le dépôt appliqué = tête de valide sur GitHub ET dernier $EXIT_STATUS de systemd = 0)",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu sur 5 minutes ; relevé attendu chaque minute",
-   "verificateur": "node_exporter du VPS lu par le Prometheus de la tour, puis Gatus slo-ansible-pull ; alertes GitopsHorsSynchro6min, GitopsDernierPassageEnEchec et GitopsAucunPassageReussi7h vers ntfy",
+   "verificateur": "node_exporter de la tour (contrôleur) lu par le Prometheus de la tour, puis Gatus slo-ansible-pull ; alertes GitopsHorsSynchro6min, GitopsDernierPassageEnEchec et GitopsAucunPassageReussi7h vers ntfy",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -414,14 +414,14 @@
    "mission": "ansible-pull fait X = chaque commit vert de la branche valide est appliqué sur le VPS en moins de 5 min, en ne rejouant que les rôles touchés, et le dernier passage finit sans échec.",
    "question_live": "Le VPS porte-t-il en ce moment le dernier commit de valide, avec un dernier passage sorti à 0 ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour, dépôt GitHub (branche valide), barrières CI, systemd utilisateur, ansible-core 2.21.7, node_exporter du VPS, Prometheus de la tour",
+   "depend_de": "tour (contrôleur Ansible, minuterie empire-gitops-tour), VPS, dépôt GitHub (branche valide), barrières CI, systemd utilisateur, ansible-core 2.21.7, node_exporter de la tour, Prometheus de la tour",
    "sonde_canari": "",
    "osquery": {
     "machines": [
-     "vps"
+     "tour"
     ],
-    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/empire-gitops.timer'",
-    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/empire-gitops.timer'"
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/empire-gitops-tour.timer'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/empire-gitops-tour.timer'"
    }
   },
   {
@@ -7802,17 +7802,17 @@
    "cle_sonde": "prefect",
    "type": "cadencé",
    "objectif": "Écart de charge sous 30 points et VPS sous 25 % de CPU, 99 % du temps.",
-   "sli_requete": "battement Gatus eau-ecart (écart en points entre les machines, poussé par la mesure de l'eau) et sondes prefect-worker-vps et prefect-worker-tour ; appui PromQL : prefect_flow_runs_terminal_total par work_queue_name",
-   "slo_seuil": "écart <= 30 points, >= 99 % des relevés",
+   "sli_requete": "battements Gatus eau-vps-sous-25 (VPS sous 25 %), eau-ecart (écart en points entre les machines) et eau-swap (aucune machine au swap saturé), poussés par la mesure de l'eau (etat/eau.txt) ; sondes prefect-file-* du pool eau ; appui PromQL : prefect_flow_runs_terminal_total par work_queue_name",
+   "slo_seuil": "VPS <= 25 % de CPU, écart <= 30 points, swap < 90 % sur chaque machine, >= 99 % des relevés",
    "fenetre": "24 h glissantes, relevé toutes les 10 min",
-   "verificateur": "Gatus, sondes eau-ecart et slo-eau, avec le Prometheus de la tour",
+   "verificateur": "Gatus : santé eau-vps-sous-25, eau-ecart, eau-swap (sonde_sante « eau- ») ; SLO slo-eau (Sloth, slo/eau.yaml, lu dans le Prometheus de la tour)",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
-   "sonde_sante": "eau-ecart",
+   "sonde_sante": "eau-",
    "sonde_slo": "slo-eau",
    "raison_d_etre": "Répartir le travail comme de l'eau : chaque appareil tire sa part selon sa capacité, VPS 1, tour 4, portables 2 (Ocyan 16/12 18:53 : « GÉNIAL JE VEUX TOUT »).",
    "mission": "Prefect pull fait X = chaque machine tire du travail du pool eau, et l'écart de charge entre machines reste sous 30 points.",
-   "question_live": "L'écart de charge entre la machine la plus chargée et la moins chargée est-il sous 30 points en ce moment ?",
+   "question_live": "Le VPS est-il sous 25 %, l'écart de charge entre machines sous 30 points et aucune machine au swap saturé, en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "serveur Prefect, workers du VPS, de la tour et des portables, node_exporter, maillage Headscale",
    "sonde_canari": ""
@@ -8699,12 +8699,12 @@
   {
    "numero": 365,
    "module": "Mitogen (stratégie mitogen_linear d'ansible-pull, accélérateur du module 16)",
-   "depot": "mitogen-hq/mitogen (v0.3.54, BSD-3-Clause) : pip dans le venv d'ansible-core 2.21.7 du VPS ; rôle ansible_pull",
+   "depot": "mitogen-hq/mitogen (v0.3.55, BSD-3-Clause) : pip dans le dossier de godadmin du contrôleur de la tour (~/.local/share/empire-mitogen) ; rôle ansible_pull_tour",
    "decision": "décidé",
    "cle_sonde": "mitogen",
    "type": "cadencé",
    "objectif": "chaque passage d'ansible-pull coûte moins de processeur du VPS et dure moins longtemps qu'avec la stratégie normale, en gardant le code 0",
-   "sli_requete": "empire_gitops_passage_cpu_secondes{machine=\"vps\"} et durée par passage (etat/passages_cpu.txt, CPUUsageNSec et début de l'unité lus dans systemd par delais.py) comparés à la base sans Mitogen ; code de sortie lu par systemd ($EXIT_STATUS)",
+   "sli_requete": "CPU et durée de chaque passage du contrôleur de la tour (etat/passages_cpu_tour.txt, CPUUsageNSec et début de l'unité empire-gitops-tour lus dans systemd par delais.py, CPU de la tour et du VPS) comparés à la base sans Mitogen ; code de sortie lu par systemd ($EXIT_STATUS)",
    "slo_seuil": "CPU et durée par passage sous la base sans Mitogen, code 0",
    "fenetre": "chaque passage, comparé aux passages sans Mitogen du 17/12",
    "verificateur": "systemd (CPUUsageNSec de l'unité, $EXIT_STATUS) écrit par delais.py dans etat/passages_cpu.txt et la jauge empire_gitops_passage_cpu_secondes lue par le Prometheus de la tour",
@@ -8720,10 +8720,10 @@
    "sonde_canari": "",
    "osquery": {
     "machines": [
-     "vps"
+     "tour"
     ],
-    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/ansible-core/lib/python3%/site-packages/ansible_mitogen'",
-    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/empire/gitops-mitogen.env'"
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/empire-mitogen/ansible_mitogen'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/empire/gitops-tour-mitogen.env'"
    }
   },
   {

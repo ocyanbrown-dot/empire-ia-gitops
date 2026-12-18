@@ -18,6 +18,13 @@ au format « module : NIVEAU (chiffre mesuré, heure de la mesure) ».
 Skills de Matt Pocock (mattpocock/skills, MIT) dans `.claude/skills/`, commit figé dans `skills-lock.json`
 (Ocyan 18/12 10:03Z, issue #109). Lancer `improve-codebase-architecture` tous les deux ou trois jours.
 
+### Preuve rouge puis vert (Ocyan 18/12 14:18Z, [F-16])
+
+Tout changement de code commence par `diagnosing-bugs` (une commande qui passe au rouge sur le défaut) puis `tdd` :
+un test pytest dans `tests/test_*.py` (outil `charger` de tests/conftest.py) qui échoue sur main, puis le code qui le fait
+passer. La barrière 1 (ci/preuve_rouge_vert.py) refuse la PR sans cette preuve. Réécriture sans effet : écrire
+« Comportement inchangé » dans le corps de la PR.
+
 ### Issue tracker
 
 Issues GitHub de ocyanbrown-dot/empire-ia-gitops, une par tâche, par l'API REST (`gh api`). See `docs/agents/issue-tracker.md`.

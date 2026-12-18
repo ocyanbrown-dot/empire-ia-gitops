@@ -49,3 +49,10 @@ Règles de travail qui vont avec :
   privé que Hermes lit : le dépôt GitHub privé ocyanbrown-dot/empire-ia-journal (Ocyan 18/12 14:03Z « j'ai dit oui
   pour créer le GitHub privé »), un fichier par jour journal/AAAA/AAAA-MM-JJ.md, lu par Hermes avec son serveur MCP
   GitHub (rôle hermes_config). Avant de reprendre un travail, Hermes lit le fichier du jour et celui de la veille.
+- [F-16] Ocyan 18/12 14:18Z, le module de Matt Pocock (mattpocock/skills) EN SERVICE avec des preuves, pas de la méthode
+  en paroles : « je veux des vraies preuves… comment tu vas l'imposer dans le système pour de bon… ce repo-là, c'est
+  également un module complet » ; 14:19Z « Gatus peut se tromper. Il faut des preuves d'accomplissement ». Toute PR
+  qui change du code (.py ou .sh des rôles, d'outils/, de ci/) apporte un test pytest sous tests/ qui ÉCHOUE sur main
+  et PASSE sur la tête (skills tdd et diagnosing-bugs). ci/preuve_rouge_vert.py le vérifie dans la barrière 1 et
+  refuse la PR sinon ; seule exception, « Comportement inchangé » écrit dans la PR, tests verts partout, sans compter
+  comme preuve. Le niveau de skills-pocock suit la charte (fiche, SLI mesuré de l'extérieur, canari), jamais Gatus seul.

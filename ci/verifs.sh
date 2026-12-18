@@ -39,6 +39,10 @@ PY
   python3 roles/coordination_github/files/questions_ocyan.py --tester
   python3 roles/coordination_github/files/appel_mcp.py --tester
   python3 roles/ansible_pull/files/roles_a_jouer.py --tester
+  # Ocyan 18/12 14:18Z « je veux des vraies preuves » ([F-16]) : une PR qui change du code apporte un test pytest
+  # rouge sur main puis vert sur la tête (skills tdd et diagnosing-bugs). Canari d'abord : 6 PR fabriquées.
+  python3 ci/preuve_rouge_vert.py --tester
+  python3 ci/preuve_rouge_vert.py pr
   python3 ci/unite_tour_essai.py
   jamais_tout
   # 18/12 : code 2 de la tour, un essai lancé sur le VPS avec un chemin du contrôleur (role_path).
