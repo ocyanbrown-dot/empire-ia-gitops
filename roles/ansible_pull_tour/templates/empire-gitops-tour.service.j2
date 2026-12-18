@@ -23,6 +23,8 @@ Environment=ANSIBLE_NOCOLOR=1
 Environment=GITOPS_UNITE=%n
 Environment=GITOPS_BRANCHE={{ ansible_pull_tour_branche }}
 Environment="GITOPS_MACHINE=la tour"
+# Python ouvert en tout temps (Mitogen, FOCUS [F-12]) : fichier écrit par le rôle seulement si Mitogen est installé.
+EnvironmentFile=-{{ ansible_pull_tour_mitogen_env }}
 SuccessExitStatus=75
 TimeoutStartSec={{ ansible_pull_tour_duree_max }}
 ExecStart=/bin/sh -c 'H=$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_branche }} | cut -f1); L=$$(git -C "$$1" rev-parse HEAD 2>/dev/null); [ -n "$$H" ] && [ "$$H" = "$$L" ] && exit 75; J=$$2; shift 2; exec "$$@" > "$$J" 2>&1' {{ ansible_pull_tour_url }} {{ ansible_pull_tour_clone }} {{ ansible_pull_tour_journal }} \
@@ -30,6 +32,8 @@ ExecStart=/bin/sh -c 'H=$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_b
 # Délais de chaque commit (valide -> appliqué, SLO 5 min) et CPU de la tour, par le delais.py du dépôt, dans etat/ de la
 # tour ; recopiés sur le VPS au passage suivant (rôle ansible_pull_tour). Le CPU du VPS, lui, est écrit par site.yml.
 ExecStopPost=-/usr/bin/python3 {{ ansible_pull_tour_clone }}/roles/ansible_pull/files/delais.py {{ ansible_pull_tour_clone }} $EXIT_STATUS
+# Même règle que le VPS : un passage cassé sous Mitogen coupe Mitogen (.coupe), le suivant tourne en stratégie normale.
+ExecStopPost=-/bin/sh -c 'case "$$EXIT_STATUS" in 0|2|75) ;; *) test -f "$$0" && mv -f "$$0" "$$0.coupe" ;; esac' {{ ansible_pull_tour_mitogen_env }}
 # Signe de vie pour le relais : quand rien n'est à faire (sortie 75), la tour touche .vivant sur le VPS au plus toutes les
 # 10 min (une connexion SSH). Sans ce signe ni passage depuis {{ gitops_controleur_relais_min }} min, le VPS reprend seul.
 ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] || exit 0; [ -n "$$(find "$$0" -mmin -10 2>/dev/null)" ] && exit 0; ssh -i {{ ansible_pull_tour_cle_vps }} -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ ansible_pull_tour_known_hosts_vps }} {{ utilisateur }}@{{ hostvars['vps'].maillage_ip }} touch {{ gitops_controleur_repere }}.vivant && touch "$$0"' %h/.cache/empire-gitops-tour.vivant

@@ -54,3 +54,13 @@ ansible_pull_tour_duree_max: 5400
 # Délais (SLO : chaque commit appliqué en moins de 5 min, p95) mesurés sur la tour par le même delais.py, recopiés sur
 # le VPS (etat/delais_tour.txt, etat/passages_cpu_tour.txt) où le connecteur les lit.
 ansible_pull_tour_etat: "{{ ansible_facts.env.HOME }}/empire-ia/etat"
+# Python ouvert en tout temps (Ocyan 18/12 07:49Z, FOCUS [F-12]) : Mitogen (mitogen-hq/mitogen, BSD-3) pour le contrôleur
+# de la tour, stratégie mitogen_linear, même version que le VPS (gitops_mitogen_version du rôle ansible_pull, ansible-core
+# 2.21.7 des deux côtés). Le venv d'Ansible de la tour appartient à root : Mitogen va dans un dossier de godadmin
+# (pip --target), lu par PYTHONPATH. Comme sur le VPS : un passage qui sort autrement qu'en 0, 2 ou 75 renomme le
+# fichier d'activation en .coupe, et les passages suivants tournent en stratégie normale. Les plays du portable
+# Windows restent en stratégie normale (site.yml).
+ansible_pull_tour_mitogen: true
+ansible_pull_tour_mitogen_version: "0.3.55"
+ansible_pull_tour_mitogen_dossier: "{{ ansible_facts.env.HOME }}/.local/share/empire-mitogen"
+ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gitops-tour-mitogen.env"
