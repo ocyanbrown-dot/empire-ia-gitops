@@ -1,4 +1,4 @@
-# Plan de mise en service de tous les modules (v3, 18/12/2026, 17:10 ET)
+# Plan de mise en service de tous les modules (v4, 18/12/2026, 17:05 ET)
 
 Demande d'Ocyan, 18/12 20:40Z : « Je veux un plan concret MAINTENANT qui calcul et considère tous les facteurs vers
 l'objectif qui est la mise en service de tous les modules. » Puis 20:46Z : « pas oublier de complètement exterminer tous
@@ -396,6 +396,9 @@ dormant n'est retiré qu'après avoir vérifié qu'aucune unité, tâche cron ou
 
 ### 6.5 Les 4 extensions, maison depuis la décision 2, et ce qui les remplace
 
+Remplaçants acceptés par Ocyan 18/12 22:02Z : « OKAY. je dis oui. on arrangera ça avec le squelette » (le coût d'un
+appel de modèle par rendu pour le juge des visages sera réduit par le squelette).
+
 Recherche du 18/12 (pages officielles lues ; les étoiles sont celles des copies lues, à la date entre parenthèses) et
 cartes des fonctionnalités de la section 5.3. « Config seule » veut dire : aucun code de nous, seulement les réglages
 du module.
@@ -491,15 +494,14 @@ DevLake), pas le CPU.
    droit de faire du homemade lorsqu'il sera mature et compétent. » Puis 21:36Z : « Prefect... Et Prometheus... C'est
    officiel, ça, non? [...] tout existe. » Ce qui reste, ce qui sort et ce qui remplace les 4 extensions : section 6
    et 6.5, [F-22]. Le jour où le système est « mature et compétent », c'est Ocyan qui le dit.
-3. **La porte LLM unique.** 10 modules décidés disent tous « chaque appel de modèle passe par moi » (2a) : agentgateway,
-   LiteLLM, Bifrost, Agent Router, TensorZero, Kong AI Gateway, new-api, Higress, et la porte 5799 et routeur_modeles
-   qui sont maison. Depuis la décision 2, la garde de sortie de Hermes se pose aussi dans cette porte (section 6.5).
-   Recommandation : agentgateway devant (liste d'appelants, budgets par appelant déjà comptés EN SERVICE, gardes de
-   requête et de réponse), LiteLLM derrière (cache exact et sémantique, alias qui font la bascule Claude et GLM, envoi à
-   Langfuse, gardes `post_call`), comme Ocyan l'a dit le 17/12 21:12 (LiteLLM, route obligatoire de chaque appel) et
-   21:46 (« LiteLLM porte + cache ») ; les rails de NeMo Guardrails se branchent sur cette chaîne. Les 5 autres
-   passerelles (Bifrost, Agent Router, Kong, new-api, Higress) font le même travail : recommandation de les écarter ;
-   TensorZero attend sa carte des fonctionnalités, au cas où elle montre un travail que personne d'autre ne fait.
+3. **La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière.** Ocyan 18/12 22:02Z : « LA LA je suis tanner
+   de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » ([F-23]). agentgateway (169) garde
+   la liste des appelants, les budgets par appelant et les gardes de requête et de réponse ; LiteLLM (23) fait le cache
+   exact et sémantique, les alias qui font la bascule Claude et GLM, l'envoi à Langfuse et la garde de sortie
+   (`post_call`, ou rails de NeMo Guardrails branchés sur cette chaîne). Bifrost (164), Agent Router (166), Kong AI
+   Gateway (168), new-api (170) et Higress (172) sont écartés : la session GitOps les marque ainsi au registre, avec ses
+   mots. TensorZero (167) attend sa carte des fonctionnalités, au cas où elle montre un travail que personne d'autre
+   ne fait. On n'y revient plus.
 4. **Tech Insights, PostgreSQL et plugin Prometheus de Backstage** (227, 392, 393) : le registre les dit non décidé ou
    sans fiche, mais Ocyan a dit oui le 17/12 14:20 et [F-19] les nomme. Recommandation : confirmer ; la session écrit
    leurs fiches.
@@ -537,12 +539,17 @@ DevLake), pas le CPU.
   l'heure sont en tête.
 - Test de CI `plan_mise_en_service` ([F-20], `ci/regles/regles.py`) : FOCUS cite ce plan, le plan garde les fondateurs
   dans l'ordre de [F-19], les 4 compteurs maison avec l'objectif 0, et ses sections de goulots et de décisions.
+- Test de CI `porte_llm_unique` ([F-23]) : FOCUS garde la décision 3 avec les mots d'Ocyan, et le plan la marque
+  tranchée.
 - Test de CI `rien_de_maison` ([F-22]) : FOCUS garde la décision 2 avec les mots d'Ocyan, et le plan garde sa
   définition (section 6) et le remplaçant des 4 extensions (section 6.5).
 - Test de CI `carte_fonctionnalites` ([R-17]) : la règle est dans RAPPELS, le modèle existe, et chaque carte a sa
   version figée, ses sources et ses sections.
 - Test de CI `erreurs_connues` ([R-15]) : la méthode de la section 5.1 reste écrite, le modèle existe, et chaque rôle
   créé après la règle a son fichier `docs/erreurs_connues/<rôle>.md`.
+
+Changements de la v4 (18/12 vers 17:05 ET) : décision 3 tranchée par Ocyan (22:02Z, [F-23]) ; remplaçants des 4
+extensions acceptés (22:02Z).
 
 Changements de la v3 (18/12 vers 17:10 ET) : décision 2 prise (rien de maison pendant la construction, [F-22]) ;
 ce qui reste et ce qui sort (section 6) ; les 4 extensions et leur remplaçant (section 6.5) ; carte des fonctionnalités

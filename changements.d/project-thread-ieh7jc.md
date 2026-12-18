@@ -30,3 +30,7 @@ Test rouge d'abord : `tests/test_regle_erreurs_connues.py` (échoue sur main : n
   plan (sections 6 et 6.5) ; décision 3 refaite avec la garde de sortie dans la porte LLM.
 - FOCUS point 6 : carte des fonctionnalités ([R-17], section 5.3), modèle et 5 premières cartes (Prefect, Prometheus,
   Backstage, Hermes Agent, MediaPipe) ; tests rien_de_maison et carte_fonctionnalites.
+
+## 18/12 : plan v4, décision 3 tranchée ([F-23])
+- FOCUS point 2 : porte LLM unique, agentgateway devant, LiteLLM derrière, 5 passerelles écartées (Ocyan 22:02Z) ;
+  remplaçants des 4 extensions acceptés ; test porte_llm_unique.
