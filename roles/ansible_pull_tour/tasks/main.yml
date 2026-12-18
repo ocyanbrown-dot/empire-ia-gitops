@@ -123,19 +123,17 @@
       $l = @()
       if (Test-Path $f) { $l = @(Get-Content $f | Where-Object { $_ -notmatch '{{ ansible_pull_tour_cle_portable_nom }}$' }) }
       if ((Test-Path $f) -and (@(Get-Content $f) -contains $k)) { 'DEJA' } else { Set-Content -Path $f -Value ($l + $k) -Encoding ascii; 'AJOUTE' }
-  ansible.builtin.command:
-    argv:
-      - ssh
-      - -i
-      - "{{ ansible_pull_tour_cle_portable_vps }}"
-      - -o
-      - BatchMode=yes
-      - -o
-      - IdentitiesOnly=yes
-      - -o
-      - ConnectTimeout=15
-      - "{{ hostvars['portable'].ansible_user }}@{{ hostvars['portable'].ansible_host }}"
-      - powershell -NoProfile -NonInteractive -EncodedCommand {{ portable_script | b64encode(encoding='utf-16-le') }}
+  # 18/12 11:19Z : Windows répond dans sa page de code (octet 0x82 = « é » en CP850) et Ansible refusait tout le résultat
+  # (« Refusing to deserialize an invalid UTF8 string »), malgré failed_when: false, donc le passage de la tour sortait
+  # en code 2. iconv -c (glibc) garde l'UTF-8 valide et jette les octets qui ne le sont pas ; AJOUTE et DEJA sont en ASCII.
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: >-
+      set -o pipefail;
+      ssh -i {{ ansible_pull_tour_cle_portable_vps | quote }} -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15
+      {{ (hostvars['portable'].ansible_user ~ '@' ~ hostvars['portable'].ansible_host) | quote }}
+      {{ ('powershell -NoProfile -NonInteractive -EncodedCommand ' ~ (portable_script | b64encode(encoding='utf-16-le'))) | quote }}
+      2>&1 | iconv -c -f UTF-8 -t UTF-8
   delegate_to: vps
   register: ansible_pull_tour_portable_cle
   changed_when: "'AJOUTE' in ansible_pull_tour_portable_cle.stdout | default('')"
