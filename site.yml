@@ -39,7 +39,9 @@
     - name: Bilan, délais et CPU du passage précédent lus sur la tour
       ansible.builtin.slurp:
         src: "{{ item.src }}"
-      loop: "{{ gitops_controleur_bilans_tour }}"
+      # [R-18] Bilan de la minuterie root de la tour (rôle nomad, serveur Nomad) ajouté ici et pas dans group_vars :
+      # changer group_vars ferait rejouer tous les plays root.
+      loop: "{{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'}] }}"
       loop_control: {label: "{{ item.dest }}"}
       register: gitops_controleur_bilans
       delegate_to: tour
