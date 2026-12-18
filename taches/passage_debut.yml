@@ -37,7 +37,8 @@
             + ansible_role_names }}"
   delegate_to: localhost
   register: passage_utile
-  changed_when: false
+  # Un doute (Git n'a pas su comparer) se voit dans le bilan au lieu de sauter le play en silence (18/12).
+  changed_when: "'DOUTE' in (passage_utile.stderr | default(''))"
   failed_when: false
 
 - name: Rien que ce play lit n'a changé, il est sauté jusqu'au prochain commit utile
