@@ -6,22 +6,67 @@ service: eau
 labels:
   proprietaire: ocyan
 slos:
-  - name: eau-vps-sous-25
+  # Plafonds d'Ocyan 18/12 19:23Z (toutes les CPU de chaque machine confondues) : « la charge du CPU du VPS doit
+  # rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
+  # également monter à 85. »
+  - name: eau-vps-sous-30
     objective: 99
     description: >-
-      Part du temps où le travail de nos services sur le VPS dépasse 25 % de son CPU (hébergeur et attente
-      disque exclus) ; visé : 99 % du temps sous 25 %.
+      Part du temps où le travail de nos services sur le VPS dépasse 30 % de son CPU (hébergeur et attente
+      disque exclus) ; visé : 99 % du temps sous 30 %.
     sli:
       raw:
         error_ratio_query: >-
           avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="vps",mode=~"idle|iowait|steal"}[2m]))
-          / sum(rate(node_cpu_seconds_total{machine="vps"}[2m]))) > bool 0.25)[{{.window}}:1m])
+          / sum(rate(node_cpu_seconds_total{machine="vps"}[2m]))) > bool 0.30)[{{.window}}:1m])
     alerting:
-      name: SloBudgetEauVpsSous25
+      name: SloBudgetEauVpsSous30
       labels:
         objectif: eau
       annotations:
-        summary: 'SLO L''eau, le VPS sous 25 % de CPU : le budget d''erreur brûle trop vite.'
+        summary: 'SLO L''eau, le VPS sous 30 % de CPU : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: eau-tour-sous-85
+    objective: 99
+    description: >-
+      Part du temps où la tour dépasse 85 % de son CPU ; visé : 99 % du temps à 85 % ou moins.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="tour",mode=~"idle|iowait|steal"}[2m]))
+          / sum(rate(node_cpu_seconds_total{machine="tour"}[2m]))) > bool 0.85)[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEauTourSous85
+      labels:
+        objectif: eau
+      annotations:
+        summary: 'SLO L''eau, la tour jusqu''à 85 % de CPU : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: eau-portable-sous-85
+    objective: 99
+    description: >-
+      Part du temps où le portable dépasse 85 % de son CPU ; visé : 99 % du temps à 85 % ou moins.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time(((1 - sum(rate(windows_cpu_time_total{machine="portable",mode="idle"}[2m]))
+          / sum(rate(windows_cpu_time_total{machine="portable"}[2m]))) > bool 0.85)[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEauPortableSous85
+      labels:
+        objectif: eau
+      annotations:
+        summary: 'SLO L''eau, le portable jusqu''à 85 % de CPU : le budget d''erreur brûle trop vite.'
       page_alert:
         labels:
           severity: page
