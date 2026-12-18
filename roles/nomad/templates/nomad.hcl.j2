@@ -41,6 +41,9 @@ client {
 
   meta {
     appareil = "{{ inventory_hostname }}"
+    # [R-18] lus par le job prefect-worker (nomad/jobs) pour nommer le worker de cette machine ; ils ne la visent pas.
+    prefect_file   = "{{ prefect_file | default(inventory_hostname) }}"
+    prefect_limite = "{{ prefect_limite | default(2) }}"
   }
 
   # Avant un arrêt de l'appareil (redémarrage, portable débranché), Nomad déplace d'abord son travail ailleurs.

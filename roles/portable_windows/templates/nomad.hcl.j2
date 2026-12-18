@@ -10,7 +10,12 @@ client {
   node_pool  = "default"
   node_class = "portable"
   servers    = ["{{ nomad_serveur_adresse }}"]
-  meta { appareil = "portable" }
+  # [R-18] file et limite lues par le job prefect-worker (nomad/jobs), elles ne visent pas le portable.
+  meta {
+    appareil       = "portable"
+    prefect_file   = "{{ prefect_portable_file }}"
+    prefect_limite = "{{ prefect_portable_limite }}"
+  }
   reserved {
     cpu = {{ portable_cpu_reserve_mesuree | default(0) }}
   }

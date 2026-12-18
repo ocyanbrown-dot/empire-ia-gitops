@@ -9,3 +9,7 @@ nomad_plafonds_cpu:
   portable: 85
 nomad_plafond_cpu_defaut: 85
 nomad_adresse_locale: "http://{{ ansible_facts['tailscale0'].ipv4.address | default('127.0.0.1') }}:4646"
+# [R-18] point 3 : jobs du dossier nomad/jobs que le rôle lance lui-même sur le serveur (plan, puis run s'il change).
+nomad_jobs_lances:
+  - prefect-worker
+nomad_jobs_dossier: /etc/nomad.d/jobs
