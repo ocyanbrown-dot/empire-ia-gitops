@@ -76,7 +76,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-07 | `motif:ci/verifs.sh:python3 ci/preuve_rouge_vert.py pr` | exécution | même règle que F-16 : une PR de code apporte un test pytest rouge sur main puis vert sur la tête |
 | R-08 | `sans test` | sans test | une seule pièce à la fois : rien dans le dépôt ne dit encore quelle pièce est en cours |
 | R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
-| R-10 | `eau_nomad_prefect` | statique | aucun job Nomad en service ne lance un worker Prefect ; la règle est écrite dans FOCUS.md et RAPPELS.md |
+| R-10 | `eau_nomad_prefect` | statique | un job Nomad qui lance un worker Prefect n'impose pas de machine (ni contrainte de nom ou d'appareil, ni groupe à part) ; la règle est écrite dans FOCUS.md et RAPPELS.md, avec le « parfait » d'Ocyan du 18/12 21:51Z |
 | R-12 | `plafonds_eau` | statique | même règle que F-18 |
 | R-13 | `fondateurs_d_abord` | statique | même règle que F-19 |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
@@ -86,3 +86,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-16 | `cause_verifiee_seulement` | statique | point 2 : aucune hypothèse envoyée comme cause ; vérifier d'abord (diagnosing-bugs) ou ne rien dire |
 | R-16 | `trou_au_plan` | statique | point 3 : le plan a sa section 12 et son tableau des trous (trouvé, preuve, module officiel, étape) ; point 4 renvoie à [R-15] |
 | R-17 | `carte_fonctionnalites` | statique | partiel : la règle est dans RAPPELS.md et la section 5.3 du plan, le modèle docs/fonctionnalites/MODELE.md existe, chaque carte a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent ; l'exhaustivité d'une carte n'est pas vérifiée |
+| R-18 | `nomad_par_defaut` | statique | RAPPELS.md garde les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z) et les quatre points |
+| R-18 | `hors_nomad_exception` | statique | tout fichier d'unité systemd (.service, .timer) ou compose posé par un rôle est une exception écrite (catégorie et raison) ou dans la liste figée « à migrer », qui ne peut pas grandir ; partiel : un conteneur lancé par une commande dans une tâche n'est pas vu |
+| R-18 | `nomad_reglages` | statique | le rôle nomad impose spread par l'API à chaque passage et réserve le CPU selon les plafonds (VPS 30, tour 85, portable 85) depuis la puissance mesurée par Nomad |
+| R-18 | `portable_pause` | statique | le portable est dans le groupe « default », réserve son CPU au plafond de 85 %, se met en pause au débranchement (drain -enable) et reprend au rebranchement (drain -disable) sur l'événement 105 ; l'agent n'est plus tué sur batterie |
+| R-18 | `workers_prefect_nomad` | statique | point 3 : le job nomad/jobs/prefect-worker.nomad.hcl est de type system (un worker par machine du groupe « default »), écoute la file commun du pool eau, le rôle nomad le lance (nomad job plan puis run) et chaque client annonce sa file et sa limite en meta ; partiel : la preuve d'un travail placé se lit dans Nomad et eau.txt |
