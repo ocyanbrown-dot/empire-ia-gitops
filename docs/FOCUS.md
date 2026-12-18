@@ -38,3 +38,12 @@ Règles de travail qui vont avec :
   Seuls les modules officiels dont ces quatre ont besoin sont acceptés en plus ; rien d'autre ne démarre avant.
 - [F-13] Ocyan 18/12 07:53Z, « Plus de relecture de tous les modules. C'est terminé » : le premier point du périmètre
   [F-12] est absolu, aucun passage (VPS, tour, filet de 6 h) ne rejoue tous les rôles, voir docs/RAPPELS.md [R-06].
+- [F-14] Ocyan 18/12 10:03Z, module ajouté au périmètre [F-12] : « MET EN SERVICE LE MODULE QUE JE VIENS DE COLLER ICI. IL
+  EST SENSÉ RÉGLÉ TOUS NOS PROBLÈMES » (mattpocock/skills, « the whole thing should've been our bible since the very
+  beginning »). Les skills sont dans .claude/skills (sessions Claude Code) et ~/empire-ia/skills/mattpocock (Hermes,
+  skills.external_dirs), commit figé dans skills-lock.json ; improve-codebase-architecture passe tous les 3 jours sur ce
+  dépôt et chaque candidat retenu devient une issue « architecture » (issue #109, fiche 366).
+- [F-15] Ocyan 18/12 10:03Z : « hermes doit être au courant de tout ce qu'on fait. pas lui personnellement mais il doit y
+  avoir des traces de tout ce que je te dis ici et de tout ce qu'on fait/ ce qu'on essaye de faire / les défis / les
+  blocages ». Ce journal est personnel : il ne va jamais dans ce dépôt, public depuis le 18/12 ; il va dans un stockage
+  privé que Hermes lit (choix noté dans l'issue #109).

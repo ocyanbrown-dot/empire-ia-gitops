@@ -105,9 +105,18 @@ hermes_mcp_a_la_demande: [cli-ffmpeg, api-anything, instagram, github]
 # autorisée sur le dépôt. Hermes y met ses tâches en file (claude -p "<tâche>" --cloud <id>) au lieu d'ouvrir une
 # nouvelle session par tâche (chaque nouvelle session demandait l'accès au dépôt : une carte chez Ocyan). Pas un secret.
 hermes_session_cloud: session_01LuhA4hZNig3WfZoAd3XBrg
+# Ocyan 18/12 10:03Z (issue #109) : copie des skills de Matt Pocock faite par l'outil officiel vercel-labs/skills
+# (npx skills@1.10.1 add ... --copy), commit figé dans skills-lock.json à la racine du dépôt. Les sessions Claude Code
+# lisent .claude/skills du dépôt ; Hermes lit la même copie, poussée ici sur le VPS.
+hermes_skills_pocock_dossier: "/home/{{ utilisateur }}/empire-ia/skills/mattpocock"
+
 hermes_reglages:
   skills:
     index_desc_limit: 200
+    # Ocyan 18/12 10:03Z (issue #109) : les skills de Matt Pocock (mattpocock/skills, MIT) « EN SERVICE ». Réglage
+    # officiel de Hermes : skills.external_dirs, dossiers de skills lus en plus de ~/.hermes/skills.
+    external_dirs:
+      - "{{ hermes_skills_pocock_dossier }}"
   # Lot 8c : MEMORY.md de Hermes faisait 2 521 caractères pour 2 200 permis, et Hermes bloquait tout ajout.
   # On élargit la limite au lieu d'effacer : rien de ce que Hermes a retenu n'est perdu.
   memory:
