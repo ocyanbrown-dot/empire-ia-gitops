@@ -9,7 +9,7 @@ metadata:
     question_live: "Le travail de nos services sur le VPS est-il sous 25 % de son CPU en ce moment ?"
     type: "cadencé"
     objectif: "VPS sous 25 % de CPU, la tour prend le reste"
-    sli_requete: "part du CPU du VPS qui n'est pas du travail de nos services (node_cpu_seconds_total modes idle, iowait et steal, machine vps). Ocyan 18/12 14:10Z « Oui aux deux » : la part prise par l'hébergeur (steal) ne compte pas, elle est affichée à côté dans etat/eau.txt"
+    sli_requete: "part du CPU du VPS qui n'est pas du travail de nos services (node_cpu_seconds_total modes idle, iowait et steal, machine vps) ; le steal est affiché à côté dans etat/eau.txt (Ocyan 18/12 14:10Z)"
     slo_seuil: "0.75"
     fenetre: "30 jours glissants, lu sur 5 minutes"
     verificateur: "Prometheus de la tour (rôle verite) lu par Gatus slo-eau"
@@ -19,7 +19,7 @@ metadata:
     depend_de: "node_exporter vps, Prefect, Nomad"
 spec:
   service: eau
-  description: "Part du temps CPU du VPS hors travail de nos services (repos, attente disque, part de l'hébergeur) ; erreur = travail de nos services. Objectif 75 %, soit nos services sous 25 %."
+  description: "Part du temps CPU du VPS hors travail de nos services (repos, attente disque, hébergeur) ; erreur = travail de nos services, visé sous 25 %."
   budgetingMethod: Occurrences
   objectives:
     - ratioMetrics:
