@@ -1,0 +1,21 @@
+# Géré par GitOps (rôle gatus_preuves). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Remplace porte-sentinelle (pièce maison, arrêtée par le rôle modules_retires) : sentinelle_porte.sh balayait
+# ~360 000 fichiers toutes les 5 min (2,5 % du VPS en rafales de 30 s, cause des pointes de l'eau).
+#  - la porte répond : /sante (c'était R1 e) ;
+#  - la porte refuse un chemin hors de sa liste blanche, sans appel amont (c'était R2).
+# Le coffre /etc/porte et les sorties directes vers un fournisseur sont vus à l'instant par Falco (rôle falco).
+endpoints:
+  - name: porte-sante
+    group: porte
+    url: "{{ porte_url }}/sante"
+    interval: {{ porte_intervalle_sante }}
+    conditions: ["[STATUS] == 200", "[BODY].ok == true"]
+    alerts: [{type: custom}]
+  - name: porte-refus-chemin
+    group: porte
+    url: "{{ porte_url }}{{ porte_chemin_refuse }}"
+    headers:
+      X-Porte-Appelant: sonde
+    interval: {{ porte_intervalle_refus }}
+    conditions: ["[STATUS] == 403", "[BODY].error.type == porte_chemin"]
+    alerts: [{type: custom}]

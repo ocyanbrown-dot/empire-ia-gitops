@@ -11,10 +11,12 @@ modules_retires_decides_utilisateur: []
 # par le vrai programme après un vrai travail (Gatus, API external-endpoints). Unité absente ailleurs = rien à faire.
 # ruche-sentinelle (ruche_sentinelle.sh, échoue toutes les 10 min) : remplacée par les sondes Gatus du maillage
 # (rôle gatus_preuves, 54-maillage.yaml, API Headscale et Nomad).
+# porte-sentinelle (sentinelle_porte.sh, 2,5 % du VPS en rafales de 30 s toutes les 5 min) : remplacée par les sondes
+# Gatus de la porte (55-porte.yaml) et les règles Falco du coffre /etc/porte et des sorties directes (rôle falco).
 # Dans les defaults du rôle et pas dans inventory/ ni host_vars/ : seul ce rôle est rejoué (règle R-06).
 modules_retires_remplaces_utilisateur:
   [lot-1-10-pointer.timer, lot-1-10-pointer.service, lot-21-30-pointer.timer, lot-21-30-pointer.service,
-   ruche-sentinelle.timer, ruche-sentinelle.service]
+   ruche-sentinelle.timer, ruche-sentinelle.service, porte-sentinelle.timer, porte-sentinelle.service]
 modules_retires_systeme: []       # unités systemd système (sudo, tag root)
 # ADR 0011 : unités --user dont le programme n'existe plus (pièce maison supprimée) : arrêtées, désactivées, puis leur
 # fichier retiré de ~/.config/systemd/user (l'historique git de ~/empire-ia garde la version d'avant).

@@ -166,6 +166,12 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | pièce retirée | machine | ce qu'elle faisait | unités retirées | décision |
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
+| ~/empire-ia/porte/tests/sentinelle_porte.sh | vps | garde de la porte 5799 toutes les 5 min (2,5 % du VPS) | porte-sentinelle.timer, porte-sentinelle.service | Ocyan 18/12 « Oui aux deux » ; remplacée par Gatus 55-porte.yaml et Falco (coffre, sorties directes) |
+
+Ce que porte-sentinelle faisait et qui n'a pas encore de remplaçant officiel posé (TROU) : la recherche des valeurs
+des clés dans ~360 000 fichiers (son point R1 b). Remplaçant prévu : gitleaks ou TruffleHog une fois par jour, Nice 19.
+`conscience.py` lit encore `conscience/porte-sentinelle.json` : il peut signaler cet état comme vieux tant qu'il n'est
+pas repointé vers les sondes Gatus de la porte.
 
 ## Tâches de Hermes mises en pause (pas retirées)
 

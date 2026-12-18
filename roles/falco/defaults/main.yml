@@ -64,3 +64,11 @@ falco_chemins_utilisateur:
   - /home/godadmin/.config/systemd/
   - /home/godadmin/.bashrc
   - /home/godadmin/.profile
+# Porte 5799 (remplace porte-sentinelle, pièce maison) : seul le compte porte lit le coffre et parle aux fournisseurs.
+# api.anthropic.com n'est pas listé : d'autres programmes l'appellent en direct pour l'abonnement Claude (claude-rc).
+falco_porte_compte: porte
+falco_porte_coffre: /etc/porte/
+falco_fournisseurs_porte:
+  - api.thesapientdirective.com
+  - thesapientdirective.com
+  - api.typesafe.ai
