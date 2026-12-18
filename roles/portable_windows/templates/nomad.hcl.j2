@@ -2,6 +2,8 @@
 datacenter = "{{ nomad_datacenter }}"
 data_dir   = "{{ nomad_dossier | replace('\\', '\\\\') }}\\data"
 name       = "portable"
+# Journal de l'agent, lu à chaque passage (etat/nomad_lecture.txt) : la cause d'un refus est lue, pas supposée.
+log_file   = "{{ nomad_dossier | replace('\\', '\\\\') }}\\nomad.log"
 bind_addr  = {% raw %}"{{ GetInterfaceIP \"Tailscale\" }}"{% endraw %}
 client {
   enabled    = true

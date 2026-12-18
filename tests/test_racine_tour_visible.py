@@ -29,3 +29,24 @@ def test_minuterie_root_de_la_tour_lue_par_systemd():
     assert "racine_tour_systemd.txt" in texte
     lecture = [t for t in taches if "systemctl" in yaml.safe_dump(t, allow_unicode=True)]
     assert lecture and lecture[0].get("delegate_to") == "tour" and lecture[0].get("failed_when") is False
+
+
+def test_nomad_lu_sur_le_serveur_et_sur_le_portable():
+    """18/12 22:54Z : à 17:54 Nomad ne listait que tour et vps (portable absent) et aucun prefect-worker. Pour donner la
+    cause vérifiée ([R-16]) : le passage de la tour lit le serveur Nomad (nœuds, job prefect-worker) et l'agent du
+    portable (agent-info, tâche planifiée EmpireIA-Nomad, fin de son journal) et les recopie dans etat/nomad_lecture.txt.
+    Un portable injoignable n'arrête pas le passage (ignore_unreachable)."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    texte = yaml.safe_dump(taches, allow_unicode=True)
+    assert "nomad_lecture.txt" in texte
+    serveur = [t for t in taches if "prefect-worker" in yaml.safe_dump(t, allow_unicode=True)
+               and "nomad_serveur_adresse" in yaml.safe_dump(t, allow_unicode=True)]
+    assert serveur and serveur[0].get("failed_when") is False
+    assert "node status" in texte.replace("\n", " ") or "node, status" in texte.replace("\n", " ")
+    portable = [t for t in taches if t.get("delegate_to") == "portable"]
+    assert portable and all(t.get("ignore_unreachable") is True and t.get("failed_when") is False for t in portable)
+    assert "agent-info" in texte and "EmpireIA-Nomad" in texte and "nomad.log" in texte
+    gabarit = open(RACINE + "/roles/portable_windows/templates/nomad.hcl.j2", encoding="utf-8").read()
+    assert "log_file" in gabarit and "nomad.log" in gabarit
