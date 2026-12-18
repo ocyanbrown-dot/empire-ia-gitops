@@ -100,6 +100,75 @@ def direct_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=900
     return direct
 
 
+def allocs_nomad(api, lire=lire):
+    """[R-18] Preuve de Nomad par défaut : jobs que Nomad fait tourner en ce moment sur chaque machine, lus dans l'API
+    officielle de Nomad (GET /v1/nodes, puis GET /v1/allocations, allocations « running » seulement). Une API illisible
+    donne {"erreur": ...}."""
+    base = api.rstrip("/")
+    try:
+        noeuds = json.loads(lire(base + "/v1/nodes"))
+        allocs = json.loads(lire(base + "/v1/allocations"))
+    except Exception as e:  # noqa: BLE001 : toute panne de lecture est dite telle quelle dans eau.txt
+        return {"erreur": str(e)[:120]}
+    res = {"noeuds": {n.get("Name") or "?": {"pool": n.get("NodePool") or "?", "statut": n.get("Status") or "?",
+                                               "eligible": n.get("SchedulingEligibility") == "eligible"}
+                      for n in noeuds},
+           "allocs": {}}
+    for a in allocs:
+        if a.get("ClientStatus") != "running":
+            continue
+        jobs = res["allocs"].setdefault(a.get("NodeName") or "?", {})
+        jobs[a.get("JobID") or "?"] = jobs.get(a.get("JobID") or "?", 0) + 1
+    return res
+
+
+def hotes_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=900):
+    """[R-18] Machine réelle de chaque exécution Prefect des 15 dernières minutes : le worker officiel de Prefect pose
+    infrastructure_pid = « hôte:pid ». Dit où le travail a vraiment tourné, pas seulement la file qui l'a pris."""
+    apres = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(maintenant() - fenetre_s))
+    try:
+        runs = json.loads(lire_post(api.rstrip("/") + "/flow_runs/filter",
+                                    {"flow_runs": {"end_time": {"after_": apres}}, "limit": 200}))
+    except Exception as e:  # noqa: BLE001 : toute panne de lecture est dite telle quelle dans eau.txt
+        return {"erreur": str(e)[:120]}
+    hotes = {}
+    for r in runs:
+        pid = r.get("infrastructure_pid") or ""
+        hote = pid.rsplit(":", 1)[0] if ":" in pid else "?"
+        files = hotes.setdefault(hote, {})
+        f = r.get("work_queue_name") or "?"
+        files[f] = files.get(f, 0) + 1
+    return hotes
+
+
+def texte_nomad(nomad):
+    if nomad is None:
+        return []
+    if "erreur" in nomad:
+        return ["", "Nomad illisible (%s)" % nomad["erreur"]]
+    lignes = ["", "Nomad (en direct, jobs en cours par machine) :"]
+    for nom in sorted(set(nomad["noeuds"]) | set(nomad["allocs"])):
+        n = nomad["noeuds"].get(nom, {"pool": "?", "statut": "inconnu de Nomad", "eligible": False})
+        jobs = nomad["allocs"].get(nom, {})
+        detail = ", ".join("%s %d" % (j, c) for j, c in sorted(jobs.items())) or "aucun job"
+        lignes.append("  %s (pool %s, %s%s) : %s" % (nom, n["pool"], n["statut"],
+                                                     "" if n["eligible"] else ", non éligible", detail))
+    return lignes
+
+
+def texte_hotes(hotes):
+    if hotes is None:
+        return []
+    if "erreur" in hotes:
+        return ["", "Machine réelle des exécutions : Prefect illisible (%s)" % hotes["erreur"]]
+    lignes = ["", "Où le travail a vraiment tourné (Prefect, hôte du worker, 15 dernières minutes) :"]
+    if not hotes:
+        lignes.append("  aucune exécution finie")
+    for hote, files in sorted(hotes.items()):
+        lignes.append("  %s : %s" % (hote, ", ".join("%s %d" % (f, c) for f, c in sorted(files.items()))))
+    return lignes
+
+
 def texte_direct(direct):
     if direct is None:
         return []
@@ -322,7 +391,8 @@ def texte_memoire(m):
     return ram + "   swap %5.1f %% de %.1f Gio%s" % (m["swap_pct"], m["swap_gio"], activite)
 
 
-def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None, direct=None, conf=None):
+def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None, direct=None, conf=None,
+                  nomad=None, hotes=None):
     vps_ok, vps_raison, ecart_ok, ecart_raison, ecart = verdicts
     p = plafonds(conf or {})
     lignes = ["L'EAU : VPS sous %.0f %%, tour et portable jusqu'à %.0f %% de leur CPU (relevé %s, node_exporter)" % (
@@ -347,7 +417,9 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=Non
         lignes.append("  Écart (info)    : %.1f points entre la machine la plus chargée et la moins chargée" % ecart)
     if swap is not None:
         lignes.append("  Swap            : %s (%s)" % ("OK" if swap[0] else "SATURÉ", swap[1]))
+    lignes += texte_nomad(nomad)
     lignes += texte_direct(direct)
+    lignes += texte_hotes(hotes)
     lignes += texte_part(part)
     lignes += ["",
                "Derniers passages (heure, CPU % par machine) :"]
@@ -399,13 +471,16 @@ def passage(conf):
     os.replace(chemin_h + ".tmp", chemin_h)
     part = part_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
     direct = direct_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
+    hotes = hotes_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
+    nomad = allocs_nomad(conf["nomad_api"]) if conf.get("nomad_api") else None
     resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
                 "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4],
                 "plafonds_ok": verdicts[2], "plafonds_raison": verdicts[3], "plafonds_pct": plafonds(conf),
                 "swap_ok": swap[0], "swap_raison": swap[1], "part_prefect": part,
-                "direct_prefect_15min": direct}
+                "direct_prefect_15min": direct, "hotes_prefect_15min": hotes, "nomad": nomad}
     for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
-                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part, direct, conf))):
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part, direct, conf,
+                                                       nomad, hotes))):
         with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
             f.write(contenu)
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))

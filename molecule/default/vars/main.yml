@@ -3,6 +3,7 @@
 utilisateur: "{{ lookup('ansible.builtin.env', 'USER') }}"
 dossier_empire: "{{ lookup('ansible.builtin.env', 'HOME') }}/empire-ia"
 maillage_ip: 127.0.0.2          # le runner n'a pas de maillage ; 127.0.0.2 est une 2e adresse locale réelle
+nomad_serveur_adresse: 127.0.0.1   # rôle eau : API Nomad lue par la mesure (absente du runner, dite « Nomad illisible »)
 prefect_pool: eau
 prefect_file: vps
 prefect_nom_worker: ci-1
