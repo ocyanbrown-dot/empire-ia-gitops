@@ -1,6 +1,10 @@
 # Géré par Ansible (empire-ia-gitops, rôle ansible_pull_tour). Ne pas modifier à la main : modifier le dépôt.
 [Unit]
+{% if ansible_pull_tour_controleur | bool %}
+Description=ansible-pull de la tour, contrôleur : applique le dépôt au VPS (SSH) et à la tour (mode {{ ansible_pull_tour_mode }})
+{% else %}
 Description=ansible-pull de la tour : ses rôles qui ne lisent rien sur le VPS (mode {{ ansible_pull_tour_mode }})
+{% endif %}
 After=network-online.target
 
 [Service]
@@ -10,6 +14,26 @@ CPUWeight={{ ansible_pull_tour_cpu_poids }}
 Environment=ANSIBLE_COLLECTIONS_PATH={{ ansible_pull_tour_collections }}
 Environment=ANSIBLE_LOG_PATH=%h/.cache/empire-gitops-tour.ansible.log
 Environment=ANSIBLE_NOCOLOR=1
+{% if ansible_pull_tour_controleur | bool %}
+# Contrôleur (18/12, Ocyan 04:25Z « on prend juste de l'officiel ») : la tour applique tout le dépôt, au VPS (par SSH
+# sur le maillage) et à elle-même (--limit vps,tour, -e gitops_controleur=tour). Git seul compare d'abord la branche
+# {{ ansible_pull_tour_branche }} de GitHub et le clone (quelques ms) : rien de nouveau et dernier passage complet de moins de
+# {{ ansible_pull_tour_complet_controleur_minutes }} min = sortie 75, rien ne tourne. Un commit nouveau = passage rapide (plays et rôles touchés
+# seulement, comme le VPS) ; sinon passage complet. Le verrou du VPS est attendu par le premier play de site.yml.
+Environment=GITOPS_UNITE=%n
+Environment=GITOPS_BRANCHE={{ ansible_pull_tour_branche }}
+Environment="GITOPS_MACHINE=la tour"
+SuccessExitStatus=75
+TimeoutStartSec={{ ansible_pull_tour_duree_max }}
+ExecStart=/bin/sh -c 'H=$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_branche }} | cut -f1); L=$$(git -C "$$1" rev-parse HEAD 2>/dev/null); C=$$(find "$$2" -mmin -{{ ansible_pull_tour_complet_controleur_minutes }} 2>/dev/null); [ "$$H" = "$$L" ] && [ -n "$$C" ] && exit 75; P=rapide; [ -n "$$C" ] || { P=complet; touch "$$2"; }; J=$$3; shift 4; exec "$$@" -e gitops_passage=$$P > "$$J" 2>&1' {{ ansible_pull_tour_url }} {{ ansible_pull_tour_clone }} %h/.cache/empire-gitops-tour.complet {{ ansible_pull_tour_journal }} \
+  /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit vps,tour -e gitops_controleur=tour --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+# Délais de chaque commit (valide -> appliqué, SLO 5 min) et CPU de la tour, par le delais.py du dépôt, dans etat/ de la
+# tour ; recopiés sur le VPS au passage suivant (rôle ansible_pull_tour). Le CPU du VPS, lui, est écrit par site.yml.
+ExecStopPost=-/usr/bin/python3 {{ ansible_pull_tour_clone }}/roles/ansible_pull/files/delais.py {{ ansible_pull_tour_clone }} $EXIT_STATUS
+# Signe de vie pour le relais : quand rien n'est à faire (sortie 75), la tour touche .vivant sur le VPS au plus toutes les
+# 10 min (une connexion SSH). Sans ce signe ni passage depuis {{ gitops_controleur_relais_min }} min, le VPS reprend seul.
+ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] || exit 0; [ -n "$$(find "$$0" -mmin -10 2>/dev/null)" ] && exit 0; ssh -i {{ ansible_pull_tour_cle_vps }} -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ ansible_pull_tour_known_hosts_vps }} {{ utilisateur }}@{{ hostvars['vps'].maillage_ip }} touch {{ gitops_controleur_repere }}.vivant && touch "$$0"' %h/.cache/empire-gitops-tour.vivant
+{% else %}
 # Rien de nouveau sur la branche valide (Git seul, quelques ms) et dernier bilan de moins de {{ ansible_pull_tour_complet_minutes }} min :
 # sortie 75, ansible-pull ne tourne pas. Sinon ansible-pull tourne, sa sortie va dans le journal. GitHub injoignable =
 # réponse vide, donc différente : ansible-pull tourne et dit lui-même ce qui ne va pas.
@@ -17,6 +41,7 @@ Environment=ANSIBLE_NOCOLOR=1
 SuccessExitStatus=75
 ExecStart=/bin/sh -c 'test "$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && test -n "$$(find "$$2" -mmin -{{ ansible_pull_tour_complet_minutes }} 2>/dev/null)" && exit 75; J=$$3; shift 3; exec "$$@" > "$$J" 2>&1' {{ ansible_pull_tour_url }} {{ ansible_pull_tour_clone }} {{ ansible_pull_tour_resume }} {{ ansible_pull_tour_journal }} \
   /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit tour -e ansible_connection=local --skip-tags {{ ansible_pull_tour_sautes | join(',') }}{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+{% endif %}
 # Bilan court, recopié par le VPS dans etat/resume_gitops_tour.txt : fin, code de sortie, chaque tâche qui changerait
 # (ou a échoué) précédée de son nom, et le récapitulatif d'Ansible. Rien d'écrit quand rien n'a tourné (sortie 75).
 ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] && exit 0; { echo "ansible-pull de la tour ({{ ansible_pull_tour_mode }}), fin $$(date -u +%%FT%%TZ), code de sortie $$EXIT_STATUS"; grep -E "^(TASK [[]|changed:|failed:|fatal:)" "$$0" | grep -B1 -E "^(changed|failed|fatal):"; grep -A2 "^PLAY RECAP" "$$0"; } > "$$1"' {{ ansible_pull_tour_journal }} {{ ansible_pull_tour_resume }}

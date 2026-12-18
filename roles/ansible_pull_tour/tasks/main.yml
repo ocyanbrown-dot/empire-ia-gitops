@@ -44,6 +44,59 @@
         UserKnownHostsFile {{ ansible_pull_tour_known_hosts }}
         StrictHostKeyChecking yes
 
+# Contrôleur (18/12) : la tour joint godadmin du VPS par SSH sur le maillage. Clé créée sur la tour (jamais dans Git) ;
+# côté VPS elle n'ouvre que depuis l'adresse de la tour sur le maillage, sans redirection de ports, d'agent ni de
+# terminal (restrict) ; compte godadmin, pas root. Retirée du VPS dès que la tour n'est plus le contrôleur.
+- name: Clé SSH du contrôleur (tour vers godadmin du VPS), créée une fois sur la tour
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "{{ ansible_pull_tour_cle_vps_nom }}", -f, "{{ ansible_pull_tour_cle_vps }}"]
+    creates: "{{ ansible_pull_tour_cle_vps }}"
+  when: ansible_pull_tour_controleur | bool
+
+- name: Clé publique du contrôleur
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_tour_cle_vps }}.pub"
+  register: ansible_pull_tour_cle_vps_pub
+  when:
+    - ansible_pull_tour_controleur | bool
+    - not ansible_check_mode
+
+- name: VPS, clé du contrôleur autorisée (godadmin, depuis la tour sur le maillage seulement, restrict)
+  ansible.builtin.lineinfile:
+    path: "/home/{{ utilisateur }}/.ssh/authorized_keys"
+    regexp: " {{ ansible_pull_tour_cle_vps_nom }}$"
+    line: "restrict,from=\"{{ maillage_ip }}\" {{ ansible_pull_tour_cle_vps_pub.content | b64decode | trim }}"
+    create: true
+    mode: "0600"
+  delegate_to: vps
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_cle_vps_pub.content is defined
+
+- name: VPS, clé du contrôleur retirée (la tour n'est pas le contrôleur)
+  ansible.builtin.lineinfile:
+    path: "/home/{{ utilisateur }}/.ssh/authorized_keys"
+    regexp: " {{ ansible_pull_tour_cle_vps_nom }}$"
+    state: absent
+  delegate_to: vps
+  when: not ansible_pull_tour_controleur | bool
+
+- name: VPS, clé d'hôte SSH lue (la tour ne fait confiance qu'au vrai VPS)
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_tour_vps_cle_hote }}"
+  register: ansible_pull_tour_vps_cle
+  delegate_to: vps
+  when: ansible_pull_tour_controleur | bool
+
+- name: Tour, le VPS connu par sa clé d'hôte (fichier propre au contrôleur)
+  ansible.builtin.known_hosts:
+    path: "{{ ansible_pull_tour_known_hosts_vps }}"
+    name: "{{ hostvars['vps'].maillage_ip }}"
+    key: "{{ hostvars['vps'].maillage_ip }} {{ (ansible_pull_tour_vps_cle.content | b64decode).split()[:2] | join(' ') }}"
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_vps_cle.content is defined
+
 - name: Unités ansible-pull de la tour (service + minuterie)
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -69,6 +122,26 @@
     src: "{{ ansible_pull_tour_resume }}"
   register: ansible_pull_tour_bilan
   failed_when: false
+
+- name: Délais et CPU mesurés sur la tour (contrôleur), lus pour être recopiés sur le VPS
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_tour_etat }}/{{ item }}"
+  loop: [delais.txt, passages_cpu.txt]
+  register: ansible_pull_tour_mesures
+  failed_when: false
+  when: ansible_pull_tour_controleur | bool
+
+- name: Délais et CPU de la tour recopiés sur le VPS (etat/delais_tour.txt, etat/passages_cpu_tour.txt)
+  ansible.builtin.copy:
+    content: "{{ item.content | b64decode }}"
+    dest: "{{ dossier_empire }}/etat/{{ item.item | replace('.txt', '_tour.txt') }}"
+    mode: "0644"
+  loop: "{{ ansible_pull_tour_mesures.results | default([]) | selectattr('content', 'defined') | list }}"
+  loop_control: {label: "{{ item.item }}"}
+  delegate_to: vps
+  when:
+    - ansible_pull_tour_controleur | bool
+    - not ansible_check_mode
 
 - name: Bilan recopié sur le VPS (etat/resume_gitops_tour.txt, lu par le connecteur)
   ansible.builtin.copy:
