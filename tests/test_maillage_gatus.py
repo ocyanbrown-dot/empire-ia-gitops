@@ -37,3 +37,10 @@ def test_tache_ecrit_le_maillage_et_ruche_retiree():
     assert any(t.get("ansible.builtin.template", {}).get("src") == "54-maillage.yaml.j2" for t in taches)
     retires = yaml.safe_load(lire("roles/modules_retires/defaults/main.yml"))
     assert {"ruche-sentinelle.timer", "ruche-sentinelle.service"} <= set(retires["modules_retires_remplaces_utilisateur"])
+
+
+def test_battement_de_ruche_sentinelle_retire_avec_elle():
+    """ruche-sentinelle arrêtée (10:24 ET le 18/12) : son battement minuteur-ruche-sentinelle est rouge à 10:58
+    (« no update received within 20m »). Il part avec la pièce, comme l41-litellm-http avec LiteLLM."""
+    defauts = yaml.safe_load(lire("roles/gatus_preuves/defaults/main.yml"))
+    assert "minuteur-ruche-sentinelle" in defauts["gatus_sondes_retirees"]
