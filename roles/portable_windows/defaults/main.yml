@@ -17,6 +17,8 @@ windows_exporter_sommes: "https://github.com/prometheus-community/windows_export
 windows_exporter_dossier: 'C:\empire-ia\windows_exporter'
 windows_exporter_collecteurs: cpu,memory,pagefile,os,system,logical_disk,net
 windows_exporter_lecteur: 100.64.0.1
+# Prometheus de la tour (rôle verite) lit aussi le portable : vérificateur indépendant de l'eau (18/12).
+windows_exporter_prometheus: 100.64.0.2
 # Eau, worker Prefect du portable (coordination 18/12 16:03Z ; Ocyan 18/12 « Mon portable a le meilleure cpu et il est
 # branché en ce moment ») : même Prefect que la tour (PrefectHQ/prefect), installé par uv (astral-sh/uv, archive Windows
 # officielle vérifiée par son .sha256), dans le pool « eau » : file portable + file commune, limite 2.

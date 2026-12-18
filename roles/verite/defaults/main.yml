@@ -27,6 +27,10 @@ verite_retention: 30d
 verite_machines:
   vps: "100.64.0.1:9100"
   tour: "100.64.0.2:9100"
+# Portable Windows : windows_exporter (rôle portable_windows), lu par le maillage. Point 3 de l'eau : son CPU mesuré par
+# le vérificateur indépendant, pas seulement par eau_mesure.py.
+verite_machines_windows:
+  portable: "100.64.0.3:9182"
 # Canaris blackbox : une vraie requête à chaque module de garde ou de secours, toutes les 30 s.
 verite_canaris:
   - "http://127.0.0.1:{{ prometheus_port }}/-/ready"

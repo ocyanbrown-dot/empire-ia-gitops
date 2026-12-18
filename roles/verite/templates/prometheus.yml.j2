@@ -48,6 +48,11 @@ scrape_configs:
       - {source_labels: [__address__], target_label: __param_target}
       - {source_labels: [__param_target], target_label: instance}
       - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
+  - job_name: windows
+    static_configs:
+{% for m, cible in verite_machines_windows.items() %}
+      - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
+{% endfor %}
   - job_name: canaris
     metrics_path: /probe
     params: {module: [http_2xx]}

@@ -134,6 +134,16 @@
         name: windows_exporter
         state: started
         start_mode: auto
+
+    - name: Pare-feu, windows_exporter ouvert aussi à Prometheus de la tour (maillage, port 9182)
+      community.windows.win_firewall_rule:
+        name: EmpireIA-windows_exporter-Prometheus-tour
+        localport: 9182
+        protocol: tcp
+        direction: in
+        action: allow
+        remoteip: "{{ windows_exporter_prometheus }}"
+        profiles: domain,private,public
   rescue:
     - name: Échec écrit dans le passage (l'eau dit « portable non mesuré », sonde eau-ecart rouge)
       ansible.builtin.debug:
