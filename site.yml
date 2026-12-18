@@ -72,6 +72,50 @@
       when:
         - gitops_controleur == 'tour'
         - not ansible_check_mode
+    # [R-16]/[R-18] 18/12 22:54Z : à 17:54 Nomad ne listait que tour et vps et aucun prefect-worker. Le serveur Nomad
+    # (nœuds, job prefect-worker) et l'agent du portable (agent-info, tâche planifiée, fin du journal) sont lus à chaque
+    # passage et recopiés dans etat/nomad_lecture.txt : la cause est lue, pas supposée.
+    - name: Serveur Nomad lu (nœuds et job prefect-worker)
+      ansible.builtin.shell: |
+        nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
+        echo "--- job prefect-worker"
+        nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
+      register: gitops_controleur_nomad_serveur
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: gitops_controleur == 'tour'
+    - name: Agent Nomad du portable lu (agent-info, tâche planifiée EmpireIA-Nomad, fin de C:\nomad\nomad.log)
+      ansible.windows.win_shell: |
+        & 'C:\nomad\bin\nomad.exe' agent-info -address=http://100.64.0.3:4646 2>&1 | Select-Object -First 40
+        '--- tâche planifiée'
+        schtasks /Query /TN EmpireIA-Nomad /V /FO LIST 2>&1 | Select-String 'Status|Statut|Last Result|Dernier|Next Run'
+        '--- fin du journal'
+        if (Test-Path 'C:\nomad\nomad.log') { Get-Content 'C:\nomad\nomad.log' -Tail 40 } else { 'nomad.log absent' }
+      register: gitops_controleur_nomad_portable
+      delegate_to: portable
+      ignore_unreachable: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: gitops_controleur == 'tour'
+    - name: Lecture de Nomad recopiée sur le VPS (etat/nomad_lecture.txt)
+      ansible.builtin.copy:
+        content: |
+          lu {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}
+          === serveur (code {{ gitops_controleur_nomad_serveur.rc | default('?') }})
+          {{ gitops_controleur_nomad_serveur.stdout | default('') }}
+          === portable (code {{ gitops_controleur_nomad_portable.rc | default('?') }}, injoignable
+          {{ gitops_controleur_nomad_portable.unreachable | default(false) }}
+          {{ (gitops_controleur_nomad_portable.msg | default('') | string)[:200] }})
+          {{ gitops_controleur_nomad_portable.stdout | default('') }}
+          {{ gitops_controleur_nomad_portable.stderr | default('') }}
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/nomad_lecture.txt"
+        mode: "0644"
+      failed_when: false
+      when:
+        - gitops_controleur == 'tour'
+        - not ansible_check_mode
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"

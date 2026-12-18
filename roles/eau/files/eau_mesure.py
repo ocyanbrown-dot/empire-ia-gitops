@@ -122,20 +122,29 @@ def allocs_nomad(api, lire=lire):
     return res
 
 
-def hotes_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=900):
-    """[R-18] Machine réelle de chaque exécution Prefect des 15 dernières minutes : le worker officiel de Prefect pose
-    infrastructure_pid = « hôte:pid ». Dit où le travail a vraiment tourné, pas seulement la file qui l'a pris."""
+def hotes_prefect(api, lire_post=lire_post, maintenant=time.time, fenetre_s=900, pool="eau"):
+    """[R-18] Worker réel de chaque exécution Prefect des 15 dernières minutes. Prefect 3.9.8 ne pose que le pid dans
+    infrastructure_pid : le worker est lu dans les logs de l'exécution (worker_id, POST /logs/filter) et nommé par
+    POST /work_pools/<pool>/workers/filter. Dit où le travail a vraiment tourné, pas seulement la file qui l'a pris."""
+    base = api.rstrip("/")
     apres = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(maintenant() - fenetre_s))
     try:
-        runs = json.loads(lire_post(api.rstrip("/") + "/flow_runs/filter",
+        runs = json.loads(lire_post(base + "/flow_runs/filter",
                                     {"flow_runs": {"end_time": {"after_": apres}}, "limit": 200}))
+        ids = [r["id"] for r in runs if r.get("id")]
+        logs = json.loads(lire_post(base + "/logs/filter", {"logs": {"flow_run_id": {"any_": ids}}, "limit": 200})) \
+            if ids else []
+        workers = json.loads(lire_post(base + "/work_pools/%s/workers/filter" % pool, {"limit": 200}))
     except Exception as e:  # noqa: BLE001 : toute panne de lecture est dite telle quelle dans eau.txt
         return {"erreur": str(e)[:120]}
+    noms = {w.get("id"): w.get("name") for w in workers}
+    worker_du_run = {}
+    for lg in logs:
+        if lg.get("worker_id") and lg.get("flow_run_id") not in worker_du_run:
+            worker_du_run[lg["flow_run_id"]] = noms.get(lg["worker_id"], lg["worker_id"])
     hotes = {}
     for r in runs:
-        pid = r.get("infrastructure_pid") or ""
-        hote = pid.rsplit(":", 1)[0] if ":" in pid else "?"
-        files = hotes.setdefault(hote, {})
+        files = hotes.setdefault(worker_du_run.get(r.get("id")) or "?", {})
         f = r.get("work_queue_name") or "?"
         files[f] = files.get(f, 0) + 1
     return hotes
@@ -161,7 +170,7 @@ def texte_hotes(hotes):
         return []
     if "erreur" in hotes:
         return ["", "Machine réelle des exécutions : Prefect illisible (%s)" % hotes["erreur"]]
-    lignes = ["", "Où le travail a vraiment tourné (Prefect, hôte du worker, 15 dernières minutes) :"]
+    lignes = ["", "Où le travail a vraiment tourné (Prefect, worker qui l'a pris, 15 dernières minutes) :"]
     if not hotes:
         lignes.append("  aucune exécution finie")
     for hote, files in sorted(hotes.items()):
