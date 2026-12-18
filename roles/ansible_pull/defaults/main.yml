@@ -28,6 +28,11 @@ gitops_rapide_ecart_min: 8
 gitops_mitogen: true
 gitops_mitogen_version: "0.3.55"
 gitops_mitogen_env: "/home/{{ utilisateur }}/.config/empire/gitops-mitogen.env"
+# Nouvel essai de Mitogen après une cause corrigée : changer cette valeur lève la coupure (.coupe) une seule fois, puis le
+# canari décide. 18/12 : la coupure venait du portable Windows sous Mitogen ; ses plays sont passés en stratégie normale.
+gitops_mitogen_reessai: "2026-12-18 portable en strategie normale"
+# Durée maximale d'un passage (18/12) : au-delà, systemd l'arrête au lieu de garder le verrou pour toujours.
+gitops_passage_duree_max: 1800
 gitops_verrou: "%h/.cache/empire-gitops.lock"
 gitops_cpu_poids: 20  # CPUWeight (100 par défaut) : priorité basse sans plafond
 # ansible-core 2.21.7 installé par pip (méthode officielle) dans ~/.local/share/ansible-core,
