@@ -34,7 +34,7 @@ SuccessExitStatus=75
 # Mitogen est coupé et le passage suivant repart en stratégie normale.
 TimeoutStartSec={{ gitops_passage_duree_max }}
 ExecStart=/bin/sh -c 'test -n "$$(find {{ gitops_controleur_repere }}.debut {{ gitops_controleur_repere }}.vivant -mmin -{{ gitops_controleur_relais_min }} 2>/dev/null)" && exit 75; test -n "$$(find "$$2" -mmin -{{ gitops_rapide_ecart_min }} 2>/dev/null)" && exit 75; test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift 2; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops %h/.cache/empire-gitops-rapide.fin \
-  /usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+  /usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --full --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Mitogen coupé si le passage sort autrement qu'en 0 (réussi), 2 (tâche en échec) ou 75 (rien à faire) : le suivant
 # repart avec la stratégie normale.
 ExecStopPost=-/bin/sh -c 'case "$$EXIT_STATUS" in 0|2|75) ;; *) test -f "$$0" && mv -f "$$0" "$$0.coupe" ;; esac' {{ gitops_mitogen_env }}

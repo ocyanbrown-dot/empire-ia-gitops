@@ -24,7 +24,7 @@ SuccessExitStatus=75
 # Un seul ansible-pull à la fois (ce filet et le passage rapide partagent ce verrou). Ocyan 18/12 07:53Z, « Plus de
 # relecture de tous les modules. C'est terminé » ([R-06]) : ce filet de 6 h est lui aussi un passage rapide.
 ExecStart=/bin/sh -c 'test -n "$$(find {{ gitops_controleur_repere }}.debut {{ gitops_controleur_repere }}.vivant -mmin -{{ gitops_controleur_relais_min }} 2>/dev/null)" && exit 75; exec "$$@"' sh \
-  /usr/bin/flock -w 3600 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
+  /usr/bin/flock -w 3600 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --full -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Mitogen coupé si le passage sort autrement qu'en 0 (réussi), 2 (tâche en échec) ou 75 (rien à faire) : le suivant
 # repart avec la stratégie normale.
 ExecStopPost=-/bin/sh -c 'case "$$EXIT_STATUS" in 0|2|75) ;; *) test -f "$$0" && mv -f "$$0" "$$0.coupe" ;; esac' {{ gitops_mitogen_env }}

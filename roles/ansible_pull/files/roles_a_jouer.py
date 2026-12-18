@@ -172,14 +172,34 @@ def roles_a_jouer(d, p, play, roles, echec=()):
     return [r for r in roles if r in touches]
 
 
+def connu(d, rev):
+    return bool(rev) and subprocess.run(["git", "-C", d, "cat-file", "-e", rev + "^{commit}"],
+                                        capture_output=True).returncode == 0
+
+
 def depart_ou_dernier(d, p, depart):
-    """Le dernier commit appliqué, sauf s'il est absent, inconnu ou plus ancien que le commit de référence."""
+    """Le dernier commit appliqué, sauf s'il est absent, inconnu ou plus ancien que le commit de référence.
+
+    18/12 : ansible-pull clone sans historique (profondeur 1, sans --full). La référence n'existait pas dans le clone de
+    la tour : Git échouait, le « doute » ne rejouait que les rôles tombés, donc rien, et les passages sortaient à 0 sans
+    rien poser (PR 111, 112, 118, 119 jamais appliquées). Référence absente du clone = le dernier commit appliqué, que le
+    clone a bien (il l'a tiré au passage précédent) ; Git ne voit pas le lien entre les deux = idem."""
     if not depart:
         return p
-    if not p:
+    if est_court(d) and not (connu(d, p) and connu(d, depart)):
+        # Le dépôt est petit (16 Mo) : on récupère l'historique une fois, puis --full le garde (units ansible-pull).
+        subprocess.run(["git", "-C", d, "fetch", "-q", "--unshallow"], capture_output=True, timeout=300)
+    if not connu(d, p):
         return depart
+    if not connu(d, depart):
+        return p
     r = subprocess.run(["git", "-C", d, "merge-base", "--is-ancestor", depart, p], capture_output=True)
-    return p if r.returncode == 0 else depart
+    return depart if r.returncode == 1 and not est_court(d) else p
+
+
+def est_court(d):
+    r = subprocess.run(["git", "-C", d, "rev-parse", "--is-shallow-repository"], capture_output=True, text=True)
+    return r.stdout.strip() == "true"
 
 
 def valeur(vars_txt, k):
@@ -268,6 +288,22 @@ def tester():
                             "ra", "rb"], capture_output=True, text=True)
         if r.returncode != 0 or r.stdout.split() != ["ra"]:
             ko.append("référence (dernier %r) : attendu ra seul, obtenu %r" % (dernier[:7], r.stdout))
+    # Clone sans historique (ansible-pull, profondeur 1) : référence absente, dernier commit présent = le dernier commit.
+    court = d + "-court"
+    subprocess.run(["rm", "-rf", "--", court], check=False)
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "file://" + d, court], capture_output=True)
+    subprocess.run(["git", "-C", court, "fetch", "-q", "--depth", "1", "origin", c1], capture_output=True)
+    ajoute("roles/rb/tasks/main.yml", "w\n")()
+    g("commit", "-qam", "c2b")
+    subprocess.run(["git", "-C", court, "fetch", "-q", "--depth", "1", "origin", "HEAD"], capture_output=True)
+    subprocess.run(["git", "-C", court, "checkout", "-q", "FETCH_HEAD"], capture_output=True)
+    if not est_court(court) or connu(court, c0) or not connu(court, c1):
+        ko.append("préparation du clone court")
+    r = subprocess.run([sys.executable, os.path.abspath(__file__), court, c1, "--depart", c0, "--play", "Play un",
+                        "ra", "rb"], capture_output=True, text=True)
+    if r.returncode != 0 or r.stdout.split() != ["ra", "rb"] or "DOUTE" in r.stderr:
+        ko.append("clone court : attendu ra rb sans doute, obtenu %r %r" % (r.stdout, r.stderr[-200:]))
+    subprocess.run(["rm", "-rf", "--", court], check=False)
     # Jamais TOUT, quel que soit le changement (Ocyan 18/12 07:53Z).
     g("reset", "-q", "--hard", c0)
     for f in ("taches/t.yml", "site.yml", "group_vars/all.yml"):

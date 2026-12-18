@@ -28,7 +28,7 @@ EnvironmentFile=-{{ ansible_pull_tour_mitogen_env }}
 SuccessExitStatus=75
 TimeoutStartSec={{ ansible_pull_tour_duree_max }}
 ExecStart=/bin/sh -c 'H=$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_branche }} | cut -f1); L=$$(git -C "$$1" rev-parse HEAD 2>/dev/null); [ -n "$$H" ] && [ "$$H" = "$$L" ] && exit 75; J=$$2; shift 2; exec "$$@" > "$$J" 2>&1' {{ ansible_pull_tour_url }} {{ ansible_pull_tour_clone }} {{ ansible_pull_tour_journal }} \
-  /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit vps,tour,portable -e gitops_controleur=tour -e gitops_passage=rapide --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+  /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull --full -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit vps,tour,portable -e gitops_controleur=tour -e gitops_passage=rapide --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
 # Délais de chaque commit (valide -> appliqué, SLO 5 min) et CPU de la tour, par le delais.py du dépôt, dans etat/ de la
 # tour ; recopiés sur le VPS au passage suivant (rôle ansible_pull_tour). Le CPU du VPS, lui, est écrit par site.yml.
 ExecStopPost=-/usr/bin/python3 {{ ansible_pull_tour_clone }}/roles/ansible_pull/files/delais.py {{ ansible_pull_tour_clone }} $EXIT_STATUS
@@ -44,7 +44,7 @@ ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] || exit 0; [ -n "$$(find "$$0
 # -e ansible_connection=local : l'inventaire dit « ssh » pour la tour (le VPS la pilote) ; ici elle s'applique elle-même.
 SuccessExitStatus=75
 ExecStart=/bin/sh -c 'test "$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && test -n "$$(find "$$2" -mmin -{{ ansible_pull_tour_complet_minutes }} 2>/dev/null)" && exit 75; J=$$3; shift 3; exec "$$@" > "$$J" 2>&1' {{ ansible_pull_tour_url }} {{ ansible_pull_tour_clone }} {{ ansible_pull_tour_resume }} {{ ansible_pull_tour_journal }} \
-  /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit tour -e ansible_connection=local -e gitops_passage=rapide --skip-tags {{ ansible_pull_tour_sautes | join(',') }}{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+  /usr/bin/flock -w 3600 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-pull --full -U {{ ansible_pull_tour_url }} -C {{ ansible_pull_tour_branche }} -d {{ ansible_pull_tour_clone }} --accept-host-key -i inventory/hosts.yml --limit tour -e ansible_connection=local -e gitops_passage=rapide --skip-tags {{ ansible_pull_tour_sautes | join(',') }}{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
 {% endif %}
 # Bilan court, recopié par le VPS dans etat/resume_gitops_tour.txt : fin, code de sortie, chaque tâche qui changerait
 # (ou a échoué) précédée de son nom, et le récapitulatif d'Ansible. Rien d'écrit quand rien n'a tourné (sortie 75).
