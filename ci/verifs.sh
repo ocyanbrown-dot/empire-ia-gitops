@@ -41,6 +41,9 @@ PY
   python3 roles/ansible_pull/files/roles_a_jouer.py --tester
   python3 ci/unite_tour_essai.py
   jamais_tout
+  # 18/12 : code 2 de la tour, un essai lancé sur le VPS avec un chemin du contrôleur (role_path).
+  python3 ci/chemins_controleur.py --tester
+  python3 ci/chemins_controleur.py
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
   python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester
