@@ -40,8 +40,9 @@ def lire(url, delai=5):
 
 
 def compteurs(texte):
-    """(occupé, total, cœurs, load1) depuis un texte node_exporter. Inoccupé = idle + iowait."""
-    tot = occ = 0.0
+    """(occupé, total, cœurs, load1, steal) depuis un texte node_exporter. Inoccupé = idle + iowait. steal = temps
+    que l'hyperviseur n'a pas donné à la machine : compté dans l'occupé (la machine ne l'a pas eu), montré à part."""
+    tot = occ = vol = 0.0
     coeurs = set()
     for cpu, mode, val in RE_CPU.findall(texte):
         v = float(val)
@@ -49,10 +50,12 @@ def compteurs(texte):
         tot += v
         if mode not in ("idle", "iowait"):
             occ += v
+        if mode == "steal":
+            vol += v
     m = RE_LOAD.search(texte)
     if not coeurs or not m:
         raise ValueError("node_cpu_seconds_total ou node_load1 absent")
-    return occ, tot, len(coeurs), float(m.group(1))
+    return occ, tot, len(coeurs), float(m.group(1)), vol
 
 
 def memoire(texte):
@@ -90,7 +93,8 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
             texte = lire_fn(machines[nom]["url"])
             apres = compteurs(texte)
             out[nom] = {"cpu_pct": pourcent(avant[nom], apres), "coeurs": apres[2],
-                        "charge_pct": round(100.0 * apres[3] / apres[2], 1)}
+                        "charge_pct": round(100.0 * apres[3] / apres[2], 1),
+                        "steal_pct": round(100.0 * (apres[4] - avant[nom][4]) / (apres[1] - avant[nom][1]), 1)}
             out[nom].update(memoire(texte))
         except Exception as e:
             out[nom] = {"erreur": "node_exporter %s : %s" % (machines[nom]["url"], str(e)[:100])}
@@ -140,6 +144,11 @@ def texte_lisible(horodatage, mesures, verdicts, historique):
         if "cpu_pct" in m:
             lignes.append("  %-16s CPU %5.1f %%   charge %5.1f %% (load1 / %d cœurs)   %s" % (
                 nom, m["cpu_pct"], m["charge_pct"], m["coeurs"], texte_memoire(m)))
+            if m.get("steal_pct", 0) > 0:
+                # 18/12 : 57 % du VPS pris par l'hyperviseur (crédits CPU de l'hébergeur). Compté dans le CPU (la machine ne
+                # l'a pas eu), et dit à part : le travail des services est le reste.
+                lignes.append("  %-16s     dont %.1f %% pris par l'hyperviseur (steal), travail des services %.1f %%" % (
+                    "", m["steal_pct"], max(0.0, m["cpu_pct"] - m["steal_pct"])))
         else:
             lignes.append("  %-16s ILLISIBLE : %s" % (nom, m["erreur"]))
     lignes += ["", "  VPS sous 25 %%   : %s (%s)" % ("OUI" if vps_ok else "NON", vps_raison),
@@ -189,9 +198,10 @@ def passage(conf):
     return 0
 
 
-def faux_texte(occ, idle, load, coeurs=2):
+def faux_texte(occ, idle, load, coeurs=2, vol=0):
     lignes = []
     for c in range(coeurs):
+        lignes.append('node_cpu_seconds_total{cpu="%d",mode="steal"} %s' % (c, vol / coeurs))
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="idle"} %s' % (c, idle / coeurs))
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="iowait"} 0' % c)
         lignes.append('node_cpu_seconds_total{cpu="%d",mode="user"} %s' % (c, occ / coeurs))
@@ -206,7 +216,7 @@ def faux_texte(occ, idle, load, coeurs=2):
 def tester():
     ko = []
     # VPS : 10 s occupées sur 100 = 10 % ; tour : 60 s sur 100 = 60 %.
-    textes = {"http://v": [faux_texte(100, 900, 0.4), faux_texte(110, 990, 0.4)],
+    textes = {"http://v": [faux_texte(90, 900, 0.4, vol=10), faux_texte(96, 990, 0.4, vol=14)],
               "http://t": [faux_texte(100, 900, 2.0, 4), faux_texte(160, 940, 2.0, 4)]}
 
     def lire_faux(url):
@@ -217,6 +227,8 @@ def tester():
     m = mesurer({"vps": {"url": "http://v"}, "tour": {"url": "http://t"}}, lire_fn=lire_faux, dormir=lambda s: None)
     if m.get("vps", {}).get("cpu_pct") != 10.0 or m.get("tour", {}).get("cpu_pct") != 60.0:
         ko.append("pourcentages %r" % m)
+    if m["vps"].get("steal_pct") != 4.0 or m["tour"].get("steal_pct") != 0.0:
+        ko.append("steal %r" % m)
     if m["vps"].get("charge_pct") != 20.0 or m["tour"].get("coeurs") != 4:
         ko.append("charge %r" % m)
     if m["vps"].get("ram_pct") != 25.0 or m["vps"].get("swap_pct") != 75.0 or m["vps"].get("swap_gio") != 2.0:
@@ -235,6 +247,8 @@ def tester():
     if v[0] or v[2] or "illisible" not in v[3]:
         ko.append("machine illisible %r" % (v,))
     t = texte_lisible("maintenant", m, juger(m, {}), [{"quand": "x", "cpu": {"vps": 10.0}}])
+    if "dont 4.0 % pris par l'hyperviseur (steal), travail des services 6.0 %" not in t:
+        ko.append("texte steal")
     if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t or "swap  75.0 % de 2.0 Gio" not in t:
         ko.append("texte")
     print("EAU_OK" if not ko else "EAU_KO " + " ; ".join(ko))
