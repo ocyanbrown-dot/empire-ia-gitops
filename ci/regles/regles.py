@@ -665,6 +665,25 @@ def t_carte_fonctionnalites(racine):
     return fautes
 
 
+MOTS_F23 = ("arrêter d'y revenir", "agentgateway devant", "LiteLLM derrière")
+
+
+def t_porte_llm_unique(racine):
+    """[F-23] (Ocyan 18/12 22:02Z, décision 3 du plan) : chaque appel de modèle passe par agentgateway devant, LiteLLM
+    derrière ; les autres passerelles sont écartées et la décision ne se repose pas. FOCUS.md garde ses mots, le plan
+    la marque tranchée."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-23]")
+    bloc = focus[i:].replace("\n  ", " ") if i >= 0 else ""
+    for m in MOTS_F23:
+        if m not in bloc:
+            fautes.append("docs/FOCUS.md [F-23] ne garde pas la décision 3 (« %s » absent)" % m)
+    if "La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière" not in lire(racine, PLAN_F20):
+        fautes.append("%s : la décision 3 n'est pas marquée tranchée par Ocyan le 18/12 22:02Z" % PLAN_F20)
+    return fautes
+
+
 REGISTRE_R19 = "docs/REGISTRE_MODULES.md"
 TITRE_R19 = "## Fonctions payantes (open core)"
 ENTETE_R19 = ("| module | ligne du registre | dépôt | édition payante | fonctions réservées à la version payante "
@@ -709,6 +728,7 @@ def t_fonctions_payantes(racine):
 
 
 TESTS = {
+    "porte_llm_unique": t_porte_llm_unique,
     "workers_prefect_nomad": t_workers_prefect_nomad,
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
@@ -762,6 +782,9 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("porte_llm_unique", "décision 3 remise en question dans le plan",
+     remplacer("docs/PLAN_MISE_EN_SERVICE.md", "La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière",
+               "La porte LLM unique : à trancher")),
     ("workers_prefect_nomad", "job des workers Prefect en service au lieu de system",
      remplacer("nomad/jobs/prefect-worker.nomad.hcl", 'type        = "system"', 'type        = "service"')),
     ("portable_pause", "portable rangé dans un groupe à part",

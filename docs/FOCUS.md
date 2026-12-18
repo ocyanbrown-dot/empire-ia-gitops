@@ -108,3 +108,9 @@ Règles de travail qui vont avec :
   Ansible), un flux Prefect qui ne fait qu'enchaîner des modules officiels, et les tests de preuve de [F-16]. Un
   travail sans module trouvé attend : on cherche d'abord dans la carte des fonctionnalités ([R-17]), puis dehors ; on
   ne l'écrit pas. Le droit au maison revient le jour où Ocyan dit le système mature et compétent.
+- [F-23] Ocyan 18/12 22:02Z, décision 3 de docs/PLAN_MISE_EN_SERVICE.md, la porte LLM unique : « LA LA je suis tanner de
+  se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Chaque appel de modèle passe par
+  agentgateway devant (liste d'appelants, budgets par appelant, gardes de requête et de réponse), puis LiteLLM derrière
+  (cache exact et sémantique, alias de bascule Claude et GLM, envoi à Langfuse, garde de sortie). Bifrost, Agent
+  Router, Kong AI Gateway, new-api et Higress sont écartés ; TensorZero attend sa carte des fonctionnalités ([R-17]).
+  Une décision tranchée par Ocyan ne se repose pas : on l'applique.
