@@ -17,3 +17,10 @@
   loop: "{{ modules_retires_fichiers_utilisateur }}"
   changed_when: true
   failed_when: false
+
+- name: Unités utilisateur relues après la surcharge des modules retirés
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
