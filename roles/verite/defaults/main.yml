@@ -43,6 +43,8 @@ verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 verite_ntfy_env: "{{ ntfy_env_vps }}"
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
+# Services dont Gatus lit en direct les alertes de brûlure en feu (sonde slo-<service>-alertes, preuve de niveau 5).
+verite_slo_alertes: [eau]
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
    prefect-exporter, langfuse, statsd-exporter, openslo, jauge-quota, prefect-automations, ansible-pull]
