@@ -2,6 +2,9 @@
 # Modules retirés sur décision d'Ocyan : arrêtés et désactivés, données gardées sur disque.
 # La liste vit par machine dans inventory/hosts.yml. Le registre des modules les marque « retiré ».
 modules_retires_utilisateur: []   # unités systemd --user (godadmin)
+# Retraits décidés par Ocyan, ajoutés dans host_vars/<machine>.yml : une variable de host_vars ne fait rejouer que les
+# rôles qui la lisent (roles_a_jouer.py), alors que toucher inventory/ rejoue tout (règle R-06, jamais de relecture complète).
+modules_retires_decides_utilisateur: []
 modules_retires_systeme: []       # unités systemd système (sudo, tag root)
 # ADR 0011 : unités --user dont le programme n'existe plus (pièce maison supprimée) : arrêtées, désactivées, puis leur
 # fichier retiré de ~/.config/systemd/user (l'historique git de ~/empire-ia garde la version d'avant).

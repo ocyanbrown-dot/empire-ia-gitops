@@ -87,3 +87,9 @@ ansible_ssh_args: >-
 # découvert sur un hôte (python3.12 du VPS) était réutilisé pour l'hôte délégué (la tour, qui n'a pas python3.12) :
 # « /usr/bin/python3.12: No such file or directory », hôte injoignable. Un interpréteur par hôte = aucune découverte.
 ansible_python_interpreter: /usr/bin/python3
+
+# Retraits décidés par Ocyan (rôle modules_retires ; données gardées sur disque, rien n'est supprimé).
+# phoenix.service : Arize Phoenix, retrait décidé par Ocyan le 16/12 00:04 UTC (« on garde langfuse », registre 62) ;
+# Langfuse reste l'outil de traces. Arrêté au lot 4, il tourne de nouveau : 2,23 % de la capacité du VPS
+# (etat/eau_cause_vps.txt du 18/12 08:00 ET). La condition jamais vraie du rôle l'empêche de repartir.
+modules_retires_decides_utilisateur: [phoenix.service]
