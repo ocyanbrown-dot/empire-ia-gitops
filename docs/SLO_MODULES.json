@@ -8725,6 +8725,36 @@
     "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/ansible-core/lib/python3%/site-packages/ansible_mitogen'",
     "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/empire/gitops-mitogen.env'"
    }
+  },
+  {
+   "numero": 366,
+   "module": "Skills de Matt Pocock (mattpocock/skills : improve-codebase-architecture, tdd, to-tickets, handoff et 23 autres)",
+   "depot": "mattpocock/skills (MIT ; 329 300 étoiles selon la page GitHub du 21/11/2026 ; commit figé 61703f8f71d668e40369940cc95e0d758d02e67b dans skills-lock.json, copié par l'outil officiel vercel-labs/skills 1.10.1) : .claude/skills du dépôt pour Claude Code, ~/empire-ia/skills/mattpocock pour Hermes (rôle hermes_config, skills.external_dirs)",
+   "decision": "décidé",
+   "cle_sonde": "skills-pocock",
+   "type": "cadencé",
+   "objectif": "au moins 1 passage complet de improve-codebase-architecture sur empire-ia-gitops tous les 3 jours, qui laisse au moins 1 issue de candidat (étiquette architecture) dans le dépôt",
+   "sli_requete": "API GitHub REST, de l'extérieur : nombre d'issues de ocyanbrown-dot/empire-ia-gitops portant l'étiquette architecture créées dans les 72 dernières heures (GET /repos/ocyanbrown-dot/empire-ia-gitops/issues?labels=architecture&state=all&since=<maintenant-72h>)",
+   "slo_seuil": "au moins 1 issue architecture par fenêtre de 72 heures",
+   "fenetre": "72 heures glissantes",
+   "verificateur": "Gatus, sonde externe skills-pocock qui lit l'API GitHub (jamais l'agent qui lance le skill)",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "",
+   "raison_d_etre": "Garder le dépôt découpé en modules profonds et testés pour que chaque agent qui repart de zéro (session cloud, Hermes après compression) produise du bon travail ; Ocyan 18/12 10:03Z : « le module de base qu'on a jamais vue ».",
+   "mission": "Les skills de Matt Pocock font X = tous les 3 jours, improve-codebase-architecture passe sur empire-ia-gitops et chaque candidat retenu devient une issue, puis une PR par la CI.",
+   "question_live": "Une issue architecture a-t-elle été ouverte sur empire-ia-gitops dans les 72 dernières heures ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "dépôt empire-ia-gitops (.claude/skills, skills-lock.json), sessions Claude Code cloud, Hermes (skills.external_dirs, rôle hermes_config), issues GitHub, Gatus",
+   "sonde_canari": "",
+   "osquery": {
+    "machines": [
+     "vps"
+    ],
+    "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/empire-ia/skills/mattpocock/improve-codebase-architecture/SKILL.md'",
+    "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.hermes/config.yaml'"
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

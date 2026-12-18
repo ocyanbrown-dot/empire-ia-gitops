@@ -106,6 +106,14 @@
       if v is mapping %}{% set _ = r.update({k: hermes_auxiliaire_par_voie[modele_actif]}) %}{% endfor %}{{ r }}
   no_log: true
 
+# Ocyan 18/12 10:03Z (issue #109) : les skills de Matt Pocock pour Hermes, la même copie que .claude/skills du dépôt
+# (outil officiel vercel-labs/skills, commit figé dans skills-lock.json). Lue par skills.external_dirs (hermes_reglages).
+- name: Skills de Matt Pocock (mattpocock/skills) copiés pour Hermes depuis .claude/skills du dépôt
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/.claude/skills/"
+    dest: "{{ hermes_skills_pocock_dossier }}/"
+    mode: "u=rwX,go=rX"
+
 - name: Calculer la config voulue (section model, et les serveurs MCP déclarés dans Git)
   ansible.builtin.set_fact:
     hermes_actuel: "{{ hermes_brut.content | b64decode | from_yaml }}"

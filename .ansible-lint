@@ -6,3 +6,5 @@ skip_list:
 exclude_paths:
   - inventory/verdicts.yml
   - .github/
+  # Skills de Matt Pocock copiés tels quels par l'outil officiel vercel-labs/skills (issue #109) : pas des fichiers Ansible.
+  - .claude/
