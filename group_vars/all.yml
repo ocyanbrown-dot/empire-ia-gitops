@@ -35,6 +35,17 @@ graphiti_glm_port_tour: 25798
 # tour publient par là (mesure du 17/12 20:47 UTC : adresse publique du VPS muette depuis la tour, certificat par défaut
 # de Traefik par le maillage).
 ntfy_port_tour: 18081
+# Contrôleur Ansible (18/12, Ocyan 04:25Z « on prend juste de l'officiel ») : la machine qui lance site.yml. « vps » par
+# défaut ; l'unité ansible-pull de la tour passe -e gitops_controleur=tour quand ansible_pull_tour_controleur est vrai.
+gitops_controleur: vps
+# Repère sur le VPS du dernier passage lancé par la tour (.debut, .fin) et de son signe de vie (.vivant, toutes les 10 min
+# quand rien n'est à faire). Les unités ansible-pull du VPS ne rejouent rien tant que l'un des deux a moins de
+# gitops_controleur_relais_min minutes (plus que la durée maximale d'un passage) : si la tour se tait, le VPS reprend seul.
+gitops_controleur_repere: "/home/{{ utilisateur }}/.cache/empire-gitops-controleur-tour"
+gitops_controleur_relais_min: 100
+# Verrou des passages du VPS (même fichier que gitops_verrou du rôle ansible_pull) : la tour attend qu'il soit libre.
+gitops_controleur_verrou_vps: "/home/{{ utilisateur }}/.cache/empire-gitops.lock"
+
 # Eau (17/12) : dernier commit appliqué par chaque play utilisateur sur chaque hôte, noté sur le contrôleur (le VPS) par
 # taches/passage_fin.yml et lu par taches/passage_debut.yml pour ne pas rejouer un play qu'un commit ne touche pas.
 passage_fichier: >-

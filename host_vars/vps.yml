@@ -70,3 +70,16 @@ prefect_unite: prefect-worker-vps.service
 # et ne calcule plus qu'une empreinte, sha512, au lieu de 10. Le lot a prouvé sur une copie que redéfinir « Full » est pris
 # en compte (redéfinir « H » ou « Checksums » ne l'est pas : Full est déjà calculé quand aide.conf.d est lu).
 aide_empreintes_conf: "Full = InodeData+m+c+sha512"
+
+# Connexion au VPS selon le contrôleur (18/12, Ocyan 04:25Z « on prend juste de l'officiel » : ansible-pull sur la tour).
+# Le VPS se gère lui-même en local ; quand la tour est le contrôleur, elle le joint par SSH sur le maillage, avec sa clé
+# (rôle ansible_pull_tour : compte godadmin, pas root, depuis l'adresse de la tour seulement, sans redirection), et
+# n'accepte que la clé d'hôte du VPS. ControlPersist long : une seule session SSH par passage, donc un seul cgroup de
+# session, dont la comptabilité CPU donne ce que le passage coûte au VPS (site.yml, plays « Contrôleur »).
+ansible_connection: "{{ 'ssh' if gitops_controleur == 'tour' else 'local' }}"
+ansible_host: "{{ maillage_ip }}"
+ansible_user: "{{ utilisateur }}"
+ansible_ssh_private_key_file: ~/.ssh/empire_controleur_vps
+ansible_ssh_args: >-
+  -C -o ControlMaster=auto -o ControlPersist=2h -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile=~/.ssh/empire_controleur_known_hosts

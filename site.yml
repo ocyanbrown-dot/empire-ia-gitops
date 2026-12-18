@@ -1,5 +1,38 @@
 ---
-# Point d'entrée unique. ansible-pull lance ce fichier sur le VPS, qui gère aussi la tour par SSH.
+# Point d'entrée unique. ansible-pull lance ce fichier sur le VPS, qui gère aussi la tour par SSH, ou sur la tour quand
+# elle est le contrôleur (gitops_controleur: tour, 18/12), qui gère alors aussi le VPS par SSH.
+
+# Contrôleur sur la tour (18/12, Ocyan 04:25Z « on prend juste de l'officiel » : ansible-pull, modèle officiel où chaque
+# machine tire le dépôt). Avant tout : si un passage du VPS tourne encore (son verrou), la tour attend qu'il finisse, sinon
+# les deux appliqueraient en même temps. Puis le début est noté sur le VPS (ses unités ne rejouent rien tant que la
+# tour est vivante) avec la comptabilité CPU de la session SSH, pour mesurer ce que le passage coûte au VPS.
+# Rien de tout ça quand le VPS est le contrôleur.
+- name: Contrôleur, début du passage lancé par la tour
+  hosts: vps
+  gather_facts: false
+  any_errors_fatal: true
+  tags: [always]
+  tasks:
+    - name: Aucun passage du VPS en cours (verrou du VPS libre, 10 min d'attente au plus)
+      ansible.builtin.command:
+        argv: [flock, -w, "600", "{{ gitops_controleur_verrou_vps }}", "true"]
+      changed_when: false
+      check_mode: false
+      when: gitops_controleur == 'tour'
+    - name: Début noté sur le VPS, avec le CPU déjà compté dans la session SSH
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - |
+            mkdir -p "$(dirname "$0")"
+            s=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+            u=$(sed -n 's/^usage_usec //p' "$s/cpu.stat" 2>/dev/null)
+            printf '%s\n%s %s\n' "$(date +%s)" "$s" "${u:-0}" > "$0.debut"
+          - "{{ gitops_controleur_repere }}"
+      changed_when: false
+      check_mode: false
+      when: gitops_controleur == 'tour'
 
 - name: VPS (srv1928513)
   hosts: vps
@@ -671,6 +704,38 @@
         - not portable_releve_etat.stat.exists
         - not ansible_check_mode
       tags: [molecule-notest]
+
+# Contrôleur sur la tour (18/12) : fin du passage notée sur le VPS et CPU du VPS pour ce passage (différence de la
+# comptabilité cgroup de la session SSH entre le début et la fin) écrit dans etat/passages_cpu.txt, à côté des passages
+# lancés par le VPS (avant : 74,3 s pour le passage rapide du 17/12 22:18). Avant le bilan du lot 9b, qui peut finir rouge.
+- name: Contrôleur, fin du passage lancé par la tour
+  hosts: vps
+  gather_facts: false
+  tags: [always]
+  tasks:
+    - name: CPU du VPS pour ce passage écrit dans etat/passages_cpu.txt, fin notée
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - |
+            t0=$(sed -n 1p "$0.debut" 2>/dev/null); l=$(sed -n 2p "$0.debut" 2>/dev/null)
+            s0=${l% *}; u0=${l##* }
+            s=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+            u=$(sed -n 's/^usage_usec //p' "$s/cpu.stat" 2>/dev/null); u=${u:-0}
+            if [ -n "$l" ] && [ "$s" = "$s0" ]; then c=$((u - ${u0:-0})); m=""; else c=$u; m=" au moins"; fi
+            t=$(( $(date +%s) - ${t0:-$(date +%s)} )); [ "$t" -gt 0 ] || t=1
+            printf "%s empire-gitops-tour.service (contrôleur tour, passage %s) :%s %d.%d s de CPU du VPS en %d s (%d %% d'un cœur)\n" \
+              "$(date '+%d/%m %H:%M:%S')" "$1" "$m" $((c / 1000000)) $((c / 100000 % 10)) "$t" $((c / 10000 / t)) >> "$2"
+            touch "$0.fin"
+          - "{{ gitops_controleur_repere }}"
+          - "{{ gitops_passage | default('complet') }}"
+          - "{{ dossier_empire }}/etat/passages_cpu.txt"
+      failed_when: false
+      changed_when: false
+      when:
+        - gitops_controleur == 'tour'
+        - not ansible_check_mode
 
 # Bilan du lot 9b, toujours en dernier (ADR 0014). Avant, il était à la fin du play du lot 9b : un module tombé y
 # retirait le VPS, seul hôte du play, et Ansible arrêtait alors tout le passage (tour, sondes vérité, Nomad… jamais

@@ -36,3 +36,22 @@ ansible_pull_tour_known_hosts: "{{ ansible_facts.env.HOME }}/.ssh/known_hosts_gi
 ansible_pull_tour_journal: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.log"
 ansible_pull_tour_resume: "{{ ansible_facts.env.HOME }}/.cache/empire-gitops-tour.resume"
 ansible_pull_tour_resume_vps: "/home/{{ utilisateur }}/empire-ia/etat/resume_gitops_tour.txt"
+
+# Contrôleur (18/12, Ocyan 04:25Z « on prend juste de l'officiel ») : vrai = la tour applique TOUT le dépôt (VPS et
+# tour, --limit vps,tour, -e gitops_controleur=tour), le VPS ne garde qu'un passage de secours (il ne rejoue rien tant
+# que la tour a commencé un passage il y a moins de gitops_controleur_relais_min min). Faux = la tour ne s'applique que
+# ses propres rôles (ci-dessus), et sa clé vers le VPS est retirée.
+ansible_pull_tour_controleur: false
+# Clé SSH de la tour vers godadmin du VPS (créée sur la tour, jamais dans Git), et clé d'hôte du VPS acceptée.
+# Mêmes chemins que host_vars/vps.yml (ansible_ssh_private_key_file, UserKnownHostsFile).
+ansible_pull_tour_cle_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_vps"
+ansible_pull_tour_cle_vps_nom: empire-controleur-tour
+ansible_pull_tour_known_hosts_vps: "{{ ansible_facts.env.HOME }}/.ssh/empire_controleur_known_hosts"
+ansible_pull_tour_vps_cle_hote: /etc/ssh/ssh_host_ed25519_key.pub
+# Contrôleur : un commit nouveau = passage rapide (plays et rôles touchés seulement, comme le VPS) ; passage complet
+# toutes les 6 h (même cadence que le passage complet du VPS). Durée maximale : attente du verrou plus un passage.
+ansible_pull_tour_complet_controleur_minutes: 360
+ansible_pull_tour_duree_max: 5400
+# Délais (SLO : chaque commit appliqué en moins de 5 min, p95) mesurés sur la tour par le même delais.py, recopiés sur
+# le VPS (etat/delais_tour.txt, etat/passages_cpu_tour.txt) où le connecteur les lit.
+ansible_pull_tour_etat: "{{ ansible_facts.env.HOME }}/empire-ia/etat"

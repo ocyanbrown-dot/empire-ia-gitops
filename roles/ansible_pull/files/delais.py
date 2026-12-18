@@ -219,8 +219,9 @@ def principal(clone, code, compte=None):
     if cpu is not None:
         ecrire_metriques(lambda cpt: (cpt.__setitem__("passage_cpu_s", cpu), rendu(cpt))[1])
         with open(os.path.join(ETAT, "passages_cpu.txt"), "a", encoding="utf-8") as f:
-            f.write("%s %s code %s : %s s de CPU du VPS en %s s (%s %% d'un cœur)\n" % (
-                fin.astimezone().strftime("%d/%m %H:%M:%S"), unite, code, cpu, duree,
+            f.write("%s %s code %s : %s s de CPU %s en %s s (%s %% d'un cœur)\n" % (
+                fin.astimezone().strftime("%d/%m %H:%M:%S"), unite, code, cpu,
+                "de " + os.environ["GITOPS_MACHINE"] if os.environ.get("GITOPS_MACHINE") else "du VPS", duree,
                 round(100 * cpu / duree) if duree else "?"))
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")

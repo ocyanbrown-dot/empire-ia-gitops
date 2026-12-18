@@ -26,11 +26,14 @@ EnvironmentFile=-{{ gitops_mitogen_env }}
 # {{ gitops_rapide_ecart_min }} min après la fin du précédent ; il applique alors le dernier commit, donc tous ceux arrivés entre-temps
 # (rien n'est perdu). Le marqueur n'est écrit que par un passage qui a vraiment tourné (pas la sortie 75).
 SuccessExitStatus=75
+# Relais (18/12) : quand la tour est le contrôleur, elle écrit {{ gitops_controleur_repere }}.debut sur le VPS à chaque passage, et .vivant toutes les 10 min.
+# Repère de moins de {{ gitops_controleur_relais_min }} min = la tour fait le travail, le VPS sort en 75 sans rien lancer. Tour éteinte ou
+# en panne plus de {{ gitops_controleur_relais_min }} min : le VPS reprend seul, comme avant.
 # Plafond de durée (18/12) : un passage figé (Mitogen planté sur le portable, 22:49 ET) gardait le verrou pour toujours
 # et plus aucun commit n'était appliqué. Au-delà, systemd l'arrête ; le code n'est alors ni 0, ni 2, ni 75, donc
 # Mitogen est coupé et le passage suivant repart en stratégie normale.
 TimeoutStartSec={{ gitops_passage_duree_max }}
-ExecStart=/bin/sh -c 'test -n "$$(find "$$2" -mmin -{{ gitops_rapide_ecart_min }} 2>/dev/null)" && exit 75; test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift 2; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops %h/.cache/empire-gitops-rapide.fin \
+ExecStart=/bin/sh -c 'test -n "$$(find {{ gitops_controleur_repere }}.debut {{ gitops_controleur_repere }}.vivant -mmin -{{ gitops_controleur_relais_min }} 2>/dev/null)" && exit 75; test -n "$$(find "$$2" -mmin -{{ gitops_rapide_ecart_min }} 2>/dev/null)" && exit 75; test "$$(git ls-remote "$$0" refs/heads/{{ gitops_branche }} | cut -f1)" = "$$(git -C "$$1" rev-parse HEAD 2>/dev/null)" && exit 75; shift 2; exec "$$@"' {{ gitops_url }} %h/.cache/empire-ia-gitops %h/.cache/empire-gitops-rapide.fin \
   /usr/bin/flock -n -E 75 {{ gitops_verrou }} {{ ansible_bin }}/ansible-pull --only-if-changed -U {{ gitops_url }} -C {{ gitops_branche }} -d %h/.cache/empire-ia-gitops --accept-host-key -i inventory/hosts.yml --limit vps,tour --skip-tags root -e gitops_passage=rapide{{ ' --check --diff' if gitops_mode == 'verifier' else '' }} site.yml
 # Mitogen coupé si le passage sort autrement qu'en 0 (réussi), 2 (tâche en échec) ou 75 (rien à faire) : le suivant
 # repart avec la stratégie normale.

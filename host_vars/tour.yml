@@ -1,7 +1,7 @@
 ---
-# ansible-pull lance tout avec "-c local" : on force SSH pour la tour.
-# L'utilisateur et la clé viennent de l'alias "tour" dans ~/.ssh/config du VPS.
-ansible_connection: ssh
+# ansible-pull lance tout avec "-c local" : on force SSH pour la tour quand le VPS est le contrôleur (l'utilisateur et la
+# clé viennent de l'alias "tour" dans ~/.ssh/config du VPS). Quand la tour est le contrôleur (18/12), elle est locale.
+ansible_connection: "{{ 'local' if gitops_controleur == 'tour' else 'ssh' }}"
 prefect_pool: eau
 prefect_file: tour
 prefect_nom_worker: tour-1
