@@ -266,17 +266,25 @@ def t_charte_vue_par_tous(racine):
 
 
 def t_eau_nomad_prefect(racine):
-    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Les workers Prefect ne sont pas forcés
-    dans Nomad : aucun job Nomad en service (nomad/jobs) ne lance « prefect worker » (brouillons à part), et la règle
-    est écrite dans FOCUS.md et RAPPELS.md, chargés par Hermes."""
+    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-18] (Ocyan 18/12 21:51Z,
+    « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
+    lance « prefect worker » ne contraint le nom ou l'appareil, ni ne vise un groupe de machines à part."""
     fautes = []
     for f in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
-        if re.search(r"prefect\W[^\n]*worker", lire(racine, os.path.relpath(f, racine))):
-            fautes.append("%s lance un worker Prefect dans Nomad (Ocyan 18/12 18:16Z : ne pas forcer Prefect dans Nomad)"
-                          % os.path.relpath(f, racine))
+        rel = os.path.relpath(f, racine)
+        texte = lire(racine, rel)
+        if not re.search(r"prefect\W[^\n]*worker", texte):
+            continue
+        if re.search(r"\$\{(node\.unique\.name|node\.unique\.id|meta\.appareil|attr\.unique\.hostname)\}", texte) \
+                or re.search(r'(?m)^\s*node_pool\s*=\s*"(?!default|all)', texte):
+            fautes.append("%s : worker Prefect avec une machine imposée ; Nomad le place ([R-18])" % rel)
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
         if "l'eau = Nomad (répartition de charge) ; Prefect = orchestration" not in lire(racine, doc):
             fautes.append("%s ne dit pas « l'eau = Nomad (répartition de charge) ; Prefect = orchestration »" % doc)
+    if "Les workers Prefect tournent comme jobs Nomad, sans machine imposée (Ocyan 18/12 21:51Z" \
+            not in lire(racine, "docs/RAPPELS.md").replace("\n   ", " "):
+        fautes.append("docs/RAPPELS.md [R-10] ne dit pas que les workers Prefect tournent comme jobs Nomad "
+                      "(Ocyan 18/12 21:51Z)")
     return fautes
 
 
@@ -455,6 +463,92 @@ def t_preuve_chevauche(racine):
     return fautes
 
 
+HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
+HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
+A_MIGRER_MAX = 21  # taille de la liste figée le 18/12 ; elle ne peut que descendre
+CATEGORIES_HORS_NOMAD = ("fichiers-machine", "sonde-noyau", "cerveau-hermes", "entree-internet")
+RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
+RE_UNITE_TACHE = re.compile(r"(?:dest: [^ ]*systemd/(?:system|user)/|nom: )([A-Za-z0-9@._-]+\.(?:service|timer))\b")
+
+
+def unites_hors_nomad(racine):
+    """Fichiers d'unité systemd et compose posés par les rôles, et unités écrites par une tâche (copy dest, loop nom)."""
+    vu = set()
+    for dossier, _, fichiers in os.walk(os.path.join(racine, "roles")):
+        for f in fichiers:
+            if RE_UNITE_FICHIER.search(f):
+                vu.add(os.path.relpath(os.path.join(dossier, f), racine))
+        if os.path.basename(dossier) == "tasks":
+            for f in fichiers:
+                chemin = os.path.relpath(os.path.join(dossier, f), racine)
+                for m in RE_UNITE_TACHE.finditer(lire(racine, chemin)):
+                    vu.add("%s:%s" % (chemin, m.group(1)))
+    return vu
+
+
+def lignes_liste(racine, chemin):
+    return [l.strip() for l in lire(racine, chemin).splitlines() if l.strip() and not l.startswith("#")]
+
+
+def bloc_r18(racine):
+    rappels = lire(racine, "docs/RAPPELS.md")
+    i = rappels.find("[R-18] **")
+    return rappels[i:].replace("\n   ", " ") if i >= 0 else ""
+
+
+def t_nomad_par_defaut(racine):
+    """[R-18] (Ocyan 18/12 21:42Z, 21:43Z, 21:44Z) : Nomad distribue tout le travail par défaut ; RAPPELS.md garde ses
+    mots et les quatre points (job Nomad sans machine imposée, CI qui refuse le reste, Prefect sur Nomad, reprise)."""
+    b = bloc_r18(racine)
+    mots = ("EN SERVICE de base base base", "c'est nomad qui distribue tout le travail", "checkpoint",
+            "comment mettre mettre nomad par défault", "sans machine imposée", HORS_NOMAD_EXCEPTIONS,
+            HORS_NOMAD_A_MIGRER, "workers Prefect tournent comme jobs Nomad", "point de reprise")
+    return ["docs/RAPPELS.md [R-18] : « %s » absent" % m for m in mots if m not in b]
+
+
+def t_hors_nomad_exception(racine):
+    """[R-18] point 2 : tout service posé hors Nomad par un rôle est une exception écrite (catégorie permise, raison)
+    ou dans la liste figée « à migrer », qui ne grandit pas."""
+    fautes = []
+    exceptions = {}
+    for l in lignes_liste(racine, HORS_NOMAD_EXCEPTIONS):
+        parts = [x.strip() for x in l.split("|")]
+        if len(parts) != 3 or parts[1] not in CATEGORIES_HORS_NOMAD or not parts[2]:
+            fautes.append("%s : « %s » sans catégorie permise (%s) ou sans raison"
+                          % (HORS_NOMAD_EXCEPTIONS, l[:80], ", ".join(CATEGORIES_HORS_NOMAD)))
+        exceptions[parts[0]] = l
+    a_migrer = set(lignes_liste(racine, HORS_NOMAD_A_MIGRER))
+    if len(a_migrer) > A_MIGRER_MAX:
+        fautes.append("%s : %d services « à migrer », plus que les %d figés le 18/12 ; un nouveau service va dans Nomad"
+                      % (HORS_NOMAD_A_MIGRER, len(a_migrer), A_MIGRER_MAX))
+    for u in sorted(unites_hors_nomad(racine)):
+        if u not in exceptions and u not in a_migrer:
+            fautes.append("%s : service hors Nomad sans exception écrite ; le déployer comme job Nomad "
+                          "ou l'écrire dans %s avec sa raison" % (u, HORS_NOMAD_EXCEPTIONS))
+    return fautes
+
+
+PLAFONDS_NOMAD = {"vps": 30, "tour": 85, "portable": 85}
+
+
+def t_nomad_reglages(racine):
+    """[R-18] point 1 : le rôle nomad impose spread par l'API à chaque passage (default_scheduler_config n'est lu qu'au
+    premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds."""
+    fautes = []
+    taches = lire(racine, "roles/nomad/tasks/main.yml")
+    for m in ("/v1/operator/scheduler/configuration", "-scheduler-algorithm=spread", "-memory-oversubscription=true",
+              "cpu.totalcompute"):
+        if m not in taches:
+            fautes.append("roles/nomad/tasks/main.yml : « %s » absent (spread imposé par l'API, puissance mesurée)" % m)
+    defauts = lire(racine, "roles/nomad/defaults/main.yml")
+    for appareil, pct in PLAFONDS_NOMAD.items():
+        if not re.search(r"(?m)^\s+%s: %d\b" % (appareil, pct), defauts):
+            fautes.append("roles/nomad/defaults/main.yml : plafond %s %d %% absent (nomad_plafonds_cpu)" % (appareil, pct))
+    if "nomad_cpu_reserve_mesuree" not in lire(racine, "roles/nomad/templates/nomad.hcl.j2"):
+        fautes.append("roles/nomad/templates/nomad.hcl.j2 : la réservation CPU ne vient pas de la puissance mesurée")
+    return fautes
+
+
 MOTS_F22 = "mature et compétent"
 EXTENSIONS_F22 = ("flux_reel.py", "controle_visages.py", "empire-garde-sortie", "Tech Insights")
 
@@ -514,6 +608,9 @@ def t_carte_fonctionnalites(racine):
 
 
 TESTS = {
+    "nomad_par_defaut": t_nomad_par_defaut,
+    "hors_nomad_exception": t_hors_nomad_exception,
+    "nomad_reglages": t_nomad_reglages,
     "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
@@ -561,6 +658,12 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("nomad_par_defaut", "mots d'Ocyan du 18/12 21:42Z retirés de RAPPELS.md",
+     remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
+    ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
+     ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
+    ("nomad_reglages", "ordonnanceur binpack au lieu de spread",
+     remplacer("roles/nomad/tasks/main.yml", "-scheduler-algorithm=spread", "-scheduler-algorithm=binpack")),
     ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
      remplacer("docs/FOCUS.md", "« OUI JE DIS OUI. »", "« oui. »")),
     ("niveau_mesure_seulement", "un compte du compteur maison cité sans l'avertissement [R-09]",
@@ -587,9 +690,9 @@ FIXTURES_PY = [
      remplacer("docs/FOCUS.md", "  2. Sloth :", "  2. Backstage :")),
     ("mise_en_service_complete", "consigne du 18/12 18:54Z retirée de FOCUS.md",
      remplacer("docs/FOCUS.md", "« reprend la mise en service complète", "« reprend la")),
-    ("eau_nomad_prefect", "worker Prefect forcé dans un job Nomad",
-     ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" { group "g" { task "t" { driver = "raw_exec"\n'
-                     '  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
+    ("eau_nomad_prefect", "worker Prefect cloué à une machine dans un job Nomad",
+     ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" {\n  node_pool = "portable"\n group "g" { task "t" {'
+                     ' driver = "raw_exec"\n  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
     ("focus_par_lot", "nouvelle entrée de lot sans point du FOCUS",
      ajouter_fichier("changements.d/lot-qui-ne-dit-rien.md", "## 18/12 : lot qui ne dit rien\n- Un changement.\n")),
     ("hermes_charge_focus_rappels", "rappels plus chargés après le focus",

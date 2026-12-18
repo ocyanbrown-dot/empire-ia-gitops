@@ -34,7 +34,8 @@ client {
   servers    = ["{{ nomad_serveur_adresse }}"]
 
   reserved {
-    cpu    = {{ nomad_cpu_reserve }}
+    # [R-18] plafond CPU de la machine : puissance mesurée par Nomad x (100 - plafond) %
+    cpu    = {{ nomad_cpu_reserve_mesuree | default(nomad_cpu_reserve) }}
     memory = {{ nomad_memoire_reserve }}
   }
 

@@ -33,6 +33,28 @@
     shell: /usr/sbin/nologin
   become: true
 
+# [R-18] Plafond CPU : la part réservée = puissance mesurée par Nomad x (100 - plafond) %. Premier passage (agent pas
+# encore lancé) : la réservation fixe de group_vars sert, le passage suivant la remplace par la mesure.
+- name: Puissance CPU mesurée par Nomad sur cette machine (empreinte cpu.totalcompute)
+  ansible.builtin.command: nomad node status -self -json
+  environment:
+    NOMAD_ADDR: "{{ nomad_adresse_locale }}"
+  register: nomad_empreinte
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Réservation CPU selon le plafond de la machine
+  ansible.builtin.set_fact:
+    nomad_cpu_reserve_mesuree: >-
+      {{ ((nomad_total | int) * (100 - (nomad_plafond | int)) / 100) | round(0, 'ceil') | int
+         if (nomad_total | int) > 0 else nomad_cpu_reserve }}
+  vars:
+    nomad_total: >-
+      {{ ((nomad_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
+         if nomad_empreinte.rc == 0 else 0 }}
+    nomad_plafond: "{{ nomad_plafonds_cpu[inventory_hostname] | default(nomad_plafond_cpu_defaut) }}"
+
 - name: Config Nomad
   ansible.builtin.template:
     src: nomad.hcl.j2
@@ -49,6 +71,35 @@
     state: "{{ 'restarted' if nomad_conf.changed else 'started' }}"
   become: true
   when: not (ansible_check_mode and nomad_conf.changed)
+
+# [R-18] Spread pour tout le cluster. default_scheduler_config (nomad.hcl) n'est lu qu'au premier démarrage du cluster ;
+# ensuite seule l'API officielle de configuration de l'ordonnanceur compte. Lu à chaque passage, imposé s'il diffère.
+- name: Configuration de l'ordonnanceur lue (API officielle)
+  ansible.builtin.uri:
+    url: "{{ nomad_adresse_locale }}/v1/operator/scheduler/configuration"
+    return_content: true
+  register: nomad_ordo
+  until: nomad_ordo is succeeded
+  retries: 6
+  delay: 10
+  check_mode: false
+  when: inventory_hostname in groups['nomad_serveurs']
+
+- name: Spread, débordement mémoire et préemption imposés (nomad operator scheduler set-config)
+  ansible.builtin.command: >-
+    nomad operator scheduler set-config -scheduler-algorithm=spread -memory-oversubscription=true
+    -preempt-batch-scheduler=true -preempt-service-scheduler=true -preempt-sysbatch-scheduler=true
+    -preempt-system-scheduler=true
+  environment:
+    NOMAD_ADDR: "{{ nomad_adresse_locale }}"
+  changed_when: true
+  vars:
+    ordo: "{{ nomad_ordo.json.SchedulerConfig | default({}) }}"
+  when:
+    - inventory_hostname in groups['nomad_serveurs']
+    - (ordo.SchedulerAlgorithm | default('')) != 'spread'
+      or not (ordo.MemoryOversubscriptionEnabled | default(false))
+      or not ((ordo.PreemptionConfig | default({})).values() | list | select | list | length >= 4)
 
 - name: Portable Linux, secteur seulement au démarrage (ConditionACPower, natif systemd)
   ansible.builtin.copy:
