@@ -434,7 +434,28 @@ def t_trou_au_plan(racine):
         fautes.append("%s section 12 : tableau des trous (trouvé, trou, preuve, module officiel, étape) absent" % PLAN_F20)
     return fautes
 
+
+MOTS_F21 = "OUI JE DIS OUI"
+
+
+def t_preuve_chevauche(racine):
+    """[F-21] (Ocyan 18/12 21:24Z, décision 1 du plan) : un seul module en travail ; dès qu'il est fini et en preuve, le
+    suivant commence ; s'il rate sa preuve, il repasse en tête. FOCUS.md garde ses mots, le plan dit la décision tranchée."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-21]")
+    bloc = focus[i:].replace("\n  ", " ") if i >= 0 else ""
+    if MOTS_F21 not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne garde pas les mots d'Ocyan du 18/12 21:24Z (« %s »)" % MOTS_F21)
+    if "il repasse en tête" not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne dit pas qu'un module qui rate sa preuve repasse en tête")
+    if "Un module à la fois » pendant la fenêtre de preuve : DÉCIDÉ, oui" not in lire(racine, PLAN_F20):
+        fautes.append("%s : la décision 1 n'est pas marquée tranchée par Ocyan le 18/12 21:24Z" % PLAN_F20)
+    return fautes
+
+
 TESTS = {
+    "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
     "trou_au_plan": t_trou_au_plan,
@@ -479,6 +500,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
+     remplacer("docs/FOCUS.md", "« OUI JE DIS OUI. »", "« oui. »")),
     ("niveau_mesure_seulement", "un compte du compteur maison cité sans l'avertissement [R-09]",
      remplacer("docs/RAPPELS.md", "avec l'avertissement [R-09]", "tel quel")),
     ("cause_verifiee_seulement", "hypothèse permise comme cause",
