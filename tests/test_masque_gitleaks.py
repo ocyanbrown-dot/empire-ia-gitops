@@ -161,3 +161,17 @@ def test_comparaison_avec_l_ancien_masque(tmp_path):
     passer(home, gl, tmp_path, "--comparer", str(vieux), "--rapport", str(rap))
     t = rap.read_text()
     assert "cachés par l'ancien et pas par gitleaks : 1" in t and "oubli.db" in t
+
+
+def test_rapport_dit_en_cours_puis_echec(tmp_path):
+    """18/12 15:56 ET : la 1re passe de 15:45 n'avait rien écrit, en cours ou échouée, invisible par le connecteur
+    (l'échec n'allait qu'au journal systemd). Le rapport dit « en cours » dès le début, puis l'échec avec sa cause."""
+    home, gl = preparer(tmp_path)
+    rap = tmp_path / "rapport.txt"
+    r, _, _ = passer(home, gl, tmp_path, "--rapport", str(rap), env={"DOUBLE_ECHEC": "1"})
+    assert r.returncode == 1
+    t = rap.read_text()
+    assert "ÉCHEC" in t and "code 2" in t, t
+    # Le début du passage est écrit avant le travail : un passage tué en route laisse « en cours ».
+    src = open(SCRIPT, encoding="utf-8").read()
+    assert src.index("en cours") < src.index("cibles_completes(ecartes) if complet"), "« en cours » écrit avant gitleaks"
