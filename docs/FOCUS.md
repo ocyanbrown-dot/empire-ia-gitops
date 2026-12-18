@@ -91,3 +91,8 @@ Règles de travail qui vont avec :
   pas un. Je veux 0. » Le plan est docs/PLAN_MISE_EN_SERVICE.md : chaque lot suit son ordre d'étapes, ses règles
   d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
   de sa section 9 ou une étape finie le met à jour par PR.
+- [F-21] Ocyan 18/12 21:24Z, décision 1 du plan, en réponse à « Le module suivant peut-il commencer pendant que le
+  précédent se prouve ? » : « OUI JE DIS OUI. » Un seul module en travail à la fois ([R-08] tient) ; dès que son
+  travail est fini et qu'il est en train de se prouver (fenêtre de SLO, canari), le module suivant commence. Si sa
+  preuve échoue, il repasse en tête : le travail en cours s'arrête à un point propre et on répare le module tombé
+  d'abord. Seules les fenêtres de preuve se chevauchent, jamais le travail.

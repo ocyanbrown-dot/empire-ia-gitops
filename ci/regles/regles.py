@@ -370,7 +370,27 @@ def t_plan_mise_en_service(racine):
     return fautes
 
 
+MOTS_F21 = "OUI JE DIS OUI"
+
+
+def t_preuve_chevauche(racine):
+    """[F-21] (Ocyan 18/12 21:24Z, décision 1 du plan) : un seul module en travail ; dès qu'il est fini et en preuve, le
+    suivant commence ; s'il rate sa preuve, il repasse en tête. FOCUS.md garde ses mots, le plan dit la décision tranchée."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-21]")
+    bloc = focus[i:].replace("\n  ", " ") if i >= 0 else ""
+    if MOTS_F21 not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne garde pas les mots d'Ocyan du 18/12 21:24Z (« %s »)" % MOTS_F21)
+    if "il repasse en tête" not in bloc:
+        fautes.append("docs/FOCUS.md [F-21] ne dit pas qu'un module qui rate sa preuve repasse en tête")
+    if "Tranchée par Ocyan le 18/12 21:24Z" not in lire(racine, PLAN_F20).replace("\n   ", " "):
+        fautes.append("%s : la décision 1 n'est pas marquée tranchée par Ocyan le 18/12 21:24Z" % PLAN_F20)
+    return fautes
+
+
 TESTS = {
+    "preuve_chevauche": t_preuve_chevauche,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -411,6 +431,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
+     remplacer("docs/FOCUS.md", "« OUI JE DIS OUI. »", "« oui. »")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",

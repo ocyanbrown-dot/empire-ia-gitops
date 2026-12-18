@@ -203,8 +203,8 @@ La liste complète, module par module, est dans l'annexe. Règles d'exécution p
    raison écrite. Un canari qui appelle GLM compte dans la semaine Ghost : le moins souvent possible, et jamais avant
    lundi 06:00 ET.
 5. La pièce maison que le module remplace sort dans le même lot, une fois le module prouvé EN SERVICE ([F-17]).
-6. Le module suivant commence quand celui-ci a fini son travail ; l'attente de sa fenêtre de preuve dépend de la
-   décision 1.
+6. Le module suivant commence quand celui-ci a fini son travail, pendant que sa fenêtre de preuve court (décision 1,
+   [F-21]) ; si la preuve échoue, il repasse en tête.
 
 Cas particuliers déjà connus :
 - **Porte LLM (2a) :** 10 modules décidés ont des missions qui s'excluent (« chaque appel de modèle passe par lui ») :
@@ -361,7 +361,7 @@ DevLake), pas le CPU.
 
 | levier | ce qu'il change, chiffré | qui décide |
 |---|---|---|
-| L1. Un module en travail, les modules finis se prouvent pendant ce temps | l'attente des fenêtres (au moins 80 jours plus 23 semaines en série) ne s'additionne plus : seul le travail reste en série | Ocyan (décision 1) |
+| L1. Un module en travail, les modules finis se prouvent pendant ce temps | l'attente des fenêtres (au moins 80 jours plus 23 semaines en série) ne s'additionne plus : seul le travail reste en série | Ocyan : oui, 18/12 21:24Z ([F-21]) |
 | L2. Un changement de documents ne rejoue que les tâches qui copient ces documents | supprime 6 rôles rejoués par PR de documents (environ 8 min et jusqu'à 22,5 % du CPU du VPS) | déjà prévu par la session GitOps |
 | L3. Molecule seulement sur les rôles touchés (dorny/paths-filter) | réduit la partie Molecule (environ 330 s) d'une PR qui ne touche pas de rôle ; gain réel à mesurer sur 10 PR | session GitOps |
 | L4. Jusqu'au lundi 06:00 ET, seulement les modules qui n'attendent pas GLM | 79 modules n'attendent ni GLM ni Ocyan ; 39 d'entre eux n'ont aucun amont à prouver d'abord | Ocyan (décision 12) |
@@ -372,7 +372,8 @@ DevLake), pas le CPU.
 
 ## 9. Décisions qui reviennent à Ocyan
 
-1. **« Un module à la fois » pendant la fenêtre de preuve.** Recommandation : un seul module en travail à la fois ;
+1. **« Un module à la fois » pendant la fenêtre de preuve.** Tranchée par Ocyan le 18/12 21:24Z : « OUI JE DIS OUI »
+   ([F-21]). Un seul module en travail à la fois ;
    dès que son travail est fini et qu'il est en train de se prouver, le suivant commence. Si sa preuve échoue, il
    repasse en tête. En série stricte, les seules attentes s'additionnent à au moins 80 jours plus 23 semaines.
 2. **Ce qui compte comme « maison ».** Recommandation : 0 script qui fait un travail qu'un module officiel fait. Un
