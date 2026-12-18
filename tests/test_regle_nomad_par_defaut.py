@@ -1,4 +1,4 @@
-"""[R-17] (Ocyan 18/12 21:42Z, 21:43Z, 21:44Z) : Nomad distribue tout le travail par défaut. Trois tests statiques de
+"""[R-18] (Ocyan 18/12 21:42Z, 21:43Z, 21:44Z) : Nomad distribue tout le travail par défaut. Trois tests statiques de
 ci/regles/regles.py :
 - nomad_par_defaut : RAPPELS.md garde ses mots ;
 - hors_nomad_exception : tout service systemd ou Docker posé par un rôle est soit une exception écrite avec sa raison

@@ -266,7 +266,7 @@ def t_charte_vue_par_tous(racine):
 
 
 def t_eau_nomad_prefect(racine):
-    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-17] (Ocyan 18/12 21:51Z,
+    """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-18] (Ocyan 18/12 21:51Z,
     « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
     lance « prefect worker » ne contraint le nom ou l'appareil, ni ne vise un groupe de machines à part."""
     fautes = []
@@ -277,7 +277,7 @@ def t_eau_nomad_prefect(racine):
             continue
         if re.search(r"\$\{(node\.unique\.name|node\.unique\.id|meta\.appareil|attr\.unique\.hostname)\}", texte) \
                 or re.search(r'(?m)^\s*node_pool\s*=\s*"(?!default|all)', texte):
-            fautes.append("%s : worker Prefect avec une machine imposée ; Nomad le place ([R-17])" % rel)
+            fautes.append("%s : worker Prefect avec une machine imposée ; Nomad le place ([R-18])" % rel)
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
         if "l'eau = Nomad (répartition de charge) ; Prefect = orchestration" not in lire(racine, doc):
             fautes.append("%s ne dit pas « l'eau = Nomad (répartition de charge) ; Prefect = orchestration »" % doc)
@@ -362,7 +362,8 @@ def t_plan_mise_en_service(racine):
     fautes = []
     focus = lire(racine, "docs/FOCUS.md")
     i = focus.find("[F-20]")
-    if i < 0 or PLAN_F20 not in focus[i:]:
+    fin = focus.find("\n- [F-", i + 1) if i >= 0 else -1
+    if i < 0 or PLAN_F20 not in focus[i:fin if fin > 0 else None]:
         fautes.append("docs/FOCUS.md [F-20] ne cite pas le plan %s" % PLAN_F20)
     if not os.path.isfile(os.path.join(racine, PLAN_F20)):
         return fautes + ["%s absent" % PLAN_F20]
@@ -489,24 +490,24 @@ def lignes_liste(racine, chemin):
     return [l.strip() for l in lire(racine, chemin).splitlines() if l.strip() and not l.startswith("#")]
 
 
-def bloc_r17(racine):
+def bloc_r18(racine):
     rappels = lire(racine, "docs/RAPPELS.md")
-    i = rappels.find("[R-17]")
+    i = rappels.find("[R-18] **")
     return rappels[i:].replace("\n   ", " ") if i >= 0 else ""
 
 
 def t_nomad_par_defaut(racine):
-    """[R-17] (Ocyan 18/12 21:42Z, 21:43Z, 21:44Z) : Nomad distribue tout le travail par défaut ; RAPPELS.md garde ses
+    """[R-18] (Ocyan 18/12 21:42Z, 21:43Z, 21:44Z) : Nomad distribue tout le travail par défaut ; RAPPELS.md garde ses
     mots et les quatre points (job Nomad sans machine imposée, CI qui refuse le reste, Prefect sur Nomad, reprise)."""
-    b = bloc_r17(racine)
+    b = bloc_r18(racine)
     mots = ("EN SERVICE de base base base", "c'est nomad qui distribue tout le travail", "checkpoint",
             "comment mettre mettre nomad par défault", "sans machine imposée", HORS_NOMAD_EXCEPTIONS,
             HORS_NOMAD_A_MIGRER, "workers Prefect tournent comme jobs Nomad", "point de reprise")
-    return ["docs/RAPPELS.md [R-17] : « %s » absent" % m for m in mots if m not in b]
+    return ["docs/RAPPELS.md [R-18] : « %s » absent" % m for m in mots if m not in b]
 
 
 def t_hors_nomad_exception(racine):
-    """[R-17] point 2 : tout service posé hors Nomad par un rôle est une exception écrite (catégorie permise, raison)
+    """[R-18] point 2 : tout service posé hors Nomad par un rôle est une exception écrite (catégorie permise, raison)
     ou dans la liste figée « à migrer », qui ne grandit pas."""
     fautes = []
     exceptions = {}
@@ -531,7 +532,7 @@ PLAFONDS_NOMAD = {"vps": 30, "tour": 85, "portable": 85}
 
 
 def t_nomad_reglages(racine):
-    """[R-17] point 1 : le rôle nomad impose spread par l'API à chaque passage (default_scheduler_config n'est lu qu'au
+    """[R-18] point 1 : le rôle nomad impose spread par l'API à chaque passage (default_scheduler_config n'est lu qu'au
     premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds."""
     fautes = []
     taches = lire(racine, "roles/nomad/tasks/main.yml")
@@ -548,6 +549,64 @@ def t_nomad_reglages(racine):
     return fautes
 
 
+MOTS_F22 = "mature et compétent"
+EXTENSIONS_F22 = ("flux_reel.py", "controle_visages.py", "empire-garde-sortie", "Tech Insights")
+
+
+def t_rien_de_maison(racine):
+    """[F-22] (Ocyan 18/12 21:34Z et 21:36Z) : pendant la construction, rien de ce qu'on a écrit nous-mêmes ne fait de
+    travail. FOCUS.md garde la décision avec ses mots ; le plan garde la définition (section 6) et le remplaçant de
+    chacune des 4 extensions (section 6.5). Partiel : le compte des scripts est le test pieces_depot_listees."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-22]")
+    if i < 0 or MOTS_F22 not in focus[i:]:
+        fautes.append("docs/FOCUS.md n'a plus la décision [F-22] (rien de maison pendant la construction)")
+    plan = lire(racine, PLAN_F20)
+    if "**maison :**" not in plan or "**pas maison," not in plan:
+        fautes.append("%s : la définition du maison (section 6) est absente" % PLAN_F20)
+    j = plan.find("### 6.5 ")
+    if j < 0:
+        fautes.append("%s : section 6.5 (les 4 extensions et leur remplaçant) absente" % PLAN_F20)
+    else:
+        bloc = plan[j:plan.find("\n## ", j)]
+        for x in EXTENSIONS_F22:
+            if x not in bloc:
+                fautes.append("%s section 6.5 : l'extension %s n'a plus de remplaçant écrit" % (PLAN_F20, x))
+    return fautes
+
+
+DOSSIER_R16 = "docs/fonctionnalites"
+CARTES_R16 = ("prefect", "prometheus", "backstage", "hermes-agent", "mediapipe")
+SECTIONS_R16 = ("Version figée", "Sources lues", "## Fonctionnalités", "## Ce que ce module ne fait pas")
+
+
+def t_carte_fonctionnalites(racine):
+    """[R-17] (Ocyan 18/12 21:37Z) : chaque module a sa carte des fonctionnalités, lue avant de chercher un nouveau
+    module ou de déclarer un trou. RAPPELS.md et la section 5.3 du plan disent la règle, le modèle existe, chaque carte
+    a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent. Partiel : on ne vérifie
+    pas qu'une carte liste toutes les fonctionnalités du module."""
+    fautes = []
+    rappels = lire(racine, "docs/RAPPELS.md")
+    if "[R-17]" not in rappels or DOSSIER_R16 + "/" not in rappels:
+        fautes.append("docs/RAPPELS.md n'a plus la règle [R-17] (carte des fonctionnalités)")
+    if "### 5.3 La carte des fonctionnalités" not in lire(racine, PLAN_F20):
+        fautes.append("%s : section 5.3 (carte des fonctionnalités) absente" % PLAN_F20)
+    dossier = os.path.join(racine, DOSSIER_R16)
+    if not os.path.isfile(os.path.join(dossier, "MODELE.md")):
+        return fautes + ["%s/MODELE.md absent" % DOSSIER_R16]
+    for c in CARTES_R16:
+        if not os.path.isfile(os.path.join(dossier, c + ".md")):
+            fautes.append("%s/%s.md absent (carte des fonctionnalités)" % (DOSSIER_R16, c))
+    for f in sorted(os.listdir(dossier)):
+        if f.endswith(".md") and f != "MODELE.md":
+            texte = lire(racine, DOSSIER_R16 + "/" + f)
+            for s in SECTIONS_R16:
+                if s not in texte:
+                    fautes.append("%s/%s : « %s » absent" % (DOSSIER_R16, f, s))
+    return fautes
+
+
 TESTS = {
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
@@ -556,6 +615,8 @@ TESTS = {
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
     "trou_au_plan": t_trou_au_plan,
+    "rien_de_maison": t_rien_de_maison,
+    "carte_fonctionnalites": t_carte_fonctionnalites,
     "erreurs_connues": t_erreurs_connues,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
@@ -611,6 +672,10 @@ FIXTURES_PY = [
      remplacer("docs/RAPPELS.md", "Vérifier d'abord (skill", "Supposer (skill")),
     ("trou_au_plan", "tableau des trous retiré du plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| trouvé | trou | preuve |", "| trou |")),
+    ("rien_de_maison", "remplaçant de la garde de sortie retiré de la section 6.5",
+     remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| garde de sortie de Hermes (`empire-garde-sortie`", "| garde de sortie de Hermes (")),
+    ("carte_fonctionnalites", "carte sans sa version figée",
+     remplacer("docs/fonctionnalites/prefect.md", "Version figée", "Version")),
     ("erreurs_connues", "nouveau rôle sans ses pannes connues",
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",

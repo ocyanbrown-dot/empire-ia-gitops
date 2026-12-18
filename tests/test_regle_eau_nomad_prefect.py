@@ -1,5 +1,5 @@
 """[R-10] (Ocyan 18/12 18:15Z et 18:16Z) : l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis
-[R-17] (Ocyan 18/12 21:51Z, « parfait » aux workers Prefect lancés comme jobs Nomad), un job Nomad peut lancer un
+[R-18] (Ocyan 18/12 21:51Z, « parfait » aux workers Prefect lancés comme jobs Nomad), un job Nomad peut lancer un
 worker Prefect, mais sans machine imposée : ni contrainte sur le nom ou l'appareil, ni groupe de machines à part.
 Rouge avant le changement : le test refusait tout worker Prefect dans Nomad."""
 import os

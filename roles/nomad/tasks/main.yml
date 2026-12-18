@@ -33,7 +33,7 @@
     shell: /usr/sbin/nologin
   become: true
 
-# [R-17] Plafond CPU : la part réservée = puissance mesurée par Nomad x (100 - plafond) %. Premier passage (agent pas
+# [R-18] Plafond CPU : la part réservée = puissance mesurée par Nomad x (100 - plafond) %. Premier passage (agent pas
 # encore lancé) : la réservation fixe de group_vars sert, le passage suivant la remplace par la mesure.
 - name: Puissance CPU mesurée par Nomad sur cette machine (empreinte cpu.totalcompute)
   ansible.builtin.command: nomad node status -self -json
@@ -72,7 +72,7 @@
   become: true
   when: not (ansible_check_mode and nomad_conf.changed)
 
-# [R-17] Spread pour tout le cluster. default_scheduler_config (nomad.hcl) n'est lu qu'au premier démarrage du cluster ;
+# [R-18] Spread pour tout le cluster. default_scheduler_config (nomad.hcl) n'est lu qu'au premier démarrage du cluster ;
 # ensuite seule l'API officielle de configuration de l'ordonnanceur compte. Lu à chaque passage, imposé s'il diffère.
 - name: Configuration de l'ordonnanceur lue (API officielle)
   ansible.builtin.uri:

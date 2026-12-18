@@ -61,6 +61,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-20 | `plan_mise_en_service` | statique | FOCUS.md cite docs/PLAN_MISE_EN_SERVICE.md ; le plan garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison (objectif 0), ses goulots et les décisions d'Ocyan |
 | F-21 | `preuve_chevauche` | statique | FOCUS.md garde les mots d'Ocyan du 18/12 21:24Z (« OUI JE DIS OUI ») et « il repasse en tête » ; le plan dit la décision 1 tranchée |
+| F-22 | `rien_de_maison` | statique | partiel : FOCUS.md garde la décision 2 avec les mots d'Ocyan ; le plan garde sa définition du maison (section 6) et le remplaçant des 4 extensions (section 6.5) ; le compte des scripts reste dans `pieces_depot_listees` |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
@@ -83,6 +84,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-16 | `niveau_mesure_seulement` | statique | point 1 : aucun niveau ni compte sans le vérificateur indépendant (Sloth, Tech Insights), lecture et heure citées ; un chiffre du compteur maison porte l'avertissement [R-09] |
 | R-16 | `cause_verifiee_seulement` | statique | point 2 : aucune hypothèse envoyée comme cause ; vérifier d'abord (diagnosing-bugs) ou ne rien dire |
 | R-16 | `trou_au_plan` | statique | point 3 : le plan a sa section 12 et son tableau des trous (trouvé, preuve, module officiel, étape) ; point 4 renvoie à [R-15] |
-| R-17 | `nomad_par_defaut` | statique | RAPPELS.md garde les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z) et les quatre points |
-| R-17 | `hors_nomad_exception` | statique | tout fichier d'unité systemd (.service, .timer) ou compose posé par un rôle est une exception écrite (catégorie et raison) ou dans la liste figée « à migrer », qui ne peut pas grandir ; partiel : un conteneur lancé par une commande dans une tâche n'est pas vu |
-| R-17 | `nomad_reglages` | statique | le rôle nomad impose spread par l'API à chaque passage et réserve le CPU selon les plafonds (VPS 30, tour 85, portable 85) depuis la puissance mesurée par Nomad |
+| R-17 | `carte_fonctionnalites` | statique | partiel : la règle est dans RAPPELS.md et la section 5.3 du plan, le modèle docs/fonctionnalites/MODELE.md existe, chaque carte a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent ; l'exhaustivité d'une carte n'est pas vérifiée |
+| R-18 | `nomad_par_defaut` | statique | RAPPELS.md garde les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z) et les quatre points |
+| R-18 | `hors_nomad_exception` | statique | tout fichier d'unité systemd (.service, .timer) ou compose posé par un rôle est une exception écrite (catégorie et raison) ou dans la liste figée « à migrer », qui ne peut pas grandir ; partiel : un conteneur lancé par une commande dans une tâche n'est pas vu |
+| R-18 | `nomad_reglages` | statique | le rôle nomad impose spread par l'API à chaque passage et réserve le CPU selon les plafonds (VPS 30, tour 85, portable 85) depuis la puissance mesurée par Nomad |
