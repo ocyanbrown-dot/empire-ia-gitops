@@ -139,3 +139,14 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
       pool (aucune intégration officielle Prefect vers Nomad n'existe, rien d'inventé).
    4. Aucun travail perdu ni repris de zéro : un travail en cours se termine, ou s'arrête à un point de reprise
       (résultats Prefect persistés et cache, arrêt propre de Nomad) et reprend sur Nomad.
+19. [R-19] **18/12, savoir quelles fonctions chaque module réserve à sa version payante.**
+   Ocyan 18/12 21:56Z : « c'est tellement de l'enshiffication. trouve le module officiel le plus qualifié du marché qui
+   vient combler ce trou du au gatekeeping de nomad. techniquement il faudrait toujours savoir quelle module a une
+   version payante qui gatekeep les fonctionnalités comme sa on peut élargir davantage la recherche de module officiel
+   qualifié pour contrer le gate keeping des compagnies et l'enshittification. » Et : « il y a toujours des solutions
+   partout. il suffit d'être persévérent et positif. »
+   Chaque module a sa ligne dans la section « Fonctions payantes (open core) » de docs/REGISTRE_MODULES.md : son édition
+   payante, les fonctions qu'elle réserve, et pour chacune le module officiel libre qui la remplace, ou SANS OBJET avec
+   la raison, avec la source lue et sa date. Avant de déclarer une fonction impossible parce qu'elle est payante, on
+   cherche son remplaçant officiel libre et on l'écrit là. Le socle et les fondateurs d'abord, puis chaque module
+   avec sa carte des fonctionnalités ([R-17]).

@@ -688,6 +688,49 @@ def t_porte_llm_unique(racine):
     return fautes
 
 
+REGISTRE_R19 = "docs/REGISTRE_MODULES.md"
+TITRE_R19 = "## Fonctions payantes (open core)"
+ENTETE_R19 = ("| module | ligne du registre | dépôt | édition payante | fonctions réservées à la version payante "
+              "| remplaçant officiel libre | source lue (date) |")
+SOCLE_R19 = ("HashiCorp Nomad", "Prefect", "Prometheus", "Alertmanager", "Sloth", "Backstage", "Langfuse", "LiteLLM",
+             "Gatus", "Netdata", "Falco", "Headscale", "ntfy", "Ansible")
+
+
+def t_fonctions_payantes(racine):
+    """[R-19] (Ocyan 18/12 21:56Z, issue #187) : chaque module dit ce que sa version payante réserve et le module
+    officiel libre qui le remplace. RAPPELS.md garde ses mots ; le registre a sa section et son tableau ; chaque module
+    du socle et des fondateurs a sa ligne, avec l'édition payante, les fonctions réservées et la source remplies.
+    Partiel : on ne vérifie pas que la liste des fonctions payantes est complète."""
+    fautes = []
+    rappels = lire(racine, "docs/RAPPELS.md")
+    i = rappels.find("[R-19]")
+    if i < 0 or "enshittification" not in rappels[i:] or "Fonctions payantes (open core)" not in rappels[i:]:
+        fautes.append("docs/RAPPELS.md n'a plus la règle [R-19] avec les mots d'Ocyan du 18/12 21:56Z")
+    registre = lire(racine, REGISTRE_R19)
+    a = registre.find(TITRE_R19)
+    if a < 0:
+        return fautes + ["%s : section « %s » absente" % (REGISTRE_R19, TITRE_R19)]
+    b = registre.find("\n## ", a + 1)
+    section = registre[a:b if b > 0 else len(registre)]
+    if ENTETE_R19 not in section:
+        fautes.append("%s : tableau des fonctions payantes (7 colonnes) absent" % REGISTRE_R19)
+    lignes = {}
+    for l in section.splitlines():
+        cellules = [c.strip() for c in l.strip().strip("|").split("|")]
+        if l.startswith("| ") and len(cellules) == 7 and cellules[1].isdigit():
+            lignes[cellules[0]] = cellules
+    for m in SOCLE_R19:
+        trouve = [c for nom, c in lignes.items() if nom.startswith(m)]
+        if not trouve:
+            fautes.append("%s : %s n'a pas de ligne dans les fonctions payantes" % (REGISTRE_R19, m))
+            continue
+        c = trouve[0]
+        for k, quoi in ((3, "édition payante"), (4, "fonctions réservées"), (5, "remplaçant"), (6, "source lue")):
+            if not c[k]:
+                fautes.append("%s : ligne %s, case « %s » vide" % (REGISTRE_R19, m, quoi))
+    return fautes
+
+
 TESTS = {
     "porte_llm_unique": t_porte_llm_unique,
     "workers_prefect_nomad": t_workers_prefect_nomad,
@@ -701,6 +744,7 @@ TESTS = {
     "trou_au_plan": t_trou_au_plan,
     "rien_de_maison": t_rien_de_maison,
     "carte_fonctionnalites": t_carte_fonctionnalites,
+    "fonctions_payantes": t_fonctions_payantes,
     "erreurs_connues": t_erreurs_connues,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
@@ -765,6 +809,8 @@ FIXTURES_PY = [
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| trouvé | trou | preuve |", "| trou |")),
     ("rien_de_maison", "remplaçant de la garde de sortie retiré de la section 6.5",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| garde de sortie de Hermes (`empire-garde-sortie`", "| garde de sortie de Hermes (")),
+    ("fonctions_payantes", "Nomad retiré du tableau des fonctions payantes",
+     remplacer("docs/REGISTRE_MODULES.md", "| HashiCorp Nomad | 42 |", "| Autre | 42 |")),
     ("carte_fonctionnalites", "carte sans sa version figée",
      remplacer("docs/fonctionnalites/prefect.md", "Version figée", "Version")),
     ("erreurs_connues", "nouveau rôle sans ses pannes connues",
