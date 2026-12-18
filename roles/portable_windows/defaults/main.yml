@@ -58,3 +58,8 @@ mingit_portable_archive: >-
   {{ mingit_portable_depot }}/releases/download/v{{ mingit_version_portable }}.windows.1/MinGit-{{ mingit_version_portable }}-64-bit.zip
 mingit_portable_sha256: "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
 portable_outils: 'C:\empire-ia\outils'
+# [R-18] Plafond CPU du portable (Ocyan 18/12 19:23Z : « le PC portable peut également monter à 85 »), même valeur que
+# nomad_plafonds_cpu du rôle nomad. Pause sur batterie (Ocyan 18/12 21:51Z) : délai pour que le travail en cours finisse.
+portable_plafond_cpu: 85
+portable_pause_delai: 15m
+portable_nomad_adresse: http://100.64.0.3:4646

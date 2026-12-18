@@ -34,12 +34,16 @@ client {
   servers    = ["{{ nomad_serveur_adresse }}"]
 
   reserved {
-    cpu    = {{ nomad_cpu_reserve }}
+    # [R-18] plafond CPU de la machine : puissance mesurée par Nomad x (100 - plafond) %
+    cpu    = {{ nomad_cpu_reserve_mesuree | default(nomad_cpu_reserve) }}
     memory = {{ nomad_memoire_reserve }}
   }
 
   meta {
     appareil = "{{ inventory_hostname }}"
+    # [R-18] lus par le job prefect-worker (nomad/jobs) pour nommer le worker de cette machine ; ils ne la visent pas.
+    prefect_file   = "{{ prefect_file | default(inventory_hostname) }}"
+    prefect_limite = "{{ prefect_limite | default(2) }}"
   }
 
   # Avant un arrêt de l'appareil (redémarrage, portable débranché), Nomad déplace d'abord son travail ailleurs.
