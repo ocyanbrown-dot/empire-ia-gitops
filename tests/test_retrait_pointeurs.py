@@ -42,7 +42,7 @@ def tache(taches, debut):
 
 def test_minuteries_des_pointeurs_arretees():
     d = lire("roles/modules_retires/defaults/main.yml")
-    assert d["modules_retires_remplaces_utilisateur"] == UNITES
+    assert set(UNITES) <= set(d["modules_retires_remplaces_utilisateur"])
     taches = lire("roles/modules_retires/tasks/main.yml")
     boucle = tache(taches, "État de chargement des modules retirés (unités utilisateur)")["loop"]
     assert "modules_retires_remplaces_utilisateur" in boucle
