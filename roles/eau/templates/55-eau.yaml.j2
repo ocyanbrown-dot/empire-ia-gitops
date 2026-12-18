@@ -9,5 +9,7 @@ external-endpoints:
   # Issue #35 : même cause, eau_mesure.py pointe par gatus_pointer.sh (battements_<nom>) ; en group eau, 404.
   - {name: eau-vps-sous-25, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
   - {name: eau-ecart, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
+  # 18/12 : 3e condition de l'eau, aucune machine au swap saturé (>= 90 %) ; rouge aussi si le swap est illisible.
+  - {name: eau-swap, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 10m}, alerts: [{type: custom, failure-threshold: 3}]}
   # Lot zéro maison (17/12) : rouge tant qu'il reste une seule pièce maison sur le VPS ou la tour (inventaire osquery).
   - {name: zero-maison, group: maison, token: "${GATUS_TOKEN}", alerts: [{type: custom, failure-threshold: 1}]}
