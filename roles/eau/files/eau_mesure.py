@@ -117,18 +117,26 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
     return out
 
 
+def travail(m):
+    """Travail de nos services : CPU occupé moins la part prise par l'hyperviseur (steal). Ocyan 18/12 14:10Z « Oui aux
+    deux » : le VPS est jugé sur le travail de nos services, la part de l'hébergeur (crédits CPU de Hostinger, qu'aucun
+    module ne contrôle) est affichée à côté. Même mesure pour l'écart : il compare la charge de nos services."""
+    return round(max(0.0, m["cpu_pct"] - m.get("steal_pct", 0.0)), 1)
+
+
 def juger(mesures, conf):
     """Verdicts des deux sondes : (vps_ok, vps_raison, ecart_ok, ecart_raison, ecart)."""
     plafond = float(conf.get("vps_max_pct", 25))
     seuil = float(conf.get("ecart_max_points", 30))
     v = mesures.get(conf.get("machine_vps", "vps"), {})
     if "cpu_pct" in v:
-        vps_ok = v["cpu_pct"] < plafond
-        vps_raison = "VPS à %.1f %% de CPU (plafond %.0f %%)" % (v["cpu_pct"], plafond)
+        vps_ok = travail(v) < plafond
+        vps_raison = "travail des services du VPS %.1f %% (plafond %.0f %%) ; à côté, part de l'hébergeur %.1f %%, " \
+                     "total %.1f %%" % (travail(v), plafond, v.get("steal_pct", 0.0), v["cpu_pct"])
     else:
         vps_ok, vps_raison = False, "VPS illisible : %s" % v.get("erreur", "pas déclaré")
     illisibles = [n for n, m in mesures.items() if "cpu_pct" not in m]
-    lues = {n: m["cpu_pct"] for n, m in mesures.items() if "cpu_pct" in m}
+    lues = {n: travail(m) for n, m in mesures.items() if "cpu_pct" in m}
     ecart = round(max(lues.values()) - min(lues.values()), 1) if len(lues) >= 2 else None
     if illisibles:
         ecart_ok = False
@@ -139,7 +147,8 @@ def juger(mesures, conf):
         haut = max(lues, key=lues.get)
         bas = min(lues, key=lues.get)
         ecart_ok = ecart <= seuil
-        ecart_raison = "écart %.1f points (%s %.1f %%, %s %.1f %%), seuil %.0f" % (ecart, haut, lues[haut], bas, lues[bas], seuil)
+        ecart_raison = "écart %.1f points de travail des services (%s %.1f %%, %s %.1f %%), seuil %.0f" % (
+            ecart, haut, lues[haut], bas, lues[bas], seuil)
     return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
 
 
@@ -276,11 +285,14 @@ def tester():
             {"ram_pct": 1.0, "ram_gio": 1.0, "swap_pct": 0.0, "swap_gio": 0.0}):
         ko.append("mémoire absente")
     v = juger(m, {"vps_max_pct": 25, "ecart_max_points": 30})
-    if not v[0] or v[2] or v[4] != 50.0:
+    if not v[0] or v[2] or v[4] != 54.0:
         ko.append("verdict écart %r" % (v,))
     v = juger({"vps": {"cpu_pct": 30.0}, "tour": {"cpu_pct": 35.0}}, {})
     if v[0] or not v[2]:
         ko.append("verdict plafond %r" % (v,))
+    v = juger({"vps": {"cpu_pct": 46.0, "steal_pct": 23.5}, "tour": {"cpu_pct": 29.0}}, {})
+    if not v[0] or "travail des services du VPS 22.5 %" not in v[1] or "part de l'hébergeur 23.5 %" not in v[1]:
+        ko.append("verdict sans la part de l'hébergeur %r" % (v,))
     m2 = mesurer({"vps": {"url": "http://absent"}}, lire_fn=lire_faux, dormir=lambda s: None)
     v = juger(dict(m2, tour={"cpu_pct": 5.0}), {})
     if v[0] or v[2] or "illisible" not in v[3]:
