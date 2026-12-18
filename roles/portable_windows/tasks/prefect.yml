@@ -60,6 +60,56 @@
     - {src: production_flux/files/deployer_flux.py, dest: flux\deployer_flux.py}
   loop_control: {label: "{{ item.dest }}"}
 
+# Eau (coordination 18/12 17:19Z) : vrai travail récurrent du portable, la recherche de secrets par TruffleHog dans
+# l'historique du dépôt public. Archives officielles vérifiées par leur somme SHA-256, décompressées une fois.
+- name: Dossiers de TruffleHog, de MinGit et du flux des secrets
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ portable_outils }}\\trufflehog"
+    - "{{ portable_outils }}\\mingit"
+    - "{{ prefect_portable_dossier }}\\secrets"
+
+- name: Archives officielles de TruffleHog et de MinGit téléchargées et vérifiées
+  ansible.windows.win_get_url:
+    url: "{{ item.url }}"
+    dest: "{{ item.dest }}"
+    checksum: "{{ item.sha256 }}"
+    checksum_algorithm: sha256
+    timeout: 120
+  loop:
+    - url: "{{ trufflehog_portable_archive }}"
+      dest: "{{ portable_outils }}\\trufflehog\\trufflehog-{{ trufflehog_version_portable }}.tar.gz"
+      sha256: "{{ trufflehog_portable_sha256 }}"
+    - url: "{{ mingit_portable_archive }}"
+      dest: "{{ portable_outils }}\\mingit\\MinGit-{{ mingit_version_portable }}.zip"
+      sha256: "{{ mingit_portable_sha256 }}"
+  loop_control: {label: "{{ item.url | basename }}"}
+  register: portable_outils_archives
+  until: portable_outils_archives is succeeded
+  retries: 5
+  delay: 15
+
+# tar.exe (bsdtar) est livré avec Windows 10 et 11 : il lit le .tar.gz officiel sans outil ajouté.
+- name: TruffleHog décompressé (trufflehog.exe)
+  ansible.windows.win_command: >-
+    tar.exe -xzf trufflehog-{{ trufflehog_version_portable }}.tar.gz trufflehog.exe
+  args:
+    chdir: "{{ portable_outils }}\\trufflehog"
+    creates: "{{ portable_outils }}\\trufflehog\\trufflehog.exe"
+
+- name: MinGit décompressé (cmd\git.exe)
+  community.windows.win_unzip:
+    src: "{{ portable_outils }}\\mingit\\MinGit-{{ mingit_version_portable }}.zip"
+    dest: "{{ portable_outils }}\\mingit"
+    creates: "{{ portable_outils }}\\mingit\\cmd\\git.exe"
+
+- name: Flux des secrets posé (le même fichier que sur le VPS et la tour)
+  ansible.windows.win_copy:
+    src: "{{ role_path }}/../prefect_worker/files/fuites_depot.py"
+    dest: "{{ prefect_portable_dossier }}\\secrets\\fuites_depot.py"
+
 - name: Serveur Prefect de la tour joignable depuis le portable (maillage)
   ansible.windows.win_uri:
     url: "{{ prefect_portable_api_url }}/health"
@@ -83,6 +133,31 @@
   loop_control: {label: "{{ item.argv[0] }}"}
   register: portable_prefect_deploi
   changed_when: false
+  when: portable_prefect_serveur.status_code | default(0) == 200
+
+# Toutes les heures sur la file portable : seul le portable le prend (sur le secteur ; sur batterie, le passage attend).
+- name: Déploiement du flux des secrets sur la file portable (toutes les heures)
+  ansible.windows.win_command:
+    argv:
+      - "{{ prefect_portable_uv }}\\outils\\prefect\\Scripts\\python.exe"
+      - fuites_depot.py
+      - --deployer
+      - --pool
+      - "{{ prefect_portable_pool }}"
+      - --file
+      - "{{ prefect_portable_file }}"
+      - --dossier
+      - "{{ prefect_portable_dossier }}\\secrets"
+      - --trufflehog
+      - "{{ portable_outils }}\\trufflehog\\trufflehog.exe"
+      - --git-dossier
+      - "{{ portable_outils }}\\mingit\\cmd"
+    chdir: "{{ prefect_portable_dossier }}\\secrets"
+  environment:
+    PREFECT_API_URL: "{{ prefect_portable_api_url }}"
+  register: portable_secrets_deploi
+  changed_when: false
+  failed_when: portable_secrets_deploi.rc != 0 or 'SECRETS_DEPLOI' not in portable_secrets_deploi.stdout
   when: portable_prefect_serveur.status_code | default(0) == 200
 
 - name: Worker Prefect du portable, seulement sur le secteur (tâche planifiée Windows)
