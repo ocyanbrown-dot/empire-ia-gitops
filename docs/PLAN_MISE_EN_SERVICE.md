@@ -502,14 +502,17 @@ DevLake), pas le CPU.
    Gateway (168), new-api (170) et Higress (172) sont écartés : la session GitOps les marque ainsi au registre, avec ses
    mots. TensorZero (167) attend sa carte des fonctionnalités, au cas où elle montre un travail que personne d'autre
    ne fait. On n'y revient plus.
-4. **Tech Insights, PostgreSQL et plugin Prometheus de Backstage** (227, 392, 393) : le registre les dit non décidé ou
-   sans fiche, mais Ocyan a dit oui le 17/12 14:20 et [F-19] les nomme. Recommandation : confirmer ; la session écrit
-   leurs fiches.
-5. **Les nouveaux modules officiels pour sortir le maison :** NeMo Guardrails (ou Guardrails AI, déjà décidé),
-   Airbyte source-instagram par PyAirbyte, Evidence, process-exporter, resticprofile, dorny/paths-filter,
-   GitHub Issue Forms, terraform-provider-prefect, et DevLake ou rien pour DORA. Recommandation : oui à tous sauf DevLake,
-   trop lourd pour la RAM de la tour ; garder les délais DORA dans Prometheus par les mesures d'ansible-pull déjà en
-   place, ce qui laisse `delais.py` à remplacer par un exporter officiel encore à trouver.
+4. **Tech Insights, PostgreSQL et plugin Prometheus de Backstage** (227, 392, 393) : DÉCIDÉ, rien à reposer. Ocyan
+   l'a déjà dit le 18/12 18:13Z : « Donc, j'ai dit oui à tout. » (Backstage sur la tour avec PostgreSQL, Tech Insights,
+   le plugin Prometheus et toutes ses extensions ; colonne `decide_par` de `docs/SLO_MODULES.json`). Reste du travail
+   de la session : écrire leurs 3 fiches. Le plugin Prometheus est celui de Roadie (section 6.5).
+5. **Les nouveaux modules officiels pour sortir le maison** (la prochaine à poser). Depuis [F-22], chacun ne se pose que
+   par ses réglages : NVIDIA NeMo Guardrails (rails en YAML et Colang ; Guardrails AI demande un `config.py` Python),
+   Airbyte source-instagram lancé par PyAirbyte depuis un flux Prefect d'enchaînement, Evidence (requêtes SQL
+   versionnées), ncabatoff/process-exporter, creativeprojects/resticprofile, dorny/paths-filter, GitHub Issue Forms,
+   PrefectHQ/terraform-provider-prefect, et Apache DevLake ou rien pour les délais DORA. Recommandation : oui à tous
+   sauf DevLake, trop lourd pour la RAM de la tour ; `delais.py` attend alors un exporter officiel, cherché d'abord dans
+   la carte des fonctionnalités de Prometheus et d'ansible ([R-17]).
 6. **Les étapes d'Ocyan, en une séance :** installer Ubuntu sur les portables du père ([R-02], dès que l'eau est stable :
    `slo-eau-alertes` était rouge à 15:37 ET) ; jeton de l'app Meta ; connexions OAuth de Postiz (Instagram,
    Facebook, TikTok), YouTube Analytics et Onyx (Gmail, Drive, GitHub, Slack) ; jeton Shopify ; connexion DSers ;
@@ -549,7 +552,7 @@ DevLake), pas le CPU.
   créé après la règle a son fichier `docs/erreurs_connues/<rôle>.md`.
 
 Changements de la v4 (18/12 vers 17:05 ET) : décision 3 tranchée par Ocyan (22:02Z, [F-23]) ; remplaçants des 4
-extensions acceptés (22:02Z).
+extensions acceptés (22:02Z) ; décision 4 déjà prise le 18/12 18:13Z, marquée ; décision 5 refaite selon [F-22].
 
 Changements de la v3 (18/12 vers 17:10 ET) : décision 2 prise (rien de maison pendant la construction, [F-22]) ;
 ce qui reste et ce qui sort (section 6) ; les 4 extensions et leur remplaçant (section 6.5) ; carte des fonctionnalités
