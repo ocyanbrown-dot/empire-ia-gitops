@@ -1,7 +1,7 @@
 ---
 hashicorp_depot: https://apt.releases.hashicorp.com
 nomad_utilisateur_calcul: calcul
-# [R-17] Plafonds CPU d'Ocyan (18/12 19:23Z) : la part de chaque machine que Nomad peut donner au travail. La réservation
+# [R-18] Plafonds CPU d'Ocyan (18/12 19:23Z) : la part de chaque machine que Nomad peut donner au travail. La réservation
 # CPU du client (bloc reserved) est calculée depuis la puissance que Nomad mesure lui-même (cpu.totalcompute).
 nomad_plafonds_cpu:
   vps: 30

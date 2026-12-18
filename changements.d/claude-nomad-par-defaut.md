@@ -1,6 +1,6 @@
-### Intégration : Nomad distribue tout le travail par défaut ([R-17])
+### Intégration : Nomad distribue tout le travail par défaut ([R-18])
 
-- Règle [R-17] dans docs/RAPPELS.md avec les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z).
+- Règle [R-18] dans docs/RAPPELS.md avec les mots d'Ocyan (18/12 21:42Z, 21:43Z, 21:44Z).
 - Rôle nomad : spread, débordement mémoire et préemption imposés à chaque passage par l'API officielle de
   l'ordonnanceur (default_scheduler_config n'est lu qu'au premier démarrage du cluster) ; réservation CPU des clients
   calculée depuis la puissance mesurée par Nomad (cpu.totalcompute) selon les plafonds VPS 30 %, tour 85 %, portable 85 %.

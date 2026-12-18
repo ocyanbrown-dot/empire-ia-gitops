@@ -1,4 +1,4 @@
-"""[R-17] (Ocyan 18/12 21:51Z : « possible de juste mettre sur pause + reprise automatique dès qu'il est re sur
+"""[R-18] (Ocyan 18/12 21:51Z : « possible de juste mettre sur pause + reprise automatique dès qu'il est re sur
 secteur? ») : le portable est dans le groupe de machines « default » (un travail sans machine imposée peut y aller),
 sa réservation CPU suit le plafond de 85 % mesuré par Nomad, et le Planificateur de tâches de Windows le met en pause
 au débranchement (nomad node drain -enable : plus rien de neuf, le travail en cours finit dans le délai) puis le reprend

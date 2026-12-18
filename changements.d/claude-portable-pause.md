@@ -1,4 +1,4 @@
-### Intégration : portable dans le groupe « default », pause sur batterie et reprise au secteur ([R-17])
+### Intégration : portable dans le groupe « default », pause sur batterie et reprise au secteur ([R-18])
 
 - Le portable rejoint le groupe de machines « default » : un travail sans machine imposée peut y être placé.
 - Réservation CPU du portable au plafond de 85 %, calculée depuis la puissance mesurée par Nomad.

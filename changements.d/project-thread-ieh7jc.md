@@ -24,3 +24,9 @@ Test rouge d'abord : `tests/test_regle_plan_mise_en_service.py` (échoue sur mai
 - Quota Claude : le squelette retire les appels des machines ; le travail de la session qui installe reste à mesurer.
 
 Test rouge d'abord : `tests/test_regle_erreurs_connues.py` (échoue sur main : ni le test, ni le modèle, ni le rappel).
+
+## 18/12 : plan v3, rien de maison pendant la construction ([F-22]) et carte des fonctionnalités ([R-17])
+- FOCUS point 5 : décision 2 d'Ocyan écrite ([F-22]) ; définition du maison et remplaçant des 4 extensions dans le
+  plan (sections 6 et 6.5) ; décision 3 refaite avec la garde de sortie dans la porte LLM.
+- FOCUS point 6 : carte des fonctionnalités ([R-17], section 5.3), modèle et 5 premières cartes (Prefect, Prometheus,
+  Backstage, Hermes Agent, MediaPipe) ; tests rien_de_maison et carte_fonctionnalites.

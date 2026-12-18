@@ -5,7 +5,7 @@ name       = "portable"
 bind_addr  = {% raw %}"{{ GetInterfaceIP \"Tailscale\" }}"{% endraw %}
 client {
   enabled    = true
-  # [R-17] groupe « default » : un travail sans machine imposée peut y aller (Nomad ne place hors du groupe « default »
+  # [R-18] groupe « default » : un travail sans machine imposée peut y aller (Nomad ne place hors du groupe « default »
   # que les jobs qui le visent). Plafond 85 % : réservation = puissance mesurée par Nomad x 15 %.
   node_pool  = "default"
   node_class = "portable"

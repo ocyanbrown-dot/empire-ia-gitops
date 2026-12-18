@@ -64,7 +64,7 @@
     dest: "{{ nomad_dossier }}\\bin"
     creates: "{{ nomad_dossier }}\\bin\\nomad.exe"
 
-# [R-17] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - 85) %, réservée dans le client. Premier
+# [R-18] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - 85) %, réservée dans le client. Premier
 # passage (agent pas encore lancé) : aucune réservation, le passage suivant la pose.
 - name: Puissance CPU mesurée par Nomad sur le portable (empreinte cpu.totalcompute)
   ansible.windows.win_command: >-
@@ -99,7 +99,7 @@
         arguments: "agent -config {{ nomad_dossier }}\\config"
     # Démarre au démarrage, à l'ouverture de session, et à chaque changement de source d'alimentation
     # (journal Système, Microsoft-Windows-Kernel-Power, événement 105) : rebranché = relancé.
-    # [R-17] Débranché : l'agent n'est plus tué (pause par drain, tâches EmpireIA-Nomad-Batterie et -Secteur
+    # [R-18] Débranché : l'agent n'est plus tué (pause par drain, tâches EmpireIA-Nomad-Batterie et -Secteur
     # ci-dessous) ; au démarrage sur batterie, Windows refuse encore de le lancer.
     triggers:
       - type: boot
@@ -117,7 +117,7 @@
     state: present
     enabled: true
 
-# [R-17] Pause sur batterie, reprise au secteur (Ocyan 18/12 21:51Z). Fonctions officielles de Nomad (open source) :
+# [R-18] Pause sur batterie, reprise au secteur (Ocyan 18/12 21:51Z). Fonctions officielles de Nomad (open source) :
 # drain -enable = plus aucun travail neuf, le travail en cours (batch) finit dans le délai, les services partent
 # ailleurs ; drain -disable = le portable redevient éligible. Déclenché par le Planificateur de tâches sur l'événement
 # 105 de Kernel-Power filtré par AcOnline. Figer une tâche en cours (nomad alloc pause) est réservé à Nomad Enterprise.

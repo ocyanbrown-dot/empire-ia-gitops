@@ -1,4 +1,4 @@
-# [R-17] Services d'avant la règle (18/12 21:42Z), hors Nomad, à passer en jobs Nomad au fil du plan.
+# [R-18] Services d'avant la règle (18/12 21:42Z), hors Nomad, à passer en jobs Nomad au fil du plan.
 # Liste figée : elle ne peut que descendre (ci/regles/regles.py, A_MIGRER_MAX). Un service migré sort de cette liste.
 roles/coordination_github/templates/questions-ocyan.service.j2
 roles/coordination_github/templates/questions-ocyan.timer.j2

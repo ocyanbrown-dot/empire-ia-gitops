@@ -1,4 +1,4 @@
-# [R-17] Services hors Nomad permis, chacun avec sa catégorie et sa raison.
+# [R-18] Services hors Nomad permis, chacun avec sa catégorie et sa raison.
 # Format : chemin | catégorie | raison. Catégories : fichiers-machine, sonde-noyau, cerveau-hermes, entree-internet.
 roles/ansible_pull/templates/empire-gitops.service.j2 | fichiers-machine | applique le dépôt sur cette machine (ansible-pull)
 roles/ansible_pull/templates/empire-gitops.timer.j2 | fichiers-machine | déclenche ansible-pull sur cette machine
