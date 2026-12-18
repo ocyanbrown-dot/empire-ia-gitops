@@ -11,6 +11,8 @@ endpoints:
   # Lot « eau » (17/12) : un seul pool « eau », chaque worker écoute la file à son nom ; READY = son worker l'écoute.
   - {name: prefect-worker-tour, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/eau/queues/tour", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"], alerts: [{type: custom}]}
   - {name: prefect-worker-vps, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/eau/queues/vps", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"], alerts: [{type: custom}]}
+  # Portable : calcule seulement sur le secteur ; sur batterie la file n'est pas prête, ce n'est pas une panne (pas d'alerte).
+  - {name: prefect-worker-portable, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/eau/queues/portable", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"]}
 external-endpoints:
   # Rouge dès qu'une alerte Falco WARNING ou plus arrive (falcosidekick, à l'instant). Le bilan root toutes les 5 min
   # redit la raison en clair, remet le vert quand plus rien n'arrive, et sert de battement : 20 min sans bilan = rouge.

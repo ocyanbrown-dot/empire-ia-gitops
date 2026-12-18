@@ -18,6 +18,7 @@ Déploiements (deployer_flux.py) : etape/vps, etape/tour (travaux placés sur le
 """
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -189,7 +190,7 @@ def ecrire_dm(promesse: str, mot: str, regles_dm: str) -> str:
 def etape(nom: str, parametres: dict | None = None):
     """Travail placé sur une machine par le flux « reel ». Rend son résultat dans le message de l'état (lu par le parent)."""
     parametres = parametres or {}
-    machine = os.uname().nodename
+    machine = platform.node()  # os.uname() n'existe pas sous Windows (worker du portable)
     if nom == "mesure_gpu":
         res = {"machine": machine}
         smi = shutil.which("nvidia-smi")

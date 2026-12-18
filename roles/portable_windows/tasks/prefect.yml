@@ -1,0 +1,120 @@
+---
+# Eau : le portable prend du travail déplaçable. Modules officiels seulement : uv (astral-sh/uv) installe Prefect
+# (PrefectHQ/prefect) ; le worker tourne en tâche planifiée Windows, seulement sur le secteur (comme Nomad).
+- name: Dossiers du worker Prefect du portable
+  ansible.windows.win_file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ prefect_portable_uv }}\\bin"
+    - "{{ prefect_portable_dossier }}\\canari"
+    - "{{ prefect_portable_dossier }}\\flux"
+    - "{{ prefect_portable_profil_systeme }}"
+
+- name: Archive officielle de uv téléchargée, vérifiée par son .sha256
+  ansible.windows.win_get_url:
+    url: "{{ uv_portable_archive }}"
+    dest: "{{ prefect_portable_uv }}\\uv-{{ uv_version_portable }}.zip"
+    checksum_url: "{{ uv_portable_archive }}.sha256"
+    checksum_algorithm: sha256
+    timeout: 60
+  register: portable_uv_archive
+  until: portable_uv_archive is succeeded
+  retries: 5
+  delay: 15
+
+- name: Archive de uv décompressée (uv.exe)
+  community.windows.win_unzip:
+    src: "{{ prefect_portable_uv }}\\uv-{{ uv_version_portable }}.zip"
+    dest: "{{ prefect_portable_uv }}\\bin"
+    creates: "{{ prefect_portable_uv }}\\bin\\uv.exe"
+
+- name: Prefect installé par uv (même version que la tour)
+  ansible.windows.win_command: >-
+    "{{ prefect_portable_uv }}\bin\uv.exe" tool install prefect=={{ prefect_version_portable }} --python 3.12
+  environment:
+    UV_TOOL_DIR: "{{ prefect_portable_uv }}\\outils"
+    UV_TOOL_BIN_DIR: "{{ prefect_portable_uv }}\\bin"
+    UV_PYTHON_INSTALL_DIR: "{{ prefect_portable_uv }}\\python"
+  register: portable_prefect_install
+  changed_when: "'Installed' in portable_prefect_install.stderr"
+
+- name: Profil Prefect du compte SYSTEM (adresse du serveur de la tour par le maillage, résultats gardés)
+  ansible.windows.win_copy:
+    dest: "{{ prefect_portable_profil_systeme }}\\profiles.toml"
+    content: |
+      # Géré par GitOps (rôle portable_windows).
+      active = "eau"
+
+      [profiles.eau]
+      PREFECT_API_URL = "{{ prefect_portable_api_url }}"
+      PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
+
+- name: Flux canari et flux d'étape posés (les mêmes fichiers que sur le VPS et la tour)
+  ansible.windows.win_copy:
+    src: "{{ role_path }}/../{{ item.src }}"
+    dest: "{{ prefect_portable_dossier }}\\{{ item.dest }}"
+  loop:
+    - {src: prefect_worker/files/canari_prefect.py, dest: canari\canari_prefect.py}
+    - {src: production_flux/files/flux_reel.py, dest: flux\flux_reel.py}
+    - {src: production_flux/files/deployer_flux.py, dest: flux\deployer_flux.py}
+  loop_control: {label: "{{ item.dest }}"}
+
+- name: Serveur Prefect de la tour joignable depuis le portable (maillage)
+  ansible.windows.win_uri:
+    url: "{{ prefect_portable_api_url }}/health"
+    status_code: 200
+  register: portable_prefect_serveur
+  failed_when: false
+
+# Même code que le worker de la tour : déploiement sur la file de cette machine. Serveur injoignable : rien de déployé,
+# la sonde Gatus prefect-worker-portable reste rouge et le passage suivant réessaie.
+- name: Déploiement du canari et de l'étape sur la file portable
+  ansible.windows.win_command:
+    argv: "{{ [prefect_portable_uv ~ '\\outils\\prefect\\Scripts\\python.exe'] + item.argv }}"
+    chdir: "{{ prefect_portable_dossier }}\\{{ item.dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_portable_api_url }}"
+  loop:
+    - {dossier: canari, argv: [canari_prefect.py, --deployer, --pool, "{{ prefect_portable_pool }}", --file,
+                               "{{ prefect_portable_file }}", --dossier, "{{ prefect_portable_dossier }}\\canari"]}
+    - {dossier: flux, argv: [deployer_flux.py, --pool, "{{ prefect_portable_pool }}", --file, "{{ prefect_portable_file }}",
+                             --dossier, "{{ prefect_portable_dossier }}\\flux"]}
+  loop_control: {label: "{{ item.argv[0] }}"}
+  register: portable_prefect_deploi
+  changed_when: false
+  when: portable_prefect_serveur.status_code | default(0) == 200
+
+- name: Worker Prefect du portable, seulement sur le secteur (tâche planifiée Windows)
+  community.windows.win_scheduled_task:
+    name: EmpireIA-Prefect
+    actions:
+      - path: "{{ prefect_portable_uv }}\\bin\\prefect.exe"
+        arguments: >-
+          worker start --pool {{ prefect_portable_pool }} --work-queue {{ prefect_portable_file }}
+          --work-queue {{ prefect_portable_file_commune }} --name {{ prefect_portable_worker }} --type process
+          --limit {{ prefect_portable_limite }}
+    # Mêmes déclencheurs que Nomad : démarrage, ouverture de session, rebranchement (Kernel-Power 105).
+    triggers:
+      - type: boot
+      - type: logon
+      - type: event
+        subscription: >-
+          <QueryList><Query Id="0" Path="System">
+          <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=105]]</Select>
+          </Query></QueryList>
+    username: SYSTEM
+    run_level: highest
+    disallow_start_if_on_batteries: true
+    stop_if_going_on_batteries: true
+    execution_time_limit: PT0S
+    restart_count: 999
+    restart_interval: PT1M
+    state: present
+    enabled: true
+
+- name: Worker Prefect démarré tout de suite (Windows refuse si le portable est sur batterie)
+  ansible.windows.win_command: schtasks /Run /TN EmpireIA-Prefect
+  register: portable_prefect_lance
+  changed_when: portable_prefect_lance.rc == 0
+  failed_when: false

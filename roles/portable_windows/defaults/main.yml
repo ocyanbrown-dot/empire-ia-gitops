@@ -17,3 +17,23 @@ windows_exporter_sommes: "https://github.com/prometheus-community/windows_export
 windows_exporter_dossier: 'C:\empire-ia\windows_exporter'
 windows_exporter_collecteurs: cpu,memory,pagefile,os,system,logical_disk,net
 windows_exporter_lecteur: 100.64.0.1
+# Eau, worker Prefect du portable (coordination 18/12 16:03Z ; Ocyan 18/12 « Mon portable a le meilleure cpu et il est
+# branché en ce moment ») : même Prefect que la tour (PrefectHQ/prefect), installé par uv (astral-sh/uv, archive Windows
+# officielle vérifiée par son .sha256), dans le pool « eau » : file portable + file commune, limite 2.
+# renovate: datasource=github-releases depName=astral-sh/uv
+uv_version_portable: "0.13.16"
+uv_portable_archive: "https://github.com/astral-sh/uv/releases/download/{{ uv_version_portable }}/uv-x86_64-pc-windows-msvc.zip"
+# renovate: datasource=pypi depName=prefect
+prefect_version_portable: "3.9.8"
+prefect_portable_dossier: 'C:\empire-ia\prefect'
+prefect_portable_uv: 'C:\empire-ia\uv'
+# Le serveur de la tour n'écoute que sur 127.0.0.1 ; tailscale serve (rôle maillage_serve) le relaie sur 100.64.0.2:4200,
+# adresse du maillage seulement (jamais l'IP publique ni le réseau local).
+prefect_portable_api_url: http://100.64.0.2:4200/api
+prefect_portable_pool: eau
+prefect_portable_file: portable
+prefect_portable_file_commune: commun
+prefect_portable_worker: portable-1
+prefect_portable_limite: 2
+# Profil Prefect du compte SYSTEM (celui de la tâche planifiée) : le worker lit l'adresse du serveur ici.
+prefect_portable_profil_systeme: 'C:\Windows\System32\config\systemprofile\.prefect'
