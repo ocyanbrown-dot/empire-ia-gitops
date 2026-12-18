@@ -47,6 +47,18 @@
       "dependencyDashboardApproval": false
     },
     {
+      "description": "Images qui gardent des données (bases de données, files, stockage) : aucune mise à jour sans approbation dans le tableau de Renovate, quel que soit son type. Le 17/12, la montée #73 de FalkorDB v4.24.1 à 6.2.1 a fusionné, et la 6.2.1 ne relisait pas le volume écrit par la v4 (« effects buffer is version 2, this build reads 3 ») : Graphiti en panne et ansible-pull en code 2 jusqu'au retour à la v4.24.1 (PR 87). Une montée de ces images passe par une migration du volume, approuvée.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "/(^|/)(falkordb|redis|valkey|redis-stack|postgres|postgresql|pgvector|timescaledb|clickhouse-server|clickhouse|mysql|mariadb|mongo|mongodb|minio|qdrant|neo4j|elasticsearch|opensearch|etcd|nats|rabbitmq|influxdb|prometheus|loki|consul|vault|openbao)$/"
+      ],
+      "dependencyDashboardApproval": true,
+      "automerge": false,
+      "groupName": null
+    },
+    {
       "description": "Le Python de la CI suit celui d'Ubuntu 24.04 du VPS (3.12) : Renovate ne le monte pas (PR #54 : Python 3.15 casse ansible-core 2.21, AttributeError dataclasses._is_type). Il bouge avec le VPS, par une PR humaine.",
       "matchManagers": [
         "github-actions"
