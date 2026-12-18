@@ -280,8 +280,25 @@ def t_eau_nomad_prefect(racine):
     return fautes
 
 
+PHRASE_F17 = "reprend la mise en service complète de tous les modules confondus dans le bon ordre"
+
+
+def t_mise_en_service_complete(racine):
+    """[R-11] (Ocyan 18/12 18:54Z) : la consigne de mise en service complète, zéro maison, est écrite dans FOCUS.md
+    ([F-17], qui remplace le périmètre de [F-12]) et dans RAPPELS.md, chargés par Hermes."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
+        if PHRASE_F17 not in lire(racine, doc):
+            fautes.append("%s ne cite pas la consigne d'Ocyan du 18/12 18:54Z (« %s »)" % (doc, PHRASE_F17))
+    if "[F-17]" not in focus or "Périmètre remplacé le 18/12 18:54Z par [F-17]" not in focus:
+        fautes.append("docs/FOCUS.md ne dit pas que [F-17] remplace le périmètre de [F-12]")
+    return fautes
+
+
 TESTS = {
     "eau_nomad_prefect": t_eau_nomad_prefect,
+    "mise_en_service_complete": t_mise_en_service_complete,
     "focus_par_lot": t_focus_par_lot,
     "hermes_charge_focus_rappels": t_hermes_charge_focus_rappels,
     "pieces_depot_listees": t_pieces_depot_listees,
@@ -317,6 +334,8 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("mise_en_service_complete", "consigne du 18/12 18:54Z retirée de FOCUS.md",
+     remplacer("docs/FOCUS.md", "« reprend la mise en service complète", "« reprend la")),
     ("eau_nomad_prefect", "worker Prefect forcé dans un job Nomad",
      ajouter_fichier("nomad/jobs/prefect-worker.nomad.hcl", 'job "w" { group "g" { task "t" { driver = "raw_exec"\n'
                      '  config { command = "prefect" args = ["worker", "start"] } } } }\n')),
