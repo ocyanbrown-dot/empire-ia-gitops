@@ -297,7 +297,10 @@
         argv:
           - python3
           - -c
-          - "import json,sys; d=json.load(open(sys.argv[1])); assert set(d['machines'])=={'vps','tour'} and d['vps_max_pct']==25, d; print('ok')"
+          - >-
+            import json,sys; d=json.load(open(sys.argv[1]));
+            assert set(d['machines'])=={'vps','tour','portable'} and d['machines_attendues']==['vps','tour','portable'] and d['vps_max_pct']==25, d;
+            print('ok')
           - "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
       changed_when: false
 
