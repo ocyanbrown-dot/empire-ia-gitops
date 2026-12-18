@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Preuve de la règle « eau » (Ocyan 16/12 18:40, 17/12 13:22 « donc l'eau en priorité ») : chaque machine au même % de
-sa capacité, VPS sous 25 % de CPU.
+"""Preuve de la règle « eau » (Ocyan 16/12 18:40, 17/12 13:22 « donc l'eau en priorité ») ; plafonds d'Ocyan du 18/12
+14:23 ET : VPS sous 30 % de CPU, tour et portable jusqu'à 85 %.
 
 Colle seulement : la mesure est celle de prometheus/node_exporter (déjà en service sur chaque machine), la preuve est
 Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « eau », une file par machine) et Nomad
 (spread). Ce script lit node_exporter deux fois à quelques secondes d'écart, calcule le % de CPU occupé de chaque
 machine (compteurs node_cpu_seconds_total), sa charge load1 / cœurs, sa RAM et son swap occupés (node_memory_*), puis :
   - écrit ~/empire-ia/etat/eau.txt (lisible) et eau.json, et ajoute une ligne à eau_historique.jsonl ;
-  - pousse trois sondes Gatus : eau-vps-sous-25 (VPS sous le plafond), eau-ecart (écart entre la machine la plus
-    chargée et la moins chargée sous le seuil ; une machine illisible = rouge, cause écrite) et eau-swap (aucune
+  - pousse trois sondes Gatus : eau-vps-sous-25 (VPS sous son plafond, 30 % depuis le 18/12 ; le nom de la sonde
+    reste pour ne pas casser les fiches qui la citent), eau-ecart (tour et portable sous leur plafond de 85 % ;
+    même raison pour le nom ; une machine illisible = rouge, cause écrite) et eau-swap (aucune
     machine au swap saturé, 3e condition de la preuve de l'eau, coordination 18/12 07:19Z).
 
   eau_mesure.py --conf ~/.config/empire-ia/eau.json
@@ -244,11 +245,25 @@ def travail(m):
     return round(max(0.0, m["cpu_pct"] - m.get("steal_pct", 0.0)), 1)
 
 
+# Plafonds d'Ocyan (18/12 14:23 ET) : « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
+# peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85. » Ils remplacent le VPS sous 25 %
+# et l'écart de moins de 30 points entre machines. Le VPS doit rester SOUS son plafond, les autres peuvent l'atteindre.
+PLAFONDS_PCT = {"vps": 30, "tour": 85, "portable": 85}
+
+
+def plafonds(conf):
+    p = dict(PLAFONDS_PCT)
+    p.update({k: float(v) for k, v in (conf.get("plafonds_pct") or {}).items()})
+    return p
+
+
 def juger(mesures, conf):
-    """Verdicts des deux sondes : (vps_ok, vps_raison, ecart_ok, ecart_raison, ecart)."""
-    plafond = float(conf.get("vps_max_pct", 25))
-    seuil = float(conf.get("ecart_max_points", 30))
-    v = mesures.get(conf.get("machine_vps", "vps"), {})
+    """Verdicts des deux sondes : (vps_ok, vps_raison, plafonds_ok, plafonds_raison, ecart). L'écart entre la machine
+    la plus chargée et la moins chargée reste calculé, pour l'affichage seulement."""
+    p = plafonds(conf)
+    nom_vps = conf.get("machine_vps", "vps")
+    plafond = float(p.get(nom_vps, PLAFONDS_PCT["vps"]))
+    v = mesures.get(nom_vps, {})
     if "cpu_pct" in v:
         vps_ok = travail(v) < plafond
         vps_raison = "travail des services du VPS %.1f %% (plafond %.0f %%) ; à côté, part de l'hébergeur %.1f %%, " \
@@ -258,18 +273,20 @@ def juger(mesures, conf):
     illisibles = [n for n, m in mesures.items() if "cpu_pct" not in m]
     lues = {n: travail(m) for n, m in mesures.items() if "cpu_pct" in m}
     ecart = round(max(lues.values()) - min(lues.values()), 1) if len(lues) >= 2 else None
+    autres = {n: c for n, c in lues.items() if n != nom_vps}
+    depasses = ["%s %.1f %% (plafond %.0f %%)" % (n, c, p[n]) for n, c in sorted(autres.items())
+                if n in p and c > float(p[n])]
     if illisibles:
-        ecart_ok = False
-        ecart_raison = "machine(s) illisible(s) : %s" % ", ".join(sorted(illisibles))
-    elif ecart is None:
-        ecart_ok, ecart_raison = False, "moins de deux machines lues"
+        ok, raison = False, "machine(s) illisible(s) : %s" % ", ".join(sorted(illisibles))
+    elif not autres:
+        ok, raison = False, "aucune machine lue à côté du VPS"
+    elif depasses:
+        ok, raison = False, "au-dessus du plafond : %s" % ", ".join(depasses)
     else:
-        haut = max(lues, key=lues.get)
-        bas = min(lues, key=lues.get)
-        ecart_ok = ecart <= seuil
-        ecart_raison = "écart %.1f points de travail des services (%s %.1f %%, %s %.1f %%), seuil %.0f" % (
-            ecart, haut, lues[haut], bas, lues[bas], seuil)
-    return vps_ok, vps_raison, ecart_ok, ecart_raison, ecart
+        ok = True
+        raison = ", ".join("%s %.1f %% (plafond %s)" % (n, c, ("%.0f %%" % p[n]) if n in p else "aucun")
+                           for n, c in sorted(autres.items()))
+    return vps_ok, vps_raison, ok, raison, ecart
 
 
 def juger_presence(mesures, conf):
@@ -305,9 +322,11 @@ def texte_memoire(m):
     return ram + "   swap %5.1f %% de %.1f Gio%s" % (m["swap_pct"], m["swap_gio"], activite)
 
 
-def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None, direct=None):
-    vps_ok, vps_raison, ecart_ok, ecart_raison, _ = verdicts
-    lignes = ["L'EAU : chaque machine au même %% de sa capacité (relevé %s, node_exporter)" % horodatage, ""]
+def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=None, direct=None, conf=None):
+    vps_ok, vps_raison, ecart_ok, ecart_raison, ecart = verdicts
+    p = plafonds(conf or {})
+    lignes = ["L'EAU : VPS sous %.0f %%, tour et portable jusqu'à %.0f %% de leur CPU (relevé %s, node_exporter)" % (
+        p["vps"], p["tour"], horodatage), ""]
     for nom in sorted(mesures):
         m = mesures[nom]
         if "cpu_pct" in m:
@@ -322,8 +341,10 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=Non
                     "", m["steal_pct"], max(0.0, m["cpu_pct"] - m["steal_pct"])))
         else:
             lignes.append("  %-16s ILLISIBLE : %s" % (nom, m["erreur"]))
-    lignes += ["", "  VPS sous 25 %%   : %s (%s)" % ("OUI" if vps_ok else "NON", vps_raison),
-               "  Écart machines  : %s (%s)" % ("OK" if ecart_ok else "TROP GRAND", ecart_raison)]
+    lignes += ["", "  VPS sous %.0f %%   : %s (%s)" % (p["vps"], "OUI" if vps_ok else "NON", vps_raison),
+               "  Plafonds        : %s (%s)" % ("OK" if ecart_ok else "DÉPASSÉ", ecart_raison)]
+    if ecart is not None:
+        lignes.append("  Écart (info)    : %.1f points entre la machine la plus chargée et la moins chargée" % ecart)
     if swap is not None:
         lignes.append("  Swap            : %s (%s)" % ("OK" if swap[0] else "SATURÉ", swap[1]))
     lignes += texte_direct(direct)
@@ -355,7 +376,7 @@ def passage(conf):
     verdicts = juger(mesures, conf)
     presence = juger_presence(mesures, conf)
     if not presence[0]:
-        # Une machine attendue manque : l'écart ne peut pas être jugé sur les trois machines (sonde eau-ecart rouge).
+        # Une machine attendue manque : ses plafonds ne peuvent pas être jugés (sonde eau-ecart rouge).
         verdicts = (verdicts[0], verdicts[1], False, "%s ; %s" % (presence[1], verdicts[3]), verdicts[4])
     swap = juger_swap(mesures, conf)
     quand = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -380,10 +401,11 @@ def passage(conf):
     direct = direct_prefect(conf["prefect_api"]) if conf.get("prefect_api") else None
     resultat = {"quand": quand, "machines": mesures, "vps_sous_plafond": verdicts[0], "vps_raison": verdicts[1],
                 "ecart_ok": verdicts[2], "ecart_raison": verdicts[3], "ecart_points": verdicts[4],
+                "plafonds_ok": verdicts[2], "plafonds_raison": verdicts[3], "plafonds_pct": plafonds(conf),
                 "swap_ok": swap[0], "swap_raison": swap[1], "part_prefect": part,
                 "direct_prefect_15min": direct}
     for nom, contenu in (("eau.json", json.dumps(resultat, ensure_ascii=False, indent=1) + "\n"),
-                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part, direct))):
+                         ("eau.txt", texte_lisible(quand, mesures, verdicts, historique, swap, part, direct, conf))):
         with open(os.path.join(ETAT, nom + ".tmp"), "w", encoding="utf-8") as f:
             f.write(contenu)
         os.replace(os.path.join(ETAT, nom + ".tmp"), os.path.join(ETAT, nom))
@@ -435,10 +457,10 @@ def tester():
     if memoire("node_memory_MemTotal_bytes 1\n") != {} or "swap aucun" not in texte_memoire(
             {"ram_pct": 1.0, "ram_gio": 1.0, "swap_pct": 0.0, "swap_gio": 0.0}):
         ko.append("mémoire absente")
-    v = juger(m, {"vps_max_pct": 25, "ecart_max_points": 30})
+    v = juger(m, {"plafonds_pct": {"tour": 50}})
     if not v[0] or v[2] or v[4] != 54.0:
-        ko.append("verdict écart %r" % (v,))
-    v = juger({"vps": {"cpu_pct": 30.0}, "tour": {"cpu_pct": 35.0}}, {})
+        ko.append("verdict plafond tour %r" % (v,))
+    v = juger({"vps": {"cpu_pct": 30.0}, "tour": {"cpu_pct": 85.0}}, {})
     if v[0] or not v[2]:
         ko.append("verdict plafond %r" % (v,))
     v = juger({"vps": {"cpu_pct": 46.0, "steal_pct": 23.5}, "tour": {"cpu_pct": 29.0}}, {})
@@ -451,7 +473,7 @@ def tester():
     t = texte_lisible("maintenant", m, juger(m, {}), [{"quand": "x", "cpu": {"vps": 10.0}}])
     if "dont 4.0 % pris par l'hyperviseur (steal), travail des services 6.0 %" not in t:
         ko.append("texte steal")
-    if "VPS sous 25 %   : OUI" not in t or "TROP GRAND" not in t or "swap  75.0 % de 2.0 Gio" not in t:
+    if "VPS sous 30 %   : OUI" not in t or "Plafonds        : OK" not in t or "swap  75.0 % de 2.0 Gio" not in t:
         ko.append("texte")
     if m["vps"].get("swap_pages_s") != 10.0 or m["tour"].get("swap_pages_s") != 0.0:
         ko.append("activité swap %r" % m)

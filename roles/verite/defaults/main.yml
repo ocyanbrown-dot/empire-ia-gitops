@@ -132,11 +132,22 @@ verite_objectifs_derive:
     seuil: 300
     unite: s
     groupe: commit-sous-5min
-  - nom: "VPS sous 25 % de CPU"
-    requete: 'machine:cpu_occupe:pourcent{machine="vps"}'
-    seuil: 25
+  # Plafonds de l'eau, Ocyan 18/12 19:23Z : VPS sous 30 %, tour et portable jusqu'à 85 % (travail, hébergeur exclu).
+  - nom: "VPS sous 30 % de CPU"
+    requete: 'machine:cpu_travail:pourcent{machine="vps"}'
+    seuil: 30
     unite: "%"
-    groupe: vps-sous-25
+    groupe: vps-sous-30
+  - nom: "tour jusqu'à 85 % de CPU"
+    requete: 'machine:cpu_travail:pourcent{machine="tour"}'
+    seuil: 85
+    unite: "%"
+    groupe: plafonds-eau
+  - nom: "portable jusqu'à 85 % de CPU"
+    requete: 'machine:cpu_travail:pourcent{machine="portable"}'
+    seuil: 85
+    unite: "%"
+    groupe: plafonds-eau
   - nom: "au moins une avancée mesurée par heure"
     requete: 'time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
     seuil: 3600

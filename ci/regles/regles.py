@@ -296,7 +296,55 @@ def t_mise_en_service_complete(racine):
     return fautes
 
 
+PHRASE_F18 = "la charge du CPU du VPS doit rester en bas de 30"
+PLAFONDS_F18 = {"vps": 30, "tour": 85, "portable": 85}
+
+
+def t_plafonds_eau(racine):
+    """[F-18] [R-12] (Ocyan 18/12 19:23Z) : VPS sous 30 %, tour et portable jusqu'à 85 % de leur CPU. La consigne est
+    citée dans FOCUS.md et RAPPELS.md, et le rôle eau porte exactement ces plafonds (eau_plafonds_pct)."""
+    fautes = []
+    for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
+        if PHRASE_F18 not in lire(racine, doc).replace("\n  ", " ").replace("\n   ", " "):
+            fautes.append("%s ne cite pas les plafonds d'Ocyan du 18/12 19:23Z (« %s »)" % (doc, PHRASE_F18))
+    try:
+        defauts = yaml.safe_load(lire(racine, "roles/eau/defaults/main.yml")) or {}
+    except yaml.YAMLError as e:
+        return fautes + ["roles/eau/defaults/main.yml illisible : %s" % e]
+    if defauts.get("eau_plafonds_pct") != PLAFONDS_F18:
+        fautes.append("roles/eau/defaults/main.yml : eau_plafonds_pct vaut %r, attendu %r"
+                      % (defauts.get("eau_plafonds_pct"), PLAFONDS_F18))
+    return fautes
+
+
+FONDATEURS_F19 = ["Prometheus", "Sloth", "Backstage + Tech Insights"]
+
+
+def t_fondateurs_d_abord(racine):
+    """[F-19] [R-13] (Ocyan 18/12 19:25Z) : les modules fondateurs d'abord, dans l'ordre Prometheus, Sloth, Backstage +
+    Tech Insights, écrits dans FOCUS.md (liste numérotée sous [F-19]) et rappelés dans RAPPELS.md."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-19]")
+    if i < 0:
+        return ["docs/FOCUS.md n'a pas de règle [F-19] (modules fondateurs)"]
+    bloc = focus[i:]
+    positions = []
+    for n, nom in enumerate(FONDATEURS_F19, 1):
+        marque = "%d. %s" % (n, nom)
+        positions.append(bloc.find(marque))
+        if marque not in bloc:
+            fautes.append("docs/FOCUS.md [F-19] : « %s » absent ou pas à son rang" % marque)
+    if not fautes and positions != sorted(positions):
+        fautes.append("docs/FOCUS.md [F-19] : les modules fondateurs ne sont pas dans l'ordre %s" % FONDATEURS_F19)
+    if "Prometheus, Sloth, Backstage + Tech Insights" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md ne rappelle pas l'ordre des modules fondateurs")
+    return fautes
+
+
 TESTS = {
+    "plafonds_eau": t_plafonds_eau,
+    "fondateurs_d_abord": t_fondateurs_d_abord,
     "eau_nomad_prefect": t_eau_nomad_prefect,
     "mise_en_service_complete": t_mise_en_service_complete,
     "focus_par_lot": t_focus_par_lot,
@@ -334,6 +382,12 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("plafonds_eau", "plafond du VPS remis à 25 %",
+     remplacer("roles/eau/defaults/main.yml", "{vps: 30,", "{vps: 25,")),
+    ("plafonds_eau", "consigne du 18/12 19:23Z retirée de RAPPELS.md",
+     remplacer("docs/RAPPELS.md", "doit rester en bas de 30", "doit rester bas")),
+    ("fondateurs_d_abord", "Backstage passé avant Sloth",
+     remplacer("docs/FOCUS.md", "  2. Sloth :", "  2. Backstage :")),
     ("mise_en_service_complete", "consigne du 18/12 18:54Z retirée de FOCUS.md",
      remplacer("docs/FOCUS.md", "« reprend la mise en service complète", "« reprend la")),
     ("eau_nomad_prefect", "worker Prefect forcé dans un job Nomad",

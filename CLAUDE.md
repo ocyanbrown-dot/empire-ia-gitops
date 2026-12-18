@@ -15,7 +15,7 @@ au format « module : NIVEAU (chiffre mesuré, heure de la mesure) ».
 
 ## Agent skills
 
-Skills de Matt Pocock (mattpocock/skills, MIT), la bible de tout le système (Ocyan 18/12 19:25Z, docs/RAPPELS.md [R-12]),
+Skills de Matt Pocock (mattpocock/skills, MIT), la bible de tout le système (Ocyan 18/12 19:25Z, docs/RAPPELS.md [R-14]),
 dans `.claude/skills/`, commit figé dans `skills-lock.json`
 (Ocyan 18/12 10:03Z, issue #109). Lancer `improve-codebase-architecture` tous les deux ou trois jours.
 
