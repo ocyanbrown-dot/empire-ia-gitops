@@ -30,6 +30,9 @@ ExecStart=/bin/sh -c 'H=$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_tour_b
 # Délais de chaque commit (valide -> appliqué, SLO 5 min) et CPU de la tour, par le delais.py du dépôt, dans etat/ de la
 # tour ; recopiés sur le VPS au passage suivant (rôle ansible_pull_tour). Le CPU du VPS, lui, est écrit par site.yml.
 ExecStopPost=-/usr/bin/python3 {{ ansible_pull_tour_clone }}/roles/ansible_pull/files/delais.py {{ ansible_pull_tour_clone }} $EXIT_STATUS
+# Passage arrêté sans résultat (ni 0, ni 2 : tour ou VPS injoignable, durée dépassée) : le repère du passage complet est
+# retiré, donc la minute suivante relance un passage complet au lieu d'attendre {{ ansible_pull_tour_complet_controleur_minutes }} min.
+ExecStopPost=-/bin/sh -c 'case "$$EXIT_STATUS" in 0|2|75) ;; *) rm -f "$$0" ;; esac' %h/.cache/empire-gitops-tour.complet
 # Signe de vie pour le relais : quand rien n'est à faire (sortie 75), la tour touche .vivant sur le VPS au plus toutes les
 # 10 min (une connexion SSH). Sans ce signe ni passage depuis {{ gitops_controleur_relais_min }} min, le VPS reprend seul.
 ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] || exit 0; [ -n "$$(find "$$0" -mmin -10 2>/dev/null)" ] && exit 0; ssh -i {{ ansible_pull_tour_cle_vps }} -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ ansible_pull_tour_known_hosts_vps }} {{ utilisateur }}@{{ hostvars['vps'].maillage_ip }} touch {{ gitops_controleur_repere }}.vivant && touch "$$0"' %h/.cache/empire-gitops-tour.vivant
