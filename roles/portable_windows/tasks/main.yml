@@ -139,6 +139,10 @@
       ansible.builtin.debug:
         msg: "windows_exporter n'a pas pu être posé sur le portable : {{ ansible_failed_result.msg | default('cause non lue') }}"
 
+- name: Eau, le portable prend sa part du travail (worker Prefect officiel, secteur seulement)
+  ansible.builtin.import_tasks: prefect.yml
+  tags: [prefect_portable]
+
 - name: Bonjour et la protection LSA (diagnostic ; réparation sur oui d'Ocyan)
   ansible.builtin.import_tasks: bonjour.yml
   tags: [bonjour]
