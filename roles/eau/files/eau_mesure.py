@@ -114,8 +114,16 @@ def pourcent(avant, apres):
     return round(100.0 * (apres[0] - avant[0]) / d_tot, 1)
 
 
-def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
-    """Rend {nom: {cpu_pct, charge_pct, coeurs} ou {erreur}} pour chaque machine déclarée."""
+FENETRE_MIN_S = 60
+FENETRE_MAX_S = 600
+
+
+def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep, precedents=None, maintenant=time.time):
+    """Rend {nom: {cpu_pct, charge_pct, coeurs, fenetre_s} ou {erreur}} pour chaque machine déclarée.
+    CPU et steal : sur tout l'intervalle depuis le relevé précédent (precedents[nom], entre 60 et 600 s), comme le rate()
+    de Prometheus ; sinon sur l'échantillon de quelques secondes. Coordination 18/12 16:03Z : une rafale de 30 s qui
+    tombait dans l'échantillon de 5 s faisait passer le VPS de 20 % à 70 %."""
+    precedents = precedents or {}
     avant, swap_avant, out = {}, {}, {}
     for nom, m in machines.items():
         try:
@@ -130,9 +138,16 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
         try:
             texte = lire_fn(machines[nom]["url"])
             apres = compteurs(texte)
-            out[nom] = {"cpu_pct": pourcent(avant[nom], apres), "coeurs": apres[2],
+            t = maintenant()
+            depart, fenetre = avant[nom], int(round(pause))
+            p = precedents.get(nom) or {}
+            if p and FENETRE_MIN_S <= t - p.get("t", 0) <= FENETRE_MAX_S and apres[1] > p.get("tot", 0) \
+                    and apres[0] >= p.get("occ", 0):
+                depart, fenetre = (p["occ"], p["tot"], None, None, p.get("vol", 0.0)), int(round(t - p["t"]))
+            out[nom] = {"cpu_pct": pourcent(depart, apres), "coeurs": apres[2], "fenetre_s": fenetre,
                         "charge_pct": round(100.0 * apres[3] / apres[2], 1) if apres[3] is not None else None,
-                        "steal_pct": round(100.0 * (apres[4] - avant[nom][4]) / (apres[1] - avant[nom][1]), 1)}
+                        "steal_pct": round(100.0 * (apres[4] - depart[4]) / (apres[1] - depart[1]), 1),
+                        "_compteurs": {"t": t, "occ": apres[0], "tot": apres[1], "vol": apres[4]}}
             out[nom].update(memoire(texte))
             pages = pages_swap(texte)
             if pages is not None and swap_avant.get(nom) is not None and pause > 0:
@@ -140,6 +155,11 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep):
         except Exception as e:
             out[nom] = {"erreur": "node_exporter %s : %s" % (machines[nom]["url"], str(e)[:100])}
     return out
+
+
+def compteurs_a_garder(mesures):
+    """Retire de chaque mesure les compteurs bruts et les rend, pour le relevé suivant (etat/eau_compteurs.json)."""
+    return {nom: m.pop("_compteurs") for nom, m in mesures.items() if "_compteurs" in m}
 
 
 def travail(m):
@@ -218,7 +238,8 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None):
         if "cpu_pct" in m:
             charge = ("charge %5.1f %% (load1 / %d cœurs)" % (m["charge_pct"], m["coeurs"])
                       if m.get("charge_pct") is not None else "%d cœurs (Windows, pas de load1)" % m["coeurs"])
-            lignes.append("  %-16s CPU %5.1f %%   %s   %s" % (nom, m["cpu_pct"], charge, texte_memoire(m)))
+            lignes.append("  %-16s CPU %5.1f %%   %s   %s%s" % (nom, m["cpu_pct"], charge, texte_memoire(m), (
+                "   (CPU mesuré sur %d s)" % m["fenetre_s"]) if m.get("fenetre_s") else ""))
             if m.get("steal_pct", 0) > 0:
                 # 18/12 : 57 % du VPS pris par l'hyperviseur (crédits CPU de l'hébergeur). Compté dans le CPU (la machine ne
                 # l'a pas eu), et dit à part : le travail des services est le reste.
@@ -243,7 +264,17 @@ def pousser(sonde, ok):
 
 
 def passage(conf):
-    mesures = mesurer(conf["machines"])
+    chemin_c = os.path.join(ETAT, "eau_compteurs.json")
+    try:
+        with open(chemin_c, encoding="utf-8") as f:
+            precedents = json.load(f)
+    except (OSError, ValueError):
+        precedents = {}
+    mesures = mesurer(conf["machines"], precedents=precedents)
+    os.makedirs(ETAT, exist_ok=True)
+    with open(chemin_c + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(compteurs_a_garder(mesures), f)
+    os.replace(chemin_c + ".tmp", chemin_c)
     verdicts = juger(mesures, conf)
     presence = juger_presence(mesures, conf)
     if not presence[0]:
