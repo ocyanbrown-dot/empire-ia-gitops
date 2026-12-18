@@ -44,6 +44,9 @@ def test_falco_voit_le_coffre_et_les_sorties_directes():
     sortie = noms["Sortie directe vers un fournisseur de modele (Empire IA)"]
     assert "fd.sip.name" in sortie["condition"] and "porte" in sortie["condition"] and sortie["priority"] == "WARNING"
     assert "api.thesapientdirective.com" in d["falco_fournisseurs_porte"]
+    # 18/12 11:54 ET, VPS : 6 alertes en 6 min sur le programme falco lui-même, cible port 0 : la résolution des noms
+    # (getaddrinfo) fait un connect UDP sans envoi pour trier les adresses. Seule une vraie connexion TCP compte.
+    assert "fd.l4proto = tcp" in sortie["condition"] and "fd.sport != 0" in sortie["condition"]
 
 
 def test_porte_sentinelle_retiree_et_son_battement_oublie():

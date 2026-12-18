@@ -70,6 +70,8 @@
 # Porte 5799 (remplace porte-sentinelle, pièce maison qui balayait ~360 000 fichiers toutes les 5 min) :
 # les clés des fournisseurs ne vivent que dans {{ falco_porte_coffre }} (compte {{ falco_porte_compte }}, mode 600) ;
 # toute lecture par un autre compte, et toute connexion directe d'un autre compte vers un fournisseur, est vue à l'instant.
+# Connexion TCP seulement : la résolution des noms (getaddrinfo, y compris celle de Falco) fait un connect UDP vers le
+# port 0 pour trier les adresses, sans rien envoyer (18/12 11:54 ET : 6 fausses alertes en 6 min sur le VPS).
 - list: empire_fournisseurs_porte
   items: [{{ falco_fournisseurs_porte | join(', ') }}]
 
@@ -88,6 +90,7 @@
   desc: Connexion vers un fournisseur de modele par un autre compte que {{ falco_porte_compte }} (tout appel doit passer par la porte 5799).
   condition: >
     evt.type = connect and evt.dir=< and (fd.typechar=4 or fd.typechar=6)
+    and fd.l4proto = tcp and fd.sport != 0
     and fd.sip.name in (empire_fournisseurs_porte)
     and not user.name = {{ falco_porte_compte }}
   output: "Sortie directe fournisseur cible=%fd.sip.name connexion=%fd.name programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
