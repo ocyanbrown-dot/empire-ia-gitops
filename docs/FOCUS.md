@@ -93,3 +93,13 @@ Règles de travail qui vont avec :
   pas un. Je veux 0. » Le plan est docs/PLAN_MISE_EN_SERVICE.md : chaque lot suit son ordre d'étapes, ses règles
   d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
   de sa section 9 ou une étape finie le met à jour par PR.
+- [F-21] Ocyan 18/12 21:34Z, décision 2 de docs/PLAN_MISE_EN_SERVICE.md, ce qui compte comme maison : « durant la
+  construction du système (en ce moment) rien qu'on a créer nous même n'est valide. tout simplement parce que: they
+  know better. notre système aura le droit de faire du homemade lorsqu'il sera mature et compétent. en ce moment ce
+  n'est pas le cas. » Puis 21:36Z : « Mais Prefect... Et Prometheus... C'est officiel, ça, non? [...] si on les a pas,
+  on va les trouver. Parce que tout existe. » Est maison tout code écrit par nous qui fait un travail (calcul, décision,
+  traitement) : script, plugin, crochet, extension, logique d'un flux. Restent seulement : les fichiers de réglage d'un
+  module officiel dans son format (YAML, HCL, règles Prometheus et Sloth, sondes Gatus, Colang, app-config, rôles
+  Ansible), un flux Prefect qui ne fait qu'enchaîner des modules officiels, et les tests de preuve de [F-16]. Un
+  travail sans module trouvé attend : on cherche d'abord dans la carte des fonctionnalités ([R-16]), puis dehors ; on
+  ne l'écrit pas. Le droit au maison revient le jour où Ocyan dit le système mature et compétent.

@@ -98,3 +98,12 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    dépannage du module pour sa version figée ; chaque panne qui nous touche devient un réglage du rôle et un test rouge,
    écrits dans docs/erreurs_connues/<module>.md (modèle MODELE.md), dans la même PR que l'installation
    (docs/PLAN_MISE_EN_SERVICE.md section 5.1). La CI refuse un nouveau rôle sans ce fichier.
+16. [R-16] **18/12, la carte des fonctionnalités de chaque module.**
+   Ocyan 18/12 21:37Z : « Il suffit d'être assez proche des modules qu'on a déjà, puis de savoir exactement toutes les
+   fonctionnalités que les modules qu'on a déjà font vraiment. D'où l'importance de savoir toutes les fonctionnalités
+   d'un module. » Puis 21:38Z : « Fais ça en parallèle pour qu'on puisse garder un bon rythme. »
+   Chaque module décidé a sa carte docs/fonctionnalites/<module>.md (modèle MODELE.md) : version figée, sources
+   officielles lues, une ligne par fonctionnalité avec ON, OFF et sa raison, À ACTIVER ou SANS OBJET, et la pièce
+   maison qu'elle peut remplacer ; liée à sa fiche Backstage une fois Backstage EN SERVICE. Avant de chercher un
+   nouveau module ou de déclarer un trou, on lit d'abord ces cartes. Ce travail se fait en parallèle, dans le dépôt
+   seulement (docs/PLAN_MISE_EN_SERVICE.md section 5.3).
