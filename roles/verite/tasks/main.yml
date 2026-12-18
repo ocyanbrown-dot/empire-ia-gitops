@@ -13,6 +13,15 @@
     - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
   check_mode: false
 
+# 18/12 14:59 ET : GitHub refusait la connexion et le passage tombait en code 2 alors que l'archive était déjà là.
+# Le nom porte la version : une archive présente a été vérifiée à son téléchargement, une nouvelle version se télécharge.
+- name: Archives officielles déjà sur la machine
+  ansible.builtin.stat:
+    path: "{{ verite_opt }}/{{ item.nom }}-{{ item.version }}.linux-amd64.tar.gz"
+  loop: "{{ verite_paquets }}"
+  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+  register: verite_archives_vues
+
 - name: Archives officielles (empreinte sha256sums.txt publiée avec chaque version)
   ansible.builtin.get_url:
     url: "https://github.com/{{ item.depot }}/releases/download/v{{ item.version }}/{{ item.nom }}-{{ item.version }}.linux-amd64.tar.gz"
@@ -21,7 +30,8 @@
     mode: "0644"
     timeout: 120
   loop: "{{ verite_paquets }}"
-  loop_control: {label: "{{ item.nom }} {{ item.version }}"}
+  loop_control: {label: "{{ item.nom }} {{ item.version }}", index_var: verite_i}
+  when: not verite_archives_vues.results[verite_i].stat.exists
   register: verite_archives
   until: verite_archives is succeeded
   retries: 5
