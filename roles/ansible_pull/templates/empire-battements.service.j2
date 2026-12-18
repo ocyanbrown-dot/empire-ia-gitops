@@ -8,6 +8,8 @@ Type=oneshot
 Nice=19
 CPUWeight={{ gitops_cpu_poids }}
 Environment=ANSIBLE_LOG_PATH=%h/empire-ia/etat/ansible.log
+# Mitogen (Ocyan 17/12 23:06Z), présent seulement après un canari réussi.
+EnvironmentFile=-{{ gitops_mitogen_env }}
 # 17/12 22:07Z : derive-empire-ia (2 h), hermes-regles et charte-chargee (70 min) étaient envoyés seulement pendant le
 # passage complet, qui devait donc tourner toutes les 30 min et gardait le verrou jusqu'à 28 min (un commit vert
 # attendait sa fin). Ici, seules les tâches étiquetées « battements » de site.yml (état runtime commité, mesure de la

@@ -1,0 +1,20 @@
+---
+# Canari Mitogen (décidé par Ocyan 17/12 23:06Z) : joué avec la stratégie mitogen_linear avant de l'activer pour
+# ansible-pull. Il touche les deux machines comme un vrai passage (VPS en local, tour par SSH) : connexion, module
+# Python, commande, module avec arguments. Un échec ici = Mitogen reste coupé, les passages gardent la stratégie normale.
+- name: Canari Mitogen
+  hosts: vps,tour
+  # Pas de faits : le cache de faits partagé (ansible.cfg) garderait sinon des faits partiels.
+  gather_facts: false
+  tasks:
+    - name: Module Python
+      ansible.builtin.ping:
+
+    - name: Commande
+      ansible.builtin.command:
+        argv: ["true"]
+      changed_when: false
+
+    - name: Fichier temporaire (copie de module avec arguments)
+      ansible.builtin.stat:
+        path: /tmp

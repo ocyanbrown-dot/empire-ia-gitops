@@ -50,6 +50,77 @@
     dest: "/home/{{ utilisateur }}/empire-ia/etat/slo_modules.json"
     mode: "0644"
 
+# Mitogen (Ocyan 17/12 23:06Z) : installé dans le venv d'ansible-core, essayé sur un canari, puis activé.
+- name: Mitogen dans le venv d'ansible-core (uv s'il a créé le venv, sinon pip)
+  ansible.builtin.shell:
+    cmd: >-
+      set -e;
+      A="$HOME/.local/share/ansible-core";
+      V="{{ gitops_mitogen_version }}";
+      if [ "$("$A/bin/python" -c 'import importlib.metadata as m; print(m.version("mitogen"))' 2>/dev/null)" = "$V" ]; then
+      echo DEJA; exit 0; fi;
+      if command -v uv >/dev/null; then uv pip install -q -p "$A/bin/python" "mitogen==$V";
+      else "$A/bin/python" -m pip install -q "mitogen==$V"; fi;
+      echo INSTALLE
+    executable: /bin/bash
+  register: gitops_mitogen_pip
+  changed_when: "'INSTALLE' in gitops_mitogen_pip.stdout"
+  when: gitops_mitogen | bool
+
+- name: Dossier des stratégies de Mitogen
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ utilisateur }}/.local/share/ansible-core/bin/python"
+      - -c
+      - "import ansible_mitogen, os; print(os.path.join(os.path.dirname(ansible_mitogen.__file__), 'plugins', 'strategy'))"
+  register: gitops_mitogen_strategie
+  changed_when: false
+  when: gitops_mitogen | bool
+
+- name: État de l'activation de Mitogen (actif, ou coupé après un passage cassé)
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: ["{{ gitops_mitogen_env }}", "{{ gitops_mitogen_env }}.coupe"]
+  register: gitops_mitogen_etat
+
+- name: Canari Mitogen (VPS et tour, stratégie mitogen_linear), seulement tant que Mitogen n'est ni actif ni coupé
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ utilisateur }}/.local/bin/ansible-playbook"
+      - -i
+      - inventory/hosts.yml
+      - "{{ role_path }}/files/canari_mitogen.yml"
+    chdir: "{{ role_path }}/../.."
+  environment:
+    ANSIBLE_STRATEGY: mitogen_linear
+    ANSIBLE_STRATEGY_PLUGINS: "{{ gitops_mitogen_strategie.stdout }}"
+    ANSIBLE_LOG_PATH: "/home/{{ utilisateur }}/empire-ia/etat/mitogen_canari.log"
+  register: gitops_mitogen_canari
+  changed_when: false
+  failed_when: false
+  when:
+    - gitops_mitogen | bool
+    - not ansible_check_mode
+    - not (gitops_mitogen_etat.results | map(attribute='stat.exists') | select | list)
+
+- name: Mitogen activé pour les passages (le canari a réussi)
+  ansible.builtin.copy:
+    dest: "{{ gitops_mitogen_env }}"
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle ansible_pull). Canari réussi : stratégie mitogen_linear pour ansible-pull.
+      ANSIBLE_STRATEGY=mitogen_linear
+      ANSIBLE_STRATEGY_PLUGINS={{ gitops_mitogen_strategie.stdout }}
+  when:
+    - gitops_mitogen | bool
+    - gitops_mitogen_canari.rc | default(1) == 0
+
+- name: Mitogen désactivé quand gitops_mitogen est faux
+  ansible.builtin.file:
+    path: "{{ gitops_mitogen_env }}"
+    state: absent
+  when: not (gitops_mitogen | bool)
+
 - name: Unités ansible-pull (service + minuterie)
   ansible.builtin.template:
     src: "{{ item }}.j2"
