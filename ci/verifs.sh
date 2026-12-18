@@ -39,6 +39,7 @@ PY
   python3 roles/coordination_github/files/questions_ocyan.py --tester
   python3 roles/coordination_github/files/appel_mcp.py --tester
   python3 roles/ansible_pull/files/roles_a_jouer.py --tester
+  python3 ci/unite_tour_essai.py
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
   python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester

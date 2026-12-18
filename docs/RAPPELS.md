@@ -29,3 +29,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    `approvals.deny` bloque `*claude*--cloud*` et `*claude-tache*lancer*`, avant tout mode d'approbation. Relance :
    remplacer `max_spawn: 0` par `max_spawn: 1` et la liste `deny` par `deny: []`, par commit, et marquer ce rappel
    « fait le JJ/MM ». Essai CI : ci/verifs.sh refuse un commit qui relance sans retirer ce rappel.
+5. [R-05] **18/12, le VPS bridé par Hostinger.** Le VPS srv1928513 est bridé par Hostinger quand ses crédits CPU sont
+   vides : plafond d'environ 30 % de ses 2 cœurs, vol de CPU (steal) mesuré à 69 % le 18/12 de 01:00 à 01:30 ET
+   (etat/eau_cause_vps.txt). Les crédits ne remontent que si la demande baisse. Ocyan le sait déjà (18/12 06:35Z « On le
+   sait déja ») : ne jamais le lui présenter comme une nouvelle. Remède : sortir la charge du VPS (la tour contrôleur
+   d'Ansible, host_vars/tour.yml, puis l'eau).

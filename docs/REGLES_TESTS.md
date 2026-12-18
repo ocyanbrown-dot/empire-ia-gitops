@@ -60,3 +60,4 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-02 | `sans test` | sans test | prévenir Ocyan quand l'eau tient sur 3 machines : aucun vérificateur ne relie etat/eau.txt à ce rappel |
 | R-03 | `sans test` | sans test | Eversell seul répondeur DM : service en ligne hors du dépôt, aucune sonde ne le vérifie |
 | R-04 | `motif:ci/verifs.sh:PAUSE_KANBAN_OK` | exécution | tant que le rappel 4 est ouvert, ci/verifs.sh refuse un kanban.max_spawn de Hermes différent de 0 |
+| R-05 | `motif:host_vars/tour.yml:ansible_pull_tour_controleur: true` | exécution | la tour est le contrôleur d'Ansible, la charge des passages sort du VPS bridé |
