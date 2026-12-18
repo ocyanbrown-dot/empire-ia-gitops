@@ -12,3 +12,8 @@ prefect_serveur_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
 prefect_exporteur_version: "5.3.0"
 prefect_exporteur_empreinte: "sha256:465c3e1c6a38ec9a89206db875864cbbdac7780e295cd435fcfc2533f883d124"
 prefect_exporteur_port: 9394
+# Ocyan 18/12 19:02Z « Je veux voir en live l'activité » : l'interface ouverte depuis le maillage (portable, téléphone)
+# appelle l'API à cette adresse. Sans elle, Prefect lui donnait 127.0.0.1, l'appareil lui-même (« Unable to connect »).
+# Réglage officiel de Prefect 3 : PREFECT_SERVER_UI_API_URL. Port relayé sur le maillage par le rôle maillage_serve.
+prefect_serveur_adresse_maillage: "100.64.0.2"
+prefect_serveur_ui_api_url: "http://{{ prefect_serveur_adresse_maillage }}:4200/api"

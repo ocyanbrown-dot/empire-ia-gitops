@@ -3,6 +3,8 @@
 Description=Prefect serveur 127.0.0.1:4200 (déménagé du VPS le 16/12, base SQLite ~/.prefect/prefect.db)
 After=network-online.target
 [Service]
+# Adresse de l'API vue par le navigateur (interface ouverte depuis le maillage), l'écoute reste 127.0.0.1.
+Environment=PREFECT_SERVER_UI_API_URL={{ prefect_serveur_ui_api_url }}
 ExecStart={{ prefect_serveur_binaire }} server start --host 127.0.0.1 --port 4200
 Restart=always
 RestartSec=5
