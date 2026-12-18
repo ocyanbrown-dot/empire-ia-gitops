@@ -7,14 +7,33 @@ groups:
         expr: vector(1)
         labels: {severity: none}
         annotations: {summary: "La chaîne Prometheus -> Alertmanager -> ntfy marche (renvoyé toutes les 10 min)."}
-      # L'eau : chaque machine au même % de sa capacité (Ocyan 16/12 18:40), écart de plus de 30 points pendant 10 min.
+      # L'eau : % de CPU occupé de chaque machine (affiché, garde_derive.txt).
       - record: machine:cpu_occupe:pourcent
         expr: 100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
-      - alert: EauEcartTropGrand
-        expr: (max(machine:cpu_occupe:pourcent) - min(machine:cpu_occupe:pourcent)) > 30
+      # Plafonds de l'eau (Ocyan 18/12 19:23Z, toutes les CPU de chaque machine confondues) : « la charge du CPU du VPS
+      # doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
+      # également monter à 85. » Remplace l'écart de 30 points entre machines. Travail = CPU hors repos, attente disque et
+      # part de l'hébergeur (steal), même mesure que roles/eau (eau_mesure.py) ; le portable lit windows_exporter.
+      - record: machine:cpu_travail:pourcent
+        expr: >-
+          100 * (1 - sum by (machine) (rate(node_cpu_seconds_total{mode=~"idle|iowait|steal"}[5m]))
+          / sum by (machine) (rate(node_cpu_seconds_total[5m])))
+          or 100 * (1 - sum by (machine) (rate(windows_cpu_time_total{mode="idle"}[5m]))
+          / sum by (machine) (rate(windows_cpu_time_total[5m])))
+      - record: machine:plafond_cpu:pourcent
+        expr: vector(30)
+        labels: {machine: vps, plafond: "30"}
+      - record: machine:plafond_cpu:pourcent
+        expr: vector(85)
+        labels: {machine: tour, plafond: "85"}
+      - record: machine:plafond_cpu:pourcent
+        expr: vector(85)
+        labels: {machine: portable, plafond: "85"}
+      - alert: EauAuDessusDuPlafond
+        expr: machine:cpu_travail:pourcent > on(machine) group_left(plafond) machine:plafond_cpu:pourcent
         for: 10m
-        labels: {severity: page}
-        annotations: {summary: "L'eau : écart de CPU de plus de 30 points entre les machines depuis 10 min."}
+        labels: {severity: page, objectif: plafonds-eau}
+        annotations: {summary: "L'eau : {{ '{{' }} $labels.machine {{ '}}' }} à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de CPU depuis 10 min, au-dessus de son plafond de {{ '{{' }} $labels.plafond {{ '}}' }} %."}
       - alert: MachineMuette
         expr: up{job="node"} == 0
         for: 5m
@@ -67,14 +86,14 @@ groups:
         expr: time() - max(empire_gitops_synchro_timestamp_secondes) > 360
         labels: {severity: page, objectif: ansible-pull}
         annotations: {summary: "Aucune machine n'est en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
-      # Objectif 2 : le VPS sous 25 % de CPU (l'eau).
-      - alert: EauVpsVaDepasser25
+      # Objectif 2 : le VPS sous 30 % de CPU (l'eau, Ocyan 18/12 19:23Z).
+      - alert: EauVpsVaDepasser30
         expr: >-
-          predict_linear(machine:cpu_occupe:pourcent{machine="vps"}[30m], 1800) > 25
-          and machine:cpu_occupe:pourcent{machine="vps"} <= 25
+          predict_linear(machine:cpu_travail:pourcent{machine="vps"}[30m], 1800) > 30
+          and machine:cpu_travail:pourcent{machine="vps"} <= 30
         for: 10m
-        labels: {severity: avertir, objectif: vps-sous-25}
-        annotations: {summary: "Le CPU du VPS monte : à ce rythme il dépassera 25 % dans 30 min."}
+        labels: {severity: avertir, objectif: vps-sous-30}
+        annotations: {summary: "Le CPU du VPS monte : à ce rythme il dépassera 30 % dans 30 min."}
       # Objectif 3 : au moins une avancée mesurée par heure (un commit vert appliqué).
       - alert: AucuneAvanceeDepuis1h
         expr: time() - max(empire_gitops_dernier_applique_timestamp_secondes) > 3600
