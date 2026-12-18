@@ -15,7 +15,7 @@
   tasks:
     - name: Aucun passage du VPS en cours (verrou du VPS libre, 10 min d'attente au plus)
       ansible.builtin.command:
-        argv: [flock, -w, "600", "{{ gitops_controleur_verrou_vps }}", "true"]
+        argv: [flock, -w, "3600", "{{ gitops_controleur_verrou_vps }}", "true"]
       changed_when: false
       check_mode: false
       when: gitops_controleur == 'tour'
