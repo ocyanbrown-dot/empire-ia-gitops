@@ -310,13 +310,30 @@
 
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
 # Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
-# Play à part : s'il échoue (tunnel GLM ou Ollama de Honcho absents), les rôles du play de la tour sont déjà passés.
+# Play à part, rôle dans block/rescue (ADR 0014) : ce play n'a qu'un hôte, la tour. Sans rescue, son échec faisait tomber
+# tous les hôtes du play, et Ansible arrête alors tout le playbook (« NO MORE HOSTS LEFT ») : le 17/12 à 19:39 ET, FalkorDB
+# malade a empêché le play du passage obligé (VPS) de s'appliquer. L'échec est maintenant noté pour le bilan final.
 - name: Tour, Graphiti (FalkorDB + serveur MCP officiel, preuve toutes les 6 h)
   hosts: tour
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [graphiti]
-  roles:
-    - graphiti_tour
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  tasks:
+    - name: Module graphiti_tour
+      when: "'graphiti_tour' not in passage_saute | default([])"
+      block:
+        - name: Rôle graphiti_tour
+          ansible.builtin.import_role:
+            name: graphiti_tour
+      rescue:
+        - name: Échec de graphiti_tour noté (le bilan final le dit), les plays suivants sont quand même joués
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['graphiti_tour'] }}"
 
 # Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
 # Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
@@ -529,8 +546,13 @@
   hosts: vps
   gather_facts: false
   tasks:
+    # Les échecs notés sur la tour (Graphiti) sont des faits de la tour : le bilan lit ceux de chaque hôte de l'inventaire.
     - name: Bilan, rouge si un module a échoué
+      vars:
+        bilan_echecs: >-
+          {{ groups['all'] | map('extract', hostvars) | map(attribute='modules_en_echec', default=[])
+             | flatten | unique }}
       ansible.builtin.fail:
-        msg: "Modules du lot 9b en échec : {{ modules_en_echec | join(', ') }}"
-      when: modules_en_echec | default([]) | length > 0
+        msg: "Modules en échec : {{ bilan_echecs | join(', ') }}"
+      when: bilan_echecs | length > 0
       tags: [always]
