@@ -99,6 +99,26 @@ job "racine-releve" {
             extrait "$J/essai.log"
             echo "== application"
             extrait "$J/application.log"
+            # 19/12 13:52Z : l'essai à blanc s'arrête vers 90 s sans fatal ni bilan, et dernier.txt n'a pas de fin. Sont
+            # relevés aussi : les fins des passages précédents (historique.log, mêmes lignes que dernier.txt), la dernière
+            # tâche lancée et les dernières lignes d'état de l'essai (jamais de lignes de différence : « TASK », « ok: »,
+            # « changed: », « skipping: », « fatal: » seulement), l'état de l'unité, et les arrêts par le noyau ou
+            # systemd-oomd (manque de mémoire).
+            echo "== fins des passages précédents (historique.log, 40 dernières lignes)"
+            if [ -r "$J/historique.log" ]; then tail -n 40 "$J/historique.log" | cut -c1-300; else echo "absent : $J/historique.log"; fi
+            echo "== dernières lignes d'état de l'essai à blanc"
+            if [ -r "$J/essai.log" ]; then
+              grep -E '^(TASK \[|PLAY \[|ok: \[|changed: \[|skipping: \[|fatal: \[|failed: \[)' "$J/essai.log" | tail -n 15 | cut -c1-200
+              echo "taille $(wc -c < "$J/essai.log") octets"
+            fi
+            echo "== unité empire-gitops-racine.service"
+            systemctl show empire-gitops-racine.service -p Result -p ExecMainStatus -p ExecMainCode \
+              -p ExecMainStartTimestamp -p ExecMainExitTimestamp -p MemoryPeak -p CPUUsageNSec --no-pager 2>&1 | cut -c1-200
+            echo "== arrêts pour manque de mémoire (noyau et systemd-oomd, 6 dernières heures)"
+            journalctl -k --since -6h --no-pager 2>/dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -n 10 | cut -c1-250
+            journalctl -u systemd-oomd --since -6h --no-pager 2>/dev/null | grep -iE 'kill' | tail -n 10 | cut -c1-250
+            journalctl -u empire-gitops-racine.service --since -6h --no-pager 2>/dev/null \
+              | grep -iE 'killed|timeout|timed out|failed|oom|deactivated|finished' | tail -n 10 | cut -c1-250
           } > "$S.tmp" && mv "$S.tmp" "$S"
           # Copie hors de l'allocation, lisible par godadmin (lue par le premier play de site.yml) : le client Nomad de la
           # tour efface les allocations finies dès que son disque dépasse 80 % (gc_disk_usage_threshold, 19/12 12:00Z).
