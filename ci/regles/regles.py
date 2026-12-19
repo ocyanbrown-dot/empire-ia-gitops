@@ -761,6 +761,20 @@ def t_hors_nomad_exception(racine):
     return fautes
 
 
+def t_nomad_serveurs_impair(racine):
+    """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
+    Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
+    tolèrent pas plus que 3. Le groupe nomad_serveurs de l'inventaire a donc toujours un nombre impair de serveurs."""
+    inv = yaml.safe_load(lire(racine, "inventory/hosts.yml")) or {}
+    serveurs = list((((inv.get("all") or {}).get("children") or {}).get("nomad_serveurs") or {}).get("hosts") or {})
+    if not serveurs:
+        return ["inventory/hosts.yml : aucun serveur Nomad (groupe nomad_serveurs)"]
+    if len(serveurs) % 2 == 0:
+        return ["inventory/hosts.yml : %d serveurs Nomad (%s), nombre pair ; il faut un nombre impair (1, 3, 5) pour "
+                "tolérer une panne sans perdre le quorum" % (len(serveurs), ", ".join(serveurs))]
+    return []
+
+
 PLAFONDS_NOMAD = {"vps": 30, "tour": 85, "portable": 85}
 
 
@@ -987,6 +1001,7 @@ TESTS = {
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
+    "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "portable_pause": t_portable_pause,
     "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
@@ -1052,6 +1067,9 @@ FIXTURES_PY = [
      remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
     ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
+    ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
+     remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
+               "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n")),
     ("nomad_reglages", "ordonnanceur binpack au lieu de spread",
      remplacer("roles/nomad/tasks/main.yml", "-scheduler-algorithm=spread", "-scheduler-algorithm=binpack")),
     ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",

@@ -10,6 +10,18 @@ bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
 server {
   enabled          = true
   bootstrap_expect = {{ groups['nomad_serveurs'] | length }}
+  # Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster (un seul Raft), jamais un nombre pair de
+  # serveurs (test nomad_serveurs_impair). Le portable qui dort revient de lui-même dans le cluster.
+  rejoin_after_leave = true
+  # Délais de Raft (1 = défaut de Nomad, 10 au plus) : à relever seulement sur une mesure (latence du maillage, CPU du
+  # VPS bridé), docs/erreurs_connues/nomad.md.
+  raft_multiplier  = {{ nomad_raft_multiplier }}
+{% set autres = groups['nomad_serveurs'] | reject('equalto', inventory_hostname) | map('extract', hostvars, 'maillage_ip') | list %}
+{% if autres %}
+  server_join {
+    retry_join = ["{{ autres | join('", "') }}"]
+  }
+{% endif %}
 
   # Le modèle de l'eau : chaque travail va sur l'appareil le moins chargé (spread),
   # un travail urgent peut pousser un travail moins urgent (preemption),
@@ -31,7 +43,8 @@ client {
   enabled    = true
   node_class = "{{ nomad_classe }}"
   node_pool  = "{{ 'portable' if nomad_classe == 'portable' else 'default' }}"
-  servers    = ["{{ nomad_serveur_adresse }}"]
+  # Tous les serveurs du cluster : un serveur éteint ne coupe plus le client.
+  servers    = ["{{ nomad_serveurs_adresses | join('", "') }}"]
 
   reserved {
     # [R-18] plafond CPU de la machine : puissance mesurée par Nomad x (100 - plafond) %
