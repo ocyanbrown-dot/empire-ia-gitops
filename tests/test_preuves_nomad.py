@@ -49,3 +49,16 @@ def test_canari_de_290_lit_la_tolerance_d_autopilot():
 def test_gatus_lit_le_slo_nomad():
     d = yaml.safe_load(open(os.path.join(RACINE, "roles/verite/defaults/main.yml"), encoding="utf-8"))
     assert "nomad" in d["verite_slo"]
+
+
+def test_116_travail_sloth_et_canari_relance():
+    """19/12 19:05Z (socle fondateur d'abord) : fiche 116 (check_restart). Rouge avant : travail « a_poser » et preuves
+    lues sur une sonde Gatus canari-nomad-relance qui n'existe pas (DÉCIDÉ pour toujours)."""
+    service, slos = _slo_nomad()
+    m = _fiches()[116]
+    assert m["preuve"]["travail"] == {"sloth": [[service, "nomad-relance"]]} and "nomad-relance" in slos
+    assert slos["nomad-relance"]["sli"]["events"]["total_query"].strip().endswith("> 0")
+    assert 'exported_job="canari-relance"' in m["preuve"]["canari"]["promql"]
+    assert "gatus_results_endpoint_success" not in json.dumps(m["preuve"])
+    job = open(os.path.join(RACINE, "nomad/jobs/canari-relance.nomad.hcl"), encoding="utf-8").read()
+    assert "check_restart {" in job and 'port     = "sonde"' in job and "cpu_hard_limit = true" in job

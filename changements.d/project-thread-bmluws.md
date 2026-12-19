@@ -1,6 +1,7 @@
-### Prometheus lit l'agent Nomad de l'Ubuntu du portable, chef du cluster (FOCUS point 4, #239)
+### Nomad : preuve de niveau 5 de la fiche 116 (check_restart) (FOCUS point 4, #239)
 
-- etat/nomad_lecture.txt 19:00Z : 3 serveurs Nomad vivants, chef = portable_linux (port HTTP 4656). Prometheus ne lisait
-  Nomad que sur le port 4646 : les mesures publiées seulement par le chef (autopilot, job_summary, raft.peers) manquaient,
-  slo-nomad rouge à 19:05Z (Gatus). Cible ajoutée (verite_nomad_agents_ports_propres, lue dans host_vars).
-- tests/test_prometheus_lit_le_chef_nomad.py (rouge sur main), test_nomad_plafonds suit la 4e cible.
+- Ocyan 19/12 19:05Z : le socle fondateur d'abord. slo/nomad.yaml, objectif nomad-relance : tâches en échec sur tâches
+  relancées ou en échec (compteurs client.allocs.failed et client.allocs.restart, task_runner.go v2.1.1).
+- Canari : job canari-relance, sonde TCP sur un port fermé, check_restart relance la tâche, 2 relances par 6 h.
+- Preuves de 116 lues dans Nomad (job_summary) au lieu d'une sonde Gatus qui n'existait pas.
+  tests/test_preuves_nomad.py::test_116_travail_sloth_et_canari_relance (rouge sur main).

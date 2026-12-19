@@ -57,3 +57,29 @@ slos:
       ticket_alert:
         labels:
           severity: ticket
+  # Module 116, check_restart : un service dont la sonde échoue est relancé au lieu de mourir. Erreur = part des arrêts
+  # de tâches finis en échec (client.allocs.failed) parmi les arrêts relancés ou en échec (client.allocs.restart).
+  - name: nomad-relance
+    objective: 99.0
+    description: >-
+      Part des tâches interrompues que Nomad relance au lieu de les laisser en échec ; erreur = tâches en échec sur
+      tâches relancées ou en échec.
+    sli:
+      events:
+        error_query: >-
+          sum(increase({__name__=~"nomad_client_allocs_failed(_total)?", job="nomad"}[{{.window}}])) or vector(0)
+        total_query: >-
+          ((sum(increase({__name__=~"nomad_client_allocs_failed(_total)?", job="nomad"}[{{.window}}])) or vector(0))
+          + (sum(increase({__name__=~"nomad_client_allocs_restart(_total)?", job="nomad"}[{{.window}}])) or vector(0))) > 0
+    alerting:
+      name: SloBudgetNomadRelance
+      labels:
+        objectif: plafonds-eau
+      annotations:
+        summary: 'SLO Nomad : trop de tâches interrompues finissent en échec au lieu d''être relancées.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
