@@ -30,6 +30,18 @@ scrape_configs:
       - {source_labels: [__meta_nomad_tags], regex: ".*,prometheus,.*", action: keep}
       - {source_labels: [__meta_nomad_service], target_label: job}
       - {source_labels: [__meta_nomad_node_id], target_label: nomad_noeud}
+  # Agents Nomad (19/12, Ocyan 03:26Z « Nomad, il devrait être autonome. Puis respecter les limites ») : chaque client
+  # publie lui-même ses mesures et celles de ses allocations (telemetry : prometheus_metrics, publish_allocation_metrics),
+  # dont nomad_client_allocs_cpu_total_ticks (MHz utilisés par tâche) et nomad_client_allocs_cpu_allocated (sa part).
+  # Ces mesures donnent la part resources.cpu de chaque job (nomad/jobs) et ce que lit l'APM prometheus de l'autoscaler.
+  # Mêmes machines que node_exporter et windows_exporter (une seule liste d'adresses), port HTTP de Nomad.
+  - job_name: nomad
+    metrics_path: /v1/metrics
+    params: {format: [prometheus]}
+    static_configs:
+{% for m, cible in (verite_machines | combine(verite_machines_windows)).items() %}
+      - {targets: ["{{ cible | regex_replace(':[0-9]+$', ':' ~ verite_nomad_port) }}"], labels: {machine: "{{ m }}"}}
+{% endfor %}
   # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
   - job_name: gatus
     static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]

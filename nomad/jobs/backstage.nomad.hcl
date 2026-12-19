@@ -127,6 +127,9 @@ job "backstage" {
 
       config {
         image        = "postgres:${local.postgres_image}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
         network_mode = "host"
         args         = ["-c", "listen_addresses=127.0.0.1", "-c", "port=${NOMAD_PORT_pg}"]
       }
@@ -285,6 +288,9 @@ EOT
 
       config {
         image        = "ghcr.io/backstage/backstage:${local.backstage_image}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
         network_mode = "host"
         command      = "node"
         args = ["packages/backend",

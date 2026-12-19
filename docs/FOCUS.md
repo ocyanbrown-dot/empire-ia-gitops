@@ -149,6 +149,15 @@ Règles de travail qui vont avec :
      puis qui s'assure de l'équité énergétique et de la distribution. » Tout ce qui est lancé, maintenant et ensuite,
      par une session Claude, par Hermes ou par un rôle, est un job Nomad. Un service systemd ou compose hors Nomad n'est
      admis que dans ci/regles/hors_nomad_exceptions.txt avec sa catégorie et sa raison (test hors_nomad_exception, [R-18]).
+  6. Ocyan 03:26Z : « Mais c'est pas GitHub qui devrait dire à Nomad de replacer son travail. Genre, Nomad, il devrait
+     être autonome. Puis respecter les limites. Parce qu'en ce moment, Nomad, il devrait voir que le VPS, c'est $30 max.
+     Puis que la tour, puis le portable, c'est 85% max. » (« GitHub » = GitOps, précisé à 03:27Z.) Nomad tient lui-même
+     les plafonds de [F-18], sans placement fait à la main par GitOps : chaque client Nomad réserve (bloc reserved)
+     (100 - plafond) % de la puissance qu'il mesure lui-même (cpu.totalcompute), donc n'alloue jamais plus que le
+     plafond de sa machine, tous ses cœurs confondus ; les plafonds sont lus dans leur seule source
+     (roles/eau/defaults/main.yml, [F-26]) ; chaque tâche Docker est tenue à sa part (cpu_hard_limit) ; la part de
+     chaque job se règle sur sa mesure (tache_nomad:cpu_mhz:pic_1j dans Prometheus, alerte TacheNomadAuBoutDeSaPart).
+     Test nomad_reserve.
 - [F-26] Ocyan 19/12 03:06Z : « plus de contradiction svp ». Une seule source par mesure : le CPU de chaque machine est la
   série machine:cpu_travail:pourcent de Prometheus de la tour (vérificateur indépendant). La charte
   (etat/garde_derive.txt), Sloth (slo/eau.yaml) et etat/eau.txt (eau_mesure.py) lisent tous ce même chiffre ; plus aucun

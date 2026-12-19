@@ -64,8 +64,12 @@ mingit_portable_archive: >-
 mingit_portable_sha256_version: "2.56.1"   # version que prouve la somme ci-dessous (tests/test_renovate_couverture.py)
 mingit_portable_sha256: "4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd"
 portable_outils: 'C:\empire-ia\outils'
-# [R-18] Plafond CPU du portable (Ocyan 18/12 19:23Z : « le PC portable peut également monter à 85 »), même valeur que
-# nomad_plafonds_cpu du rôle nomad. Pause sur batterie (Ocyan 18/12 21:51Z) : délai pour que le travail en cours finisse.
-portable_plafond_cpu: 85
+# [R-18] [F-26] Plafond CPU du portable (Ocyan 18/12 19:23Z : « le PC portable peut également monter à 85 ») : une seule
+# source, eau_plafonds_pct de roles/eau/defaults/main.yml, lue par lookup, jamais recopiée (même lecture que le rôle nomad).
+portable_plafond_cpu: "{{ (lookup('ansible.builtin.file', role_path ~ '/../eau/defaults/main.yml') | from_yaml).eau_plafonds_pct.portable }}"
+# Réservation CPU du client Nomad du portable (MHz) : puissance mesurée par Nomad (cpu.totalcompute) x (100 - plafond) %.
+portable_cpu_reserve_calculee: >-
+  {{ ((portable_cpu_total_mesure | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
+# Pause sur batterie (Ocyan 18/12 21:51Z) : délai pour que le travail en cours finisse.
 portable_pause_delai: 15m
 portable_nomad_adresse: http://100.64.0.3:4646

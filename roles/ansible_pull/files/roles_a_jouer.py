@@ -171,6 +171,13 @@ def roles_a_jouer(d, p, play, roles, echec=()):
             r = f.split("/")[1]
             if r in roles:
                 touches.add(r)
+            # 19/12 (Ocyan 03:26Z, [F-26]) : un rôle lit le fichier d'un autre rôle par son chemin (plafonds de CPU de
+            # roles/eau/defaults/main.yml lus par les rôles nomad et portable_windows) : il est rejoué quand ce fichier
+            # change, sinon sa copie resterait à l'ancienne valeur. Chemin entier seulement, jamais « roles/ » seul.
+            motif = re.compile(r"(?<![A-Za-z0-9_./-])" + re.escape(f) + r"(?![A-Za-z0-9_./-])")
+            for r2 in roles:
+                if r2 != r and motif.search(textes[r2]):
+                    touches.add(r2)
         else:
             chemin_lu(f)
     if tout:
@@ -234,6 +241,8 @@ def tester():
     ecrire("roles/ra/tasks/main.yml", 'src: "{{ playbook_dir }}/slo/"\nx: "{{ var_a }}"\n')
     ecrire("roles/rb/tasks/main.yml", "- debug: msg={{ var_b }}\n")
     ecrire("roles/rc/tasks/main.yml", "- debug: msg=rc\n")
+    ecrire("roles/rc/defaults/main.yml", "plafonds: {a: 1}\n")
+    ecrire("roles/ra/defaults/main.yml", "# plafonds lus dans roles/rc/defaults/main.yml\np: 1\n")
     ecrire("group_vars/all.yml", 'var_a: 1\nvar_b: 2\nvar_c: "{{ var_b }}"\nvar_p: 3\n')
     ecrire("docs/LU.md", "x\n")
     ecrire("slo/a.yaml", "x\n")
@@ -271,6 +280,8 @@ def tester():
     cas("journal seul", ajoute("CHANGEMENTS.md", "y\n"), [])
     cas("rôle ra seul", ajoute("roles/ra/tasks/main.yml", "y\n"), ["ra"])
     cas("rôle d'un autre play", ajoute("roles/rc/tasks/main.yml", "y\n"), [])
+    # 19/12 : un rôle qui lit le fichier d'un autre rôle par son chemin (plafonds de roles/eau/defaults/main.yml).
+    cas("fichier d'un autre rôle lu par ra", ajoute("roles/rc/defaults/main.yml", "y\n"), ["ra"])
     cas("chemin lu par ra", ajoute("slo/a.yaml", "y\n"), ["ra"])
     cas("document lu par personne", ajoute("docs/LU.md", "y\n"), [])
     cas("variable lue par rb seulement", remplace("group_vars/all.yml", "var_b: 2", "var_b: 5"), ["rb"])

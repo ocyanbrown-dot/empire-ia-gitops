@@ -80,13 +80,23 @@
     # passage et recopiés dans etat/nomad_lecture.txt : la cause est lue, pas supposée.
     - name: Serveur Nomad lu (nœuds et job prefect-worker)
       ansible.builtin.shell: |
+        set -o pipefail
         nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
         echo "--- meta de chaque nœud (prefect_file, appareil)"
         for n in $(nomad node status -quiet -address=http://{{ nomad_serveur_adresse }}:4646 2>/dev/null); do
           echo "$n"; nomad node meta read -node-id "$n" -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
         done
+        # Ocyan 19/12 03:26Z « Nomad [...] respecter les limites » : ce que chaque client peut allouer, lu chez Nomad
+        # (cpu.totalcompute mesurée, cpu.usablecompute = totale - bloc reserved, CPU déjà alloué en MHz).
+        echo "--- puissance de chaque nœud (totale, allouable après la réservation du plafond, allouée)"
+        for n in $(nomad node status -quiet -address=http://{{ nomad_serveur_adresse }}:4646 2>/dev/null); do
+          echo "$n"; nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 "$n" 2>&1 \
+            | grep -E '^Name|cpu\.(numcores|totalcompute|usablecompute)|MHz' || true
+        done
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
+      args:
+        executable: /bin/bash
       register: gitops_controleur_nomad_serveur
       timeout: 60
       changed_when: false

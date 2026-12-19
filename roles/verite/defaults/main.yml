@@ -39,6 +39,8 @@ verite_canaris:
   - "http://100.64.0.1:9100/metrics"
 # Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
 verite_gatus_metriques: "127.0.0.1:18090"
+# Port HTTP des agents Nomad (bind_addr sur le maillage, roles/nomad et roles/portable_windows), lu par le job nomad.
+verite_nomad_port: 4646
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 # Adresse du VPS dans le maillage Headscale (host_vars/vps.yml), pour mesurer les routes de la tour vers ntfy.
 verite_vps_maillage: "100.64.0.1"

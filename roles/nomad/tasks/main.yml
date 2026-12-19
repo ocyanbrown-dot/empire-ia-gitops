@@ -46,14 +46,11 @@
 
 - name: Réservation CPU selon le plafond de la machine
   ansible.builtin.set_fact:
-    nomad_cpu_reserve_mesuree: >-
-      {{ ((nomad_total | int) * (100 - (nomad_plafond | int)) / 100) | round(0, 'ceil') | int
-         if (nomad_total | int) > 0 else nomad_cpu_reserve }}
+    nomad_cpu_reserve_mesuree: "{{ nomad_cpu_reserve_calculee if (nomad_cpu_total_mesure | int) > 0 else nomad_cpu_reserve }}"
   vars:
-    nomad_total: >-
+    nomad_cpu_total_mesure: >-
       {{ ((nomad_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
          if nomad_empreinte.rc == 0 else 0 }}
-    nomad_plafond: "{{ nomad_plafonds_cpu[inventory_hostname] | default(nomad_plafond_cpu_defaut) }}"
 
 - name: Config Nomad
   ansible.builtin.template:
