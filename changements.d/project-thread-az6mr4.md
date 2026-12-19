@@ -8,6 +8,8 @@ Règle 11 de la charte (Ocyan 19/12 06:14Z) : un module sans preuve nommée comm
 - Restent sans preuve : 78, 151, 365, 366, 367 (aucune sonde nommée dans leur fiche).
 - ci/regles/regles.py, règle 10 : une requête osquery se repère à sa clé ou à son SQL, pas au mot dans un nom de sonde.
 - Test : tests/test_pousse_en_service.py (rouge sur main : 191 sans preuve).
+- nomad/jobs/verite-issues.nomad.hcl : cpu_hard_limit (main rouge sur tests/test_nomad_plafonds.py depuis la fusion
+  de la règle des plafonds après la PR #289).
 
 ## 19/12 06:40Z : session charte, règle 11, EN SERVICE seul point d'arrêt, poussée automatique (FOCUS point 4, point 6)
 

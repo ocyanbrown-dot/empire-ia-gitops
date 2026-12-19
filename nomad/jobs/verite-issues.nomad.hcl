@@ -74,7 +74,10 @@ job "verite-issues" {
 
       config {
         image        = "ghcr.io/pfnet-research/alertmanager-to-github:${local.atg_image}"
-        network_mode = "host"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
+        network_mode   = "host"
         args = ["start",
                 "--listen=127.0.0.1:${NOMAD_PORT_http}",
                 "--title-template-file=/local/titre.tmpl",
