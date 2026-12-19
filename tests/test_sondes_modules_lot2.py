@@ -11,7 +11,12 @@ import os
 from conftest import RACINE
 
 # numéro de fiche -> (sonde posée qui le mesure, gabarit Gatus qui la pose)
-SONDES = {37: ("headscale-sante", "roles/gatus_preuves/templates/54-maillage.yaml.j2")}
+SONDES = {
+    37: ("headscale-sante", "roles/gatus_preuves/templates/54-maillage.yaml.j2"),
+    # 19/12 16:15Z : ansible-lint (12) nommait canari-ansible-lint, jamais posée ; ansible-lint-barriere (lot 1) lit la
+    # dernière passe du workflow Barrières sur main, dont l'étape ansible-lint. Son canari reste à poser.
+    12: ("ansible-lint-barriere", "roles/gatus_preuves/templates/56-modules.yaml.j2"),
+}
 
 
 def lire(*chemin):
@@ -22,9 +27,10 @@ def lire(*chemin):
 def test_les_fiches_nomment_la_sonde_officielle_deja_posee():
     fiches = {f["numero"]: f for f in json.loads(lire("docs/SLO_MODULES.json"))["modules"]}
     for numero, (sonde, gabarit) in SONDES.items():
-        assert f"- name: {sonde}\n" in lire(gabarit), (numero, sonde)
+        assert f"'{sonde}'" in lire(gabarit) or f"- name: {sonde}\n" in lire(gabarit), (numero, sonde)
         preuve = fiches[numero]["preuve"]
         for niveau in ("installe", "demarre", "repond"):
             assert f'name=\\"{sonde}\\"' in json.dumps(preuve[niveau]), (numero, niveau)
         assert "== 1" in preuve["repond"]["promql"]
-        assert "sloth" not in preuve["travail"], "une sonde /health ne prouve pas le travail"
+        assert "sloth" not in preuve["travail"], "une sonde de réponse ne prouve pas le travail"
+        assert fiches[numero]["sonde_sante"] == sonde

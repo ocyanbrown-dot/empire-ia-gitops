@@ -243,6 +243,17 @@ verite_niveaux_requetes:
   appels_github: 'sum by (api, status) (increase(github_api_requests_total[6h]))'
   envois_rates_1h: 'sum by (receiver_name, integration, reason) (increase(alertmanager_notifications_failed_total[1h])) > 0'
   reserve_github: 'min by (api) (min_over_time(github_api_rate_remaining[6h]))'
+  # 19/12 15:41Z : cAdvisor du VPS non collecté (« context deadline exceeded »), objectif cadvisor qui brûle. Cause lue,
+  # jamais supposée : durée de la collecte face au délai permis, part réussie, séries, CPU face à la part Nomad, temps
+  # freiné par le noyau (cpu_hard_limit), CPU pris par l'hébergeur.
+  cadvisor_duree: 'max by (machine) (max_over_time(scrape_duration_seconds{job="cadvisor"}[1h]))'
+  cadvisor_delai: 'max by (machine) (scrape_timeout_seconds{job="cadvisor"})'
+  cadvisor_reussies: 'avg by (machine) (avg_over_time(up{job="cadvisor"}[1h]))'
+  cadvisor_series: 'max by (machine) (max_over_time(scrape_samples_scraped{job="cadvisor"}[1h]))'
+  cadvisor_cpu: 'max by (host) (avg_over_time(nomad_client_allocs_cpu_total_ticks{exported_job="cadvisor"}[1h]))'
+  cadvisor_part: 'max by (host) (nomad_client_allocs_cpu_allocated{exported_job="cadvisor"})'
+  cadvisor_freine: 'max by (host) (delta(nomad_client_allocs_cpu_throttled_time{exported_job="cadvisor"}[1h]))'
+  cpu_vole: 'avg by (machine) (rate(node_cpu_seconds_total{mode="steal"}[1h]))'
 
 # Squelette (Ocyan 17/12 13:20) : route webhook « alertes » de Hermes, sur l'adresse du maillage du VPS (comme
 # node_exporter). Secret écrit sur le VPS par le rôle hermes_config.

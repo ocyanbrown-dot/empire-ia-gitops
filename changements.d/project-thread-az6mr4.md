@@ -1,3 +1,19 @@
+## garde_derive lit pourquoi la collecte de cAdvisor échoue sur le VPS (FOCUS point 6, issue #238)
+
+19/12 15:41Z : Prometheus ne collecte pas cAdvisor sur le VPS (« context deadline exceeded », aussi à 12:28Z) et
+l'objectif cadvisor-mesure-des-services brûle depuis 12:09Z. Avant tout correctif, garde_derive lit par machine la durée
+de collecte face au délai permis, la part réussie, le nombre de séries, le CPU de cAdvisor face à sa part Nomad, son
+temps freiné par le noyau et le CPU pris par l'hébergeur. Panne connue 28 de verite.md. Test rouge puis vert :
+tests/test_collecte_cadvisor.py.
+
+## Sondes réelles, lot 4 : ansible-lint nomme la sonde de sa barrière déjà posée (FOCUS point 6, issue #238)
+
+La fiche 12 (ansible-lint) nommait canari-ansible-lint, sonde jamais posée : le module restait DÉCIDÉ.
+ansible-lint-barriere (Gatus sur l'API GitHub Actions, dernière passe du workflow Barrières sur main, posée au lot 1)
+prouve qu'ansible-lint a tourné et réussi : la fiche la nomme pour installe, demarre et repond. Son canari reste à
+poser. Les 5 autres barrières de la famille (gitleaks, Semgrep, Trivy, Scorecard, Betterleaks) ne tournent dans aucun
+workflow : rien à sonder tant qu'elles ne sont pas installées. Test : tests/test_sondes_modules_lot2.py.
+
 ## Les 5 portes LLM écartées par Ocyan sortent du calcul (RETIRÉ) (FOCUS point 4, issue #238)
 
 Décision 3 du plan, tranchée par Ocyan le 18/12 22:02Z ([F-23]) : Bifrost (164), Agent Router (166), Kong AI Gateway
