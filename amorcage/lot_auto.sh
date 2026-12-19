@@ -6,8 +6,8 @@ E=~/empire-ia/etat; G=~/.cache/empire-ia-gitops; S="$E/resume_lot_auto.txt"; L="
 r() { echo "$*" | tee -a "$S"; }
 echo "LOT AUTO lancé $(date '+%d/%m %H:%M') heure de Sherbrooke" | tee "$S"; : > "$L"
 git -C "$G" fetch -q origin +refs/heads/valide:refs/remotes/origin/valide +refs/heads/main:refs/remotes/origin/main
-if ! git -C "$G" cat-file -e origin/valide:roles/ansible_pull/files/compte_modules.py 2>/dev/null; then
-  r "ARRÊT : la version vérifiée par GitHub n'a pas encore le compte des modules. Rien touché. Relance dans 5 minutes."; exit 1; fi
+if ! git -C "$G" cat-file -e origin/valide:roles/ansible_pull/files/suivi_pieces.py 2>/dev/null; then
+  r "ARRÊT : la version vérifiée par GitHub n'a pas encore le suivi des pièces maison. Rien touché. Relance dans 5 minutes."; exit 1; fi
 git -C "$G" checkout -q --detach origin/valide
 
 r ""
@@ -53,8 +53,8 @@ systemctl --user list-timers empire-gitops.timer --no-pager 2>&1 | sed -n 2p | s
 
 r ""
 r "=== 3. COMPTE DES MODULES MAINTENANT (avant le premier passage ; refait après chaque passage) ==="
-/usr/bin/python3 ~/.local/libexec/empire-ia/compte_modules.py 2>&1 | sed 's/^/   /' | tee -a "$S"
-grep -E '^(PAS EN SERVICE|[0-9]+ EN SERVICE)' "$E/compte_modules.txt" 2>/dev/null | cut -c1-200 | sed 's/^/   /' | tee -a "$S"
+# Niveaux des modules : lus dans Prometheus par garde_derive.txt (compte_modules.py retiré le 19/12).
+grep -A6 '^Niveaux des modules' "$E/garde_derive.txt" 2>/dev/null | cut -c1-200 | sed 's/^/   /' | tee -a "$S"
 
 r ""
 if [ "${REP:-}" = "oui" ]; then
@@ -72,4 +72,4 @@ PY
   sed -n '3,5p' "$E/eau.txt" 2>/dev/null | sed 's/^/   eau : /' | tee -a "$S"
 fi
 r ""
-r "LOT AUTO terminé $(date '+%H:%M'). Résumé : $S ; top : $T ; compte complet : $E/compte_modules.txt"
+r "LOT AUTO terminé $(date '+%H:%M'). Résumé : $S ; top : $T ; niveaux : $E/garde_derive.txt"

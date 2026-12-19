@@ -13,7 +13,7 @@
    sans la preuve de niveau 5, au format « module : NIVEAU (chiffre, heure) ».
 5. [F-05] **Zéro maison, mais jamais retiré sans suite.** Chaque pièce maison retirée est remplacée par son module officiel EN
    SERVICE. Les TROUs laissés par zéro maison et les modules arrêtés par erreur passent en premier.
-6. [F-06] **Chapitre terminé = TOUS les modules EN SERVICE selon la charte.** Mesure : etat/vrai_compte.txt.
+6. [F-06] **Chapitre terminé = TOUS les modules EN SERVICE selon la charte.** Mesure : Prometheus, empire:modules:par_niveau (toutes les 30 s).
 
 Règles de travail qui vont avec :
 - [F-07] Ne lancer en parallèle que les lots qui ne demandent aucune étape à Ocyan (sudo, clic OAuth, création de compte).
@@ -86,7 +86,7 @@ Règles de travail qui vont avec :
      preuve de la charte en dépendent ;
   2. Sloth : les SLO et les alertes de brûlure de budget, la condition « SLO tenu » de la charte ;
   3. Backstage + Tech Insights (avec le plugin Prometheus) : le suivi constant des niveaux de la charte, à la place
-     du compteur maison compte_modules.py (retiré seulement une fois Tech Insights prouvé EN SERVICE).
+     du compteur maison compte_modules.py (retiré le 19/12 sur le oui d'Ocyan 17:47Z : Prometheus calcule les niveaux).
   Ensuite le reste du socle de [F-17] dans son ordre.
 - [F-20] Ocyan 18/12 20:40Z, le plan : « Je veux un plan concret MAINTENANT qui calcul et considère tous les facteurs vers
   l'objectif qui est la mise en service de tous les modules. » Puis 20:46Z, zéro maison : « J'en veux plus un seul, même

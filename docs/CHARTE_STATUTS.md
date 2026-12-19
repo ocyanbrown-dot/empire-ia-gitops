@@ -125,5 +125,5 @@ des niveaux : outils/tests_prometheus/niveaux.yml).
 - les fichiers de règles de chaque agent (AGENTS.md / CLAUDE.md)
 - page d'accueil de Backstage
 - mémoire de Claude Duet
-Les niveaux eux-mêmes ne vivent que dans Prometheus. etat/vrai_compte.txt et la colonne Statut de
-docs/REGISTRE_MODULES.md sont des pièces maison de la v1, retirées une fois Backstage prouvé à leur place.
+Les niveaux eux-mêmes ne vivent que dans Prometheus. etat/vrai_compte.txt (compte_modules.py) est retiré le 19/12 (Ocyan
+17:47Z) ; la colonne Statut de docs/REGISTRE_MODULES.md, pièce maison de la v1, est retirée une fois Backstage prouvé.
