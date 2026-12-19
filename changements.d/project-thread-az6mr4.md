@@ -1,3 +1,11 @@
+## gitleaks prouvé par un canari lu dans Prometheus (FOCUS point 6, issue #238, issue #496)
+
+gitleaks (9) tourne à chaque passage d'etat_runtime, mais sa fiche nommait une sonde jamais posée : il restait DÉCIDÉ.
+Il peut aussi rendre 0 sans avoir rien relu (gitleaks/gitleaks #2129, #2281, #1464). À chaque battement, etat_runtime
+rejoue maintenant le même chemin que le commit (« gitleaks git --staged ») sur un dépôt de test dont l'index contient un
+faux jeton AWS tiré au hasard, et écrit le code retour et l'heure dans le collecteur textfile de node_exporter. La
+fiche lit ces deux mesures. Test rouge puis vert : tests/test_gitleaks_canari.py.
+
 ## garde_derive lit pourquoi la collecte de cAdvisor échoue sur le VPS (FOCUS point 6, issue #238)
 
 19/12 15:41Z : Prometheus ne collecte pas cAdvisor sur le VPS (« context deadline exceeded », aussi à 12:28Z) et

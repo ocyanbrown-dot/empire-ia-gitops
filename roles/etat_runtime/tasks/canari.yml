@@ -1,0 +1,63 @@
+---
+# Canari de gitleaks (fiche 9, charte niveaux 4 et 5c). gitleaks peut rendre 0 sans avoir rien relu (gitleaks/gitleaks
+# #2129, #2281, #1464 : docs/erreurs_connues/etat_runtime.md) ; le passage normal ne le verrait pas. À chaque passage,
+# le même chemin que le commit (« gitleaks git --staged ») relit un dépôt de test dont l'index contient un faux jeton
+# AWS tiré au hasard : il doit rendre 1. Le résultat va au collecteur textfile officiel de node_exporter, que
+# Prometheus lit (aucun code maison : tâches Ansible et options officielles de gitleaks seulement).
+- name: Canari de gitleaks (dépôt de test supprimé quoi qu'il arrive)
+  block:
+    - name: Dossier du dépôt de test
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: gitleaks_canari.
+      register: etat_runtime_canari_dir
+      changed_when: false  # supprimé dans « always »
+
+    - name: Dépôt git de test
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, init, -q, "{{ etat_runtime_canari_dir.path }}"]
+      changed_when: false
+
+    - name: Faux jeton AWS tiré au hasard (jamais un vrai secret)
+      ansible.builtin.copy:
+        dest: "{{ etat_runtime_canari_dir.path }}/canari.env"
+        content: "aws_access_key_id = AKIA{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_uppercase'], length=16) }}\n"
+        mode: "0600"
+      changed_when: false
+      no_log: true
+
+    - name: Faux jeton indexé
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [git, -C, "{{ etat_runtime_canari_dir.path }}", add, canari.env]
+      changed_when: false
+
+    - name: gitleaks relit l'index de test, comme pour le commit
+      ansible.builtin.command:
+        argv: ["{{ etat_runtime_gitleaks }}", git, --staged, --no-banner, --redact, -l, error, .]
+        chdir: "{{ etat_runtime_canari_dir.path }}"
+      register: etat_runtime_canari_res
+      changed_when: false
+      failed_when: false
+
+    - name: Résultat du canari pour node_exporter (collecteur textfile)
+      ansible.builtin.copy:
+        dest: "{{ etat_runtime_textfile }}"
+        content: |
+          # HELP empire_gitleaks_canari_rc Code retour de gitleaks sur l'index de test qui contient un faux jeton (1 attendu).
+          # TYPE empire_gitleaks_canari_rc gauge
+          empire_gitleaks_canari_rc {{ etat_runtime_canari_res.rc | default(-1) }}
+          # HELP empire_gitleaks_canari_horodatage Heure du dernier canari (secondes Unix).
+          # TYPE empire_gitleaks_canari_horodatage gauge
+          empire_gitleaks_canari_horodatage {{ now().timestamp() | int }}
+        mode: "0644"
+        unsafe_writes: true  # dossier du collecteur à root : fichier réécrit en place, il appartient à l'utilisateur
+      changed_when: false  # mesure, pas un réglage
+      # Fichier pas encore créé par le rôle node_exporter : la preuve reste ILLISIBLE, le passage continue.
+      failed_when: false
+  always:
+    - name: Dépôt de test supprimé
+      ansible.builtin.file:
+        path: "{{ etat_runtime_canari_dir.path }}"
+        state: absent
+      changed_when: false
+      when: etat_runtime_canari_dir.path is defined

@@ -394,11 +394,11 @@
    "cle_sonde": "gitleaks",
    "type": "garde",
    "objectif": "100 % des faux secrets canari bloqués (code de sortie 1) et 0 secret dans les commits de l'état.",
-   "sli_requete": "sonde à poser : gitleaks-canari : battement poussé seulement si gitleaks git --staged sur un index git de test qui contient un faux jeton rend le code 1, et si le dernier passage du rôle etat_runtime a fini gitleaks au code 0 ou a refusé le commit",
-   "slo_seuil": ">= 1 canari bloqué par 26 h, 0 canari laissé passer",
-   "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe gitleaks-canari (battement 26 h, rouge tout de suite si le canari passe)",
-   "canari": "faux jeton au format d'une clé GitHub (ghp_ suivi de caractères inventés) ajouté chaque jour à un index git de test, jamais au vrai dépôt",
+   "sli_requete": "empire_gitleaks_canari_rc et empire_gitleaks_canari_horodatage, écrits par le rôle etat_runtime à chaque battement de 20 min dans le collecteur textfile de node_exporter du VPS et lus par Prometheus : le canari (faux jeton dans l'index d'un dépôt de test) est refusé par « gitleaks git --staged » (code 1), mesure de moins de 1 h",
+   "slo_seuil": "canari refusé (code 1) à chaque battement, aucun canari laissé passer, mesure de moins de 1 h",
+   "fenetre": "1 h glissante",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter du VPS (collecteur textfile) ; jamais gitleaks lui-même",
+   "canari": "faux jeton AWS (AKIA suivi de 16 lettres tirées au hasard) ajouté à chaque battement à l'index d'un dépôt git de test, jamais au vrai dépôt (rôle etat_runtime, canari.yml)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -416,23 +416,23 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(empire_gitleaks_canari_horodatage)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(time() - empire_gitleaks_canari_horodatage < 3600)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count((empire_gitleaks_canari_rc >= 0) and (empire_gitleaks_canari_rc <= 1) and (time() - empire_gitleaks_canari_horodatage < 3600))",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par gitleaks-canari"
+     "a_poser": "objectif Sloth sur empire_gitleaks_canari_rc : part des battements où le canari est refusé"
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})",
+     "promql": "count((min_over_time(empire_gitleaks_canari_rc[1h]) == 1) and (max_over_time(empire_gitleaks_canari_rc[1h]) == 1))",
+     "source": "count(empire_gitleaks_canari_horodatage)",
      "copies": 1
     },
     "remontee": "1h"
