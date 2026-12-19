@@ -36,7 +36,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-02 | `essai:roles/production_flux/files/appels_repetes.py` | exécution | le relevé des appels de modèle répétés passe son essai en CI |
 | F-03 | `sonde:eau-vps-sous-25` | exécution | la sonde Gatus du VPS sous 25 % existe |
 | F-03 | `sonde:eau-ecart` | exécution | la sonde Gatus de la même part par machine existe |
-| F-03 | `essai:roles/eau_top/files/eau_cause.py` | exécution | la mesure de la cause de la charge passe son essai en CI |
+| F-03 | `motif:roles/verite/templates/regles_verite.yml.j2:record: service_systemd:cpu:coeurs` | exécution | la cause de la charge (CPU de chaque unité systemd et conteneur, lu par cAdvisor) est une règle de Prometheus ; eau_cause.py retiré le 19/12 (oui d'Ocyan) |
 | F-03 | `conftest:policy/eau` | statique | partiel : apt update_cache sans cache_valid_time (cause mesurée du VPS à 95 %) est refusé |
 | F-04 | `conftest:policy/registre` | statique | aucun statut écrit à la main dans docs/SLO_MODULES.json (charte, règle 0) |
 | F-04 | `conftest:policy/slo` | statique | chaque objectif est au format natif de Sloth avec ses alertes page et ticket allumées (fiche complète : policy/registre) |

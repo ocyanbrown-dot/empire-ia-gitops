@@ -1527,7 +1527,7 @@ FIXTURES_CONFTEST = [
     ("test_statique_invente", "policy/regles", None, remplacer(TABLEAU, "`focus_par_lot`", "`test_qui_n_existe_pas`"),
      "introuvable"),
     ("essai_pas_joue", "policy/regles", None,
-     remplacer(TABLEAU, "`essai:roles/eau_top/files/eau_cause.py`", "`essai:roles/eau/files/eau_mesure.py`"),
+     remplacer(TABLEAU, "`essai:roles/production_flux/files/squelette.py`", "`essai:roles/eau/files/eau_mesure.py`"),
      "essai --tester pas joué"),
     ("motif_absent", "policy/regles", None,
      remplacer(TABLEAU, "compte_modules.py:vrai_compte.txt`", "compte_modules.py:texte que personne n'a écrit`"),
