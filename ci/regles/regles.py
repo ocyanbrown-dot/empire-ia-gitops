@@ -1381,8 +1381,9 @@ def t_charte_v2(racine):
             fautes.append("règle 3 : module %s, preuve repond absente ou sans objet" % n)
         if "sans_objet" in p.get("canari", {}) and m["type"] != "cadencé":
             fautes.append("règle 2 : module %s (%s), canari sans objet hors cadencé" % (n, m["type"]))
+    # Les preuves 5 (5t et 5c) et 4.5 (4.5t et 5c, Ocyan 19/12 22:26Z) composent des preuves qui ont chacune leur repli.
     for r in regles:
-        if r.get("record") == "empire:preuve:ok" and r["labels"]["niveau"] != "5" and "or on() (0 *" not in r["expr"]:
+        if r.get("record") == "empire:preuve:ok" and r["labels"]["niveau"] not in ("5", "4.5") and "or on() (0 *" not in r["expr"]:
             fautes.append("règle 3 : preuve %s/%s sans repli illisible" % (r["labels"]["numero"], r["labels"]["niveau"]))
     # Règle 5 : un module retiré sort du calcul.
     # Règle 6 : remontée sur une fenêtre entière, descente alertée au même cycle.

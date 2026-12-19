@@ -20,7 +20,8 @@ def test_niveau_probation_calcule_et_compte_termine(charger):
     # LiteLLM (23) et Langfuse (34) ont travail et canari : leur niveau passe par 4.5 sans la fenêtre stable.
     for n in ("23", "34"):
         assert ('(vector(4.5) and on() (empire:preuve:ok{numero="%s",niveau="2"} == 1)' % n) in niveaux[n]
-        assert ('(empire:preuve:ok{numero="%s",niveau="5"} == 1))' % n) in niveaux[n]
+        # Ocyan 19/12 22:26Z : la probation se juge sur la preuve 4.5 (fenêtres courtes de Sloth et canari).
+        assert ('(empire:preuve:ok{numero="%s",niveau="4.5"} == 1))' % n) in niveaux[n]
     alerte = [r for r in rendues if r.get("alert") == "ModuleSousEnService"][0]
     assert alerte["expr"].startswith("(empire:module:niveau < 4.5)")
     assert any(r.get("record") == "empire:modules:par_niveau" and r["labels"]["niveau"] == "4.5" for r in rendues)
