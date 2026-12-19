@@ -29,7 +29,7 @@ ETAT = os.path.join(HOME, "empire-ia", "etat")
 DOC = os.path.join(HOME, ".cache", "empire-ia-gitops", "docs", "PIECES_MAISON.md")
 GATUS = "http://127.0.0.1:8090/api/v1/endpoints/statuses?page=1&pageSize=1000"
 PROMETHEUS = os.environ.get("EMPIRE_PROMETHEUS", "http://100.64.0.2:9095")
-NOMS = {1: "1 DÉCIDÉ", 2: "2 INSTALLÉ", 3: "3 DÉMARRÉ", 4: "4 RÉPOND", 5: "5 EN SERVICE"}
+NOMS = {1: "1 DÉCIDÉ", 2: "2 INSTALLÉ", 3: "3 DÉMARRÉ", 4: "4 RÉPOND", 4.5: "4.5 PROBATION EN SERVICE", 5: "5 EN SERVICE"}
 
 
 def _lire_prometheus(q):
@@ -39,12 +39,12 @@ def _lire_prometheus(q):
 
 
 def niveaux_prometheus(lire=None):
-    """{numero: niveau 1 à 5} lu dans empire:module:niveau ; DÉGRADÉ lu dans empire:module:degrade. {} si illisible."""
+    """{numero: niveau 1 à 5, 4.5 = PROBATION EN SERVICE} lu dans empire:module:niveau ; DÉGRADÉ lu dans empire:module:degrade. {} si illisible."""
     lire = lire or _lire_prometheus
     try:
         out = {}
         for r in lire("empire:module:niveau"):
-            out[str(r["metric"].get("numero"))] = int(float(r["value"][1]))
+            out[str(r["metric"].get("numero"))] = float(r["value"][1])
         for r in lire("empire:module:degrade == 1"):
             out[str(r["metric"].get("numero"))] = "DÉGRADÉ"
         return out
