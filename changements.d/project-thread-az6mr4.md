@@ -1,3 +1,10 @@
+## Comparaison au marché de gitleaks, Semgrep, Trivy, Scorecard et Betterleaks (FOCUS point 6, issue #238)
+
+Ocyan 19/12 16:32Z : « sont ils tous les meilleures de leur catégorie? ». Chaque fiche porte comparaison_marche
+([R-25]) : au moins deux concurrents lus (dépôt, étoiles, dernière version) et la raison. Trivy, Scorecard et
+Betterleaks restent les meilleurs de leur catégorie ; gitleaks reste choisi en attendant son successeur Betterleaks ;
+Semgrep CE est à confirmer face à Opengrep, son fork libre ([R-19]), par un essai sur le dépôt.
+
 ## gitleaks prouvé par un canari lu dans Prometheus (FOCUS point 6, issue #238, issue #496)
 
 gitleaks (9) tourne à chaque passage d'etat_runtime, mais sa fiche nommait une sonde jamais posée : il restait DÉCIDÉ.
