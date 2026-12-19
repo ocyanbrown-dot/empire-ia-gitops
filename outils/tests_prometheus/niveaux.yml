@@ -420,7 +420,11 @@ tests:
       - alertname: ModuleDescend
         eval_time: 81m
         exp_alerts:
-          - exp_labels: {numero: "348", module: "Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)", severity: page, objectif: charte}
+          - exp_labels:
+              numero: "348"
+              module: "Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"
+              severity: page
+              objectif: charte
             exp_annotations:
               summary: >-
                 Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard) (module 348) vient de
