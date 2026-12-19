@@ -49,6 +49,10 @@ scrape_configs:
   # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
   - job_name: gatus
     static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]
+  # Proxy LiteLLM (VPS, module 52) : son /metrics officiel par le relais du maillage (maillage_serve, port 4000) ;
+  # litellm_cache_hits_metric et litellm_cache_misses_metric prouvent que le cache sert (slo/litellm.yaml).
+  - job_name: litellm
+    static_configs: [{targets: ["{{ verite_litellm_metriques }}"], labels: {machine: vps}}]
   # Prefect (lot service 3) : exporteur officiel PrefectHQ/prometheus-prefect-exporter, un seul pour le serveur,
   # étiquette instance stable (recommandation du projet).
   - job_name: prefect

@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, module 52.
+# Le travail du cache se mesure sur ce qu'il sert : le canari-cache (job Nomad canari-cache-litellm) envoie la même
+# requête toutes les 10 min ; seule la 1re de chaque période du cache (24 h) doit manquer, soit 1 sur 144 (0,7 %).
+# Objectif 95 % : une alerte page n'éclate pas pour ce seul manque prévu (1 sur 6 dans l'heure = 3,3 fois le budget).
+version: prometheus/v1
+service: litellm
+labels:
+  proprietaire: ocyan
+slos:
+  - name: litellm-cache-sert
+    objective: 95.0
+    description: >-
+      Part des envois du canari-cache servis par le cache de réponses du proxy LiteLLM (litellm_cache_hits_metric),
+      sur tous les envois du canari comptés par le proxy.
+    sli:
+      events:
+        error_query: >-
+          clamp_min((sum(increase(litellm_deployment_latency_per_output_token_count{model_group="canari-cache"}[{{.window}}])))
+          - (sum(increase(litellm_cache_hits_metric_total{model="canari-cache"}[{{.window}}])) or vector(0)), 0)
+        total_query: >-
+          sum(increase(litellm_deployment_latency_per_output_token_count{model_group="canari-cache"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetLitellmCacheSert
+      labels:
+        objectif: litellm
+      annotations:
+        summary: 'SLO cache LiteLLM sert un appel déjà vu sans appeler le modèle : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

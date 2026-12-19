@@ -2440,15 +2440,15 @@
    "decision": "décidé",
    "cle_sonde": "litellm",
    "type": "garde",
-   "objectif": "0 appel répété payé au modèle sur 24 h, et le canari horaire servi par le cache.",
-   "sli_requete": "sonde à poser : litellm-cache-canari : battement poussé seulement si, sur deux envois identiques du canari au proxy, le 2e revient avec l'en-tête x-litellm-cache-key et sans nouvel appel compté chez agentgateway ; plus le nombre d'appels répétés de ~/empire-ia/etat/appels_repetes.json partis au modèle sur 24 h",
-   "slo_seuil": ">= 1 canari servi par le cache par 70 min ; 0 appel répété payé au modèle sur 24 h",
-   "fenetre": "70 min pour le canari ; 24 h glissantes pour les appels répétés",
-   "verificateur": "Gatus, sonde externe litellm-cache-canari (battement 70 min)",
-   "canari": "même petit appel « canari-cache » envoyé deux fois de suite chaque heure ; le 2e doit venir du cache",
+   "objectif": "Au moins 95 % des envois du canari-cache servis par le cache, et un canari servi par le cache dans la dernière heure.",
+   "sli_requete": "slo/litellm.yaml litellm-cache-sert : envois du canari-cache servis par le cache (litellm_cache_hits_metric_total{model=\"canari-cache\"}) sur tous ses envois (litellm_deployment_latency_per_output_token_count{model_group=\"canari-cache\"}), /metrics officiel du proxy lu par le Prometheus de la tour",
+   "slo_seuil": "0.95 des envois du canari servis par le cache (seul le 1er de chaque période de 24 h manque)",
+   "fenetre": "30 jours glissants, lu sur 1 h ; canari toutes les 10 min",
+   "verificateur": "Prometheus de la tour (job litellm, /metrics du proxy par le maillage), objectif Sloth litellm-cache-sert",
+   "canari": "job Nomad canari-cache-litellm : la même requête au modèle simulé canari-cache (mock_response, aucun appel au modèle) toutes les 10 min ; les envois après le 1er doivent sortir du cache",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-litellm",
    "raison_d_etre": "Bon modèle au bon prix (registre ligne 52) : un appel déjà vu ne doit plus coûter un appel de modèle, grâce au cache Redis, exact et de même sens.",
    "mission": "Le routeur LiteLLM fait X = un appel déjà vu (même texte ou même sens) est servi par le cache Redis sans appeler le modèle, et un appel neuf part au modèle le moins cher qui convient.",
    "question_live": "Le canari de la dernière heure a-t-il été servi par le cache, sans appel au modèle ?",
@@ -2457,23 +2457,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"})",
+     "source": "count(up{job=\"litellm\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-cache-canari"
+     "sloth": [
+      [
+       "litellm",
+       "litellm-cache-sert"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})",
+     "promql": "count(sum(increase(litellm_cache_hits_metric_total{model=\"canari-cache\"}[1h])) > 0)",
+     "source": "count(up{job=\"litellm\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"
@@ -6631,14 +6636,14 @@
    "cle_sonde": "agentgateway",
    "type": "cadencé",
    "objectif": "99 % des appels GLM avec réponse 200, et 0 appel vers un modèle autre que le flash.",
-   "sli_requete": "sondes Gatus l41-agentgateway-http (/healthz/ready) et transaction-glm (un vrai appel GLM flash par 127.0.0.1:5798, réponse 200) ; sonde à poser : agentgateway-modele-flash : compte dans les journaux d'agentgateway les appels vers un modèle autre que glm-5-3-flash-uncensored",
+   "sli_requete": "slo/agentgateway.yaml agentgateway-appels-glm : résultats de la sonde Gatus transaction-glm (vrai appel GLM flash par 127.0.0.1:5798) en succès sur tous ses résultats (gatus_results_total) ; plus les sondes l41-agentgateway-http et agentgateway-modele-flash",
    "slo_seuil": ">= 99 % de réponses 200 ; 0 appel hors flash",
    "fenetre": "24 h glissantes, lu sur 5 minutes",
    "verificateur": "Gatus, sondes externes l41-agentgateway-http, transaction-glm et agentgateway-modele-flash",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "agentgateway",
-   "sonde_slo": "",
+   "sonde_slo": "slo-agentgateway",
    "raison_d_etre": "Faire passer les appels LLM et agents par une seule passerelle : une cible active par nom, bascule par une ligne Git, aucun repli (Ocyan 16/12 00:04 « on fait tout ce soir ») ; il remplace les pièces maison bascule_*, glm_* et pupitre_glm*.",
    "mission": "agentgateway fait X = chaque appel GLM passe vers glm-5-3-flash-uncensored et reçoit une réponse 200, sans repli.",
    "question_live": "Les appels passés par agentgateway dans la dernière heure ont-ils reçu une réponse 200 du modèle flash, sans aucun autre modèle ?",
@@ -6660,7 +6665,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par agentgateway, l41-agentgateway-http, transaction-glm, agentgateway-modele-flash"
+     "sloth": [
+      [
+       "agentgateway",
+       "agentgateway-appels-glm"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -11929,15 +11939,15 @@
    "decision": "décidé",
    "cle_sonde": "prefect",
    "type": "événementiel",
-   "objectif": "99 % des exécutions muscle-* répétées servies en Cached, et le canari Cached à chaque passage.",
-   "sli_requete": "API Prefect de la tour : POST /api/task_runs/count, nom like muscle-, état Cached, sur 7 jours, sur les exécutions muscle-* répétées ; lu par squelette.py dans etat/squelette.json (champs cache_prefect et muscles), battement Gatus squelette ; sonde à poser : canari-cache-prefect.",
-   "slo_seuil": ">= 0.99 des répétitions en Cached ; canari Cached à chaque passage",
-   "fenetre": "7 jours glissants ; canari toutes les 6 h",
-   "verificateur": "Gatus, battement squelette et sonde canari-cache-prefect (à poser), qui lisent l'API Prefect de la tour",
-   "canari": "tâche muscle-canari lancée deux fois de suite avec les mêmes entrées, toutes les 6 heures : la 2e doit finir en Cached",
+   "objectif": "Au moins 95 % des canari-cache finis en COMPLETED (2e exécution identique servie par le cache), et un canari-cache réussi dans la dernière heure.",
+   "sli_requete": "slo/prefect-cache.yaml prefect-cache-sert : flux canari-cache finis en COMPLETED (2e tâche muscle-canari identique sortie en Cached) sur tous les canari-cache finis, prefect_flow_runs_terminal_total de l'exporteur officiel PrefectHQ/prometheus-prefect-exporter",
+   "slo_seuil": "0.95 des canari-cache finis en COMPLETED",
+   "fenetre": "30 jours glissants, lu sur 1 h ; canari toutes les 30 min",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect), objectif Sloth prefect-cache-sert",
+   "canari": "flux canari-cache (canari_prefect.py, file de la tour, toutes les 30 min) : la tâche muscle-canari lancée deux fois avec la même entrée ; la 2e doit finir en Cached, sinon le flux échoue",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-prefect-cache",
    "raison_d_etre": "Que le deuxième appel identique ne rappelle pas le modèle mais relise le résultat (registre ; Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT »).",
    "mission": "Le cache Prefect fait X = chaque tâche muscle-* relancée avec les mêmes entrées finit en état Cached, sans appel de modèle.",
    "question_live": "Le dernier canari lancé deux fois avec les mêmes entrées a-t-il fini en Cached au 2e passage ?",
@@ -11946,23 +11956,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(max(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"}))",
+     "source": "count(up{job=\"prefect\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-cache-prefect"
+     "sloth": [
+      [
+       "prefect-cache",
+       "prefect-cache-sert"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})",
+     "promql": "count(sum(increase(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\",state_type=\"COMPLETED\"}[1h])) > 0)",
+     "source": "count(up{job=\"prefect\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"

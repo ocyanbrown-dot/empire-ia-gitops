@@ -38,6 +38,8 @@ verite_canaris:
   - "http://100.64.0.1:9100/metrics"
 # Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
 verite_gatus_metriques: "127.0.0.1:18090"
+# /metrics du proxy LiteLLM du VPS, relayé sur le maillage privé (maillage_serve_ports, vps, litellm).
+verite_litellm_metriques: "100.64.0.1:4000"
 # Port HTTP des agents Nomad (bind_addr sur le maillage, roles/nomad et roles/portable_windows), lu par le job nomad.
 verite_nomad_port: 4646
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
@@ -59,7 +61,7 @@ verite_slo_alertes: [eau]
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor,
-   prometheus-mcp, zram]
+   prometheus-mcp, zram, litellm, prefect-cache, agentgateway]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
