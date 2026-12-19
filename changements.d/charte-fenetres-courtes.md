@@ -1,6 +1,6 @@
 ## 19/12 22:45Z : session charte, probation sur fenêtres courtes et niveau gardé quand une preuve est illisible (FOCUS point 4)
 
-Ocyan 19/12 22:26Z : « oui pour la charte. tant que ça ne brise rien ». Refs #614.
+Ocyan 19/12 22:26Z : « oui pour la charte. tant que ça ne brise rien ». Closes #625, refs #614.
 
 - PROBATION EN SERVICE (4.5) se juge sur les fenêtres courtes de Sloth : nouvelle preuve empire:preuve:ok{niveau="4.5t"}
   (mesure lue dans l'heure et aucune alerte page de Sloth en feu, brûlure sur 1 h et 6 h) et preuve 4.5 = 4.5t et canari.
