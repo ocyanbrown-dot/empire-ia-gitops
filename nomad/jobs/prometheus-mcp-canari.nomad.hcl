@@ -24,7 +24,7 @@ job "prometheus-mcp-canari" {
   }
 
   group "canari" {
-    # contrainte : plafond : VPS 55 % ([F-29]) ; le paquet npm et node ne tournent que sur la tour ou le portable
+    # contrainte : plafond : VPS 55 % ([F-18]) ; le paquet npm et node ne tournent que sur la tour ou le portable
     constraint {
       attribute = "${node.class}"
       operator  = "!="

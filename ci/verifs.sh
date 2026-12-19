@@ -103,6 +103,8 @@ PY
   fi
   python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
   "$d/conftest" test --policy policy/regles "$d/regles.json"
+  # Une seule version de chaque règle (Ocyan 19/12 19:10Z, [F-32]) : aucun ancien plafond du VPS dans les documents.
+  "$d/conftest" test --policy policy/docs "$d/regles.json"
   python3 ci/regles/regles.py verifier
   python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"
   # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).

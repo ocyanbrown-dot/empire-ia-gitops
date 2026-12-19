@@ -7,7 +7,7 @@
 2. [F-02] **Squelette au maximum.** Le moins d'appels de modèle possible : tout appel qui revient devient du code (tâche Hermes
    --no-agent, filtre de réveil, cache Prefect INPUTS). Mesure : etat/squelette.txt.
 3. [F-03] **L'eau et le cloud d'Anthropic.** Chaque machine porte la même part de sa capacité ; le travail des agents part dans
-   le cloud d'Anthropic. Mesure : etat/eau.txt, VPS sous 30 %, tour et portable jusqu'à 85 % (Ocyan 18/12 19:23Z, [F-18]). Ocyan 18/12 18:15Z :
+   le cloud d'Anthropic. Mesure : etat/eau.txt, plafonds de [F-18] (VPS 55 % max, tour et portables 85 % max). Ocyan 18/12 18:15Z :
    l'eau = Nomad (répartition de charge) ; Prefect = orchestration (étapes, horaires, reprises, cache).
 4. [F-04] **La charte des statuts comprise et appliquée par tous** (docs/CHARTE_STATUTS.md). Personne ne dit « en service »
    sans la preuve de niveau 5, au format « module : NIVEAU (chiffre, heure) ».
@@ -32,15 +32,9 @@ Règles de travail qui vont avec :
   méthode actuelle, on se calme. Chaque pièce maison de la chaîne Reel est remplacée par son module officiel le plus
   qualifié (remplaçant prouvé d'abord, puis la pièce retirée, [F-17]), comme partout ailleurs ; Ocyan valide les Reels
   dans son canal ; ses verdicts restent des données (verdicts_ocyan.jsonl).
-- [F-12] (Périmètre remplacé le 18/12 18:54Z par [F-17].) Ocyan 18/12 07:49Z, seul périmètre jusqu'à ce que les quatre
-  soient EN SERVICE (charte, niveau 5) : « Il faut
-  donc prioriser l'eau, le python ouvert en tout temps, + jouer seul le module touché + le squelette. That's it! (Les
-  modules qui sont inclues dans le pack sont acceptés) ». Ordre : 1) jouer seul le rôle touché par chaque commit
-  (roles_a_jouer.py, contrôleur sur la tour, preuve : 3 commits de suite appliqués en moins de 5 min) ; 2) Python
-  ouvert en tout temps = Mitogen sur le VPS et la tour (jamais sur le portable Windows) ; 3) l'eau (clients Nomad sur
-  le VPS, la tour et le portable sur secteur, pool Prefect eau ; preuve etat/eau.txt : VPS sous 25 %, écart sous 30
-  points, aucun swap saturé ; plafonds remplacés le 18/12 19:23Z par [F-18]) ; 4) le squelette (tout appel de modèle vu deux fois devient du code ; etat/squelette.txt).
-  Seuls les modules officiels dont ces quatre ont besoin sont acceptés en plus ; rien d'autre ne démarre avant.
+- [F-12] (Périmètre remplacé le 18/12 18:54Z par [F-17].) Ocyan 18/12 07:49Z : « jouer seul le module touché ».
+  Seul point encore en vigueur : chaque commit joue seulement le rôle qu'il touche (roles_a_jouer.py, contrôleur sur la
+  tour, preuve : 3 commits de suite appliqués en moins de 5 min, durée lue dans etat/delais_tour.txt).
 - [F-13] Ocyan 18/12 07:53Z, « Plus de relecture de tous les modules. C'est terminé » : le premier point du périmètre
   [F-12] est absolu, aucun passage (VPS, tour, filet de 6 h) ne rejoue tous les rôles, voir docs/RAPPELS.md [R-06].
 - [F-14] Ocyan 18/12 10:03Z, module ajouté au périmètre [F-12] : « MET EN SERVICE LE MODULE QUE JE VIENS DE COLLER ICI. IL
@@ -67,20 +61,23 @@ Règles de travail qui vont avec :
   si l'eau fonctionne pour de vrai en ce moment, le travail va être réparti sur la tour, sur le portable et sur le
   VPS. Go! » Ordre (Ocyan 17/12 21:46) : 1) le socle (LiteLLM porte + cache, Langfuse, garde de quota + GLM, Prefect +
   Nomad (l'eau), maillage, ntfy, Alertmanager, Gatus, Sloth, Prometheus, ansible-pull, Backstage + Tech Insights) ;
-  2) les modules de la chaîne Reel (audit-production/inventaire_modules_production.md) ; 3) le reste du registre. Un
-  module à la fois jusqu'à sa preuve de charte, ses dépendances directes permises. Ocyan 18/12 21:24Z, « OUI JE DIS
-  OUI » (décision 1 de docs/PLAN_MISE_EN_SERVICE.md) : le suivant commence dès que le travail du précédent est fini,
-  pendant sa fenêtre de preuve ; un module qui rate sa preuve repasse en tête. Chaque pièce maison sort dans le
+  2) les modules de la chaîne Reel (audit-production/inventaire_modules_production.md) ; 3) le reste du registre. Le
+  socle fondateur passe avant tout ([F-30]) ; dans cet ordre, tout ce qui n'attend pas une étape antérieure avance en
+  parallèle ([F-25]) et un module qui rate sa preuve repasse en tête ([F-21]). Chaque pièce maison sort dans le
   lot du module officiel qui la remplace : le remplaçant prouvé EN SERVICE d'abord, puis la pièce arrêtée et
   supprimée (historique git seulement). Chaque installation et chaque job lourd est placé par Nomad selon la place
-  libre (tour et portable sur secteur jusqu'à 85 %, VPS sous 30 %, [F-18]) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
+  libre sous les plafonds de [F-18] : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
   lecture en direct sur 15 min). [F-13] reste : jamais tous les rôles rejoués d'un coup ; la chaîne Reel suit la même règle ([F-11], corrigé
   le 19/12 17:56Z).
-- [F-18] (Plafond du VPS relevé à 55 % le 19/12 16:37Z par [F-29].) Ocyan 18/12 19:23Z, plafonds de CPU de l'eau (toutes les CPU de chaque machine confondues) : « la charge du
-  CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC
-  portable peut également monter à 85. » Remplace la cible « VPS sous 25 % » et la règle « écart sous 30 points »
-  (l'écart reste affiché pour information). Le portable ne calcule que sur secteur. Mesure : etat/eau.txt
-  (roles/eau, eau_plafonds_pct) ; placement Nomad et Prefect, règles Prometheus et SLO Sloth suivent ces plafonds.
+- [F-18] Plafonds de CPU de l'eau, toutes les CPU de chaque machine confondues : **VPS 55 % max, tour 85 % max,
+  portables 85 % max** (un portable ne calcule que sur secteur). Ocyan 18/12 19:23Z : « La charge du CPU de la tour peut
+  monter à 85. Puis la charge du CPU du PC portable peut également monter à 85. » Ocyan 19/12 16:37Z, pour le VPS :
+  « okay donc on monte la limite permise a 55% pour le vps ». Hostinger vide les crédits CPU du VPS au-dessus de 60 % de
+  ses 2 cœurs : 55 % reste sous ce seuil. Ces plafonds valent pour chaque machine selon sa propre raison : la limite du
+  VPS ne s'applique jamais à la tour ([F-31]). Une seule source : eau_plafonds_pct (roles/eau/defaults/main.yml,
+  [F-26]), lue par la réserve des clients Nomad, les règles et alertes de Prometheus, l'objectif de Sloth, la sonde
+  Gatus et etat/eau.txt. Tests plafonds_eau et plafond_vps_55 ; tout ancien plafond du VPS écrit dans un document est
+  refusé par conftest:policy/docs ([F-32]).
 - [F-19] Ocyan 18/12 19:25Z, les modules fondateurs d'abord : « Assure-toi de d'abord mettre en service les modules
   fondateurs. Ceux qui font chier tout le reste s'ils ne sont pas implémentés. Un petit exemple, c'est Slot puis
   Backstage puis Prometheus. Plus le suivi constant avec la charte de en service. » Ordre en tête du socle de [F-17],
@@ -97,10 +94,9 @@ Règles de travail qui vont avec :
   d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
   de sa section 9 ou une étape finie le met à jour par PR.
 - [F-21] Ocyan 18/12 21:24Z, décision 1 du plan, en réponse à « Le module suivant peut-il commencer pendant que le
-  précédent se prouve ? » : « OUI JE DIS OUI. » Un seul module en travail à la fois ([R-08] tient ; remplacé par [F-25] le 19/12 02:23Z) ; dès que son
-  travail est fini et qu'il est en train de se prouver (fenêtre de SLO, canari), le module suivant commence. Si sa
-  preuve échoue, il repasse en tête : le travail en cours s'arrête à un point propre et on répare le module tombé
-  d'abord. Seules les fenêtres de preuve se chevauchent, jamais le travail.
+  précédent se prouve ? » : « OUI JE DIS OUI. » Le travail en parallèle est réglé par [F-25] ; reste de cette décision :
+  un module qui rate sa preuve, il repasse en tête : le travail qui en dépend s'arrête à un point propre et on répare le
+  module tombé d'abord.
 - [F-22] Ocyan 18/12 21:34Z, décision 2 de docs/PLAN_MISE_EN_SERVICE.md, ce qui compte comme maison : « durant la
   construction du système (en ce moment) rien qu'on a créer nous même n'est valide. tout simplement parce que: they
   know better. notre système aura le droit de faire du homemade lorsqu'il sera mature et compétent. en ce moment ce
@@ -123,8 +119,8 @@ Règles de travail qui vont avec :
   La charge existe déjà : ce sont les services qui tournent sur le VPS hors de Nomad. L'eau n'est EN SERVICE que quand
   cette charge est répartie, pas quand des workers existent. Ordre : 1) worker Nomad de la tour (cause vérifiée) ;
   2) files Prefect des anciens workers basculées sur Nomad, anciens workers arrêtés ; 3) services de
-  ci/regles/hors_nomad_a_migrer.txt qui chargent le VPS passés en jobs Nomad, sans échec (« un par un » remplacé par [F-25] le 19/12 02:23Z), avec la preuve
-  (etat/eau.txt) que le VPS reste sous 30 % pendant que la charge part ailleurs. Toute PR qui ne sert ni l'objectif du
+  ci/regles/hors_nomad_a_migrer.txt qui chargent le VPS passés en jobs Nomad, en parallèle et sans échec, avec la preuve
+  (etat/eau.txt) que le VPS reste sous 55 % ([F-18]) pendant que la charge part ailleurs. Toute PR qui ne sert ni l'objectif du
   jour ni une panne qui le bloque attend. Les remarques d'Ocyan pendant ces 24 heures vont dans la liste d'attente
   (issues GitHub, étiquette « attente-objectif »), pas en nouvelle règle, sauf s'il dit explicitement que c'est une
   règle.
@@ -133,10 +129,10 @@ Règles de travail qui vont avec :
   pas une étape antérieure, on le fait. » ; « faut qu'on arrête de parler du système comme la tour, ou le portable, ou
   le VPS, puis qu'on parle du système en général, puis que ce soit nomade qui gère tout, puis qui puisse répartir
   lui-même la charge de travail équitablement. » ; « il n'y aura pas d'échec de passe GitOps si on fait comme ce que
-  j'avais dit pour les modules de base de données d'erreur [...] le chiffre va aller à 0 sur 10 ». Puis 02:24Z : « 30%
-  pour le VPS max, puis 85% pour la tour et le portable. » Remplace [R-08], [F-21] et le « un par un » de [F-24] :
+  j'avais dit pour les modules de base de données d'erreur [...] le chiffre va aller à 0 sur 10 ». Remplace l'ancienne
+  règle d'un module à la fois du 18/12 14:25Z :
   1. Tout travail qui n'attend pas une étape antérieure se fait en parallèle, tant que les plafonds de [F-18] tiennent
-     (VPS 30 % max, tour et portable 85 % max).
+     (VPS 55 % max, tour et portables 85 % max).
   2. Le système est un tout : Nomad place et répartit tout le travail lui-même. Aucun job n'est attaché à une machine,
      sauf contrainte matérielle ou plafond écrit avec sa raison (ligne « # contrainte : » au-dessus de chaque bloc
      constraint de nomad/jobs/*.hcl, test parallele_systeme).
@@ -153,8 +149,7 @@ Règles de travail qui vont avec :
      par une session Claude, par Hermes ou par un rôle, est un job Nomad. Un service systemd ou compose hors Nomad n'est
      admis que dans ci/regles/hors_nomad_exceptions.txt avec sa catégorie et sa raison (test hors_nomad_exception, [R-18]).
   6. Ocyan 03:26Z : « Mais c'est pas GitHub qui devrait dire à Nomad de replacer son travail. Genre, Nomad, il devrait
-     être autonome. Puis respecter les limites. Parce qu'en ce moment, Nomad, il devrait voir que le VPS, c'est $30 max.
-     Puis que la tour, puis le portable, c'est 85% max. » (« GitHub » = GitOps, précisé à 03:27Z.) Nomad tient lui-même
+     être autonome. Puis respecter les limites. » (« GitHub » = GitOps, précisé à 03:27Z.) Nomad tient lui-même
      les plafonds de [F-18], sans placement fait à la main par GitOps : chaque client Nomad réserve (bloc reserved)
      (100 - plafond) % de la puissance qu'il mesure lui-même (cpu.totalcompute), donc n'alloue jamais plus que le
      plafond de sa machine, tous ses cœurs confondus ; les plafonds sont lus dans leur seule source
@@ -176,8 +171,23 @@ Règles de travail qui vont avec :
 - [F-28] Ocyan 19/12 07:04Z : « avant d'ajouter quoi que ce soit au registre, il faut s'assurer que ce soit le meilleur
   de sa catégorie. » Une fiche nouvelle (numéro au-dessus de 583) sans comparaison du marché écrite est refusée par la
   CI ; détail et format : docs/RAPPELS.md [R-25].
-- [F-29] Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Remplace le plafond du VPS de
-  [F-18] (30 %) partout où il est écrit : source unique eau_plafonds_pct (roles/eau/defaults/main.yml, [F-26]), réserve
-  des clients Nomad, règles et alertes de Prometheus, objectif de Sloth, sonde Gatus, etat/eau.txt. Hostinger vide les
-  crédits CPU du VPS au-dessus de 60 % de ses 2 cœurs : 55 % reste sous ce seuil. Tour et portable restent à 85 %.
-  Test plafond_vps_55.
+- [F-30] Ocyan 19/12 19:05Z, le socle fondateur EN SERVICE passe avant tout : « Je comprends tout ce que tu me dis, ça
+  fait extrêmement de sens. Mais moi, j'ai dépassé. Le stade de Reels qui sortent et qui vendent. J'ai arrivé à tout
+  faire manuellement moi-même. Sauf que là, je suis rendu à l'étape d'avoir un système qui le fait à ma place. C'est
+  pas ça le vrai blocage. Le blocage, c'est qu'on n'est même pas capable d'avoir les modules en service qui vont
+  m'aider à atteindre les modules que je veux pour faire des Reels de qualité. [...] Pour arriver aux modules qui
+  produisent du contenu, faut que les modules fondateurs qui permettent le bon fonctionnement de n'importe quel
+  système soient capables d'être installés. » Jamais « mesurer les Reels d'abord » : le socle de [F-17], fondateurs de
+  [F-19] en tête, passe EN SERVICE avant tout module de production.
+- [F-31] Ocyan 19/12 18:37Z : « Le VPS, la tour, c'est différent. C'est le VPS qui était étouffé. La tour est chez moi et
+  j'ai pas d'hébergeur qui étouffe mon CPU. » Une limite posée pour le VPS (plafond de CPU, priorité basse) ne
+  s'applique jamais à la tour ni aux portables : chaque machine a sa limite et sa raison ([F-18]). Le plafond de 20 %
+  et la priorité Nice 19 copiés du VPS sur la tour le 17/12, jamais approuvés, sont retirés (PR 594, test
+  passage_tour_priorite).
+- [F-32] Ocyan 19/12 19:10Z : « Puis mets à jour tes fichiers que tu écris parce que enlève les informations qui sont
+  périmées, qui te mélangent. Parce que c'est quand tu ne te gardes pas à jour puis qu'il y a des compressions que là,
+  ça fuck tout. » Une information périmée sort des documents le jour même où elle change : une seule version de
+  chaque règle, la version remplacée est supprimée ou réduite à une ligne d'historique qui renvoie à la règle en
+  vigueur, jamais laissée à côté. Les anciens chiffres d'une règle ne restent qu'entre « » comme mots d'Ocyan.
+  conftest:policy/docs refuse tout ancien plafond du VPS (« VPS sous 25 % », « VPS sous 30 % », « écart sous 30
+  points ») écrit hors de « » dans docs/*.md, CLAUDE.md et AGENTS.md.

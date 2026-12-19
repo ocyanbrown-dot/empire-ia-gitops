@@ -44,22 +44,10 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    diagnosing-bugs, étoiles non revérifiées) : chaque changement commence par un test qui échoue et montre le défaut
    (rouge), puis le correctif, puis le même test vert. Le message de la PR cite le test rouge puis le test vert. Aucun
    lancement sans test qui dit d'avance ce qui doit changer. Barrière en CI : ci/preuve_rouge_vert.py ([F-16]).
-8. [R-08] **18/12, une seule pièce à la fois : l'eau jusqu'à EN SERVICE.** (Remplacé par [R-21] le 19/12 02:23Z.) Ocyan 18/12 14:25Z : « j'interdis de lancer
-   plusieurs modules en même temps tant que l'eau est pas réellement opérationnelle, réellement en service … Mon
-   portable est prêt à avoir de la charge CPU … tout ce qui nous limite d'avancer plus vite, c'est le bordel de CPU. »
-   Seule exception : une dépendance directe de l'eau. La preuve EN SERVICE de l'eau se lit dans les alertes de brûlure
-   de budget générées par Sloth pour le SLO eau dans Prometheus (fenêtre courte), jamais dans une moyenne sur 30 jours
-   ni dans une sonde Gatus verte seule. Le portable et la tour doivent prendre de la charge, mesurée. Ensuite le
-   squelette.
-   L'ordre « l'eau puis le squelette » est remplacé le 18/12 18:54Z par [R-11] ; une seule pièce à la fois reste.
-9. [R-09] **18/12, compteur des niveaux faux, à traiter juste après l'eau.** Ocyan 18/12 14:21Z : « Donc mitogène n'est
-   pas en service??? » et 14:25Z : « rien de maison tolérée. La moyenne sur 30 jours. » Défaut constaté :
-   compte_modules.py (pièce maison) donne EN SERVICE dès que la sonde Gatus du SLO est verte, sans comparer la mesure
-   au seuil de la fiche (ansible-pull EN SERVICE avec 20 % d'erreurs sur 5 min pour un budget de 1 %), et Mitogen
-   reste DÉCIDÉ parce que sa fiche le cherche au mauvais endroit. Remplacement prévu après l'eau : alertes de brûlure
-   Sloth dans Prometheus pour la condition « SLO tenu », Backstage Tech Insights comme calculateur des niveaux.
-   compte_modules.py n'est pas supprimé tant que le remplaçant ne fait pas le travail. Fait le 19/12 : Prometheus
-   calcule les niveaux (empire:module:niveau), compte_modules.py retiré sur le oui d'Ocyan 17:47Z (PR 580).
+8. [R-08] (Remplacé le 19/12 02:23Z par [R-21] : tout ce qui est prêt se fait en parallèle.) Ancienne règle du 18/12
+   14:25Z, une seule pièce à la fois ; rien n'en reste en vigueur.
+9. [R-09] (Fait le 19/12.) Le compteur maison compte_modules.py, qui disait EN SERVICE sans comparer la mesure au seuil,
+   est retiré sur le oui d'Ocyan 17:47Z (PR 580) ; Prometheus calcule les niveaux (empire:module:niveau, [R-24]).
 10. [R-10] **18/12, la règle de l'eau.**
    l'eau = Nomad (répartition de charge) ; Prefect = orchestration.
    Ocyan 18/12 18:15Z : « Juste à dire que l'eau, c'est nomade. » et 18:16Z : « Non, t'es trop extrémiste. Mais ce
@@ -71,14 +59,15 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ocyan 18/12 18:54Z :
    « reprend la mise en service complète de tous les modules confondus dans le bon ordre, sans griller aucune étape,
    en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. »
-   Ordre : socle, puis modules de la chaîne Reel, puis le reste du registre, un module à la fois (docs/FOCUS.md
-   [F-17]). Une pièce maison n'est arrêtée qu'une fois son module officiel prouvé EN SERVICE.
-12. [R-12] **18/12, plafonds de CPU de l'eau.** (VPS relevé à 55 % le 19/12 16:37Z, [R-26].)
-   Ocyan 18/12 19:23Z : « Puis la charge du VPS, ça peut rester à 30. La charge du CPU, ben là je parle de toutes les
-   CPU confondues, mais la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85.
-   Puis la charge du CPU du PC portable peut également monter à 85. »
-   Remplace « VPS sous 25 % » et « écart sous 30 points ». Le portable calcule sur secteur seulement (docs/FOCUS.md
-   [F-18]).
+   Ordre : socle (fondateurs en tête, [F-30]), puis modules de la chaîne Reel, puis le reste du registre ; tout ce qui
+   n'attend pas une étape antérieure avance en parallèle ([R-21], docs/FOCUS.md [F-17]). Une pièce maison n'est
+   arrêtée qu'une fois son module officiel prouvé EN SERVICE.
+12. [R-12] **Plafonds de CPU de l'eau : VPS 55 % max, tour et portables 85 % max.**
+   Ocyan 18/12 19:23Z : « La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
+   également monter à 85. » Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Toutes les
+   CPU de chaque machine confondues ; 55 % reste sous les 60 % où Hostinger vide les crédits CPU du VPS ; un portable
+   calcule sur secteur seulement. La limite du VPS ne s'applique jamais à la tour. Détail et tests : docs/FOCUS.md
+   [F-18], [F-31].
 13. [R-13] **18/12, les modules fondateurs d'abord.**
    Ocyan 18/12 19:25Z : « Assure-toi de d'abord mettre en service les modules fondateurs. Ceux qui font chier tout le
    reste s'ils ne sont pas implémentés. Un petit exemple, c'est Slot puis Backstage puis Prometheus. Plus le suivi
@@ -131,12 +120,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    par défault? et assigner comme orchestrateur de la charge de travail? »
    1. Tout nouveau service ou travail de module se déploie comme job Nomad, sans machine imposée : Nomad le place
       (algorithme spread, imposé à chaque passage par le rôle nomad) dans la place libre sous les plafonds, réservés
-      dans chaque client Nomad (VPS 30 %, tour 85 %, portable 85 % et sur le secteur seulement).
-   2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf
-      exception écrite avec sa raison dans ci/regles/hors_nomad_exceptions.txt : il lit les fichiers d'une machine,
-      c'est une sonde du noyau, c'est le cerveau de Hermes, ou c'est l'entrée Internet. Les services d'avant la règle
-      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre. Catégories remplacées le 19/12 03:38Z par
-      [R-23] : socle ou pièce maison seulement.
+      dans chaque client Nomad (plafonds de [R-12] : VPS 55 %, tour et portables 85 %, sur secteur seulement).
+   2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf le socle
+      ou une pièce maison qui attend son remplaçant ([R-23]), écrit avec sa raison dans
+      ci/regles/hors_nomad_exceptions.txt. Les services d'avant la règle sont dans ci/regles/hors_nomad_a_migrer.txt,
+      liste figée qui ne fait que descendre.
    3. Les workers Prefect tournent comme jobs Nomad, un par machine ; Prefect donne chaque exécution au worker libre du
       pool (aucune intégration officielle Prefect vers Nomad n'existe, rien d'inventé).
    4. Aucun travail perdu ni repris de zéro : un travail en cours se termine, ou s'arrête à un point de reprise
@@ -169,15 +157,13 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ocyan 19/12 02:23Z : « c'est fini le 1 par 1, puis un module à la fois. Tout ce qui peut être fait qui ne demande
    pas une étape antérieure, on le fait. » ; « que ce soit nomade qui gère tout, puis qui puisse répartir lui-même la
    charge de travail équitablement. » ; « le chiffre va aller à 0 sur 10 » (passes GitOps en échec, si la base
-   d'erreurs connues est prise au sérieux). 02:24Z : « 30% pour le VPS max, puis 85% pour la tour et le portable. »
-   02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui qui dirige puis
+   d'erreurs connues est prise au sérieux). 02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui qui dirige puis
    qui s'assure de l'équité énergétique et de la distribution. » Hermes aussi : tout ce qu'il lance passe par Nomad
    (job soumis au serveur Nomad de la tour), jamais un processus lancé à la main sur une machine.
    03:26Z : « c'est pas GitHub [GitOps] qui devrait dire à Nomad de replacer son travail. Genre, Nomad, il devrait
-   être autonome. Puis respecter les limites. [...] le VPS, c'est $30 max. Puis que la tour, puis le portable, c'est
-   85% max. » Nomad tient lui-même les plafonds : chaque client réserve la part au-delà de son plafond, chaque
-   conteneur est tenu à sa part (cpu_hard_limit).
-   Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08] (un module à la fois).
+   être autonome. Puis respecter les limites. » Nomad tient lui-même les plafonds de [R-12] : chaque client réserve la
+   part au-delà de son plafond, chaque conteneur est tenu à sa part (cpu_hard_limit).
+   Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08].
 22. [R-22] **19/12, plus de contradiction : une seule source par mesure.**
    Ocyan 19/12 03:06Z : « plus de contradiction svp ». Le même chiffre est lu partout au même endroit : le CPU de
    chaque machine dans Prometheus (machine:cpu_travail:pourcent), pour la charte, Sloth et etat/eau.txt. Deux chiffres
@@ -201,7 +187,3 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    de sa catégorie. » Toute nouvelle fiche de docs/SLO_MODULES.json (numéro au-dessus de 583) porte « comparaison_marche » :
    la catégorie, au moins deux concurrents officiels lus (dépôt, étoiles, dernière version) et la raison du choix.
    Sans cette comparaison, la CI refuse la fiche (test meilleur_du_marche).
-26. [R-26] **19/12, le plafond du VPS monte à 55 %.**
-   Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Remplace les 30 % de [R-12] ;
-   55 % reste sous les 60 % où Hostinger commence à vider les crédits CPU du VPS. Tour et portable restent à 85 %.
-   Détail et test : docs/FOCUS.md [F-29].

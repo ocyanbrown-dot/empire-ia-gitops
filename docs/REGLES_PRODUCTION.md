@@ -65,9 +65,9 @@ sens_attendu (hausse, baisse ou cible).
 
 - Chaque machine au même % de sa capacité ; tout nouvel appareil reçoit une part de la charge existante (16/12 18:40,
   17/12 13:22).
-- Plafonds de CPU (18/12 19:23Z, remplacent « VPS sous 25 % » et « écart sous 30 points ») : VPS sous 30 %, tour
-  jusqu'à 85 %, portable jusqu'à 85 %. « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
-  peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85 ».
+- Plafonds de CPU (docs/FOCUS.md [F-18]) : VPS 55 % max, tour et portables 85 % max. « La charge du CPU de la tour
+  peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85 » (18/12 19:23Z) ; « okay donc on
+  monte la limite permise a 55% pour le vps » (19/12 16:37Z). La limite du VPS ne s'applique jamais à la tour ([F-31]).
 
 
 ### Argent
@@ -103,7 +103,7 @@ Ocyan : « non il faut utiliser le cloud de claude avec github. »
 - Jamais de nouvelle session claude locale sur le VPS ou la tour pour ce travail. Sur le VPS, une seule session claude :
   celle de Hermes. Kanban : une seule tâche à la fois en local.
 - Aucun jeton Claude dans les secrets GitHub : le cloud passe par l'abonnement claude.ai, pas par GitHub Actions.
-- Preuve : etat/eau_top_vps.txt (processus claude locaux) et etat/eau.txt (VPS sous 25 %).
+- Preuve : etat/eau_top_vps.txt (processus claude locaux) et etat/eau.txt (VPS sous 55 %, [F-18]).
 
 
 ## Coordination par GitHub Issues : une issue par tâche, prise avant de toucher quoi que ce soit (Ocyan 17/12 19:05 UTC)

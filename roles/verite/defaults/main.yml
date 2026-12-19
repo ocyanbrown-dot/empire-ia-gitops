@@ -136,7 +136,7 @@ verite_objectifs_derive:
     seuil: 300
     unite: s
     groupe: commit-sous-5min
-  # Plafonds de l'eau, Ocyan 18/12 19:23Z, VPS relevé à 55 % le 19/12 16:37Z ([F-29]) : VPS sous 55 %, tour et
+  # Plafonds de l'eau, Ocyan 18/12 19:23Z, VPS relevé à 55 % le 19/12 16:37Z ([F-18]) : VPS sous 55 %, tour et
   # portable jusqu'à 85 % (travail, hébergeur exclu).
   - nom: "VPS sous 55 % de CPU"
     requete: 'machine:cpu_travail:pourcent{machine="vps"}'

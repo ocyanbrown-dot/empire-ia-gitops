@@ -124,7 +124,20 @@ def extraire(racine):
         if not r["prefixe_ok"]:
             table.append({"id": r["ids"][0], "test": "-", "categorie": "-", "quoi": "", "resolu": False,
                           "detail": "%s ligne %d : préfixe d'identifiant faux pour ce fichier" % (r["fichier"], r["ligne"])})
-    return {"regles": rs, "table": table}
+    return {"regles": rs, "table": table, "documents": documents(racine)}
+
+
+DOCS_A_JOUR = ("docs/*.md", "CLAUDE.md", "AGENTS.md")
+
+
+def documents(racine):
+    """[F-32] (Ocyan 19/12 19:10Z) : le texte des documents écrits, lu par policy/docs (Conftest), qui refuse tout ancien
+    plafond du VPS écrit hors des mots d'Ocyan entre « »."""
+    out = []
+    for motif in DOCS_A_JOUR:
+        for f in sorted(glob.glob(os.path.join(racine, motif))):
+            out.append({"fichier": os.path.relpath(f, racine), "texte": lire(racine, os.path.relpath(f, racine))})
+    return out
 
 
 # ---------------------------------------------------------------- tests statiques (un par règle ou groupe de règles)
@@ -408,15 +421,14 @@ def t_mise_en_service_complete(racine):
     return fautes
 
 
-PHRASE_F18 = "la charge du CPU du VPS doit rester en bas de 30"
+PHRASE_F18 = "La charge du CPU de la tour peut monter à 85"
 PHRASE_F29 = "on monte la limite permise a 55% pour le vps"
-PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85}  # VPS relevé de 30 à 55 % le 19/12 16:37Z ([F-29])
+PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85}  # VPS à 55 % depuis le 19/12 16:37Z ([F-18])
 
 
 def t_plafonds_eau(racine):
-    """[F-18] [R-12] (Ocyan 18/12 19:23Z) : VPS sous 30 %, tour et portable jusqu'à 85 % de leur CPU. [F-29] [R-26]
-    (Ocyan 19/12 16:37Z) : le VPS monte à 55 %. Les deux consignes sont citées dans FOCUS.md et RAPPELS.md, et le rôle
-    eau porte exactement ces plafonds (eau_plafonds_pct)."""
+    """[F-18] [R-12] : VPS 55 % max (Ocyan 19/12 16:37Z), tour et portables 85 % max (Ocyan 18/12 19:23Z). Les deux
+    consignes sont citées dans FOCUS.md et RAPPELS.md, et le rôle eau porte exactement ces plafonds (eau_plafonds_pct)."""
     fautes = []
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
         for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z")):
@@ -429,6 +441,48 @@ def t_plafonds_eau(racine):
     if defauts.get("eau_plafonds_pct") != PLAFONDS_F18:
         fautes.append("roles/eau/defaults/main.yml : eau_plafonds_pct vaut %r, attendu %r"
                       % (defauts.get("eau_plafonds_pct"), PLAFONDS_F18))
+    return fautes
+
+
+MOTS_F30 = "faut que les modules fondateurs qui permettent le bon fonctionnement de n'importe quel système soient capables d'être installés"
+
+
+def t_socle_d_abord(racine):
+    """[F-30] (Ocyan 19/12 19:05Z) : le socle fondateur EN SERVICE passe avant tout module de production ; jamais
+    « mesurer les Reels d'abord ». FOCUS.md garde ses mots et [F-17] met le socle en tête ; le plan de production dit
+    qu'il vient après le socle."""
+    fautes = []
+    focus = re.sub(r"\s+", " ", lire(racine, "docs/FOCUS.md"))
+    i = focus.find("[F-30]")
+    bloc = focus[i:] if i >= 0 else ""
+    if MOTS_F30 not in bloc:
+        fautes.append("docs/FOCUS.md [F-30] ne garde pas les mots d'Ocyan du 19/12 19:05Z (« %s »)" % MOTS_F30)
+    j = focus.find("- [F-17] ")
+    if j < 0 or "socle fondateur passe avant tout ([F-30])" not in focus[j:j + 3000]:
+        fautes.append("docs/FOCUS.md [F-17] ne met pas le socle fondateur en tête ([F-30])")
+    if "[F-30]" not in lire(racine, "docs/PLAN_PRODUCTION.md"):
+        fautes.append("docs/PLAN_PRODUCTION.md ne dit pas qu'il vient après le socle fondateur ([F-30])")
+    return fautes
+
+
+MOTS_F31 = "La tour est chez moi et j'ai pas d'hébergeur qui étouffe mon CPU"
+
+
+def t_tour_sans_limite_vps(racine):
+    """[F-31] (Ocyan 19/12 18:37Z) : une limite posée pour le VPS ne s'applique jamais à la tour. Sur la tour : passage
+    root sans CPUQuota, Nice 0, classe IO best-effort ; passage utilisateur à Nice 0 et poids CPU 100. FOCUS.md garde
+    ses mots."""
+    fautes = []
+    if MOTS_F31 not in re.sub(r"\s+", " ", lire(racine, "docs/FOCUS.md")):
+        fautes.append("docs/FOCUS.md [F-31] ne garde pas les mots d'Ocyan du 19/12 18:37Z (« %s »)" % MOTS_F31)
+    tour = yaml.safe_load(lire(racine, "host_vars/tour.yml")) or {}
+    for cle, attendu in (("gitops_racine_cpu_max", ""), ("gitops_racine_nice", 0), ("gitops_racine_io_classe", "best-effort")):
+        if tour.get(cle) != attendu:
+            fautes.append("host_vars/tour.yml : %s vaut %r, attendu %r (limite du VPS copiée sur la tour)"
+                          % (cle, tour.get(cle), attendu))
+    d = yaml.safe_load(lire(racine, "roles/ansible_pull_tour/defaults/main.yml")) or {}
+    if d.get("ansible_pull_tour_nice") != 0 or d.get("ansible_pull_tour_cpu_poids") != 100:
+        fautes.append("roles/ansible_pull_tour/defaults/main.yml : passage de la tour pas à Nice 0 et poids CPU 100")
     return fautes
 
 
@@ -579,7 +633,7 @@ def t_objectif_du_jour(racine):
     bloc = focus[i:] if i >= 0 else ""
     fautes = [] if bloc else ["docs/FOCUS.md n'a pas la règle [F-24]"]
     for m in ("figé 24 heures", "la charge du VPS répartie", "worker Nomad de la tour", "basculées sur Nomad",
-              "ci/regles/hors_nomad_a_migrer.txt", "sous 30 %", "attente-objectif", "attend"):
+              "ci/regles/hors_nomad_a_migrer.txt", "sous 55 %", "attente-objectif", "attend"):
         if bloc and m not in bloc:
             fautes.append("docs/FOCUS.md [F-24] : « %s » absent" % m)
     if not os.path.isfile(os.path.join(racine, "ci/regles/hors_nomad_a_migrer.txt")):
@@ -587,7 +641,7 @@ def t_objectif_du_jour(racine):
     return fautes
 
 
-MOTS_F25 = ("c'est fini le 1 par 1", "que ce soit nomade qui gère tout", "0 sur 10", "30% pour le VPS max",
+MOTS_F25 = ("c'est fini le 1 par 1", "que ce soit nomade qui gère tout", "0 sur 10",
             "c'est pas des erreurs nouvelles", "c'est lui qui dirige")
 
 
@@ -1435,6 +1489,8 @@ TESTS = {
     "vps_epargne": t_vps_epargne,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
+    "socle_d_abord": t_socle_d_abord,
+    "tour_sans_limite_vps": t_tour_sans_limite_vps,
     "fondateurs_d_abord": t_fondateurs_d_abord,
     "eau_nomad_prefect": t_eau_nomad_prefect,
     "mise_en_service_complete": t_mise_en_service_complete,
@@ -1587,10 +1643,14 @@ FIXTURES_PY = [
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| D. lignes", "| lignes")),
-    ("plafonds_eau", "plafond du VPS remis à 30 % (avant [F-29])",
+    ("plafonds_eau", "plafond du VPS remis à 30 % (avant le 19/12 16:37Z)",
      remplacer("roles/eau/defaults/main.yml", "{vps: 55,", "{vps: 30,")),
-    ("plafonds_eau", "consigne du 18/12 19:23Z retirée de RAPPELS.md",
-     remplacer("docs/RAPPELS.md", "doit rester en bas de 30", "doit rester bas")),
+    ("plafonds_eau", "consigne du 18/12 19:23Z (tour à 85) retirée de RAPPELS.md",
+     remplacer("docs/RAPPELS.md", "La charge du CPU de la tour peut monter à 85", "La tour peut monter")),
+    ("socle_d_abord", "mots d'Ocyan du 19/12 19:05Z retirés de FOCUS.md",
+     remplacer("docs/FOCUS.md", "soient capables d'être installés", "soient là")),
+    ("tour_sans_limite_vps", "plafond de 20 % du VPS recopié sur la tour",
+     remplacer("host_vars/tour.yml", 'gitops_racine_cpu_max: ""', 'gitops_racine_cpu_max: "20%"')),
     ("fondateurs_d_abord", "Backstage passé avant Sloth",
      remplacer("docs/FOCUS.md", "  2. Sloth :", "  2. Backstage :")),
     ("mise_en_service_complete", "consigne du 18/12 18:54Z retirée de FOCUS.md",
@@ -1625,6 +1685,8 @@ FIXTURES_PY = [
 
 # (nom, politique, fichier d'entrée, modification, message attendu dans la sortie de Conftest)
 FIXTURES_CONFTEST = [
+    ("vieux_plafond_vps", "policy/docs", None,
+     ajouter_fin("docs/PLAN_PRODUCTION.md", "\nPreuve : le VPS reste sous 30 % de CPU.\n"), "ancien plafond du VPS"),
     ("regle_sans_id", "policy/regles", None, ajouter_fin("docs/FOCUS.md", "\n- Nouvelle règle écrite sans identifiant.\n"),
      "règle sans identifiant"),
     ("id_sans_test", "policy/regles", None, ajouter_fin("docs/RAPPELS.md", "\n4. [R-99] **Nouveau rappel sans test.**\n"),

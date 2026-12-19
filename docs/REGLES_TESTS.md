@@ -34,7 +34,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-02 | `sonde:squelette` | exécution | la sonde Gatus squelette (etat/squelette.txt) existe |
 | F-02 | `essai:roles/production_flux/files/squelette.py` | exécution | squelette.py existe et son essai passe en CI |
 | F-02 | `essai:roles/production_flux/files/appels_repetes.py` | exécution | le relevé des appels de modèle répétés passe son essai en CI |
-| F-03 | `sonde:eau-vps-sous-25` | exécution | la sonde Gatus du VPS sous 25 % existe |
+| F-03 | `sonde:eau-vps-sous-25` | exécution | la sonde Gatus eau-vps-sous-25 existe (nom gardé, seuil lu dans eau_plafonds_pct : 55 % depuis le 19/12, [F-18]) |
 | F-03 | `sonde:eau-ecart` | exécution | la sonde Gatus de la même part par machine existe |
 | F-03 | `motif:roles/verite/templates/regles_verite.yml.j2:record: service_systemd:cpu:coeurs` | exécution | la cause de la charge (CPU de chaque unité systemd et conteneur, lu par cAdvisor) est une règle de Prometheus ; eau_cause.py retiré le 19/12 (oui d'Ocyan) |
 | F-03 | `conftest:policy/eau` | statique | partiel : apt update_cache sans cache_valid_time (cause mesurée du VPS à 95 %) est refusé |
@@ -53,12 +53,14 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | F-10 | `motif:roles/bascule_glm/files/garde_ghost.py:quota Ghost hebdo épuisé` | exécution | un 429 de Ghost est lu « quota », jamais « panne » |
 | F-11 | `sans test` | sans test | chaîne Reel : pièces maison remplacées comme ailleurs (corrigé 19/12 17:56Z) ; méthode de travail, aucun fichier ne la dit |
-| F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
+| F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | seul point encore en vigueur : le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI |
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |
 | F-15 | `sonde:journal-prive-charge` | exécution | journal privé de Hermes : hermes_config relit empire-ia-journal à chaque battement et l'écrit dans SOUL.md ; la sonde n'est verte que si SOUL.md porte le dernier commit lu (issue #171) |
-| F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 55 depuis [F-29], tour 85, portable 85) |
-| F-29 | `plafonds_eau` | statique | les mots d'Ocyan du 19/12 16:37Z (VPS à 55 %) sont cités dans FOCUS.md et RAPPELS.md et eau_plafonds_pct vaut vps 55, tour 85, portable 85 |
+| F-18 | `plafonds_eau` | statique | plafonds VPS 55 %, tour et portables 85 % : les mots d'Ocyan du 18/12 19:23Z (tour, portables) et du 19/12 16:37Z (VPS) sont cités dans FOCUS.md et RAPPELS.md, et roles/eau les porte (eau_plafonds_pct : vps 55, tour 85, portable 85) |
+| F-30 | `socle_d_abord` | statique | FOCUS.md garde les mots d'Ocyan du 19/12 19:05Z (socle fondateur avant les modules de production), [F-17] met le socle en tête et le plan de production dit qu'il vient après |
+| F-31 | `tour_sans_limite_vps` | statique | FOCUS.md garde les mots d'Ocyan du 19/12 18:37Z ; sur la tour, le passage root n'a pas de CPUQuota (Nice 0, IO best-effort) et le passage utilisateur tourne à Nice 0, poids CPU 100 |
+| F-32 | `conftest:policy/docs` | statique | aucun ancien plafond du VPS (« VPS sous 25 % », « VPS sous 30 % », « écart sous 30 points », « $30 max ») écrit hors des mots d'Ocyan entre « » dans docs/*.md, CLAUDE.md et AGENTS.md |
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-20 | `plan_mise_en_service` | statique | FOCUS.md cite docs/PLAN_MISE_EN_SERVICE.md ; le plan garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison (objectif 0), ses goulots et les décisions d'Ocyan |
 | F-21 | `preuve_chevauche` | statique | FOCUS.md garde les mots d'Ocyan du 18/12 21:24Z (« OUI JE DIS OUI ») et « il repasse en tête » ; le plan dit la décision 1 tranchée |
@@ -87,16 +89,15 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-05 | `motif:host_vars/tour.yml:ansible_pull_tour_controleur: true` | exécution | la tour est le contrôleur d'Ansible, la charge des passages sort du VPS bridé |
 | R-06 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | aucun passage ne rejoue tous les rôles ; roles_a_jouer.py ne rend jamais TOUT |
 | R-07 | `motif:ci/verifs.sh:python3 ci/preuve_rouge_vert.py pr` | exécution | même règle que F-16 : une PR de code apporte un test pytest rouge sur main puis vert sur la tête |
-| R-08 | `sans test` | sans test | une seule pièce à la fois : rien dans le dépôt ne dit encore quelle pièce est en cours |
-| R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
+| R-08 | `parallele_systeme` | statique | remplacé par [R-21] : même test que [R-21] (tout ce qui est prêt en parallèle) |
+| R-09 | `charte_v2` | statique | fait le 19/12 : compte_modules.py retiré, les niveaux sont calculés par Prometheus (même test que [R-24]) |
 | R-10 | `eau_nomad_prefect` | statique | un job Nomad qui lance un worker Prefect n'impose pas de machine (ni contrainte de nom ou d'appareil, ni groupe à part) ; la règle est écrite dans FOCUS.md et RAPPELS.md, avec le « parfait » d'Ocyan du 18/12 21:51Z |
-| R-12 | `plafonds_eau` | statique | même règle que F-18 |
-| R-26 | `plafonds_eau` | statique | même règle que F-29 |
+| R-12 | `plafonds_eau` | statique | même règle que F-18 (VPS 55 %, tour et portables 85 %) |
 | R-13 | `fondateurs_d_abord` | statique | même règle que F-19 |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
 | R-14 | `motif:roles/hermes_config/tasks/main.yml:Skills de Matt Pocock (mattpocock/skills)` | exécution | Hermes reçoit les skills de Matt Pocock à chaque passage du rôle hermes_config ; les sessions les ont dans .claude/skills |
 | R-15 | `erreurs_connues` | statique | partiel : la méthode est dans RAPPELS.md et la section 5.1 du plan, le modèle docs/erreurs_connues/MODELE.md existe, et chaque rôle créé après la règle a son docs/erreurs_connues/<rôle>.md ; un module posé dans un rôle existant n'est pas vu |
-| R-16 | `niveau_mesure_seulement` | statique | point 1 : aucun niveau ni compte sans le vérificateur indépendant (Sloth, Tech Insights), lecture et heure citées ; un chiffre du compteur maison porte l'avertissement [R-09] |
+| R-16 | `niveau_mesure_seulement` | statique | point 1 : aucun niveau ni compte sans le vérificateur indépendant (Sloth, Tech Insights), lecture et heure citées ; le chiffre se lit dans Prometheus (empire:module:niveau) |
 | R-16 | `cause_verifiee_seulement` | statique | point 2 : aucune hypothèse envoyée comme cause ; vérifier d'abord (diagnosing-bugs) ou ne rien dire |
 | R-16 | `trou_au_plan` | statique | point 3 : le plan a sa section 12 et son tableau des trous (trouvé, preuve, module officiel, étape) ; point 4 renvoie à [R-15] |
 | R-17 | `carte_fonctionnalites` | statique | partiel : la règle est dans RAPPELS.md et la section 5.3 du plan, le modèle docs/fonctionnalites/MODELE.md existe, chaque carte a sa version figée, ses sources lues et ses sections, et les 5 premières cartes existent ; l'exhaustivité d'une carte n'est pas vérifiée |

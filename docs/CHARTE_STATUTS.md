@@ -17,7 +17,7 @@ n'est écrit dans un fichier, ni dans le dépôt, ni sur une machine.
 - type : cadencé | événementiel | garde | secours
 - objectif : une phrase
 - sli_requete : la requête qui mesure le résultat (PromQL, API Prefect, SQL, mtime + hash)
-- slo_seuil : le seuil chiffré (ex. au moins 1 Reel valide par jour ; VPS < 30 % CPU)
+- slo_seuil : le seuil chiffré (ex. au moins 1 Reel valide par jour ; VPS < 55 % CPU)
 - fenetre : la durée sur laquelle on mesure
 - verificateur : qui mesure (jamais le module lui-même ni Hermes)
 - canari : la fausse entrée ou panne injectée et sa fréquence (obligatoire sauf type cadencé)

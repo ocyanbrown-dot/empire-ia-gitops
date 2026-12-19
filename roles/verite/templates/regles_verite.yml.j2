@@ -247,7 +247,7 @@ groups:
         expr: time() - max(empire_gitops_synchro_timestamp_secondes) > 360
         labels: {severity: page, objectif: ansible-pull}
         annotations: {summary: "Aucune machine n'est en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
-      # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-29]).
+      # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-18]).
       - alert: EauVpsVaDepasser55
         expr: >-
           predict_linear(machine:cpu_travail:pourcent{machine="vps"}[30m], 1800) > 55
