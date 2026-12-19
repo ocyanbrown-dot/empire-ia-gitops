@@ -41,9 +41,10 @@ def test_lecture_ecrite_sans_secrets():
 
 
 def test_rien_ne_change_netdata():
-    # lecture seulement : aucun service, paquet ou fichier de /etc/netdata modifié par ce rôle à ce stade
+    # la config posée à la main est lue, jamais réécrite : aucun paquet ni fichier de /etc/netdata modifié par ce rôle
+    # (l'unité, elle, passe au job Nomad : tests/test_netdata_nomad.py)
     texte = lire("roles", "netdata", "tasks", "main.yml")
-    for interdit in ("systemd_service", "ansible.builtin.apt", "dest: /etc/netdata", "lineinfile"):
+    for interdit in ("ansible.builtin.apt", "dest: /etc/netdata", "lineinfile"):
         assert interdit not in texte, interdit
 
 
