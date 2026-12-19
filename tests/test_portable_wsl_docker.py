@@ -1,8 +1,8 @@
 """Ocyan 19/12 16:01Z, oui à Docker Engine dans l'Ubuntu de WSL2 du portable (issue #237) : « oh que oui. En autant que
 docker ne prennent pas toute la place de mon stockage de portable ». Docker Engine (module 124, dépôt apt officiel de
 Docker) est posé par le rôle nomad seulement où host_vars le demande, seulement quand le disque de la machine tient sous
-la taille max écrite (portable_wsl_disque_max_go, une seule source), avec la rotation des journaux et le ménage du
-cache de construction officiels de Docker (daemon.json)."""
+la taille max écrite… remplacé à 16:22Z : « voir qu'est-ce qui prend bcq de place pour que docker le plus confortable
+possible » : aucune bride de taille, rotation des journaux et ménage du cache de construction officiels de Docker."""
 import json
 
 import yaml
@@ -30,11 +30,8 @@ def test_docker_officiel_borne_et_range():
     texte = _lire("roles/nomad/tasks/docker.yml")
     taches = yaml.safe_load(texte)
     assert "https://download.docker.com/linux/ubuntu" in texte and "docker-ce" in texte
-    assert "df -B1 --output=size /" in texte and "nomad_docker_disque_ok" in texte
     blocs = [t for t in taches if "block" in t]
-    assert blocs and "nomad_docker_disque_ok" in str(blocs[0].get("when"))
-    defauts = _lire("roles/nomad/defaults/main.yml")
-    assert "portable_wsl_disque_max_go" in defauts and "/../portable_windows/defaults/main.yml" in defauts
+    assert blocs
     daemon = [t for t in blocs[0]["block"] if "daemon.json" in str(t)][0]
     contenu = json.loads(daemon["ansible.builtin.copy"]["content"])
     assert contenu["log-opts"]["max-size"] and contenu["builder"]["gc"]["enabled"] is True
