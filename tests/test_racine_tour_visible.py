@@ -71,3 +71,14 @@ def test_meta_des_noeuds_lue():
               for t in p.get("tasks") or []]
     serveur = [t for t in taches if t.get("name", "").startswith("Serveur Nomad lu")]
     assert serveur and "nomad node meta read" in str(serveur[0].get("ansible.builtin.shell"))
+
+
+def test_services_courts_du_vps_lus():
+    """[F-24] étape 3 : 7 à 8 % du VPS en services courts sans nom ; le journal de systemd (« Consumed … CPU time ») et
+    docker stats les nomment, recopiés dans etat/vps_services_courts.txt."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    lecture = [t for t in taches if t.get("name", "").startswith("Services courts du VPS et conteneurs Docker lus")]
+    assert lecture and "Consumed" in str(lecture[0]) and "docker stats" in str(lecture[0])
+    assert any("vps_services_courts.txt" in str(t) for t in taches)
