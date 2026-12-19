@@ -33,3 +33,14 @@ docker_data_root_nomad: "http://{{ nomad_serveur_adresse | default('100.64.0.2')
 # 19/12 : écrite par root dans /var/lib/empire-ia (0755, fichier 0644), jamais dans ~/empire-ia : sur la tour c'est un
 # montage sshfs de godadmin que root ne peut pas lire (stat en « Permission denied », passage root en échec).
 docker_data_root_preuve: /var/lib/empire-ia/docker_data_root.txt
+
+# Magasin d'images de containerd (Docker 29, installation neuve : pilote « overlayfs », io.containerd.snapshotter.v1).
+# Les images et leurs couches sont alors dans /var/lib/containerd, que data-root ne déplace pas (doc
+# https://docs.docker.com/engine/daemon/#daemon-data-directory). Réglage officiel de containerd : « root » de
+# /etc/containerd/config.toml (https://github.com/containerd/containerd/blob/main/docs/man/containerd-config.toml.5.md).
+# Même procédure que Docker : copie, vérification, réglage, relance, puis retrait de l'original. Chemin d'origine écrit
+# en dur aussi dans la tâche de retrait.
+docker_data_root_containerd_ancien: /var/lib/containerd
+docker_data_root_containerd_cible: /mnt/hdd/containerd
+docker_data_root_containerd_config: /etc/containerd/config.toml
+docker_data_root_containerd_dropin: /etc/systemd/system/containerd.service.d/empire-root.conf

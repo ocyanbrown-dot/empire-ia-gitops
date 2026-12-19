@@ -32,15 +32,41 @@
   changed_when: false
   failed_when: false
 
+- name: Taille de /var/lib/containerd en octets (magasin d'images de containerd)
+  ansible.builtin.command:
+    argv: [du, -sxB1, /var/lib/containerd]
+  register: docker_data_root_du_ctd
+  changed_when: false
+  when: docker_data_root_containerd | bool
+
+- name: Déjà copié de containerd sur le disque dur (reprise d'une copie à chaud précédente)
+  ansible.builtin.command:
+    argv: [du, -sxB1, "{{ docker_data_root_containerd_cible }}"]
+  register: docker_data_root_du_ctd_cible
+  changed_when: false
+  failed_when: false
+  when: docker_data_root_containerd | bool
+
+- name: Tailles lues (containerd compté à zéro sans son magasin)
+  ansible.builtin.set_fact:
+    docker_data_root_ctd_octets: >-
+      {{ (docker_data_root_du_ctd.stdout | default('0', true)).split() | first | default(0) | int }}
+    docker_data_root_ctd_deja: >-
+      {{ (docker_data_root_du_ctd_cible.stdout | default('0', true)).split() | first | default(0) | int }}
+
 - name: Place sur le disque dur
   ansible.builtin.set_fact:
     docker_data_root_octets: "{{ docker_data_root_du_ancien.stdout.split() | first | int }}"
     docker_data_root_espace_ok: >-
       {{ (docker_data_root_hdd[2] | int) + ((docker_data_root_du_cible.stdout.split() | first | default(0)) | int)
-         >= (docker_data_root_du_ancien.stdout.split() | first | int) + (docker_data_root_marge_octets | int) }}
+         + (docker_data_root_ctd_deja | int)
+         >= (docker_data_root_du_ancien.stdout.split() | first | int) + (docker_data_root_ctd_octets | int)
+            + (docker_data_root_marge_octets | int) }}
     docker_data_root_lignes: >-
       {{ docker_data_root_lignes + ['taille de ' ~ docker_data_root_ancien ~ ' : '
          ~ ((docker_data_root_du_ancien.stdout.split() | first | int) | human_readable)
+         ~ ((' ; de ' ~ docker_data_root_containerd_ancien ~ ' : ' ~ (docker_data_root_ctd_octets | int | human_readable))
+            if docker_data_root_containerd | bool else '')
          ~ ' ; libre sur ' ~ docker_data_root_disque ~ ' : ' ~ ((docker_data_root_hdd[2] | int) | human_readable)] }}
 
 - name: Pas assez de place sur le disque dur (rien changé)
@@ -74,6 +100,55 @@
     validate: dockerd --validate --config-file %s
   when: docker_data_root_espace_ok | bool
 
+# Configuration de containerd : sauvegardée pour le retour, puis copie préparée avec la clé root, validée par
+# containerd lui-même avant tout arrêt. « root » est une clé de premier niveau : elle doit précéder toute table TOML.
+- name: Configuration de containerd, magasin actif
+  when: docker_data_root_espace_ok | bool and docker_data_root_containerd | bool
+  block:
+    - name: Configuration de containerd d'avant lue
+      ansible.builtin.stat:
+        path: "{{ docker_data_root_containerd_config }}"
+      register: docker_data_root_ctd_conf
+
+    - name: Sauvegarde de config.toml d'avant
+      ansible.builtin.copy:
+        src: "{{ docker_data_root_containerd_config }}"
+        dest: "{{ docker_data_root_etat }}/config.toml.avant"
+        remote_src: true
+        mode: "0600"
+      when: docker_data_root_ctd_conf.stat.exists
+
+    - name: Repère « config.toml n'existait pas avant »
+      ansible.builtin.copy:
+        content: "absent avant la migration\n"
+        dest: "{{ docker_data_root_etat }}/config.toml.absent"
+        mode: "0600"
+      when: not docker_data_root_ctd_conf.stat.exists
+
+    - name: Copie de travail de config.toml (celle d'avant)
+      ansible.builtin.copy:
+        src: "{{ docker_data_root_containerd_config }}"
+        dest: "{{ docker_data_root_etat }}/config.toml.nouveau"
+        remote_src: true
+        mode: "0600"
+      when: docker_data_root_ctd_conf.stat.exists
+
+    - name: Copie de travail de config.toml (vide, il n'existait pas)
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ docker_data_root_etat }}/config.toml.nouveau"
+        mode: "0600"
+      when: not docker_data_root_ctd_conf.stat.exists
+
+    - name: Clé root posée dans la copie de travail, validée par containerd (containerd config dump)
+      ansible.builtin.lineinfile:
+        path: "{{ docker_data_root_etat }}/config.toml.nouveau"
+        regexp: '^\s*root\s*='
+        line: 'root = "{{ docker_data_root_containerd_cible }}"'
+        insertbefore: BOF
+        firstmatch: true
+        validate: containerd --config %s config dump
+
 # Copie à chaud pendant que Docker tourne : le gros de la copie se fait sans arrêt. -x : ne descend pas dans les
 # montages (couches overlay des conteneurs, volumes de Langfuse liés au disque dur), qui ne sont donc ni dupliqués
 # ni parcourus. Code 24 (fichiers disparus pendant la copie) attendu : la copie finale, Docker arrêté, les reprend.
@@ -84,6 +159,14 @@
   changed_when: true
   failed_when: docker_data_root_chaud.rc not in [0, 24]
   when: docker_data_root_espace_ok | bool
+
+- name: Copie à chaud de /var/lib/containerd vers le disque dur (containerd tourne encore)
+  ansible.builtin.command:
+    argv: [rsync, -aHAX, --numeric-ids, -x, --stats, /var/lib/containerd/, "{{ docker_data_root_containerd_cible }}/"]
+  register: docker_data_root_ctd_chaud
+  changed_when: true
+  failed_when: docker_data_root_ctd_chaud.rc not in [0, 24]
+  when: docker_data_root_espace_ok | bool and docker_data_root_containerd | bool
 
 - name: Bascule (Docker arrêté pendant la copie finale et la vérification)
   when: docker_data_root_espace_ok | bool
@@ -99,6 +182,12 @@
       register: docker_data_root_avant
       changed_when: false
 
+    - name: Images avant l'arrêt (le retrait exige les mêmes après)
+      ansible.builtin.command:
+        argv: [docker, image, ls, -q, --no-trunc]
+      register: docker_data_root_images_avant
+      changed_when: false
+
     # Attendus après le redémarrage : les conteneurs hors Nomad qui repartent seuls (always, unless-stopped), dont
     # ceux de Langfuse. Ceux de Nomad changent de nom quand Nomad les relance : le pilote docker de Nomad est lu à part.
     - name: Conteneurs attendus après le redémarrage, écrits pour le passage qui retirera l'ancien dossier
@@ -108,6 +197,7 @@
               'attendus': docker_data_root_avant.stdout_lines | map('regex_replace', '^/', '')
                           | select('match', '^[^|]+\|(always|unless-stopped)\|$')
                           | map('regex_replace', '\|.*$', '') | list,
+              'images': docker_data_root_images_avant.stdout_lines | unique | sort,
               'heure': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}
         dest: "{{ docker_data_root_etat }}/conteneurs_avant.json"
         mode: "0600"
@@ -138,6 +228,24 @@
         name: docker.service
         state: stopped
 
+    # Magasin de containerd : containerd s'arrête aussi (après Docker, qui s'en sert), pour une copie cohérente de
+    # son dossier (base meta.db, couches). Ses tâches restantes (shims) ont fini avec les conteneurs de Docker.
+    - name: containerd arrêté (magasin d'images de Docker, après Docker)
+      ansible.builtin.systemd_service:
+        name: containerd.service
+        state: stopped
+      when: docker_data_root_containerd | bool
+
+    - name: Plus aucun montage sous /var/lib/containerd (containerd arrêté)
+      ansible.builtin.command:
+        argv: [findmnt, -rn, -o, TARGET]
+      register: docker_data_root_montages_ctd_arret
+      changed_when: false
+      failed_when: >-
+        docker_data_root_montages_ctd_arret.rc != 0
+        or (docker_data_root_montages_ctd_arret.stdout_lines | select('match', '^/var/lib/containerd(/|$)') | list | length) > 0
+      when: docker_data_root_containerd | bool
+
     - name: Plus aucun montage sous /var/lib/docker (Docker a démonté couches et volumes de Langfuse)
       ansible.builtin.command:
         argv: [findmnt, -rn, -o, TARGET]
@@ -163,6 +271,22 @@
       register: docker_data_root_verif
       changed_when: false
       failed_when: docker_data_root_verif.rc != 0 or docker_data_root_verif.stdout | trim | length > 0
+
+    - name: "Copie finale de containerd, arrêté (--delete : la copie devient identique)"
+      ansible.builtin.command:
+        argv: [rsync, -aHAX, --numeric-ids, -x, --delete, --stats, /var/lib/containerd/, "{{ docker_data_root_containerd_cible }}/"]
+      register: docker_data_root_ctd_final
+      changed_when: true
+      when: docker_data_root_containerd | bool
+
+    - name: Vérification de containerd octet par octet (rsync à blanc avec --checksum, zéro ligne attendue)
+      ansible.builtin.command:
+        argv: [rsync, -aHAXn, --numeric-ids, -x, --checksum, --itemize-changes, --delete,
+               /var/lib/containerd/, "{{ docker_data_root_containerd_cible }}/"]
+      register: docker_data_root_ctd_verif
+      changed_when: false
+      failed_when: docker_data_root_ctd_verif.rc != 0 or docker_data_root_ctd_verif.stdout | trim | length > 0
+      when: docker_data_root_containerd | bool
 
     - name: Repère « copie vérifiée » (le retrait de l'ancien dossier l'exige)
       ansible.builtin.copy:
@@ -199,6 +323,43 @@
         dest: "{{ docker_data_root_dropin }}"
         mode: "0644"
 
+    - name: Réglage officiel root de containerd posé (config.toml validé, autres clés gardées)
+      ansible.builtin.copy:
+        src: "{{ docker_data_root_etat }}/config.toml.nouveau"
+        dest: "{{ docker_data_root_containerd_config }}"
+        remote_src: true
+        mode: "0644"
+      when: docker_data_root_containerd | bool
+
+    - name: Réglage de containerd posé (le retour le redémarre)
+      ansible.builtin.set_fact:
+        docker_data_root_ctd_pose: true
+      when: docker_data_root_containerd | bool
+
+    - name: Dossier des compléments de containerd.service
+      ansible.builtin.file:
+        path: "{{ docker_data_root_containerd_dropin | dirname }}"
+        state: directory
+        mode: "0755"
+      when: docker_data_root_containerd | bool
+
+    - name: containerd attend le disque dur au démarrage (RequiresMountsFor=, réglage officiel de systemd)
+      ansible.builtin.copy:
+        content: |
+          # Géré par Ansible (empire-ia-gitops, rôle docker_data_root). Ne pas modifier ici : changer le dépôt.
+          [Unit]
+          RequiresMountsFor={{ docker_data_root_containerd_cible }}
+        dest: "{{ docker_data_root_containerd_dropin }}"
+        mode: "0644"
+      when: docker_data_root_containerd | bool
+
+    - name: containerd relancé sur le disque dur
+      ansible.builtin.systemd_service:
+        name: containerd.service
+        daemon_reload: true
+        state: started
+      when: docker_data_root_containerd | bool
+
     - name: Docker relancé sur le disque dur
       ansible.builtin.systemd_service:
         name: docker.service
@@ -216,8 +377,8 @@
       register: docker_data_root_apres
       changed_when: false
       until: docker_data_root_apres.rc == 0 and docker_data_root_apres.stdout | trim == docker_data_root_cible
-      retries: 12
-      delay: 5
+      retries: "{{ docker_data_root_attente_essais }}"
+      delay: "{{ docker_data_root_attente_delai }}"
 
     - name: Plus d'arrêt en cours
       ansible.builtin.file:
@@ -228,6 +389,8 @@
       ansible.builtin.set_fact:
         docker_data_root_lignes: >-
           {{ docker_data_root_lignes + ['copie finale : code ' ~ docker_data_root_final.rc,
+             ('containerd : copie finale code ' ~ docker_data_root_ctd_final.rc ~ ', vérification 0 ligne, root = '
+              ~ docker_data_root_containerd_cible) if docker_data_root_containerd | bool else 'containerd : magasin non utilisé',
              'vérification rsync --checksum --itemize-changes : 0 ligne',
              'Docker relancé : ' ~ now(utc=true, fmt='%H:%M:%SZ') ~ ', DockerRootDir = ' ~ docker_data_root_apres.stdout | trim] }}
 

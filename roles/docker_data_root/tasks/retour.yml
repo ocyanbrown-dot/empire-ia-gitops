@@ -27,6 +27,40 @@
     path: "{{ docker_data_root_dropin }}"
     state: absent
 
+- name: Retour, sauvegardes de config.toml de containerd d'avant
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_etat }}/{{ item }}"
+  loop: [config.toml.avant, config.toml.absent]
+  register: docker_data_root_ctd_sauvegardes
+
+- name: Retour, config.toml d'avant remis
+  ansible.builtin.copy:
+    src: "{{ docker_data_root_etat }}/config.toml.avant"
+    dest: "{{ docker_data_root_containerd_config }}"
+    remote_src: true
+    mode: "0644"
+  when: docker_data_root_ctd_sauvegardes.results[0].stat.exists
+
+- name: Retour, config.toml retiré (il n'existait pas avant)
+  ansible.builtin.file:
+    path: "{{ docker_data_root_containerd_config }}"
+    state: absent
+  when: docker_data_root_ctd_sauvegardes.results[1].stat.exists and not docker_data_root_ctd_sauvegardes.results[0].stat.exists
+
+- name: Retour, containerd n'attend plus le disque dur au démarrage
+  ansible.builtin.file:
+    path: "{{ docker_data_root_containerd_dropin }}"
+    state: absent
+
+# containerd d'abord : Docker s'en sert (magasin d'images) et l'attend à son démarrage.
+- name: Retour, containerd relancé avec les réglages d'avant (redémarré seulement s'il tournait avec les nouveaux)
+  ansible.builtin.systemd_service:
+    name: containerd.service
+    daemon_reload: true
+    state: >-
+      {{ 'restarted' if docker_data_root_ctd_pose | default(false)
+         and (docker_data_root_ctd_sauvegardes.results | selectattr('stat.exists') | list | length) > 0 else 'started' }}
+
 - name: Retour, Docker relancé avec les réglages d'avant (redémarré seulement s'il tournait avec les nouveaux)
   ansible.builtin.systemd_service:
     name: docker.service
@@ -54,7 +88,8 @@
   ansible.builtin.set_fact:
     docker_data_root_lignes: >-
       {{ docker_data_root_lignes + ['ÉCHEC ' ~ now(utc=true, fmt='%H:%M:%SZ') ~ ' : ' ~ (docker_data_root_echec_raison | default('?')),
-         'retour fait : daemon.json d avant, Docker relancé sur ' ~ docker_data_root_ancien ~ ' (intact, rien retiré)',
+         'retour fait : daemon.json et config.toml d avant, containerd et Docker relancés sur ' ~ docker_data_root_ancien
+         ~ ' et ' ~ docker_data_root_containerd_ancien ~ ' (intacts, rien retiré)',
          'pour réessayer : lire puis retirer ' ~ docker_data_root_etat ~ '/echec'] }}
 
 - name: Retour, preuve écrite

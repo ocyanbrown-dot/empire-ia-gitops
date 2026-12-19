@@ -30,6 +30,7 @@
           ansible.builtin.set_fact:
             docker_data_root_echec_raison: "passage coupé pendant l'arrêt de Docker (repère arret_en_cours)"
             docker_data_root_json_pose: true
+            docker_data_root_ctd_pose: true
 
         - name: Reprise, retour à l'état d'avant
           ansible.builtin.import_tasks: retour.yml
