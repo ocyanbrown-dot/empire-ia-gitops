@@ -6,7 +6,7 @@ service: alertmanager
 labels:
   proprietaire: ocyan
 slos:
-  - name: alertmanager-livraison
+  - name: alertmanager-envois
     objective: 99.0
     description: Part des envois de notification réussis (Watchdog renvoyé toutes les 10 min).
     sli:
@@ -14,7 +14,7 @@ slos:
         error_query: >-
           (sum(increase(alertmanager_notifications_total[{{.window}}]))) - (sum(increase(alertmanager_notifications_total[{{.window}}]))
           - sum(increase(alertmanager_notifications_failed_total[{{.window}}])))
-        total_query: sum(increase(alertmanager_notifications_total[{{.window}}]))
+        total_query: sum(increase(alertmanager_notifications_total[{{.window}}])) > 0
     alerting:
       name: SloBudgetAlertmanagerLivraison
       labels:

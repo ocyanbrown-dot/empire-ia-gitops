@@ -6,7 +6,7 @@ service: prefect-worker-tour
 labels:
   proprietaire: ocyan
 slos:
-  - name: prefect-worker-tour-termine
+  - name: prefect-worker-tour-flux-finis
     objective: 99.0
     description: Part des flux de la file tour arrivés à un état final sans plantage (Crashed).
     sli:
@@ -14,7 +14,7 @@ slos:
         error_query: >-
           (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}])))
           - (sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour",state_type!="CRASHED"}[{{.window}}])))
-        total_query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}]))
+        total_query: sum(increase(prefect_flow_runs_terminal_total{work_queue_name="tour"}[{{.window}}])) > 0
     alerting:
       name: SloBudgetPrefectWorkerTourTermine
       labels:

@@ -18,9 +18,9 @@ tests:
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
         values: '0+1x200'
-      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0.99x200'
-      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0x200'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
@@ -47,9 +47,9 @@ tests:
         values: '1x240'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
         values: '0+1x240'
-      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0.99x240'
-      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0x240'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
@@ -109,9 +109,9 @@ tests:
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
         values: '0+1x200'
-      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '1x200'
-      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: 'NaN+0x200'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
@@ -178,9 +178,9 @@ tests:
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
         values: '0+1x200'
-      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '-0.2x200'
-      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0.05x200'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
