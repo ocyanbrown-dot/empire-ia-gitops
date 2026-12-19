@@ -161,6 +161,12 @@
       when:
         - gitops_controleur == 'tour'
         - not ansible_check_mode
+    # 19/12 : etat/garde_derive.txt (niveau de l'eau et des objectifs, lu dans Prometheus de la tour, vérificateur
+    # indépendant) n'était écrit que quand le rôle verite rejouait ; l'objectif du jour [F-24] se lit dedans.
+    - name: Niveaux de l'eau lus dans Prometheus à chaque passage (etat/garde_derive.txt, rôle verite)
+      ansible.builtin.include_role:
+        name: verite
+        tasks_from: garde_derive.yml
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"

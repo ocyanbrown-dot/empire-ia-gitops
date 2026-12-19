@@ -82,3 +82,19 @@ def test_services_courts_du_vps_lus():
     lecture = [t for t in taches if t.get("name", "").startswith("Services courts du VPS et conteneurs Docker lus")]
     assert lecture and "Consumed" in str(lecture[0]) and "docker stats" in str(lecture[0])
     assert any("vps_services_courts.txt" in str(t) for t in taches)
+
+
+def test_verdict_de_l_eau_lu_a_chaque_passage():
+    """19/12 02:20Z : etat/garde_derive.txt (niveau de l'eau lu dans Prometheus, vérificateur indépendant) datait de
+    18/12 16:44 ET : il n'était écrit que quand le rôle verite rejouait (rôles touchés seulement). L'objectif du jour
+    [F-24] (l'eau EN SERVICE) ne peut pas être lu sans lui. Le premier play le réécrit à chaque passage, depuis une
+    seule source : roles/verite/tasks/garde_derive.yml, importé aussi par gatus.yml."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    inclus = [t for t in taches if (t.get("ansible.builtin.include_role") or {}).get("name") == "verite"]
+    assert inclus and inclus[0]["ansible.builtin.include_role"].get("tasks_from") == "garde_derive.yml"
+    gatus = open(RACINE + "/roles/verite/tasks/gatus.yml", encoding="utf-8").read()
+    assert "import_tasks: garde_derive.yml" in gatus and "garde_derive.txt.j2" not in gatus, "deux sources"
+    propre = yaml.safe_load(open(RACINE + "/roles/verite/tasks/garde_derive.yml", encoding="utf-8"))
+    assert any("garde_derive.txt" in str(t.get("ansible.builtin.template", {}).get("dest", "")) for t in propre)
