@@ -3,7 +3,6 @@
 # script qui n'est pas dans cette liste. En ajouter un ici est un choix écrit, visible dans le commit : dire dans
 # CHANGEMENTS.md pourquoi aucun module officiel ne fait ce travail, et quel module le remplacera.
 # 17/12 18:50Z intégration : ajoutées après le relevé, raison écrite dans CHANGEMENTS.md.
-roles/alimentation_portable/templates/nomad-alimentation.sh.j2
 roles/ansible_pull/files/delais.py
 roles/ansible_pull/files/roles_a_jouer.py
 roles/ansible_pull/files/suivi_pieces.py
