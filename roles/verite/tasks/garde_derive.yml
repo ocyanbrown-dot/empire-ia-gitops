@@ -53,6 +53,17 @@
   failed_when: false
   check_mode: false
 
+# 19/12 22:17 ET : la cible windows du portable est « up » mais machine:cpu_travail:pourcent n'a pas de série portable.
+# Les noms des séries de CPU que le portable envoie vraiment sont lus, pour lire la cause au lieu de la supposer.
+- name: Séries de CPU reçues du portable (noms et labels lus dans Prometheus)
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ 'count by (__name__, machine) ({job=\"windows\", __name__=~\"windows_cpu.*\"})' | urlencode }}"
+    return_content: true
+    timeout: 15
+  register: verite_derive_series_portable
+  failed_when: false
+  check_mode: false
+
 # 19/12 (Ocyan 21:39 ET, capture de Prefect) : pools et files de Prefect lus dans son API officielle (statut, dernier
 # appel d'un worker), pour nommer la file rouge du pool eau et les pools d'avant le pool eau.
 - name: Pools de Prefect lus (statut)
