@@ -1,5 +1,6 @@
 # Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
-# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 341 (Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou ).
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 341 (Hermes Desktop + Webapp (ta seule app :
+#  parler à Hermes, par écrit ou ).
 # Ocyan 19/12 18:04Z (« Répare!!! [...] Je veux du concret MAINTENANT ») : preuve de niveau 5 du travail.
 # Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche (hermes-webapp, canari-hermes-app)
 # vérifie le résultat ; erreur = part du temps où la pire de ces sondes est rouge. Sonde absente = aucune série =

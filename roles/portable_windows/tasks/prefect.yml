@@ -134,7 +134,8 @@
     src: "{{ role_path }}/../production_flux/templates/prefect.yaml.j2"
     dest: "{{ prefect_portable_dossier }}\\flux\\prefect.yaml"
   vars:
-    production_flux_dossier: "{{ (prefect_portable_dossier ~ '/flux') | replace('\\', '/') }}"
+    production_flux_dossier: >-
+      {{ (prefect_portable_dossier ~ '/flux') | replace('\\', '/') }}
     prefect_pool: "{{ prefect_portable_pool }}"
     prefect_file: "{{ prefect_portable_file }}"
     prefect_file_commune: commun
