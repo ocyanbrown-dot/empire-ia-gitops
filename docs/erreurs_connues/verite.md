@@ -55,3 +55,10 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | 19/12 | portable sans mesure dans Prometheus, cible windows « up » | windows_exporter 0.32.1 nomme le compteur windows_cpu_time_seconds_total, la règle lisait windows_cpu_time_total (noms lus dans etat/garde_derive.txt 23:17 ET) | règle et eau_mesure.py au nom de 0.32.1 ; tests/test_chiffres_live.py, outils/tests_prometheus/memoire_disque.yml |
 | 19/12 | garde_derive.txt vieux de 4 h 30 | rapport dans gatus.yml, joué seulement si verite est touché | garde_derive.yml lu par le premier play, test ci-dessus |
 | 19/12 | slo-prometheus verte alors que le portable n'avait aucune mesure de CPU | la preuve ne comptait que les collectes (up) ; une machine qui n'est pas une cible n'y entre pas, et la sonde slo-<service> ne lisait que result[0] (premier objectif rendu) | 2e objectif prometheus-mesure-des-machines (slo/prometheus.yaml), sonde slo-<service> en min(...) ; tests/test_preuve_travail.py et outils/tests_prometheus/sloth_prometheus.yml |
+
+cAdvisor trouvé par Prometheus (module 582, 19/12 06:30Z) :
+
+| # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V1 | mesures de cAdvisor sans nom de machine (seulement l'identifiant du nœud Nomad) | la découverte Nomad ne donne pas le nom du client | Prometheus 3.17.0 (nomad_sd_configs) | oui : les règles par machine le lisent | 2 | 5 | 1 | étiquette de service machine=${node.unique.name} reprise par une règle de relabel du job nomad-services ; essai le 19/12 06:29Z (Prometheus 3.17.0, Nomad 1.10.5 en mode dev) : machine posée | tests/test_cadvisor_nomad.py | essai |
+| V2 | « query processing would load too many samples » sur la fenêtre de 3 jours | forme « 1 - a / b » dans une sous-requête [3d:1m] | promtool 3.17.0 | oui dans l'objectif de cAdvisor | 2 | 5 | 2 | écrit « (collectés - mesurés) / collectés » | outils/tests_prometheus/sloth_cadvisor.yml | essai promtool |

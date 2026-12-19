@@ -1,10 +1,12 @@
 # Erreurs connues : rôle eau_top
 
 Base d'erreurs connues, [R-15]. Écrite le 19/12 04:55Z (issue #21) quand swap_cause.py a été joué aussi sur le VPS, en
-lecture seule. Sources lues : roles/atop/files/swap_cause.py, man atop (sortie PRM, champ swap), man proc (VmSwap).
+lecture seule ; complétée le 19/12 06:30Z pour la tour (lignes 4 et 5). Sources lues : roles/atop/files/swap_cause.py, man atop (sortie PRM, champ swap), man proc (VmSwap).
 
 | # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Historique du swap illisible sans root | journaux /var/log/atop illisibles pour l'utilisateur selon leurs droits | toutes | à lire : le rapport dit « pas de journal atop » ou une série vide si c'est le cas | 2 | 2 | 1 | le rapport garde la lecture de /proc (qui tient le swap maintenant), lisible sans root | tests/test_swap_vps_cause.py | notre installation |
 | 2 | Swap vidé par erreur sur le VPS | swap_cause.py sait vider (--appliquer, swapoff) | notre installation | non : sur le VPS, jamais --appliquer (consigne du 19/12 : ne pas vider à la main) | 3 | 1 | 1 | la ligne du VPS n'a pas --appliquer, vérifié par le test | tests/test_swap_vps_cause.py | notre installation |
 | 3 | Relevé du disque incomplet sans root | /var/lib/docker et les dossiers de root sont illisibles pour l utilisateur | notre installation | oui : du compte ces dossiers à 0 ; docker system df les lit par le démon | 2 | 3 | 2 | docker system df en plus de du | tests/test_disque_cause.py | notre installation |
+| 4 | Rapport du swap de la tour figé (18/12 11:50 ET, swap à 99,9 % le 19/12 06:13Z sans cause relue) | la minuterie de la tour ne recopiait que le rapport de root du rôle atop, écrit une seule fois (creates: /var/lib/empire-swap/vide) | notre installation | oui, c'était le cas | 3 | 5 | 3 | swap_cause.py en lecture seule sur chaque machine, toutes les 5 min, poussé sur le VPS par la clé du contrôleur et recopié à chaque passage | tests/test_swap_tour_cause.py | notre installation |
+| 5 | Poussée du rapport refusée par le VPS | clé du contrôleur absente (la tour n'est plus le contrôleur) ou VPS injoignable | notre installation | possible : la clé est retirée du VPS quand la tour n'est plus le contrôleur | 2 | 2 | 2 | ligne « ExecStartPost=- » (l'échec n'arrête pas la minuterie) et test -r de la clé ; la recopie de chaque passage reste | tests/test_swap_tour_cause.py | notre installation |

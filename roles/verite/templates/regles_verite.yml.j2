@@ -37,6 +37,23 @@ groups:
           min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      # cAdvisor (module 368, Ocyan 19/12 06:14Z « Je dis oui pour C Advisor », job Nomad cadvisor) : QUI tient le swap
+      # et le CPU de chaque machine, par unité systemd (système et utilisateur : Hermes, LiteLLM, pièces maison), lu dans
+      # les cgroups (--docker_only=false). « id » = chemin du cgroup, « service » = nom de l'unité. machine:swap:pourcent
+      # dit combien ; ces règles disent qui (swap de la tour à 99,9 % le 19/12 06:13Z, cause jamais lue).
+      - record: service_systemd:swap:octets
+        expr: >-
+          label_replace(sum by (machine, id) (container_memory_swap{job="cadvisor", id=~".+\\.service"}),
+          "service", "$1", "id", ".*/([^/]+\\.service)$")
+      - record: service_systemd:cpu:coeurs
+        expr: >-
+          label_replace(sum by (machine, id) (rate(container_cpu_usage_seconds_total{job="cadvisor", id=~".+\\.service"}[5m])),
+          "service", "$1", "id", ".*/([^/]+\\.service)$")
+      # Les 5 unités qui tiennent le plus de swap, et les 5 qui prennent le plus de CPU, sur chaque machine.
+      - record: machine:service_systemd_swap_top5:octets
+        expr: topk by (machine) (5, service_systemd:swap:octets)
+      - record: machine:service_systemd_cpu_top5:coeurs
+        expr: topk by (machine) (5, service_systemd:cpu:coeurs)
       # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : Hermes ne relit plus les sondes
       # toutes les 30 min (heartbeat-ame, pièce maison #213). Une sonde Gatus rouge depuis 10 min devient cette alerte ;
       # Alertmanager la porte à la route webhook de Hermes seulement quand elle est nouvelle (alertmanager.yml).
