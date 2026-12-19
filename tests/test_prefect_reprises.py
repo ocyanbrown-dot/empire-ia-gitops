@@ -46,7 +46,8 @@ def test_job_donne_battement_stockage_et_cle_a_chaque_groupe():
         assert re.search(r'PREFECT_FLOWS_HEARTBEAT_FREQUENCY\s*=\s*"60"', texte), nom
         assert re.search(r'PREFECT_RESULTS_PERSIST_BY_DEFAULT\s*=\s*"true"', texte), nom
         assert re.search(r'EMPIRE_RESULTATS_HOTE\s*=\s*"100\.64\.0\.2"', texte), nom
-        assert re.search(r'EMPIRE_RESULTATS_DOSSIER\s*=\s*"/home/godadmin/empire-ia/prefect-resultats"', texte), nom
+        # Chemin vu dans l'enfermement du compte prefect-resultats (tests/test_prefect_resultats_enferme.py).
+        assert re.search(r'EMPIRE_RESULTATS_DOSSIER\s*=\s*"/resultats"', texte), nom
         gabarit = re.search(r"(?s)template \{(.*?)\n      \}", texte)
         assert gabarit, nom
         g_txt = gabarit.group(1)
@@ -79,12 +80,12 @@ def test_stockage_partage_seulement_avec_la_cle_de_nomad(charger, tmp_path):
     assert m.reglages_resultats({"EMPIRE_RESULTATS_CLE_B64": base64.b64encode(b"bonjour").decode()}, d) is None
     cle = b"-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n"
     env = {"EMPIRE_RESULTATS_CLE_B64": base64.b64encode(cle).decode(), "EMPIRE_RESULTATS_HOTE": "100.64.0.2",
-           "EMPIRE_RESULTATS_DOSSIER": "/home/godadmin/empire-ia/prefect-resultats/"}
+           "EMPIRE_RESULTATS_DOSSIER": "/resultats/"}
     r = m.reglages_resultats(env, d)
-    assert r["basepath"] == "sftp://100.64.0.2/home/godadmin/empire-ia/prefect-resultats"
+    assert r["basepath"] == "sftp://100.64.0.2/resultats"
     s = r["settings"]
     chemin = os.path.join(d, "prefect_resultats")
-    assert s["key_filename"] == chemin and s["username"] == "godadmin"
+    assert s["key_filename"] == chemin and s["username"] == "prefect-resultats"
     assert open(chemin, "rb").read() == cle
     if os.name != "nt":
         assert os.stat(chemin).st_mode & 0o777 == 0o600
@@ -155,18 +156,15 @@ def test_paramiko_installe_avec_prefect_partout():
     assert "--with paramiko=={{ paramiko_version_portable }}" in _texte("roles/portable_windows/tasks/prefect.yml")
 
 
-def test_tour_pose_dossier_cle_restreinte_et_variable_nomad():
+def test_tour_pose_cle_et_variable_nomad():
     taches = _yaml("roles/prefect_worker/tasks/main.yml")
-    reprise = [x for x in taches if x.get("name", "").startswith("Reprise,")]
+    reprise = [x for x in taches if x.get("name", "").startswith("Reprise,") and "ansible.builtin.import_tasks" not in x]
     assert reprise and all("inventory_hostname == 'tour'" in json.dumps(x.get("when", "")) for x in reprise)
-    autorisee = [x for x in reprise if "ansible.builtin.lineinfile" in x][0]["ansible.builtin.lineinfile"]["line"]
-    assert autorisee.startswith("restrict,from=") and 'command="{{ prefect_resultats_sftp_server }} -d' in autorisee
     put = [x for x in reprise if x.get("ansible.builtin.uri", {}).get("method") == "PUT"][0]
     assert put["no_log"] is True and put["ansible.builtin.uri"]["url"].endswith("/v1/var/{{ prefect_resultats_variable }}")
     assert "cle_resultats" in put["ansible.builtin.uri"]["body"]["Items"]
     d = _yaml("roles/prefect_worker/defaults/main.yml")
     assert d["prefect_resultats_variable"] == "nomad/jobs/prefect-worker"
-    assert d["prefect_resultats_dossier"].endswith("/empire-ia/prefect-resultats")
 
 
 def _bloc_blackbox():

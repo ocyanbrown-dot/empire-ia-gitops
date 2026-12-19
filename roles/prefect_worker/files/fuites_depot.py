@@ -26,7 +26,8 @@ batterie) reprend après sa dernière étape finie, pas depuis zéro. Fonctions 
     le scan déjà fini et saute l'étape ; une autre exécution (scan de l'heure suivante, du lendemain) refait le scan.
     RUN_ID est voulu : sans lui, le scan horaire du portable et le scan quotidien partageraient le même résultat ;
   - stockage des résultats lisible par toutes les machines : bloc officiel RemoteFileSystem de Prefect sur sftp
-    (fsspec + paramiko) vers le dossier des résultats de la tour, clé SSH donnée par Nomad au worker (variable Nomad
+    (fsspec + paramiko) vers le dossier des résultats de la tour (compte prefect-resultats enfermé par sshd dans
+    /srv/prefect-resultats, vu comme /resultats), clé SSH donnée par Nomad au worker (variable Nomad
     nomad/jobs/prefect-worker, donnée au worker dans son environnement). Prefect n'accepte qu'un bloc enregistré : un bloc
     « resultats-<machine> » par machine, même dossier pour toutes. Sans clé ou tour injoignable : stockage local de
     la machine, la reprise ne marche alors que sur la même machine (dit dans le journal de l'exécution) ;
@@ -70,10 +71,12 @@ DELAI_FLUX_S = 300
 # Un scan gardé plus de 6 h n'est plus repris : l'exécution replanifiée si tard refait le scan.
 GARDE_SCAN_S = 6 * 3600
 # Stockage partagé des résultats (dossier de la tour, sftp par le maillage). Valeurs par défaut ; le job Nomad
-# prefect-worker les donne aussi dans l'environnement du worker (EMPIRE_RESULTATS_*).
+# prefect-worker les donne aussi dans l'environnement du worker (EMPIRE_RESULTATS_*). Compte système enfermé par sshd
+# (ChrootDirectory /srv/prefect-resultats, ForceCommand internal-sftp) : /resultats est le chemin vu dans l'enfermement,
+# la clé n'ouvre aucun fichier de godadmin.
 RESULTATS_HOTE = "100.64.0.2"
-RESULTATS_DOSSIER = "/home/godadmin/empire-ia/prefect-resultats"
-RESULTATS_UTILISATEUR = "godadmin"
+RESULTATS_DOSSIER = "/resultats"
+RESULTATS_UTILISATEUR = "prefect-resultats"
 CLE_RESULTATS = "prefect_resultats"
 
 try:

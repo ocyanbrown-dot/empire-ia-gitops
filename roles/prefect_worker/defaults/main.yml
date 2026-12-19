@@ -24,14 +24,31 @@ prefect_limite: 4
 prefect_unite: prefect-worker-tour.service
 # Canari de Prefect (charte, condition d) : une exécution vide toutes les 10 min sur la file de chaque machine.
 prefect_canari_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-canari"
-# Reprise (19/12, coordination 01:49Z) : stockage des résultats de Prefect lisible par toutes les machines. Dossier de la
-# tour, ouvert en sftp par le maillage à une seule clé (créée sur la tour, jamais dans Git) qui n'ouvre que sftp-server
-# (commande forcée, restrict, from= maillage et la tour elle-même). Clé privée rangée dans la variable Nomad
-# nomad/jobs/prefect-worker, rendue par le job à chaque worker où qu'il tourne (portable compris), jamais copiée ailleurs.
-prefect_resultats_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-resultats"
+# Reprise (19/12, coordination 01:49Z) : stockage des résultats de Prefect lisible par toutes les machines, sur la tour,
+# ouvert en sftp par le maillage à une seule clé (créée sur la tour par le passage utilisateur, jamais dans Git). La clé
+# privée est rangée dans la variable Nomad nomad/jobs/prefect-worker, rendue par le job à chaque worker où qu'il tourne
+# (portable compris), jamais copiée ailleurs.
+# Cloisonnement (19/12, oui écrit d'Ocyan pour sudo) : la clé n'est autorisée que pour un compte système dédié, sans
+# shell ni mot de passe, enfermé par sshd lui-même (fonctions officielles d'OpenSSH : Match User, ChrootDirectory,
+# ForceCommand internal-sftp) dans un dossier qui ne contient que les résultats. Elle n'ouvre plus aucun fichier de
+# godadmin (sftp-server -d ne faisait que changer le dossier de départ, sans enfermer). Posé par le passage root
+# (rôle gitops_racine, tâches étiquetées root : tasks/resultats_racine.yml).
 prefect_resultats_cle: "{{ ansible_facts.env.HOME }}/.config/empire/prefect_resultats"
 prefect_resultats_cle_nom: prefect-resultats
-prefect_resultats_sftp_server: /usr/lib/openssh/sftp-server
 prefect_resultats_depuis: "100.64.0.0/10,127.0.0.1"
 prefect_resultats_variable: nomad/jobs/prefect-worker
 prefect_resultats_nomad: "http://{{ nomad_serveur_adresse }}:4646"
+# Passage root : il tourne sous root (HOME = /root), d'où un chemin absolu vers la clé publique créée par godadmin.
+prefect_resultats_cle_pub: "/home/{{ utilisateur }}/.config/empire/prefect_resultats.pub"
+prefect_resultats_compte: prefect-resultats
+# Racine de l'enfermement : à root, 0755, jamais inscriptible par le groupe ni les autres (sinon sshd refuse la
+# connexion : « bad ownership or modes for chroot directory », sshd_config(5) ChrootDirectory).
+prefect_resultats_chroot: /srv/prefect-resultats
+# Seul dossier inscriptible, au compte dédié ; vu par sftp comme /resultats (chemin donné aux workers par le job).
+prefect_resultats_sous_dossier: resultats
+prefect_resultats_dossier_sftp: "/{{ prefect_resultats_sous_dossier }}"
+# Clés autorisées hors de l'enfermement et hors du compte : à root, le compte ne peut pas les changer.
+prefect_resultats_cles_autorisees: /etc/ssh/cles_autorisees
+# Ubuntu 24.04 : « Include /etc/ssh/sshd_config.d/*.conf » en tête de sshd_config ; le premier réglage lu l'emporte,
+# d'où le préfixe 10- (avant les fichiers posés par cloud-init et les paquets, en 50-).
+prefect_resultats_sshd_conf: /etc/ssh/sshd_config.d/10-prefect-resultats.conf

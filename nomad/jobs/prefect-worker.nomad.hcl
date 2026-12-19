@@ -17,7 +17,11 @@
 # Reprise (19/12, coordination 01:49Z) : chaque groupe donne aux flux le battement de cœur de Prefect (60 s, lu par
 # l'automatisation reprise-sans-battement-vers-crashed du rôle verite), la persistance des résultats et l'adresse du
 # stockage partagé des résultats (sftp vers la tour) ; la clé SSH arrive par la variable Nomad nomad/jobs/prefect-worker,
-# donnée au worker dans son environnement (EMPIRE_RESULTATS_CLE_B64).
+# donnée au worker dans son environnement (EMPIRE_RESULTATS_CLE_B64). Cloisonnement (19/12) : la clé n'ouvre que le
+# compte système prefect-resultats de la tour, enfermé par sshd (ChrootDirectory /srv/prefect-resultats, ForceCommand
+# internal-sftp, rôle prefect_worker tasks/resultats_racine.yml, passage root) ; /resultats est le chemin vu dans
+# l'enfermement. Tant que le passage root n'a pas posé ce compte, la connexion échoue et les flux gardent leurs
+# résultats sur la machine (fuites_depot.py), sans échec.
 # vps : job system, le VPS garde son propre worker (groupe « vps », sa file et commun seulement, limite 1) ([F-18]).
 job "prefect-worker" {
   datacenters = ["empire"]
@@ -63,8 +67,8 @@ job "prefect-worker" {
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
-        EMPIRE_RESULTATS_DOSSIER           = "/home/godadmin/empire-ia/prefect-resultats"
-        EMPIRE_RESULTATS_UTILISATEUR       = "godadmin"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
       }
 
       # Reprise : clé SSH du stockage partagé des résultats (dossier de la tour, sftp), rangée par la tour dans la
@@ -133,8 +137,8 @@ job "prefect-worker" {
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
-        EMPIRE_RESULTATS_DOSSIER           = "/home/godadmin/empire-ia/prefect-resultats"
-        EMPIRE_RESULTATS_UTILISATEUR       = "godadmin"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
       }
 
       # Reprise : clé SSH du stockage partagé des résultats (dossier de la tour, sftp), rangée par la tour dans la
@@ -204,8 +208,8 @@ job "prefect-worker" {
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
-        EMPIRE_RESULTATS_DOSSIER           = "/home/godadmin/empire-ia/prefect-resultats"
-        EMPIRE_RESULTATS_UTILISATEUR       = "godadmin"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
       }
 
       # Reprise : même clé que les groupes Linux, par l'environnement (voir le groupe linux).

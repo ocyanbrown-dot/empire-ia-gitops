@@ -224,21 +224,13 @@
 # Une exécution coupée par Nomad reprend sur n'importe quel worker après sa dernière tâche finie (cache officiel de
 # Prefect, bloc officiel RemoteFileSystem en sftp, roles/prefect_worker/files/fuites_depot.py). Rien sur le VPS ni
 # sur le portable : la clé leur arrive par la variable Nomad, rendue par le job prefect-worker.
-- name: Reprise, dossier des résultats partagés (0700)
+# Le passage utilisateur crée la clé et la range dans Nomad ; le passage root (tasks/resultats_racine.yml, étiquette
+# root) crée le compte enfermé prefect-resultats et n'autorise la clé que pour lui.
+- name: Reprise, dossier de la clé (0700)
   ansible.builtin.file:
-    path: "{{ prefect_resultats_dossier }}"
+    path: "{{ prefect_resultats_cle | dirname }}"
     state: directory
     mode: "0700"
-  when: inventory_hostname == 'tour'
-
-- name: Reprise, dossiers de la clé et des clés autorisées (0700)
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    mode: "0700"
-  loop:
-    - "{{ prefect_resultats_cle | dirname }}"
-    - "{{ ansible_facts.env.HOME }}/.ssh"
   when: inventory_hostname == 'tour'
 
 - name: Reprise, clé SSH du stockage des résultats (créée une fois sur la tour, jamais remplacée)
@@ -247,24 +239,21 @@
     creates: "{{ prefect_resultats_cle }}"
   when: inventory_hostname == 'tour'
 
-- name: Reprise, clé publique du stockage des résultats lue
-  ansible.builtin.slurp:
-    src: "{{ prefect_resultats_cle }}.pub"
-  register: prefect_resultats_pub
-  when: inventory_hostname == 'tour' and not ansible_check_mode
-
-# Même patron que restic_sauvegarde (clé de la tour vers le VPS) : la clé n'ouvre que sftp-server, sans shell ni tunnel,
-# depuis le maillage et la tour seulement, et commence dans le dossier des résultats.
-- name: Reprise, la clé n'ouvre que sftp sur la tour (commande forcée, aucun shell, aucun tunnel)
+# Cloisonnement (19/12) : la première version de cette branche autorisait la clé pour godadmin (sftp-server -d, qui
+# n'enferme pas : la clé lisait et écrivait tous les fichiers de godadmin). Jamais fusionnée, mais une ligne posée par un
+# essai serait retirée ici : la clé n'est plus autorisée que pour le compte enfermé (passage root).
+- name: Reprise, la clé n'est plus autorisée pour godadmin (seulement pour le compte enfermé prefect-resultats)
   ansible.builtin.lineinfile:
     path: "{{ ansible_facts.env.HOME }}/.ssh/authorized_keys"
     regexp: " {{ prefect_resultats_cle_nom }}$"
-    line: >-
-      restrict,from="{{ prefect_resultats_depuis }}",command="{{ prefect_resultats_sftp_server }} -d {{ prefect_resultats_dossier }}"
-      {{ prefect_resultats_pub.content | b64decode | trim }}
-    create: true
-    mode: "0600"
-  when: inventory_hostname == 'tour' and not ansible_check_mode
+    state: absent
+  when: inventory_hostname == 'tour'
+
+# Passage root (gitops_racine, --tags root) : compte, enfermement, sshd et clé autorisée. Sautées par les passages
+# utilisateur (--skip-tags root), comme les tâches root de modules_retires.
+- name: Reprise, compte enfermé du stockage des résultats (passage root)
+  ansible.builtin.import_tasks: resultats_racine.yml
+  tags: [root]
 
 - name: Reprise, clé privée lue pour la variable Nomad (jamais affichée)
   ansible.builtin.slurp:
