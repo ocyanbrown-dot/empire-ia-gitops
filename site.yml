@@ -833,12 +833,102 @@
         - not ansible_check_mode
         - hostvars[item].prefect_file is defined
 
+    # 19/12 (Backstage 110, Ocyan 02:32Z « lancer aussi la mise en service de Backstage… avec Nomad ») : ce que le job
+    # backstage demande avant d'être soumis. Chaque tâche a un délai et ne peut pas faire échouer le passage : sans elle,
+    # le job attend (variable absente = gabarit bloqué, volume absent = allocation non placée), les autres jobs passent.
+    # Fiches du catalogue : commit qui a changé docs/SLO_MODULES.json en dernier, lu dans le clone du contrôleur et
+    # donné au job par NOMAD_VAR_fiches_commit (ignoré par les jobs qui ne déclarent pas la variable). Une fiche changée
+    # change le job, Nomad pose une nouvelle allocation qui relit les fiches à ce commit.
+    - name: Commit des fiches du catalogue de Backstage (dernier commit de docs/SLO_MODULES.json)
+      ansible.builtin.command:
+        argv: [git, -C, "{{ playbook_dir }}", log, -1, --format=%H, --, docs/SLO_MODULES.json]
+      delegate_to: localhost
+      register: fiches_commit
+      changed_when: false
+      failed_when: false
+      timeout: 60
+
+    # Mot de passe de PostgreSQL de Backstage : généré une fois sur le contrôleur (0600, jamais réécrit), rangé une fois
+    # dans les variables de Nomad (?cas=0 : créé seulement s'il n'existe pas, 409 sinon), lu par le job (nomadVar).
+    # Jamais dans Git, jamais affiché (no_log).
+    - name: Dossier des secrets du contrôleur (0700)
+      ansible.builtin.file:
+        path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Mot de passe de PostgreSQL de Backstage (fichier 0600 du contrôleur, généré une fois)
+      ansible.builtin.copy:
+        dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/backstage_postgres"
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+        mode: "0600"
+        force: false
+      delegate_to: localhost
+      failed_when: false
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Mot de passe de PostgreSQL de Backstage rangé dans les variables de Nomad (seulement s'il n'y est pas)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/backstage?cas=0"
+        method: PUT
+        body_format: json
+        body:
+          Namespace: default
+          Path: nomad/jobs/backstage
+          Items:
+            postgres_password: "{{ backstage_mdp }}"
+        status_code: [200, 409]
+        timeout: 30
+      vars:
+        backstage_mdp: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.config/empire/backstage_postgres',
+                           errors='ignore') | default('', true) }}"
+      delegate_to: localhost
+      register: backstage_mdp_nomad
+      changed_when: backstage_mdp_nomad.status | default(0) == 200
+      failed_when: false
+      no_log: true
+      when:
+        - not ansible_check_mode
+        - backstage_mdp | length >= 20
+
+    # Volume hôte dynamique des données de PostgreSQL (nomad/volumes/backstage-postgres.volume.hcl) : créé seulement
+    # s'il n'existe pas (une 2e création est refusée par Nomad, « 1 nodes had existing volume »). Jamais supprimé.
+    - name: Volumes hôtes de Nomad (lecture)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/volumes?type=host"
+        return_content: true
+        timeout: 30
+      delegate_to: localhost
+      register: volumes_hotes
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Volume de données de PostgreSQL de Backstage créé (seulement s'il est absent)
+      ansible.builtin.command:
+        argv: [nomad, volume, create, "-detach", "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/nomad/volumes/backstage-postgres.volume.hcl') }}"
+      delegate_to: localhost
+      register: volume_backstage
+      changed_when: volume_backstage.rc == 0
+      failed_when: false
+      timeout: 120
+      when:
+        - not ansible_check_mode
+        - volumes_hotes.status | default(0) == 200
+        - "'backstage-postgres' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
+
     # 18/12 18:55 ET : le chemin du job est celui du clone du contrôleur (la tour) ; sur le VPS il n'existe pas. Le job
     # est lu sur le contrôleur et passé par l'entrée standard (« - »), quel que soit le contrôleur.
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
       ansible.builtin.command:
         argv: [nomad, job, plan, "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
         stdin: "{{ lookup('ansible.builtin.file', item) }}"
+      environment:
+        NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
       loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
       register: plan_nomad
       changed_when: false
@@ -904,6 +994,8 @@
       ansible.builtin.command:
         argv: [nomad, job, run, -detach, "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
         stdin: "{{ lookup('ansible.builtin.file', item.item) }}"
+      environment:
+        NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
       loop: "{{ plan_nomad.results | default([]) }}"
       loop_control:
         label: "{{ item.item | default('') | basename }}"

@@ -1,0 +1,316 @@
+# 110 Backstage (backstage/backstage, officiel) avec 392 son PostgreSQL : DÉCIDÉ (Ocyan 17/12 14:20 et 18/12 18:13Z
+# « Donc, j'ai dit oui à tout. » ; 19/12 02:32Z « c'est mieux d'être lancé avec Nomad. On veut pas loader encore une fois
+# le VPS »). [R-18], [F-25] : un job Nomad, placé par Nomad ; le VPS est écarté par son plafond, raison écrite.
+#
+# Première étape (PR de ce fichier) : le catalogue sert la fiche de chaque module de docs/SLO_MODULES.json (raison
+# d'être, mission, question live et les 13 champs de la charte en annotations empire-ia/*), sur l'adresse du maillage de
+# la tour, http://100.64.0.2:7007 (tailscale serve, rôle maillage_serve). Tech Insights (227) et le plugin Prometheus de
+# Roadie (393) demandent une image construite avec ces plugins : étape suivante, listée dans
+# changements.d/backstage-nomad.md.
+#
+# Image : ghcr.io/backstage/backstage, la seule image publiée par le projet Backstage lui-même. C'est exactement
+# « npx @backstage/create-app » construit avec le Dockerfile officiel (workflow deploy_docker-image.yml du dépôt
+# backstage/backstage) : catalogue, recherche (moteur pg), TechDocs, scaffolder, notifications, signals, kubernetes,
+# permissions (allow-all), actions MCP, connexion invité. Limite écrite par le projet : aucun plugin ajouté possible.
+#
+# Groupe unique, deux tâches Docker en réseau de l'hôte : PostgreSQL (sidecar prestart, n'écoute que sur 127.0.0.1, port
+# choisi par Nomad) et Backstage (127.0.0.1:7007). Le volume hôte dynamique backstage-postgres
+# (nomad/volumes/backstage-postgres.volume.hcl) fixe la machine : Nomad pose le groupe là où vivent les données.
+#
+# Fiches : l'artefact lit docs/SLO_MODULES.json du dépôt public au commit qui l'a changé en dernier (NOMAD_VAR_fiches_commit,
+# posé par le play « Jobs Nomad » de site.yml) ; une fiche changée change donc le job, et Nomad pose une nouvelle
+# allocation au passage suivant. Le gabarit de Nomad (consul-template, parseJSON) en fait les entités du catalogue.
+# Mot de passe de PostgreSQL : généré sur le contrôleur (fichier 0600), rangé une fois dans les variables de Nomad
+# (nomad/jobs/backstage), lu ici par nomadVar ; jamais dans Git.
+# Pannes connues : docs/erreurs_connues/backstage.md.
+
+variable "fiches_commit" {
+  type        = string
+  default     = "main"
+  description = "Commit du dépôt public qui a changé docs/SLO_MODULES.json en dernier (posé par site.yml)."
+}
+
+locals {
+  # renovate: datasource=docker depName=ghcr.io/backstage/backstage
+  backstage_image = "1.55.2@sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3"
+  # renovate: datasource=docker depName=postgres
+  postgres_image = "18.7@sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f"
+  # data_dir des clients (roles/nomad/templates/nomad.hcl.j2) : le gabarit des fiches lit l'artefact par son chemin sur
+  # l'hôte, seul chemin que le bac à sable des gabarits accepte (un chemin relatif est refusé, essai Nomad 1.10.5).
+  nomad_data_dir = "/opt/nomad/data"
+  url_maillage   = "http://100.64.0.2:7007"
+  depot_fiches   = "https://raw.githubusercontent.com/ocyanbrown-dot/empire-ia-gitops"
+}
+
+job "backstage" {
+  datacenters = ["empire"]
+  type        = "service"
+  priority    = 50
+
+  group "backstage" {
+    count = 1
+
+    # contrainte : plafond du VPS (CPU sous 30 %, [F-18]) : Backstage et sa base n'y vont jamais.
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
+    volume "postgres" {
+      type            = "host"
+      source          = "backstage-postgres"
+      access_mode     = "single-node-writer"
+      attachment_mode = "file-system"
+    }
+
+    network {
+      # Port officiel de Backstage, fixe : l'adresse du maillage (baseUrl) ne change pas d'une allocation à l'autre.
+      port "http" {
+        static = 7007
+      }
+      # PostgreSQL : port choisi par Nomad (Langfuse a déjà le 5432 de la tour).
+      port "pg" {}
+    }
+
+    # Découverte de services intégrée à Nomad (provider nomad). Pas de check_restart : nomad #28832 (grace ignoré par le
+    # provider nomad en 2.1.1) tuerait Backstage pendant ses migrations du premier démarrage (backstage #24284,
+    # MigrationLocked). Un plantage du processus reste relancé par le bloc restart.
+    service {
+      name     = "backstage"
+      provider = "nomad"
+      port     = "http"
+      address  = "127.0.0.1"
+
+      check {
+        type     = "http"
+        path     = "/.backstage/health/v1/readiness"
+        interval = "30s"
+        timeout  = "5s"
+      }
+    }
+
+    service {
+      name     = "backstage-postgres"
+      provider = "nomad"
+      port     = "pg"
+      address  = "127.0.0.1"
+
+      check {
+        type     = "tcp"
+        interval = "30s"
+        timeout  = "5s"
+      }
+    }
+
+    restart {
+      attempts = 10
+      interval = "30m"
+      delay    = "30s"
+      mode     = "delay"
+    }
+
+    task "postgres" {
+      driver = "docker"
+
+      lifecycle {
+        hook    = "prestart"
+        sidecar = true
+      }
+
+      # Image 18 : PGDATA vaut /var/lib/postgresql/18/docker ; le volume se monte sur /var/lib/postgresql (et non plus
+      # /var/lib/postgresql/data), sinon les données seraient écrites hors du volume (docker-library/postgres #1370, #1400).
+      volume_mount {
+        volume      = "postgres"
+        destination = "/var/lib/postgresql"
+      }
+
+      config {
+        image        = "postgres:${local.postgres_image}"
+        network_mode = "host"
+        args         = ["-c", "listen_addresses=127.0.0.1", "-c", "port=${NOMAD_PORT_pg}"]
+      }
+
+      template {
+        destination = "secrets/postgres.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<EOT
+POSTGRES_PASSWORD={{ with nomadVar "nomad/jobs/backstage" }}{{ .postgres_password }}{{ end }}
+EOT
+      }
+
+      kill_timeout = "60s"
+
+      resources {
+        cpu        = 200
+        memory     = 256
+        memory_max = 1024
+      }
+
+      logs {
+        max_files     = 3
+        max_file_size = 10
+      }
+    }
+
+    task "backstage" {
+      driver = "docker"
+
+      artifact {
+        source      = "${local.depot_fiches}/${var.fiches_commit}/docs/SLO_MODULES.json"
+        destination = "local/fiches/SLO_MODULES.json"
+        mode        = "file"
+      }
+
+      template {
+        destination = "secrets/backstage.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<EOT
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT={{ env "NOMAD_PORT_pg" }}
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD={{ with nomadVar "nomad/jobs/backstage" }}{{ .postgres_password }}{{ end }}
+EOT
+      }
+
+      # Réglages ajoutés aux deux fichiers de l'image (app-config.yaml, app-config.production.yaml) : la dernière
+      # configuration gagne, une liste remplace la précédente (doc « Writing Backstage Configuration Files »).
+      template {
+        destination = "local/app-config.empire.yaml"
+        change_mode = "restart"
+        data        = <<EOT
+app:
+  title: Empire IA
+  baseUrl: ${local.url_maillage}
+organization:
+  name: Empire IA
+backend:
+  baseUrl: ${local.url_maillage}
+  listen:
+    host: 127.0.0.1
+    port: {{ env "NOMAD_PORT_http" }}
+  cors:
+    origin: ${local.url_maillage}
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+auth:
+  providers:
+    guest:
+      # Un seul utilisateur (Ocyan), joignable seulement sur le maillage privé ; sans ce réglage, l'invité est refusé
+      # hors développement (plugin auth-backend-module-guest-provider) et l'image officielle ne laisse entrer personne.
+      dangerouslyAllowOutsideDevelopment: true
+integrations:
+  github:
+    # Dépôt public : aucun jeton, lecture anonyme de GitHub.
+    - host: github.com
+techdocs:
+  builder: local
+  generator:
+    # Pas de Docker dans le conteneur : mkdocs-techdocs-core est déjà installé par le Dockerfile officiel.
+    runIn: local
+  publisher:
+    type: local
+catalog:
+  rules:
+    - allow: [Component, System, API, Resource, Location, Group, User, Domain]
+  locations:
+    - type: file
+      target: /local/catalogue/modules.yaml
+EOT
+      }
+
+      # Fiches du catalogue : une entité Component par module de docs/SLO_MODULES.json. Les 13 champs de la fiche de la
+      # charte (docs/CHARTE_STATUTS.md) sont en annotations empire-ia/* pour les scorecards de Tech Insights (étape
+      # suivante) ; un champ absent reste vide, jamais inventé.
+      template {
+        destination = "local/catalogue/modules.yaml"
+        change_mode = "noop"
+        data        = <<EOT
+{{- with file (printf "%s/alloc/%s/%s/local/fiches/SLO_MODULES.json" "${local.nomad_data_dir}" (env "NOMAD_ALLOC_ID") (env "NOMAD_TASK_NAME")) | parseJSON }}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: ocyan
+  title: Ocyan
+spec:
+  type: proprietaire
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: empire-ia
+  title: Empire IA
+  description: "Modules du registre (docs/SLO_MODULES.json du dépôt empire-ia-gitops)"
+spec:
+  owner: group:default/ocyan
+{{- range .modules }}
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: module-{{ .numero }}
+  title: {{ printf "%v. %v" .numero .module | toJSON }}
+  description: {{ printf "Raison d'être : %v\n\nMission : %v\n\nQuestion live : %v" .raison_d_etre .mission .question_live | toJSON }}
+  annotations:
+    empire-ia/numero: {{ printf "%v" .numero | toJSON }}
+    empire-ia/depot: {{ with .depot }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/decision: {{ with .decision }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/cle-sonde: {{ with .cle_sonde }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/raison-d-etre: {{ with .raison_d_etre }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/mission: {{ with .mission }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/question-live: {{ with .question_live }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/type: {{ with .type }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/objectif: {{ with .objectif }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/sli-requete: {{ with .sli_requete }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/slo-seuil: {{ with .slo_seuil }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/fenetre: {{ with .fenetre }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/verificateur: {{ with .verificateur }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/canari: {{ with .canari }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/sens-attendu: {{ with .sens_attendu }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/proprietaire: {{ with .proprietaire }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+spec:
+  type: module
+  lifecycle: {{ with .decision }}{{ printf "%v" . | toJSON }}{{ else }}"inconnu"{{ end }}
+  owner: group:default/ocyan
+  system: empire-ia
+{{- end }}
+{{- end }}
+EOT
+      }
+
+      config {
+        image        = "ghcr.io/backstage/backstage:${local.backstage_image}"
+        network_mode = "host"
+        command      = "node"
+        args = ["packages/backend",
+                "--config", "app-config.yaml",
+                "--config", "app-config.production.yaml",
+                "--config", "/local/app-config.empire.yaml"]
+      }
+
+      env {
+        NODE_OPTIONS = "--max-old-space-size=1536"
+      }
+
+      kill_timeout = "30s"
+
+      # Aucun chiffre officiel de RAM pour l'image (PLAN_MISE_EN_SERVICE.md, points connus) : 1 Gio réservé, 2 Gio au
+      # plus (memory_max, surallocation de Nomad) ; la RAM réelle se lit au premier démarrage (nomad alloc status).
+      resources {
+        cpu        = 1000
+        memory     = 1024
+        memory_max = 2048
+      }
+
+      logs {
+        max_files     = 3
+        max_file_size = 10
+      }
+    }
+  }
+}
