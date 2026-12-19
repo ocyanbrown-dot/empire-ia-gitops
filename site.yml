@@ -687,6 +687,31 @@
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
       ansible.builtin.import_tasks: taches/passage_fin.yml
   tasks:
+    # 19/12 00:52Z, lu (nomad node meta read) : la tour n'avait pas meta.prefect_file, posé par le rôle nomad que seul le
+    # passage root joue ; le groupe linux du job prefect-worker l'écartait. Métadonnées dynamiques officielles de Nomad,
+    # posées depuis host_vars sur chaque client du groupe nomad_clients, seulement si elles diffèrent.
+    - name: Meta lue par le job prefect-worker posée sur chaque client (métadonnées dynamiques de Nomad)
+      ansible.builtin.shell: |
+        set -o pipefail
+        a="http://{{ nomad_serveur_adresse }}:4646"
+        id=$(nomad node status -address="$a" -quiet -filter 'Name == "{{ item }}"')
+        [ -n "$id" ] || { echo "absent"; exit 0; }
+        lu=$(nomad node meta read -address="$a" -node-id "$id" -json)
+        if printf '%s' "$lu" | grep -q '"prefect_file": *"{{ hostvars[item].prefect_file }}"' \
+           && printf '%s' "$lu" | grep -q '"prefect_limite": *"{{ hostvars[item].prefect_limite }}"'; then echo deja; exit 0; fi
+        nomad node meta apply -address="$a" -node-id "$id" \
+          prefect_file={{ hostvars[item].prefect_file }} prefect_limite={{ hostvars[item].prefect_limite }} && echo pose
+      args:
+        executable: /bin/bash
+      loop: "{{ groups['nomad_clients'] | select('in', hostvars) | list }}"
+      register: meta_nomad
+      changed_when: "'pose' in meta_nomad.stdout"
+      failed_when: false
+      timeout: 60
+      when:
+        - not ansible_check_mode
+        - hostvars[item].prefect_file is defined
+
     # 18/12 18:55 ET : le chemin du job est celui du clone du contrôleur (la tour) ; sur le VPS il n'existe pas. Le job
     # est lu sur le contrôleur et passé par l'entrée standard (« - »), quel que soit le contrôleur.
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
