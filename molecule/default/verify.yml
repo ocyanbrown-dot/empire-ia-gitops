@@ -511,3 +511,41 @@
       register: gs_flow
       changed_when: false
       failed_when: gs_flow.rc != 0 or 'garde-kanban-canari' not in gs_flow.stdout
+
+    # 19/12 (rôle hdd_deplacement) : chaque ancien chemin est un lien vers sa copie, la copie garde le contenu, le lien
+    # physique et le lien symbolique absolu, et le journal dit « original retiré oui » pour chacun des trois.
+    - name: Anciens chemins devenus des liens vers la copie sur le disque dur
+      when: "'disque' in lots_essai"
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/hdd-essai/{{ item.s }}"
+        follow: false
+      loop:
+        - {s: sauvegarde-ssd, d: /tmp/hdd-essai-disque/depuis-ssd/sauvegarde-ssd}
+        - {s: laya/venv, d: /tmp/hdd-essai-disque/depuis-ssd/laya-venv}
+        - {s: .cache/huggingface, d: /tmp/hdd-essai-disque/depuis-ssd/cache-huggingface}
+      register: hdd_liens
+      failed_when: not hdd_liens.stat.islnk | default(false) or hdd_liens.stat.lnk_source != item.d
+
+    - name: Copie lisible par l'ancien chemin, lien physique et lien symbolique gardés
+      when: "'disque' in lots_essai"
+      ansible.builtin.shell: |
+        set -eu
+        m="$HOME/hdd-essai"
+        [ "$(cat "$m/sauvegarde-ssd/projects/a.txt")" = données ]
+        [ "$(stat -c %i "$m/sauvegarde-ssd/projects/a.txt")" = "$(stat -c %i "$m/sauvegarde-ssd/projects/lien-physique.txt")" ]
+        [ "$(readlink "$m/laya/venv/bin/python")" = /usr/bin/python3 ]
+        "$m/laya/venv/bin/python" -c 'print("venv ok")'
+        [ "$(stat -c %s "$m/.cache/huggingface/hub/blob")" = 65536 ]
+      args:
+        executable: /bin/bash
+      register: hdd_contenu
+      changed_when: false
+      failed_when: hdd_contenu.rc != 0 or 'venv ok' not in hdd_contenu.stdout
+
+    - name: Journal du déplacement, trois originaux retirés après une vérification conforme
+      when: "'disque' in lots_essai"
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.env.HOME }}/.local/state/empire-ia/hdd_deplacement.txt"
+      register: hdd_journal_essai
+      failed_when: >-
+        (hdd_journal_essai.content | b64decode | regex_findall(': deplace ; .* vérification ok .* original retiré oui') | length) != 3

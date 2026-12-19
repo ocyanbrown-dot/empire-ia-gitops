@@ -1,0 +1,197 @@
+---
+# Déplacement unique de gros dossiers du SSD de la tour vers /mnt/hdd (oui écrit d'Ocyan, 19/12 06:14Z ; voir
+# defaults/main.yml). Pas un service ni un job Nomad : une copie de données faite une fois par Ansible, sur la machine
+# qui porte les deux disques. Pour chaque dossier : copie (rsync officiel, paquet Ubuntu), vérification de la copie
+# (rsync --checksum à blanc : zéro ligne, plus le même nombre d'entrées et la même taille), puis seulement retrait de
+# l'original par son chemin complet littéral et lien symbolique à sa place. Déjà un lien vers la copie = rien à faire.
+# Erreurs connues lues avant : docs/erreurs_connues/hdd_deplacement.md.
+
+# --- Gardes : jamais rien retiré hors de la maison de godadmin, ni avec un chemin vide ou relatif ---
+- name: Garde, le passage tourne sous le propriétaire des dossiers (HOME = maison)
+  ansible.builtin.assert:
+    that:
+      - hdd_deplacement_maison is match('^/home/[a-z_][a-z0-9_-]*$')
+      - ansible_facts.env.HOME == hdd_deplacement_maison
+      - hdd_deplacement_racine is match('^/[^.]+$')
+      - hdd_deplacement_racine | length > 1
+      - not (hdd_deplacement_racine ~ '/').startswith(hdd_deplacement_maison ~ '/')
+    fail_msg: >-
+      hdd_deplacement : HOME={{ ansible_facts.env.HOME }}, maison={{ hdd_deplacement_maison }},
+      racine={{ hdd_deplacement_racine }} : rien n'est touché.
+    quiet: true
+
+- name: Garde, chaque source est un chemin complet sous la maison, chaque copie sous la racine du disque dur
+  ansible.builtin.assert:
+    that:
+      - item.source is string and item.destination is string
+      - item.source is match('^/[A-Za-z0-9._/-]+$') and '/../' not in (item.source ~ '/') and '/./' not in (item.source ~ '/')
+      - item.source.startswith(hdd_deplacement_maison ~ '/')
+      - item.source | length > (hdd_deplacement_maison | length + 1)
+      - not item.source.endswith('/')
+      - item.destination is match('^/[A-Za-z0-9._/-]+$') and '/../' not in (item.destination ~ '/')
+      - item.destination.startswith(hdd_deplacement_racine ~ '/')
+      - not item.destination.endswith('/')
+    fail_msg: "hdd_deplacement : chemin refusé {{ item }} : rien n'est touché."
+    quiet: true
+  loop: "{{ hdd_deplacement_liste }}"
+  loop_control:
+    label: "{{ item.source | default('?') }}"
+
+# --- Passage root (gitops_racine, --tags root) : rsync installé et dossier de la racine au propriétaire ---
+- name: Racine, rsync et dossier du disque dur (passage root seulement)
+  ansible.builtin.import_tasks: racine.yml
+  tags: [root]
+
+# --- Prêt ? rsync présent, dossier de la racine inscriptible ---
+- name: Version de rsync (paquet officiel d'Ubuntu)
+  ansible.builtin.command:
+    argv: [rsync, --version]
+  register: hdd_rsync
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Point de montage de la racine (findmnt)
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --output, TARGET, --target, "{{ hdd_deplacement_racine | dirname }}"]
+  register: hdd_montage
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: hdd_deplacement_exiger_montage | bool
+
+- name: Dossier de la racine sur le disque dur
+  ansible.builtin.stat:
+    path: "{{ hdd_deplacement_racine }}"
+  register: hdd_racine
+
+- name: Dossier qui porte la racine (/mnt/hdd)
+  ansible.builtin.stat:
+    path: "{{ hdd_deplacement_racine | dirname }}"
+  register: hdd_racine_parent
+  when: not hdd_racine.stat.exists
+
+- name: Racine créée par l'utilisateur quand /mnt/hdd lui est inscriptible (sinon, passage root)
+  ansible.builtin.file:
+    path: "{{ hdd_deplacement_racine }}"
+    state: directory
+    mode: "0755"
+  register: hdd_racine_creee
+  when:
+    - not hdd_racine.stat.exists
+    - hdd_racine_parent.stat.isdir | default(false)
+    - hdd_racine_parent.stat.writeable | default(false)
+    - not (hdd_deplacement_exiger_montage | bool) or (hdd_montage.stdout | default('') | trim) == (hdd_deplacement_racine | dirname)
+
+- name: Ce qui manque avant de copier (vide = prêt)
+  ansible.builtin.set_fact:
+    hdd_attente: >-
+      {{ ('rsync absent (installé par le passage root) ; ' if hdd_rsync.rc | default(1) != 0 else '')
+         ~ ('dossier ' ~ hdd_deplacement_racine ~ ' absent ou non inscriptible (créé par le passage root) ; '
+            if not ((hdd_racine.stat.isdir | default(false) and hdd_racine.stat.writeable | default(false))
+                    or hdd_racine_creee is changed) else '')
+         ~ ('disque dur non monté sur ' ~ (hdd_deplacement_racine | dirname) ~ ' ; '
+            if hdd_deplacement_exiger_montage | bool
+               and (hdd_montage.stdout | default('') | trim) != (hdd_deplacement_racine | dirname) else '') }}
+    hdd_deplacement_bilan: []
+    hdd_debut: "{{ now().timestamp() | int }}"
+
+# --- Un dossier à la fois (le disque dur et le SSD ne sont lus que par une copie à la fois) ---
+- name: Déplacement de chaque dossier
+  ansible.builtin.include_tasks: deplacer.yml
+  loop: "{{ hdd_deplacement_liste }}"
+  loop_control:
+    loop_var: hdd_dep
+    label: "{{ hdd_dep.source }}"
+  when:
+    - hdd_attente | trim | length == 0
+    - not ansible_check_mode
+
+- name: Essai à blanc ou attente, rien n'est copié
+  ansible.builtin.debug:
+    msg: >-
+      hdd_deplacement : {{ 'essai à blanc, rien copié ni retiré' if ansible_check_mode else 'en attente : ' ~ hdd_attente }}
+  when: ansible_check_mode or hdd_attente | trim | length > 0
+
+# --- Preuve : journal de la tour, recopié sur le VPS (etat/hdd_deplacement.txt) ---
+- name: Ce passage a-t-il quelque chose à écrire ? (un déplacement fait, bloqué ou en attente)
+  ansible.builtin.set_fact:
+    hdd_a_ecrire: >-
+      {{ (hdd_attente | trim | length > 0)
+         or (hdd_deplacement_bilan | rejectattr('etat', 'in', ['deja', 'absent']) | list | length > 0) }}
+
+- name: Disque racine après le passage (df -h /)
+  ansible.builtin.command:
+    argv: [df, -h, /, "{{ hdd_deplacement_racine | dirname }}"]
+  register: hdd_df
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: hdd_a_ecrire | bool
+
+- name: Dossier du journal
+  ansible.builtin.file:
+    path: "{{ hdd_deplacement_journal | dirname }}"
+    state: directory
+    mode: "0755"
+  when: hdd_a_ecrire | bool and not ansible_check_mode
+
+- name: Journal déjà écrit
+  ansible.builtin.slurp:
+    src: "{{ hdd_deplacement_journal }}"
+  register: hdd_journal_avant
+  failed_when: false
+  when: hdd_a_ecrire | bool and not ansible_check_mode
+
+- name: Journal de la tour (une entrée par passage qui a fait ou tenté quelque chose)
+  ansible.builtin.copy:
+    dest: "{{ hdd_deplacement_journal }}"
+    mode: "0644"
+    content: |
+      {{ (hdd_journal_avant.content | default('') | b64decode) -}}
+      == {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} déplacement SSD vers disque dur, {{ (hdd_rsync.stdout_lines | default(['rsync ?']))[0] }}
+      {% if hdd_attente | trim | length > 0 %}
+      attente : {{ hdd_attente | trim }}
+      {% endif %}
+      {% for b in hdd_deplacement_bilan %}
+      {{ b.source }} -> {{ b.destination }} : {{ b.etat }} ; octets copiés {{ b.octets | default('-') }} ;
+      {{- ' ' }}vérification {{ b.verif | default('-') }} ; original retiré {{ b.retire | default('non') }}
+      {{- (' ; raison : ' ~ b.raison) if b.raison | default('') else '' }}
+      {% endfor %}
+      df -h après :
+      {{ hdd_df.stdout | default('df illisible') }}
+  when: hdd_a_ecrire | bool and not ansible_check_mode
+
+- name: Journal relu pour le VPS
+  ansible.builtin.slurp:
+    src: "{{ hdd_deplacement_journal }}"
+  register: hdd_journal
+  failed_when: false
+
+- name: Journal recopié sur le VPS (etat/hdd_deplacement.txt)
+  ansible.builtin.copy:
+    content: "{{ hdd_journal.content | b64decode }}"
+    dest: "{{ hdd_deplacement_preuve_vps }}"
+    mode: "0644"
+  delegate_to: "{{ hdd_deplacement_vps }}"
+  failed_when: false
+  when:
+    - hdd_deplacement_vps in hostvars
+    - inventory_hostname != hdd_deplacement_vps
+    - hdd_journal.content is defined
+    - not ansible_check_mode
+
+# --- Fin : attente = le play rejoue au passage suivant ; blocage durable = rouge, avec sa raison ---
+- name: Déplacement pas fini (processus, copie coupée, passage root attendu), le play rejoue au passage suivant
+  ansible.builtin.set_fact:
+    passage_a_rejouer: true
+  when:
+    - not ansible_check_mode
+    - (hdd_attente | trim | length > 0) or (hdd_deplacement_bilan | selectattr('etat', 'in', ['occupe', 'suite']) | list | length > 0)
+
+- name: Déplacement bloqué ou copie non conforme (original gardé, raison dans le journal)
+  ansible.builtin.fail:
+    msg: >-
+      hdd_deplacement : {{ hdd_deplacement_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | map(attribute='source') | join(', ') }}
+      gardé sur le SSD : {{ hdd_deplacement_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | map(attribute='raison') | join(' | ') }}
+  when: hdd_deplacement_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | list | length > 0

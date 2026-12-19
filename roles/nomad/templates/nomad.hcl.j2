@@ -97,3 +97,18 @@ plugin "raw_exec" {
     enabled = true
   }
 }
+
+# Pilote docker (tour et VPS, là où Docker est installé ; sans Docker, ce bloc n'a pas d'effet). Ocyan 19/12 06:14Z
+# « Je dis oui pour C Advisor » : le job cadvisor (nomad/jobs/cadvisor.nomad.hcl) se lance avec les options du README
+# officiel de google/cadvisor : --privileged et montages en lecture seule de /, /var/run, /sys, /var/lib/docker et
+# /dev/disk. Par défaut le pilote docker de Nomad refuse les deux (allow_privileged = false, volumes désactivés) :
+# allumés ici pour cela, docs/erreurs_connues/nomad.md (lignes C1 et C2). Seuls les jobs du dépôt (revus, barrières CI)
+# sont soumis à Nomad ; aucun autre job ne demande aujourd'hui l'un ou l'autre.
+plugin "docker" {
+  config {
+    allow_privileged = true
+    volumes {
+      enabled = true
+    }
+  }
+}

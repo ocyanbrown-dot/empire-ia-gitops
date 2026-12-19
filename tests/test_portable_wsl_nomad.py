@@ -104,3 +104,13 @@ def test_amorcage_applique_les_roles_root_une_fois_tant_que_nomad_manque():
     a = [t for t in taches if "première fois" in t.get("name", "")][0]["ansible.windows.win_command"]
     assert "test -x /usr/bin/nomad" in a and "--tags root" in a and "--check" not in a
     assert "historique.log" in w  # le relevé dit comment les passages root ont fini
+
+
+def test_amorcage_pose_python3_debian_avant_les_depots_deb822():
+    """Passage de la tour du 19/12 06:54Z, amorçage d'Ubuntu : « nomad : Dépôt apt officiel de HashiCorp » →
+    « python3-debian is not installed, and install_python_debian is False ». ansible.builtin.deb822_repository (rôles
+    nomad, falco, osquery) demande python3-debian, absent d'un Ubuntu de WSL vierge, présent sur la tour et le VPS."""
+    taches = yaml.safe_load(lire("roles/portable_windows/tasks/wsl.yml"))
+    a = [t for t in taches if "première fois" in t.get("name", "")][0]["ansible.windows.win_command"]
+    apt = a[a.index("apt-get install"):]
+    assert "python3-debian" in apt[:apt.index(";")]
