@@ -2453,6 +2453,31 @@
      "copies": 1
     },
     "remontee": "1h"
+   },
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout » (déjà décidé, comparaison au marché ajoutée)",
+   "comparaison_marche": {
+    "categorie": "cache exact et par le sens devant les appels de modèle",
+    "concurrents": [
+     {
+      "module": "GPTCache",
+      "depot": "zilliztech/GPTCache",
+      "etoiles": "8 244",
+      "version": "0.1.44 (01/08/2024)"
+     },
+     {
+      "module": "RedisVL seul (SemanticCache)",
+      "depot": "redis/redis-vl-python",
+      "etoiles": "437",
+      "version": "0.35.0 (15/12/2026)"
+     },
+     {
+      "module": "vCache",
+      "depot": "vcache-project/vCache",
+      "etoiles": "86",
+      "version": "non publiée sur PyPI"
+     }
+    ],
+    "raison": "LiteLLM est déjà la porte de chaque appel ; son cache redis-semantic utilise RedisVL comme moteur ; GPTCache n'a plus de version depuis 2024 ; vCache est un projet de recherche. Lu le 19/12 (docs/fonctionnalites/litellm_cache_semantique.md)."
    }
   },
   {
@@ -9280,7 +9305,7 @@
   {
    "numero": 261,
    "module": "DSPy + GEPA (amélioration automatique des consignes)",
-   "depot": "stanfordnlp/dspy (★39 540, 3.5.0) + gepa-ai/gepa (★7 852, 0.1.4)",
+   "depot": "stanfordnlp/dspy (★39 582, 3.5.1) + gepa-ai/gepa (★7 898, 0.1.4)",
    "decision": "décidé",
    "cle_sonde": "dspy",
    "type": "événementiel",
@@ -9319,6 +9344,31 @@
      "a_poser": "canari de bout en bout à nommer dans la fiche"
     },
     "remontee": "1h"
+   },
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout » (déjà décidé, comparaison au marché ajoutée)",
+   "comparaison_marche": {
+    "categorie": "compilation d'appels de modèle répétés en programme ou en code",
+    "concurrents": [
+     {
+      "module": "Opik Agent Optimizer",
+      "depot": "comet-ml/opik",
+      "etoiles": "23 660",
+      "version": "opik-optimizer 3.2.0"
+     },
+     {
+      "module": "AdalFlow",
+      "depot": "SylphAI-Inc/AdalFlow",
+      "etoiles": "4 241",
+      "version": "1.1.4 (01/11/2026)"
+     },
+     {
+      "module": "TextGrad",
+      "depot": "zou-group/textgrad",
+      "etoiles": "3 815",
+      "version": "0.1.8 (26/03/2025)"
+     }
+    ],
+    "raison": "Seul à réécrire le code du programme (dspy.Flex) et pas seulement la consigne ; GEPA est l'algorithme qu'Opik reprend ; AdalFlow plus petit, TextGrad sans version depuis mars 2025. Lu le 19/12 (docs/fonctionnalites/dspy_gepa.md)."
    }
   },
   {
@@ -10201,25 +10251,71 @@
   {
    "numero": 286,
    "module": "RedisVL SemanticCache (presque-doublons)",
-   "depot": "redis/redis-vl-python (★427, MIT, demande Redis 8+, non revérifié aujourd'hui)",
-   "decision": "non décidé",
+   "depot": "redis/redis-vl-python (★437, MIT, 0.35.0 ; moteur du cache redis-semantic de LiteLLM)",
+   "decision": "décidé",
    "cle_sonde": "redisvl",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
+   "type": "garde",
+   "objectif": "Une question presque identique à une question déjà posée est servie par le cache par le sens, sans appel au modèle, et le canari horaire reformulé est servi par le cache.",
+   "sli_requete": "sonde à poser : litellm-cache-sens : battement poussé seulement si, sur deux envois au proxy du même canari reformulé, le 2e revient avec l'en-tête x-litellm-cache-key, sans nouvel appel compté chez agentgateway",
+   "slo_seuil": ">= 1 canari reformulé servi par le cache par 70 min",
+   "fenetre": "70 min glissantes",
+   "verificateur": "Gatus, sonde externe litellm-cache-sens (battement 70 min)",
+   "canari": "le même petit appel envoyé deux fois chaque heure avec une formulation différente ; le 2e doit venir du cache par le sens",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "raison_d_etre": "Ne plus payer un appel de modèle pour une question déjà posée autrement (Ocyan 19/12 07:35Z : « Le cache par le sens de LiteLLM. Il reconnaît une question déjà posée. C'est nice »).",
+   "mission": "RedisVL fait X = une question de même sens qu'une question déjà posée est servie depuis Redis par le proxy LiteLLM, sans appeler le modèle.",
+   "question_live": "Le canari reformulé de la dernière heure a-t-il été servi par le cache par le sens, sans appel au modèle ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "proxy LiteLLM du VPS (ligne 52), Redis avec le moteur de recherche (Redis 8), modèle d'embedding déclaré dans model_list (nomic-embed-text de la tour), Gatus",
+   "sonde_canari": "",
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
+   "comparaison_marche": {
+    "categorie": "cache exact et par le sens devant les appels de modèle",
+    "concurrents": [
+     {
+      "module": "GPTCache",
+      "depot": "zilliztech/GPTCache",
+      "etoiles": "8 244",
+      "version": "0.1.44 (01/08/2024)"
+     },
+     {
+      "module": "RedisVL seul (SemanticCache)",
+      "depot": "redis/redis-vl-python",
+      "etoiles": "437",
+      "version": "0.35.0 (15/12/2026)"
+     },
+     {
+      "module": "vCache",
+      "depot": "vcache-project/vCache",
+      "etoiles": "86",
+      "version": "non publiée sur PyPI"
+     }
+    ],
+    "raison": "LiteLLM est déjà la porte de chaque appel ; son cache redis-semantic utilise RedisVL comme moteur ; GPTCache n'a plus de version depuis 2024 ; vCache est un projet de recherche. Lu le 19/12 (docs/fonctionnalites/litellm_cache_semantique.md)."
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})",
+     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-cache-sens"
+    },
+    "canari": {
+     "a_poser": "canari reformulé chaque heure, servi par le cache par le sens"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 287,
@@ -10247,25 +10343,71 @@
   {
    "numero": 288,
    "module": "GEPA optimize_anything (auto-amélioration des textes)",
-   "depot": "gepa-ai/gepa (★7.3k, MIT, 0.1.4, non revérifié aujourd'hui ; complète la ligne 261)",
-   "decision": "non décidé",
+   "depot": "gepa-ai/gepa (★7 898, MIT, 0.1.4 ; complète la ligne 261)",
+   "decision": "décidé",
    "cle_sonde": "gepa",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
+   "type": "événementiel",
+   "objectif": "Chaque groupe d'appels répétés de 7 jours reçoit une passe optimize_anything finie qui rend une fonction Python sans appel de modèle, gardée seulement si DeepEval la trouve équivalente.",
+   "sli_requete": "sonde à poser : gepa-groupes : nombre de groupes d'appels répétés (etat/appels_repetes.json) sans passe optimize_anything finie (flux Prefect Completed) après 24 h",
+   "slo_seuil": "0 groupe sans passe après 24 h",
+   "fenetre": "24 h glissantes",
+   "verificateur": "Gatus, sonde externe gepa-groupes (lit l'API Prefect et etat/appels_repetes.json)",
+   "canari": "un faux groupe répété connu (entrée et sortie déterministes) ajouté chaque semaine ; la passe doit rendre une fonction sans appel de modèle",
+   "sens_attendu": "baisse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": ""
+   "raison_d_etre": "Transformer chaque appel répété en code (Ocyan 15/12 : « dès que un même appel arrive deux fois, il est automatiquement transformé en squelette »).",
+   "mission": "GEPA optimize_anything fait X = pour chaque groupe d'appels répétés, il écrit une fonction Python qui rend les mêmes sorties sans appel de modèle.",
+   "question_live": "Chaque groupe d'appels répétés de plus de 24 h a-t-il eu sa passe optimize_anything finie ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "détection des répétitions (ligne 104 et BERTopic 584), paires entrée et sortie de Langfuse (API Observations v2), GLM flash par le proxy LiteLLM, Prefect, DeepEval (531), Gatus",
+   "sonde_canari": "",
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
+   "comparaison_marche": {
+    "categorie": "compilation d'appels de modèle répétés en programme ou en code",
+    "concurrents": [
+     {
+      "module": "Opik Agent Optimizer",
+      "depot": "comet-ml/opik",
+      "etoiles": "23 660",
+      "version": "opik-optimizer 3.2.0"
+     },
+     {
+      "module": "AdalFlow",
+      "depot": "SylphAI-Inc/AdalFlow",
+      "etoiles": "4 241",
+      "version": "1.1.4 (01/11/2026)"
+     },
+     {
+      "module": "TextGrad",
+      "depot": "zou-group/textgrad",
+      "etoiles": "3 815",
+      "version": "0.1.8 (26/03/2025)"
+     }
+    ],
+    "raison": "Seul à réécrire le code du programme (dspy.Flex) et pas seulement la consigne ; GEPA est l'algorithme qu'Opik reprend ; AdalFlow plus petit, TextGrad sans version depuis mars 2025. Lu le 19/12 (docs/fonctionnalites/dspy_gepa.md)."
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})",
+     "source": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le résultat mesuré par gepa-groupes"
+    },
+    "canari": {
+     "a_poser": "faux groupe répété hebdomadaire transformé en fonction sans appel de modèle"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 289,
@@ -17524,28 +17666,66 @@
   },
   {
    "numero": 531,
-   "module": "deepeval",
-   "depot": "confident-ai/deepeval",
-   "decision": "non décidé",
+   "module": "DeepEval (barrière d'équivalence avant de remplacer un appel par du code)",
+   "depot": "confident-ai/deepeval (★20 333, Apache-2.0, 4.3.7)",
+   "decision": "décidé",
    "cle_sonde": "deepeval",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
+   "type": "garde",
+   "objectif": "Aucun appel de modèle n'est remplacé par du code sans un test DeepEval vert sur les paires Langfuse tenues à part ; un faux remplacement non équivalent est bloqué.",
+   "sli_requete": "sonde à poser : deepeval-barriere : part des remplacements fusionnés dont le test DeepEval (pytest, métriques sans modèle ExactMatch, PatternMatch, JsonCorrectness) était vert, plus le canari bloqué",
+   "slo_seuil": "100 % des remplacements fusionnés avec un test vert ; canari bloqué chaque semaine",
+   "fenetre": "7 jours glissants",
+   "verificateur": "CI GitHub (pytest) lue par Gatus, sonde externe deepeval-barriere",
+   "canari": "une fausse fonction de remplacement qui rend une sortie différente, proposée chaque semaine ; la CI doit la refuser",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir (rôle proposé : Alternative comparée à la ligne 35 du registre du 15/12 (Évaluateurs Langfuse), besoin : évaluation en ligne, LLM juge (LLM-as-a-judge).)",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
+   "raison_d_etre": "Prouver qu'un code rend les mêmes sorties que le modèle avant de couper l'appel (Ocyan 19/12 07:35Z : « Deep Eval. GG. C'est vraiment ce qui manquait »).",
+   "mission": "DeepEval fait X = il refuse tout remplacement d'un appel de modèle par du code qui ne reproduit pas les sorties gardées dans Langfuse.",
+   "question_live": "Le dernier remplacement fusionné avait-il son test DeepEval vert, et le canari de la semaine a-t-il été refusé ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "CI GitHub (pytest), paires entrée et sortie de Langfuse, GEPA (288), GLM flash pour les juges hors CI (Prefect), Gatus ; Confident AI et la télémétrie coupés (DEEPEVAL_TELEMETRY_OPT_OUT=1)",
    "sonde_canari": "",
-   "decide_par": "aucune décision d'Ocyan (discuté seulement)",
-   "source_audit": "audit Claude Duet du 18/12/2026 : audit-modules/verdicts_modules.md ligne 74 (revue du 15/12, propositions de Claude)"
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
+   "comparaison_marche": {
+    "categorie": "barrière d'équivalence en CI avant de remplacer un appel de modèle par du code",
+    "concurrents": [
+     {
+      "module": "promptfoo",
+      "depot": "promptfoo/promptfoo",
+      "etoiles": "28 614",
+      "version": "0.128.0 (npm)"
+     },
+     {
+      "module": "Langfuse Experiments",
+      "depot": "langfuse/langfuse",
+      "etoiles": "38 815",
+      "version": "SDK langfuse 5.3.0"
+     }
+    ],
+    "raison": "Greffon pytest natif en Python, métriques sans modèle (égalité, motif, schéma JSON) pour la CI, juges branchables sur GLM flash, partie SaaS coupée ; promptfoo est un outil Node à part et racheté par OpenAI ; Langfuse Experiments garde les jeux de données mais ne bloque pas un commit. Lu le 19/12 (docs/fonctionnalites/deepeval.md)."
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})",
+     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le résultat mesuré par deepeval-barriere"
+    },
+    "canari": {
+     "a_poser": "fausse fonction de remplacement refusée par la CI chaque semaine"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 532,
@@ -18913,6 +19093,75 @@
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
     "remontee": "1h"
+   }
+  },
+  {
+   "numero": 584,
+   "module": "BERTopic (regroupement des appels répétés, sans modèle)",
+   "depot": "MaartenGr/BERTopic (★8 014, MIT, 0.17.4)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
+   "cle_sonde": "bertopic",
+   "type": "cadencé",
+   "objectif": "Chaque heure, les générations Langfuse des 7 derniers jours regroupées par sens, avec le compte de chaque groupe, sans aucun appel de modèle.",
+   "sli_requete": "sonde à poser : bertopic-groupes : âge (mtime) de etat/groupes_bertopic.json de moins de 70 min, et nombre de générations lues dans Langfuse égal à celui de squelette.json",
+   "slo_seuil": ">= 1 regroupement neuf par 70 min, 0 génération oubliée",
+   "fenetre": "70 min glissantes (battement Gatus)",
+   "verificateur": "Gatus, sonde externe bertopic-groupes (battement 70 min)",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "",
+   "sonde_canari": "",
+   "raison_d_etre": "Trouver les appels qui reviennent même quand leur texte change un peu, pour qu'ils deviennent du code (Ocyan 19/12 07:14Z : « il va vraiment falloir que le squelette s'étende partout »).",
+   "mission": "BERTopic fait X = il range chaque appel de modèle des 7 derniers jours dans un groupe de même sens et compte chaque groupe, sans appeler de modèle.",
+   "question_live": "Le regroupement des appels a-t-il moins de 70 min, avec toutes les générations de Langfuse lues ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local (nomic-embed-text de la tour), Prefect et Nomad, Gatus",
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})",
+     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le résultat mesuré par bertopic-groupes"
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "regroupement des appels répétés sans appel de modèle",
+    "concurrents": [
+     {
+      "module": "Langfuse Topics",
+      "depot": "langfuse/langfuse",
+      "etoiles": "38 815",
+      "version": "Langfuse v4.86.0 et plus"
+     },
+     {
+      "module": "kura",
+      "depot": "jxnl/kura",
+      "etoiles": "552",
+      "version": "0.5.4 (09/09/2025)"
+     },
+     {
+      "module": "PostHog Clusters",
+      "depot": "PostHog/posthog",
+      "etoiles": "41 633",
+      "version": "non lue"
+     }
+    ],
+    "raison": "Regroupe par embeddings locaux, HDBSCAN et c-TF-IDF sans aucun appel de modèle ; Langfuse Topics, kura et PostHog font résumer chaque trace par un modèle, l'inverse du but. Lu le 19/12 (docs/fonctionnalites/bertopic.md)."
    }
   }
  ],
