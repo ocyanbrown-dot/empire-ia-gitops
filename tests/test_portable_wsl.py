@@ -72,8 +72,11 @@ def test_distro_demarre_par_l_utilisateur_jamais_system():
     planif = [t for t in taches if "community.windows.win_scheduled_task" in t]
     assert planif, "aucune tâche planifiée ne démarre le distro"
     p = planif[0]["community.windows.win_scheduled_task"]
-    assert p["username"] == "{{ ansible_user }}" and p["logon_type"] == "s4u"
-    assert {"boot", "logon"} <= {t["type"] for t in p["triggers"]}
+    # community.windows.win_scheduled_task refuse s4u sans mot de passe (passage du 19/12 04:46Z, wsl.md ligne 13) ;
+    # aucun mot de passe d'Ocyan n'est stocké : jeton de la session ouverte.
+    assert p["username"] == "{{ ansible_user }}" and p["logon_type"] == "interactive_token"
+    assert "logon" in {t["type"] for t in p["triggers"]}
+    assert "s4u" not in lire("tasks/wsl.yml")
 
 
 def test_installation_bornee_sans_store():
