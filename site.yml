@@ -100,6 +100,15 @@
         done
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
+        # Coordination 19/12 09:21Z : agents passés en image Docker un à un, chacun prouvé avant le suivant. Groupe placé
+        # sur chaque machine (docker ou binaire) et état de ses allocations.
+        for j in node-exporter falcosidekick cadvisor; do
+          echo "--- job $j (groupes et allocations)"
+          nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j 2>&1 | sed -n '/^Summary/,$p'
+        done
+        # Collecteur systemd de node_exporter (bus D-Bus de la machine lu dans le montage /host) : 1 sur chaque machine.
+        echo "--- collecteur systemd de node_exporter (Prometheus, 1 = répond)"
+        curl -sS --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$Q_SYSTEMD" 2>&1 | head -c 1500; echo
         # Ocyan 19/12 04:39Z (un serveur Nomad par appareil) : Nomad demande moins de 10 ms entre serveurs ; latence du
         # maillage tour vers VPS lue dans Prometheus (blackbox icmp), en secondes, lue avant toute activation des serveurs.
         echo "--- serveurs Nomad (nomad server members)"
@@ -120,6 +129,7 @@
         Q_RTT_P50: 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
         Q_RTT_P99: 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
         Q_SERVICES_VPS: 'topk(15, avg_over_time(service_systemd:cpu:coeurs{machine="vps"}[30m]))'
+        Q_SYSTEMD: 'node_scrape_collector_success{collector="systemd"}'
       args:
         executable: /bin/bash
       register: gitops_controleur_nomad_serveur
