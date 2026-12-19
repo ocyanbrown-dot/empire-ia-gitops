@@ -35,4 +35,5 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 | portable sans mesure dans Prometheus, cible windows « up » | windows_exporter 0.32.1 nomme le compteur windows_cpu_time_seconds_total, la règle lisait windows_cpu_time_total (noms lus dans etat/garde_derive.txt 23:17 ET) | règle et eau_mesure.py au nom de 0.32.1 ; tests/test_chiffres_live.py, outils/tests_prometheus/memoire_disque.yml |
 | 19/12 | garde_derive.txt vieux de 4 h 30 | rapport dans gatus.yml, joué seulement si verite est touché | garde_derive.yml lu par le premier play, test ci-dessus |

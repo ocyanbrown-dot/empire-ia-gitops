@@ -18,9 +18,9 @@ tests:
         values: '0+13.8x30'
       - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
         values: '0+16.2x30'
-      - series: 'windows_cpu_time_total{machine="portable",core="0,0",mode="idle"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="idle"}'
         values: '0+30x30'
-      - series: 'windows_cpu_time_total{machine="portable",core="0,0",mode="user"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="user"}'
         values: '0+30x30'
     alert_rule_test:
       - eval_time: 20m
@@ -40,9 +40,9 @@ tests:
         values: '0+39x30'
       - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
         values: '0+21x30'
-      - series: 'windows_cpu_time_total{machine="portable",core="0,0",mode="idle"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="idle"}'
         values: '0+6x30'
-      - series: 'windows_cpu_time_total{machine="portable",core="0,0",mode="user"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="user"}'
         values: '0+54x30'
     alert_rule_test:
       - eval_time: 20m

@@ -143,6 +143,51 @@ verite_objectifs_derive:
     seuil: 85
     unite: "%"
     groupe: plafonds-eau
+  - nom: "mémoire du VPS sous 90 %"
+    requete: 'machine:memoire:pourcent{machine="vps"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "swap du VPS sous 90 %"
+    requete: 'machine:swap:pourcent{machine="vps"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "disque du VPS occupé sous 90 %"
+    requete: '100 - machine:disque_libre:pourcent{machine="vps"}'
+    seuil: 90
+    unite: "%"
+    groupe: disque
+  - nom: "mémoire de la tour sous 90 %"
+    requete: 'machine:memoire:pourcent{machine="tour"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "swap de la tour sous 90 %"
+    requete: 'machine:swap:pourcent{machine="tour"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "disque de la tour occupé sous 90 %"
+    requete: '100 - machine:disque_libre:pourcent{machine="tour"}'
+    seuil: 90
+    unite: "%"
+    groupe: disque
+  - nom: "mémoire du portable sous 90 %"
+    requete: 'machine:memoire:pourcent{machine="portable"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "swap du portable sous 90 %"
+    requete: 'machine:swap:pourcent{machine="portable"}'
+    seuil: 90
+    unite: "%"
+    groupe: memoire
+  - nom: "disque du portable occupé sous 90 %"
+    requete: '100 - machine:disque_libre:pourcent{machine="portable"}'
+    seuil: 90
+    unite: "%"
+    groupe: disque
   - nom: "au moins une avancée mesurée par heure"
     requete: 'time() - empire_gitops_dernier_applique_timestamp_secondes{machine="vps"}'
     seuil: 3600
