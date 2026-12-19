@@ -75,13 +75,16 @@ job "verite-issues" {
       config {
         image        = "ghcr.io/pfnet-research/alertmanager-to-github:${local.atg_image}"
         network_mode = "host"
+        # Plafond dur du pilote docker (tests/test_nomad_plafonds.py, test_conteneurs_tenus_a_leur_part) : la tâche ne
+        # dépasse jamais sa part resources.cpu.
+        cpu_hard_limit = true
         args = ["start",
-                "--listen=127.0.0.1:${NOMAD_PORT_http}",
-                "--title-template-file=/local/titre.tmpl",
-                "--body-template-file=/local/corps.tmpl",
-                "--alert-id-template=module-{{ .Payload.GroupLabels.numero }}",
-                "--labels=pousse-en-service",
-                "--labels={{ with .Payload.CommonLabels.session }}session:{{ . }}{{ end }}"]
+          "--listen=127.0.0.1:${NOMAD_PORT_http}",
+          "--title-template-file=/local/titre.tmpl",
+          "--body-template-file=/local/corps.tmpl",
+          "--alert-id-template=module-{{ .Payload.GroupLabels.numero }}",
+          "--labels=pousse-en-service",
+        "--labels={{ with .Payload.CommonLabels.session }}session:{{ . }}{{ end }}"]
       }
 
       # Le jeton seulement si la variable existe : sans elle, le service démarre, chaque appel à GitHub échoue et
