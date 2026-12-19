@@ -1,0 +1,24 @@
+# Erreurs connues : rôle production_flux (tâches cron de NousResearch/hermes-agent, flux Prefect « reel »)
+
+Base d'erreurs connues, [R-15]. Écrite le 19/12 avant de mettre en pause heartbeat-ame et approfondissement (lot
+squelette 9), avec les pannes déjà rencontrées par ce rôle les 17 et 18/12.
+
+- Version figée : celle de Hermes installée sur le VPS (~/.hermes/hermes-agent) ; Prefect : rôle prefect_serveur.
+- Lu le : 19/12 01:40 ET, par : session squelette (Claude)
+- Sources lues :
+  - ~/.hermes/cron/jobs.json du VPS (états paused, monitor_script, no_agent) et ~/empire-ia/logs/heartbeat.jsonl
+  - issues : gh api search/issues « repo:NousResearch/hermes-agent "cron pause" OR "cron resume" is:issue » (283,
+    6 titres lus). Titres seulement : à confirmer par la lecture des issues.
+
+| # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Une tâche cron mise en pause repart après un redémarrage de la passerelle | état de pause perdu au redémarrage | ouverte | oui : heartbeat-ame et approfondissement doivent rester en pause | 3 | 3 | 3 | la pause est rejouée à chaque passage (tâches encore actives relues dans jobs.json, puis hermes cron pause) | tests/test_alertes_hermes.py::test_battements_remplaces_par_la_route_en_pause | #145596 (titre) |
+| 2 | Une tâche en pause garde sa sonde Gatus « battements », qui passe au rouge | la sonde attend un pointage que la tâche ne fait plus | notre installation | oui : battements/heartbeat-ame ira au rouge (comme strangler-executeur au lot 5) | 2 | 5 | 1 | dit dans le rapport ; sondes orphelines suivies par l'issue #153 | à écrire | issue #153 |
+| 3 | Une tâche cron sans script trouvé échoue à chaque passage | script retiré par zéro maison | notre installation | oui : audit-doctrine-integrite (17/12) | 2 | 3 | 2 | tâche mise en pause, pas relancée sans script | à écrire | jobs.json 17/12 |
+| 4 | Le battement réveillé à chaque passage malgré sa garde | garde maison toujours vraie (« file vide ») | notre code | oui jusqu'au 17/12 | 3 | 4 | 3 | remplacé par une alerte nouvelle d'Alertmanager (lot 8) puis tâche en pause (lot 9) | tests/test_alertes_hermes.py | heartbeat.jsonl |
+
+Pannes rencontrées après l'installation (la base reste vivante) :
+
+| date | panne | cause trouvée | ajoutée au rôle et au test |
+|---|---|---|---|
+| 19/12 | 11 passages du modèle en même temps au premier envoi d'Alertmanager | un groupe par alerte et machine | lot 8b : un seul groupe (verificateur), tests/test_alertes_hermes.py |
