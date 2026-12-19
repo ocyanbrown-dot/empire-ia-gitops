@@ -610,7 +610,14 @@ def t_vps_epargne(racine):
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 17  # liste figée le 18/12 (21), 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ; elle ne peut que descendre
-CATEGORIES_HORS_NOMAD = ("fichiers-machine", "sonde-noyau", "cerveau-hermes", "entree-internet")
+HORS_NOMAD_RECLASSES = "ci/regles/hors_nomad_reclasses.txt"
+RECLASSES_MAX = 9  # [R-23] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; elle ne peut que descendre
+# [R-23] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
+# (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
+CATEGORIES_HORS_NOMAD = ("socle", "maison")
+RE_SOCLE = re.compile(r"^(nomad\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+RE_ISSUE = re.compile(r"#\d+")
+LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
 RE_UNITE_TACHE = re.compile(r"(?:dest: [^ ]*systemd/(?:system|user)/|nom: )([A-Za-z0-9@._-]+\.(?:service|timer))\b")
 
@@ -651,22 +658,42 @@ def t_nomad_par_defaut(racine):
 
 
 def t_hors_nomad_exception(racine):
-    """[R-18] point 2 : tout service posé hors Nomad par un rôle est une exception écrite (catégorie permise, raison)
-    ou dans la liste figée « à migrer », qui ne grandit pas."""
+    """[R-18] point 2, resserré par [F-27] [R-23] (Ocyan 19/12 03:38Z) : tout service posé hors Nomad par un rôle est
+    du socle (RE_SOCLE) ou une pièce maison qui cite l'issue de son remplaçant, sinon il est dans une liste figée qui
+    ne grandit pas (« à migrer » d'avant le 18/12, « reclassés » du 19/12)."""
     fautes = []
+    mot = "pourquoi TOUT TOUT TOUT n'est pas un job nomad?"
+    if mot not in lire(racine, "docs/FOCUS.md") or "docs/NOMAD_PARTOUT.md" not in lire(racine, "docs/FOCUS.md"):
+        fautes.append("docs/FOCUS.md [F-27] : mots d'Ocyan du 19/12 03:38Z ou renvoi à docs/NOMAD_PARTOUT.md absents")
+    if "[R-23]" not in lire(racine, "docs/RAPPELS.md") or "TOUT TOUT TOUT" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md [R-23] absent")
     exceptions = {}
     for l in lignes_liste(racine, HORS_NOMAD_EXCEPTIONS):
         parts = [x.strip() for x in l.split("|")]
         if len(parts) != 3 or parts[1] not in CATEGORIES_HORS_NOMAD or not parts[2]:
             fautes.append("%s : « %s » sans catégorie permise (%s) ou sans raison"
                           % (HORS_NOMAD_EXCEPTIONS, l[:80], ", ".join(CATEGORIES_HORS_NOMAD)))
+        elif parts[1] == "socle" and not RE_SOCLE.search(parts[0].rsplit("/", 1)[-1].split(":")[-1]):
+            fautes.append("%s : « %s » n'est pas du socle (agent Nomad, ansible-pull) ; le déployer comme job Nomad "
+                          "([R-23])" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
+        elif parts[1] == "maison" and not RE_ISSUE.search(parts[2]):
+            fautes.append("%s : pièce maison « %s » sans l'issue de son remplaçant (#N)" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
         exceptions[parts[0]] = l
+    reclasses = {}
+    for l in lignes_liste(racine, HORS_NOMAD_RECLASSES):
+        parts = [x.strip() for x in l.split("|")]
+        if len(parts) != 3 or parts[1] not in LOTS_RECLASSES or not parts[2]:
+            fautes.append("%s : « %s » sans lot (%s) ou sans job cible" % (HORS_NOMAD_RECLASSES, l[:80], ", ".join(LOTS_RECLASSES)))
+        reclasses[parts[0]] = l
+    if len(reclasses) > RECLASSES_MAX:
+        fautes.append("%s : %d services reclassés, plus que les %d figés le 19/12 ; un nouveau service va dans Nomad"
+                      % (HORS_NOMAD_RECLASSES, len(reclasses), RECLASSES_MAX))
     a_migrer = set(lignes_liste(racine, HORS_NOMAD_A_MIGRER))
     if len(a_migrer) > A_MIGRER_MAX:
         fautes.append("%s : %d services « à migrer », plus que les %d figés le 18/12 ; un nouveau service va dans Nomad"
                       % (HORS_NOMAD_A_MIGRER, len(a_migrer), A_MIGRER_MAX))
     for u in sorted(unites_hors_nomad(racine)):
-        if u not in exceptions and u not in a_migrer:
+        if u not in exceptions and u not in a_migrer and u not in reclasses:
             fautes.append("%s : service hors Nomad sans exception écrite ; le déployer comme job Nomad "
                           "ou l'écrire dans %s avec sa raison" % (u, HORS_NOMAD_EXCEPTIONS))
     return fautes

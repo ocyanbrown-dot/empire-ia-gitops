@@ -1,34 +1,30 @@
-# [R-18] Services hors Nomad permis, chacun avec sa catégorie et sa raison.
-# Format : chemin | catégorie | raison. Catégories : fichiers-machine, sonde-noyau, cerveau-hermes, entree-internet.
-roles/ansible_pull/templates/empire-gitops.service.j2 | fichiers-machine | applique le dépôt sur cette machine (ansible-pull)
-roles/ansible_pull/templates/empire-gitops.timer.j2 | fichiers-machine | déclenche ansible-pull sur cette machine
-roles/ansible_pull/templates/empire-gitops-rapide.service.j2 | fichiers-machine | applique les rôles touchés sur cette machine
-roles/ansible_pull/templates/empire-gitops-rapide.timer.j2 | fichiers-machine | déclenche l'application rapide sur cette machine
-roles/ansible_pull/templates/empire-battements.service.j2 | fichiers-machine | lit l'état local d'ansible-pull de cette machine
-roles/ansible_pull/templates/empire-battements.timer.j2 | fichiers-machine | déclenche la lecture d'état locale
-roles/ansible_pull/templates/empire-voie-hermes.service.j2 | cerveau-hermes | voie de Hermes vers le dépôt, à côté de son cerveau
-roles/ansible_pull_tour/templates/empire-gitops-tour.service.j2 | fichiers-machine | applique le dépôt sur la tour
-roles/ansible_pull_tour/templates/empire-gitops-tour.timer.j2 | fichiers-machine | déclenche ansible-pull sur la tour
-roles/ansible_pull_tour/templates/empire-battements-tour.service.j2 | fichiers-machine | lit l'état local d'ansible-pull de la tour
-roles/ansible_pull_tour/templates/empire-battements-tour.timer.j2 | fichiers-machine | déclenche la lecture d'état locale
-roles/gitops_racine/templates/empire-gitops-racine.service.j2 | fichiers-machine | applique les rôles root sur cette machine
-roles/gitops_racine/templates/empire-gitops-racine.timer.j2 | fichiers-machine | déclenche les rôles root sur cette machine
-roles/eau/templates/eau.service.j2 | fichiers-machine | mesure le CPU de cette machine (eau.txt)
-roles/eau/templates/eau.timer.j2 | fichiers-machine | déclenche la mesure locale
-roles/eau_top/templates/eau-cause.service.j2 | fichiers-machine | lit le journal atop et les unités de cette machine
-roles/eau_top/templates/eau-cause.timer.j2 | fichiers-machine | déclenche la lecture locale
-roles/falco/templates/falcosidekick.service.j2 | sonde-noyau | reçoit les alertes de Falco (sonde eBPF) de cette machine
-roles/falco/templates/empire-falco-bilan.service.j2 | fichiers-machine | lit le journal local de Falco
-roles/falco/templates/empire-falco-bilan.timer.j2 | fichiers-machine | déclenche la lecture locale
-roles/masque_connecteur/templates/masque-gitleaks.service.j2 | fichiers-machine | masque les secrets des fichiers du VPS servis par le connecteur
-roles/masque_connecteur/templates/masque-gitleaks.timer.j2 | fichiers-machine | déclenche le masque local
-roles/restic_sauvegarde/templates/restic-sauvegarde.service.j2 | fichiers-machine | sauvegarde les fichiers de cette machine
-roles/restic_sauvegarde/templates/restic-sauvegarde.timer.j2 | fichiers-machine | déclenche la sauvegarde locale
-roles/tunnels_autossh/templates/tunnel.service.j2 | entree-internet | tunnel d'accès entre les machines et le VPS
-roles/passage_litellm/templates/compose.yaml.j2 | cerveau-hermes | porte des appels de modèle de Hermes à côté de son cerveau ; Ocyan : LiteLLM et Redis ne bougent pas
-roles/aide_resserre/tasks/main.yml:dailyaidecheck.service | fichiers-machine | vérifie l'intégrité des fichiers de cette machine (AIDE)
-roles/alimentation_portable/tasks/main.yml:nomad-alimentation.service | sonde-noyau | lit l'état secteur ou batterie du noyau
-roles/alimentation_portable/tasks/main.yml:nomad-alimentation.timer | sonde-noyau | déclenche la lecture locale
-roles/falco/tasks/main.yml:falcosidekick.service | sonde-noyau | même unité que falcosidekick.service.j2
-roles/node_exporter/tasks/main.yml:prometheus-node-exporter.service | sonde-noyau | mesures du noyau de cette machine
-roles/nomad/tasks/main.yml:nomad.service | fichiers-machine | l'agent Nomad lui-même tourne sur chaque machine
+# [R-23] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors de Nomad, il ne reste
+# que deux catégories (inventaire et raisons : docs/NOMAD_PARTOUT.md).
+#   socle  : ce qui fait tourner Nomad lui-même ou l'installe ; un job ne peut pas le porter (l'agent Nomad, ansible-pull
+#            qui pose et met à jour Nomad). Le nom de l'unité doit être dans RE_SOCLE (ci/regles/regles.py).
+#   maison : pièce maison (E) qui n'est pas migrée mais remplacée ; la raison cite l'issue de son remplaçant (#N).
+# Tout le reste (agents par machine, Hermes, officiel) est un job Nomad ou attend dans hors_nomad_reclasses.txt.
+# Format : chemin | catégorie | raison.
+roles/ansible_pull/templates/empire-gitops.service.j2 | socle | ansible-pull applique le dépôt, dont l'agent Nomad, sur cette machine
+roles/ansible_pull/templates/empire-gitops.timer.j2 | socle | déclenche ansible-pull sur cette machine
+roles/ansible_pull/templates/empire-gitops-rapide.service.j2 | socle | applique les rôles touchés, dont nomad, sur cette machine
+roles/ansible_pull/templates/empire-gitops-rapide.timer.j2 | socle | déclenche l'application rapide sur cette machine
+roles/ansible_pull_tour/templates/empire-gitops-tour.service.j2 | socle | applique le dépôt, dont le serveur Nomad, sur la tour
+roles/ansible_pull_tour/templates/empire-gitops-tour.timer.j2 | socle | déclenche ansible-pull sur la tour
+roles/gitops_racine/templates/empire-gitops-racine.service.j2 | socle | applique les rôles root, dont nomad, sur cette machine
+roles/gitops_racine/templates/empire-gitops-racine.timer.j2 | socle | déclenche les rôles root sur cette machine
+roles/nomad/tasks/main.yml:nomad.service | socle | l'agent Nomad lui-même tourne sur chaque machine
+roles/ansible_pull/templates/empire-battements.service.j2 | maison | battements d'ansible-pull ; remplacés par les sondes externes de Gatus (#153, #19)
+roles/ansible_pull/templates/empire-battements.timer.j2 | maison | battements d'ansible-pull ; remplacés par les sondes externes de Gatus (#153, #19)
+roles/ansible_pull_tour/templates/empire-battements-tour.service.j2 | maison | battements de la tour ; remplacés par les sondes externes de Gatus (#153, #19)
+roles/ansible_pull_tour/templates/empire-battements-tour.timer.j2 | maison | battements de la tour ; remplacés par les sondes externes de Gatus (#153, #19)
+roles/eau/templates/eau.service.j2 | maison | eau_mesure.py ; remplacé par Backstage + plugin Prometheus et les alertes Sloth (#232)
+roles/eau/templates/eau.timer.j2 | maison | eau_mesure.py ; remplacé par Backstage + plugin Prometheus et les alertes Sloth (#232)
+roles/eau_top/templates/eau-cause.service.j2 | maison | eau_cause.py ; remplacé par process-exporter et les règles Prometheus (#19)
+roles/eau_top/templates/eau-cause.timer.j2 | maison | eau_cause.py ; remplacé par process-exporter et les règles Prometheus (#19)
+roles/falco/templates/empire-falco-bilan.service.j2 | maison | bilan Falco ; remplacé par les sorties natives de falcosidekick (#19)
+roles/falco/templates/empire-falco-bilan.timer.j2 | maison | bilan Falco ; remplacé par les sorties natives de falcosidekick (#19)
+roles/masque_connecteur/templates/masque-gitleaks.service.j2 | maison | masque_gitleaks.py ; remplacé par gitleaks appelé directement (#19)
+roles/masque_connecteur/templates/masque-gitleaks.timer.j2 | maison | masque_gitleaks.py ; remplacé par gitleaks appelé directement (#19)
+roles/alimentation_portable/tasks/main.yml:nomad-alimentation.service | maison | nomad-alimentation.sh ; remplacé par ConditionACPower= de systemd et nomad node eligibility (#19)
+roles/alimentation_portable/tasks/main.yml:nomad-alimentation.timer | maison | nomad-alimentation.sh ; remplacé par ConditionACPower= de systemd et nomad node eligibility (#19)
