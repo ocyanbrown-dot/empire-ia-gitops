@@ -1,6 +1,6 @@
 # Canari de Nomad Autoscaler (fiche 228 de docs/SLO_MODULES.json, charte niveau 5 condition d ; Ocyan 19/12 19:05Z, le
 # socle fondateur d'abord). Toutes les 6 h (minutes 0 à 9 de 00, 06, 12 et 18 h UTC), la tâche témoin prend toute sa
-# part de CPU (20 MHz, tenue par cpu_hard_limit : aucune charge réelle pour la machine). L'autoscaler lit cette part
+# part de CPU (50 MHz, tenue par cpu_hard_limit : aucune charge réelle pour la machine). L'autoscaler lit cette part
 # dans le Prometheus de la tour (APM prometheus du job autoscaler) et doit passer le groupe à 2 copies, puis revenir à 1
 # quand la charge tombe. Mesure : nomad_nomad_job_summary_running{exported_job="canari-autoscaler"} publiée par le chef
 # de Nomad (nomad/leader.go v2.1.1).
@@ -61,7 +61,7 @@ job "canari-autoscaler" {
       }
 
       resources {
-        cpu    = 20
+        cpu    = 50
         memory = 16
       }
     }

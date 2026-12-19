@@ -188,6 +188,29 @@ def test_conteneurs_tenus_a_leur_part():
     assert vus >= 5
 
 
+# Clients Docker de Nomad lus le 19/12 21:55Z (nomad node status : cpu.totalcompute en MHz, cpu.numcores).
+CLIENTS_DOCKER = {"tour": (14400, 4), "portable_linux": (20965, 7), "portable": (23960, 8)}
+
+
+def test_quota_cfs_au_moins_1_ms_sur_chaque_client():
+    """Docker refuse un quota CFS sous 1 ms : « CPU cfs quota can not be less than 1ms (i.e. 1000) » (canari-nomad, 20 MHz,
+    sur portable_linux le 19/12 20:07 et 21:07Z : allocation failed, fiche 42 bloquée à RÉPOND). Nomad 2.1.1
+    (drivers/docker/driver.go) : CPUQuota = int(cpu / cpu.totalcompute * cpu_cfs_period) * numcores, période 100 000 µs.
+    Chaque tâche docker tenue par cpu_hard_limit doit donc demander assez de MHz pour 1 ms sur chaque client, avec marge
+    (part pour un cœur à 5 GHz : 50 MHz)."""
+    for f, texte in _jobs().items():
+        for nom, pilote, corps in _taches(texte):
+            if pilote != "docker" or not re.search(r"(?m)^\s*cpu_hard_limit\s*=\s*true", corps):
+                continue
+            cpu = int(re.search(r"(?ms)^\s*resources\s*\{[^}]*^\s*cpu\s*=\s*(\d+)", corps).group(1))
+            periode = re.search(r"(?m)^\s*cpu_cfs_period\s*=\s*(\d+)", corps)
+            periode = int(periode.group(1)) if periode else 100000
+            for client, (total, coeurs) in CLIENTS_DOCKER.items():
+                quota = int(cpu / total * periode) * coeurs
+                assert quota >= 1000, "%s : tâche %s, %d MHz -> quota %d µs < 1 ms sur %s" % (f, nom, cpu, quota, client)
+            assert cpu >= 50, "%s : tâche %s, %d MHz sous la marge de 50 MHz" % (f, nom, cpu)
+
+
 def test_raw_exec_sans_plafond_dur_dit():
     """raw_exec n'a pas de limite CPU dure (doc officielle) : c'est écrit dans les erreurs connues de Nomad, avec chaque
     job raw_exec du dépôt, pour que personne ne croie la tâche tenue à sa part."""
