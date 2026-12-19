@@ -127,6 +127,40 @@
       when:
         - gitops_controleur == 'tour'
         - not ansible_check_mode
+    # [F-24] étape 3 (19/12 01:45Z) : 7 à 8 % du CPU du VPS vont à des services courts terminés dans la fenêtre de
+    # 30 min, sans nom dans etat/eau_cause_vps.txt. systemd écrit « Consumed … CPU time » pour chaque unité à son arrêt :
+    # lu dans le journal (système et utilisateur) sur 30 min, classé par unité ; avec les conteneurs Docker (docker stats).
+    - name: Services courts du VPS et conteneurs Docker lus (journal de systemd, docker stats)
+      ansible.builtin.shell: |
+        set -o pipefail
+        echo "lu $(date -u +%Y-%m-%dT%H:%M:%SZ), fenêtre 30 min"
+        echo "=== unités terminées (journal de systemd, « Consumed … CPU time »), secondes CPU par unité"
+        { journalctl --since "-30min" -o short-unix --no-pager 2>/dev/null; journalctl --user --since "-30min" -o short-unix --no-pager 2>/dev/null; } \
+          | grep -oE '[A-Za-z0-9@._-]+\.(service|scope): Consumed [0-9.]+(min|s|ms)( [0-9.]+(s|ms))? CPU time' \
+          | awk '{u=$1; sub(/:$/,"",u); t=0
+                 for(i=3;i<=NF;i++){ if($i ~ /min$/){t+=60*$i} else if($i ~ /ms$/){t+=$i/1000} else if($i ~ /s$/){t+=$i} }
+                 c[u]+=t; n[u]++}
+                 END {for (u in c) printf "%8.1f s  %3d fois  %s\n", c[u], n[u], u}' | sort -rn | head -40
+        echo "=== conteneurs Docker (docker stats, un instant)"
+        o='{{ '{{' }}'; f='{{ '}}' }}'
+        docker stats --no-stream --format "${o}.Name${f}  CPU ${o}.CPUPerc${f}  mémoire ${o}.MemUsage${f}" 2>&1 | head -30
+      args:
+        executable: /bin/bash
+      register: gitops_controleur_vps_courts
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      timeout: 60
+      when: gitops_controleur == 'tour'
+    - name: Services courts du VPS recopiés (etat/vps_services_courts.txt)
+      ansible.builtin.copy:
+        content: "{{ gitops_controleur_vps_courts.stdout | default('') }}\n{{ gitops_controleur_vps_courts.stderr | default('') }}\n"
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/vps_services_courts.txt"
+        mode: "0644"
+      failed_when: false
+      when:
+        - gitops_controleur == 'tour'
+        - not ansible_check_mode
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"
