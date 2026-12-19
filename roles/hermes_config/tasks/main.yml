@@ -417,4 +417,3 @@
     quiet: true
   vars:
     hermes_plugins_vivants: "{{ ((hermes_actuel.plugins | default({}, true)).enabled | default([], true)) | list }}"
-
