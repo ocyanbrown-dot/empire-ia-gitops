@@ -19,17 +19,20 @@ job "prefect-worker" {
   type        = "system"
   priority    = 60
 
+  # contrainte : machine qui annonce une file Prefect (aucune en particulier) : jamais un worker sans file ni limite.
   constraint {
     attribute = "${meta.prefect_file}"
     operator  = "is_set"
   }
 
   group "linux" {
+    # contrainte : matériel : commande Linux (prefect worker start sous Linux).
     constraint {
       attribute = "${attr.kernel.name}"
       value     = "linux"
     }
 
+    # contrainte : plafond : le worker du VPS a son groupe à part, limité à sa file et commun (VPS 30 % max, [F-18]).
     constraint {
       attribute = "${meta.prefect_file}"
       operator  = "!="
@@ -69,11 +72,13 @@ job "prefect-worker" {
   }
 
   group "vps" {
+    # contrainte : matériel : commande Linux (prefect worker start sous Linux).
     constraint {
       attribute = "${attr.kernel.name}"
       value     = "linux"
     }
 
+    # contrainte : plafond : groupe du VPS, limité à sa file et commun (VPS 30 % max, [F-18]).
     constraint {
       attribute = "${meta.prefect_file}"
       value     = "vps"
@@ -112,6 +117,7 @@ job "prefect-worker" {
   }
 
   group "windows" {
+    # contrainte : matériel : le pilote raw_exec lance prefect.exe, binaire Windows du portable.
     constraint {
       attribute = "${attr.kernel.name}"
       value     = "windows"

@@ -64,6 +64,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-22 | `rien_de_maison` | statique | partiel : FOCUS.md garde la décision 2 avec les mots d'Ocyan ; le plan garde sa définition du maison (section 6) et le remplaçant des 4 extensions (section 6.5) ; le compte des scripts reste dans `pieces_depot_listees` |
 | F-23 | `porte_llm_unique` | statique | FOCUS.md garde la décision 3 avec les mots d'Ocyan (agentgateway devant, LiteLLM derrière) ; le plan la marque tranchée |
 | F-24 | `objectif_du_jour` | statique | FOCUS.md garde l'objectif figé 24 heures (l'eau EN SERVICE, charge du VPS répartie), son ordre en 3 étapes, la liste d'attente des remarques et la liste des services à migrer |
+| F-25 | `parallele_systeme` | statique | FOCUS.md et RAPPELS.md gardent les mots d'Ocyan du 19/12 02:23Z (fin du 1 par 1, Nomad répartit tout, 0 sur 10) et les plafonds 30/85 ; chaque bloc constraint de nomad/jobs/*.hcl a sa ligne « # contrainte : » ; ci/pannes_connues.py est appelé par ci/molecule_lots.sh |
+| R-21 | `parallele_systeme` | statique | même test que [F-25] |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |

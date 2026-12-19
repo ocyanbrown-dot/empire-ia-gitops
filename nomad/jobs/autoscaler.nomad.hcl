@@ -5,6 +5,7 @@ job "autoscaler" {
   datacenters = ["empire"]
   type        = "service"
 
+  # contrainte : classe « calcul » (tour et portable) : l'autoscaler ne prend pas le CPU du VPS, plafond 30 % ([F-18]).
   constraint {
     attribute = "${node.class}"
     value     = "calcul"
