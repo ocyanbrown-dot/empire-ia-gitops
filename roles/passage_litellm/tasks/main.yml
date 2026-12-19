@@ -237,6 +237,12 @@
       tags: [molecule-notest]
 
 
+    # --- Hermes (plugin claude-subscription-directsdk, qui refuse ANTHROPIC_BASE_URL) : réglage officiel upstream_url ---
+    - name: Hermes passe par le proxy (posé si prêt et vu par sa passerelle, retiré sinon)
+      ansible.builtin.include_tasks: hermes_route.yml
+      when: not ansible_check_mode
+      tags: [molecule-notest]
+
 # --- Gatus (VPS) : sonde de santé et battement de la preuve ---
 - name: Dossier conf.d de Gatus présent ?
   ansible.builtin.stat:

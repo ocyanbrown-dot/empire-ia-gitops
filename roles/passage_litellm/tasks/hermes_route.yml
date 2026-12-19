@@ -1,0 +1,85 @@
+---
+# Hermes par le proxy LiteLLM (Ocyan 17/12 21:12 UTC : route obligée de chaque appel Claude ; relevé du 19/12 09:30 UTC :
+# 69 appels de Hermes dans l'heure, 0 par le proxy). Hermes appelle Claude par le plugin officiel
+# claude-subscription-directsdk-experimental, qui refuse ANTHROPIC_BASE_URL : sa seule voie est son réglage upstream_url
+# (http:// permis vers une adresse de bouclage), avec l'en-tête du proxy dans ANTHROPIC_CUSTOM_HEADERS du .env de Hermes
+# (README du plugin, section « Organization gateway »). Le plugin échoue fermé : route posée seulement quand le proxy est
+# prêt au même passage (passage_litellm_pret), retirée sinon ; une adresse posée par quelqu'un d'autre reste.
+- name: Config de Hermes lue (réglages du plugin d'abonnement Claude)
+  ansible.builtin.slurp:
+    src: "{{ passage_litellm_hermes_config }}"
+  register: passage_litellm_hermes_lu
+  failed_when: false
+  no_log: true
+
+# La passerelle de Hermes lit son .env à son démarrage : l'adresse du proxy n'est posée que quand la passerelle qui tourne
+# porte déjà l'en-tête du proxy dans son environnement (lu dans /proc, même compte, aucune valeur affichée). Sinon le
+# plugin enverrait au proxy des requêtes sans clé, refusées : Hermes resterait sans modèle jusqu'au redémarrage.
+- name: La passerelle de Hermes qui tourne porte-t-elle l'en-tête du proxy ?
+  ansible.builtin.shell: |
+    set -o pipefail
+    for p in $(pgrep -u "$(id -u)" -f 'hermes.*gateway' || true); do
+      tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -q '^ANTHROPIC_CUSTOM_HEADERS=x-litellm-api-key: ' && { echo oui; exit 0; }
+    done
+    echo non
+  args:
+    executable: /bin/bash
+  register: passage_litellm_hermes_entete_lue
+  changed_when: false
+  check_mode: false
+  when: passage_litellm_hermes_entete_vue is not defined
+
+- name: Route de Hermes voulue
+  ansible.builtin.set_fact:
+    passage_litellm_hermes_reglages: "{{ reglages }}"
+    passage_litellm_hermes_entete: "{{ route and actuelle in ['', passage_litellm_url] }}"
+    passage_litellm_hermes_route: "{{ route and vue and actuelle in ['', passage_litellm_url] }}"
+    passage_litellm_hermes_retrait: "{{ not route and actuelle == passage_litellm_url }}"
+    passage_litellm_hermes_cfg: "{{ cfg }}"
+  vars:
+    cfg: "{{ (passage_litellm_hermes_lu.content | b64decode | from_yaml) if passage_litellm_hermes_lu.content is defined else {} }}"
+    reglages: "{{ (((cfg.plugins | default({})).entries | default({}))['claude-subscription-directsdk-experimental']
+                  | default({})).settings | default({}) }}"
+    actuelle: "{{ reglages.upstream_url | default('') }}"
+    route: "{{ passage_litellm_router_hermes | bool and passage_litellm_pret | default(false) | bool }}"
+    vue: "{{ passage_litellm_hermes_entete_vue | default((passage_litellm_hermes_entete_lue.stdout | default('')) == 'oui') | bool }}"
+
+- name: En-tête du proxy dans le .env de Hermes, avant l'adresse (sinon le proxy refuserait la 1re requête)
+  ansible.builtin.lineinfile:
+    path: "{{ passage_litellm_hermes_env }}"
+    regexp: '^ANTHROPIC_CUSTOM_HEADERS='
+    line: "ANTHROPIC_CUSTOM_HEADERS=x-litellm-api-key: {{ passage_litellm_entete_cle }}"
+    create: true
+    mode: "0600"
+  no_log: true
+  when: passage_litellm_hermes_entete | bool
+
+- name: Réglage upstream_url du plugin, posé ou retiré
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_hermes_config }}"
+    # Combinaisons non récursives à chaque niveau : un retrait doit vraiment enlever la clé (combine récursif la garde).
+    content: "{{ cfg | combine({'plugins': plugins | combine({'entries': entries | combine({nom: entree | combine({'settings': voulus})})})}) | to_nice_yaml(indent=2, sort_keys=False) }}"
+    mode: "0600"
+    backup: true
+  vars:
+    nom: claude-subscription-directsdk-experimental
+    cfg: "{{ passage_litellm_hermes_cfg }}"
+    plugins: "{{ cfg.plugins | default({}) }}"
+    entries: "{{ plugins.entries | default({}) }}"
+    entree: "{{ entries[nom] | default({}) }}"
+    voulus: >-
+      {{ (passage_litellm_hermes_reglages | combine({'upstream_url': passage_litellm_url}))
+         if passage_litellm_hermes_route | bool
+         else (passage_litellm_hermes_reglages | dict2items | rejectattr('key', 'eq', 'upstream_url') | items2dict) }}
+  no_log: true
+  when: >-
+    (passage_litellm_hermes_route | bool and passage_litellm_hermes_reglages.upstream_url | default('') != passage_litellm_url)
+    or passage_litellm_hermes_retrait | bool
+
+- name: En-tête du proxy retiré du .env de Hermes, après l'adresse
+  ansible.builtin.lineinfile:
+    path: "{{ passage_litellm_hermes_env }}"
+    regexp: '^ANTHROPIC_CUSTOM_HEADERS=x-litellm-api-key:'
+    state: absent
+  no_log: true
+  when: passage_litellm_hermes_retrait | bool
