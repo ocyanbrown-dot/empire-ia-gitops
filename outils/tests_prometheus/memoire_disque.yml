@@ -1,0 +1,48 @@
+# 19/12 (Ocyan 23:12 ET, « les vrais chiffres live des cpu, mémoire, stockage pour ne pas foncer dans un mur ») :
+# mesure du CPU du portable sous le nom de windows_exporter 0.32.1, swap, mémoire et disque de chaque machine.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="idle"}'
+        values: '0+45x30'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="user"}'
+        values: '0+15x30'
+      - series: 'node_memory_SwapTotal_bytes{machine="vps"}'
+        values: '100x30'
+      - series: 'node_memory_SwapFree_bytes{machine="vps"}'
+        values: '5x30'
+      - series: 'node_memory_MemTotal_bytes{machine="vps"}'
+        values: '100x30'
+      - series: 'node_memory_MemAvailable_bytes{machine="vps"}'
+        values: '60x30'
+      - series: 'node_filesystem_avail_bytes{machine="vps",fstype="ext4",mountpoint="/"}'
+        values: '8x30'
+      - series: 'node_filesystem_size_bytes{machine="vps",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+    promql_expr_test:
+      - expr: machine:cpu_travail:pourcent{machine="portable"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:cpu_travail:pourcent{machine="portable"}'
+            value: 25
+      - expr: machine:swap:pourcent{machine="vps"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:swap:pourcent{machine="vps"}'
+            value: 95
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: SwapPresquePlein
+        exp_alerts:
+          - exp_labels: {machine: vps, severity: page, objectif: memoire}
+            exp_annotations: {summary: "vps : swap à 95 % depuis 10 min."}
+      - eval_time: 20m
+        alertname: MemoirePresquePleine
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DisquePresquePlein
+        exp_alerts:
+          - exp_labels: {machine: vps, severity: page, objectif: disque}
+            exp_annotations: {summary: "vps : il reste 8 % de disque."}

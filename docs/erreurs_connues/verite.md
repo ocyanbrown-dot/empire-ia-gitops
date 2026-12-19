@@ -47,5 +47,6 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 | portable sans mesure dans Prometheus, cible windows « up » | windows_exporter 0.32.1 nomme le compteur windows_cpu_time_seconds_total, la règle lisait windows_cpu_time_total (noms lus dans etat/garde_derive.txt 23:17 ET) | règle et eau_mesure.py au nom de 0.32.1 ; tests/test_chiffres_live.py, outils/tests_prometheus/memoire_disque.yml |
 | 19/12 | garde_derive.txt vieux de 4 h 30 | rapport dans gatus.yml, joué seulement si verite est touché | garde_derive.yml lu par le premier play, test ci-dessus |
 | 19/12 | slo-prometheus verte alors que le portable n'avait aucune mesure de CPU | la preuve ne comptait que les collectes (up) ; une machine qui n'est pas une cible n'y entre pas, et la sonde slo-<service> ne lisait que result[0] (premier objectif rendu) | 2e objectif prometheus-mesure-des-machines (slo/prometheus.yaml), sonde slo-<service> en min(...) ; tests/test_preuve_travail.py et outils/tests_prometheus/sloth_prometheus.yml |

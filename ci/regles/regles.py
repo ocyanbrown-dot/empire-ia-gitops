@@ -634,7 +634,7 @@ def t_source_unique(racine):
     slo = yaml.safe_load(lire(racine, "slo/eau.yaml") or "{}") or {}
     for o in slo.get("slos", []):
         q = ((o.get("sli") or {}).get("raw") or {}).get("error_ratio_query", "")
-        if serie not in q or "node_cpu_seconds_total" in q or "windows_cpu_time_total" in q:
+        if serie not in q or "node_cpu_seconds_total" in q or "windows_cpu_time_seconds_total" in q or "windows_cpu_time_total" in q:
             fautes.append("slo/eau.yaml %s : le SLI ne lit pas la série %s (2e calcul du même chiffre)" % (o.get("name"), serie))
     if "alert: MachineSansMesure" not in lire(racine, "roles/verite/templates/regles_verite.yml.j2"):
         fautes.append("roles/verite/templates/regles_verite.yml.j2 : alerte MachineSansMesure absente")
