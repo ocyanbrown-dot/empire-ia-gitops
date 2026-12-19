@@ -1,0 +1,40 @@
+---
+# Passage root de la tour (rôle gitops_racine, minuterie de root, --tags root) : importé par tasks/main.yml avec
+# l'étiquette root, jamais joué par les passages utilisateur (--skip-tags root). Tour seulement : /mnt/hdd est un
+# disque de la tour. Deux choses seulement : rsync (paquet officiel d'Ubuntu) et le dossier qui reçoit les copies,
+# au propriétaire des dossiers (godadmin), pour que le passage utilisateur copie et vérifie sans sudo.
+
+- name: Racine, /mnt/hdd monté (disque dur de la tour)
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --output, TARGET, --target, "{{ hdd_deplacement_racine | dirname }}"]
+  register: hdd_racine_montage
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: inventory_hostname == 'tour'
+
+- name: Racine, rsync installé (paquet officiel d'Ubuntu)
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+  become: true
+  register: hdd_rsync_paquet
+  until: hdd_rsync_paquet is succeeded
+  retries: 3
+  delay: 20
+  when: inventory_hostname == 'tour'
+
+# Jamais sur le SSD : sans /mnt/hdd monté, le dossier n'est pas créé (il le serait dans / sous le point de montage).
+- name: Racine, dossier des copies au propriétaire des dossiers (0755)
+  ansible.builtin.file:
+    path: "{{ hdd_deplacement_racine }}"
+    state: directory
+    owner: "{{ utilisateur }}"
+    group: "{{ utilisateur }}"
+    mode: "0755"
+  become: true
+  when:
+    - inventory_hostname == 'tour'
+    - (hdd_racine_montage.stdout | default('') | trim) == (hdd_deplacement_racine | dirname)

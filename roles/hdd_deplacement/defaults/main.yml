@@ -1,0 +1,45 @@
+---
+# Déplacement unique de gros dossiers du SSD de la tour vers son disque dur /mnt/hdd (ext4, 1,7 To libres).
+# Oui écrit d'Ocyan, 19/12 06:14Z : « Parfait pour le déplacement de sauvegarde SSD de 30 Go. Je dis oui. Et parfait pour
+# l'environnement Python ». SSD de la tour à 96 % (4,5 Go libres) le 19/12 01:03 ET, +1,5 point par heure
+# (etat/machine_tour.txt). Procédure approuvée : copier, vérifier la copie, puis seulement retirer l'original. Rien
+# ne se perd : un lien symbolique reste à chaque ancien chemin vers la copie (le venv garde ses chemins absolus dans
+# ses scripts, les programmes lisent toujours ~/.cache/huggingface).
+#
+# Ce n'est PAS un service ni un job Nomad : un déplacement de données fait une fois par Ansible, sur la machine qui
+# porte les deux disques (raison matérielle : /mnt/hdd est un disque de la tour). Une fois le lien posé, chaque
+# passage ne fait que constater le lien (rien n'est relu ni recopié).
+
+# Compte propriétaire des dossiers : le passage utilisateur de la tour tourne sous lui (garde : HOME doit valoir ça).
+hdd_deplacement_maison: /home/godadmin
+# Dossier du disque dur qui reçoit les copies. Créé par le passage utilisateur si /mnt/hdd est inscriptible pour
+# godadmin, sinon par le passage root (tasks/racine.yml, étiquette root), au propriétaire godadmin.
+hdd_deplacement_racine: /mnt/hdd/depuis-ssd
+# La racine doit être sur le disque dur monté (findmnt), jamais dans un /mnt/hdd vide du SSD. Faux seulement pour
+# l'essai de Molecule, où la racine est un dossier du runner.
+hdd_deplacement_exiger_montage: true
+
+# Chaque source est un chemin complet écrit en toutes lettres (règle d'Ocyan : on ne retire qu'avec un chemin complet
+# littéral, jamais un chemin bâti d'une variable vide). Les gardes du rôle refusent toute source hors de
+# hdd_deplacement_maison et toute destination hors de hdd_deplacement_racine.
+hdd_deplacement_liste:
+  - source: /home/godadmin/sauvegarde-ssd           # ~30 Go : projects/ (dont empire-ia-ghost-sessions.tar 2,9 Go), media-out/
+    destination: /mnt/hdd/depuis-ssd/sauvegarde-ssd
+  - source: /home/godadmin/laya/venv                # ~7 Go : environnement Python avec torch
+    destination: /mnt/hdd/depuis-ssd/laya-venv
+  - source: /home/godadmin/.cache/huggingface       # ~2 Go : modèles Hugging Face (hub/blobs)
+    destination: /mnt/hdd/depuis-ssd/cache-huggingface
+
+# Place exigée sur le disque dur en plus de la taille de la source (Go).
+hdd_deplacement_marge_go: 20
+# Durées (s). Chaque copie ou vérification plus longue que hdd_deplacement_delai_s est coupée par timeout (coreutils) :
+# rien n'est retiré, rsync garde les fichiers finis et reprend au passage suivant, qui est rejoué (pas rouge). Sous
+# task_timeout d'ansible.cfg (1200 s). Un nouveau dossier n'est commencé que si le passage a passé moins de
+# hdd_deplacement_budget_s dans ce rôle : un passage ne dépasse pas une quarantaine de minutes (limite 5400 s).
+hdd_deplacement_delai_s: 900
+hdd_deplacement_budget_s: 900
+
+# Preuve : journal local de la tour (ajouté à chaque déplacement fait), recopié sur le VPS dans etat/.
+hdd_deplacement_journal: "{{ hdd_deplacement_maison }}/.local/state/empire-ia/hdd_deplacement.txt"
+hdd_deplacement_preuve_vps: "{{ dossier_empire }}/etat/hdd_deplacement.txt"
+hdd_deplacement_vps: vps
