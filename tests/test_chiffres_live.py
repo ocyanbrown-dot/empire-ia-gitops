@@ -28,3 +28,11 @@ def test_memoire_swap_disque_et_alertes():
     for m in ("vps", "tour", "portable"):
         for s in ("machine:memoire:pourcent", "machine:swap:pourcent", "machine:disque_libre:pourcent"):
             assert '%s{machine="%s"}' % (s, m) in requetes, (s, m)
+
+
+def test_tests_promtool_nourrissent_le_vrai_nom():
+    """19/12 04:30Z : main rouge (Barrières, sloth_prometheus.yml) après la PR 243 : le test promtool de la PR 234
+    nourrissait encore windows_cpu_time_total, que la règle ne lit plus ; le portable paraissait sans mesure (1 sur 3)."""
+    import glob
+    for chemin in glob.glob(RACINE + "/outils/tests_prometheus/*.yml"):
+        assert "windows_cpu_time_total{" not in open(chemin, encoding="utf-8").read(), chemin

@@ -55,9 +55,9 @@ tests:
         values: '0+30x40'
       - series: 'node_cpu_seconds_total{machine="tour",mode="user"}'
         values: '0+30x40'
-      - series: 'windows_cpu_time_total{machine="portable",mode="idle"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",mode="idle"}'
         values: '0+40x40'
-      - series: 'windows_cpu_time_total{machine="portable",mode="user"}'
+      - series: 'windows_cpu_time_seconds_total{machine="portable",mode="user"}'
         values: '0+20x40'
     promql_expr_test:
       - expr: slo:sli_error:ratio_rate5m{sloth_slo="prometheus-mesure-des-machines"}
