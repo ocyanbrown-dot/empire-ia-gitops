@@ -798,6 +798,27 @@ def t_masque_unite_posee(racine):
     return fautes
 
 
+def t_archive_racine_sans_initd(racine):
+    """[R-20] CAPA du 19/12 08:07Z : une archive de build extraite à la racine (/) a posé /etc/init.d/bpftune, script
+    OpenRC qu'update-rc.d refuse ; systemctl enable échoue et le passage root s'arrête. Toute archive extraite à la
+    racine exclut les scripts d'init de /etc/init.d : sur nos Ubuntu, seul systemd démarre les services."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles", "*", "tasks", "*.yml"))):
+        try:
+            taches = list(_taches_a_plat(yaml.safe_load(open(f, encoding="utf-8"))))
+        except yaml.YAMLError:
+            continue
+        for t in taches:
+            for mod in ("ansible.builtin.unarchive", "unarchive"):
+                m = t.get(mod)
+                if isinstance(m, dict) and str(m.get("dest", "")).rstrip("/") == "":
+                    exclus = m.get("exclude") or []
+                    if not any(str(e).startswith("etc/init.d") for e in exclus):
+                        fautes.append("%s : « %s » extrait une archive à la racine sans exclure etc/init.d [R-20]"
+                                      % (os.path.relpath(f, racine), t.get("name", "?")))
+    return fautes
+
+
 def t_nomad_serveurs_impair(racine):
     """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
     Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
@@ -1256,6 +1277,7 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
+    "archive_racine_sans_initd": t_archive_racine_sans_initd,
     "portable_pause": t_portable_pause,
     "nomad_reserve": t_nomad_reserve,
     "preuve_chevauche": t_preuve_chevauche,
@@ -1320,6 +1342,13 @@ def fiche_sans_comparaison(r):
     open(p, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1))
 
 
+def archive_racine_avec_initd(r):
+    d = os.path.join(r, "roles", "essai_archive", "tasks")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "main.yml"), "w", encoding="utf-8").write(
+        "- name: Archive\n  ansible.builtin.unarchive:\n    src: /var/tmp/x.tgz\n    dest: /\n    remote_src: true\n")
+
+
 def unite_posee_masquee(r):
     d = os.path.join(r, "roles", "essai_masque", "tasks")
     os.makedirs(d, exist_ok=True)
@@ -1362,6 +1391,7 @@ FIXTURES_PY = [
      remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
     ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
+    ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
     ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
      remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
