@@ -249,7 +249,7 @@
 - name: Le job Nomad falcosidekick existe-t-il ?
   ansible.builtin.set_fact:
     fsk_job_present: "{{ (fsk_job.status | default(0)) == 200 }}"
-    fsk_unite_masquee: "{{ (fsk_unite_etat.stdout | default('')) == 'masked' }}"
+    fsk_unite_desactivee: "{{ (fsk_unite_etat.stdout | default('')) == 'disabled' }}"
   when: not ansible_check_mode
 
 - name: Falcosidekick actif et lancé au démarrage (le job Nomad n'existe pas encore)
@@ -272,7 +272,7 @@
   when:
     - not ansible_check_mode
     - fsk_job_present
-    - not fsk_unite_masquee
+    - not fsk_unite_desactivee
 
 - name: Le job falcosidekick sert sur cette machine (127.0.0.1:2801/healthz répond)
   ansible.builtin.uri:
@@ -287,11 +287,13 @@
     - not ansible_check_mode
     - fsk_job_present
 
-- name: Unité falcosidekick désactivée et masquée (le job Nomad est la seule source)
+# Désactivée et arrêtée, jamais masquée : le rôle pose falcosidekick.service dans /etc/systemd/system, et systemd
+# refuse d'y masquer une unité dont le fichier existe (passage root du VPS en échec le 19/12 07:44Z, docs/CAPA.md).
+- name: Unité falcosidekick désactivée et arrêtée (le job Nomad est la seule source)
   ansible.builtin.systemd_service:
     name: falcosidekick.service
     enabled: false
-    masked: true
+    state: stopped
     daemon_reload: true
   become: true
   when:
@@ -302,7 +304,6 @@
 - name: Le job falcosidekick ne sert pas ici, l'unité reprend (réessai au passage suivant)
   ansible.builtin.systemd_service:
     name: falcosidekick.service
-    masked: false
     enabled: true
     state: started
     daemon_reload: true
