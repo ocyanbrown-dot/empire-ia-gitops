@@ -41,12 +41,13 @@
     dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py"
     mode: "0755"
 
-- name: Script de lecture du swap (rôle atop, swap_cause.py ; sur le VPS en lecture seule)
+# Sur chaque machine (VPS 19/12 04:46Z ; tour 19/12 06:13Z : swap à 99,9 %, etat/swap_tour.txt figé depuis le 18/12), en
+# lecture seule, toutes les 5 min par la minuterie eau-cause.
+- name: Script de lecture du swap (rôle atop, swap_cause.py ; en lecture seule)
   ansible.builtin.copy:
     src: "{{ role_path }}/../atop/files/swap_cause.py"
     dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/swap_cause.py"
     mode: "0755"
-  when: inventory_hostname == 'vps'
 
 - name: Essai du script de la cause sans systemd
   ansible.builtin.command:
@@ -88,6 +89,24 @@
   delegate_to: vps
   changed_when: false
   when: inventory_hostname != 'vps' and (eau_cause_tour.content | default('')) | length > 0
+
+# Swap de la tour : la minuterie le pousse sur le VPS toutes les 5 min (clé du contrôleur) ; recopié aussi à chaque
+# passage, comme la cause du CPU, pour qu'il arrive même sans cette clé.
+- name: Swap relevé sur la tour (lu pour être recopié sur le VPS)
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.env.HOME }}/empire-ia/etat/swap_{{ inventory_hostname }}.txt"
+  register: eau_swap_tour
+  failed_when: false
+  when: inventory_hostname != 'vps'
+
+- name: Swap de la tour recopié sur le VPS (etat/swap_tour.txt)
+  ansible.builtin.copy:
+    content: "{{ eau_swap_tour.content | b64decode }}"
+    dest: "{{ dossier_empire }}/etat/swap_{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: vps
+  changed_when: false
+  when: inventory_hostname != 'vps' and (eau_swap_tour.content | default('')) | length > 0
 
 # 17/12 22:55Z (Ocyan : « le CPU… il est rendu bridé… le stockage du VPS est presque plein ») : un passage lent
 # peut venir de l'hébergeur (vol de CPU, « steal », compté par le noyau dans /proc/stat) ou du disque. Mesuré sans

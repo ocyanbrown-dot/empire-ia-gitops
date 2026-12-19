@@ -31,6 +31,9 @@ scrape_configs:
       - {source_labels: [__meta_nomad_tags], regex: ".*,prometheus,.*", action: keep}
       - {source_labels: [__meta_nomad_service], target_label: job}
       - {source_labels: [__meta_nomad_node_id], target_label: nomad_noeud}
+      # Nom de la machine (vps, tour, portable_linux) donné par le service lui-même (étiquette machine=<nom du client
+      # Nomad>, job cadvisor) : les règles par machine le lisent. Service sans cette étiquette : rien n'est posé.
+      - {source_labels: [__meta_nomad_tags], regex: ".*,machine=([^,]+),.*", target_label: machine}
   # Agents Nomad (19/12, Ocyan 03:26Z « Nomad, il devrait être autonome. Puis respecter les limites ») : chaque client
   # publie lui-même ses mesures et celles de ses allocations (telemetry : prometheus_metrics, publish_allocation_metrics),
   # dont nomad_client_allocs_cpu_total_ticks (MHz utilisés par tâche) et nomad_client_allocs_cpu_allocated (sa part).
