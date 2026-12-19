@@ -33,3 +33,29 @@ slos:
       ticket_alert:
         labels:
           severity: ticket
+  # Module 23 : le passage obligé se mesure sur ce que le proxy fait passer. preuve_passage.py (toutes les 15 min) pousse
+  # le battement Gatus passage-litellm-preuve en succès seulement si au moins 90 % des générations de Hermes de l'heure
+  # sont passées par le proxy (66 sur 71 le 19/12 à 19:00 UTC) ; une heure illisible ne pousse rien (charte, règle 3).
+  - name: litellm-passage-oblige
+    objective: 95.0
+    description: >-
+      Part des relevés du passage obligé (battement passage-litellm-preuve) en succès : au moins 90 % des appels de
+      Hermes passés par le proxy LiteLLM dans l'heure.
+    sli:
+      events:
+        error_query: >-
+          sum(increase(gatus_results_total{name="passage-litellm-preuve",success="false"}[{{.window}}])) or vector(0)
+        total_query: >-
+          sum(increase(gatus_results_total{name="passage-litellm-preuve"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetLitellmPassageOblige
+      labels:
+        objectif: litellm
+      annotations:
+        summary: 'SLO passage obligé par le proxy LiteLLM : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
