@@ -1,0 +1,56 @@
+---
+# 29 Netdata (netdata/netdata), lot B de docs/NOMAD_PARTOUT.md : il deviendra un job Nomad system en image Docker
+# officielle, tenu par cpu_hard_limit, comme node-exporter (Ocyan 19/12 03:38Z, [F-27]). Sa config a été posée à la main
+# et n'est pas dans le dépôt : ce rôle la LIT d'abord, sans rien changer, et l'écrit dans etat/netdata_config.txt pour
+# la recopier ensuite ici. Valeurs secrètes retirées : toute ligne dont la clé parle de clé, jeton, mot de passe, secret,
+# adresse ou destinataire, et toute UUID (clé d'API d'un parent dans stream.conf, netdata/netdata docs streaming).
+# Le point /netdata.conf de l'agent peut répondre « You are not allowed to access this resource » (netdata/netdata#11653) :
+# les fichiers sont lus directement dans /etc/netdata, en root.
+- name: Dossier de configuration de Netdata présent ?
+  ansible.builtin.stat:
+    path: /etc/netdata
+  register: netdata_etc
+
+- name: Configuration de Netdata lue (lignes actives, valeurs secrètes retirées)
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo "version : $( (netdata -v || /usr/sbin/netdata -v) 2>&1 | head -1)"
+    echo "unité : $(systemctl is-active netdata.service 2>&1) / $(systemctl is-enabled netdata.service 2>&1)"
+    find /etc/netdata -type f \( -name '*.conf' -o -name '*.yaml' -o -name '*.yml' \) | sort | while read -r f; do
+      n=$(grep -cvE '^\s*(#|;|$)' "$f" || true)
+      [ "$n" -gt 0 ] || continue
+      echo "=== $f ($n lignes actives)"
+      grep -vE '^\s*(#|;|$)' "$f" \
+        | sed -E 's/^(\s*[^=:#]*(key|token|pass|secret|url|webhook|recipient|dsn|auth)[^=:]*[=:]).*/\1 <retiré>/I' \
+        | sed -E 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/<uuid retirée>/gI'
+    done
+  args:
+    executable: /bin/bash
+  register: netdata_lecture
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: netdata_etc.stat.exists
+  become: true
+
+# Sur la tour, ~/empire-ia est un montage sshfs que root ne lit pas (tests/test_racine_essai.py) : écrit seulement là
+# où root voit le dossier d'état (le VPS). La lecture de la tour viendra par son propre chemin.
+- name: Dossier d'état lisible par root ici ?
+  ansible.builtin.stat:
+    path: "{{ dossier_empire }}/etat"
+  register: netdata_etat
+  failed_when: false
+  become: true
+
+- name: Lecture de Netdata écrite dans etat/netdata_config.txt
+  when: netdata_etat_lisible
+  vars:
+    netdata_etat_lisible: "{{ (netdata_etat.stat | default({})).isdir | default(false) }}"
+  ansible.builtin.copy:
+    dest: "{{ dossier_empire }}/etat/netdata_config.txt"
+    content: |
+      lu par le rôle netdata ({{ inventory_hostname }})
+      {% if netdata_etc.stat.exists %}{{ netdata_lecture.stdout | default('') }}{% else %}netdata absent : /etc/netdata n'existe pas ici{% endif %}
+    owner: "{{ utilisateur }}"
+    mode: "0640"
+  become: true

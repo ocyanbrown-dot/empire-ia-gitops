@@ -167,6 +167,9 @@
     # Stockage de Docker (19/12) : le runner n'est pas la tour ; le rôle ne doit rien y toucher (contrainte matérielle).
     - role: docker_data_root
       when: "'noyau' in lots_essai"
+    # Netdata (19/12) : lecture seulement ; sur le runner sans Netdata, le fichier dit « netdata absent ».
+    - role: netdata
+      when: "'noyau' in lots_essai"
     - role: budget_glm
       when: "'glm' in lots_essai"
     - role: bascule_glm

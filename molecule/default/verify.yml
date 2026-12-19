@@ -44,6 +44,13 @@
       ansible.builtin.assert:
         that: ansible_facts.services['atop.service'].state == 'running'
 
+    - name: Lecture de Netdata écrite (sur le runner sans Netdata, « netdata absent »)
+      when: "'noyau' in lots_essai"
+      ansible.builtin.slurp:
+        src: "{{ dossier_empire }}/etat/netdata_config.txt"
+      register: nd_lecture
+      failed_when: "'netdata absent' not in (nd_lecture.content | b64decode)"
+
     - name: Binaire onWatch téléchargé et exécutable
       when: "'outils' in lots_essai"
       ansible.builtin.stat:
