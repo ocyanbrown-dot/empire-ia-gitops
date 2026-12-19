@@ -1,6 +1,7 @@
 ---
 # Lot « eau » (Ocyan 17/12 13:22 UTC « donc l'eau en priorité ») : preuve, toutes les 2 minutes, que chaque machine est
-# sous son plafond de CPU (Ocyan 18/12 14:23 ET, VPS relevé à 55 % le 19/12 16:37Z : VPS sous 55 %, tour et portable jusqu'à 85 %). Mesure = prometheus/node_exporter (déjà en service),
+# sous son plafond de CPU (Ocyan 18/12 14:23 ET, VPS relevé à 55 % le 19/12 16:37Z : VPS sous 55 %, tour et portable
+# jusqu'à 85 %). Mesure = prometheus/node_exporter (déjà en service),
 # preuve = Gatus (TwiN/gatus, déjà en service), répartition = Prefect (pool « eau ») et Nomad (spread).
 eau_conf: "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
 eau_script: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py"
