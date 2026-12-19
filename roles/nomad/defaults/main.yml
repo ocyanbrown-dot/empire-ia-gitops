@@ -25,3 +25,7 @@ nomad_cpu_reserve_calculee: >-
 # sur le maillage seul ; « Configuration de l'ordonnanceur lue » échouait et l'essai à blanc n'appliquait rien depuis le
 # 18/12 19:30Z (docs/erreurs_connues/nomad.md).
 nomad_adresse_locale: "http://{{ maillage_ip | default(ansible_facts['tailscale0'].ipv4.address | default(ansible_host)) }}:4646"
+# Taille max du disque d'une machine où le rôle pose Docker (nomad_docker) : une seule source, portable_wsl_disque_max_go
+# du rôle portable_windows (Ocyan 19/12 16:01Z, « en autant que docker ne prennent pas toute la place »), jamais recopiée.
+nomad_docker_disque_max_go: >-
+  {{ (lookup('ansible.builtin.file', role_path ~ '/../portable_windows/defaults/main.yml') | from_yaml).portable_wsl_disque_max_go }}
