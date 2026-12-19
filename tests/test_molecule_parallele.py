@@ -25,3 +25,19 @@ def test_main_rejoue_tous_les_lots_en_parallele():
 def test_fichier_commun_rejoue_aussi_chaque_lot_a_part():
     m = lots("fichiers", entree="requirements.yml\n")
     assert len(m) > 1 and all("," not in x["lots"] for x in m)
+
+
+def test_chaque_role_cree_le_dossier_de_ses_unites():
+    """Lots rejoués chacun à part (19/12) : un rôle qui écrit une unité dans ~/.config/systemd/user crée ce dossier
+    lui-même. Vu sur la PR 262 : le lot glm seul échouait (bascule_glm comptait sur un rôle d'un autre lot)."""
+    import glob
+    import re
+    roles = [r for lot in json.load(open(RACINE + "/molecule/default/lots.json", encoding="utf-8"))["lots"].values()
+             for r in lot["roles"]]
+    fautifs = []
+    for r in roles:
+        t = "".join(open(f, encoding="utf-8").read() for f in glob.glob(RACINE + "/roles/%s/tasks/*.yml" % r))
+        if re.search(r"dest: .*\.config/systemd/user/", t) and not re.search(
+                r"\.config/systemd/user(/\{\{[^}]*\}\}\.d)?[\"']", t):
+            fautifs.append(r)
+    assert fautifs == []
