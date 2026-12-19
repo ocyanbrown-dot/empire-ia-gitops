@@ -6,6 +6,7 @@ Règle 11 de la charte (Ocyan 19/12 06:14Z) : un module sans preuve nommée comm
   sonde existe dans Gatus, DÉMARRÉ et RÉPOND = elle est verte ; EN SERVICE seulement par un objectif de Sloth (26
   jauge-quota, 47 eau, 334 gatus), les autres ont leur objectif « à poser » ; canari = sonde canari nommée.
 - Restent sans preuve : 78, 151, 365, 366, 367 (aucune sonde nommée dans leur fiche).
+- Module 582 : comparaison au marché écrite dans sa fiche et sa carte (Ocyan 07:04Z) ; pfnet-research reste le meilleur.
 - ci/regles/regles.py, règle 10 : une requête osquery se repère à sa clé ou à son SQL, pas au mot dans un nom de sonde.
 - Test : tests/test_pousse_en_service.py (rouge sur main : 191 sans preuve).
 
