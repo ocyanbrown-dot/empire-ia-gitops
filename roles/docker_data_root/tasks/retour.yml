@@ -1,0 +1,65 @@
+---
+# Retour à l'état d'avant (bascule en échec ou passage coupé) : réglages d'avant remis, Docker relancé sur l'ancien
+# dossier, qui est intact (rien n'y est retiré avant la vérification complète et le retour des conteneurs). Le repère
+# « echec » arrête les essais suivants : un seul passage rouge, pas un arrêt de Docker à chaque passage.
+- name: Retour, sauvegardes de daemon.json d'avant
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_etat }}/{{ item }}"
+  loop: [daemon.json.avant, daemon.json.absent]
+  register: docker_data_root_sauvegardes
+
+- name: Retour, daemon.json d'avant remis
+  ansible.builtin.copy:
+    src: "{{ docker_data_root_etat }}/daemon.json.avant"
+    dest: "{{ docker_data_root_daemon_json }}"
+    remote_src: true
+    mode: "0644"
+  when: docker_data_root_sauvegardes.results[0].stat.exists
+
+- name: Retour, daemon.json retiré (il n'existait pas avant)
+  ansible.builtin.file:
+    path: "{{ docker_data_root_daemon_json }}"
+    state: absent
+  when: docker_data_root_sauvegardes.results[1].stat.exists and not docker_data_root_sauvegardes.results[0].stat.exists
+
+- name: Retour, Docker n'attend plus le disque dur au démarrage
+  ansible.builtin.file:
+    path: "{{ docker_data_root_dropin }}"
+    state: absent
+
+- name: Retour, Docker relancé avec les réglages d'avant (redémarré seulement s'il tournait avec les nouveaux)
+  ansible.builtin.systemd_service:
+    name: docker.service
+    daemon_reload: true
+    state: "{{ 'restarted' if docker_data_root_json_pose | default(false) else 'started' }}"
+
+- name: Retour, socket de Docker relancé
+  ansible.builtin.systemd_service:
+    name: docker.socket
+    state: started
+
+- name: Retour, repère d'échec (les passages suivants ne réessaient pas tant qu'il est là)
+  ansible.builtin.copy:
+    content: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} {{ docker_data_root_echec_raison | default('?') }}\n"
+    dest: "{{ docker_data_root_etat }}/echec"
+    mode: "0600"
+
+- name: Retour, plus de copie vérifiée en attente ni d'arrêt en cours
+  ansible.builtin.file:
+    path: "{{ docker_data_root_etat }}/{{ item }}"
+    state: absent
+  loop: [verifie, arret_en_cours]
+
+- name: Retour, preuve de l'échec
+  ansible.builtin.set_fact:
+    docker_data_root_lignes: >-
+      {{ docker_data_root_lignes + ['ÉCHEC ' ~ now(utc=true, fmt='%H:%M:%SZ') ~ ' : ' ~ (docker_data_root_echec_raison | default('?')),
+         'retour fait : daemon.json d avant, Docker relancé sur ' ~ docker_data_root_ancien ~ ' (intact, rien retiré)',
+         'pour réessayer : lire puis retirer ' ~ docker_data_root_etat ~ '/echec'] }}
+
+- name: Retour, preuve écrite
+  ansible.builtin.import_tasks: preuve.yml
+
+- name: Retour, constat
+  ansible.builtin.debug:
+    msg: "docker_data_root=echec"

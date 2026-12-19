@@ -37,6 +37,14 @@ groups:
           min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : Hermes ne relit plus les sondes
+      # toutes les 30 min (heartbeat-ame, pièce maison #213). Une sonde Gatus rouge depuis 10 min devient cette alerte ;
+      # Alertmanager la porte à la route webhook de Hermes seulement quand elle est nouvelle (alertmanager.yml).
+      - alert: SondeGatusRouge
+        expr: gatus_results_endpoint_success == 0
+        for: 10m
+        labels: {severity: ticket, objectif: sondes}
+        annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} rouge depuis 10 min."}
       - alert: MemoirePresquePleine
         expr: machine:memoire:pourcent > 90
         for: 10m
@@ -80,6 +88,38 @@ groups:
         for: 10m
         labels: {severity: page, objectif: plafonds-eau}
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} n'a plus de mesure de CPU dans Prometheus depuis 10 min : l'eau ne peut pas être jugée pour cette machine."}
+      # 19/12 (Ocyan 03:26Z « Nomad, il devrait être autonome. Puis respecter les limites ») : part CPU de chaque tâche
+      # Nomad (resources.cpu des jobs de nomad/jobs, en MHz) contre ce qu'elle utilise vraiment, lu dans les mesures des
+      # agents Nomad (job nomad de prometheus.yml ; total_ticks = MHz utilisés, interface de Nomad). Le pic d'un jour est
+      # la mesure qui règle resources.cpu. Une tâche Docker tenue par cpu_hard_limit qui reste au bout de sa part est
+      # freinée par le noyau : relever resources.cpu de son job (la réservation du client garde le plafond de la machine).
+      - record: tache_nomad:cpu_mhz:pic_1j
+        expr: max by (exported_job, task_group, task, host) (max_over_time(nomad_client_allocs_cpu_total_ticks[1d]))
+      - record: tache_nomad:cpu_mhz:part
+        expr: max by (exported_job, task_group, task, host) (nomad_client_allocs_cpu_allocated)
+      - alert: TacheNomadAuBoutDeSaPart
+        expr: >-
+          max by (exported_job, task_group, task, host) (avg_over_time(nomad_client_allocs_cpu_total_ticks[15m]))
+          >= 0.9 * tache_nomad:cpu_mhz:part
+        for: 30m
+        labels: {severity: ticket, objectif: plafonds-eau}
+        annotations: {summary: "Tâche Nomad {{ '{{' }} $labels.exported_job {{ '}}' }}/{{ '{{' }} $labels.task {{ '}}' }} sur {{ '{{' }} $labels.host {{ '}}' }} à 90 % de sa part CPU depuis 30 min : relever resources.cpu de son job."}
+      # Puissance que Nomad peut encore donner sur chaque machine (plafond moins ce qui est déjà alloué), lue par l'APM
+      # prometheus du Nomad Autoscaler (nomad/jobs/autoscaler.nomad.hcl) pour une future politique de mise à l'échelle.
+      - record: noeud_nomad:cpu_mhz:libre
+        expr: max by (host, node_class) (nomad_client_unallocated_cpu)
+      # [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : une unité systemd (service ou
+      # minuterie) active aujourd'hui et pas la veille, hors du socle, est du travail lancé hors de Nomad (le travail de
+      # Nomad n'est pas une unité). Collecteur systemd officiel de node_exporter (job Nomad node-exporter). Une machine
+      # sans mesure la veille ne déclenche rien. Socle : docs/NOMAD_PARTOUT.md (A) et RE_SOCLE de ci/regles/regles.py.
+      - alert: ServiceHorsNomad
+        expr: >-
+          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user@[0-9]+)\\.(service|timer)"} == 1)
+          unless on (machine, name) (node_systemd_unit_state{state="active"} offset 1d == 1)
+          and on (machine) group by (machine) (node_systemd_unit_state offset 1d)
+        for: 30m
+        labels: {severity: ticket, objectif: tout-dans-nomad}
+        annotations: {summary: "{{ '{{' }} $labels.name {{ '}}' }} est actif sur {{ '{{' }} $labels.machine {{ '}}' }} depuis plus de 30 min sans être un job Nomad ni du socle ([F-27]) : le passer en job Nomad."}
       - alert: MachineMuette
         expr: up{job="node"} == 0
         for: 5m

@@ -87,6 +87,22 @@ Hors échelle :
 9. La preuve d'un module est nommée dans sa fiche, jamais trouvée par ressemblance de nom.
 10. Les niveaux 2 et 3 se lisent en continu (Nomad, node_exporter), pas par osquery à chaque passage.
 
+## Le but : EN SERVICE, seul point d'arrêt (règle 11)
+Ocyan 19/12 06:14Z : « tous les modules qui ne sont pas en service, faut même pas se poser la question de est-ce qu'on
+le laisse à répondre ou on le laisse à décider. Non. Il faut que ça se fasse automatiquement. Le fait que ça se rende en
+service tout seul, parce que c'est le but final » ; « en service, c'est le seul moment où est-ce qu'on arrête de pousser
+un module vers l'étape supérieure ».
+
+11. EN SERVICE est le seul niveau où l'on arrête de pousser un module. DÉCIDÉ, INSTALLÉ, DÉMARRÉ, RÉPOND, ILLISIBLE et
+    DÉGRADÉ sont des étapes, jamais un endroit où un module reste : personne ne décide de l'y laisser, personne ne pose
+    la question. La poussée est mécanique : tant que Prometheus calcule un module sous EN SERVICE pendant 10 minutes,
+    l'alerte ModuleSousEnService est en feu, et Alertmanager la donne à alertmanager-to-github
+    (pfnet-research/alertmanager-to-github, module 582), qui ouvre une issue par module dans le dépôt (étiquettes
+    pousse-en-service et session:<session de sa couche>, champ « session » de la fiche, « modules » par défaut). L'issue
+    se ferme seule quand le module atteint EN SERVICE et se rouvre seule s'il redescend. Seul un module RETIRÉ (décision
+    d'Ocyan) sort de la poussée, parce qu'il sort du calcul. La session de la couche prend l'issue et amène le module à
+    l'étape suivante, jusqu'à EN SERVICE ; un module sans preuve nommée commence par sa preuve, écrite dans sa fiche.
+
 ## Comment tout le monde en parle
 Format obligatoire : « <module> : <NIVEAU> (<chiffre mesuré>, <heure de la mesure>) ».
 Interdit : dire « en service », « ça marche », « c'est fait », « noté » sans la preuve de niveau 5 verte lue à l'instant.
@@ -94,7 +110,9 @@ Si on ne sait pas : dire le niveau prouvé le plus haut, rien de plus.
 
 ## Les modules officiels qui appliquent la charte
 Prometheus (règles d'enregistrement roles/verite/templates/regles_niveaux.yml.j2 : empire:module:niveau,
-empire:module:illisible, empire:modules:par_niveau, alerte ModuleDescend), Sloth (format natif des objectifs, règles et
+empire:module:illisible, empire:modules:par_niveau, alertes ModuleDescend et ModuleSousEnService),
+alertmanager-to-github (une issue par module sous EN SERVICE, fermée seule à EN SERVICE),
+Sloth (format natif des objectifs, règles et
 alertes SLO page et ticket), Nomad (copies en cours de chaque job), blackbox_exporter (canaris),
 Backstage (catalogue + Tech Insights scorecards qui bloquent EN SERVICE sans fiche complète, plugin Prometheus qui affiche
 le niveau live), Gatus (sondes RÉPOND), Alertmanager → ntfy (alerte instantanée à Ocyan sur toute baisse de niveau),

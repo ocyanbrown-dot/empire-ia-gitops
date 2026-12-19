@@ -1,0 +1,33 @@
+---
+# Stockage de Docker sur le disque dur de la tour (Ocyan 19/12 06:14Z, son oui écrit : « Déplacer le stockage Docker
+# avec les réglages officiels de Docker. Parfait aussi. »). Réglage officiel « data-root » de /etc/docker/daemon.json
+# (https://docs.docker.com/engine/daemon/#daemon-data-directory). Procédure approuvée : copie, vérification, puis
+# retrait de l'original. Base d'erreurs connues : docs/erreurs_connues/docker_data_root.md.
+
+# Contrainte matérielle : seule la tour a le SSD système de 116 Go presque plein ET le disque dur /mnt/hdd (ext4,
+# /dev/sdb1, 1,7 To libres). Le VPS garde Docker où il est.
+docker_data_root_hotes: [tour]
+# Chemin d'origine : écrit en dur aussi dans la tâche qui retire l'ancien contenu (jamais une variable vide dans rm).
+docker_data_root_ancien: /var/lib/docker
+docker_data_root_disque: /mnt/hdd
+# Unité de montage systemd du disque (systemd-escape --path --suffix=mount /mnt/hdd) : elle doit être permanente
+# (fstab ou fichier .mount), sinon Docker ne pourrait plus démarrer au prochain redémarrage.
+docker_data_root_unite_disque: mnt-hdd.mount
+docker_data_root_cible: /mnt/hdd/docker
+# overlay2 demande d_type : ext4 l'a toujours ; xfs seulement avec ftype=1 (vérifié par Docker lui-même au démarrage).
+docker_data_root_fs_acceptes: [ext4, xfs]
+docker_data_root_daemon_json: /etc/docker/daemon.json
+# Dépendance officielle de systemd (RequiresMountsFor=) : Docker attend le disque dur au démarrage au lieu de créer un
+# data-root vide sur le SSD, dans le dossier de montage resté vide.
+docker_data_root_dropin: /etc/systemd/system/docker.service.d/empire-data-root.conf
+# Repères root de la migration (reprise après un passage coupé, échec, copie vérifiée en attente du retrait).
+docker_data_root_etat: /var/lib/empire-docker-data-root
+# Place libre exigée sur le disque dur en plus de la taille de /var/lib/docker (10 Gio).
+docker_data_root_marge_octets: 10737418240
+# Attente du retour des conteneurs et du pilote docker de Nomad après le redémarrage de Docker (60 x 10 s = 10 min).
+docker_data_root_attente_essais: 60
+docker_data_root_attente_delai: 10
+# Agent Nomad de la tour (serveur et client : le rôle ne joue que sur la tour, son propre agent).
+docker_data_root_nomad: "http://{{ nomad_serveur_adresse | default('100.64.0.2') }}:4646"
+# Preuve lisible par godadmin, recopiée sur le VPS par le premier play de site.yml (etat/docker_data_root.txt).
+docker_data_root_preuve: "{{ dossier_empire }}/etat/docker_data_root.txt"

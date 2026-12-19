@@ -1,3 +1,14 @@
+## 19/12 06:40Z : session charte, règle 11, EN SERVICE seul point d'arrêt, poussée automatique (FOCUS point 4, point 6)
+
+Ocyan 19/12 06:14Z : « en service, c'est le seul moment où est-ce qu'on arrête de pousser un module vers l'étape
+supérieure » ; « Il faut que ça se fasse automatiquement » (issue #238).
+- docs/CHARTE_STATUTS.md : règle 11. Alerte ModuleSousEnService (niveau < 5 depuis 10 min, avec la session de la
+  fiche) ; 1re route d'Alertmanager vers alertmanager-to-github (pfnet-research, v0.3.2, module 582), job Nomad
+  verite-issues : une issue par module, fermée seule à EN SERVICE, rouverte s'il redescend.
+- Jeton : variable Nomad nomad/jobs/verite-issues posée par coordination_github depuis le fichier d'Ocyan.
+- Module 16 (ansible-pull) : preuve nommée, EN SERVICE par l'objectif Sloth ansible-pull-passage.
+- Tests : tests/test_pousse_en_service.py, outils/tests_prometheus/niveaux.yml (ALERTS du module 20).
+
 ## 19/12 05:00Z : session charte, charte des statuts v2, niveaux calculés en direct par Prometheus (FOCUS point 4, point 6)
 
 Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne… la mention doit changer en un

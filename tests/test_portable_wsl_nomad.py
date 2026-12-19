@@ -83,3 +83,24 @@ def test_donnees_passees_a_powershell_en_parametres_jamais_collees_dans_le_scrip
     pf = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]
     assert pf["parameters"]["Regles"] == "{{ portable_wsl_ports_entrants }}"
     assert "param(" in pf["script"]
+
+
+def test_regle_hyperv_deja_posee_reconnue():
+    """Relevé du 19/12 06:10:19Z (etat/portable_wsl_etat.txt) : Windows rend l'adresse distante des règles Hyper-V en
+    masque, jamais en /10. Comparée à « /10 », la règle était retirée puis reposée à chaque passage. La comparaison
+    porte sur le réseau seulement (aucun masque écrit en dur : la barrière des adresses le prendrait pour une IP)."""
+    taches = yaml.safe_load(lire("roles/portable_windows/tasks/wsl.yml"))
+    script = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]["script"]
+    assert "-like '100.64.0.0/*'" in script
+    assert "-eq '100.64.0.0/10'" not in script
+
+
+def test_amorcage_applique_les_roles_root_une_fois_tant_que_nomad_manque():
+    """Relevé du 19/12 06:29Z : minuterie gitops_racine active depuis 06:10Z, mais nomad toujours absent d'Ubuntu. Le
+    passage root commence par un essai à blanc, qui ne peut pas réussir sur un Ubuntu vierge. La tour et le VPS ont eu
+    leur première application pour de vrai (« sudo une dernière fois ») : Ubuntu aussi, rejouée tant que nomad manque."""
+    w = lire("roles/portable_windows/tasks/wsl.yml")
+    taches = yaml.safe_load(w)
+    a = [t for t in taches if "première fois" in t.get("name", "")][0]["ansible.windows.win_command"]
+    assert "test -x /usr/bin/nomad" in a and "--tags root" in a and "--check" not in a
+    assert "historique.log" in w  # le relevé dit comment les passages root ont fini

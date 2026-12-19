@@ -761,24 +761,67 @@ def t_hors_nomad_exception(racine):
     return fautes
 
 
-PLAFONDS_NOMAD = {"vps": 30, "tour": 85, "portable": 85}
+SOURCE_PLAFONDS = "roles/eau/defaults/main.yml"
+def t_nomad_serveurs_impair(racine):
+    """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
+    Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
+    tolèrent pas plus que 3. Le groupe nomad_serveurs de l'inventaire a donc toujours un nombre impair de serveurs."""
+    inv = yaml.safe_load(lire(racine, "inventory/hosts.yml")) or {}
+    serveurs = list((((inv.get("all") or {}).get("children") or {}).get("nomad_serveurs") or {}).get("hosts") or {})
+    if not serveurs:
+        return ["inventory/hosts.yml : aucun serveur Nomad (groupe nomad_serveurs)"]
+    if len(serveurs) % 2 == 0:
+        return ["inventory/hosts.yml : %d serveurs Nomad (%s), nombre pair ; il faut un nombre impair (1, 3, 5) pour "
+                "tolérer une panne sans perdre le quorum" % (len(serveurs), ", ".join(serveurs))]
+    return []
+
 
 
 def t_nomad_reglages(racine):
     """[R-18] point 1 : le rôle nomad impose spread par l'API à chaque passage (default_scheduler_config n'est lu qu'au
-    premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds."""
+    premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds lus dans
+    leur seule source (eau_plafonds_pct, [F-26]), jamais recopiés."""
     fautes = []
     taches = lire(racine, "roles/nomad/tasks/main.yml")
     for m in ("/v1/operator/scheduler/configuration", "-scheduler-algorithm=spread", "-memory-oversubscription=true",
               "cpu.totalcompute"):
         if m not in taches:
             fautes.append("roles/nomad/tasks/main.yml : « %s » absent (spread imposé par l'API, puissance mesurée)" % m)
-    defauts = lire(racine, "roles/nomad/defaults/main.yml")
-    for appareil, pct in PLAFONDS_NOMAD.items():
-        if not re.search(r"(?m)^\s+%s: %d\b" % (appareil, pct), defauts):
-            fautes.append("roles/nomad/defaults/main.yml : plafond %s %d %% absent (nomad_plafonds_cpu)" % (appareil, pct))
     if "nomad_cpu_reserve_mesuree" not in lire(racine, "roles/nomad/templates/nomad.hcl.j2"):
         fautes.append("roles/nomad/templates/nomad.hcl.j2 : la réservation CPU ne vient pas de la puissance mesurée")
+    return fautes
+
+
+RE_PLAFOND_ECRIT = re.compile(r"(?m)^\s*(?:[a-z_]*plafond[a-z_]*|vps|tour|portable):\s*\d+\s*$")
+DEFAUTS_PLAFONDS_LUS = ("roles/nomad/defaults/main.yml", "roles/portable_windows/defaults/main.yml")
+RE_CLIENT = re.compile(r"(?m)^client\s*\{")
+RE_RESERVE_CPU = re.compile(r"(?ms)^\s*reserved\s*\{[^}]*?^\s*cpu\s*=\s*\{\{\s*([a-z_]+_cpu_reserve_mesuree)\b")
+
+
+def t_nomad_reserve(racine):
+    """Ocyan 19/12 03:26Z « c'est pas gitops qui devrait dire à Nomad de replacer son travail. Nomad, il devrait être
+    autonome. Puis respecter les limites » : chaque config de client Nomad (roles/*/templates/nomad.hcl.j2 avec un bloc
+    client) a un bloc reserved dont le CPU vient de la puissance mesurée par Nomad x (100 - plafond) %, pour que Nomad
+    n'alloue jamais plus que le plafond de la machine ; les plafonds y sont lus dans leur seule source
+    (roles/eau/defaults/main.yml, [F-26]), jamais écrits une seconde fois."""
+    fautes = []
+    gabarits = sorted(glob.glob(os.path.join(racine, "roles/*/templates/nomad.hcl.j2")))
+    if not gabarits:
+        return ["aucune config de client Nomad (roles/*/templates/nomad.hcl.j2)"]
+    for g in gabarits:
+        texte = open(g, encoding="utf-8").read()
+        if not RE_CLIENT.search(texte):
+            continue
+        if not RE_RESERVE_CPU.search(texte):
+            fautes.append("%s : client Nomad sans bloc reserved { cpu = <puissance mesurée x (100 - plafond) %%> } ; "
+                          "Nomad pourrait allouer toute la machine au-delà de son plafond" % os.path.relpath(g, racine))
+    for d in DEFAUTS_PLAFONDS_LUS:
+        texte = lire(racine, d)
+        if SOURCE_PLAFONDS not in texte or "eau_plafonds_pct" not in texte:
+            fautes.append("%s : plafonds pas lus dans %s (eau_plafonds_pct, une seule source)" % (d, SOURCE_PLAFONDS))
+        for m in RE_PLAFOND_ECRIT.finditer(texte):
+            fautes.append("%s : plafond écrit une seconde fois (« %s ») ; le lire dans %s"
+                          % (d, m.group(0).strip(), SOURCE_PLAFONDS))
     return fautes
 
 
@@ -793,8 +836,8 @@ def t_portable_pause(racine):
                       "sans machine imposée ne l'atteint pas")
     if "portable_cpu_reserve_mesuree" not in gabarit:
         fautes.append("portable_windows nomad.hcl.j2 : réservation CPU absente (plafond 85 %)")
-    if not re.search(r"(?m)^portable_plafond_cpu: 85$", lire(racine, "roles/portable_windows/defaults/main.yml")):
-        fautes.append("portable_windows defaults : plafond 85 % absent (portable_plafond_cpu)")
+    if "eau_plafonds_pct.portable" not in lire(racine, "roles/portable_windows/defaults/main.yml"):
+        fautes.append("portable_windows defaults : plafond du portable pas lu dans eau_plafonds_pct (portable_plafond_cpu)")
     taches = lire(racine, "roles/portable_windows/tasks/main.yml")
     if "node drain -self -enable" not in taches or "AcOnline" not in taches:
         fautes.append("portable_windows : pause au débranchement absente (drain -enable sur l'événement 105, AcOnline)")
@@ -1058,6 +1101,52 @@ def t_charte_v2(racine):
             fautes.append("règle 8 : niveau %s sans sa preuve ou son exemple" % nom)
     if "les valeurs EN SERVICE ne doivent pas être écrite par personne" not in re.sub(r"\s+", " ", lire(racine, "docs/RAPPELS.md")):
         fautes.append("docs/RAPPELS.md : règle [R-24] (mots d'Ocyan du 19/12 03:51Z) absente")
+    return fautes + pousse_en_service(racine, fiches, regles, charte)
+
+
+def rendre_alertmanager(racine):
+    """alertmanager.yml rendu comme Ansible le rend, avec ntfy et Hermes branchés (toutes les routes présentes)."""
+    import jinja2
+    gabarit = lire(racine, "roles/verite/templates/alertmanager.yml.j2")
+    return yaml.safe_load(jinja2.Environment(trim_blocks=True).from_string(gabarit).render(
+        verite_ntfy={"url": "http://n", "topic": "t", "user": "", "mdp": ""}, verite_ntfy_tour="http://n",
+        verite_hermes_webhook_jeton="j", verite_hermes_webhook_url="http://h", verite_issues_port=9096,
+        verite_issues_depot="o/r"))
+
+
+def pousse_en_service(racine, fiches, regles, charte):
+    """Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
+    un module ») : tout module décidé sous EN SERVICE a son issue, ouverte et fermée par Alertmanager, sans personne."""
+    fautes = []
+    if "EN SERVICE est le seul niveau où l'on arrête de pousser un module" not in charte:
+        fautes.append("règle 11 : docs/CHARTE_STATUTS.md ne dit pas qu'EN SERVICE est le seul arrêt")
+    alerte = [r for r in regles if r.get("alert") == "ModuleSousEnService"]
+    if not alerte or "empire:module:niveau < 5" not in alerte[0]["expr"] or "group_left(session)" not in alerte[0]["expr"]:
+        fautes.append("règle 11 : alerte ModuleSousEnService (niveau < 5, avec sa session) absente")
+    decides = {str(m["numero"]) for m in fiches if m["decision"] == "décidé" and "retire" not in m}
+    sessions = {r["labels"]["numero"] for r in regles if r.get("record") == "empire:module:session"}
+    if sessions != decides:
+        fautes.append("règle 11 : %d modules décidés, %d sessions de poussée" % (len(decides), len(sessions)))
+    try:
+        am = rendre_alertmanager(racine)
+    except Exception as e:  # gabarit illisible : faute, pas plantage
+        return fautes + ["règle 11 : alertmanager.yml.j2 illisible (%s)" % e]
+    routes = am.get("route", {}).get("routes") or []
+    i = next((k for k, r in enumerate(routes) if r.get("matchers") == ['alertname="ModuleSousEnService"']), None)
+    # Avant toute route générale (Hermes pour toute alerte, ntfy) et sans continue : ces quelque 200 alertes ne
+    # partent que vers les issues.
+    generale = next((k for k, r in enumerate(routes) if not any("ModuleSousEnService" in m or "SondeGatusRouge" in m
+                                                               or "Watchdog\"" in m and "!=" not in m
+                                                               for m in r.get("matchers", []))), len(routes))
+    if i is None or i > generale or routes[i].get("receiver") != "issues-github" or routes[i].get("continue") \
+            or routes[i].get("group_by") != ["numero"]:
+        fautes.append("règle 11 : Alertmanager ne donne pas ModuleSousEnService, groupée par numéro, sans continue et "
+                      "avant les routes générales, au récepteur issues-github")
+    recepteurs = {r["name"]: r for r in am.get("receivers", [])}
+    web = (recepteurs.get("issues-github") or {}).get("webhook_configs") or [{}]
+    if "/v1/webhook?owner=" not in web[0].get("url", "") or not web[0].get("send_resolved"):
+        fautes.append("règle 11 : récepteur issues-github sans webhook alertmanager-to-github ou sans send_resolved "
+                      "(l'issue ne se fermerait pas à EN SERVICE)")
     return fautes
 
 def t_fichiers_avant_validation(racine):
@@ -1097,7 +1186,9 @@ TESTS = {
     "nomad_par_defaut": t_nomad_par_defaut,
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
+    "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "portable_pause": t_portable_pause,
+    "nomad_reserve": t_nomad_reserve,
     "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
@@ -1159,6 +1250,17 @@ FIXTURES_PY = [
                'gatus_results_endpoint_success{name=~\\"prefect-worker.*\\"}')),
     ("charte_v2", "niveau RÉPOND sans son exemple",
      remplacer("docs/CHARTE_STATUTS.md", "   Exemple : Prometheus répond", "   Prometheus répond")),
+    ("charte_v2", "règle 11 : issue jamais fermée à EN SERVICE",
+     remplacer("roles/verite/templates/alertmanager.yml.j2",
+               "/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}\"\n        send_resolved: true",
+               "/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}\"\n        send_resolved: false")),
+    ("charte_v2", "règle 11 : ModuleSousEnService part aussi sur ntfy et Hermes",
+     remplacer("roles/verite/templates/alertmanager.yml.j2", "      receiver: issues-github\n      group_by: [numero]",
+               "      receiver: issues-github\n      continue: true\n      group_by: [numero]")),
+    ("charte_v2", "règle 11 : la route générale de Hermes passe avant ModuleSousEnService",
+     remplacer("roles/verite/templates/alertmanager.yml.j2", "    - matchers: ['alertname=\"ModuleSousEnService\"']",
+               "    - matchers: ['alertname!=\"Watchdog\"']\n      receiver: ntfy\n      continue: true\n"
+               "    - matchers: ['alertname=\"ModuleSousEnService\"']")),
     ("porte_llm_unique", "décision 3 remise en question dans le plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière",
                "La porte LLM unique : à trancher")),
@@ -1170,6 +1272,9 @@ FIXTURES_PY = [
      remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
     ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
+    ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
+     remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
+               "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n")),
     ("nomad_reglages", "ordonnanceur binpack au lieu de spread",
      remplacer("roles/nomad/tasks/main.yml", "-scheduler-algorithm=spread", "-scheduler-algorithm=binpack")),
     ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
@@ -1190,6 +1295,10 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
      remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
+    ("nomad_reserve", "client Nomad sans bloc reserved",
+     remplacer("roles/nomad/templates/nomad.hcl.j2", "  reserved {", "  sans_reserve {")),
+    ("nomad_reserve", "plafond recopié dans le rôle nomad",
+     remplacer("roles/nomad/defaults/main.yml", "nomad_adresse_locale:", "nomad_plafond_tour: 85\nnomad_adresse_locale:")),
     ("vps_epargne", "job Nomad qui peut atterrir sur le VPS",
      remplacer("nomad/jobs/verite-sloth.nomad.hcl", 'value     = "leger"', 'value     = "rien"')),
     ("source_unique", "SLI de Sloth qui recalcule le CPU à côté",

@@ -87,8 +87,9 @@ job "backstage-image" {
       }
 
       config {
-        image   = "node:${local.node_image}"
-        command = "sh"
+        image          = "node:${local.node_image}"
+        cpu_hard_limit = true
+        command        = "sh"
         # Les trois commandes de la doc officielle, dans l'ordre (en tête de packages/backend/Dockerfile).
         args = ["-c", "cd /alloc/app && yarn install --immutable && yarn tsc && yarn build:backend"]
       }

@@ -21,6 +21,11 @@ tailscale_args: "--login-server={{ maillage_url }} --hostname={{ maillage_nom | 
 # Nomad (répartition automatique du travail)
 nomad_datacenter: empire
 nomad_serveur_adresse: "100.64.0.2"   # tour dans le maillage Headscale
+# Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : adresses de maillage de tous les serveurs du cluster (groupe
+# nomad_serveurs de l'inventaire, toujours en nombre impair). Les clients les connaissent toutes.
+nomad_serveurs_adresses: "{{ groups['nomad_serveurs'] | map('extract', hostvars, 'maillage_ip') | list }}"
+# Délais de Raft des serveurs (1 = défaut de Nomad). À relever seulement sur une mesure, docs/erreurs_connues/nomad.md.
+nomad_raft_multiplier: 1
 nomad_classe: calcul
 nomad_cpu_reserve: 200
 nomad_memoire_reserve: 512

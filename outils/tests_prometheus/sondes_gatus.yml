@@ -1,0 +1,21 @@
+# Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : une sonde Gatus rouge depuis 10 min
+# devient une alerte SondeGatusRouge ; Alertmanager la porte à Hermes seulement quand elle est nouvelle.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{job="gatus",machine="vps",key="chaine_squelette",group="chaine",name="squelette",type="EXTERNAL"}'
+        values: '0x30'
+      - series: 'gatus_results_endpoint_success{job="gatus",machine="vps",key="hermes_api",group="hermes",name="api",type="HTTP"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SondeGatusRouge
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: SondeGatusRouge
+        exp_alerts:
+          - exp_labels: {job: gatus, machine: vps, key: chaine_squelette, group: chaine, name: squelette, type: EXTERNAL,
+                         severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus chaine/squelette rouge depuis 10 min."}

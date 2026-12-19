@@ -89,6 +89,7 @@ job "trivy" {
       # Cache persistant de chaque machine (/home/godadmin/.cache/trivy) : la base des failles n'est retéléchargée
       # que quand elle est périmée (une fois par jour), depuis mirror.gcr.io, le dépôt par défaut sans limite de débit
       # (#7938). --scanners vuln seulement : les secrets sont le travail de TruffleHog.
+      # /mnt/hdd/docker : nouveau dossier de Docker sur la tour (rôle docker_data_root, 19/12), sauté comme /var/lib/docker.
       config {
         command = "local/trivy"
         args = ["rootfs", "/",
@@ -97,7 +98,7 @@ job "trivy" {
                 "--format", "json",
                 "--output", "${NOMAD_ALLOC_DIR}/data/trivy.json",
                 "--cache-dir", "/home/godadmin/.cache/trivy",
-                "--skip-dirs", "/run,/tmp,/var/tmp,/snap,/var/lib/docker,/var/lib/containerd,/opt/nomad/data,/home/*/.cache",
+                "--skip-dirs", "/run,/tmp,/var/tmp,/snap,/var/lib/docker,/mnt/hdd/docker,/var/lib/containerd,/opt/nomad/data,/home/*/.cache",
                 "--parallel", "1",
                 "--timeout", "45m",
                 "--no-progress",

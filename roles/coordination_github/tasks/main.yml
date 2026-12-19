@@ -69,12 +69,48 @@
   when: github_jeton.stat.exists
 
 # Lu sur l'hôte (slurp), pas par lookup : un lookup lirait le fichier du contrôleur, qui peut être la tour (18/12).
-- name: Jeton GitHub lu sur l'hôte (jamais dans Git, jamais copié ailleurs)
+- name: Jeton GitHub lu sur l'hôte (jamais dans Git ; seule copie, la variable Nomad de verite-issues)
   ansible.builtin.slurp:
     src: "{{ github_jeton_fichier }}"
   register: github_jeton_lu
   no_log: true
   when: github_jeton.stat.exists
+
+# Règle 11 de la charte (Ocyan 19/12 06:14Z) : alertmanager-to-github (job Nomad verite-issues) ouvre et ferme les
+# issues des modules sous EN SERVICE avec ce jeton. Méthode des secrets de Nomad (variables, chiffrées par le serveur,
+# lues par ce seul job) ; posée seulement si elle diffère (passage idempotent).
+- name: Variable Nomad nomad/jobs/verite-issues actuelle (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "{{ coordination_nomad }}/v1/var/nomad/jobs/verite-issues"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: coordination_var_issues
+  failed_when: false
+  check_mode: false
+  no_log: true
+  when: github_jeton.stat.exists
+  tags: [molecule-notest]
+
+- name: Jeton posé dans la variable Nomad du job verite-issues s'il diffère
+  ansible.builtin.uri:
+    url: "{{ coordination_nomad }}/v1/var/nomad/jobs/verite-issues"
+    method: PUT
+    body_format: json
+    body:
+      Path: nomad/jobs/verite-issues
+      Items: {github_token: "{{ github_jeton_lu.content | b64decode | trim }}"}
+    status_code: 200
+    timeout: 15
+  changed_when: true
+  no_log: true
+  when:
+    - github_jeton.stat.exists
+    - not ansible_check_mode
+    - coordination_var_issues.status | default(0) in [200, 404]
+    - (coordination_var_issues.json.Items.github_token | default('') if coordination_var_issues.status == 200 else '')
+      != (github_jeton_lu.content | b64decode | trim)
+  tags: [molecule-notest]
 
 - name: Issues ouvertes du dépôt lues avec le jeton (qui tient quoi, questions pour Ocyan)
   ansible.builtin.uri:

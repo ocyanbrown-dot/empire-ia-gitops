@@ -113,27 +113,34 @@
       foreach ($p in $Regles) {
         $nom = "EmpireIA-WSL-$($p.nom)"
         $e = Get-NetFirewallHyperVRule -Name $nom -ErrorAction SilentlyContinue
-        if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and "$($e.RemoteAddresses)" -eq '100.64.0.0/10') { continue }
+        # Windows rend l'adresse en masque, pas en /10 (relevé du 19/12 06:10Z) : on compare le réseau seulement. Une
+        # seule adresse distante est jamais posée par cette tâche, celle du maillage.
+        $deja = "$($e.RemoteAddresses)" -like '100.64.0.0/*'
+        if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and $deja) { continue }
         if ($e) { Remove-NetFirewallHyperVRule -Name $nom }
         New-NetFirewallHyperVRule -Name $nom -DisplayName $nom -Direction Inbound -VMCreatorId $vm -Protocol TCP `
           -LocalPorts $p.ports -RemoteAddresses 100.64.0.0/10 | Out-Null
         $Ansible.Changed = $true
       }
 
-# Première fois seulement : Ubuntu s'applique ensuite lui-même en root (rôle gitops_racine, minuterie chaque minute,
-# comme la tour et le VPS). Commandes officielles seulement : pip (ansible-core figé), git, ansible-galaxy (collections
-# figées de requirements.yml : ansible-pull ne les installe pas), ansible-playbook ; dépôt public lu en HTTPS.
-- name: Ubuntu prend en charge ses propres passages root (gitops_racine posé une fois)
+# Première fois seulement, comme la tour et le VPS l'ont eu (« sudo une dernière fois pour l'installer ») : les rôles
+# root d'Ubuntu (gitops_racine, puis nomad) appliqués une fois pour de vrai. Ensuite Ubuntu s'applique lui-même (minuterie
+# gitops_racine chaque minute), et son passage commence par un essai à blanc, qui ne peut pas réussir sur un Ubuntu
+# vierge (paquet nomad absent d'un dépôt apt pas encore posé). Rejoué tant que nomad n'est pas installé.
+# Commandes officielles seulement : pip (ansible-core figé), git, ansible-galaxy (collections figées de
+# requirements.yml : ansible-pull ne les installe pas), ansible-playbook ; dépôt public lu en HTTPS.
+- name: Ubuntu, rôles root appliqués une première fois (gitops_racine, nomad)
   ansible.windows.win_command: >-
     "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec bash -c
-    "test -e /etc/systemd/system/empire-gitops-racine.timer && exit 0;
+    "test -x /usr/bin/nomad && test -e /etc/systemd/system/empire-gitops-racine.timer && exit 0;
     set -e; A=/opt/empire-amorce; D=/var/lib/empire-ia-gitops-amorce;
     apt-get update -q; apt-get install -y -q python3-venv git;
-    python3 -m venv $A; $A/bin/pip install -q ansible-core=={{ portable_wsl_ansible_core }};
+    test -x $A/bin/ansible-playbook || python3 -m venv $A;
+    $A/bin/pip install -q ansible-core=={{ portable_wsl_ansible_core }};
     rm -rf $D; git clone -q -b valide {{ portable_wsl_depot }} $D; cd $D;
     $A/bin/ansible-galaxy collection install -r requirements.yml -p $A/collections;
     ANSIBLE_COLLECTIONS_PATH=$A/collections $A/bin/ansible-playbook -i inventory/hosts.yml site.yml
-    --limit portable_linux --tags gitops_racine -e ansible_connection=local"
+    --limit portable_linux --tags root -e ansible_connection=local"
   register: portable_wsl_amorce
   changed_when: "'PLAY RECAP' in portable_wsl_amorce.stdout"
   timeout: 900
@@ -191,6 +198,7 @@
         ForEach-Object { "$($_.Name) $($_.LocalPorts) $($_.RemoteAddresses)" } | Out-String).Trim()
       "gitops_racine : $((& $w --distribution $d --user root --exec systemctl is-active empire-gitops-racine.timer | Out-String).Trim())"
       "gitops_racine_dernier :"; (& $w --distribution $d --user root --exec tail -n 15 /var/log/empire-gitops-racine/dernier.txt | Out-String).Trim()
+      "gitops_racine_historique :"; (& $w --distribution $d --user root --exec tail -n 25 /var/log/empire-gitops-racine/historique.log | Out-String).Trim()
       "nomad_client :"; (& $w --distribution $d --exec nomad node status -self -address={{ portable_wsl_nomad_adresse }} | Out-String).Trim()
   register: portable_wsl_releve
   check_mode: false
@@ -200,7 +208,10 @@
   ansible.builtin.copy:
     content: >-
       {{ ((portable_wsl_releve.output | default([]))
-          + (portable_wsl_releve.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
+          + (portable_wsl_releve.error | default([]) | map(attribute='output', default='') | list)
+          + ['amorcage (rc ' ~ (portable_wsl_amorce.rc | default('sauté')) ~ ') :',
+             ((portable_wsl_amorce.stdout | default('')) ~ (portable_wsl_amorce.stderr | default('')))[-1500:]])
+         | join('\n') }}
     dest: "{{ portable_wsl_etat }}"
     mode: "0644"
   delegate_to: vps

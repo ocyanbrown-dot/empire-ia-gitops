@@ -6,9 +6,43 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   routes:
+    # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : Hermes est réveillé par une
+    # alerte NOUVELLE, plus par un battement toutes les 30 min (heartbeat-ame, #213). Une alerte qui dure ne le relance
+    # qu'une fois par 24 h ; send_resolved: false, une alerte qui se tait ne le réveille pas.
+    # Sondes Gatus rouges : Hermes seul (Gatus prévient déjà Ocyan sur ntfy pour ses sondes), un seul groupe.
+    # Sans jeton (Hermes pas encore branché), ces alertes ne partent nulle part : jamais un doublon de Gatus sur ntfy.
+    - matchers: ['alertname="SondeGatusRouge"']
+      receiver: {{ 'hermes' if verite_hermes_webhook_jeton | default('') | length > 0 else 'silence' }}
+      group_by: [alertname]
+      group_wait: 1m
+      group_interval: 15m
+      repeat_interval: 24h
+    # Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
+    # un module ») : une issue par module sous EN SERVICE (groupe = numéro du module), ouverte, fermée et rouverte par
+    # alertmanager-to-github. Avant la route de Hermes, sans continue : ni ntfy ni Hermes ne reçoivent ces quelque 200 alertes ;
+    # la descente, elle, part déjà sur ntfy par ModuleDescend.
+    - matchers: ['alertname="ModuleSousEnService"']
+      receiver: issues-github
+      group_by: [numero]
+      group_wait: 1m
+      group_interval: 10m
+      repeat_interval: 24h
+{% if verite_hermes_webhook_jeton | default('') | length > 0 %}
+    # Toute autre alerte (sauf Watchdog) : à Hermes pour la cause, ET encore à ntfy pour Ocyan (continue). Un seul
+    # groupe (verificateur, étiquette externe de Prometheus sur chaque alerte) : un réveil de Hermes pour l'ensemble, pas
+    # un par alerte (19/12 06:27Z : 11 groupes = 11 passages du modèle en même temps au premier envoi).
+    - matchers: ['alertname!="Watchdog"']
+      receiver: hermes
+      continue: true
+      group_by: [verificateur]
+      group_wait: 1m
+      group_interval: 15m
+      repeat_interval: 24h
+{% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
       repeat_interval: 10m
+    - receiver: ntfy
 # Une machine muette rend fausses toutes ses autres alertes : seule MachineMuette part pour cette machine.
 inhibit_rules:
   - source_matchers: ['alertname="MachineMuette"']
@@ -25,4 +59,23 @@ receivers:
         http_config:
           basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}
 {% endif %}
+{% endif %}
+  # Récepteur sans envoi (modèle officiel d'Alertmanager pour ne rien notifier).
+  - name: silence
+  # alertmanager-to-github (pfnet-research, module 582), job Nomad verite-issues sur la tour, 127.0.0.1 seulement.
+  # send_resolved: true : l'alerte résolue (module EN SERVICE) ferme l'issue.
+  - name: issues-github
+    webhook_configs:
+      - url: "http://127.0.0.1:{{ verite_issues_port }}/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}"
+        send_resolved: true
+{% if verite_hermes_webhook_jeton | default('') | length > 0 %}
+  # Route webhook officielle de Hermes (plateforme webhook, route « alertes ») sur le maillage du VPS. Jeton lu sur le
+  # VPS, jamais dans Git.
+  - name: hermes
+    webhook_configs:
+      - url: "{{ verite_hermes_webhook_url }}"
+        send_resolved: false
+        http_config:
+          http_headers:
+            X-Gitlab-Token: {secrets: ["{{ verite_hermes_webhook_jeton }}"]}
 {% endif %}

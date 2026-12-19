@@ -1,0 +1,159 @@
+---
+# Retrait de l'ancien contenu de /var/lib/docker (procédure approuvée par Ocyan : copie, vérification, puis retrait).
+# Seulement quand la copie a été vérifiée (repère « verifie »), que Docker lit son dossier sur le disque dur, que les
+# conteneurs hors Nomad qui repartent seuls (dont Langfuse) sont revenus et que le pilote docker de Nomad est sain.
+# Sinon rien n'est retiré : le passage root suivant regarde de nouveau (le repère reste).
+- name: Copie vérifiée en attente du retrait ?
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_etat }}/verifie"
+  register: docker_data_root_verifie
+
+- name: Retrait de l'ancien dossier, après vérification du résultat
+  when: docker_data_root_verifie.stat.exists
+  block:
+    - name: Conteneurs attendus (écrits juste avant l'arrêt de Docker)
+      ansible.builtin.slurp:
+        src: "{{ docker_data_root_etat }}/conteneurs_avant.json"
+      register: docker_data_root_attendus_lus
+
+    - name: Attendus
+      ansible.builtin.set_fact:
+        docker_data_root_attendus: "{{ docker_data_root_attendus_lus.content | b64decode | from_json }}"
+
+    - name: Conteneurs revenus (attente de 10 min au plus avec les réglages par défaut)
+      ansible.builtin.command:
+        argv: [docker, ps, --format, "{{ '{{' }}.Names{{ '}}' }}"]
+      register: docker_data_root_apres_ps
+      changed_when: false
+      failed_when: false
+      until: >-
+        docker_data_root_apres_ps.rc == 0
+        and (docker_data_root_attendus.attendus | difference(docker_data_root_apres_ps.stdout_lines) | length) == 0
+      retries: "{{ docker_data_root_attente_essais }}"
+      delay: "{{ docker_data_root_attente_delai }}"
+
+    - name: Agent Nomad de la tour (identifiant de son nœud)
+      ansible.builtin.uri:
+        url: "{{ docker_data_root_nomad }}/v1/agent/self"
+        timeout: 15
+      register: docker_data_root_nomad_agent
+      failed_when: false
+
+    - name: Pilote docker de Nomad sain sur la tour (Nomad relit Docker toutes les 30 s)
+      ansible.builtin.uri:
+        url: "{{ docker_data_root_nomad }}/v1/node/{{ docker_data_root_nomad_agent.json.stats.client.node_id | default('inconnu') }}"
+        timeout: 15
+      register: docker_data_root_nomad_noeud
+      failed_when: false
+      until: docker_data_root_nomad_noeud.json.Drivers.docker.Healthy | default(false) | bool
+      retries: "{{ docker_data_root_attente_essais }}"
+      delay: "{{ docker_data_root_attente_delai }}"
+
+    - name: Dossier lu par Docker, réglage et montages sous /var/lib/docker
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.DockerRootDir{{ '}}' }}"]
+      register: docker_data_root_fin_info
+      changed_when: false
+      failed_when: false
+
+    - name: Montages restants sous /var/lib/docker (aucun attendu)
+      ansible.builtin.command:
+        argv: [findmnt, -rn, -o, TARGET]
+      register: docker_data_root_fin_montages
+      changed_when: false
+      failed_when: false
+
+    - name: Volumes liés par bind remontés sous le nouveau dossier, mêmes dossiers du disque dur
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          docker volume ls -q | xargs -r docker volume inspect
+        executable: /bin/bash
+      register: docker_data_root_fin_volumes
+      changed_when: false
+      failed_when: false
+
+    - name: Conditions du retrait
+      ansible.builtin.set_fact:
+        docker_data_root_manquants: "{{ docker_data_root_attendus.attendus | difference(docker_data_root_apres_ps.stdout_lines | default([])) }}"
+        docker_data_root_nomad_sain: "{{ docker_data_root_nomad_noeud.json.Drivers.docker.Healthy | default(false) | bool }}"
+        docker_data_root_restants: >-
+          {{ docker_data_root_fin_montages.stdout_lines | default([]) | select('match', '^/var/lib/docker(/|$)') | list }}
+        docker_data_root_lies_apres: >-
+          {{ ((docker_data_root_fin_volumes.stdout | default('', true) | trim | default('[]', true)) | from_json)
+             | selectattr('Driver', 'equalto', 'local') | selectattr('Options') | selectattr('Options.device', 'defined') | list }}
+
+    - name: Retrait permis ?
+      ansible.builtin.set_fact:
+        docker_data_root_retirer: >-
+          {{ docker_data_root_fin_info.rc == 0 and docker_data_root_fin_info.stdout | trim == docker_data_root_cible
+             and docker_data_root_manquants | length == 0 and docker_data_root_nomad_sain | bool
+             and docker_data_root_restants | length == 0
+             and (docker_data_root_lies_apres | map(attribute='Mountpoint') | reject('match', '^' ~ docker_data_root_cible ~ '/') | list | length) == 0
+             and (docker_data_root_lies_apres | map(attribute='Options.device') | sort)
+                 == (docker_data_root_lies | map(attribute='Options.device') | sort) }}
+
+    # Garde du chemin : le retrait vise le chemin littéral /var/lib/docker (jamais une variable qui pourrait être vide),
+    # garde le dossier lui-même (-mindepth 1) et ne traverse aucun montage (-xdev, rm --one-file-system), en plus du
+    # contrôle « aucun montage restant » ci-dessus : les données de Langfuse sur le disque dur ne peuvent pas être visées.
+    - name: Garde, chemin retiré égal à /var/lib/docker
+      ansible.builtin.assert:
+        that:
+          - docker_data_root_ancien == '/var/lib/docker'
+          - docker_data_root_cible != docker_data_root_ancien
+          - not docker_data_root_cible.startswith('/var/lib/docker')
+        quiet: true
+      when: docker_data_root_retirer | bool
+
+    # Essai du 19/12 : -xdev et --one-file-system comparent le numéro de périphérique ; un montage lié du MÊME disque
+    # serait traversé. La table des montages est donc relue dans la même commande, juste avant le retrait.
+    - name: Ancien contenu de /var/lib/docker retiré (le dossier reste, aucun montage traversé)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          if findmnt -rn -o TARGET | grep -E '^/var/lib/docker(/|$)'; then echo "montage encore sous /var/lib/docker : rien retiré"; exit 3; fi
+          find /var/lib/docker -xdev -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system -- {} +
+        executable: /bin/bash
+      register: docker_data_root_retrait
+      changed_when: true
+      when: docker_data_root_retirer | bool
+
+    - name: Copie vérifiée retirée de l'attente
+      ansible.builtin.file:
+        path: "{{ docker_data_root_etat }}/verifie"
+        state: absent
+      when: docker_data_root_retirer | bool
+
+    - name: Place sur le SSD et sur le disque dur après
+      ansible.builtin.command:
+        argv: [df, -h, /, "{{ docker_data_root_disque }}"]
+      register: docker_data_root_df
+      changed_when: false
+      failed_when: false
+
+    - name: Résultat noté dans la preuve
+      ansible.builtin.set_fact:
+        docker_data_root_lignes: >-
+          {{ docker_data_root_lignes
+             + ['DockerRootDir lu : ' ~ (docker_data_root_fin_info.stdout | default('?') | trim),
+                'conteneurs en marche avant : ' ~ docker_data_root_attendus.avant ~ ' ; après : '
+                ~ (docker_data_root_apres_ps.stdout_lines | default([]) | length),
+                'attendus hors Nomad (always, unless-stopped) : ' ~ (docker_data_root_attendus.attendus | join(', ')),
+                'manquants : ' ~ (docker_data_root_manquants | join(', ') or 'aucun'),
+                'pilote docker de Nomad sain : ' ~ docker_data_root_nomad_sain,
+                'volumes liés par bind (Langfuse), dossiers du disque dur : '
+                ~ (docker_data_root_lies_apres | map(attribute='Options.device') | join(', ') or 'aucun'),
+                'leurs points de montage : ' ~ (docker_data_root_lies_apres | map(attribute='Mountpoint') | join(', ') or 'aucun'),
+                'montages restants sous ' ~ docker_data_root_ancien ~ ' : ' ~ (docker_data_root_restants | join(', ') or 'aucun'),
+                ('ancien contenu de ' ~ docker_data_root_ancien ~ ' retiré : code ' ~ docker_data_root_retrait.rc)
+                if docker_data_root_retirer | bool else
+                ('ancien contenu gardé (conditions du retrait pas toutes réunies), regardé de nouveau au passage root suivant'),
+                'df -h après :']
+             + (docker_data_root_df.stdout_lines | default([])) }}
+
+    - name: Preuve écrite
+      ansible.builtin.import_tasks: preuve.yml
+
+    - name: Constat
+      ansible.builtin.debug:
+        msg: "docker_data_root={{ 'fait' if docker_data_root_retirer | bool else 'attente_retrait' }}"

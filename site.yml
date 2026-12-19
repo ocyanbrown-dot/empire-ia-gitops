@@ -44,7 +44,10 @@
         src: "{{ item.src }}"
       # [R-18] Bilan de la minuterie root de la tour (rôle nomad, serveur Nomad) ajouté ici et pas dans group_vars :
       # changer group_vars ferait rejouer tous les plays root.
-      loop: "{{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'}] }}"
+      # Stockage de Docker de la tour (rôle docker_data_root, passage root) : sa preuve recopiée de la même façon.
+      loop: >-
+        {{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'},
+                                            {'src': '~/empire-ia/etat/docker_data_root.txt', 'dest': 'docker_data_root.txt'}] }}
       loop_control: {label: "{{ item.dest }}"}
       register: gitops_controleur_bilans
       delegate_to: tour
@@ -80,13 +83,37 @@
     # passage et recopiés dans etat/nomad_lecture.txt : la cause est lue, pas supposée.
     - name: Serveur Nomad lu (nœuds et job prefect-worker)
       ansible.builtin.shell: |
+        set -o pipefail
         nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
         echo "--- meta de chaque nœud (prefect_file, appareil)"
         for n in $(nomad node status -quiet -address=http://{{ nomad_serveur_adresse }}:4646 2>/dev/null); do
           echo "$n"; nomad node meta read -node-id "$n" -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
         done
+        # Ocyan 19/12 03:26Z « Nomad [...] respecter les limites » : ce que chaque client peut allouer, lu chez Nomad
+        # (cpu.totalcompute mesurée, cpu.usablecompute = totale - bloc reserved, CPU déjà alloué en MHz).
+        echo "--- puissance de chaque nœud (totale, allouable après la réservation du plafond, allouée)"
+        for n in $(nomad node status -quiet -address=http://{{ nomad_serveur_adresse }}:4646 2>/dev/null); do
+          echo "$n"; nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 "$n" 2>&1 \
+            | grep -E '^Name|cpu\.(numcores|totalcompute|usablecompute)|MHz' || true
+        done
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
+        # Ocyan 19/12 04:39Z (un serveur Nomad par appareil) : Nomad demande moins de 10 ms entre serveurs ; latence du
+        # maillage tour vers VPS lue dans Prometheus (blackbox icmp), en secondes, lue avant toute activation des serveurs.
+        echo "--- serveurs Nomad (nomad server members)"
+        nomad server members -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
+        echo "--- latence du maillage tour -> VPS, secondes (Prometheus, blackbox icmp : dernière, p50 et p99 sur 1 h)"
+        for q in "$Q_RTT" "$Q_RTT_P50" "$Q_RTT_P99"; do
+          echo "$q"
+          curl -s --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$q" 2>&1 | head -c 400; echo
+        done
+      environment:
+        PROM_URL: "http://127.0.0.1:{{ prometheus_port | default(9095) }}"
+        Q_RTT: 'probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}'
+        Q_RTT_P50: 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
+        Q_RTT_P99: 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
+      args:
+        executable: /bin/bash
       register: gitops_controleur_nomad_serveur
       timeout: 60
       changed_when: false
@@ -1257,6 +1284,17 @@
   tags: [root, gitops_racine]
   roles:
     - gitops_racine
+
+# Ocyan 19/12 06:14Z (son oui écrit) : « Déplacer le stockage Docker avec les réglages officiels de Docker. Parfait
+# aussi. » SSD de la tour à 96 % (19/12 01:03 ET), dont environ 43 Go de Docker. Réglage officiel data-root vers
+# /mnt/hdd/docker : copie, vérification, puis retrait de l'original. Root seulement (passage gitops_racine). Après le
+# play gitops_racine : un échec ici ne retire la tour d'aucun autre play root. Preuve : etat/docker_data_root.txt.
+- name: Tour, stockage de Docker sur le disque dur (data-root officiel, copie vérifiée puis ancien contenu retiré)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [root, docker_data_root]
+  roles:
+    - docker_data_root
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable

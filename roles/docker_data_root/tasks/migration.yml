@@ -1,0 +1,246 @@
+---
+# Migration (jamais pendant l'essai à blanc) : copie à chaud, arrêt de Docker, copie finale, vérification octet par octet,
+# data-root posé, Docker relancé et lu sur le disque dur. Une erreur avant l'arrêt de Docker ne change rien
+# (passage rouge, réessayé au suivant) ; une erreur pendant la bascule = retour à l'état d'avant.
+- name: Dossier root des repères de la migration (0700)
+  ansible.builtin.file:
+    path: "{{ docker_data_root_etat }}"
+    state: directory
+    mode: "0700"
+
+- name: Rsync présent (paquet officiel d'Ubuntu)
+  ansible.builtin.apt:
+    name: rsync
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+  register: docker_data_root_apt
+  until: docker_data_root_apt is succeeded
+  retries: 5
+  delay: 15
+
+- name: Taille de /var/lib/docker en octets (sans descendre dans les montages)
+  ansible.builtin.command:
+    argv: [du, -sxB1, /var/lib/docker]
+  register: docker_data_root_du_ancien
+  changed_when: false
+
+- name: Déjà copié sur le disque dur (reprise d'une copie à chaud précédente)
+  ansible.builtin.command:
+    argv: [du, -sxB1, "{{ docker_data_root_cible }}"]
+  register: docker_data_root_du_cible
+  changed_when: false
+  failed_when: false
+
+- name: Place sur le disque dur
+  ansible.builtin.set_fact:
+    docker_data_root_octets: "{{ docker_data_root_du_ancien.stdout.split() | first | int }}"
+    docker_data_root_espace_ok: >-
+      {{ (docker_data_root_hdd[2] | int) + ((docker_data_root_du_cible.stdout.split() | first | default(0)) | int)
+         >= (docker_data_root_du_ancien.stdout.split() | first | int) + (docker_data_root_marge_octets | int) }}
+    docker_data_root_lignes: >-
+      {{ docker_data_root_lignes + ['taille de ' ~ docker_data_root_ancien ~ ' : '
+         ~ ((docker_data_root_du_ancien.stdout.split() | first | int) | human_readable)
+         ~ ' ; libre sur ' ~ docker_data_root_disque ~ ' : ' ~ ((docker_data_root_hdd[2] | int) | human_readable)] }}
+
+- name: Pas assez de place sur le disque dur (rien changé)
+  ansible.builtin.set_fact:
+    docker_data_root_raison: "pas assez de place sur {{ docker_data_root_disque }} (marge {{ docker_data_root_marge_octets | int | human_readable }})"
+  when: not docker_data_root_espace_ok | bool
+
+# Réglages d'avant gardés pour le retour : copie de daemon.json, ou repère « il n'existait pas ».
+- name: Sauvegarde de daemon.json d'avant
+  ansible.builtin.copy:
+    src: "{{ docker_data_root_daemon_json }}"
+    dest: "{{ docker_data_root_etat }}/daemon.json.avant"
+    remote_src: true
+    mode: "0600"
+  when: docker_data_root_espace_ok | bool and docker_data_root_json_existe | bool
+
+- name: Repère « daemon.json n'existait pas avant »
+  ansible.builtin.copy:
+    content: "absent avant la migration\n"
+    dest: "{{ docker_data_root_etat }}/daemon.json.absent"
+    mode: "0600"
+  when: docker_data_root_espace_ok | bool and not docker_data_root_json_existe | bool
+
+# Fusion : toutes les clés existantes gardées, seule data-root ajoutée. Validée par dockerd lui-même
+# (dockerd --validate, Docker 23 et plus) avant tout arrêt : une erreur ici n'arrête rien.
+- name: Nouveau daemon.json préparé et validé par dockerd (clés existantes gardées, data-root ajoutée)
+  ansible.builtin.copy:
+    content: "{{ docker_data_root_json | combine({'data-root': docker_data_root_cible}) | to_nice_json(indent=2) }}\n"
+    dest: "{{ docker_data_root_etat }}/daemon.json.nouveau"
+    mode: "0600"
+    validate: dockerd --validate --config-file %s
+  when: docker_data_root_espace_ok | bool
+
+# Copie à chaud pendant que Docker tourne : le gros de la copie se fait sans arrêt. -x : ne descend pas dans les
+# montages (couches overlay des conteneurs, volumes de Langfuse liés au disque dur), qui ne sont donc ni dupliqués
+# ni parcourus. Code 24 (fichiers disparus pendant la copie) attendu : la copie finale, Docker arrêté, les reprend.
+- name: Copie à chaud de /var/lib/docker vers le disque dur (Docker tourne encore)
+  ansible.builtin.command:
+    argv: [rsync, -aHAX, --numeric-ids, -x, --stats, /var/lib/docker/, "{{ docker_data_root_cible }}/"]
+  register: docker_data_root_chaud
+  changed_when: true
+  failed_when: docker_data_root_chaud.rc not in [0, 24]
+  when: docker_data_root_espace_ok | bool
+
+- name: Bascule (Docker arrêté pendant la copie finale et la vérification)
+  when: docker_data_root_espace_ok | bool
+  block:
+    - name: Conteneurs en marche avant l'arrêt (nom, redémarrage, allocation Nomad)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          f='{{ '{{' }}.Name{{ '}}' }}|{{ '{{' }}.HostConfig.RestartPolicy.Name{{ '}}' }}'
+          f="$f|{{ '{{' }}index .Config.Labels \"com.hashicorp.nomad.alloc_id\"{{ '}}' }}"
+          docker ps -q | xargs -r docker inspect --format "$f"
+        executable: /bin/bash
+      register: docker_data_root_avant
+      changed_when: false
+
+    # Attendus après le redémarrage : les conteneurs hors Nomad qui repartent seuls (always, unless-stopped), dont
+    # ceux de Langfuse. Ceux de Nomad changent de nom quand Nomad les relance : le pilote docker de Nomad est lu à part.
+    - name: Conteneurs attendus après le redémarrage, écrits pour le passage qui retirera l'ancien dossier
+      ansible.builtin.copy:
+        content: >-
+          {{ {'avant': docker_data_root_avant.stdout_lines | length,
+              'attendus': docker_data_root_avant.stdout_lines | map('regex_replace', '^/', '')
+                          | select('match', '^[^|]+\|(always|unless-stopped)\|$')
+                          | map('regex_replace', '\|.*$', '') | list,
+              'heure': now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ')} | to_nice_json }}
+        dest: "{{ docker_data_root_etat }}/conteneurs_avant.json"
+        mode: "0600"
+
+    - name: Repère « Docker arrêté par la migration » (reprise si le passage est coupé)
+      ansible.builtin.copy:
+        content: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}\n"
+        dest: "{{ docker_data_root_etat }}/arret_en_cours"
+        mode: "0600"
+
+    - name: Heure de l'arrêt
+      ansible.builtin.set_fact:
+        docker_data_root_lignes: >-
+          {{ docker_data_root_lignes + ['copie à chaud : code ' ~ docker_data_root_chaud.rc,
+             'conteneurs en marche avant : ' ~ (docker_data_root_avant.stdout_lines | length),
+             'arrêt de Docker : ' ~ now(utc=true, fmt='%H:%M:%SZ')] }}
+
+    # Doc officielle : arrêter le démon avant de déplacer son dossier. Le socket d'abord, sinon systemd relance
+    # Docker au premier appel. containerd reste en marche : avec overlay2 (vérifié au relevé), les images et les
+    # couches de Docker sont dans data-root, pas dans /var/lib/containerd.
+    - name: Socket de Docker arrêté
+      ansible.builtin.systemd_service:
+        name: docker.socket
+        state: stopped
+
+    - name: Docker arrêté (les conteneurs de la tour s'arrêtent)
+      ansible.builtin.systemd_service:
+        name: docker.service
+        state: stopped
+
+    - name: Plus aucun montage sous /var/lib/docker (Docker a démonté couches et volumes de Langfuse)
+      ansible.builtin.command:
+        argv: [findmnt, -rn, -o, TARGET]
+      register: docker_data_root_montages_arret
+      changed_when: false
+      failed_when: >-
+        docker_data_root_montages_arret.rc != 0
+        or (docker_data_root_montages_arret.stdout_lines | select('match', '^/var/lib/docker(/|$)') | list | length) > 0
+
+    - name: "Copie finale, Docker arrêté (--delete : la copie devient identique)"
+      ansible.builtin.command:
+        argv: [rsync, -aHAX, --numeric-ids, -x, --delete, --stats, /var/lib/docker/, "{{ docker_data_root_cible }}/"]
+      register: docker_data_root_final
+      changed_when: true
+
+    # Vérification : relecture complète des deux côtés par somme de contrôle (--checksum), droits, liens durs, ACL
+    # et attributs étendus compris (couches overlay : attributs trusted.overlay.*, fichiers d'effacement 0/0).
+    # Une seule ligne listée = une différence : retour à l'état d'avant, rien retiré.
+    - name: Vérification octet par octet (rsync à blanc avec --checksum, zéro ligne attendue)
+      ansible.builtin.command:
+        argv: [rsync, -aHAXn, --numeric-ids, -x, --checksum, --itemize-changes, --delete,
+               /var/lib/docker/, "{{ docker_data_root_cible }}/"]
+      register: docker_data_root_verif
+      changed_when: false
+      failed_when: docker_data_root_verif.rc != 0 or docker_data_root_verif.stdout | trim | length > 0
+
+    - name: Repère « copie vérifiée » (le retrait de l'ancien dossier l'exige)
+      ansible.builtin.copy:
+        content: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} verification rsync --checksum : 0 ligne\n"
+        dest: "{{ docker_data_root_etat }}/verifie"
+        mode: "0600"
+
+    - name: Réglage officiel data-root posé (daemon.json validé, clés existantes gardées)
+      ansible.builtin.copy:
+        src: "{{ docker_data_root_etat }}/daemon.json.nouveau"
+        dest: "{{ docker_data_root_daemon_json }}"
+        remote_src: true
+        mode: "0644"
+      register: docker_data_root_json_change
+
+    - name: Réglage posé (le retour redémarre Docker)
+      ansible.builtin.set_fact:
+        docker_data_root_json_pose: true
+
+    - name: Dossier des compléments de docker.service
+      ansible.builtin.file:
+        path: "{{ docker_data_root_dropin | dirname }}"
+        state: directory
+        mode: "0755"
+
+    # systemd.unit(5), RequiresMountsFor= : Docker démarre après le montage du disque dur, jamais sur le dossier
+    # vide du SSD (sinon un data-root neuf et vide serait créé sur le SSD, sans images ni volumes).
+    - name: Docker attend le disque dur au démarrage (RequiresMountsFor=, réglage officiel de systemd)
+      ansible.builtin.copy:
+        content: |
+          # Géré par Ansible (empire-ia-gitops, rôle docker_data_root). Ne pas modifier ici : changer le dépôt.
+          [Unit]
+          RequiresMountsFor={{ docker_data_root_cible }}
+        dest: "{{ docker_data_root_dropin }}"
+        mode: "0644"
+
+    - name: Docker relancé sur le disque dur
+      ansible.builtin.systemd_service:
+        name: docker.service
+        daemon_reload: true
+        state: started
+
+    - name: Socket de Docker relancé
+      ansible.builtin.systemd_service:
+        name: docker.socket
+        state: started
+
+    - name: Docker lit bien son dossier sur le disque dur (DockerRootDir)
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.DockerRootDir{{ '}}' }}"]
+      register: docker_data_root_apres
+      changed_when: false
+      until: docker_data_root_apres.rc == 0 and docker_data_root_apres.stdout | trim == docker_data_root_cible
+      retries: 12
+      delay: 5
+
+    - name: Plus d'arrêt en cours
+      ansible.builtin.file:
+        path: "{{ docker_data_root_etat }}/arret_en_cours"
+        state: absent
+
+    - name: Bascule notée dans la preuve
+      ansible.builtin.set_fact:
+        docker_data_root_lignes: >-
+          {{ docker_data_root_lignes + ['copie finale : code ' ~ docker_data_root_final.rc,
+             'vérification rsync --checksum --itemize-changes : 0 ligne',
+             'Docker relancé : ' ~ now(utc=true, fmt='%H:%M:%SZ') ~ ', DockerRootDir = ' ~ docker_data_root_apres.stdout | trim] }}
+
+  rescue:
+    - name: Raison de l'échec
+      ansible.builtin.set_fact:
+        docker_data_root_echec_raison: >-
+          {{ ansible_failed_task.name | default('?') }} : {{ (ansible_failed_result.msg | default('')
+             ~ ' ' ~ (ansible_failed_result.stdout_lines | default([]))[:3] | join(' ')) | truncate(300) }}
+
+    - name: Retour à l'état d'avant
+      ansible.builtin.import_tasks: retour.yml
+
+    - name: Arrêt en rouge (une fois ; le repère echec arrête les essais suivants)
+      ansible.builtin.fail:
+        msg: "Migration de Docker en échec, retour à {{ docker_data_root_ancien }} fait : {{ docker_data_root_echec_raison }}"
