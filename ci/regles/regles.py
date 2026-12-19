@@ -958,6 +958,28 @@ def t_dossier_systemd_cree(racine):
     return fautes
 
 
+def t_connexion_jamais_en_extra_vars(racine):
+    """[R-20] CAPA du 19/12 22:52Z : « -e ansible_host=192.168.0.98 » donné pour portable2 a redirigé aussi la tâche
+    déléguée au VPS (slurp de la clé Headscale, delegate_to: vps) vers portable2 : une variable de la ligne de commande
+    (-e, --extra-vars) s'impose à tous les hôtes, délégation comprise. Aucune commande écrite dans le dépôt (documents,
+    scripts, gabarits, workflows) ne passe ansible_host, ansible_user ou ansible_port par -e : ils vont dans host_vars."""
+    motif = re.compile(r"(?:\s-e\s+|--extra-vars[ =]+)['\"]?ansible_(?:host|user|port|ssh_host)=")
+    fautes = []
+    for motif_glob in ("**/*.md", "**/*.sh", "**/*.j2", ".github/workflows/*.yml"):
+        for f in sorted(glob.glob(os.path.join(racine, motif_glob), recursive=True)):
+            if "/.git/" in f or "/node_modules/" in f:
+                continue
+            try:
+                texte = open(f, encoding="utf-8").read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            for n, ligne in enumerate(texte.splitlines(), 1):
+                if motif.search(ligne):
+                    fautes.append("%s:%d : variable de connexion passée par -e, elle s'impose aussi aux hôtes délégués "
+                                  "(delegate_to) ; la mettre dans host_vars [R-20]" % (os.path.relpath(f, racine), n))
+    return fautes
+
+
 def t_masque_unite_posee(racine):
     """[R-20] CAPA du 19/12 07:44Z : systemd masque une unité par un lien vers /dev/null dans /etc/systemd/system ; une
     unité que le rôle pose lui-même dans /etc/systemd/system ne peut pas être masquée (« File ... already exists ») et
@@ -1501,6 +1523,7 @@ TESTS = {
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
     "dossier_systemd_cree": t_dossier_systemd_cree,
+    "connexion_jamais_en_extra_vars": t_connexion_jamais_en_extra_vars,
     "bascule_attente": t_bascule_attente,
     "essai_hote_non_vise": t_essai_hote_non_vise,
     "nomad_journaux_disque": t_nomad_journaux_disque,
@@ -1632,6 +1655,8 @@ FIXTURES_PY = [
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
     ("dossier_systemd_cree", "complément posé dans /etc/systemd/*.d sans créer le dossier", complement_sans_dossier),
+    ("connexion_jamais_en_extra_vars", "commande écrite avec -e ansible_host",
+     ajouter_fichier("docs/essai_extra_vars.md", "ansible-playbook site.yml --limit x -e ansible_host=192.168.0.9\n")),
     ("nomad_journaux_disque", "job Nomad aux journaux plus gros que son disque",
      remplacer("nomad/jobs/canari-nomad.nomad.hcl", "        max_files     = 1\n", "        max_files     = 20\n")),
     ("essai_hote_non_vise", "essai partiel sans tâche pour l'hôte jugé en échec",
