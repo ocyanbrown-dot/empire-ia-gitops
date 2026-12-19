@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Registre 584 : BERTopic (MaartenGr/BERTopic, MIT, 0.17.4) regroupe par le sens les appels de modèle des 7 derniers
+jours, sans aucun appel de LLM (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant », FOCUS point 2).
+
+Colle seulement, modules officiels :
+  - Langfuse v4 (langfuse/langfuse) : générations lues par l'API officielle Observations v2 (/api/public/v2/observations,
+    type GENERATION, pagination meta.cursor), comme appels_repetes.generations() du rôle production_flux ;
+  - Ollama (conteneur honcho-ollama de la tour) : vecteurs du modèle d'embedding local nomic-embed-text, API officielle
+    /api/embed, préfixe de tâche « clustering: » de la doc de nomic-embed-text. Un modèle d'embedding n'est pas un LLM :
+    il ne génère aucun texte (la règle « aucun LLM sur le CPU de la tour » vise les modèles de dialogue) ;
+  - BERTopic : fit_transform(textes, embeddings=vecteurs précalculés), réduction PCA et regroupement HDBSCAN de
+    scikit-learn (installation légère de la doc de BERTopic : ni sentence-transformers, ni torch, ni umap-learn, ni le
+    paquet hdbscan), mots de chaque groupe par c-TF-IDF. Toute représentation par LLM (OpenAI, LiteLLM, Cohere,
+    LangChain, LlamaCPP, TextGeneration) reste OFF (docs/fonctionnalites/bertopic.md) ;
+  - Prefect (PrefectHQ/prefect) : déploiement sans machine imposée sur la file « nomad » du pool « eau », code tiré du
+    dépôt Git (branche valide), une exécution à la fois, toutes les heures, étiquette « reprise », nouveaux essais,
+    résultat du regroupement persisté (cache INPUTS + TASK_SOURCE + RUN_ID, stockage partagé de fuites_depot.py) ;
+  - Gatus : battement externe squelette_bertopic-groupes (70 min), rouge tout de suite si une étape échoue.
+
+Sortie : ~/empire-ia/etat/groupes_bertopic.json et .txt de la machine qui exécute, et l'artefact Prefect
+« groupes-bertopic » (lisible de toute machine dans Prefect). Chaque groupe : nombre d'appels, mots, 3 exemples, noms
+et modèles des générations. Un groupe qui revient devient candidat au squelette (DSPy + GEPA, registre 261).
+
+Limite écrite (docs/erreurs_connues/prefect_worker.md) : Langfuse (127.0.0.1:3100), Gatus (tunnel gatus-vers-tour,
+127.0.0.1:18090) et Ollama (Docker de la tour) ne sont joignables que sur la tour. Une exécution prise par un autre worker
+de la file nomad (portable) le dit en clair (cause qui nomme la machine et l'adresse) au lieu d'échouer en silence.
+
+  bertopic_groupes.py --deployer-nomad --pool eau   déploiement Prefect (file nomad, toutes les heures)
+  bertopic_groupes.py --tester                      essais sans réseau ni BERTopic ; imprime BERTOPIC_OK
+  bertopic_groupes.py                               une exécution hors Prefect (essai à la main sur la tour)
+"""
+import argparse
+import base64
+import http.client
+import json
+import math
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from datetime import timedelta
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ICI)
+import fuites_depot  # noqa: E402  (même dossier : stockage partagé des résultats de Prefect, déjà en service)
+
+DEPOT = fuites_depot.DEPOT
+BRANCHE = fuites_depot.BRANCHE
+NOM_FLUX = "bertopic-groupes"
+NOM_NOMAD = "bertopic-groupes-nomad"
+FILE_NOMAD = "nomad"
+ENTREE_DEPOT = "roles/prefect_worker/files/bertopic_groupes.py:bertopic_groupes"
+INTERVALLE_S = 3600
+ETIQUETTES = ["reprise"]
+PREMIERE = "1"
+JOURS = 7
+PAGES_MAX = 50
+PART_CPU = 0.85
+# Adresses vues depuis la tour (raw_exec, réseau de l'hôte) ; le job Nomad peut les donner autrement.
+LANGFUSE = "http://127.0.0.1:3100"
+GATUS = "http://127.0.0.1:18090"
+CLE_GATUS = "squelette_bertopic-groupes"   # groupe squelette, nom bertopic-groupes (rôle prefect_worker, 61-bertopic)
+OLLAMA_CONTENEUR = "honcho-ollama"
+MODELE_VECTEURS = "nomic-embed-text"
+PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-text pour le regroupement
+LOT = 32
+CARACTERES_MAX = 6000
+MIN_TEXTES = 4                             # en dessous, aucun regroupement possible (PCA et HDBSCAN)
+SORTIE = os.path.join(os.path.expanduser("~"), "empire-ia", "etat")
+ESSAIS = 2
+DELAIS_S = [60, 300]
+
+try:
+    from prefect import flow, task
+    from prefect.cache_policies import INPUTS, NO_CACHE, RUN_ID, TASK_SOURCE
+except ImportError:  # --tester et essais hors de l'environnement de Prefect
+    flow = None
+    task = None
+
+
+def coeurs(n):
+    """85 % des cœurs de la machine qui exécute, au moins un (plafond d'Ocyan pour la tour et le portable)."""
+    return max(1, int(math.floor((n or 1) * PART_CPU)))
+
+
+def iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def lire_json(url, entetes=None, delai=30):
+    rq = urllib.request.Request(url, headers=entetes or {})
+    with urllib.request.urlopen(rq, timeout=delai) as r:
+        return r.status, json.loads(r.read().decode() or "{}")
+
+
+def poster_json(url, corps, delai=120):
+    rq = urllib.request.Request(url, data=json.dumps(corps).encode(), method="POST",
+                                headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(rq, timeout=delai) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def pousser_post(url, entetes):
+    urllib.request.urlopen(urllib.request.Request(url, method="POST", headers=entetes), timeout=10).read()
+
+
+def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
+    """-> (générations, cause ou None). API officielle Observations v2 de Langfuse, même lecture que
+    appels_repetes.generations() ; clés du projet par l'environnement du worker (variable Nomad, jamais dans Git)."""
+    lire = lire or lire_json
+    machine = machine or platform.node()
+    pub, sec = env.get("LANGFUSE_PUBLIC_KEY", ""), env.get("LANGFUSE_SECRET_KEY", "")
+    if not (pub and sec):
+        return [], ("clés Langfuse absentes de l'environnement du worker sur %s (variable Nomad "
+                    "nomad/jobs/prefect-worker/linux/prefect)" % machine)
+    auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
+    tout, curseur = [], None
+    for page in range(1, PAGES_MAX + 1):
+        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": "core,basic,io,model",
+             "limit": 1000}
+        if curseur:
+            q["cursor"] = curseur
+        url = "%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q))
+        d = None
+        for essai in (1, 2):  # une coupure au milieu de la lecture (vue le 19/12) : un 2e essai, puis la page dite
+            try:
+                _, d = lire(url, auth, 60)
+                break
+            except urllib.error.HTTPError as e:
+                return tout, "Langfuse HTTP %d sur /api/public/v2/observations (page %d)" % (e.code, page)
+            except (OSError, ValueError, http.client.HTTPException) as e:
+                if essai == 2:
+                    return tout, ("Langfuse injoignable sur %s depuis %s : %s (page %d, %d générations lues avant ; "
+                                  "Langfuse n'est publié que sur la tour)" % (base, machine, type(e).__name__, page,
+                                                                              len(tout)))
+        tout += d.get("data") or []
+        curseur = (d.get("meta") or {}).get("cursor")
+        if not curseur:
+            return tout, None
+    return tout, "Langfuse : plus de %d pages, lecture coupée (générations oubliées)" % PAGES_MAX
+
+
+def _contenu(c):
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return " ".join(p.get("text", "") for p in c if isinstance(p, dict) and isinstance(p.get("text"), str)).strip()
+    return ""
+
+
+def texte_entree(o):
+    """Le texte qui change d'un appel à l'autre : le dernier message de l'utilisateur (la consigne système, identique
+    partout, rangerait tous les appels dans un seul groupe). Entrée brute sinon."""
+    e = o.get("input")
+    if isinstance(e, dict) and isinstance(e.get("messages"), list):
+        e = e["messages"]
+    if isinstance(e, list):
+        for m in reversed(e):
+            if isinstance(m, dict) and m.get("role") == "user":
+                t = _contenu(m.get("content"))
+                if t:
+                    return t
+        return json.dumps(e, ensure_ascii=False, sort_keys=True) if e else ""
+    if isinstance(e, str):
+        return e
+    return "" if e is None else json.dumps(e, ensure_ascii=False, sort_keys=True)
+
+
+def adresse_ollama(env, lancer=None):
+    """-> (adresse, cause). EMPIRE_OLLAMA_URL, sinon lue dans Docker comme le rôle graphiti_tour : port publié du
+    conteneur honcho-ollama, sinon son adresse dans Docker."""
+    if env.get("EMPIRE_OLLAMA_URL"):
+        return env["EMPIRE_OLLAMA_URL"].rstrip("/"), None
+    lancer = lancer or (lambda a: subprocess.run(a, capture_output=True, text=True, timeout=20))
+    try:
+        p = lancer(["docker", "port", OLLAMA_CONTENEUR, "11434/tcp"])
+        for ligne in (p.stdout or "").splitlines():
+            if ligne.startswith(("0.0.0.0:", "127.0.0.1:")):
+                return "http://127.0.0.1:" + ligne.rsplit(":", 1)[1].strip(), None
+        p = lancer(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
+                    OLLAMA_CONTENEUR])
+        ip = (p.stdout or "").split()
+        if p.returncode == 0 and ip:
+            return "http://%s:11434" % ip[0], None
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, "Docker illisible sur %s (%s) : conteneur %s introuvable" % (
+            platform.node(), type(e).__name__, OLLAMA_CONTENEUR)
+    return None, "conteneur %s introuvable dans Docker sur %s (il n'existe que sur la tour)" % (
+        OLLAMA_CONTENEUR, platform.node())
+
+
+def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS):
+    """-> (vecteurs alignés sur textes, cause). Chaque texte unique n'est envoyé qu'une fois."""
+    poster = poster or poster_json
+    uniques = list(dict.fromkeys(textes))
+    vus = {}
+    for i in range(0, len(uniques), lot):
+        part = uniques[i:i + lot]
+        try:
+            r = poster(url.rstrip("/") + "/api/embed",
+                       {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, 120)
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            return None, "vecteurs %s injoignable sur %s (%s, lot %d)" % (modele, url, type(e).__name__, i // lot + 1)
+        emb = r.get("embeddings") or []
+        if len(emb) != len(part):
+            return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
+        vus.update(zip(part, emb))
+    return [vus[t] for t in textes], None
+
+
+def reglages(n, nb_coeurs):
+    """Réglages de BERTopic (docs/fonctionnalites/bertopic.md) : aucun LLM, groupe dès 2 appels de même sens."""
+    return {"representation_model": None, "min_topic_size": 2, "min_cluster_size": 2,
+            "n_components": max(1, min(5, n - 1)), "random_state": 42, "n_jobs": coeurs(nb_coeurs),
+            "calculate_probabilities": False}
+
+
+def fabrique_bertopic(n, nb_coeurs):
+    """Le vrai modèle : BERTopic avec PCA et HDBSCAN de scikit-learn, vecteurs précalculés."""
+    from bertopic import BERTopic
+    from sklearn.cluster import HDBSCAN
+    from sklearn.decomposition import PCA
+    r = reglages(n, nb_coeurs)
+    return BERTopic(umap_model=PCA(n_components=r["n_components"], random_state=r["random_state"]),
+                    hdbscan_model=HDBSCAN(min_cluster_size=r["min_cluster_size"], n_jobs=r["n_jobs"]),
+                    min_topic_size=r["min_topic_size"], representation_model=r["representation_model"],
+                    calculate_probabilities=r["calculate_probabilities"])
+
+
+def regrouper(textes, vecs, fabrique=None, nb_coeurs=None):
+    """-> {"sujets": [sujet par texte], "mots": [[sujet, [mots]], ...]} (sérialisable en JSON pour la persistance)."""
+    nb_coeurs = nb_coeurs or os.cpu_count()
+    modele = (fabrique or fabrique_bertopic)(len(textes), nb_coeurs)
+    try:
+        import numpy
+        vecs = numpy.asarray(vecs, dtype="float32")
+    except ImportError:
+        pass
+    try:
+        from threadpoolctl import threadpool_limits  # livré avec scikit-learn : borne BLAS et OpenMP
+        borne = threadpool_limits(limits=coeurs(nb_coeurs))
+    except ImportError:
+        borne = None
+    try:
+        sujets, _ = modele.fit_transform(textes, embeddings=vecs)
+    finally:
+        if borne is not None:
+            borne.unregister()
+    sujets = [int(s) for s in sujets]
+    mots = [[s, [m for m, _ in (modele.get_topic(s) or [])][:8]] for s in sorted(set(sujets)) if s != -1]
+    return {"sujets": sujets, "mots": mots}
+
+
+def resumer(gardes, textes, regroupement):
+    """Groupes, du plus gros au plus petit, avec mots, 3 exemples, noms et modèles des générations."""
+    mots = {s: m for s, m in regroupement["mots"]}
+    par = {}
+    for o, t, s in zip(gardes, textes, regroupement["sujets"]):
+        if s == -1:
+            continue
+        g = par.setdefault(s, {"groupe": s, "n": 0, "mots": mots.get(s, []), "exemples": [], "noms": Counter(),
+                               "modeles": Counter()})
+        g["n"] += 1
+        if len(g["exemples"]) < 3 and t[:160] not in g["exemples"]:
+            g["exemples"].append(t[:160])
+        g["noms"][o.get("name") or "(sans nom)"] += 1
+        g["modeles"][o.get("providedModelName") or o.get("model") or "?"] += 1
+    groupes = sorted(par.values(), key=lambda g: -g["n"])
+    for g in groupes:
+        g["noms"], g["modeles"] = dict(g["noms"]), dict(g["modeles"])
+    return groupes, sum(1 for s in regroupement["sujets"] if s == -1)
+
+
+def squelette_langfuse(dossier):
+    """Générations Langfuse sur 7 jours selon squelette.json, si ce fichier est sur cette machine (VPS), sinon None."""
+    try:
+        s = json.load(open(os.path.join(dossier, "squelette.json"), encoding="utf-8"))
+        return sum(int(j.get("langfuse") or 0) for j in (s.get("jours") or {}).values())
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+def ecrire(res, dossier):
+    os.makedirs(dossier, exist_ok=True)
+    t = ["BERTOPIC : appels de modèle des %d derniers jours regroupés par le sens, sans LLM (écrit %s sur %s)"
+         % (JOURS, res["date"], res["machine"]),
+         "  générations lues dans Langfuse : %d ; textes regroupés : %d ; isolés : %d ; appels de LLM : 0"
+         % (res["generations_lues"], res["documents"], res["isoles"]),
+         "  vecteurs : %s" % res["vecteurs"]]
+    for g in res["groupes"][:15]:
+        t.append("  groupe %3d  %5d appels  mots : %s  noms : %s  ex. : %s" % (
+            g["groupe"], g["n"], ", ".join(g["mots"][:5]), ", ".join("%s %d" % kv for kv in g["noms"].items()),
+            (g["exemples"][0] if g["exemples"] else "")[:90].replace("\n", " ")))
+    if not res["groupes"] and not res["causes"]:
+        t.append("  aucun groupe de même sens (%s)" % (res.get("note") or "tous les appels sont isolés"))
+    for c in res["causes"]:
+        t.append("  NON FAIT : " + c)
+    t.append("  battement Gatus bertopic-groupes : %s" % res.get("battement", "?"))
+    for ext, contenu in ((".json", json.dumps(res, ensure_ascii=False, indent=1)), (".txt", "\n".join(t) + "\n")):
+        fd, provisoire = tempfile.mkstemp(dir=dossier, prefix=".groupes_bertopic")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(contenu)
+        os.replace(provisoire, os.path.join(dossier, "groupes_bertopic" + ext))
+    return "\n".join(t)
+
+
+def battre(env, vert, raison, pousser=None):
+    jeton = env.get("GATUS_TOKEN", "")
+    if not jeton:
+        return "jeton Gatus absent de l'environnement : battement non envoyé"
+    gatus = (env.get("EMPIRE_GATUS_URL") or GATUS).rstrip("/")
+    q = urllib.parse.urlencode({"success": "true" if vert else "false", "error": raison[:200]})
+    try:
+        (pousser or pousser_post)("%s/api/v1/endpoints/%s/external?%s" % (gatus, CLE_GATUS, q),
+                                  {"Authorization": "Bearer " + jeton})
+        return "envoyé (%s)" % ("vert" if vert else "rouge")
+    except Exception as e:  # noqa: BLE001 (le relevé est écrit même si Gatus ne répond pas)
+        return "Gatus injoignable sur %s (%s ; tunnel gatus-vers-tour, tour seulement)" % (gatus, type(e).__name__)
+
+
+def executer(env, dossier=None, lire=None, poster=None, pousser=None, fabrique=None, maintenant=None, etapes=None):
+    """Une exécution complète : lire, vecteurs, regroupement, fichier, battement. Rend le relevé (jamais d'exception)."""
+    etapes = etapes or {}
+    dossier = dossier or SORTIE
+    maintenant = time.time() if maintenant is None else maintenant
+    machine = platform.node()
+    base = (env.get("EMPIRE_LANGFUSE_URL") or LANGFUSE).rstrip("/")
+    res = {"date": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(maintenant)), "machine": machine, "jours": JOURS,
+           "generations_lues": 0, "documents": 0, "isoles": 0, "appels_llm": 0, "groupes": [], "causes": [],
+           "vecteurs": "%s (Ollama, préfixe « %s »)" % (MODELE_VECTEURS, PREFIXE.strip()),
+           "regroupement": "BERTopic %s : PCA puis HDBSCAN de scikit-learn, mots par c-TF-IDF, aucune représentation LLM"
+                           % "0.17.4"}
+    lire_gen = etapes.get("lire") or (lambda d, j: generations(d, j, env, lire=lire, base=base, machine=machine))
+    obs, cause = lire_gen(iso(maintenant - JOURS * 86400), iso(maintenant))
+    res["generations_lues"] = len(obs)
+    sq = squelette_langfuse(dossier)
+    res["squelette_langfuse_7j"] = sq if sq is not None else "squelette.json absent sur cette machine"
+    if cause:
+        res["causes"].append(cause)
+    gardes, textes = [], []
+    for o in obs:
+        t = texte_entree(o)
+        if t.strip():
+            gardes.append(o)
+            textes.append(t)
+    res["documents"] = len(textes)
+    if not res["causes"] and len(textes) < MIN_TEXTES:
+        res["note"] = "%d textes seulement, moins de %d : rien à regrouper" % (len(textes), MIN_TEXTES)
+        res["isoles"] = len(textes)
+    elif not res["causes"]:
+        url, cause = adresse_ollama(env)
+        vecs = None
+        if cause:
+            res["causes"].append(cause)
+        else:
+            calc = etapes.get("vecteurs") or (lambda t, u: vecteurs(t, u, poster=poster))
+            vecs, cause = calc(textes, url)
+            if cause:
+                res["causes"].append(cause)
+        if vecs is not None:
+            try:
+                rg = (etapes.get("regrouper") or (lambda t, v: regrouper(t, v, fabrique=fabrique)))(textes, vecs)
+                res["groupes"], res["isoles"] = resumer(gardes, textes, rg)
+            except ImportError as e:
+                res["causes"].append("BERTopic absent de l'environnement de Prefect sur %s (%s)" % (machine, e))
+            except ValueError as e:  # vocabulaire vide, trop peu de points pour PCA ou HDBSCAN
+                res["causes"].append("BERTopic a refusé les données : %s" % str(e)[:200])
+    vert = not res["causes"]
+    res["battement"] = battre(env, vert, "" if vert else res["causes"][0], pousser=pousser)
+    print(ecrire(res, dossier))
+    return res
+
+
+if flow is not None:
+    @task(name="lire-langfuse", cache_policy=NO_CACHE, persist_result=False, retries=ESSAIS,
+          retry_delay_seconds=DELAIS_S)
+    def lire_langfuse(depuis, jusqua):
+        return generations(depuis, jusqua, os.environ, base=(os.environ.get("EMPIRE_LANGFUSE_URL") or LANGFUSE))
+
+    @task(name="vecteurs-nomic", cache_policy=NO_CACHE, persist_result=False, retries=ESSAIS,
+          retry_delay_seconds=DELAIS_S)
+    def vecteurs_nomic(textes, url):
+        return vecteurs(textes, url)
+
+    # Le regroupement est l'étape longue : persisté (json), il n'est pas refait par une exécution reprise.
+    @task(name="regrouper-bertopic", cache_policy=INPUTS + TASK_SOURCE + RUN_ID, cache_expiration=timedelta(hours=2),
+          persist_result=True, result_serializer="json", timeout_seconds=2700)
+    def regrouper_bertopic(textes, vecs):
+        if hasattr(os, "nice"):
+            os.nice(19)  # calcul de fond, jamais devant les services de la machine
+        return regrouper(textes, vecs)
+
+    @flow(name=NOM_FLUX, log_prints=True, retries=1, retry_delay_seconds=300)
+    def bertopic_groupes():
+        stockage = fuites_depot.stockage_resultats()
+        etape = regrouper_bertopic.with_options(result_storage=stockage) if stockage is not None else regrouper_bertopic
+        res = executer(os.environ, etapes={"lire": lire_langfuse, "vecteurs": vecteurs_nomic, "regrouper": etape})
+        try:
+            from prefect.artifacts import create_markdown_artifact
+            create_markdown_artifact(key="groupes-bertopic", markdown="```\n%s\n```" % open(
+                os.path.join(SORTIE, "groupes_bertopic.txt"), encoding="utf-8").read(),
+                description="Appels de modèle regroupés par le sens (BERTopic, registre 584)")
+        except Exception as e:  # noqa: BLE001 (l'artefact n'est qu'une vue ; le fichier et Gatus font foi)
+            print("artefact non écrit : %s" % type(e).__name__)
+        if res["causes"]:
+            raise RuntimeError("; ".join(res["causes"]))
+        return {"generations_lues": res["generations_lues"], "groupes": len(res["groupes"])}
+else:
+    bertopic_groupes = None
+
+
+def plan_nomad(a):
+    """Ce que --deployer-nomad déploie : aucune machine, aucune variable propre à une machine."""
+    return {"nom": NOM_NOMAD, "pool": a.pool, "file": FILE_NOMAD, "intervalle": INTERVALLE_S, "depot": DEPOT,
+            "branche": BRANCHE, "entree": ENTREE_DEPOT, "concurrence": 1, "etiquettes": ETIQUETTES,
+            "premiere_cle": "%s-premiere-%s" % (NOM_NOMAD, PREMIERE)}
+
+
+def deployer_nomad(a):
+    if flow is None:
+        raise SystemExit("Prefect introuvable dans ce Python")
+    from prefect.deployments import run_deployment
+    from prefect.runner.storage import GitRepository
+    p = plan_nomad(a)
+    f = flow.from_source(source=GitRepository(url=p["depot"], branch=p["branche"]), entrypoint=p["entree"])
+    ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"], interval=p["intervalle"],
+                     concurrency_limit=p["concurrence"], tags=p["etiquettes"], print_next_steps=False,
+                     ignore_warnings=True)
+    run = run_deployment(name="%s/%s" % (NOM_FLUX, p["nom"]), timeout=0, idempotency_key=p["premiere_cle"])
+    print("BERTOPIC_NOMAD %s/%s id=%s pool=%s file=%s toutes les %d s ; premiere=%s etat=%s" % (
+        NOM_FLUX, p["nom"], ident, p["pool"], p["file"], p["intervalle"], run.id, run.state_name))
+
+
+def analyser(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--deployer-nomad", dest="deployer_nomad", action="store_true", required=True)
+    ap.add_argument("--pool", required=True)
+    return ap.parse_args(argv)
+
+
+class _FauxModele:
+    def fit_transform(self, docs, embeddings=None):
+        return [0 if "juge" in d else -1 for d in docs], None
+
+    def get_topic(self, s):
+        return [("juge", 1.0)]
+
+
+def tester():
+    ko = []
+    if coeurs(8) != 6 or coeurs(None) != 1:
+        ko.append("coeurs")
+    if texte_entree({"input": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]}) != "u":
+        ko.append("texte")
+    r = reglages(3, 4)
+    if r["representation_model"] is not None or r["n_components"] != 2 or r["n_jobs"] != 3:
+        ko.append("reglages")
+    obs = [{"name": "j", "input": "juge %d" % i} for i in range(4)] + [{"name": "x", "input": "autre"}]
+    with tempfile.TemporaryDirectory() as d:
+        res = executer({"LANGFUSE_PUBLIC_KEY": "p", "LANGFUSE_SECRET_KEY": "s", "EMPIRE_OLLAMA_URL": "http://o"},
+                       dossier=d, lire=lambda u, e, t: (200, {"data": obs, "meta": {}}),
+                       poster=lambda u, c, t: {"embeddings": [[1.0] for _ in c["input"]]},
+                       fabrique=lambda n, c: _FauxModele(), maintenant=0)
+        if res["causes"] or [g["n"] for g in res["groupes"]] != [4] or res["isoles"] != 1 \
+                or not os.path.isfile(os.path.join(d, "groupes_bertopic.json")):
+            ko.append("bout-en-bout:%s" % res["causes"])
+    if plan_nomad(argparse.Namespace(pool="eau"))["file"] != "nomad":
+        ko.append("plan")
+    print("BERTOPIC_OK" if not ko else "BERTOPIC_KO " + " ".join(ko))
+    return 0 if not ko else 3
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--tester"]:
+        sys.exit(tester())
+    if not sys.argv[1:]:
+        sys.exit(1 if executer(os.environ)["causes"] else 0)
+    deployer_nomad(analyser(sys.argv[1:]))

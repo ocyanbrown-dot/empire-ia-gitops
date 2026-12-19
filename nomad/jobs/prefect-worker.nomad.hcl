@@ -92,6 +92,25 @@ job "prefect-worker" {
         change_mode = "noop"
       }
 
+      # Registre 584, BERTopic (FOCUS point 2) : clés du projet Langfuse et jeton Gatus du flux bertopic-groupes (file
+      # nomad), rangés par le passage du VPS dans la variable Nomad de cette tâche (nomad/jobs/prefect-worker/linux/prefect,
+      # rôle prefect_worker, tasks/bertopic.yml), jamais dans Git. Mêmes règles que la clé des résultats : environnement,
+      # fichier 0600 lu par Nomad seul, jamais bloquant (sans la variable, rien n'est donné et le flux dit « clés Langfuse
+      # absentes »), change_mode noop (une valeur changée sert au prochain départ du worker). .Value : NomadVarItem.
+      template {
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/prefect-worker/linux/prefect" -}}{{- with nomadVar "nomad/jobs/prefect-worker/linux/prefect" -}}
+        LANGFUSE_PUBLIC_KEY={{ .LANGFUSE_PUBLIC_KEY.Value }}
+        LANGFUSE_SECRET_KEY={{ .LANGFUSE_SECRET_KEY.Value }}
+        GATUS_TOKEN={{ .GATUS_TOKEN.Value }}
+        {{- end -}}{{- end }}
+        EOT
+        destination = "secrets/flux.env"
+        env         = true
+        perms       = "0600"
+        change_mode = "noop"
+      }
+
       config {
         command = "/home/godadmin/.local/bin/prefect"
         args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",

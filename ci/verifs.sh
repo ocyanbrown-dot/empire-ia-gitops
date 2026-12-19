@@ -50,6 +50,8 @@ PY
   python3 ci/chemins_controleur.py
   python3 roles/production_flux/files/squelette.py --tester
   python3 roles/production_flux/files/appels_repetes.py --tester
+  # Registre 584, BERTopic (FOCUS point 2) : regroupement des appels répétés sans LLM, essai sans réseau ni BERTopic.
+  python3 roles/prefect_worker/files/bertopic_groupes.py --tester
   python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester
   python3 roles/passage_litellm/files/preuve_passage.py --tester
   # RAPPELS 4 (Ocyan 17/12 18:53Z) : tant que le rappel est ouvert, le répartiteur kanban de Hermes reste à max_spawn 0.

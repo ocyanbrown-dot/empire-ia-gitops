@@ -1,0 +1,176 @@
+---
+# Registre 584, BERTopic (MaartenGr/BERTopic, MIT, 0.17.4 ; décidé par Ocyan 19/12 07:35Z « Ben oui, on les ajoute au
+# registre. Je dis oui à tout ») : FOCUS point 2 (squelette). Le flux bertopic-groupes regroupe par le sens les
+# générations Langfuse des 7 derniers jours, sans aucun appel de LLM (files/bertopic_groupes.py), écrit
+# etat/groupes_bertopic.json et pousse la sonde Gatus bertopic-groupes (fiche 584 de docs/SLO_MODULES.json).
+# BERTopic est installé avec Prefect (tasks/main.yml, « uv tool install --with », installation légère).
+#
+# La tour : pose le flux à côté de fuites_depot.py (il en reprend le stockage partagé des résultats), l'essaie sans
+# serveur, vérifie que BERTopic s'importe dans le Python de Prefect, puis le déploie sans machine imposée (file nomad).
+# Le VPS : seul à avoir les clés du projet Langfuse (passage-langfuse.env, rôle passage_litellm) et le jeton Gatus ; il
+# les range dans la variable Nomad de la tâche linux du job prefect-worker (jamais dans Git) et déclare la sonde Gatus.
+
+- name: BERTopic, flux bertopic-groupes à côté du canari (la tour le déploie)
+  ansible.builtin.copy:
+    src: bertopic_groupes.py
+    dest: "{{ prefect_canari_dossier }}/bertopic_groupes.py"
+    mode: "0755"
+  when: inventory_hostname == 'tour'
+
+- name: BERTopic, essai du flux sans serveur ni réseau
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", bertopic_groupes.py, --tester]
+    chdir: "{{ prefect_canari_dossier }}"
+  register: prefect_bertopic_essai
+  changed_when: false
+  failed_when: prefect_bertopic_essai.rc != 0 or 'BERTOPIC_OK' not in prefect_bertopic_essai.stdout
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+# Niveau INSTALLÉ prouvé sur la machine : la version figée s'importe, avec scikit-learn, sans sentence-transformers.
+- name: BERTopic, version importée dans le Python de Prefect
+  ansible.builtin.command:
+    argv:
+      - "{{ prefect_canari_python.stdout }}"
+      - -c
+      - "import bertopic, sklearn, importlib.util as u; print(bertopic.__version__, sklearn.__version__, u.find_spec('sentence_transformers') is None)"
+  register: prefect_bertopic_import
+  changed_when: false
+  failed_when: >-
+    prefect_bertopic_import.rc != 0
+    or not prefect_bertopic_import.stdout.startswith(prefect_bertopic_version ~ ' ')
+    or not prefect_bertopic_import.stdout.endswith('True')
+  when: inventory_hostname == 'tour' and prefect_bertopic_ici | bool and not ansible_check_mode
+
+- name: BERTopic, déploiement sans machine imposée (file nomad, toutes les heures, première exécution tout de suite)
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", bertopic_groupes.py, --deployer-nomad, --pool, "{{ prefect_pool }}"]
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  register: prefect_bertopic_deploi
+  changed_when: false
+  failed_when: prefect_bertopic_deploi.rc != 0 or 'BERTOPIC_NOMAD' not in prefect_bertopic_deploi.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200
+
+# --- VPS : secrets du flux dans la variable Nomad (jamais affichés, jamais dans Git) ---
+- name: BERTopic, clés du projet Langfuse lues sur le VPS (fichier 0600 du rôle passage_litellm)
+  ansible.builtin.slurp:
+    src: "{{ prefect_bertopic_env_langfuse }}"
+  register: prefect_bertopic_langfuse_lu
+  failed_when: false
+  no_log: true
+  when: inventory_hostname == 'vps' and not ansible_check_mode
+
+# Même recherche que le rôle graphiti_tour : là où les lots trouvent déjà le jeton de Gatus.
+- name: BERTopic, jeton Gatus lu sur le VPS
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: prefect_bertopic_jeton
+  changed_when: false
+  no_log: true
+  when: inventory_hostname == 'vps' and not ansible_check_mode
+
+- name: BERTopic, contenu voulu de la variable Nomad
+  ansible.builtin.set_fact:
+    prefect_bertopic_items:
+      LANGFUSE_PUBLIC_KEY: >-
+        {{ (prefect_bertopic_langfuse_lu.content | default('') | b64decode)
+           | regex_findall('(?m)^LANGFUSE_PUBLIC_KEY=(.*)$') | first | default('') | trim }}
+      LANGFUSE_SECRET_KEY: >-
+        {{ (prefect_bertopic_langfuse_lu.content | default('') | b64decode)
+           | regex_findall('(?m)^LANGFUSE_SECRET_KEY=(.*)$') | first | default('') | trim }}
+      GATUS_TOKEN: "{{ prefect_bertopic_jeton.stdout | default('') | trim }}"
+  no_log: true
+  when: inventory_hostname == 'vps' and not ansible_check_mode
+
+- name: BERTopic, variable Nomad actuelle (absente = 404)
+  ansible.builtin.uri:
+    url: "{{ prefect_resultats_nomad }}/v1/var/{{ prefect_bertopic_variable }}"
+    status_code: [200, 404]
+    timeout: 30
+  register: prefect_bertopic_var
+  no_log: true
+  failed_when: false
+  when: inventory_hostname == 'vps' and not ansible_check_mode
+
+# Écrite seulement si les trois valeurs sont là et qu'elle manque ou diffère ; le gabarit de la tâche linux du job
+# prefect-worker la rend au worker dans son environnement (fichier 0600, jamais de redémarrage pour elle).
+- name: BERTopic, clés Langfuse et jeton Gatus rangés dans la variable Nomad
+  ansible.builtin.uri:
+    url: "{{ prefect_resultats_nomad }}/v1/var/{{ prefect_bertopic_variable }}"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: "{{ prefect_bertopic_variable }}"
+      Items: "{{ prefect_bertopic_items }}"
+    status_code: [200]
+    timeout: 30
+  register: prefect_bertopic_var_ecrite
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - inventory_hostname == 'vps' and not ansible_check_mode
+    - prefect_bertopic_items.values() | select('equalto', '') | list | length == 0
+    - prefect_bertopic_var.status | default(0) in [200, 404]
+    - >-
+      prefect_bertopic_var.status | default(0) == 404
+      or ((prefect_bertopic_var.json | default({})).Items | default({})) != prefect_bertopic_items
+
+- name: BERTopic, état de la variable Nomad (aucun secret dans ces lignes)
+  ansible.builtin.debug:
+    msg: >-
+      Variable {{ prefect_bertopic_variable }} :
+      {{ 'valeurs manquantes sur le VPS : '
+         ~ (prefect_bertopic_items | dict2items | selectattr('value', 'equalto', '') | map(attribute='key') | join(', '))
+         if prefect_bertopic_items.values() | select('equalto', '') | list | length > 0
+         else ('écrite (code ' ~ prefect_bertopic_var_ecrite.status | default('?') ~ ')'
+               if prefect_bertopic_var_ecrite is not skipped
+               else ('déjà à jour' if prefect_bertopic_var.status | default(0) == 200
+                     else 'Nomad injoignable (code ' ~ (prefect_bertopic_var.status | default('aucun')) ~ ')')) }}
+  when: inventory_hostname == 'vps' and not ansible_check_mode
+
+# --- VPS : sonde Gatus bertopic-groupes (même façon que la chaîne des Reels, rôle production_flux) ---
+- name: BERTopic, dossier conf.d de Gatus présent ?
+  ansible.builtin.stat:
+    path: "{{ prefect_bertopic_gatus_confd }}"
+  register: prefect_bertopic_confd
+  when: inventory_hostname == 'vps'
+
+- name: BERTopic, sonde Gatus bertopic-groupes (battement de 70 min)
+  ansible.builtin.template:
+    src: 61-bertopic.yaml.j2
+    dest: "{{ prefect_bertopic_gatus_confd }}/{{ prefect_bertopic_gatus_fichier }}"
+    mode: "0644"
+  register: prefect_bertopic_conf_gatus
+  when: inventory_hostname == 'vps' and prefect_bertopic_confd.stat.exists | default(false)
+
+- name: BERTopic, le changement de config Gatus est commité avec sa raison
+  ansible.builtin.shell: |
+    set -e
+    cd "{{ dossier_empire }}"
+    git rev-parse --git-dir >/dev/null 2>&1 || { echo pas-de-git; exit 0; }
+    git add services/gatus/conf.d/{{ prefect_bertopic_gatus_fichier }}
+    git diff --cached --quiet -- services/gatus/conf.d/{{ prefect_bertopic_gatus_fichier }} && exit 0
+    git -c user.name="ansible (GitOps)" -c user.email="noreply@anthropic.com" \
+      commit -q -m "Gatus : sonde bertopic-groupes (registre 584, rôle prefect_worker du dépôt GitOps)" \
+      -- services/gatus/conf.d/{{ prefect_bertopic_gatus_fichier }}
+    echo commite
+  args:
+    executable: /bin/bash
+  register: prefect_bertopic_commit
+  changed_when: "'commite' in prefect_bertopic_commit.stdout"
+  when: >-
+    inventory_hostname == 'vps' and not ansible_check_mode
+    and prefect_bertopic_conf_gatus is changed
