@@ -125,7 +125,7 @@ def test_groupes_des_agents_et_collecteur_systemd_lus():
     site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
     t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
     sh = t["ansible.builtin.shell"]
-    assert "for j in node-exporter falcosidekick cadvisor; do" in sh
+    assert "for j in node-exporter falcosidekick cadvisor netdata; do" in sh
     assert "nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j" in sh
     assert t["environment"]["Q_SYSTEMD"] == 'node_scrape_collector_success{collector="systemd"}'
     assert "$Q_SYSTEMD" in sh
@@ -140,3 +140,11 @@ def test_cause_des_echecs_lue_dans_nomad():
     sh = t["ansible.builtin.shell"]
     assert 'eq .ClientStatus "failed"' in sh and "sed -n '/^Recent Events/,/^$/p'" in sh
     assert 'eq .ClientStatus "running"' in sh and "nomad alloc logs" in sh and "-stderr" in sh
+
+
+def test_netdata_lu_avec_les_autres_agents():
+    """Netdata passe en job Nomad (PR 547) : sa preuve se lit dans etat/nomad_lecture.txt comme celle des autres agents.
+    Rouge sur main : la boucle ne lit pas le job netdata."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
+    assert "for j in node-exporter falcosidekick cadvisor netdata; do" in t["ansible.builtin.shell"]
