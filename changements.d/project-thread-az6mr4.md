@@ -1,3 +1,9 @@
+## garde_derive nomme le récepteur qui rate (FOCUS point 6, issue #238)
+
+Alertmanager 0.35 nomme le récepteur receiver_name (option receiver-name-in-metrics, déjà allumée) et la raison
+reason : la ligne « envois ratés » lisait receiver et écrivait « récepteur ? » pour 129 échecs webhook en 6 h (19/12
+09:16Z). Elle dit maintenant le récepteur et la raison. Test rouge puis vert : tests/test_pousse_en_service.py.
+
 ## Lot 1 des sondes réelles des modules (FOCUS point 6, issue #238)
 
 Le tri des 138 modules qui nommaient une sonde Gatus jamais posée : 8 peuvent être mesurés par une sonde officielle Gatus
