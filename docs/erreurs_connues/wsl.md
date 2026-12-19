@@ -39,6 +39,6 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
-| 19/12 06:10Z | règles Hyper-V retirées et reposées à chaque passage | Windows rend 100.64.0.0/255.192.0.0, comparé à « /10 » | tests/test_portable_wsl_nomad.py (test_regle_hyperv_deja_posee_reconnue) |
+| 19/12 06:10Z | règles Hyper-V retirées et reposées à chaque passage | Windows rend le réseau en masque, comparé à « /10 » | tests/test_portable_wsl_nomad.py (test_regle_hyperv_deja_posee_reconnue) |
 | 19/12 05:05Z | pare-feu Hyper-V non posé, passage de la tour en code 2 | liste de ports collée en JSON dans le script PowerShell | ligne 14, tests/test_portable_wsl_nomad.py |
 | 19/12 04:46Z | tâche EmpireIA-WSL refusée, passage de la tour en code 2 | win_scheduled_task exige un mot de passe pour S4U | ligne 13, tests/test_portable_wsl.py |

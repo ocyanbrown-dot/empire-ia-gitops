@@ -33,5 +33,5 @@ ni de l'agent Nomad Windows ni de Prefect : il passe maintenant juste après les
 
 ## Portable hybride : règles Hyper-V déjà posées reconnues (issue #237)
 
-FOCUS point 3 (l'eau). Relevé du 19/12 06:10Z : Windows rend l'adresse distante en masque (100.64.0.0/255.192.0.0) ;
+FOCUS point 3 (l'eau). Relevé du 19/12 06:10Z : Windows rend l'adresse distante en masque, pas en /10 ;
 comparée à « /10 », chaque règle était retirée puis reposée à chaque passage. Les deux écritures comptent maintenant.
