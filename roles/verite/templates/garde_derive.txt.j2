@@ -22,7 +22,7 @@ Source : Prometheus de la tour ({{ verite_url_depuis_vps }}), vérificateur ind�
 {% endfor %}
 SLO dont le budget brûle (alertes page et ticket de Sloth, slo/*.yaml) :
 {% set slo_alertes = actives | selectattr('labels.alertname', 'match', 'SloBudget') | list %}
-{% if slo_alertes %}{% for a in slo_alertes %}  - {{ a.labels.sloth_service | default('?') }} : {{ a.labels.alertname }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC)
+{% if slo_alertes %}{% for a in slo_alertes %}  - {{ a.labels.sloth_service | default('?') }} : {{ a.labels.alertname }} {{ a.labels.sloth_severity | default(a.labels.severity | default('?')) }} ({{ a.state }}, depuis {{ a.activeAt[:16] | replace('T', ' ') }} UTC)
 {% endfor %}{% else %}  aucun
 {% endif %}
 
@@ -41,4 +41,30 @@ Correction seule (couche 3), lue dans l'API de Nomad (http://{{ nomad_serveur_ad
   politiques de mise à l'échelle (blocs scaling des jobs) : {{ verite_couche3_politiques.json | default([]) | length }}
 {% else %}
   politiques de mise à l'échelle : NON MESURÉ (statut {{ verite_couche3_politiques.status | default('?') }})
+{% endif %}
+
+Cibles de Prometheus (collecte, lue dans {{ verite_url_depuis_vps }}/api/v1/targets) :
+{% if verite_derive_cibles.status | default(0) != 200 %}
+  NON MESURÉ (statut {{ verite_derive_cibles.status | default('?') }})
+{% else %}
+{%   for c in (verite_derive_cibles.json | default({})).get('data', {}).get('activeTargets', []) | sort(attribute='scrapePool') %}
+  {{ c.scrapePool }} {{ c.labels.machine | default('') }} {{ c.scrapeUrl }} : {{ c.health }}{% if c.lastError %} ({{ c.lastError }}){% endif %}
+
+{%   endfor %}
+{% endif %}
+
+Prefect, pools et files (lus dans {{ verite_prefect_api }}) :
+{% if verite_derive_pools.status | default(0) != 200 %}
+  pools : NON MESURÉ (statut {{ verite_derive_pools.status | default('?') }})
+{% else %}
+{%   for p in verite_derive_pools.json | default([]) %}
+  pool {{ p.name }} : {{ p.status | default('?') }}
+{%   endfor %}
+{% endif %}
+{% if verite_derive_files.status | default(0) != 200 %}
+  files du pool eau : NON MESURÉ (statut {{ verite_derive_files.status | default('?') }})
+{% else %}
+{%   for q in verite_derive_files.json | default([]) %}
+  file eau/{{ q.name }} : {{ q.status | default('?') }}, dernier appel d'un worker {{ ((q.last_polled[:19] | replace('T', ' ')) ~ ' UTC') if q.last_polled else 'jamais' }}{{ ', en pause' if q.is_paused | default(false) else '' }}
+{%   endfor %}
 {% endif %}
