@@ -83,3 +83,30 @@ slos:
       ticket_alert:
         labels:
           severity: ticket
+  # Module 228, Nomad Autoscaler : quand le travail d'un groupe prend toute sa part de CPU, l'autoscaler ajoute une copie.
+  # Erreur = minutes où le canari canari-autoscaler est au bout de sa part (90 % et plus) avec moins de 2 copies.
+  - name: nomad-autoscaler-reaction
+    objective: 99.0
+    description: >-
+      Part du temps où l'autoscaler a répondu à la charge ; erreur = minutes où le canari est au bout de sa part de CPU
+      sans sa 2e copie.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time((
+            (sum(nomad_client_allocs_cpu_total_ticks{exported_job="canari-autoscaler"})
+              / sum(nomad_client_allocs_cpu_allocated{exported_job="canari-autoscaler"}) >= bool 0.9)
+            * on() (max(nomad_nomad_job_summary_running{exported_job="canari-autoscaler"}) < bool 2)
+          )[{{.window}}:1m])
+    alerting:
+      name: SloBudgetNomadAutoscaler
+      labels:
+        objectif: plafonds-eau
+      annotations:
+        summary: 'SLO Nomad Autoscaler : le canari reste au bout de sa part de CPU sans 2e copie trop souvent.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

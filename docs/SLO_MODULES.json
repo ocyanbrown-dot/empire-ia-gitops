@@ -8562,15 +8562,15 @@
    "decision": "décidé",
    "cle_sonde": "nomad",
    "type": "événementiel",
-   "objectif": "Chaque canari de charge fait passer le job canari à au moins 2 copies en moins de 5 min, puis revenir à 1.",
-   "sli_requete": "sonde à poser : canari-autoscaler ; lit l'API Nomad /v1/job/canari-autoscaler/scale (événements de mise à l'échelle) et compte les montées et descentes dans la fenêtre",
-   "slo_seuil": ">= 1 montée et 1 descente par 7 h",
+   "objectif": "99 % du temps, un groupe au bout de sa part de CPU reçoit sa 2e copie ; chaque canari de charge fait passer canari-autoscaler à 2 copies puis le ramène à 1.",
+   "sli_requete": "slo/nomad.yaml, objectif nomad-autoscaler-reaction : minutes où nomad_client_allocs_cpu_total_ticks / nomad_client_allocs_cpu_allocated du canari >= 0,9 avec moins de 2 copies (nomad_nomad_job_summary_running), lu par le Prometheus de la tour",
+   "slo_seuil": "0.99",
    "fenetre": "7 h glissantes",
-   "verificateur": "Gatus, sonde externe canari-autoscaler (lit Nomad, pas l'autoscaler)",
-   "canari": "job canari-autoscaler qui brûle du CPU 10 min toutes les 6 h",
+   "verificateur": "Prometheus de la tour (job nomad, mesures de Nomad, pas de l'autoscaler) ; objectif Sloth nomad-autoscaler-reaction et Gatus slo-nomad",
+   "canari": "job canari-autoscaler (nomad/jobs/canari-autoscaler.nomad.hcl) : 10 min toutes les 6 h (00, 06, 12, 18 h UTC), la tâche prend toute sa part de CPU (20 MHz, cpu_hard_limit) ; l'autoscaler doit passer le groupe à 2 copies puis revenir à 1",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad",
    "raison_d_etre": "Étendre le travail partout où il y a de la place, « comme l'eau » (Ocyan 15/12 23:12) : plus de copies d'une app chargée, un appareil de plus quand le cluster manque de place.",
    "mission": "Nomad Autoscaler fait X = quand un job monte en charge, il ajoute des copies ; quand la charge tombe, il les retire.",
    "question_live": "Le dernier canari de charge (moins de 7 h) a-t-il fait monter puis redescendre le nombre de copies ?",
@@ -8579,23 +8579,27 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-autoscaler\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})"
+     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"})",
+     "source": "max(up{job=\"nomad\"} == 1)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})"
+     "nomad": "autoscaler"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})"
+     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"autoscaler\"} >= 1)",
+     "source": "max(up{job=\"nomad\"} == 1)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-autoscaler"
+     "sloth": [
+      [
+       "nomad",
+       "nomad-autoscaler-reaction"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-autoscaler\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})",
+     "promql": "count((max_over_time(max(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"})[7h:1m]) >= 2) and on() (max(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"}) == 1))",
+     "source": "max(up{job=\"nomad\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"
