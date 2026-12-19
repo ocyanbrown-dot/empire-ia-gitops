@@ -207,3 +207,91 @@ def test_pose_par_le_role_prefect_worker():
     assert "LANGFUSE_SECRET_KEY={{ .LANGFUSE_SECRET_KEY.Value }}" in linux
     assert "python3 roles/prefect_worker/files/bertopic_groupes.py --tester" in _texte("ci/verifs.sh")
     assert FLUX in _texte("ci/regles/pieces_depot.txt").splitlines()
+
+
+# --- Coordination 19/12 08:53Z (décision prise pour Ocyan) : Langfuse, Ollama et Gatus ouverts au maillage privé
+# Headscale seulement, jamais en public, pour que n'importe quel worker Linux de la file nomad exécute le flux.
+# Mécanisme officiel déjà en service pour Gatus, Prefect et Backstage : tailscale serve --tcp (rôle maillage_serve),
+# qui relaie le port de l'adresse 100.64 de la machine vers 127.0.0.1 sans changer l'écoute du service.
+
+def _maillage():
+    return {h: yaml.safe_load(_texte("host_vars/%s.yml" % h))["maillage_ip"] for h in ("vps", "tour")}
+
+
+def _relais():
+    return yaml.safe_load(_texte("roles/maillage_serve/defaults/main.yml"))["maillage_serve_ports"]
+
+
+def test_flux_lit_les_trois_services_par_le_maillage(charger):
+    m = charger(FLUX)
+    ip = _maillage()
+    assert m.LANGFUSE == "http://%s:3100" % ip["tour"]
+    assert m.OLLAMA == "http://%s:11434" % ip["tour"]
+    assert m.GATUS == "http://%s:8090" % ip["vps"]
+    # Plus de lecture dans le Docker de la machine (chemin de la tour seulement) : l'adresse est la même partout.
+    assert m.adresse_ollama({}) == (m.OLLAMA, None)
+    assert m.adresse_ollama({"EMPIRE_OLLAMA_URL": "http://autre:11434/"}) == ("http://autre:11434", None)
+    assert '"docker"' not in _texte(FLUX)
+
+
+def test_services_injoignables_donnent_une_cause_qui_nomme_le_relais(charger, tmp_path):
+    m = charger(FLUX)
+
+    def lire(url, entetes, delai):
+        raise urllib.error.URLError("refused")
+
+    env = {"LANGFUSE_PUBLIC_KEY": "pk", "LANGFUSE_SECRET_KEY": "sk"}
+    _, cause = m.generations("a", "b", env, lire=lire, machine="portable")
+    assert "100.64.0.2:3100" in cause and "portable" in cause and "maillage_serve" in cause
+    assert "que sur la tour" not in cause
+
+    def casse(url, entetes):
+        raise urllib.error.URLError("refused")
+
+    b = m.battre({"GATUS_TOKEN": "j"}, True, "", pousser=casse)
+    assert "100.64.0.1:8090" in b and "maillage_serve" in b and "tour seulement" not in b
+    vec, cause = m.vecteurs(["a"], m.OLLAMA, poster=lambda u, c, t: (_ for _ in ()).throw(OSError("refused")))
+    assert vec is None and "100.64.0.2:11434" in cause and "maillage_serve" in cause
+
+
+def test_relais_du_maillage_pour_les_trois_services():
+    r = _relais()
+    assert {"nom": "gatus", "port": 8090} in r["vps"]
+    tour = {x["nom"]: x["port"] for x in r["tour"]}
+    # Le web Langfuse est publié sur 127.0.0.1:3100 (mesuré le 17/12 20:47Z), pas 3000 : même port que le tunnel
+    # langfuse-vers-vps du rôle passage_litellm, sinon le relais vise un port où rien n'écoute.
+    assert tour["langfuse"] == 3100
+    assert tour["langfuse"] == yaml.safe_load(_texte("roles/passage_litellm/defaults/main.yml"))[
+        "passage_litellm_langfuse_port_tour"]
+    assert tour["ollama-vecteurs"] == 11434
+    for h in r:
+        ports = [x["port"] for x in r[h]]
+        assert len(ports) == len(set(ports)), h  # un port ne porte qu'un relais (maillage_serve.md ligne 5)
+    # Le relais vise 127.0.0.1 de la machine, jamais toutes les adresses ; l'écoute reste sur l'adresse 100.64.
+    t = _texte("roles/maillage_serve/tasks/main.yml")
+    assert "tailscale serve --bg --tcp={{ item.port }} tcp://127.0.0.1:{{ item.port }}" in t
+    assert "0.0.0.0" not in t and "0.0.0.0" not in _texte("roles/maillage_serve/defaults/main.yml")
+
+
+def test_deploiement_donne_les_adresses_du_maillage(charger):
+    m = charger(FLUX)
+    a = m.analyser(["--deployer-nomad", "--pool", "eau", "--langfuse", "http://l:1", "--gatus", "http://g:2",
+                    "--ollama", "http://o:3"])
+    assert m.plan_nomad(a)["variables"] == {"env": {"EMPIRE_LANGFUSE_URL": "http://l:1", "EMPIRE_GATUS_URL": "http://g:2",
+                                                    "EMPIRE_OLLAMA_URL": "http://o:3"}}
+    env = m.plan_nomad(m.analyser(["--deployer-nomad", "--pool", "eau"]))["variables"]["env"]
+    assert env == {"EMPIRE_LANGFUSE_URL": m.LANGFUSE, "EMPIRE_GATUS_URL": m.GATUS, "EMPIRE_OLLAMA_URL": m.OLLAMA}
+    assert "job_variables=p[\"variables\"]" in _texte(FLUX)
+    # Le rôle passe les adresses tirées de maillage_ip (host_vars), jamais une adresse de toutes les interfaces.
+    d = _texte("roles/prefect_worker/defaults/main.yml")
+    for cle, attendu in (("prefect_bertopic_langfuse_url", "hostvars['tour'].maillage_ip"),
+                         ("prefect_bertopic_ollama_url", "hostvars['tour'].maillage_ip"),
+                         ("prefect_bertopic_gatus_url", "hostvars['vps'].maillage_ip")):
+        ligne = [l for l in d.splitlines() if l.startswith(cle + ":")]
+        assert ligne and attendu in ligne[0], cle
+    b = _texte("roles/prefect_worker/tasks/bertopic.yml")
+    for opt, var in (("--langfuse", "prefect_bertopic_langfuse_url"), ("--gatus", "prefect_bertopic_gatus_url"),
+                     ("--ollama", "prefect_bertopic_ollama_url")):
+        assert '%s, "{{ %s }}"' % (opt, var) in b, opt
+    for f in (FLUX, "roles/prefect_worker/defaults/main.yml", "roles/prefect_worker/tasks/bertopic.yml"):
+        assert "0.0.0.0" not in _texte(f), f

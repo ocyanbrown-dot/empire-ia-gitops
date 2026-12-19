@@ -5,7 +5,7 @@ jours, sans aucun appel de LLM (Ocyan 17/12 13:20 « je veux plus d'appels, c'es
 Colle seulement, modules officiels :
   - Langfuse v4 (langfuse/langfuse) : générations lues par l'API officielle Observations v2 (/api/public/v2/observations,
     type GENERATION, pagination meta.cursor), comme appels_repetes.generations() du rôle production_flux ;
-  - Ollama (conteneur honcho-ollama de la tour) : vecteurs du modèle d'embedding local nomic-embed-text, API officielle
+  - Ollama (conteneur honcho-ollama de la tour, relayé sur le maillage) : vecteurs du modèle d'embedding local nomic-embed-text, API officielle
     /api/embed, préfixe de tâche « clustering: » de la doc de nomic-embed-text. Un modèle d'embedding n'est pas un LLM :
     il ne génère aucun texte (la règle « aucun LLM sur le CPU de la tour » vise les modèles de dialogue) ;
   - BERTopic : fit_transform(textes, embeddings=vecteurs précalculés), réduction PCA et regroupement HDBSCAN de
@@ -21,11 +21,15 @@ Sortie : ~/empire-ia/etat/groupes_bertopic.json et .txt de la machine qui exécu
 « groupes-bertopic » (lisible de toute machine dans Prefect). Chaque groupe : nombre d'appels, mots, 3 exemples, noms
 et modèles des générations. Un groupe qui revient devient candidat au squelette (DSPy + GEPA, registre 261).
 
-Limite écrite (docs/erreurs_connues/prefect_worker.md) : Langfuse (127.0.0.1:3100), Gatus (tunnel gatus-vers-tour,
-127.0.0.1:18090) et Ollama (Docker de la tour) ne sont joignables que sur la tour. Une exécution prise par un autre worker
-de la file nomad (portable) le dit en clair (cause qui nomme la machine et l'adresse) au lieu d'échouer en silence.
+Adresses (coordination 19/12 08:53Z, décision prise pour Ocyan : maillage privé seulement, jamais public) : Langfuse,
+Ollama et Gatus sont lus par le maillage Headscale, relayés par tailscale serve --tcp (rôle maillage_serve) vers
+127.0.0.1 de leur machine : Langfuse 100.64.0.2:3100 et Ollama 100.64.0.2:11434 (tour), Gatus 100.64.0.1:8090 (VPS).
+Toute machine du maillage (tour, portable WSL2) peut donc prendre l'exécution. Le déploiement les donne au worker par
+ses variables (EMPIRE_LANGFUSE_URL, EMPIRE_GATUS_URL, EMPIRE_OLLAMA_URL, tirées de maillage_ip). Un service qui ne
+répond pas donne une cause qui nomme la machine, l'adresse et le relais (docs/erreurs_connues/prefect_worker.md).
 
-  bertopic_groupes.py --deployer-nomad --pool eau   déploiement Prefect (file nomad, toutes les heures)
+  bertopic_groupes.py --deployer-nomad --pool eau [--langfuse URL --gatus URL --ollama URL]
+                                                    déploiement Prefect (file nomad, toutes les heures)
   bertopic_groupes.py --tester                      essais sans réseau ni BERTopic ; imprime BERTOPIC_OK
   bertopic_groupes.py                               une exécution hors Prefect (essai à la main sur la tour)
 """
@@ -36,7 +40,6 @@ import json
 import math
 import os
 import platform
-import subprocess
 import sys
 import tempfile
 import time
@@ -62,11 +65,13 @@ PREMIERE = "1"
 JOURS = 7
 PAGES_MAX = 50
 PART_CPU = 0.85
-# Adresses vues depuis la tour (raw_exec, réseau de l'hôte) ; le job Nomad peut les donner autrement.
-LANGFUSE = "http://127.0.0.1:3100"
-GATUS = "http://127.0.0.1:18090"
+# Adresses du maillage privé (host_vars maillage_ip : VPS 100.64.0.1, tour 100.64.0.2), relayées par tailscale serve
+# (rôle maillage_serve) ; le déploiement les redonne par EMPIRE_LANGFUSE_URL, EMPIRE_GATUS_URL et EMPIRE_OLLAMA_URL.
+LANGFUSE = "http://100.64.0.2:3100"
+GATUS = "http://100.64.0.1:8090"
+OLLAMA = "http://100.64.0.2:11434"
+RELAIS = "relais tailscale serve du rôle maillage_serve"
 CLE_GATUS = "squelette_bertopic-groupes"   # groupe squelette, nom bertopic-groupes (rôle prefect_worker, 61-bertopic)
-OLLAMA_CONTENEUR = "honcho-ollama"
 MODELE_VECTEURS = "nomic-embed-text"
 PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-text pour le regroupement
 LOT = 32
@@ -137,8 +142,8 @@ def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
             except (OSError, ValueError, http.client.HTTPException) as e:
                 if essai == 2:
                     return tout, ("Langfuse injoignable sur %s depuis %s : %s (page %d, %d générations lues avant ; "
-                                  "Langfuse n'est publié que sur la tour)" % (base, machine, type(e).__name__, page,
-                                                                              len(tout)))
+                                  "%s, port 3100 de la tour)" % (base, machine, type(e).__name__, page, len(tout),
+                                                                RELAIS))
         tout += d.get("data") or []
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:
@@ -172,27 +177,10 @@ def texte_entree(o):
     return "" if e is None else json.dumps(e, ensure_ascii=False, sort_keys=True)
 
 
-def adresse_ollama(env, lancer=None):
-    """-> (adresse, cause). EMPIRE_OLLAMA_URL, sinon lue dans Docker comme le rôle graphiti_tour : port publié du
-    conteneur honcho-ollama, sinon son adresse dans Docker."""
-    if env.get("EMPIRE_OLLAMA_URL"):
-        return env["EMPIRE_OLLAMA_URL"].rstrip("/"), None
-    lancer = lancer or (lambda a: subprocess.run(a, capture_output=True, text=True, timeout=20))
-    try:
-        p = lancer(["docker", "port", OLLAMA_CONTENEUR, "11434/tcp"])
-        for ligne in (p.stdout or "").splitlines():
-            if ligne.startswith(("0.0.0.0:", "127.0.0.1:")):
-                return "http://127.0.0.1:" + ligne.rsplit(":", 1)[1].strip(), None
-        p = lancer(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}",
-                    OLLAMA_CONTENEUR])
-        ip = (p.stdout or "").split()
-        if p.returncode == 0 and ip:
-            return "http://%s:11434" % ip[0], None
-    except (OSError, subprocess.SubprocessError) as e:
-        return None, "Docker illisible sur %s (%s) : conteneur %s introuvable" % (
-            platform.node(), type(e).__name__, OLLAMA_CONTENEUR)
-    return None, "conteneur %s introuvable dans Docker sur %s (il n'existe que sur la tour)" % (
-        OLLAMA_CONTENEUR, platform.node())
+def adresse_ollama(env):
+    """-> (adresse, cause). EMPIRE_OLLAMA_URL (donnée par le déploiement), sinon l'adresse du maillage de la tour :
+    la même sur toute machine, plus aucune lecture du Docker local (chemin d'avant, valable sur la tour seulement)."""
+    return (env.get("EMPIRE_OLLAMA_URL") or OLLAMA).rstrip("/"), None
 
 
 def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS):
@@ -206,7 +194,8 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS):
             r = poster(url.rstrip("/") + "/api/embed",
                        {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, 120)
         except (OSError, ValueError, http.client.HTTPException) as e:
-            return None, "vecteurs %s injoignable sur %s (%s, lot %d)" % (modele, url, type(e).__name__, i // lot + 1)
+            return None, "vecteurs %s injoignable sur %s depuis %s (%s, lot %d ; %s, port 11434 de la tour)" % (
+                modele, url, platform.node(), type(e).__name__, i // lot + 1, RELAIS)
         emb = r.get("embeddings") or []
         if len(emb) != len(part):
             return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
@@ -321,7 +310,8 @@ def battre(env, vert, raison, pousser=None):
                                   {"Authorization": "Bearer " + jeton})
         return "envoyé (%s)" % ("vert" if vert else "rouge")
     except Exception as e:  # noqa: BLE001 (le relevé est écrit même si Gatus ne répond pas)
-        return "Gatus injoignable sur %s (%s ; tunnel gatus-vers-tour, tour seulement)" % (gatus, type(e).__name__)
+        return "Gatus injoignable sur %s depuis %s (%s ; %s, port 8090 du VPS)" % (
+            gatus, platform.node(), type(e).__name__, RELAIS)
 
 
 def executer(env, dossier=None, lire=None, poster=None, pousser=None, fabrique=None, maintenant=None, etapes=None):
@@ -416,10 +406,12 @@ else:
 
 
 def plan_nomad(a):
-    """Ce que --deployer-nomad déploie : aucune machine, aucune variable propre à une machine."""
+    """Ce que --deployer-nomad déploie : aucune machine ; les adresses du maillage, les mêmes pour tout worker."""
     return {"nom": NOM_NOMAD, "pool": a.pool, "file": FILE_NOMAD, "intervalle": INTERVALLE_S, "depot": DEPOT,
             "branche": BRANCHE, "entree": ENTREE_DEPOT, "concurrence": 1, "etiquettes": ETIQUETTES,
-            "premiere_cle": "%s-premiere-%s" % (NOM_NOMAD, PREMIERE)}
+            "premiere_cle": "%s-premiere-%s" % (NOM_NOMAD, PREMIERE),
+            "variables": {"env": {"EMPIRE_LANGFUSE_URL": a.langfuse, "EMPIRE_GATUS_URL": a.gatus,
+                                  "EMPIRE_OLLAMA_URL": a.ollama}}}
 
 
 def deployer_nomad(a):
@@ -430,8 +422,8 @@ def deployer_nomad(a):
     p = plan_nomad(a)
     f = flow.from_source(source=GitRepository(url=p["depot"], branch=p["branche"]), entrypoint=p["entree"])
     ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"], interval=p["intervalle"],
-                     concurrency_limit=p["concurrence"], tags=p["etiquettes"], print_next_steps=False,
-                     ignore_warnings=True)
+                     concurrency_limit=p["concurrence"], tags=p["etiquettes"], job_variables=p["variables"],
+                     print_next_steps=False, ignore_warnings=True)
     run = run_deployment(name="%s/%s" % (NOM_FLUX, p["nom"]), timeout=0, idempotency_key=p["premiere_cle"])
     print("BERTOPIC_NOMAD %s/%s id=%s pool=%s file=%s toutes les %d s ; premiere=%s etat=%s" % (
         NOM_FLUX, p["nom"], ident, p["pool"], p["file"], p["intervalle"], run.id, run.state_name))
@@ -441,6 +433,9 @@ def analyser(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--deployer-nomad", dest="deployer_nomad", action="store_true", required=True)
     ap.add_argument("--pool", required=True)
+    ap.add_argument("--langfuse", default=LANGFUSE)
+    ap.add_argument("--gatus", default=GATUS)
+    ap.add_argument("--ollama", default=OLLAMA)
     return ap.parse_args(argv)
 
 
@@ -470,8 +465,11 @@ def tester():
         if res["causes"] or [g["n"] for g in res["groupes"]] != [4] or res["isoles"] != 1 \
                 or not os.path.isfile(os.path.join(d, "groupes_bertopic.json")):
             ko.append("bout-en-bout:%s" % res["causes"])
-    if plan_nomad(argparse.Namespace(pool="eau"))["file"] != "nomad":
+    p = plan_nomad(analyser(["--deployer-nomad", "--pool", "eau"]))
+    if p["file"] != "nomad" or p["variables"]["env"]["EMPIRE_GATUS_URL"] != GATUS:
         ko.append("plan")
+    if adresse_ollama({}) != (OLLAMA, None):
+        ko.append("ollama")
     print("BERTOPIC_OK" if not ko else "BERTOPIC_KO " + " ".join(ko))
     return 0 if not ko else 3
 

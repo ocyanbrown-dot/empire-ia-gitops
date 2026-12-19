@@ -43,7 +43,10 @@
 
 - name: BERTopic, déploiement sans machine imposée (file nomad, toutes les heures, première exécution tout de suite)
   ansible.builtin.command:
-    argv: ["{{ prefect_canari_python.stdout }}", bertopic_groupes.py, --deployer-nomad, --pool, "{{ prefect_pool }}"]
+    # Adresses du maillage (relais du rôle maillage_serve), données au worker par les variables du déploiement.
+    argv: ["{{ prefect_canari_python.stdout }}", bertopic_groupes.py, --deployer-nomad, --pool, "{{ prefect_pool }}",
+           --langfuse, "{{ prefect_bertopic_langfuse_url }}", --gatus, "{{ prefect_bertopic_gatus_url }}",
+           --ollama, "{{ prefect_bertopic_ollama_url }}"]
     chdir: "{{ prefect_canari_dossier }}"
   environment:
     PREFECT_API_URL: "{{ prefect_api_url }}"

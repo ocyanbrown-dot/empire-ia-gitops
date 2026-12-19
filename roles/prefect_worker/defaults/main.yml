@@ -72,3 +72,9 @@ prefect_bertopic_env_langfuse: "{{ ansible_facts.env.HOME }}/.config/empire/pass
 # templates/61-bertopic.yaml.j2 (même clé squelette_bertopic-groupes que le flux).
 prefect_bertopic_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 prefect_bertopic_gatus_fichier: 61-bertopic.yaml
+# Adresses lues par le flux, les mêmes sur toute machine (coordination 19/12 08:53Z, décision prise pour Ocyan : maillage
+# privé Headscale seulement, jamais public) : relais tailscale serve --tcp du rôle maillage_serve vers 127.0.0.1 de la
+# machine du service. Passées au déploiement (variables EMPIRE_*_URL du worker), tirées de maillage_ip (host_vars).
+prefect_bertopic_langfuse_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:3100"
+prefect_bertopic_ollama_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:11434"
+prefect_bertopic_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"

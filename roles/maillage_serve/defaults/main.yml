@@ -5,10 +5,19 @@
 # l'écoute du service. Mode TCP brut : aucun certificat, donc compatible Headscale.
 maillage_serve_ports:
   vps:
+    # Gatus du VPS : aussi lu en 100.64.0.1:8090 par le flux bertopic-groupes de tout worker (19/12 08:53Z).
     - {nom: gatus, port: 8090}
   tour:
     - {nom: prefect, port: 4200}
     - {nom: alertmanager, port: 9093}
-    - {nom: langfuse, port: 3000}
+    # Web Langfuse : publié sur 127.0.0.1:3100 de la tour (mesuré le 17/12 20:47Z, etat/diag_langfuse_tour.txt ; même
+    # port que le tunnel langfuse-vers-vps, passage_litellm_langfuse_port_tour). L'entrée d'origine visait 3000, le port
+    # par défaut du compose officiel, où rien de Langfuse n'écoute sur la tour. Lu par le flux bertopic-groupes de
+    # n'importe quel worker de la file nomad (coordination 19/12 08:53Z : maillage privé seulement, jamais public).
+    - {nom: langfuse, port: 3100}
+    # Ollama du conteneur honcho-ollama (nomic-embed-text, vecteurs de Honcho, de Graphiti et de BERTopic) : son compose
+    # est celui de Honcho, hors de ce dépôt ; le relais vise son port publié sur 127.0.0.1:11434 de la tour
+    # (docs/erreurs_connues/maillage_serve.md lignes 7 et 9). Même décision du 19/12 08:53Z.
+    - {nom: ollama-vecteurs, port: 11434}
     # Backstage (job Nomad backstage, 19/12) : écoute 127.0.0.1:7007 sur la machine du volume de sa base (la tour).
     - {nom: backstage, port: 7007}
