@@ -57,9 +57,12 @@ def test_role_zram_generator_reglages_officiels():
 def test_role_zram_generator_sans_redemarrage_ni_swapoff():
     ts = taches("roles/zram_generator/tasks/main.yml")
     texte = lire("roles/zram_generator/tasks/main.yml")
-    # Jamais un swap retiré : ni swapoff, ni arrêt ou relance de l'unité de swap (systemd/zram-generator#119, #226).
-    assert "swapoff" not in texte.replace("aucun swapoff", "").replace("Aucun swapoff", "")
-    assert not re.search(r"state:\s*(restarted|stopped|reloaded)", texte)
+    # Jamais le swap disque retiré, jamais d'arrêt de l'unité de swap. Seule exception (19/12, tests/test_oom_tour.py) :
+    # zram0 refait quand son algorithme diffère du réglage, sous garde de mémoire, swap remis si la relance échoue.
+    swapoffs = re.findall(r"argv: \[swapoff, ([^\]]+)\]", texte)
+    assert swapoffs == ['"/dev/{{ zram_generator_device }}"'], swapoffs
+    assert not re.search(r"state:\s*(stopped|reloaded)", texte)
+    assert re.findall(r"name: \"([^\"]+)\"\n\s*state: restarted", texte) == ["systemd-zram-setup@{{ zram_generator_device }}.service"]
     assert "reboot" not in texte
     noms = [t.get("name", "") for t in ts]
     modprobe = [i for i, t in enumerate(ts) if "community.general.modprobe" in t]

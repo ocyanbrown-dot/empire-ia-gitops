@@ -1,6 +1,6 @@
 ---
-# 586 zram-generator : swap compressé en RAM devant le swap disque, sans redémarrage de la machine et sans jamais retirer
-# un swap en service (aucun swapoff : les pages déjà sur le disque y restent, rien n'est effacé). Joué par le passage
+# 586 zram-generator : swap compressé en RAM devant le swap disque, sans redémarrage de la machine. Le swap disque n'est
+# jamais retiré ; zram0 n'est refait que si son algorithme diffère du réglage et que la mémoire disponible le permet. Joué par le passage
 # root (rôle gitops_racine, --tags root) : essai à blanc d'abord, où seuls les relevés sont faits.
 - name: "Swap compressé en RAM (contrainte matérielle : le swap de chaque machine Linux, vps et tour)"
   when: inventory_hostname in zram_generator_hotes
@@ -123,6 +123,72 @@
             state: started
           when: not ansible_check_mode
 
+        # 19/12 : zram0 trouvé en lzo-rle sur la tour alors que le réglage dit zstd. L'appareil existait déjà avant le
+        # fichier de réglage : « started » ne refait rien, le réglage ne sert qu'au prochain démarrage. Seule voie
+        # officielle sans redémarrer la machine : retirer ce swap, relancer systemd-zram-setup@ (--reset-device puis
+        # --setup-device, qui relit le réglage), le remettre en service (systemd/zram-generator#119 : jamais de relance
+        # sur un appareil encore en swap, « Cannot change disksize for initialized device »).
+        - name: Algorithme et occupation de zram0, mémoire disponible (lecture seule)
+          ansible.builtin.command:
+            argv:
+              - sh
+              - -c
+              - >-
+                z=$(zramctl --noheadings --raw --bytes --output ALGORITHM,DATA,TOTAL /dev/{{ zram_generator_device }} 2>/dev/null);
+                echo "${z:-- 0 0}";
+                awk '/^MemAvailable:/ {printf "%d\n", $2 * 1024}' /proc/meminfo
+          register: zram_generator_occupation
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Bascule d'algorithme possible ? (ce qui revient de zram tient dans la mémoire disponible)
+          ansible.builtin.set_fact:
+            zram_generator_algo_actuel: "{{ ((zram_generator_occupation.stdout_lines | default([]) | first | default('')).split() + ['', '', ''])[0] }}"
+            zram_generator_retour_octets: >-
+              {{ (((zram_generator_occupation.stdout_lines | default([]) | first | default('')).split() + ['0', '0', '0'])[1] | int)
+                 - (((zram_generator_occupation.stdout_lines | default([]) | first | default('')).split() + ['0', '0', '0'])[2] | int) }}
+            zram_generator_dispo_octets: "{{ (zram_generator_occupation.stdout_lines | default(['', '0']))[1] | default('0') | int }}"
+
+        - name: Bascule décidée
+          ansible.builtin.set_fact:
+            zram_generator_bascule_possible: >-
+              {{ (zram_generator_retour_octets | int) + (zram_generator_marge_octets | int) < (zram_generator_dispo_octets | int) }}
+
+        - name: zram0 refait avec l'algorithme du réglage (seulement s'il diffère et si la mémoire le permet)
+          when:
+            - zram_generator_algo_actuel not in ['', '-']
+            - zram_generator_algo_actuel != zram_generator_compression
+            - zram_generator_bascule_possible | bool
+            - not ansible_check_mode
+          block:
+            - name: Swap zram retiré (ses pages reviennent en RAM)
+              ansible.builtin.command:
+                argv: [swapoff, "/dev/{{ zram_generator_device }}"]
+              changed_when: true
+              timeout: 900
+
+            - name: Appareil zram refait avec le réglage (--reset-device puis --setup-device)
+              ansible.builtin.systemd_service:
+                name: "systemd-zram-setup@{{ zram_generator_device }}.service"
+                state: restarted
+
+            - name: Swap zram remis en service
+              ansible.builtin.systemd_service:
+                name: "dev-{{ zram_generator_device }}.swap"
+                state: started
+          rescue:
+            # systemd/zram-generator#226 : --reset-device peut sortir en 1. Le swap revient tel quel, rien n'est perdu.
+            - name: Swap zram remis en service tel qu'avant (relance échouée)
+              ansible.builtin.systemd_service:
+                name: "dev-{{ zram_generator_device }}.swap"
+                state: started
+              failed_when: false
+
+            - name: Échec de la bascule noté pour la preuve
+              ansible.builtin.set_fact:
+                zram_generator_bascule_echec: "relance de systemd-zram-setup@{{ zram_generator_device }} échouée, swap remis"
+
     - name: Preuve, relevés (lecture seule)
       ansible.builtin.command:
         argv: [sh, -c, "{{ item }}"]
@@ -150,6 +216,18 @@
           zram-size = {{ zram_generator_taille }} ; compression-algorithm = {{ zram_generator_compression }} ;
           swap-priority = {{ zram_generator_priorite }} ; vm.swappiness non changé
 
+    - name: Preuve, bascule d'algorithme en clair
+      ansible.builtin.set_fact:
+        zram_generator_bascule_texte: >-
+          {% set avant = zram_generator_algo_actuel | default('') %}
+          {% if avant in ['', '-'] %}non lu
+          {% elif avant == zram_generator_compression %}{{ avant }}, conforme au réglage
+          {% elif zram_generator_bascule_echec is defined %}{{ avant }} gardé : {{ zram_generator_bascule_echec }}
+          {% elif zram_generator_bascule_possible | default(false) | bool %}{{ avant }} remplacé par {{ zram_generator_compression }} à ce passage
+          {% else %}{{ avant }} gardé, bascule reportée : {{ (zram_generator_retour_octets | default(0) | int) // 1048576 }} Mio reviendraient
+          de zram, {{ (zram_generator_dispo_octets | default(0) | int) // 1048576 }} Mio disponibles, marge
+          {{ (zram_generator_marge_octets | int) // 1048576 }} Mio{% endif %}
+
     - name: Dossier public des preuves root (0755)
       ansible.builtin.file:
         path: "{{ zram_generator_preuve | dirname }}"
@@ -166,7 +244,8 @@
           zram sur {{ inventory_hostname }}, passage root du {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} (rôle zram_generator, module 586)
           décision : {{ zram_generator_decision }}
           réglages : {{ zram_generator_reglages }}
-          aucun swapoff : le swap disque reste en service, ses pages y restent jusqu'à leur relecture
+          swap disque jamais retiré ; zram0 refait seulement si son algorithme diffère du réglage et que la mémoire le permet
+          algorithme : {{ zram_generator_bascule_texte }}
           --- swapon
           {{ zram_generator_releves.results[0].stdout | default('') }}
           --- zramctl

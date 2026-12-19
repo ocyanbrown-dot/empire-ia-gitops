@@ -210,3 +210,56 @@
     msg: >-
       langfuse_web_memoire={{ ('cgroup ' ~ (langfuse_tour_web_cgroup.stdout_lines | default([]) | join(' swap ')))
       if (langfuse_tour_web_projet | default('') | length > 0) else 'web_introuvable' }}
+
+# 19/12 18:13Z (Ocyan : « Memory cgroup out of memory, kill the process [...] 15 fois ») : constat lisible de l'extérieur,
+# réécrit à chaque passage du rôle. Borne réelle et NODE_OPTIONS lus par docker inspect ; arrêts du web comptés par le
+# noyau dans son propre cgroup (memory.events, oom_kill, depuis son démarrage) ; qui tient la mémoire de la tour
+# (docker stats, ps) ; arrêts du journal du noyau sur 3 h, ou « illisible » s'il ne se lit pas (jamais 0 par défaut).
+- name: Mémoire de la tour et du web Langfuse relevée (lecture seule)
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        {% raw %}
+        W=$(docker ps -q --filter "label=com.docker.compose.service=$0" | head -1)
+        echo "== web Langfuse ($0, conteneur ${W:-introuvable})"
+        if [ -n "$W" ]; then
+          F='HostConfig.Memory={{.HostConfig.Memory}} MemorySwap={{.HostConfig.MemorySwap}}'
+          docker inspect --format "$F démarré={{.State.StartedAt}} redémarrages={{.RestartCount}} OOMKilled={{.State.OOMKilled}}" "$W"
+          docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$W" | grep '^NODE_OPTIONS=' || echo "NODE_OPTIONS absent"
+          docker exec "$W" sh -c 'cd /sys/fs/cgroup && echo "memory.max $(cat memory.max) ; memory.peak $(cat memory.peak 2>/dev/null)"
+            echo "memory.current $(cat memory.current)" ; grep -E "^(oom|oom_kill|max) " memory.events'
+        fi
+        echo "== arrêts pour manque de mémoire, journal du noyau (3 dernières heures)"
+        if [ -z "$(journalctl -k -n 1 -q --no-pager 2>/dev/null)" ]; then
+          echo "journal du noyau illisible pour $(id -un) : voir etat/racine_releve_tour.txt (relevé root, 6 h)"
+        else
+          journalctl -k --since -3h -q --no-pager -o short-iso 2>/dev/null | grep "Killed process" | cut -c1-220 || echo "aucun arrêt dans le journal du noyau"
+        fi
+        echo "== conteneurs (mémoire en ce moment)"
+        docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h -r | head -12
+        echo "== processus (RSS)"
+        ps -eo rss=,comm= --sort=-rss | head -12 | awk '{printf "%d Mio %s\n", $1 / 1024, $2}'
+        echo "== mémoire et swap (/proc/meminfo, kio)"
+        grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
+        {% endraw %}
+      - "{{ langfuse_tour_service_web }}"
+  register: langfuse_tour_oom_releve
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Le relevé change à chaque passage : ce n'est pas un changement de la machine (changed_when false).
+- name: Constat des OOM de la tour écrit sur le VPS (etat/oom_tour.txt)
+  ansible.builtin.copy:
+    dest: "{{ dossier_empire }}/etat/oom_tour.txt"
+    mode: "0644"
+    content: |
+      OOM de la tour, relevé du {{ now(utc=true).strftime('%d/%m %H:%M') }} UTC (rôle langfuse_tour, passage ansible-pull)
+      Borne posée par le dépôt pour le web : {{ langfuse_tour_web_memoire }}, tas de Node {{ langfuse_tour_web_tas_mio }} Mio, swap du conteneur interdit
+      {{ langfuse_tour_oom_releve.stdout | default('') }}
+      {{ langfuse_tour_oom_releve.stderr | default('') | truncate(600) }}
+  delegate_to: vps
+  changed_when: false
+  when: not ansible_check_mode
