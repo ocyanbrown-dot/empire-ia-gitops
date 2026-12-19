@@ -101,8 +101,12 @@ portable_wsl_swap: 4GB
 portable_wsl_etat: "/home/{{ utilisateur }}/empire-ia/etat/portable_wsl_etat.txt"
 # Ports d'Ubuntu ouverts au maillage dans le pare-feu Hyper-V : Nomad (http et plage dynamique, host_vars/portable_linux.yml)
 # et node_exporter (job system de Nomad, docs/NOMAD_PARTOUT.md section B).
+# Ubuntu est aussi serveur Nomad (19/12) : Raft (4647, TCP) et Serf (4648, TCP et UDP) ouverts au maillage.
 portable_wsl_ports_entrants:
   - {nom: nomad-http, ports: "4656"}
+  - {nom: nomad-rpc, ports: "4647"}
+  - {nom: nomad-serf, ports: "4648"}
+  - {nom: nomad-serf-udp, ports: "4648", protocole: UDP}
   - {nom: nomad-dynamiques, ports: "33000-34999"}
   - {nom: node-exporter, ports: "9100"}
 # Amorçage d'Ubuntu (une fois) : même ansible-core que gitops_racine (roles/gitops_racine/files/requirements-racine.txt).
