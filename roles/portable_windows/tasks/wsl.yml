@@ -67,9 +67,11 @@
   when: portable_wsl_distro not in portable_wsl_liste.output
 
 # Jamais SYSTEM : « Running WSL as local system is not supported » (#9231). Le distro est enregistré pour l'utilisateur.
-# S4U : la tâche part au démarrage même sans session ouverte, sans mot de passe stocké. Rien ne garde le distro allumé
-# que les réglages officiels (instanceIdleTimeout=-1) ; la répétition toutes les 5 min le relance s'il est tombé.
-- name: Distro démarré par l'utilisateur (démarrage, ouverture de session, toutes les 5 min)
+# Jeton de la session ouverte : community.windows.win_scheduled_task refuse S4U sans mot de passe (passage du 19/12
+# 04:46Z) et aucun mot de passe d'Ocyan n'est stocké. Le distro part donc à l'ouverture de session, pas avant (wsl.md
+# ligne 13). Rien ne le garde allumé que les réglages officiels (instanceIdleTimeout=-1) ; la répétition toutes les
+# 5 min le relance s'il est tombé.
+- name: Distro démarré par l'utilisateur (ouverture de session, toutes les 5 min)
   community.windows.win_scheduled_task:
     name: EmpireIA-WSL
     description: Démarre Ubuntu de WSL2, client Nomad Linux du portable (empire-ia-gitops, issue 237)
@@ -77,7 +79,6 @@
       - path: "{{ portable_wsl_exe }}"
         arguments: "--distribution {{ portable_wsl_distro }} --exec /bin/true"
     triggers:
-      - type: boot
       - type: logon
         user_id: "{{ ansible_user }}"
       - type: time
@@ -85,7 +86,7 @@
         repetition:
           interval: PT5M
     username: "{{ ansible_user }}"
-    logon_type: s4u
+    logon_type: interactive_token
     run_level: highest
     multiple_instances: 2
     execution_time_limit: PT5M
@@ -150,7 +151,7 @@
           <QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power']
           and EventID=105]] and *[EventData[Data[@Name='AcOnline']='{{ item.secteur }}']]</Select></Query></QueryList>
     username: "{{ ansible_user }}"
-    logon_type: s4u
+    logon_type: interactive_token
     run_level: highest
     execution_time_limit: PT5M
     restart_count: 10
