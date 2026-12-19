@@ -1598,4 +1598,3 @@
                   | map(attribute='item') | list))) | unique)[-300:] | join(' ') }}
             dest: "{{ applique_fichier }}"
             mode: "0644"
-
