@@ -55,6 +55,11 @@ passage_litellm_glm_alias: glm-flash
 # requête sans jeton revient avec le refus d'authentification d'Anthropic (preuve que le passage direct va bien jusqu'à
 # Anthropic) ; retiré sinon. Le verrou allowedProviders (réglages gérés, root) viendra après la preuve des appels réels.
 passage_litellm_router_claude: true
+# Hermes : son plugin d'abonnement Claude refuse ANTHROPIC_BASE_URL ; sa route est son réglage upstream_url, l'en-tête
+# du proxy va dans son .env (tasks/hermes_route.yml). Relevé du 19/12 09:30 UTC : 69 appels de Hermes, 0 par le proxy.
+passage_litellm_router_hermes: true
+passage_litellm_hermes_config: "{{ ansible_facts.env.HOME }}/.hermes/config.yaml"
+passage_litellm_hermes_env: "{{ ansible_facts.env.HOME }}/.hermes/.env"
 passage_litellm_reglages_claude: "{{ ansible_facts.env.HOME }}/.claude/settings.json"
 passage_litellm_modele_essai: claude-haiku-4-5
 

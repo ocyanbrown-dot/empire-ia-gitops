@@ -105,3 +105,11 @@
   Docker local pour Ollama. Un service muet donne une cause qui nomme la machine, l'adresse et le relais.
 - Tests rouges puis verts : tests/test_bertopic_groupes.py (4 nouveaux). Pannes connues : maillage_serve lignes 7 à 10,
   prefect_worker ligne 32.
+
+## 19/12 10:00Z : squelette, lot 15, Hermes par le proxy LiteLLM (FOCUS point 2)
+- Relevé du 19/12 09:30 UTC : 69 appels de Hermes dans l'heure, 0 par le proxy (preuve rouge, vraie). Le plugin
+  claude-subscription-directsdk de Hermes refuse ANTHROPIC_BASE_URL ; sa voie officielle est son réglage upstream_url
+  (http:// permis vers une adresse de bouclage) avec l'en-tête du proxy dans ANTHROPIC_CUSTOM_HEADERS du .env de Hermes.
+- Le rôle passage_litellm pose l'en-tête, puis l'adresse seulement si le proxy est prêt ET si la passerelle de Hermes
+  qui tourne porte déjà l'en-tête (elle lit son .env au démarrage) ; retrait symétrique. Aucun redémarrage forcé.
+- Décision d'Ocyan du 17/12 21:12 UTC : le proxy est la route obligée de chaque appel Claude (cache, traces).
