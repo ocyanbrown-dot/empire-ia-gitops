@@ -160,18 +160,8 @@
   failed_when: portable_secrets_deploi.rc != 0 or 'SECRETS_DEPLOI' not in portable_secrets_deploi.stdout
   when: portable_prefect_serveur.status_code | default(0) == 200
 
-# [F-24] étape 2 (19/12) : le worker du portable tourne en job Nomad (prefect-worker, mêmes files). L'ancienne tâche
-# planifiée est désactivée et arrêtée (pas supprimée) seulement si Nomad montre l'allocation en cours ici.
-- name: Worker Prefect du portable sous Nomad (allocation prefect-worker en cours, lue sur le serveur)
-  ansible.windows.win_shell: |
-    $a = & '{{ nomad_dossier }}\bin\nomad.exe' job allocs -address=http://{{ nomad_serveur_adresse }}:4646 -json prefect-worker 2>$null | ConvertFrom-Json
-    if ($a | Where-Object { $_.NodeName -eq 'portable' -and $_.ClientStatus -eq 'running' }) { 'NOMAD_OK' } else { 'NOMAD_NON' }
-  register: portable_prefect_nomad
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  timeout: 60
-
+# [F-24] étape 2, sans contournement (Ocyan 19/12 01:37Z) : le worker du portable est le job Nomad prefect-worker,
+# seule source. L'ancienne tâche planifiée reste désactivée (aucun déclencheur ne la lance) et arrêtée ; pas supprimée.
 - name: Worker Prefect du portable, seulement sur le secteur (tâche planifiée Windows)
   community.windows.win_scheduled_task:
     name: EmpireIA-Prefect
@@ -198,18 +188,10 @@
     restart_count: 999
     restart_interval: PT1M
     state: present
-    enabled: "{{ 'NOMAD_OK' not in (portable_prefect_nomad.stdout | default('')) }}"
+    enabled: false
 
-- name: Worker Prefect démarré tout de suite (Windows refuse si le portable est sur batterie)
-  ansible.windows.win_command: schtasks /Run /TN EmpireIA-Prefect
-  register: portable_prefect_lance
-  changed_when: portable_prefect_lance.rc == 0
-  failed_when: false
-  when: "'NOMAD_OK' not in (portable_prefect_nomad.stdout | default(''))"
-
-- name: Ancien worker du portable arrêté (le worker du portable tourne sous Nomad)
+- name: Ancien worker du portable arrêté (le worker du portable tourne en job Nomad)
   ansible.windows.win_command: schtasks /End /TN EmpireIA-Prefect
   register: portable_prefect_arret
-  changed_when: portable_prefect_arret.rc == 0
+  changed_when: false
   failed_when: false
-  when: "'NOMAD_OK' in (portable_prefect_nomad.stdout | default(''))"
