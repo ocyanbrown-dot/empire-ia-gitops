@@ -77,7 +77,8 @@ def test_fiche_585():
     f = fiches[585]
     assert f["preuve"]["installe"] == {"nomad": "prometheus-mcp"}
     assert f["preuve"]["travail"] == {"sloth": [["prometheus-mcp", "prometheus-mcp-outils-reussis"]]}
-    assert "a_poser" in f["preuve"]["canari"]  # panne connue 5 : pas de canari Gatus en v0.18.0
+    # Canari posé le 19/12 (issue #238) : MCP Inspector --cli appelle build_info, lu sur la mesure du serveur.
+    assert 'tool_name="build_info"' in f["preuve"]["canari"]["promql"]
     c = f["comparaison_marche"]
     assert len(c["concurrents"]) >= 2
     assert "16:01Z" in f["decide_par"]

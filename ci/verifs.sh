@@ -34,7 +34,7 @@ PY
   fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
-  python3 roles/ansible_pull/files/compte_modules.py --tester
+  python3 roles/ansible_pull/files/suivi_pieces.py --tester
   python3 roles/coordination_github/files/questions_ocyan.py --tester
   python3 roles/coordination_github/files/appel_mcp.py --tester
   python3 roles/ansible_pull/files/roles_a_jouer.py --tester

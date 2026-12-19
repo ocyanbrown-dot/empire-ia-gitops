@@ -26,7 +26,7 @@ avec Tech Insights (bloque EN SERVICE si la mission ou le SLO manque).
 Le registre est calculé uniquement par le vérificateur. Hermes ne peut écrire aucun statut. Un push fait par le module
 seul ne compte pas comme preuve. Hermes n'écrit jamais « en service » sans une sonde de niveau 5 verte ; il cite le
 niveau exact (1 à 5 ou DÉGRADÉ) lu dans Prometheus (empire:module:niveau, recalculé toutes les 30 s), avec l'heure de la
-mesure ; etat/vrai_compte.txt n'en est qu'une copie (Ocyan 19/12 17:44Z, [R-22]).
+mesure. etat/vrai_compte.txt et compte_modules.py sont retirés (Ocyan 19/12 17:47Z, [R-22]).
 
 Champs de chaque module (docs/SLO_MODULES.json) : raison_d_etre, mission, type (cadencé | événementiel | garde | secours), objectif,
 sli_requete, slo_seuil, fenetre, verificateur (différent du module), canari (obligatoire sauf module cadencé),

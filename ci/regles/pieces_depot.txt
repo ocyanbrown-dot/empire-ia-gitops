@@ -3,8 +3,6 @@
 # script qui n'est pas dans cette liste. En ajouter un ici est un choix écrit, visible dans le commit : dire dans
 # CHANGEMENTS.md pourquoi aucun module officiel ne fait ce travail, et quel module le remplacera.
 # 17/12 18:50Z intégration : ajoutées après le relevé, raison écrite dans CHANGEMENTS.md.
-roles/alimentation_portable/templates/nomad-alimentation.sh.j2
-roles/ansible_pull/files/compte_modules.py
 roles/ansible_pull/files/delais.py
 roles/ansible_pull/files/roles_a_jouer.py
 roles/ansible_pull/files/suivi_pieces.py
@@ -17,7 +15,6 @@ roles/coordination_github/files/appel_mcp.py
 roles/coordination_github/files/questions_ocyan.py
 roles/eau/files/eau_mesure.py
 roles/falco/templates/empire-falco-bilan.py.j2
-roles/gatus_preuves/files/releve_gatus_ntfy.sh
 roles/gatus_preuves/templates/preuves.sh.j2
 roles/gitops_racine/templates/empire-gitops-racine.sh.j2
 roles/graphiti_tour/files/preuve_graphiti.py

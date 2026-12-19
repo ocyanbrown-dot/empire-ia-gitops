@@ -1,0 +1,5 @@
+---
+# Portables Ubuntu du père d'Ocyan (à venir) : classe Nomad « portable ». Le rôle nomad y pose le réglage natif de
+# systemd « secteur seulement » (ConditionACPower sur nomad.service, règle udev au branchement et au débranchement), qui
+# remplace le script maison nomad-alimentation retiré le 19/12. Ocyan 18/12 19:23Z : le portable calcule sur secteur.
+nomad_classe: portable
