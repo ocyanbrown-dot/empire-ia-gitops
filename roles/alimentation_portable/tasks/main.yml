@@ -1,50 +1,9 @@
 ---
 # Portables Ubuntu (ceux du père d'Ocyan, à venir) : client Nomad de classe « portable » (rôle nomad), plus ce rôle :
-# 1. l'état secteur ou batterie publié dans les métadonnées Nomad (commande officielle « nomad node meta apply ») ;
+# 1. secteur seulement : réglage natif de systemd posé par le rôle nomad pour la classe « portable » (ConditionACPower
+#    sur nomad.service, règle udev qui arrête Nomad au débranchement et le relance au branchement ; le script maison
+#    nomad-alimentation est retiré le 19/12) ;
 # 2. couvercle fermé sur le secteur : le portable reste allumé (sinon il s'endort et Nomad le perd).
-- name: Script qui publie secteur ou batterie
-  ansible.builtin.template:
-    src: nomad-alimentation.sh.j2
-    dest: /usr/local/bin/nomad-alimentation
-    mode: "0755"
-
-- name: Service et minuterie (chaque minute, et au branchement par udev)
-  ansible.builtin.copy:
-    dest: "/etc/systemd/system/{{ item.nom }}"
-    mode: "0644"
-    content: "{{ item.contenu }}"
-  loop:
-    - nom: nomad-alimentation.service
-      contenu: |
-        # Géré par Ansible (rôle alimentation_portable).
-        [Unit]
-        Description=Publie secteur ou batterie dans les métadonnées Nomad
-        After=nomad.service
-        [Service]
-        Type=oneshot
-        ExecStart=/usr/local/bin/nomad-alimentation
-    - nom: nomad-alimentation.timer
-      contenu: |
-        # Géré par Ansible (rôle alimentation_portable).
-        [Unit]
-        Description=Vérifie secteur ou batterie chaque minute
-        [Timer]
-        OnBootSec=1min
-        OnUnitActiveSec=1min
-        [Install]
-        WantedBy=timers.target
-  loop_control:
-    label: "{{ item.nom }}"
-  notify: Recharger systemd
-
-- name: Branchement ou débranchement détecté tout de suite (udev)
-  ansible.builtin.copy:
-    dest: /etc/udev/rules.d/90-nomad-alimentation.rules
-    mode: "0644"
-    content: |
-      # Géré par Ansible (rôle alimentation_portable).
-      SUBSYSTEM=="power_supply", ACTION=="change", TAG+="systemd", ENV{SYSTEMD_WANTS}="nomad-alimentation.service"
-
 - name: Couvercle fermé sur le secteur, le portable reste allumé
   ansible.builtin.copy:
     dest: /etc/systemd/logind.conf.d/90-empire-ia.conf
@@ -115,14 +74,6 @@
   ansible.builtin.command: dconf update
   when: dconf_present.stat.exists and dconf_reglage is changed
   changed_when: true  # ne tourne que si le réglage vient de changer
-
-- name: Minuterie active
-  ansible.builtin.systemd_service:
-    name: nomad-alimentation.timer
-    enabled: true
-    state: started
-    daemon_reload: true
-  when: not ansible_check_mode
 
 # --- Posé UNE SEULE FOIS à l'entrée (Ocyan 16/12 17:20 : « les réglages doivent se faire un fois pour de bon »).
 # Aucun passage programmé ne revient sur ces portables : ce sont des fichiers de configuration et des unités
