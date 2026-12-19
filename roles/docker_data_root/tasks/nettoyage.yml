@@ -73,10 +73,30 @@
       changed_when: false
       failed_when: false
 
+    - name: Images après (mêmes qu'avant l'arrêt exigées)
+      ansible.builtin.command:
+        argv: [docker, image, ls, -q, --no-trunc]
+      register: docker_data_root_images_apres
+      changed_when: false
+      failed_when: false
+
+    - name: Dossier root de containerd lu après (containerd config dump)
+      ansible.builtin.command:
+        argv: [containerd, config, dump]
+      register: docker_data_root_ctd_fin
+      changed_when: false
+      failed_when: false
+      when: docker_data_root_containerd | bool
+
     - name: Conditions du retrait
       ansible.builtin.set_fact:
         docker_data_root_manquants: "{{ docker_data_root_attendus.attendus | difference(docker_data_root_apres_ps.stdout_lines | default([])) }}"
         docker_data_root_nomad_sain: "{{ docker_data_root_nomad_noeud.json.Drivers.docker.Healthy | default(false) | bool }}"
+        docker_data_root_images_manquantes: >-
+          {{ docker_data_root_attendus.images | default([]) | difference(docker_data_root_images_apres.stdout_lines | default([])) }}
+        docker_data_root_ctd_fin_root: >-
+          {{ (docker_data_root_ctd_fin.stdout_lines | default([]) | select('match', '^root\\s*=') | first | default('root = ""'))
+             | regex_replace('^root\\s*=\\s*"?([^"]*)"?\\s*$', '\\1') }}
         docker_data_root_restants: >-
           {{ docker_data_root_fin_montages.stdout_lines | default([]) | select('match', '^/var/lib/docker(/|$)') | list }}
         docker_data_root_lies_apres: >-
@@ -88,6 +108,8 @@
         docker_data_root_retirer: >-
           {{ docker_data_root_fin_info.rc == 0 and docker_data_root_fin_info.stdout | trim == docker_data_root_cible
              and docker_data_root_manquants | length == 0 and docker_data_root_nomad_sain | bool
+             and docker_data_root_images_apres.rc == 0 and docker_data_root_images_manquantes | length == 0
+             and (not docker_data_root_containerd | bool or docker_data_root_ctd_fin_root == docker_data_root_containerd_cible)
              and docker_data_root_restants | length == 0
              and (docker_data_root_lies_apres | map(attribute='Mountpoint') | reject('match', '^' ~ docker_data_root_cible ~ '/') | list | length) == 0
              and (docker_data_root_lies_apres | map(attribute='Options.device') | sort)
@@ -118,6 +140,25 @@
       changed_when: true
       when: docker_data_root_retirer | bool
 
+    - name: Garde, chemin de containerd retiré égal à /var/lib/containerd
+      ansible.builtin.assert:
+        that:
+          - docker_data_root_containerd_ancien == '/var/lib/containerd'
+          - not docker_data_root_containerd_cible.startswith('/var/lib/containerd')
+        quiet: true
+      when: docker_data_root_retirer | bool and docker_data_root_containerd | bool
+
+    - name: Ancien contenu de /var/lib/containerd retiré (le dossier reste, aucun montage traversé)
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          if findmnt -rn -o TARGET | grep -E '^/var/lib/containerd(/|$)'; then echo "montage encore sous /var/lib/containerd : rien retiré"; exit 3; fi
+          find /var/lib/containerd -xdev -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system -- {} +
+        executable: /bin/bash
+      register: docker_data_root_ctd_retrait
+      changed_when: true
+      when: docker_data_root_retirer | bool and docker_data_root_containerd | bool
+
     - name: Copie vérifiée retirée de l'attente
       ansible.builtin.file:
         path: "{{ docker_data_root_etat }}/verifie"
@@ -144,8 +185,13 @@
                 'volumes liés par bind (Langfuse), dossiers du disque dur : '
                 ~ (docker_data_root_lies_apres | map(attribute='Options.device') | join(', ') or 'aucun'),
                 'leurs points de montage : ' ~ (docker_data_root_lies_apres | map(attribute='Mountpoint') | join(', ') or 'aucun'),
+                'images avant : ' ~ (docker_data_root_attendus.images | default([]) | length) ~ ' ; manquantes après : '
+                ~ (docker_data_root_images_manquantes | length),
+                'root de containerd lu : ' ~ (docker_data_root_ctd_fin_root if docker_data_root_containerd | bool else 'magasin non utilisé'),
                 'montages restants sous ' ~ docker_data_root_ancien ~ ' : ' ~ (docker_data_root_restants | join(', ') or 'aucun'),
-                ('ancien contenu de ' ~ docker_data_root_ancien ~ ' retiré : code ' ~ docker_data_root_retrait.rc)
+                ('ancien contenu de ' ~ docker_data_root_ancien ~ ' retiré : code ' ~ docker_data_root_retrait.rc
+                 ~ ((' ; de ' ~ docker_data_root_containerd_ancien ~ ' : code ' ~ docker_data_root_ctd_retrait.rc)
+                    if docker_data_root_containerd | bool else ''))
                 if docker_data_root_retirer | bool else
                 ('ancien contenu gardé (conditions du retrait pas toutes réunies), regardé de nouveau au passage root suivant'),
                 'df -h après :']

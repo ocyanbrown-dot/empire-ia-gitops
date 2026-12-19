@@ -56,7 +56,7 @@ def test_rien_change_pendant_l_essai_a_blanc():
 
 def test_copies_sans_traverser_les_montages_et_verification_a_zero_ligne():
     taches = list(_toutes(_taches("migration.yml")))
-    rsyncs = [t for t in taches if _argv(t)[:1] == ["rsync"]]
+    rsyncs = [t for t in taches if _argv(t)[:1] == ["rsync"] and "/var/lib/docker/" in _argv(t)]
     assert len(rsyncs) == 3
     for t in rsyncs:
         a = _argv(t)
@@ -134,3 +134,56 @@ def test_preuve_recopiee_et_trivy_saute_le_nouveau_dossier():
     trivy = open(RACINE + "/nomad/jobs/trivy.nomad.hcl", encoding="utf-8").read()
     assert "/mnt/hdd/docker" in trivy
     assert os.path.isfile(RACINE + "/docs/erreurs_connues/docker_data_root.md")
+
+
+def test_containerd_deplace_par_son_reglage_root():
+    """Ocyan 19/12 06:14Z (son oui) : stockage de Docker hors du SSD. Relevé du 19/12 16:34Z : magasin d'images de
+    containerd actif, les images sont dans /var/lib/containerd, que data-root ne déplace pas (doc
+    daemon-data-directory). Réglage officiel : « root » de /etc/containerd/config.toml. Rouge sur main : le rôle
+    attendait au lieu de déplacer containerd."""
+    d = yaml.safe_load(open(ROLE + "/defaults/main.yml", encoding="utf-8"))
+    assert d["docker_data_root_containerd_ancien"] == "/var/lib/containerd"
+    assert d["docker_data_root_containerd_cible"] == "/mnt/hdd/containerd"
+    assert d["docker_data_root_containerd_config"] == "/etc/containerd/config.toml"
+    releve = open(ROLE + "/tasks/releve.yml", encoding="utf-8").read()
+    assert "data-root ne les déplace pas" not in releve, "le magasin de containerd ne bloque plus : il est déplacé"
+    assert "docker_data_root_containerd:" in releve and "io.containerd.snapshotter" in releve
+    taches = list(_toutes(_taches("migration.yml")))
+    rsyncs = [t for t in taches if _argv(t)[:1] == ["rsync"] and "/var/lib/containerd/" in _argv(t)]
+    assert len(rsyncs) == 3
+    for t in rsyncs:
+        a = _argv(t)
+        assert "-x" in a and "--numeric-ids" in a and any(o.startswith("-aHAX") for o in a)
+        assert a[-2] == "/var/lib/containerd/" and a[-1] == "{{ docker_data_root_containerd_cible }}/"
+        assert "docker_data_root_containerd" in str(t.get("when")), "seulement avec le magasin de containerd"
+    chaud, final, verif = rsyncs
+    assert "--delete" not in _argv(chaud) and "--delete" in _argv(final)
+    assert "--checksum" in _argv(verif) and "length > 0" in verif["failed_when"]
+    noms = [t.get("name") for t in taches]
+    arret_docker = noms.index("Docker arrêté (les conteneurs de la tour s'arrêtent)")
+    arret_ctd = [i for i, n in enumerate(noms) if n and n.startswith("Containerd arrêté")][0]
+    assert arret_docker < arret_ctd < noms.index(final["name"])
+    conf = [t for t in taches if "config.toml.nouveau" in str((t.get("ansible.builtin.lineinfile") or {}).get("path"))]
+    assert conf and conf[0]["ansible.builtin.lineinfile"]["validate"] == "containerd --config %s config dump"
+    assert "insertbefore" in conf[0]["ansible.builtin.lineinfile"], "clé de premier niveau avant toute table TOML"
+    pose = [i for i, n in enumerate(noms) if n and n.startswith("Réglage officiel root de containerd posé")][0]
+    verifie = [i for i, n in enumerate(noms) if n and n.startswith("Repère « copie vérifiée »")][0]
+    depart_ctd = [i for i, n in enumerate(noms) if n and n.startswith("Containerd relancé sur le disque dur")][0]
+    assert verif["name"] in noms and noms.index(verif["name"]) < verifie < pose < depart_ctd < noms.index("Docker relancé sur le disque dur")
+    assert any("docker_data_root_containerd_dropin" in str((t.get("ansible.builtin.copy") or {}).get("dest"))
+               and "RequiresMountsFor" in str(t["ansible.builtin.copy"].get("content")) for t in taches)
+    retour = open(ROLE + "/tasks/retour.yml", encoding="utf-8").read()
+    assert "config.toml.avant" in retour and "config.toml.absent" in retour and "docker_data_root_containerd_dropin" in retour
+    assert retour.index("name: containerd") < retour.index("name: docker.service"), "containerd avant Docker au retour"
+    net = list(_toutes(_taches("nettoyage.yml")))
+    retrait = [t for t in net if "find /var/lib/containerd" in str((t.get("ansible.builtin.shell") or {}).get("cmd"))]
+    assert len(retrait) == 1
+    cmd = retrait[0]["ansible.builtin.shell"]["cmd"]
+    assert "{{" not in cmd
+    assert "find /var/lib/containerd -xdev -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system -- {} +" in cmd
+    assert cmd.index("findmnt -rn -o TARGET | grep -E '^/var/lib/containerd(/|$)'") < cmd.index("find /var/lib/containerd")
+    assert "docker_data_root_retirer" in retrait[0]["when"] and "docker_data_root_containerd" in retrait[0]["when"]
+    permis = [t for t in net if "docker_data_root_retirer" in (t.get("ansible.builtin.set_fact") or {})][0]
+    assert "images" in permis["ansible.builtin.set_fact"]["docker_data_root_retirer"], "mêmes images qu'avant"
+    trivy = open(RACINE + "/nomad/jobs/trivy.nomad.hcl", encoding="utf-8").read()
+    assert "/mnt/hdd/containerd" in trivy

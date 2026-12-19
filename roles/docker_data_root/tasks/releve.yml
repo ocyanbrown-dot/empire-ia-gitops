@@ -37,6 +37,14 @@
   failed_when: false
   check_mode: false
 
+- name: Dossier root de containerd lu dans sa configuration (containerd config dump)
+  ansible.builtin.command:
+    argv: [containerd, config, dump]
+  register: docker_data_root_containerd_lu
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Montages actuels (cible et type, pour ceux posés sous /var/lib/docker)
   ansible.builtin.command:
     argv: [findmnt, -rn, -o, "TARGET,FSTYPE"]
@@ -81,6 +89,17 @@
     docker_data_root_hdd: "{{ (docker_data_root_disque_lu.stdout | default('')).split() }}"
     docker_data_root_marque: "{{ dict(['arret_en_cours', 'echec', 'verifie'] | zip(docker_data_root_reperes.results | map(attribute='stat.exists'))) }}"
 
+# Magasin d'images de containerd (pilote « overlayfs », io.containerd.snapshotter.v1) : les images sont dans le dossier
+# root de containerd, déplacé avec Docker par son propre réglage officiel (root de config.toml).
+- name: Magasin d'images de containerd actif ? Dossier root lu
+  ansible.builtin.set_fact:
+    docker_data_root_containerd: >-
+      {{ docker_data_root_docker.get('Driver', '') != 'overlay2'
+         and (docker_data_root_docker.get('DriverStatus') | default([], true) | string) is search('io.containerd.snapshotter') }}
+    docker_data_root_containerd_root: >-
+      {{ (docker_data_root_containerd_lu.stdout_lines | default([]) | select('match', '^root\\s*=') | first | default('root = ""'))
+         | regex_replace('^root\\s*=\\s*"?([^"]*)"?\\s*$', '\\1') }}
+
 - name: Montages sous /var/lib/docker et volumes liés par bind que Docker remonte lui-même
   ansible.builtin.set_fact:
     # Couches des conteneurs (overlay) et /dev/shm des conteneurs (tmpfs) : posés et retirés par Docker.
@@ -93,6 +112,12 @@
          | selectattr('Options.device', 'defined') | list }}
     docker_data_root_fstab_ancien: >-
       {{ docker_data_root_fstab.stdout_lines | default([]) | select('match', '^/var/lib/docker(/|$)') | list }}
+    # Sous /var/lib/containerd : couches montées par le magasin (overlay) seules admises, comme pour Docker.
+    docker_data_root_sous_containerd: >-
+      {{ docker_data_root_montages.stdout_lines | default([]) | select('match', '^/var/lib/containerd(/| )')
+         | reject('search', ' overlay$') | map('regex_replace', ' [^ ]+$', '') | list }}
+    docker_data_root_fstab_containerd: >-
+      {{ docker_data_root_fstab.stdout_lines | default([]) | select('match', '^/var/lib/containerd(/|$)') | list }}
 
 - name: Montages inexpliqués (ni couche, ni /dev/shm, ni volume local lié par bind)
   ansible.builtin.set_fact:
@@ -104,20 +129,29 @@
   ansible.builtin.set_fact:
     docker_data_root_deja: >-
       {{ docker_data_root_json.get('data-root', '') == docker_data_root_cible
-         and docker_data_root_docker.get('DockerRootDir', '') == docker_data_root_cible }}
+         and docker_data_root_docker.get('DockerRootDir', '') == docker_data_root_cible
+         and (not docker_data_root_containerd | bool or docker_data_root_containerd_root == docker_data_root_containerd_cible) }}
     docker_data_root_raison: >-
       {%- if docker_data_root_marque.echec -%}arrêtée après un échec : {{ docker_data_root_etat }}/echec à lire puis retirer pour réessayer
       {%- elif docker_data_root_info.rc != 0 -%}docker info en échec : {{ docker_data_root_info.stderr | default('') | truncate(120) }}
       {%- elif docker_data_root_docker.get('DockerRootDir', '') == docker_data_root_cible -%}
       {%- if docker_data_root_json.get('data-root', '') != docker_data_root_cible -%}
-      data-root déjà sur le disque dur, réglé hors de daemon.json{%- endif -%}
+      data-root déjà sur le disque dur, réglé hors de daemon.json
+      {%- elif docker_data_root_containerd | bool and docker_data_root_containerd_root != docker_data_root_containerd_cible -%}
+      Docker déjà sur le disque dur mais containerd encore dans {{ docker_data_root_containerd_root or '?' }} : à regarder à la main{%- endif -%}
       {%- elif docker_data_root_docker.get('DockerRootDir', '') != docker_data_root_ancien -%}
       DockerRootDir inattendu : {{ docker_data_root_docker.get('DockerRootDir') }}
       {%- elif docker_data_root_json.get('data-root') or docker_data_root_json.get('graph') -%}daemon.json a déjà un autre data-root ou graph
-      {%- elif docker_data_root_docker.get('Driver', '') != 'overlay2'
-               or (docker_data_root_docker.get('DriverStatus') | default([], true) | string) is search('io.containerd.snapshotter') -%}
-      magasin d'images de containerd actif (pilote {{ docker_data_root_docker.get('Driver') }}) :
-      images dans /var/lib/containerd, data-root ne les déplace pas
+      {%- elif docker_data_root_docker.get('Driver', '') != 'overlay2' and not docker_data_root_containerd | bool -%}
+      pilote {{ docker_data_root_docker.get('Driver') }} inattendu (ni overlay2 ni magasin de containerd)
+      {%- elif docker_data_root_containerd | bool and docker_data_root_containerd_lu.rc | default(1) != 0 -%}
+      containerd config dump en échec : {{ docker_data_root_containerd_lu.stderr | default('') | truncate(120) }}
+      {%- elif docker_data_root_containerd | bool and docker_data_root_containerd_root != docker_data_root_containerd_ancien -%}
+      root de containerd inattendu : {{ docker_data_root_containerd_root or 'illisible' }}
+      {%- elif docker_data_root_containerd | bool and docker_data_root_fstab_containerd | length > 0 -%}
+      fstab monte sous /var/lib/containerd : {{ docker_data_root_fstab_containerd | join(', ') }}
+      {%- elif docker_data_root_containerd | bool and docker_data_root_sous_containerd | length > 0 -%}
+      montages inexpliqués sous /var/lib/containerd : {{ docker_data_root_sous_containerd | join(', ') }}
       {%- elif docker_data_root_docker.get('LiveRestoreEnabled', false) | bool -%}live-restore actif : les conteneurs tourneraient pendant la copie
       {%- elif docker_data_root_disque_lu.rc | default(1) != 0 -%}{{ docker_data_root_disque }} n'est pas monté
       {%- elif docker_data_root_hdd[1] | default('') not in docker_data_root_fs_acceptes -%}

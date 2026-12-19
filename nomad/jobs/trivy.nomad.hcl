@@ -98,7 +98,7 @@ job "trivy" {
                 "--format", "json",
                 "--output", "${NOMAD_ALLOC_DIR}/data/trivy.json",
                 "--cache-dir", "/home/godadmin/.cache/trivy",
-                "--skip-dirs", "/run,/tmp,/var/tmp,/snap,/var/lib/docker,/mnt/hdd/docker,/var/lib/containerd,/opt/nomad/data,/home/*/.cache",
+                "--skip-dirs", "/run,/tmp,/var/tmp,/snap,/var/lib/docker,/mnt/hdd/docker,/var/lib/containerd,/mnt/hdd/containerd,/opt/nomad/data,/home/*/.cache",
                 "--parallel", "1",
                 "--timeout", "45m",
                 "--no-progress",
