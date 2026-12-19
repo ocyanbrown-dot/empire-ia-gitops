@@ -52,8 +52,32 @@
         mode: "0644"
       register: nomad_docker_reglages
 
+    # Panne connue node_exporter.md ligne 7 (vue le 19/12 18:17Z sur portable_linux, node-exporter 17 échecs) : dans WSL2,
+    # / est monté privé avant systemd, donc Docker refuse le montage /:/host:ro,rslave du README de node_exporter
+    # (« path / is mounted on / but it is not a shared or slave mount »). Remède de la doc de Docker (bind propagation) :
+    # mount --make-rshared /, posé une fois pour de bon par un complément (drop-in) de l'unité docker : chaque départ de
+    # Docker, donc chaque démarrage d'Ubuntu, le refait avant que Docker crée un conteneur.
+    - name: Dossier des compléments de l'unité docker (WSL2)
+      ansible.builtin.file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        mode: "0755"
+      when: nomad_wsl | default(false)
+
+    - name: Racine partagée dans WSL2 (propagation rshared, à chaque départ de Docker)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/docker.service.d/racine-partagee.conf
+        content: |
+          # Panne connue node_exporter.md ligne 7 : / privé dans WSL2, montages rslave refusés par Docker.
+          [Service]
+          ExecStartPre=/usr/bin/mount --make-rshared /
+        mode: "0644"
+      register: nomad_docker_racine
+      when: nomad_wsl | default(false)
+
     - name: Docker démarré à chaque démarrage, relu si ses réglages changent
       ansible.builtin.systemd_service:
         name: docker
         enabled: true
-        state: "{{ 'restarted' if (nomad_docker_reglages is changed) else 'started' }}"
+        state: "{{ 'restarted' if (nomad_docker_reglages is changed or nomad_docker_racine is changed) else 'started' }}"
+        daemon_reload: "{{ nomad_docker_racine is changed }}"

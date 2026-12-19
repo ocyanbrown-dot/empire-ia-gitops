@@ -681,7 +681,7 @@ RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles re
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
 # (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
-RE_SOCLE = re.compile(r"^(nomad\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
