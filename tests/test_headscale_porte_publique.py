@@ -157,3 +157,4 @@ def test_connexion_jamais_en_extra_vars(charger):
     assert regles.TESTS["connexion_jamais_en_extra_vars"](RACINE) == []
     hv = _yaml("host_vars/empire-ia-portable2.yml") or {}
     assert hv.get("ansible_host") == "192.168.0.98"
+    assert (_yaml("host_vars/empire-ia-portable3.yml") or {}).get("ansible_host") == "192.168.0.214"
