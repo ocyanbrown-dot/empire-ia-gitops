@@ -111,7 +111,7 @@
         # Gabarits Go de nomad job allocs (hors Jinja) : allocation en échec par groupe, allocation en marche.
         T_ECHEC='{% raw %}{{range .}}{{if eq .ClientStatus "failed"}}{{.TaskGroup}}={{.ID}} {{end}}{{end}}{% endraw %}'
         T_MARCHE='{% raw %}{{range .}}{{if eq .ClientStatus "running"}}{{.ID}} {{end}}{{end}}{% endraw %}'
-        for j in node-exporter falcosidekick cadvisor netdata; do
+        for j in node-exporter falcosidekick cadvisor netdata prometheus-mcp; do
           echo "--- job $j (groupes et allocations)"
           nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j 2>&1 | sed -n '/^Summary/,$p'
           # Cause lue, jamais supposée ([R-16]) : événements de la dernière allocation en échec de chaque groupe, et
