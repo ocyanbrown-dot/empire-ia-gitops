@@ -80,6 +80,18 @@ groups:
         for: 10m
         labels: {severity: page, objectif: plafonds-eau}
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} n'a plus de mesure de CPU dans Prometheus depuis 10 min : l'eau ne peut pas être jugée pour cette machine."}
+      # [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : une unité systemd (service ou
+      # minuterie) active aujourd'hui et pas la veille, hors du socle, est du travail lancé hors de Nomad (le travail de
+      # Nomad n'est pas une unité). Collecteur systemd officiel de node_exporter (job Nomad node-exporter). Une machine
+      # sans mesure la veille ne déclenche rien. Socle : docs/NOMAD_PARTOUT.md (A) et RE_SOCLE de ci/regles/regles.py.
+      - alert: ServiceHorsNomad
+        expr: >-
+          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user@[0-9]+)\\.(service|timer)"} == 1)
+          unless on (machine, name) (node_systemd_unit_state{state="active"} offset 1d == 1)
+          and on (machine) group by (machine) (node_systemd_unit_state offset 1d)
+        for: 30m
+        labels: {severity: ticket, objectif: tout-dans-nomad}
+        annotations: {summary: "{{ '{{' }} $labels.name {{ '}}' }} est actif sur {{ '{{' }} $labels.machine {{ '}}' }} depuis plus de 30 min sans être un job Nomad ni du socle ([F-27]) : le passer en job Nomad."}
       - alert: MachineMuette
         expr: up{job="node"} == 0
         for: 5m

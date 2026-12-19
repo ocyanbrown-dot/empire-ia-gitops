@@ -114,8 +114,11 @@ Pannes connues S1 à S7 : docs/erreurs_connues/nomad.md.
 ## Ordre
 
 1. Garde CI (cette PR) : socle et maison seulement hors Nomad, reclassés listés.
-2. Alerte en direct : unité active hors Nomad qui n'est ni du socle ni une pièce maison connue (collecteur systemd
-   officiel de node_exporter, règle Prometheus, ticket vers ntfy), y compris les unités posées hors du dépôt.
+2. Alerte en direct : `ServiceHorsNomad` (roles/verite, test promtool outils/tests_prometheus/service_hors_nomad.yml) :
+   une unité systemd du système (service ou minuterie) active depuis 30 min, absente la veille, hors du socle, sur une
+   machine mesurée depuis au moins un jour ; ticket vers ntfy. Lue par le collecteur systemd officiel de node_exporter
+   (job Nomad node-exporter). Limite lue dans la doc : ce collecteur ne voit pas les unités --user (Hermes, les pièces
+   maison du VPS) ; il faudrait un lecteur des cgroups (cAdvisor, google/cadvisor), à décider par Ocyan.
 3. Lot B, un job system à la fois prouvé (node-exporter d'abord : Prometheus doit le lire sur chaque machine).
 4. Lot C, Hermes, avec la session hermes (#22).
 5. Lot D, avec la vraie limite (docker + cpu_hard_limit) et les politiques de l'autoscaler.
