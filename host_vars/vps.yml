@@ -100,3 +100,12 @@ modules_retires_decides_utilisateur: [phoenix.service, prefect-worker-claude-tac
 # gardés, réversible par Git) ; ses tâches (lancer des sessions Claude) sont déjà en pause ([R-04], approvals.deny).
 # Le seul worker Prefect est le job Nomad prefect-worker (pool eau).
 # (liste ci-dessus : modules_retires_decides_utilisateur)
+
+# Oui écrit d'Ocyan 19/12 07:04Z (chantier zéro maison, issue #19) : « Donc, oui, pour les fichiers du deuxième worker.
+# Oui, pour la ligne qui vérifie Phoenix. Parce que de toute manière, Phoenix, on l'a même pas. » Réversible par Git
+# (historique de ~/empire-ia et de ce dépôt). Le job Nomad prefect-worker remplace le 2e worker ; Langfuse remplace
+# Phoenix (registre 62), sa sonde Gatus l09-phoenix-http est déjà retirée (rôle gatus_preuves).
+modules_retires_fichiers_utilisateur: [prefect-worker-claude-tache.service]
+modules_retires_lignes:
+  - fichier: "{{ dossier_empire }}/vole/lot-1-10/pointer.sh"
+    motif: '\s*"9": "l09-trace-phoenix",'

@@ -169,6 +169,8 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
 | ~/empire-ia/porte/tests/sentinelle_porte.sh | vps | garde de la porte 5799 toutes les 5 min (2,5 % du VPS) | porte-sentinelle.timer, porte-sentinelle.service | Ocyan 18/12 « Oui aux deux » ; remplacée par Gatus 55-porte.yaml et Falco (coffre, sorties directes) |
+| fichier d'unité ~/.config/systemd/user/prefect-worker-claude-tache.service | vps | 2e worker Prefect, hors dépôt et hors Nomad (pool claude-tache, issue #217) ; arrêté par la PR #269 | prefect-worker-claude-tache.service | oui écrit d'Ocyan 19/12 07:04Z ; remplacé par le job Nomad prefect-worker |
+| ligne `"9": "l09-trace-phoenix"` de ~/empire-ia/vole/lot-1-10/pointer.sh | vps | vérification de Phoenix, retiré le 16/12 (registre 62) | aucune (unité lot-1-10-pointer déjà retirée) | oui écrit d'Ocyan 19/12 07:04Z ; Langfuse remplace Phoenix |
 
 Ce que porte-sentinelle faisait et qui n'a pas encore de remplaçant officiel posé (TROU) : la recherche des valeurs
 des clés dans ~360 000 fichiers (son point R1 b). Remplaçant prévu : gitleaks ou TruffleHog une fois par jour, Nice 19.
