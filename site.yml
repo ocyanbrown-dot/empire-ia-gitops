@@ -102,9 +102,24 @@
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
         # Coordination 19/12 09:21Z : agents passés en image Docker un à un, chacun prouvé avant le suivant. Groupe placé
         # sur chaque machine (docker ou binaire) et état de ses allocations.
+        # Gabarits Go de nomad job allocs (hors Jinja) : allocation en échec par groupe, allocation en marche.
+        T_ECHEC='{% raw %}{{range .}}{{if eq .ClientStatus "failed"}}{{.TaskGroup}}={{.ID}} {{end}}{{end}}{% endraw %}'
+        T_MARCHE='{% raw %}{{range .}}{{if eq .ClientStatus "running"}}{{.ID}} {{end}}{{end}}{% endraw %}'
         for j in node-exporter falcosidekick cadvisor; do
           echo "--- job $j (groupes et allocations)"
           nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j 2>&1 | sed -n '/^Summary/,$p'
+          # Cause lue, jamais supposée ([R-16]) : événements de la dernière allocation en échec de chaque groupe, et
+          # erreurs des collecteurs dans le journal de chaque allocation en marche.
+          for a in $(nomad job allocs -address=http://{{ nomad_serveur_adresse }}:4646 -t "$T_ECHEC" $j 2>/dev/null \
+                     | tr ' ' '\n' | awk -F= 'NF==2 && !vu[$1]++ {print $2}'); do
+            echo "- allocation en échec $a (événements)"
+            nomad alloc status -address=http://{{ nomad_serveur_adresse }}:4646 "$a" 2>&1 | sed -n '/^Recent Events/,/^$/p' | head -8
+          done
+          for a in $(nomad job allocs -address=http://{{ nomad_serveur_adresse }}:4646 -t "$T_MARCHE" $j 2>/dev/null); do
+            echo "- allocation en marche $a (erreurs du journal)"
+            nomad alloc logs -address=http://{{ nomad_serveur_adresse }}:4646 -stderr -tail -n 400 "$a" 2>&1 \
+              | grep -iE 'error|failed|denied' | tail -n 5
+          done
         done
         # Collecteur systemd de node_exporter (bus D-Bus de la machine lu dans le montage /host) : 1 sur chaque machine.
         echo "--- collecteur systemd de node_exporter (Prometheus, 1 = répond)"
