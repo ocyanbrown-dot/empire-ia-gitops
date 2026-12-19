@@ -182,3 +182,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    avoir une grip sur tout au complet. » Hors Nomad : seulement le socle (ce qui fait tourner Nomad ou l'installe) et
    les pièces maison qui attendent leur remplaçant. Détail : docs/FOCUS.md [F-27], docs/NOMAD_PARTOUT.md. Hermes aussi :
    son cerveau devient un job Nomad contraint au VPS.
+24. [R-24] **19/12, les niveaux vivent dans Prometheus, jamais écrits.**
+   Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne. ça ne doit jamais être
+   fixe. la mention doit changer en un clin d'oeil. ça ne doit jamais être statique. pcq c'est en LIVE rien d'écrit
+   par personne. si c'est EN SERVICE c'est pcq c vrm en service. » 03:52Z : « il faut la définir proprement par
+   contre. » 04:02Z : « dès que c'est autre chose que EN SERVICE on le vois dans l'instant? »
+   Le niveau de chaque module est une règle d'enregistrement de Prometheus (empire:module:niveau, toutes les 30 s),
+   calculée depuis la preuve nommée dans sa fiche ; la descente part sur ntfy au même cycle (alerte ModuleDescend).
+   Charte v2 et ses 10 règles : docs/CHARTE_STATUTS.md. Tout niveau cité se lit dans Prometheus, avec l'heure.

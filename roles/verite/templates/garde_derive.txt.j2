@@ -81,3 +81,26 @@ Séries de CPU reçues du portable (job windows, lues dans Prometheus) :
   {{ r.metric.__name__ }} (machine={{ r.metric.machine | default('?') }}) : {{ r.value[1] }} séries
 {%   endfor %}
 {% endif %}
+
+Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus dans {{ verite_url_depuis_vps }}) :
+{% set lus = {} %}
+{% for r in (verite_niveaux_lus | default({})).results | default([]) %}{% set _ = lus.update({r.item.key: r}) %}{% endfor %}
+{% set noms = {'1': 'DÉCIDÉ', '2': 'INSTALLÉ', '3': 'DÉMARRÉ', '4': 'RÉPOND', '5': 'EN SERVICE'} %}
+{% if (lus.niveaux | default({})).status | default(0) != 200 %}
+  NON MESURÉ (statut {{ (lus.niveaux | default({})).status | default('?') }})
+{% else %}
+{%   set illis = {} %}
+{%   for r in (lus.illisibles.json | default({})).get('data', {}).get('result', []) %}{% set _ = illis.update({r.metric.numero: r.value[1]}) %}{% endfor %}
+{%   for r in (lus.compte.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.niveau') %}
+  {{ noms[r.metric.niveau] }} : {{ r.value[1] }} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int) }} UTC)
+{%   endfor %}
+{%   for r in (lus.non_nommees.json | default({})).get('data', {}).get('result', []) %}
+  modules décidés sans preuve nommée (DÉCIDÉ au plus) : {{ r.value[1] }}
+{%   endfor %}
+{%   for r in (lus.cout.json | default({})).get('data', {}).get('result', []) %}
+  coût du calcul : {{ '%.4f' | format(r.value[1] | float) }} s par évaluation de 30 s
+{%   endfor %}
+{%   for r in (lus.niveaux.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
+  {{ r.metric.numero }} {{ r.metric.module }} : {{ noms[r.value[1]] }}{% if r.metric.numero in illis %}, preuve de {{ noms[illis[r.metric.numero]] }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int) }} UTC)
+{%   endfor %}
+{% endif %}

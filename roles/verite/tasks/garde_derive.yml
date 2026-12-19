@@ -90,6 +90,19 @@
   failed_when: false
   check_mode: false
 
+# Charte v2 (issue #238) : niveaux des modules calculés par Prometheus (règles regles/niveaux.yml), lus tels quels avec
+# l'heure de la mesure, et coût de leur calcul. Lecture seule ; Prometheus injoignable = NON MESURÉ, jamais inventé.
+- name: Niveaux des modules lus dans Prometheus (charte v2)
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ item.value | urlencode }}"
+    return_content: true
+    timeout: 15
+  loop: "{{ verite_niveaux_requetes | dict2items }}"
+  loop_control: {label: "{{ item.key }}"}
+  register: verite_niveaux_lus
+  failed_when: false
+  check_mode: false
+
 - name: Anti-glissement, preuve etat/garde_derive.txt
   ansible.builtin.template:
     src: garde_derive.txt.j2

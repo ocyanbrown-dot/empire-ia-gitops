@@ -1,0 +1,15 @@
+## 19/12 05:00Z : session charte, charte des statuts v2, niveaux calculés en direct par Prometheus (FOCUS point 4, point 6)
+
+Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne… la mention doit changer en un
+clin d'oeil » (issue #238, [R-24]).
+- docs/CHARTE_STATUTS.md v2 : chaque niveau défini par sa preuve exacte avec un exemple qui le distingue du voisin ;
+  ILLISIBLE et RETIRÉ ajoutés hors échelle ; les 10 règles du calcul.
+- roles/verite/templates/regles_niveaux.yml.j2 : règles d'enregistrement de Prometheus (groupe niveaux, 30 s)
+  générées depuis le nouveau champ « preuve » des fiches : empire:module:niveau, empire:module:illisible,
+  empire:module:degrade, empire:modules:par_niveau, alerte ModuleDescend au même cycle.
+- 21 fiches nomment leur preuve (les 20 modules notés EN SERVICE le 18/12 22:52, plus 290 et 42). Les autres restent
+  DÉCIDÉ tant que leur fiche ne nomme pas sa preuve (règle 9 : plus de ressemblance de nom). Module 20 : sa sonde de
+  santé était celle du worker du VPS.
+- outils/tests_prometheus/niveaux.yml (promtool) : module 20 arrêté = INSTALLÉ, 290 avec un seul votant = DÉCIDÉ,
+  mesure absente = ILLISIBLE, remontée après 1 h, descente et alerte au même cycle, DÉGRADÉ.
+- etat/garde_derive.txt affiche les niveaux lus dans Prometheus avec l'heure et le coût du calcul.
