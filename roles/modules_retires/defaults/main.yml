@@ -24,6 +24,9 @@ modules_retires_fichiers_utilisateur: []
 # ADR 0011, FOCUS point 5 (« jamais retiré sans suite ») : unité retirée -> unité officielle qui prend sa place.
 # Le remplaçant est démarré ; il est relancé si le retrait vient d'arrêter l'unité qui tenait sa place (port, etc.).
 modules_retires_remplacants_utilisateur: {}
+# Lignes retirées d'une pièce maison sur décision écrite d'Ocyan (fichier, motif d'expression régulière) : le reste du
+# fichier ne bouge pas ; l'historique de ~/empire-ia garde l'avant.
+modules_retires_lignes: []
 
 # Chemin qui n'existe jamais : la condition de la surcharge retire.conf n'est jamais vraie, le module retiré ne démarre plus.
 modules_retires_condition: /empire-ia-module-retire-ne-demarre-plus

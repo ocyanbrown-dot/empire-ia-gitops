@@ -131,7 +131,8 @@ windows_exporter sur le portable, Gatus et l'exporteur de Prefect lus par Promet
 - Agir : swapoff, relance d'un service, réparation. Prometheus et Alertmanager observent et avertissent (récepteur
   webhook), ils n'exécutent rien (doc de configuration d'Alertmanager : récepteurs de notification seulement).
 - Mesurer le CPU par unité systemd ou par processus : node_exporter donne la machine entière (README, collecteurs) ;
-  chercher d'abord dans atop (déjà posé), puis systemd_exporter ou process-exporter (à vérifier).
+  vérifié le 19/12 (issue #19) : systemd_exporter ne collecte plus ce CPU depuis 0.6.0 (#105) ; le CPU par unité
+  systemd vient de cAdvisor (oui d'Ocyan 19/12 06:14Z, PR #288), celui par processus de process-exporter.
 - Lire osquery, le journal systemd, git ou une base SQLite : aucune de ces sources n'est un collecteur de
   node_exporter ; textfile n'accepte que des fichiers *.prom (README).
 - Comparer une date du corps d'une réponse à l'heure actuelle dans blackbox : les contrôles CEL lisent le JSON sans

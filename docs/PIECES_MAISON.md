@@ -20,6 +20,12 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `*~` | copie de sauvegarde d'un éditeur | aucun : l'historique git garde chaque version | - |
 | `*.avant-*` | copie avant modification | aucun : l'historique git garde chaque version | - |
 | `*.propose-*` | proposition de modification jamais appliquée | aucun : l'historique git garde chaque version | - |
+| `routeur_semantique*` | classe chaque message vers une ligne de config/frustrations_ocyan.md et repère les refus probables (vole/, 127.0.0.1:5817, appelé par les crochets de Hermes, routeur_modeles.py et le proxy LiteLLM) ; 1,37 Gio de swap, le 1er du VPS (etat/swap_vps.txt, 19/12) | vLLM Semantic Router (vllm-project/semantic-router ★6 771, Apache-2.0, dernier commit le 19/12, registre 306, décidé par Ocyan 16/12 17:13 et 19/12 05:57Z) en job Nomad hors du VPS ; issue #19, lot 2 | - |
+| `eau_cause*` | CPU de chaque unité systemd, système et --user, écrit dans etat/eau_cause_*.txt ; 2,69 % du VPS, la 1re pièce du VPS (etat/eau_cause_vps.txt, 19/12 00:55) | cAdvisor (google/cadvisor ★19 601, module 368, oui d'Ocyan 19/12 06:14Z) en job Nomad system, règle service_systemd:cpu:coeurs (PR #288, session GitOps) : une seule source pour ce chiffre ([F-26]). Écartés le 19/12 : systemd_exporter (unit_cpu_seconds_total décrit mais plus collecté depuis 0.6.0, « Remove use of cgroups #105 », code lu), process-exporter (regroupe par nom de processus, dernier commit le 21/04/2025) ; issue #19 | - |
+| `generer_masque*` | liste les fichiers de secrets de ~/.hermes, ~/empire-ia et ~/duet que le connecteur mcp-duet doit cacher (masque.json) ; 1,06 % du VPS | gitleaks (gitleaks/gitleaks ★31 933, registre 9) appelé directement ; issue #19, lot 3 | - |
+| `masque_gitleaks*` | même travail du côté du connecteur ; 0,89 % du VPS | gitleaks appelé directement ; issue #19, lot 3 | - |
+| `pointer*` | rejoue les vérifications des lots 1-10 à 41-50 et pousse les battements Gatus (la ligne l09 vise Phoenix, retiré) ; 0,31 % du VPS | sondes Gatus (TwiN/gatus ★13 174) et blackbox_exporter directes ; une ligne dont le module est retiré sort avec lui ; issue #19, lot 3 | gatus |
+| `porte_proxy*` | proxy maison de la porte 5799 (/opt/porte) | agentgateway (agentgateway/agentgateway), décision 3 ([F-23]) ; session passage (#49) | agentgateway |
 | `admission*` | refus des tâches quand la charge est haute | limites de concurrence Prefect sur le pool eau (PrefectHQ/prefect ★20k) | prefect-worker-vps |
 | `alarme_file_gelee*` | relance du dépileur quand la file semble gelée | Prefect (les runs en retard deviennent Late et se relancent) + alerte Gatus/ntfy | prefect-worker-vps |
 | `reset_bras*` | dépileur de la file de tâches Claude | pool Prefect eau + Hermes kanban (NousResearch/hermes-agent) | prefect-worker-vps |
@@ -169,6 +175,8 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 |---|---|---|---|---|
 | ~/empire-ia/scripts/evolution.py | vps | auto-amélioration (traits) | evolution-traits.timer, evolution-traits.service | ADR 0011 (17/12) |
 | ~/empire-ia/porte/tests/sentinelle_porte.sh | vps | garde de la porte 5799 toutes les 5 min (2,5 % du VPS) | porte-sentinelle.timer, porte-sentinelle.service | Ocyan 18/12 « Oui aux deux » ; remplacée par Gatus 55-porte.yaml et Falco (coffre, sorties directes) |
+| fichier d'unité ~/.config/systemd/user/prefect-worker-claude-tache.service | vps | 2e worker Prefect, hors dépôt et hors Nomad (pool claude-tache, issue #217) ; arrêté par la PR #269 | prefect-worker-claude-tache.service | oui écrit d'Ocyan 19/12 07:04Z ; remplacé par le job Nomad prefect-worker |
+| ligne `"9": "l09-trace-phoenix"` de ~/empire-ia/vole/lot-1-10/pointer.sh | vps | vérification de Phoenix, retiré le 16/12 (registre 62) | aucune (unité lot-1-10-pointer déjà retirée) | oui écrit d'Ocyan 19/12 07:04Z ; Langfuse remplace Phoenix |
 
 Ce que porte-sentinelle faisait et qui n'a pas encore de remplaçant officiel posé (TROU) : la recherche des valeurs
 des clés dans ~360 000 fichiers (son point R1 b). Remplaçant prévu : gitleaks ou TruffleHog une fois par jour, Nice 19.
