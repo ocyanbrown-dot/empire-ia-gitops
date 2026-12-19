@@ -13,8 +13,8 @@
 
 # Eau (17/12) : « prefect version » importe tout Prefect (6 à 7 s de CPU, deux fois par passage). « uv tool list » lit
 # seulement les métadonnées des outils installés par uv (moins d'une seconde) et donne la même version.
-- name: Version de Prefect installée par uv
-  ansible.builtin.command: "{{ uv_binaire }} tool list"
+- name: Version de Prefect installée par uv (et ses paquets ajoutés)
+  ansible.builtin.command: "{{ uv_binaire }} tool list --show-with"
   register: prefect_version_lue
   changed_when: false
   check_mode: false
@@ -43,13 +43,17 @@
   # En essai à blanc, pip n'a rien installé : le lien vers un uv qui n'existe pas encore n'est pas vérifiable.
   when: not uv_present.stat.exists and not ansible_check_mode
 
+# Reprise (19/12) : paramiko ajouté à l'environnement de Prefect (stockage partagé des résultats en sftp). « uv tool list
+# --show-with » écrit « prefect v3.9.8 [with: paramiko==5.1.0] » : réinstallé si l'un des deux manque ou change.
 - name: Prefect installé par uv seulement s'il manque ou n'est pas à la bonne version, version {{ prefect_version }}
-  ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }}"
-  when: prefect_version | string not in (prefect_version_lue.stdout | default(''))
+  ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }} --with paramiko=={{ paramiko_version }}"
+  when: >-
+    prefect_version | string not in (prefect_version_lue.stdout | default(''))
+    or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
   changed_when: true
 
 - name: Version de Prefect relue après installation
-  ansible.builtin.command: "{{ uv_binaire }} tool list"
+  ansible.builtin.command: "{{ uv_binaire }} tool list --show-with"
   register: prefect_version_relue
   changed_when: false
   check_mode: false
@@ -58,17 +62,21 @@
 # Lot 9b4 : en essai à blanc, l'installation ne tourne pas, donc la version relue est encore l'ancienne. L'assertion
 # « après installation » n'a de sens qu'en vrai ; en essai à blanc, on vérifie ce qui est vérifiable : l'installation
 # est bien prévue si la version n'est pas la bonne. Aucune erreur ignorée, ni d'un côté ni de l'autre.
-- name: Prefect est à la version déclarée
+- name: Prefect est à la version déclarée, avec paramiko
   ansible.builtin.assert:
-    that: prefect_version | string in (prefect_version_relue.stdout | default(''))
+    that:
+      - prefect_version | string in (prefect_version_relue.stdout | default(''))
+      - ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default(''))
     fail_msg: "Prefect pas en {{ prefect_version }} après installation : {{ prefect_version_relue.stderr | default('') | truncate(200) }}"
   when: not ansible_check_mode
 
 - name: Essai à blanc, l'installation de Prefect est prévue si la version n'est pas la bonne
   ansible.builtin.assert:
     that: >-
-      prefect_version | string in (prefect_version_relue.stdout | default(''))
+      (prefect_version | string in (prefect_version_relue.stdout | default(''))
+       and ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default('')))
       or prefect_version | string not in (prefect_version_lue.stdout | default(''))
+      or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
     success_msg: "Prefect déjà à la version déclarée, ou installation prévue au passage réel"
     fail_msg: "Prefect pas à la version déclarée et aucune installation prévue"
   when: ansible_check_mode
@@ -211,3 +219,101 @@
   when: >-
     not ansible_check_mode and inventory_hostname == 'tour'
     and prefect_canari_serveur.status | default(0) == 200
+
+# Reprise (19/12, coordination 01:49Z) : stockage des résultats de Prefect lisible par toutes les machines, sur la tour.
+# Une exécution coupée par Nomad reprend sur n'importe quel worker après sa dernière tâche finie (cache officiel de
+# Prefect, bloc officiel RemoteFileSystem en sftp, roles/prefect_worker/files/fuites_depot.py). Rien sur le VPS ni
+# sur le portable : la clé leur arrive par la variable Nomad, rendue par le job prefect-worker.
+- name: Reprise, dossier des résultats partagés (0700)
+  ansible.builtin.file:
+    path: "{{ prefect_resultats_dossier }}"
+    state: directory
+    mode: "0700"
+  when: inventory_hostname == 'tour'
+
+- name: Reprise, dossiers de la clé et des clés autorisées (0700)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ prefect_resultats_cle | dirname }}"
+    - "{{ ansible_facts.env.HOME }}/.ssh"
+  when: inventory_hostname == 'tour'
+
+- name: Reprise, clé SSH du stockage des résultats (créée une fois sur la tour, jamais remplacée)
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "{{ prefect_resultats_cle_nom }}", -f, "{{ prefect_resultats_cle }}"]
+    creates: "{{ prefect_resultats_cle }}"
+  when: inventory_hostname == 'tour'
+
+- name: Reprise, clé publique du stockage des résultats lue
+  ansible.builtin.slurp:
+    src: "{{ prefect_resultats_cle }}.pub"
+  register: prefect_resultats_pub
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+# Même patron que restic_sauvegarde (clé de la tour vers le VPS) : la clé n'ouvre que sftp-server, sans shell ni tunnel,
+# depuis le maillage et la tour seulement, et commence dans le dossier des résultats.
+- name: Reprise, la clé n'ouvre que sftp sur la tour (commande forcée, aucun shell, aucun tunnel)
+  ansible.builtin.lineinfile:
+    path: "{{ ansible_facts.env.HOME }}/.ssh/authorized_keys"
+    regexp: " {{ prefect_resultats_cle_nom }}$"
+    line: >-
+      restrict,from="{{ prefect_resultats_depuis }}",command="{{ prefect_resultats_sftp_server }} -d {{ prefect_resultats_dossier }}"
+      {{ prefect_resultats_pub.content | b64decode | trim }}
+    create: true
+    mode: "0600"
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+- name: Reprise, clé privée lue pour la variable Nomad (jamais affichée)
+  ansible.builtin.slurp:
+    src: "{{ prefect_resultats_cle }}"
+  register: prefect_resultats_privee
+  no_log: true
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+- name: Reprise, variable Nomad de la clé lue (absente = 404)
+  ansible.builtin.uri:
+    url: "{{ prefect_resultats_nomad }}/v1/var/{{ prefect_resultats_variable }}"
+    status_code: [200, 404]
+    timeout: 30
+  register: prefect_resultats_var
+  no_log: true
+  failed_when: false
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+# Écrite seulement si elle manque ou diffère de la clé de la tour ; Nomad la rend à chaque worker (gabarit du job).
+- name: Reprise, clé privée rangée dans la variable Nomad du job prefect-worker
+  ansible.builtin.uri:
+    url: "{{ prefect_resultats_nomad }}/v1/var/{{ prefect_resultats_variable }}"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: "{{ prefect_resultats_variable }}"
+      Items:
+        cle_resultats: "{{ prefect_resultats_privee.content | b64decode }}"
+    status_code: [200]
+    timeout: 30
+  register: prefect_resultats_var_ecrite
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - inventory_hostname == 'tour' and not ansible_check_mode
+    - prefect_resultats_var.status | default(0) in [200, 404]
+    - >-
+      prefect_resultats_var.status | default(0) == 404
+      or (((prefect_resultats_var.json | default({})).Items | default({})).cle_resultats | default('')
+          != (prefect_resultats_privee.content | b64decode))
+
+- name: Reprise, état de la variable Nomad (aucune clé dans ces lignes)
+  ansible.builtin.debug:
+    msg: >-
+      Variable {{ prefect_resultats_variable }} :
+      {{ 'écrite (code ' ~ prefect_resultats_var_ecrite.status | default('?') ~ ')'
+         if prefect_resultats_var_ecrite is not skipped
+         else ('déjà à jour' if prefect_resultats_var.status | default(0) == 200
+               else 'Nomad injoignable (code ' ~ (prefect_resultats_var.status | default('aucun')) ~ '), réessai au passage suivant') }}
+  when: inventory_hostname == 'tour' and not ansible_check_mode

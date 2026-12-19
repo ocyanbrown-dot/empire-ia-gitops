@@ -39,6 +39,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | juanfont/headscale | roles/headscale_serveur/defaults/main.yml (headscale_version) | github-releases | VPS | oui | regex ; l'installation passe par un .deb posé à la main (headscale_deb), pas par cette variable |
 | prefect (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_version) | pypi | tour | oui | regex |
 | uv (PyPI) | roles/prefect_worker/defaults/main.yml (uv_version) | pypi | tour | oui | regex |
+| paramiko (PyPI) | roles/prefect_worker/defaults/main.yml (paramiko_version) | pypi | tour, VPS | oui | regex |
 | scrapling | roles/outils_utilisateur/defaults/main.yml (scrapling_version) | pypi | tour | oui | regex |
 | trufflesecurity/trufflehog | roles/outils_utilisateur/defaults/main.yml (trufflehog_version) | github-releases | VPS, tour | oui (**avant : non**) | version écrite dans l'adresse d'une liste ; passée dans une variable annotée, somme liée par trufflehog_sha256_version |
 | benbjohnson/litestream | roles/outils_utilisateur/defaults/main.yml (litestream_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
@@ -50,6 +51,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | prometheus-community/windows_exporter | roles/portable_windows/defaults/main.yml (windows_exporter_version) | github-releases | portable | oui | regex |
 | astral-sh/uv (Windows) | roles/portable_windows/defaults/main.yml (uv_version_portable) | github-releases | portable | oui | regex |
 | prefect (Windows) | roles/portable_windows/defaults/main.yml (prefect_version_portable) | pypi | portable | oui | regex |
+| paramiko (Windows) | roles/portable_windows/defaults/main.yml (paramiko_version_portable) | pypi | portable | oui | regex |
 | trufflesecurity/trufflehog (Windows) | roles/portable_windows/defaults/main.yml (trufflehog_version_portable) | github-releases | portable | oui | regex ; somme liée par trufflehog_portable_sha256_version |
 | git-for-windows/git (MinGit) | roles/portable_windows/defaults/main.yml (mingit_version_portable) | github-releases | portable | oui | regex ; somme liée par mingit_portable_sha256_version |
 | tailscale/tailscale (Windows) | roles/portable_windows/defaults/main.yml (tailscale_version_windows) | github-releases | portable | oui (**avant : non**) | « latest » ; figée à 1.106.6 (installée seulement si Tailscale manque) |

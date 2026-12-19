@@ -391,7 +391,9 @@
   failed_when: false
   check_mode: false
 
-- name: Prefect Automations enregistrées (échecs et retards vers ntfy, témoin vers son sujet à part)
+# Reprise (19/12) : plus les deux automatisations « reprise-* » (sans battement -> Crashed, Crashed -> Scheduled),
+# limitées aux déploiements étiquetés « reprise » (canari, fuites-depot) : quatre lignes AUTOMATION attendues.
+- name: Prefect Automations enregistrées (échecs et retards vers ntfy, témoin à part, reprise des exécutions coupées)
   ansible.builtin.command:
     argv: ["{{ verite_prefect_python.stdout }}", automations_prefect.py, --appliquer]
     chdir: "{{ verite_automations_dossier }}"
@@ -402,7 +404,7 @@
     NTFY_AUTH: "{{ ((verite_ntfy.user ~ ':' ~ verite_ntfy.mdp) | b64encode) if verite_ntfy.user | length > 0 else '' }}"
   register: verite_automations
   changed_when: "'créée' in verite_automations.stdout"
-  failed_when: verite_automations.rc != 0 or verite_automations.stdout.count('AUTOMATION ') != 2
+  failed_when: verite_automations.rc != 0 or verite_automations.stdout.count('AUTOMATION ') != 4
   no_log: true
   when: >-
     not ansible_check_mode and verite_ntfy.topic | length > 0 and verite_prefect_sante.status | default(0) == 200

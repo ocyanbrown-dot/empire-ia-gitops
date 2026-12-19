@@ -39,6 +39,20 @@ scrape_configs:
     static_configs: [{targets: ["{{ verite_prefect_exporteur }}"], labels: {machine: tour}}]
     relabel_configs:
       - {target_label: instance, replacement: prometheus-prefect-exporter}
+  # Workers Prefect hors Nomad (19/12) : liste des workers en ligne du pool eau lue à l'API du serveur par blackbox
+  # (module prefect_workers_nomad) ; l'exporteur officiel de Prefect ne publie aucune mesure des workers.
+  - job_name: prefect-workers
+    scrape_interval: 1m
+    scrape_timeout: 15s
+    metrics_path: /probe
+    params: {module: [prefect_workers_nomad]}
+    static_configs:
+      - targets: ["{{ verite_prefect_api }}/work_pools/eau/workers/filter"]
+        labels: {module: prefect-worker}
+    relabel_configs:
+      - {source_labels: [__address__], target_label: __param_target}
+      - {target_label: instance, replacement: prefect-workers-eau}
+      - {target_label: __address__, replacement: "127.0.0.1:{{ blackbox_port }}"}
   # Langfuse : compteurs StatsD du worker traduits par prometheus/statsd_exporter (rôle langfuse_tour).
   - job_name: langfuse
     static_configs: [{targets: ["{{ verite_langfuse_statsd }}"], labels: {machine: tour}}]

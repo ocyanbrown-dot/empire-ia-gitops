@@ -181,13 +181,40 @@
       retries: 5
       delay: 15
 
+    # 19/12 : les arguments de l'installeur sont gardés dans un fichier à côté ; win_package « present » ne réinstalle
+    # pas un produit déjà là, donc des arguments changés (collecteur process ajouté) font désinstaller puis réinstaller
+    # le même MSI officiel, une seule fois.
+    - name: Arguments voulus de l'installeur de windows_exporter
+      ansible.builtin.set_fact:
+        windows_exporter_arguments: >-
+          ENABLED_COLLECTORS={{ windows_exporter_collecteurs }} LISTEN_PORT=9182
+          ADDLOCAL=FirewallException REMOTE_ADDR={{ windows_exporter_lecteur }}
+          EXTRA_FLAGS="{{ windows_exporter_options }}"
+
+    - name: Arguments de l'installation en place lus
+      ansible.windows.win_shell: >-
+        if (Test-Path '{{ windows_exporter_dossier }}\arguments.txt') {
+        Get-Content -Raw '{{ windows_exporter_dossier }}\arguments.txt' }
+      register: windows_exporter_arguments_lus
+      changed_when: false
+      failed_when: false
+
+    - name: Exportateur désinstallé si ses arguments ont changé (réinstallé juste après)
+      ansible.windows.win_package:
+        path: "{{ windows_exporter_dossier }}\\{{ windows_exporter_nom }}"
+        state: absent
+      when: (windows_exporter_arguments_lus.stdout | default('') | trim) != (windows_exporter_arguments | trim)
+
     - name: Exportateur windows_exporter installé (service Windows, port 9182 ouvert au seul VPS sur le maillage)
       ansible.windows.win_package:
         path: "{{ windows_exporter_dossier }}\\{{ windows_exporter_nom }}"
         state: present
-        arguments: >-
-          ENABLED_COLLECTORS={{ windows_exporter_collecteurs }} LISTEN_PORT=9182
-          ADDLOCAL=FirewallException REMOTE_ADDR={{ windows_exporter_lecteur }}
+        arguments: "{{ windows_exporter_arguments }}"
+
+    - name: Arguments de l'installation gardés
+      ansible.windows.win_copy:
+        dest: "{{ windows_exporter_dossier }}\\arguments.txt"
+        content: "{{ windows_exporter_arguments | trim }}"
 
     - name: Service windows_exporter démarré et lancé au démarrage
       ansible.windows.win_service:

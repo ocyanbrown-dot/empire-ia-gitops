@@ -1,6 +1,10 @@
 ---
 # renovate: datasource=pypi depName=prefect
 prefect_version: "3.9.8"
+# Reprise (19/12) : paramiko (paramiko/paramiko, PyPI officiel), installé avec Prefect par « uv tool install --with » ;
+# fsspec (déjà livré avec Prefect) en a besoin pour le bloc officiel RemoteFileSystem de Prefect en sftp.
+# renovate: datasource=pypi depName=paramiko
+paramiko_version: "5.1.0"
 # renovate: datasource=pypi depName=uv
 uv_version: "0.13.16"
 uv_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/uv"
@@ -20,3 +24,14 @@ prefect_limite: 4
 prefect_unite: prefect-worker-tour.service
 # Canari de Prefect (charte, condition d) : une exécution vide toutes les 10 min sur la file de chaque machine.
 prefect_canari_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-canari"
+# Reprise (19/12, coordination 01:49Z) : stockage des résultats de Prefect lisible par toutes les machines. Dossier de la
+# tour, ouvert en sftp par le maillage à une seule clé (créée sur la tour, jamais dans Git) qui n'ouvre que sftp-server
+# (commande forcée, restrict, from= maillage et la tour elle-même). Clé privée rangée dans la variable Nomad
+# nomad/jobs/prefect-worker, rendue par le job à chaque worker où qu'il tourne (portable compris), jamais copiée ailleurs.
+prefect_resultats_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-resultats"
+prefect_resultats_cle: "{{ ansible_facts.env.HOME }}/.config/empire/prefect_resultats"
+prefect_resultats_cle_nom: prefect-resultats
+prefect_resultats_sftp_server: /usr/lib/openssh/sftp-server
+prefect_resultats_depuis: "100.64.0.0/10,127.0.0.1"
+prefect_resultats_variable: nomad/jobs/prefect-worker
+prefect_resultats_nomad: "http://{{ nomad_serveur_adresse }}:4646"
