@@ -1,0 +1,18 @@
+---
+# Ubuntu-24.04 dans WSL2 sur le portable d'Ocyan (issue #237, Ocyan 19/12 03:46Z « JE DIS OUI! »). Réseau miroir :
+# Ubuntu voit l'adresse du maillage de Windows (100.64.0.3) ; Tailscale reste sur Windows seulement.
+# Appliqué par lui-même, en root local (rôle gitops_racine, même modèle qu'ansible-pull sur la tour et le VPS, qui
+# ajoute -e ansible_connection=local). Aucun contrôleur ne le joint par SSH : le port 22 de 100.64.0.3 est celui de Windows.
+ansible_host: 100.64.0.3
+maillage_ip: 100.64.0.3
+# Dépôt public depuis le 18/12 : lu en HTTPS, aucune clé de déploiement ne quitte le VPS.
+gitops_racine_url: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
+# Classe « calcul » et groupe « default » : un travail sans machine imposée peut y aller, comme sur la tour. Plafond
+# 85 % par la réservation du rôle nomad ; la pause sur batterie vient de Windows (tâches planifiées, rôle portable_windows).
+nomad_classe: calcul
+nomad_wsl: true
+# Ports distincts de l'agent Windows (4646 et sa plage dynamique 20000-32000) tant que les deux tournent.
+nomad_port_http: 4656
+nomad_port_dynamique_min: 33000
+nomad_port_dynamique_max: 34999
+nomad_adresse_locale: "http://100.64.0.3:4656"  # même port que nomad_port_http
