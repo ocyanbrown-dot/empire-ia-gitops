@@ -131,8 +131,8 @@ def releve():
                      "Rouges : " + (", ".join(n for _, n, _ in non) or "aucune"))
     print("COMPTE %d/%d sondes vertes ; ntfy %s" % (len(oui), len(oui) + len(non), envoi))
     try:
-        slo = json.load(open(os.path.join(ETAT, "slo_modules.json"), encoding="utf-8"))
-        vc = vrai_compte(lire_gatus(), slo, quand, lire_osquery(slo), lire_mesures_slo())
+        # Charte v2 : recopie de Prometheus, plus aucun niveau calculé ici (Ocyan 19/12 17:44Z, [R-22]).
+        vc = vrai_compte_prometheus()
         with open(os.path.join(ETAT, "vrai_compte.txt.tmp"), "w", encoding="utf-8") as f:
             f.write(vc)
         os.replace(os.path.join(ETAT, "vrai_compte.txt.tmp"), os.path.join(ETAT, "vrai_compte.txt"))
@@ -245,6 +245,50 @@ def lire_mesures_slo(lire=None):
         except Exception:  # noqa: BLE001 (le compte s'écrit sans le chiffre plutôt que pas du tout)
             pass
     return out
+
+
+def _lire_prometheus(q):
+    url = "%s/api/v1/query?query=%s" % (PROMETHEUS, urllib.request.quote(q))
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return json.load(r)["data"]["result"]
+
+
+NOMS_NIVEAUX = {1: "DÉCIDÉ", 2: "INSTALLÉ", 3: "DÉMARRÉ", 4: "RÉPOND", 5: "EN SERVICE"}
+
+
+def vrai_compte_prometheus(lire=None):
+    """Charte v2 ([R-22], [R-24]) : recopie empire:module:niveau de Prometheus (règle de 30 s du rôle verite), sans
+    calculer aucun niveau. Prometheus illisible = ILLISIBLE, jamais un niveau calculé à côté (charte, règle 3)."""
+    lire = lire or _lire_prometheus
+    try:
+        niveaux = lire("empire:module:niveau")
+        degrade = {r["metric"].get("numero") for r in lire("empire:module:degrade == 1")}
+        illisible = {r["metric"].get("numero"): int(float(r["value"][1])) for r in lire("empire:module:illisible > 0")}
+    except Exception as x:  # noqa: BLE001 (le fichier dit la panne au lieu d'inventer un chiffre)
+        return ("VRAI COMPTE DES MODULES : ILLISIBLE, Prometheus (%s) ne répond pas (%s). Aucun niveau n'est calculé "
+                "ailleurs (charte v2, règle 3).\n" % (PROMETHEUS, type(x).__name__))
+    if not niveaux:
+        return "VRAI COMPTE DES MODULES : ILLISIBLE, Prometheus (%s) ne rend aucune série empire:module:niveau.\n" % PROMETHEUS
+    heure = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(max(float(r["value"][0]) for r in niveaux)))
+    par = {k: [] for k in ("EN SERVICE", "DÉGRADÉ", "RÉPOND", "DÉMARRÉ", "INSTALLÉ", "DÉCIDÉ")}
+    for r in niveaux:
+        n = r["metric"].get("numero", "?")
+        nom = NOMS_NIVEAUX.get(int(float(r["value"][1])), "DÉCIDÉ")
+        if n in degrade:
+            nom = "DÉGRADÉ"
+        note = (", preuve de %s ILLISIBLE" % NOMS_NIVEAUX.get(illisible[n], "?")) if n in illisible else ""
+        par[nom].append((int(n) if n.isdigit() else 0, r["metric"].get("module", "?"), note))
+    l = ["VRAI COMPTE DES MODULES, lu dans Prometheus (%s, empire:module:niveau, recalculé toutes les 30 s), mesure de %s"
+         % (PROMETHEUS, heure),
+         " ; ".join("%d %s" % (len(v), k) for k, v in par.items()),
+         "Ce fichier ne calcule rien : il recopie Prometheus (docs/CHARTE_STATUTS.md, règle 7). Source unique : Prometheus.", ""]
+    for k, v in par.items():
+        if not v:
+            continue
+        l.append("== %s : %d ==" % (k, len(v)))
+        l += ["  %3d « %s : %s (%s%s) »" % (n, nom, k, heure, note) for n, nom, note in sorted(v)]
+        l.append("")
+    return "\n".join(l) + "\n"
 
 
 def chiffre_slo(m, mesures):
