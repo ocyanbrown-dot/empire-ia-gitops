@@ -1488,7 +1488,7 @@ FIXTURES_PY = [
     ("ntfy_message_borne", "récepteur ntfy sans max_alerts",
      remplacer("roles/verite/templates/alertmanager.yml.j2", "        max_alerts: {{ verite_ntfy_max_alertes }}\n", "")),
     ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
-     remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
+     remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n        portable_linux:\n",
                "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n")),
     ("nomad_reglages", "ordonnanceur binpack au lieu de spread",
      remplacer("roles/nomad/tasks/main.yml", "-scheduler-algorithm=spread", "-scheduler-algorithm=binpack")),

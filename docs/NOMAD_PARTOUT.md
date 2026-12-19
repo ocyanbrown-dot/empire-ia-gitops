@@ -109,7 +109,16 @@ forment un seul cluster (un seul Raft), élisent un chef qui écrit et copient c
 d'un des deux, les tâches en cours continuent. Le VPS et le portable entrent dans le même commit (jamais 2 serveurs),
 quand le client Linux WSL2 du portable existe (#237). Avant ce commit : latence du maillage VPS-tour lue (Nomad demande
 moins de 10 ms entre serveurs) pour régler raft_multiplier, et part du serveur sur le CPU du VPS mesurée après.
-Pannes connues S1 à S7 : docs/erreurs_connues/nomad.md.
+Pannes connues S1 à S8 : docs/erreurs_connues/nomad.md.
+
+Activation (19/12, après le report refusé par Ocyan à 16:01Z, « c'est inacceptable ») : la tour, le VPS et Ubuntu WSL2
+du portable sont dans nomad_serveurs, dans le même commit. La doc attend moins de 10 ms entre serveurs sans en faire une
+obligation ; mesuré le 19/12 15:40Z, tour-VPS 26,8 ms en médiane et 35,4 ms au 99e centile, la distance réseau réelle
+entre la maison et le centre de données d'Hostinger (chemin direct, aucun relais). La réponse officielle est
+raft_multiplier, posé à 5 (PR 554). Règles Hyper-V de Raft et de Serf relevées posées sur le portable le 19/12 16:56Z
+(etat/portable_wsl_etat.txt). Coût : l'agent de la tour, chef du cluster avec 28 jobs, prend 0,6 % d'un cœur en moyenne
+(etat/eau_top_tour.txt, 19/12 10:12 ET). Preuve : « nomad server members » à 3 serveurs vivants dans
+etat/nomad_lecture.txt, alerte NomadSansTolerance éteinte.
 
 ## Ordre
 

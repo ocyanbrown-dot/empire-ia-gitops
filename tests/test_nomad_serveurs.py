@@ -48,9 +48,9 @@ def test_deux_serveurs_refuses(charger, tmp_path):
     shutil.copytree(os.path.join(RACINE, "inventory"), copie / "inventory")
     p = copie / "inventory/hosts.yml"
     t = p.read_text(encoding="utf-8")
-    assert "    nomad_serveurs:\n      hosts:\n        tour:\n" in t
-    p.write_text(t.replace("    nomad_serveurs:\n      hosts:\n        tour:\n",
-                           "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n"), encoding="utf-8")
+    trois = "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n        portable_linux:\n"
+    assert trois in t
+    p.write_text(t.replace(trois, "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n"), encoding="utf-8")
     assert any("impair" in f for f in regles.TESTS["nomad_serveurs_impair"](str(copie)))
 
 

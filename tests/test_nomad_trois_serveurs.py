@@ -7,9 +7,9 @@ Doc officielle : « sub 10 millisecond » est attendu entre serveurs, sans « mu
 délais de Raft pour un réseau lent ou un CPU affamé (VPS bridé, vol de CPU de 69 % mesuré le 18/12, [R-05]).
 Coût mesuré : l'agent Nomad de la tour (chef du cluster, serveur et client, 28 jobs) prend 0,6 % d'un cœur en moyenne
 depuis son départ (etat/eau_top_tour.txt, 19/12 10:12 ET).
-Étape 1 (avant l'inventaire, pour ne jamais passer par 2 serveurs dont un qui ne joint pas) : rouge sur main :
-raft_multiplier 1, ports de Raft et de Serf fermés dans le pare-feu Hyper-V du
-portable, aucune alerte quand le cluster ne tolère plus de panne."""
+Étape 1 (PR 554, fusionnée 16:13Z) : raft_multiplier 5, ports de Raft et de Serf ouverts dans le pare-feu Hyper-V du
+portable (règles relevées posées à 16:56Z, etat/portable_wsl_etat.txt), alerte NomadSansTolerance.
+Étape 2 : rouge sur main, un seul serveur dans l'inventaire ; les 3 entrent dans le même commit (jamais 2)."""
 import os
 
 import yaml
@@ -19,6 +19,11 @@ from conftest import RACINE
 
 def _yaml(chemin):
     return yaml.safe_load(open(os.path.join(RACINE, chemin), encoding="utf-8"))
+
+
+def test_trois_serveurs_dans_l_inventaire():
+    serveurs = list(_yaml("inventory/hosts.yml")["all"]["children"]["nomad_serveurs"]["hosts"])
+    assert sorted(serveurs) == ["portable_linux", "tour", "vps"]
 
 
 def test_delais_de_raft_relaches_pour_le_vps():
