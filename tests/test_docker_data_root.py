@@ -130,7 +130,7 @@ def test_preuve_recopiee_et_trivy_saute_le_nouveau_dossier():
     taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
               for t in p.get("tasks") or []]
     lecture = [t for t in taches if t.get("name", "").startswith("Bilan, délais et CPU du passage précédent lus")][0]
-    assert "empire-ia/etat/docker_data_root.txt" in str(lecture["loop"])
+    assert "/var/lib/empire-ia/docker_data_root.txt" in str(lecture["loop"])
     trivy = open(RACINE + "/nomad/jobs/trivy.nomad.hcl", encoding="utf-8").read()
     assert "/mnt/hdd/docker" in trivy
     assert os.path.isfile(RACINE + "/docs/erreurs_connues/docker_data_root.md")

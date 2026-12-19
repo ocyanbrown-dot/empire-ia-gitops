@@ -32,7 +32,7 @@
       when: "'noyau' in lots_essai"
       ansible.builtin.stat:
         path: "{{ item }}"
-      loop: ["{{ dossier_empire }}/etat/docker_data_root.txt", /etc/systemd/system/docker.service.d/empire-data-root.conf]
+      loop: [/var/lib/empire-ia/docker_data_root.txt, /etc/systemd/system/docker.service.d/empire-data-root.conf]
       register: ddr_fichiers
       failed_when: ddr_fichiers.stat.exists
 
