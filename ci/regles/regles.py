@@ -609,7 +609,9 @@ def t_vps_epargne(racine):
 
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
-A_MIGRER_MAX = 17  # liste figée le 18/12 (21), 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ; elle ne peut que descendre
+# Liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ;
+# 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12). Elle ne peut que descendre.
+A_MIGRER_MAX = 15
 CATEGORIES_HORS_NOMAD = ("fichiers-machine", "sonde-noyau", "cerveau-hermes", "entree-internet")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
 RE_UNITE_TACHE = re.compile(r"(?:dest: [^ ]*systemd/(?:system|user)/|nom: )([A-Za-z0-9@._-]+\.(?:service|timer))\b")

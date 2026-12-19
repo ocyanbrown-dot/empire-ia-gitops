@@ -133,9 +133,9 @@ def test_blackbox_config_verifiee():
 
 
 def test_role_ne_pose_plus_les_anciennes_unites():
+    # 19/12 : Prometheus et Alertmanager aussi en jobs Nomad (tests/test_verite_prometheus_nomad.py) : plus aucune unité.
     taches = lire("roles", "verite", "tasks", "main.yml")
-    assert "loop: [prometheus, alertmanager]" in taches and "loop: [alertmanager, prometheus]" in taches
-    assert "blackbox, sloth]" not in taches
+    assert "systemd/user/verite-" not in taches and "blackbox, sloth]" not in taches
     for u in ("verite-blackbox.service.j2", "verite-sloth.service.j2"):
         assert not os.path.exists(os.path.join(ROLE, "templates", u))
         assert "roles/verite/templates/" + u not in lire("ci", "regles", "hors_nomad_a_migrer.txt")

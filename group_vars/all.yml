@@ -43,6 +43,22 @@ nomad_unites_remplacees:
     unites: [verite-sloth.service]
     service: verite-sloth-statut
     sante: /status
+  # Prometheus et Alertmanager (19/12) : données sur la tour. Même base TSDB et mêmes silences : l'arrêt de l'ancienne
+  # unité juste avant « nomad job run » est ce qui garantit un seul Prometheus sur la base (son verrou refuse le 2e).
+  # /-/healthy et non /-/ready : Prometheus répond « healthy » dès que son serveur web tourne, « ready » seulement après
+  # la relecture du WAL, qui peut dépasser l'attente du play ; l'ancienne unité serait alors relancée à tort.
+  - job: verite-prometheus
+    fichier: verite-prometheus.nomad.hcl
+    machine: tour
+    unites: [verite-prometheus.service]
+    service: verite-prometheus
+    sante: /-/healthy
+  - job: verite-alertmanager
+    fichier: verite-alertmanager.nomad.hcl
+    machine: tour
+    unites: [verite-alertmanager.service]
+    service: verite-alertmanager
+    sante: /-/healthy
 
 # Graphiti (rôle graphiti_tour, décidé par Ocyan 17/12 18:18Z) : serveur MCP de la mémoire temporelle, sur la tour,
 # joint par le maillage. Lu par graphiti_tour (tour) et par hermes_config (VPS, qui le donne à Hermes).
