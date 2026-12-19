@@ -22,6 +22,10 @@ litellm_settings:
   cache_params:
     type: redis
     ttl: {{ passage_litellm_cache_ttl }}
+    # LiteLLM v1.114.0 ne met en cache aucune requête de plus de 4 messages (max_messages, défaut 4, caching.py) : aucun
+    # tour d'agent n'était servi (41 lectures servies sur 439 le 19/12 07:31 UTC). null = pas de limite ; un corps
+    # identique en entier, conversation comprise, rend la même réponse (cache exact seulement).
+    max_messages: null
   # Chaque appel, réussi ou raté, va dans Langfuse (docs.litellm.ai/docs/proxy/logging, LANGFUSE_* dans l'environnement).
   success_callback: ["langfuse"]
   failure_callback: ["langfuse"]

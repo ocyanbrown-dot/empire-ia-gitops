@@ -44,3 +44,10 @@
   la preuve écrit le code HTTP quand Langfuse refuse. squelette.txt ajoute la porte du jour par appelant.
 - Cache : Redis exact du proxy, 41 lectures servies sur 433 depuis son démarrage (passage_oblige.txt 07:00 UTC) ;
   le cache Prefect INPUTS est à 0 parce qu'aucune tâche « muscle » n'a tourné en 7 jours.
+
+## 19/12 08:20Z : squelette, lot 12, les 4 gagnants au registre et le cache exact pour les longs échanges (FOCUS point 2)
+- Ocyan 19/12 07:35Z (« Ben oui, on les ajoute au registre. Je dis oui à tout ») : cache par le sens de LiteLLM avec
+  RedisVL (lignes 52 et 286), BERTopic (ligne 584, nouvelle), DSPy avec GEPA (261 et 288), DeepEval (531) décidés,
+  chacun avec sa fiche complète, sa comparaison au marché ([R-25]) et sa carte des fonctionnalités ([R-17]).
+- Cause lue dans le code de LiteLLM v1.114.0 : aucune requête de plus de 4 messages n'est regardée ni rangée en cache
+  (cache_params.max_messages, défaut 4), d'où 41 lectures servies sur 439. max_messages: null pour le cache exact.
