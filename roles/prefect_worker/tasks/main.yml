@@ -79,48 +79,35 @@
   register: linger
   failed_when: not linger.stat.exists
 
-- name: Unité du worker
-  ansible.builtin.template:
-    src: prefect-worker-tour.service.j2
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_unite }}"
-    mode: "0664"
-  register: unite_worker
-
-# [F-24] étape 2 (19/12) : le worker de cette machine tourne en job Nomad (prefect-worker, mêmes files). L'ancien
-# worker systemd est arrêté et désactivé (pas supprimé) seulement si Nomad montre l'allocation en cours ici.
-- name: Worker Prefect de cette machine sous Nomad (allocation prefect-worker en cours, lue sur le serveur)
-  ansible.builtin.shell: |
-    set -o pipefail
-    nomad job allocs -address=http://{{ nomad_serveur_adresse }}:4646 -json prefect-worker 2>/dev/null | python3 -c 'import json,sys
-    a=json.load(sys.stdin)
-    print("NOMAD_OK" if any(x.get("NodeName")==sys.argv[1] and x.get("ClientStatus")=="running" for x in a) else "NOMAD_NON")' \
-      "{{ inventory_hostname }}"
-  args:
-    executable: /bin/bash
-  register: prefect_worker_nomad
-  changed_when: false
-  failed_when: false
-  check_mode: false
-  timeout: 60
-
-- name: Worker actif et lancé au démarrage
-  ansible.builtin.systemd_service:
-    name: "{{ prefect_unite }}"
-    scope: user
-    enabled: true
-    state: "{{ 'restarted' if unite_worker.changed else 'started' }}"
-    daemon_reload: "{{ unite_worker.changed }}"
-  when:
-    - not (ansible_check_mode and unite_worker.changed)
-    - "'NOMAD_OK' not in (prefect_worker_nomad.stdout | default(''))"
-
-- name: Ancien worker systemd arrêté et désactivé (le worker de cette machine tourne sous Nomad)
+# [F-24] étape 2, sans contournement (Ocyan 19/12 01:37Z : « est-ce que les anciens vont toujours se réactiver? ») :
+# le worker de chaque machine est le job Nomad prefect-worker, seule source. L'ancienne unité systemd n'est plus
+# déclarée : arrêtée, désactivée, puis masquée (lien vers /dev/null), pour qu'aucun redémarrage, passage ou commande ne
+# la relance. Masquer remplace le fichier d'unité par ce lien ; le binaire de Prefect et le gabarit dans le dépôt restent.
+- name: Ancien worker systemd arrêté et désactivé (le worker tourne en job Nomad)
   ansible.builtin.systemd_service:
     name: "{{ prefect_unite }}"
     scope: user
     enabled: false
     state: stopped
-  when: "'NOMAD_OK' in (prefect_worker_nomad.stdout | default(''))"
+  failed_when: false
+
+- name: Fichier d'unité de l'ancien worker lu (fichier ou masque)
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_unite }}"
+  register: ancienne_unite
+
+- name: Fichier d'unité de l'ancien worker retiré pour laisser place au masque
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_unite }}"
+    state: absent
+  when: ancienne_unite.stat.exists and ancienne_unite.stat.isreg
+
+- name: Ancien worker systemd masqué (plus aucun démarrage possible)
+  ansible.builtin.systemd_service:
+    name: "{{ prefect_unite }}"
+    scope: user
+    masked: true
+    daemon_reload: true
 
 # Canari de Prefect (lot service 3, Ocyan 17/12 18:11 UTC « je dis oui a tout ») : une exécution vide toutes les 10 min
 # sur la file de cette machine. L'exporteur officiel de Prefect la compte ; Gatus canari-prefect lit Prometheus.

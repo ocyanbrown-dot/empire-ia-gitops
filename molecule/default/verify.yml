@@ -59,13 +59,14 @@
       changed_when: false
       failed_when: "'3.9.8' not in pv.stdout"
 
-    - name: Worker Prefect activé dans la session systemd de l'utilisateur
+    # [F-24] (19/12) : le worker est le job Nomad prefect-worker ; l'ancienne unité systemd est masquée.
+    - name: Ancien worker Prefect masqué dans la session systemd de l'utilisateur
       when: "'prefect' in lots_essai"
       ansible.builtin.systemd_service:
         name: prefect-worker-vps.service
         scope: user
       register: pw
-      failed_when: pw.status.UnitFileState != 'enabled'
+      failed_when: pw.status.UnitFileState != 'masked'
 
     - name: Ansible-core de root à la version figée
       when: "'outils' in lots_essai"
