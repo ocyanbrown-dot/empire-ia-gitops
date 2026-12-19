@@ -1,0 +1,51 @@
+"""Ocyan 19/12 18:04Z : « Répare!!! je ne veux plus de problème!! [...] Je veux du concret MAINTENANT. » Preuve de
+niveau 5 (charte, conditions b, c et d) des fiches 42 (Nomad) et 290 (trois serveurs), écrite dans
+docs/SLO_MODULES.json. Rouge sur main : travail « a_poser » (aucun objectif Sloth) et canari « a_poser »."""
+import json
+import os
+
+import yaml
+
+from conftest import RACINE
+
+
+def _fiches():
+    d = json.load(open(os.path.join(RACINE, "docs/SLO_MODULES.json"), encoding="utf-8"))
+    return {m["numero"]: m for m in d["modules"]}
+
+
+def _slo_nomad():
+    s = yaml.safe_load(open(os.path.join(RACINE, "slo/nomad.yaml"), encoding="utf-8"))
+    return s["service"], {o["name"]: o for o in s["slos"]}
+
+
+def test_travail_de_42_et_290_est_un_objectif_sloth_qui_existe():
+    service, slos = _slo_nomad()
+    m = _fiches()
+    for n, nom in ((42, "nomad-placement"), (290, "nomad-quorum")):
+        assert m[n]["preuve"]["travail"] == {"sloth": [[service, nom]]}
+        assert nom in slos
+
+
+def test_sli_lus_dans_les_mesures_du_chef_de_nomad():
+    _, slos = _slo_nomad()
+    assert "nomad_nomad_job_summary_queued" in slos["nomad-placement"]["sli"]["raw"]["error_ratio_query"]
+    assert "nomad_nomad_autopilot_failure_tolerance" in slos["nomad-quorum"]["sli"]["raw"]["error_ratio_query"]
+
+
+def test_canari_de_42_est_un_job_nomad_periodique_mesure():
+    m = _fiches()
+    assert 'parent_id="canari-nomad"' in m[42]["preuve"]["canari"]["promql"]
+    job = open(os.path.join(RACINE, "nomad/jobs/canari-nomad.nomad.hcl"), encoding="utf-8").read()
+    assert 'job "canari-nomad"' in job and "periodic {" in job and "cpu_hard_limit = true" in job
+
+
+def test_canari_de_290_lit_la_tolerance_d_autopilot():
+    m = _fiches()
+    assert "a_poser" not in m[290]["preuve"]["canari"]
+    assert "nomad_nomad_autopilot_failure_tolerance" in m[290]["preuve"]["canari"]["promql"]
+
+
+def test_gatus_lit_le_slo_nomad():
+    d = yaml.safe_load(open(os.path.join(RACINE, "roles/verite/defaults/main.yml"), encoding="utf-8"))
+    assert "nomad" in d["verite_slo"]
