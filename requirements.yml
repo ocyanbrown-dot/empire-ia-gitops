@@ -14,3 +14,7 @@ collections:
   # github.com/ansible-collections/community.general (git_config, etc.)
   - name: community.general
     version: "14.1.0"
+  # github.com/ansible-collections/ansible.posix (maintenue par l'équipe Ansible) : rappel profile_tasks, durée de
+  # chaque tâche d'un passage (19/12). Version livrée dans le paquet ansible 15.1.0.
+  - name: ansible.posix
+    version: "2.2.2"

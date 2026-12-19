@@ -27,7 +27,8 @@ def test_modules_20_et_290_ont_une_preuve_nommee(charger):
     exprs = {(r["labels"]["numero"], r["labels"].get("niveau")): r["expr"] for g in rendu["groups"] for r in g["rules"]
              if r.get("record") == "empire:preuve:ok"}
     assert ">= bool 3" in exprs[("290", "2")]
-    assert ("290", "5") not in exprs, "290 n'a pas d'objectif de Sloth : il ne peut pas être EN SERVICE"
+    # 19/12 18:04Z (Ocyan « Répare!!! ») : le travail de 290 est l'objectif Sloth nomad-quorum (slo/nomad.yaml).
+    assert 'sloth_slo="nomad-quorum"' in exprs[("290", "5t")]
 
 
 def test_refuse_les_fautes(charger, tmp_path):
