@@ -39,6 +39,11 @@ def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
     autres = routes[1]
     assert autres["matchers"] == ['alertname!="Watchdog"'] and autres["receiver"] == "hermes"
     assert autres["continue"] is True and autres["repeat_interval"] == "24h"
+    # Un seul groupe pour toutes ces alertes : un réveil de Hermes, pas un par alerte (19/12 06:27Z, 11 groupes = 11
+    # passages du modèle en même temps au premier envoi). verificateur est l'étiquette externe que Prometheus pose sur
+    # chaque alerte (prometheus.yml.j2, external_labels).
+    assert autres["group_by"] == ["verificateur"] and autres["group_interval"] == "15m"
+    assert "external_labels: {verificateur: prometheus-tour}" in lire("roles/verite/templates/prometheus.yml.j2")
     assert routes[-1] == {"receiver": "ntfy"}  # tout le reste part encore sur ntfy, comme avant
 
 
