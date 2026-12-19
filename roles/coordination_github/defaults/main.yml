@@ -12,3 +12,5 @@ github_jeton_fichier: "{{ ansible_facts.env.HOME }}/.config/empire/github_token"
 github_mcp_toolsets: "context,issues,labels,pull_requests,projects,repos"
 coordination_depot: ocyanbrown-dot/empire-ia-gitops
 coordination_preuve: "{{ dossier_empire }}/etat/coordination.txt"
+# Serveur Nomad de la tour (variable du job verite-issues, règle 11 de la charte).
+coordination_nomad: "http://{{ nomad_serveur_adresse }}:4646"

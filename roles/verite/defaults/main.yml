@@ -233,3 +233,8 @@ verite_niveaux_requetes:
 # node_exporter). Secret écrit sur le VPS par le rôle hermes_config.
 verite_hermes_webhook_url: "http://{{ verite_vps_maillage }}:8644/webhooks/alertes"
 verite_hermes_webhook_fichier: "/home/{{ utilisateur | default('godadmin') }}/.config/empire/hermes_webhook_alertes.env"
+
+# Règle 11 de la charte (Ocyan 19/12 06:14Z) : alertmanager-to-github (pfnet-research/alertmanager-to-github, job Nomad
+# nomad/jobs/verite-issues.nomad.hcl, même port) reçoit ModuleSousEnService et tient une issue par module sous EN SERVICE.
+verite_issues_port: 9096
+verite_issues_depot: ocyanbrown-dot/empire-ia-gitops

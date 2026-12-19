@@ -21,7 +21,8 @@ def alertmanager(jeton="secret-essai"):
     t = jinja2.Template(lire("roles/verite/templates/alertmanager.yml.j2"))
     return yaml.safe_load(t.render(
         verite_ntfy={"url": "http://n", "topic": "t", "user": "", "mdp": ""}, verite_ntfy_tour="http://127.0.0.1:1",
-        verite_hermes_webhook_url="http://100.64.0.1:8644/webhooks/alertes", verite_hermes_webhook_jeton=jeton))
+        verite_hermes_webhook_url="http://100.64.0.1:8644/webhooks/alertes", verite_hermes_webhook_jeton=jeton,
+        verite_issues_port=9096, verite_issues_depot="o/r"))
 
 
 def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
@@ -36,7 +37,9 @@ def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
     assert sondes["matchers"] == ['alertname="SondeGatusRouge"'] and sondes["receiver"] == "hermes"
     assert not sondes.get("continue")  # Gatus prévient déjà Ocyan sur ntfy pour ses sondes
     assert sondes["group_by"] == ["alertname"] and sondes["repeat_interval"] == "24h"
-    autres = routes[1]
+    # Règle 11 de la charte : les issues des modules sous EN SERVICE passent avant la route générale de Hermes.
+    assert routes[1]["matchers"] == ['alertname="ModuleSousEnService"'] and not routes[1].get("continue")
+    autres = routes[2]
     assert autres["matchers"] == ['alertname!="Watchdog"'] and autres["receiver"] == "hermes"
     assert autres["continue"] is True and autres["repeat_interval"] == "24h"
     assert routes[-1] == {"receiver": "ntfy"}  # tout le reste part encore sur ntfy, comme avant

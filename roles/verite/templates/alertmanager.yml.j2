@@ -17,6 +17,16 @@ route:
       group_wait: 1m
       group_interval: 15m
       repeat_interval: 24h
+    # Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
+    # un module ») : une issue par module sous EN SERVICE (groupe = numéro du module), ouverte, fermée et rouverte par
+    # alertmanager-to-github. Avant la route de Hermes, sans continue : ni ntfy ni Hermes ne reçoivent ces quelque 200 alertes ;
+    # la descente, elle, part déjà sur ntfy par ModuleDescend.
+    - matchers: ['alertname="ModuleSousEnService"']
+      receiver: issues-github
+      group_by: [numero]
+      group_wait: 1m
+      group_interval: 10m
+      repeat_interval: 24h
 {% if verite_hermes_webhook_jeton | default('') | length > 0 %}
     # Toute autre alerte (sauf Watchdog) : à Hermes pour la cause, ET encore à ntfy pour Ocyan (continue).
     - matchers: ['alertname!="Watchdog"']
@@ -47,6 +57,12 @@ receivers:
 {% endif %}
   # Récepteur sans envoi (modèle officiel d'Alertmanager pour ne rien notifier).
   - name: silence
+  # alertmanager-to-github (pfnet-research, module 582), job Nomad verite-issues sur la tour, 127.0.0.1 seulement.
+  # send_resolved: true : l'alerte résolue (module EN SERVICE) ferme l'issue.
+  - name: issues-github
+    webhook_configs:
+      - url: "http://127.0.0.1:{{ verite_issues_port }}/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}"
+        send_resolved: true
 {% if verite_hermes_webhook_jeton | default('') | length > 0 %}
   # Route webhook officielle de Hermes (plateforme webhook, route « alertes ») sur le maillage du VPS. Jeton lu sur le
   # VPS, jamais dans Git.
