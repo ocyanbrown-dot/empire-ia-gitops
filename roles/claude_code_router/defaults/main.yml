@@ -3,6 +3,10 @@
 # Reste éteint (ccr_actif: false) tant que le mode vérifier n'a pas montré le plan sans erreur.
 ccr_actif: false
 ccr_paquet: "@musistudio/claude-code-router"
+# Version figée (19/12, issue #21) : avant, npm prenait la dernière au premier passage, sans PR ni trace. 3.1.6 : dernière
+# version publiée sur npm (21/11), lue le 19/12. Rien ne s'installe tant que ccr_actif reste false.
+# renovate: datasource=npm depName=@musistudio/claude-code-router
+ccr_version: "3.1.6"
 ccr_url_litellm: "http://127.0.0.1:5798/v1/chat/completions"
 ccr_modele_glm: "glm-5-3-flash-uncensored"
 ccr_fichier_cle: "{{ ansible_facts.env.HOME }}/.config/empire-ia/litellm_cle_ccr"   # lue sur l'hôte, jamais dans le dépôt

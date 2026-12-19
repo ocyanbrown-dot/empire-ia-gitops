@@ -7,7 +7,7 @@ services:
       DD_DOGSTATSD_HOST: statsd-exporter
       DD_DOGSTATSD_PORT: "9125"
   statsd-exporter:
-    image: prom/statsd-exporter:{{ langfuse_tour_statsd_version }}@{{ langfuse_tour_statsd_empreinte }}
+    image: prom/statsd-exporter:{{ langfuse_tour_statsd_version }}
     restart: always
     command: ["--statsd.mapping-config=/etc/statsd/correspondances.yml"]
     volumes:

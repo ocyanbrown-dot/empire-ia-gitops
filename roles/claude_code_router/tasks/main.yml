@@ -1,6 +1,7 @@
 - name: Claude-code-router installé (npm, espace utilisateur)
   community.general.npm:
     name: "{{ ccr_paquet }}"
+    version: "{{ ccr_version }}"
     global: true
     state: present
   when: ccr_actif | bool

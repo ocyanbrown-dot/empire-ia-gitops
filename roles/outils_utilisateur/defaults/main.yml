@@ -4,21 +4,36 @@
 # Ocyan 16/12 01:25 « OK je veux tout » (zéro perte) et « OUI » (TruffleHog, Scrapling).
 outils_bin: "{{ ansible_facts.env.HOME }}/.local/bin"
 outils_cache: "{{ ansible_facts.env.HOME }}/.cache/empire-outils"
+# Chaque version est une variable annotée « # renovate: » (Renovate la voit et ouvre une PR quand une version officielle
+# sort). La somme SHA-256 est figée à côté avec la version qu'elle prouve (<outil>_sha256_version) : une PR qui monte la
+# version sans relire la somme officielle est rouge (tests/test_renovate_couverture.py), jamais un binaire non vérifié.
+# renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
+trufflehog_version: "3.100.1"
+trufflehog_sha256_version: "3.100.1"   # somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt)
+trufflehog_sha256: "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+# renovate: datasource=github-releases depName=benbjohnson/litestream extractVersion=^v(?<version>.+)$
+litestream_version: "0.5.21"
+litestream_sha256_version: "0.5.21"   # somme de litestream-0.5.21-linux-x86_64.tar.gz
+litestream_sha256: "c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c914cb6"
+# renovate: datasource=github-releases depName=restic/restic extractVersion=^v(?<version>.+)$
+restic_version: "0.20.0"
+restic_sha256_version: "0.20.0"   # somme de restic_0.20.0_linux_amd64.bz2 (SHA256SUMS de la version)
+restic_sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7"
 outils_binaires:
   - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
-    version: "3.100.1"
-    url: "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz"
-    sha256: "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+    version: "{{ trufflehog_version }}"
+    url: "https://github.com/trufflesecurity/trufflehog/releases/download/v{{ trufflehog_version }}/trufflehog_{{ trufflehog_version }}_linux_amd64.tar.gz"
+    sha256: "{{ trufflehog_sha256 }}"
     format: tgz
   - nom: litestream          # benbjohnson/litestream, copie continue des bases SQLite
-    version: "0.5.21"
-    url: "https://github.com/benbjohnson/litestream/releases/download/v0.5.21/litestream-0.5.21-linux-x86_64.tar.gz"
-    sha256: "c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c914cb6"
+    version: "{{ litestream_version }}"
+    url: "https://github.com/benbjohnson/litestream/releases/download/v{{ litestream_version }}/litestream-{{ litestream_version }}-linux-x86_64.tar.gz"
+    sha256: "{{ litestream_sha256 }}"
     format: tgz
   - nom: restic              # restic/restic, sauvegarde chiffrée des fichiers
-    version: "0.20.0"
-    url: "https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2"
-    sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7"
+    version: "{{ restic_version }}"
+    url: "https://github.com/restic/restic/releases/download/v{{ restic_version }}/restic_{{ restic_version }}_linux_amd64.bz2"
+    sha256: "{{ restic_sha256 }}"
     format: bz2
 # Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
 # renovate: datasource=pypi depName=scrapling

@@ -5,8 +5,11 @@
 # de passer par les identifiants Pro/Max (code.claude.com/docs/en/legal-and-compliance). Configuration seulement, image
 # officielle figée par somme, aucun script maison.
 holmes_garde_dossier: "{{ ansible_facts.env.HOME }}/.config/empire/holmes"
+# Étiquette@empreinte seule sous la ligne « # renovate: » (19/12, issue #21) : avec le nom de l'image devant, Renovate
+# lisait « robustadev/holmes:0.49.0 » comme version et ne pouvait jamais la monter.
 # renovate: datasource=docker depName=robustadev/holmes
-holmes_garde_image: "robustadev/holmes:0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2"
+holmes_garde_version: "0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2"
+holmes_garde_image: "robustadev/holmes:{{ holmes_garde_version }}"
 # Modèle : l'alias GLM flash du proxy LiteLLM (rôle passage_litellm), format openai/<modèle> de HolmesGPT.
 holmes_garde_modele: "openai/{{ passage_litellm_glm_alias | default('glm-flash') }}"
 holmes_garde_api_base: "http://127.0.0.1:{{ passage_litellm_port | default(4000) }}/v1"

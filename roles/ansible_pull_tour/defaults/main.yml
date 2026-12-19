@@ -71,6 +71,7 @@ ansible_pull_tour_etat: "{{ ansible_facts.env.HOME }}/empire-ia/etat"
 # fichier d'activation en .coupe, et les passages suivants tournent en stratégie normale. Les plays du portable
 # Windows restent en stratégie normale (site.yml).
 ansible_pull_tour_mitogen: true
+# renovate: datasource=pypi depName=mitogen
 ansible_pull_tour_mitogen_version: "0.3.55"
 ansible_pull_tour_mitogen_dossier: "{{ ansible_facts.env.HOME }}/.local/share/empire-mitogen"
 ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gitops-tour-mitogen.env"

@@ -62,7 +62,8 @@ def test_portable_installe_trufflehog_et_mingit_officiels_et_deploie():
     d = _yaml("roles/portable_windows/defaults/main.yml")
     outils = _yaml("roles/outils_utilisateur/defaults/main.yml")
     linux = [o for o in outils["outils_binaires"] if o["nom"] == "trufflehog"][0]
-    assert d["trufflehog_version_portable"] == linux["version"]  # même TruffleHog que le VPS et la tour
+    assert linux["version"] == "{{ trufflehog_version }}"
+    assert d["trufflehog_version_portable"] == outils["trufflehog_version"]  # même TruffleHog que le VPS et la tour
     url = jinja2.Template(d["trufflehog_portable_archive"]).render(**d)
     assert url.startswith("https://github.com/trufflesecurity/trufflehog/releases/download/") and "windows_amd64" in url
     assert len(d["trufflehog_portable_sha256"]) == 64
