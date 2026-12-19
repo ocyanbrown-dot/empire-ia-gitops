@@ -24,3 +24,9 @@ le jeton de la session ouverte ; Ubuntu démarre à l'ouverture de session (docs
 FOCUS point 3 (l'eau). Passage de la tour du 19/12 05:05Z en code 2 : la liste des ports collée en JSON dans le script
 cassait l'analyse de PowerShell. Elle entre maintenant par « parameters » de win_powershell ; un test garde toute la
 classe dans le rôle portable_windows (docs/erreurs_connues/wsl.md, ligne 14).
+
+## Portable hybride : WSL2 joué juste après les réglages du portable (issue #237)
+
+FOCUS point 3 (l'eau). Passage de la tour du 19/12 05:44:59Z : l'installation de Prefect par uv a échoué sur le
+portable (dossier tenu, signalé sur #236) et les tâches WSL2, importées en dernier, n'ont pas été jouées. WSL2 ne dépend
+ni de l'agent Nomad Windows ni de Prefect : il passe maintenant juste après les réglages.

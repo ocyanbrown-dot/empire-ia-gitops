@@ -4,6 +4,12 @@
   ansible.builtin.import_tasks: reglages.yml
   tags: [reglages_appareil]
 
+# WSL2 juste après les réglages : il ne dépend ni de l'agent Nomad Windows ni de Prefect, et une panne de ceux-ci ne
+# doit plus le bloquer (passage du 19/12 05:44:59Z : Prefect par uv en erreur, WSL2 jamais joué).
+- name: WSL2, Ubuntu client Nomad Linux du portable (issue 237)
+  ansible.builtin.import_tasks: wsl.yml
+  tags: [wsl]
+
 - name: La version de Nomad est déclarée
   ansible.builtin.assert:
     that: nomad_version_windows | length > 0
@@ -247,7 +253,3 @@
 - name: Restauration du système (VSS, protection de C:, point de restauration)
   ansible.builtin.import_tasks: restauration.yml
   tags: [restauration]
-
-- name: WSL2, Ubuntu futur client Nomad Linux du portable (issue 237)
-  ansible.builtin.import_tasks: wsl.yml
-  tags: [wsl]
