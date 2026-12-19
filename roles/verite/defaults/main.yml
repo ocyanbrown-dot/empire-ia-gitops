@@ -43,6 +43,9 @@ verite_nomad_port: 4646
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 # Adresse du VPS dans le maillage Headscale (host_vars/vps.yml), pour mesurer les routes de la tour vers ntfy.
 verite_vps_maillage: "100.64.0.1"
+# Portable (Windows et son Ubuntu WSL2 en réseau miroir, même adresse du maillage) : latence tour vers portable sondée
+# comme celle du VPS, lue avant d'ajouter des serveurs Nomad (coordinateur 19/12 09:07Z).
+verite_portable_maillage: "100.64.0.3"
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ ntfy_env_vps }}"
