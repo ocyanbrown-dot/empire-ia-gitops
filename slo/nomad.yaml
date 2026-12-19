@@ -1,0 +1,59 @@
+# Géré par GitOps. Objectifs au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z : alertes
+# page et ticket de Sloth allumées. Fiches de la charte : docs/SLO_MODULES.json, modules 42 (Nomad) et 290 (trois
+# serveurs). Ocyan 19/12 18:04Z : « Répare!!! [...] Je veux du concret MAINTENANT ».
+# Mesures publiées par le chef de Nomad lui-même (nomad/leader.go et nomad/autopilot.go, v2.1.1, lus le 19/12), lues par
+# le Prometheus de la tour (job nomad, vérificateur indépendant de la charte).
+version: prometheus/v1
+service: nomad
+labels:
+  proprietaire: ocyan
+slos:
+  # Module 42, le travail de Nomad : placer le travail déclaré. Erreur = part des allocations en attente de place
+  # (queued) parmi celles en attente ou en marche, moyennée sur la fenêtre.
+  - name: nomad-placement
+    objective: 99.0
+    description: >-
+      Part des allocations déclarées que Nomad a placées et fait tourner ; erreur = allocations en attente de place
+      (queued) sur allocations en attente ou en marche.
+    sli:
+      raw:
+        error_ratio_query: >-
+          sum(avg_over_time(nomad_nomad_job_summary_queued[{{.window}}]))
+          /
+          clamp_min(sum(avg_over_time(nomad_nomad_job_summary_queued[{{.window}}]))
+                    + sum(avg_over_time(nomad_nomad_job_summary_running[{{.window}}])), 1)
+    alerting:
+      name: SloBudgetNomadPlacement
+      labels:
+        objectif: plafonds-eau
+      annotations:
+        summary: 'SLO Nomad : trop d''allocations attendent une place, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  # Module 290, trois serveurs : le cluster tolère la perte d'un serveur (tolérance d'Autopilot au moins 1, publiée par
+  # le chef seulement). Erreur = part des minutes où la tolérance est sous 1 (ou aucun chef pour la publier).
+  - name: nomad-quorum
+    objective: 99.0
+    description: >-
+      Part du temps où le cluster Nomad survit à la perte d'un serveur (3 votants sains) ; erreur = minutes où la
+      tolérance d'Autopilot est sous 1.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((max(nomad_nomad_autopilot_failure_tolerance) >= bool 1)[{{.window}}:1m])
+    alerting:
+      name: SloBudgetNomadQuorum
+      labels:
+        objectif: plafonds-eau
+      annotations:
+        summary: 'SLO Nomad : le cluster ne tolère plus la perte d''un serveur trop souvent, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

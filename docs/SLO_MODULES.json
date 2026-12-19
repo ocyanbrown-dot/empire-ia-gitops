@@ -1962,15 +1962,15 @@
    "decision": "décidé",
    "cle_sonde": "hashicorp",
    "type": "événementiel",
-   "objectif": "100 % des clients prêts, 100 % des jobs déclarés en marche, et le job canari placé et fini chaque heure.",
-   "sli_requete": "sonde à poser : nomad-placement : lit l'API du serveur Nomad http://100.64.0.2:4646 (/v1/nodes : Status ready ; /v1/jobs : Status running ; /v1/job/canari-nomad/allocations : ClientStatus complete)",
-   "slo_seuil": "clients prêts = 3 sur 3 ; jobs en marche = 100 % ; canari fini en moins de 2 min",
+   "objectif": "99 % des allocations déclarées placées et en marche (aucune en attente de place), et le job canari-nomad placé et fini chaque heure.",
+   "sli_requete": "slo/nomad.yaml, objectif nomad-placement : nomad_nomad_job_summary_queued sur (queued + running), publiés par le chef de Nomad (nomad/leader.go v2.1.1) et lus par le Prometheus de la tour",
+   "slo_seuil": "0.99",
    "fenetre": "1 h glissante",
-   "verificateur": "Gatus, sonde externe nomad-placement (lit l'API du serveur Nomad de la tour)",
-   "canari": "toutes les heures, un petit job batch canari-nomad (commande true) soumis au serveur : il doit être placé sur un client et finir complete en moins de 2 min",
+   "verificateur": "Prometheus de la tour (job nomad, lit les mesures du chef de Nomad de l'extérieur) ; objectif Sloth nomad-placement et Gatus slo-nomad",
+   "canari": "toutes les heures (minute 7, heure de Toronto), le job batch périodique canari-nomad (nomad/jobs/canari-nomad.nomad.hcl, image officielle prom/node-exporter --version) doit être placé sur un client et finir complete ; compté par nomad_nomad_job_summary_complete{parent_id=\"canari-nomad\"}",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad",
    "raison_d_etre": "Décider où lancer chaque travail sur la tour, le VPS et le portable, pour répartir la charge (l'eau) ; il remplace les pièces maison ruche_* et tour_controle*.",
    "mission": "Nomad fait X = chaque client (tour, VPS, portable) est prêt et chaque job déclaré, dont prefect-worker, tourne avec ses allocations saines.",
    "question_live": "Nomad a-t-il en ce moment tous ses clients prêts, tous ses jobs déclarés en marche, et a-t-il placé le dernier job canari ?",
@@ -2000,10 +2000,17 @@
      "source": "count(up{job=\"nomad\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le canari canari-nomad (job batch toutes les heures, placé et terminé)"
+     "sloth": [
+      [
+       "nomad",
+       "nomad-placement"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "job batch canari-nomad"
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-nomad\"}[1h]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -10523,19 +10530,19 @@
    "cle_sonde": "nomad",
    "type": "garde",
    "objectif": "3 votants Raft en vie et un chef élu 99 % du temps.",
-   "sli_requete": "sonde à poser : nomad-quorum : API Nomad /v1/operator/raft/configuration (nombre de serveurs Voter = 3) et /v1/status/leader non vide.",
-   "slo_seuil": "votants = 3 et chef présent, 99 % des lectures",
+   "sli_requete": "slo/nomad.yaml, objectif nomad-quorum : part des minutes où nomad_nomad_autopilot_failure_tolerance (publiée par le chef, nomad/autopilot.go v2.1.1) vaut au moins 1, lue par le Prometheus de la tour",
+   "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu chaque minute",
-   "verificateur": "Gatus, sonde externe nomad-quorum (lit l'API Nomad de l'extérieur)",
-   "canari": "une fois par semaine, hors heures de publication, le service Nomad d'un serveur est arrêté 2 min ; un chef doit rester élu, puis 3 votants reviennent",
+   "verificateur": "Prometheus de la tour (job nomad) ; objectif Sloth nomad-quorum, alerte NomadSansTolerance (15 min) et Gatus slo-nomad",
+   "canari": "panne réelle, pas injectée : le portable qui dort sort un serveur du cluster ; dans les 7 derniers jours, la tolérance d'Autopilot est tombée sous 1 (un serveur absent, chef toujours élu) puis revenue à 1 (3 votants sains). Sans sommeil du portable dans la semaine, la preuve reste ILLISIBLE, jamais verte par défaut.",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad",
    "raison_d_etre": "Que le cluster survive à la panne d'un serveur ; un portable qui dort ferait perdre le quorum (16/12 16:30), d'où une 3e machine toujours branchée (Ocyan 16/12 01:25 « Il faut régler ça »).",
    "mission": "Les trois serveurs Nomad font X = 3 votants Raft sont en vie et un chef est élu en tout temps.",
    "question_live": "Nomad a-t-il 3 votants Raft en vie et un chef élu en ce moment ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, VPS, 3e serveur toujours branché (un portable Ubuntu du père, pas encore posé), maillage Headscale",
+   "depend_de": "tour, VPS, Ubuntu WSL2 du portable (trois serveurs depuis la PR 571 du 19/12), maillage Headscale",
    "sonde_canari": "",
    "preuve": {
     "copies": 3,
@@ -10552,10 +10559,17 @@
      "source": "max(up{job=\"nomad\"} == 1)"
     },
     "travail": {
-     "a_poser": "objectif Sloth nomad-quorum (3 votants Raft et un chef)"
+     "sloth": [
+      [
+       "nomad",
+       "nomad-quorum"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "arrêt hebdomadaire de 2 min d'un serveur Nomad"
+     "promql": "count((min_over_time(max(nomad_nomad_autopilot_failure_tolerance)[7d:5m]) < 1) and on() (max(nomad_nomad_autopilot_failure_tolerance) >= 1) and on() (count(nomad_nomad_autopilot_failure_tolerance) > 0))",
+     "source": "count(nomad_nomad_autopilot_failure_tolerance)",
+     "copies": 1
     },
     "remontee": "1h"
    }
