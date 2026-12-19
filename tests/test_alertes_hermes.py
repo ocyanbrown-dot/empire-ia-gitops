@@ -74,3 +74,12 @@ def test_alertmanager_vise_le_maillage_du_vps():
     d = yaml.safe_load(lire("roles/verite/defaults/main.yml"))
     assert d["verite_hermes_webhook_url"] == "http://{{ verite_vps_maillage }}:8644/webhooks/alertes"
     assert d["verite_vps_maillage"] == yaml.safe_load(lire("host_vars/vps.yml"))["maillage_ip"]
+
+
+def test_battements_remplaces_par_la_route_en_pause():
+    """La route « alertes » fait le travail de heartbeat-ame (#213) et d'approfondissement (#214) : relire sondes et
+    pannes, chercher la cause. Les deux tâches cron sont en pause (hermes cron pause, réversible), sinon le même
+    travail part deux fois au modèle."""
+    d = yaml.safe_load(lire("roles/production_flux/defaults/main.yml"))
+    assert {"heartbeat-ame", "approfondissement"} <= set(d["production_flux_pauses"])
+    assert d["production_flux_approfondissement_monitor"] is False  # plus de source monitor maison à brancher

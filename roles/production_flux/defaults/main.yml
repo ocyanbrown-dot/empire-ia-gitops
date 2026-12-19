@@ -17,6 +17,9 @@ production_flux_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # Ocyan 17/12 16:21 : chaîne Reel actuelle obsolète (docs/FOCUS.md) ; chaine-reel-reparer reste en pause tant que false.
 production_flux_reparer: false
 # Squelette 17/12 : tâches cron de Hermes en pause (réversible : hermes cron resume <nom>, et retirer le nom ici).
-production_flux_pauses: [audit-doctrine-integrite, strangler-executeur]
-# approfondissement réveillé par le mode monitor officiel de Hermes (source approfondissement_sujet.sh).
-production_flux_approfondissement_monitor: true
+# 19/12 (lot squelette 9) : heartbeat-ame (#213) et approfondissement (#214) en pause ; leur travail (relire sondes et
+# pannes, trouver la cause) part maintenant d'une alerte NOUVELLE d'Alertmanager par la route webhook « alertes » de
+# Hermes (rôles verite et hermes_config), vue au travail le 19/12 06:31Z (heartbeat.jsonl, « source » : « alertes »).
+production_flux_pauses: [audit-doctrine-integrite, strangler-executeur, heartbeat-ame, approfondissement]
+# Plus de source monitor maison (approfondissement_sujet.sh) à brancher : la tâche est en pause.
+production_flux_approfondissement_monitor: false
