@@ -166,19 +166,9 @@
   when: not (ansible_check_mode and unites_preuves.changed)
 # Gatus relit seul sa configuration quand un fichier change (rechargement à chaud) : aucun redémarrage.
 
-# Lot 9b5 (alerte directe Gatus -> ntfy, Ocyan 16/12 21:03) : relevé de l'installation réelle de Gatus et de ntfy,
-# noms seulement (aucune valeur de variable, aucun secret), pour écrire la config sur ce qui existe vraiment.
-- name: Relevé Gatus et ntfy (conteneurs, montages, noms des variables, accès ntfy)
-  ansible.builtin.script:
-    cmd: releve_gatus_ntfy.sh
-    executable: /bin/bash
-  register: releve_gatus_ntfy
-  changed_when: false
-  check_mode: false
-  failed_when: false
-
-- name: Relevé écrit dans etat (lu par Claude, sans secret)
-  ansible.builtin.copy:
-    dest: "{{ dossier_empire }}/etat/releve_gatus_ntfy.txt"
-    content: "{{ releve_gatus_ntfy.stdout | default('') | regex_replace('tk_[A-Za-z0-9]+', 'tk_***') }}\n"
-    mode: "0644"
+# Lot 9b5 (16/12) : le relevé de l'installation de Gatus et de ntfy a servi une fois à écrire leur config, qui vit dans
+# ce rôle. Retiré le 19/12 (pièce maison, issue #238) ; son fichier figé est effacé (personne ne le lit).
+- name: Relevé Gatus et ntfy retiré, fichier figé effacé
+  ansible.builtin.file:
+    path: "{{ dossier_empire }}/etat/releve_gatus_ntfy.txt"
+    state: absent
