@@ -6,13 +6,20 @@
 
     Séries produites :
       empire:preuve:ok{numero, niveau}   1 = la preuve de ce niveau tient, 0 = elle ne tient pas ; ABSENTE = illisible
-                                         (niveau 2, 3, 4, 5t travail, 5c canari, 5 = 5t et 5c)
+                                         (niveau 2, 3, 4, 5t travail, 5c canari, 5 = 5t et 5c ; 4.5t travail sur les
+                                         fenêtres courtes de Sloth, 1 h et 6 h, 4.5 = 4.5t et 5c)
       empire:preuve:stable{numero}       1 quand la preuve 5 a tenu sur toute la fenêtre de remontée (R6)
       empire:module:niveau{numero, module}  1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE,
                                          5 EN SERVICE. PROBATION (Ocyan 19/12 16:05 ET « on le classe comme terminé
-                                         parce que le résultat va venir plus tard ») : toutes les preuves vertes
-                                         maintenant (5t et 5c), fenêtre de remontée R6 pas encore finie (pas stable)
-      empire:module:illisible{numero}    n = la preuve du niveau n (celui juste au-dessus) est illisible, 0 sinon (R3)
+                                         parce que le résultat va venir plus tard ») : preuves 2 à 4 vertes, aucune
+                                         alerte page de Sloth (1 h et 6 h) et canari passé (preuve 4.5, Ocyan 19/12
+                                         22:26Z) ; EN SERVICE demande en plus le budget sur 30 jours (preuve 5) tenu
+                                         sur toute la fenêtre de remontée R6 (stable).
+                                         ILLISIBLE (R3) : une preuve absente ne fait ni monter ni tomber ; le module
+                                         garde le niveau prouvé du cycle d'avant, et tombe dès qu'une preuve lue est
+                                         fausse.
+      empire:module:illisible{numero}    n = la preuve du niveau n est illisible (la plus basse, au-dessus du niveau gardé
+                                         ou juste au-dessus du niveau prouvé), 0 sinon (R3)
       empire:module:preuve_nommee{numero} 1 = la fiche nomme sa preuve, 0 = DÉCIDÉ au plus (R9)
       empire:module:degrade{numero}      1 = DÉGRADÉ : il répond, son travail est lisible mais rate son objectif
       empire:modules:par_niveau{niveau}  nombre de modules à chaque niveau (illisibles comptés à leur niveau prouvé)
@@ -33,7 +40,14 @@
 {%-     set ok = [] -%}{%- set lu = [] -%}
 {%-     for s in p.sloth -%}
 {%-       set sel = 'sloth_service="' ~ s[0] ~ '",sloth_slo="' ~ s[1] ~ '"' -%}
-{%-       set _ = ok.append('((slo:period_error_budget_remaining:ratio{' ~ sel ~ '} > 0) unless on() ALERTS{alertstate="firing",sloth_severity="page",' ~ sel ~ '})') -%}
+{%-       if p.court is defined -%}
+{#-         PROBATION (Ocyan 19/12 22:26Z « oui pour la charte. tant que ça ne brise rien ») : fenêtres courtes seulement,
+            aucune alerte page de Sloth en feu (brûlure du budget sur 1 h et sur 6 h, méthode multi-fenêtres du SRE
+            workbook de Google) ; le budget restant sur 30 jours n'est pas lu ici. -#}
+{%-         set _ = ok.append('((slo:sli_error:ratio_rate1h{' ~ sel ~ '} >= 0) unless on() ALERTS{alertstate="firing",sloth_severity="page",' ~ sel ~ '})') -%}
+{%-       else -%}
+{%-         set _ = ok.append('((slo:period_error_budget_remaining:ratio{' ~ sel ~ '} > 0) unless on() ALERTS{alertstate="firing",sloth_severity="page",' ~ sel ~ '})') -%}
+{%-       endif -%}
 {%-       set _ = lu.append('(slo:sli_error:ratio_rate1h{' ~ sel ~ '} >= 0)') -%}
 {%-     endfor -%}
 ((count({{ ok | join(' or ') }}) >= bool {{ p.sloth | length }}) and on() (count({{ lu | join(' or ') }}) == {{ p.sloth | length }})) or on() (0 * (count({{ lu | join(' or ') }}) == {{ p.sloth | length }}))
@@ -79,6 +93,12 @@ groups:
       - record: empire:preuve:ok
         expr: 'min(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) and on() (count(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) == {{ parts }})'
         labels: {numero: "{{ n }}", niveau: "5"}
+      - record: empire:preuve:ok
+        expr: '{{ preuve_expr(dict(t, court=true), copies) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", niveau: "4.5t"}
+      - record: empire:preuve:ok
+        expr: 'min(empire:preuve:ok{numero="{{ n }}",niveau=~"4.5t|5c"}) and on() (count(empire:preuve:ok{numero="{{ n }}",niveau=~"4.5t|5c"}) == {{ parts }})'
+        labels: {numero: "{{ n }}", niveau: "4.5"}
 {%       set r = p.remontee | default('1h') %}
 {%       set secondes = (r[:-1] | int) * {'s': 1, 'm': 60, 'h': 3600}[r[-1]] %}
       - record: empire:preuve:stable
@@ -88,21 +108,39 @@ groups:
 {%     endif %}
 {%   endif %}
 {%   set termes = [] %}
+{%   set souples = [] %}
 {%   for niv in ['5', '4', '3', '2'] if niv in chaine %}
 {%     set conds = [] %}
-{%     for avant in ['2', '3', '4'] if avant | int <= niv | int and avant in chaine %}{% set _ = conds.append('(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ avant ~ '"} == 1)') %}{% endfor %}
+{%     set doux = [] %}
+{%     for avant in ['2', '3', '4'] if avant | int <= niv | int and avant in chaine %}
+{%       set pv = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ avant ~ '"}' %}
+{%       set _ = conds.append('(' ~ pv ~ ' == 1)') %}
+{%       set _ = doux.append('((' ~ pv ~ ' == 1) or on() absent(' ~ pv ~ '))') %}
+{%     endfor %}
 {%     if niv == '5' %}
+{%       set p5 = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="5"}' %}
+{%       set p45 = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="4.5"}' %}
 {%       set _ = termes.append('(vector(5) and on() ' ~ ((conds + ['empire:preuve:stable{numero="' ~ n ~ '"}']) | join(' and on() ')) ~ ')') %}
-{#-        PROBATION EN SERVICE : les mêmes preuves vertes en ce moment, sans la fenêtre stable. Il monte seul à 5 après
-           une fenêtre verte ; une preuve rouge le ramène au niveau prouvé d'avant au même cycle (R6). #}
-{%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(empire:preuve:ok{numero="' ~ n ~ '",niveau="5"} == 1)']) | join(' and on() ')) ~ ')') %}
+{%       set _ = souples.append('(vector(5) and on() ' ~ ((doux + ['(empire:preuve:stable{numero="' ~ n ~ '"} or on() absent(' ~ p5 ~ '))']) | join(' and on() ')) ~ ')') %}
+{#-        PROBATION EN SERVICE : preuves 2 à 4 vertes, fenêtres courtes de Sloth sans alerte page et canari passé
+           (preuve 4.5, Ocyan 19/12 22:26Z). Il monte seul à 5 après une fenêtre verte de la preuve 5 (budget sur
+           30 jours) ; une preuve rouge le ramène au niveau prouvé d'avant au même cycle (R6). #}
+{%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(' ~ p45 ~ ' == 1)']) | join(' and on() ')) ~ ')') %}
+{%       set _ = souples.append('(vector(4.5) and on() ' ~ ((doux + ['((' ~ p45 ~ ' == 1) or on() absent(' ~ p45 ~ '))']) | join(' and on() ')) ~ ')') %}
 {%     else %}
 {%       set _ = termes.append('(vector(' ~ niv ~ ') and on() ' ~ (conds | join(' and on() ')) ~ ')') %}
+{%       set _ = souples.append('(vector(' ~ niv ~ ') and on() ' ~ (doux | join(' and on() ')) ~ ')') %}
 {%     endif %}
 {%   endfor %}
 {%   set _ = termes.append('vector(1)') %}
+{%   set _ = souples.append('vector(1)') %}
+{#-  ILLISIBLE (R3, charte « le module garde le niveau prouvé ; il ne monte jamais par défaut ») : niveau strict (preuve
+     absente = fausse) ou, s'il est plus haut, le plus petit entre le niveau d'avant (cycle précédent, 10 min au plus)
+     et le niveau souple (preuve absente = ni vraie ni fausse). Une collecte ratée ne fait plus tomber à 1 (issue #614). #}
+{%   set avant = 'max(last_over_time(empire:module:niveau{numero="' ~ n ~ '"}[10m]))' %}
+{%   set garde = 'min(label_replace(' ~ (souples | join(' or ')) ~ ', "calcul", "souple", "", "") or label_replace(' ~ avant ~ ', "calcul", "avant", "", "")) and on() ' ~ avant %}
       - record: empire:module:niveau
-        expr: '{{ termes | join(" or ") }}'
+        expr: 'max(label_replace({{ termes | join(" or ") }}, "calcul", "strict", "", ""){{ (" or label_replace(" ~ garde ~ ", \"calcul\", \"garde\", \"\", \"\")") if p else "" }})'
         labels: {numero: "{{ n }}", module: {{ m.module | tojson }}}
       - record: empire:module:preuve_nommee
         expr: 'vector({{ 1 if p else 0 }})'
@@ -115,7 +153,7 @@ groups:
 {%     set illis = [] %}
 {%     set prec = ['1'] %}
 {%     for niv in chaine %}
-{%       set _ = illis.append('(vector(' ~ niv ~ ') and on() absent(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ niv ~ '"}) and on() (empire:module:niveau{numero="' ~ n ~ '"} == ' ~ prec[-1] ~ '))') %}
+{%       set _ = illis.append('(vector(' ~ niv ~ ') and on() absent(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ niv ~ '"}) and on() (empire:module:niveau{numero="' ~ n ~ '"} >= ' ~ prec[-1] ~ '))') %}
 {%       set _ = prec.append(niv) %}
 {%     endfor %}
       - record: empire:module:illisible

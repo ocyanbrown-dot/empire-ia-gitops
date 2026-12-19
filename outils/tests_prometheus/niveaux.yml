@@ -161,8 +161,8 @@ tests:
         exp_samples:
           - labels: 'empire:modules:par_niveau{niveau="5"}'
             value: 0
-  # DÉGRADÉ (hors échelle) : le worker tourne et son travail est lisible, mais le budget d'erreur est épuisé. Il reste
-  # RÉPOND, compté DÉGRADÉ, jamais EN SERVICE.
+  # DÉGRADÉ (hors échelle) : le worker tourne et son travail est lisible, mais le budget d'erreur est épuisé et
+  # l'alerte page de Sloth est en feu (brûlure sur 1 h et 6 h). Il reste RÉPOND, compté DÉGRADÉ, jamais EN SERVICE.
   - interval: 30s
     input_series:
       - series: 'up{job="nomad",machine="tour"}'
@@ -179,6 +179,8 @@ tests:
         values: '-0.2x200'
       - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0.05x200'
+      - series: 'ALERTS{alertname="SloBudgetPrefectWorkerTourFluxFinis",alertstate="firing",sloth_severity="page",sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
+        values: '1x200'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
         eval_time: 80m
@@ -243,8 +245,9 @@ tests:
       - expr: ALERTS{alertname="ModuleSousEnService",numero="20"}
         eval_time: 35m
         exp_samples: []
-  # PROBATION puis preuve rouge : le budget d'erreur s'épuise à 35 min ; le module retombe au niveau d'avant (RÉPOND)
-  # au même cycle, compté DÉGRADÉ, et ModuleDescend part.
+  # PROBATION puis preuve rouge : le budget d'erreur s'épuise et l'alerte page de Sloth part à 35 min (Ocyan 19/12
+  # 22:26Z : la probation se juge sur les fenêtres courtes) ; le module retombe au niveau d'avant (RÉPOND) au même
+  # cycle, compté DÉGRADÉ, et ModuleDescend part.
   - interval: 30s
     input_series:
       - series: 'up{job="nomad",machine="tour"}'
@@ -261,6 +264,8 @@ tests:
         values: '0.99x70 -0.2x170'
       - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0x240'
+      - series: 'ALERTS{alertname="SloBudgetPrefectWorkerTourFluxFinis",alertstate="firing",sloth_severity="page",sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
+        values: '_x70 1x169'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
         eval_time: 30m
@@ -289,7 +294,8 @@ tests:
   # Socle point 6 (les alertes), constat du 19/12 18:33:30Z et 19:55:00Z : une seule collecte de Gatus ratée (30 s,
   # up{job="gatus"}=0, séries de Gatus périmées) faisait tomber Gatus (28) et ntfy (74) de EN SERVICE à DÉCIDÉ et
   # envoyait ModuleDescend. Leurs preuves lisent maintenant la dernière mesure des 90 s : une collecte ratée ne change
-  # rien ; Gatus vraiment arrêté (3 collectes ratées) fait descendre les deux au cycle suivant les 90 s.
+  # rien. Gatus vraiment arrêté (3 collectes ratées) descend au cycle suivant les 90 s ; ntfy, que seul Gatus mesure,
+  # devient ILLISIBLE et garde son niveau prouvé (charte, R3, issue #614), sa preuve 2 dite illisible.
   - interval: 30s
     input_series:
       - series: 'up{job="gatus",machine="vps"}'
@@ -317,15 +323,115 @@ tests:
             value: 5
           - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
             value: 5
-      # 102 min : Gatus arrêté depuis 2 min (plus de 90 s sans collecte réussie), les deux descendent.
-      - expr: empire:module:niveau{numero=~"28|74"} < 4.5
+      # 102 min : Gatus arrêté depuis 2 min (plus de 90 s sans collecte réussie) : Gatus descend, ntfy est illisible.
+      - expr: empire:module:niveau{numero=~"28|74"}
         eval_time: 102m
         exp_samples:
           - labels: 'empire:module:niveau{numero="28",module="Gatus"}'
             value: 1
           - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
-            value: 1
+            value: 5
+      - expr: empire:module:illisible{numero="74"}
+        eval_time: 102m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="74"}'
+            value: 2
     alert_rule_test:
       - alertname: ModuleDescend
         eval_time: 95m30s
         exp_alerts: []
+  # Ocyan 19/12 22:26Z (« oui pour la charte. tant que ça ne brise rien ») : PROBATION EN SERVICE se juge sur les
+  # fenêtres courtes de Sloth. Prefect Automations (348) a un budget sur 30 jours épuisé (−2,05 le 19/12) par des échecs
+  # d'avant sa réparation : sans alerte page (brûlure 1 h et 6 h), il est 4.5, jamais 5 (budget sur 30 jours) ; l'alerte
+  # page part à 100 min, il retombe à RÉPOND au même cycle.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="prefect"}'
+        values: '1x240'
+      - series: 'probe_success{job="canaris",instance="http://127.0.0.1:4200/api/health"}'
+        values: '1x240'
+      - series: 'probe_success{job="canari-prefect-automation"}'
+        values: '1x240'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-automations",sloth_slo="prefect-automations-alerte"}'
+        values: '-2.05x240'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-automations",sloth_slo="prefect-automations-alerte"}'
+        values: '0x240'
+      - series: 'ALERTS{alertname="SloBudgetPrefectAutomationsAlerte",alertstate="firing",sloth_severity="page",sloth_service="prefect-automations",sloth_slo="prefect-automations-alerte"}'
+        values: '_x199 1x40'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="348"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="348",module="Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"}'
+            value: 4.5
+      - expr: empire:preuve:ok{numero="348",niveau=~"4.5|5"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'empire:preuve:ok{numero="348",niveau="4.5"}'
+            value: 1
+          - labels: 'empire:preuve:ok{numero="348",niveau="5"}'
+            value: 0
+      - expr: empire:module:niveau{numero="348"}
+        eval_time: 101m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="348",module="Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"}'
+            value: 4
+  # Issue #614 (Langfuse 34, worker 20 et quota 26 tombés à DÉCIDÉ à 19:55:30Z) : ILLISIBLE garde le niveau prouvé.
+  # La sonde de vie de 348 manque 5 min (collecte ratée, 50 à 55 min) : il reste 4.5 et la preuve 4 est dite illisible ;
+  # elle revient fausse à 80 min : il descend à DÉMARRÉ au même cycle et ModuleDescend part (19, qui lit la même
+  # sonde, aussi).
+  - interval: 30s
+    input_series:
+      - series: 'up{job="prefect"}'
+        values: '1x240'
+      - series: 'probe_success{job="canaris",instance="http://127.0.0.1:4200/api/health"}'
+        values: '1x99 stale _x9 1x49 0x80'
+      - series: 'probe_success{job="canari-prefect-automation"}'
+        values: '1x240'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-automations",sloth_slo="prefect-automations-alerte"}'
+        values: '-2.05x240'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-automations",sloth_slo="prefect-automations-alerte"}'
+        values: '0x240'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="348"}
+        eval_time: 53m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="348",module="Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"}'
+            value: 4.5
+      - expr: empire:module:illisible{numero="348"}
+        eval_time: 53m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="348"}'
+            value: 4
+      - expr: empire:module:niveau{numero="348"}
+        eval_time: 70m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="348",module="Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"}'
+            value: 4.5
+      - expr: empire:module:niveau{numero="348"}
+        eval_time: 81m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="348",module="Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"}'
+            value: 3
+    alert_rule_test:
+      - alertname: ModuleDescend
+        eval_time: 53m
+        exp_alerts: []
+      - alertname: ModuleDescend
+        eval_time: 81m
+        exp_alerts:
+          - exp_labels:
+              numero: "348"
+              module: "Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)"
+              severity: page
+              objectif: charte
+            exp_annotations:
+              summary: >-
+                Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard) (module 348) vient de
+                descendre au niveau 3 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).
+          # Prefect serveur (19) lit la même sonde de vie : faux à 80 min, il descend au même cycle.
+          - exp_labels: {numero: "19", module: "Prefect serveur 3.9.8", severity: page, objectif: charte}
+            exp_annotations:
+              summary: >-
+                Prefect serveur 3.9.8 (module 19) vient de descendre au niveau 1 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ,
+                4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).

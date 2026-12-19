@@ -64,20 +64,27 @@ toutes les preuves tiennent en ce moment.
 
 PROBATION EN SERVICE (4.5, juste en dessous de EN SERVICE ; décision d'Ocyan 19/12 16:05 ET : « on le classe comme
 terminé parce que le résultat va venir plus tard ») :
-   toutes les preuves du module sont vertes maintenant (niveaux 2 à 4, objectif de Sloth « travail » sans erreur,
-   canari passé), mais la fenêtre de stabilité (remontee, 1 h par défaut, règle 6) n'est pas finie.
+   les preuves des niveaux 2 à 4 sont vertes maintenant, le canari est passé, et le travail se juge sur des fenêtres
+   courtes (décision d'Ocyan 19/12 22:26Z, « oui pour la charte. tant que ça ne brise rien ») : aucune alerte de
+   brûlure de budget de Sloth en feu sur 1 h et sur 6 h (alerte page, méthode multi-fenêtres du SRE workbook de
+   Google, celle de Sloth), mesure lue dans la dernière heure. Le budget restant sur 30 jours n'est PAS exigé pour
+   la probation : un module réparé ne reste pas bloqué des semaines par des échecs d'avant sa réparation (Prefect 19,
+   328 et 348 le 19/12). EN SERVICE (5) exige toujours le budget sur 30 jours, tenu sur une fenêtre complète
+   (remontee, 1 h par défaut, règle 6).
    Le module compte comme terminé : la session passe au module suivant, aucune issue pousse-en-service (règle 11).
    Il devient EN SERVICE tout seul après une fenêtre verte complète, et retombe au niveau prouvé d'avant au même cycle
    si une preuve devient rouge (alerte ModuleDescend).
-   Preuve : empire:preuve:ok{niveau="5"} vaut 1 en ce moment, empire:preuve:stable ne tient pas encore.
+   Preuve : empire:preuve:ok{niveau="4.5"} vaut 1 en ce moment (4.5t, fenêtres courtes de Sloth, et 5c, canari) ;
+   empire:preuve:stable (preuve 5, budget sur 30 jours, sur toute la fenêtre) ne tient pas encore.
    Exemple : LiteLLM vient d'être poussé, son canari est passé il y a 10 minutes et son budget d'erreur est plein :
    PROBATION EN SERVICE ; dans 50 minutes de vert il sera EN SERVICE, sans que personne n'écrive rien.
 
 Hors échelle :
 - DÉGRADÉ = il travaille, mais rate son objectif chiffré (budget d'erreur épuisé ou alerte page en feu). Compté à part,
   jamais comme EN SERVICE.
-- ILLISIBLE = la mesure du niveau juste au-dessus manque ou est périmée. Le module garde le niveau prouvé ; il ne monte
-  jamais par défaut.
+- ILLISIBLE = la mesure d'un niveau manque ou est périmée (collecte ratée). Le module garde le niveau prouvé au cycle
+  d'avant ; il ne monte jamais par défaut, et il tombe dès qu'une preuve lue est fausse (issue #614 : Langfuse 34,
+  worker Prefect 20 et quota 26 tombaient à DÉCIDÉ sur une collecte ratée).
 - RETIRÉ = arrêté, masqué ou remplacé par décision d'Ocyan (champ retire de la fiche, avec sa phrase datée). Il sort du
   compte au passage qui applique la décision.
 
@@ -86,7 +93,7 @@ Hors échelle :
    Rien n'est « généré à chaque passage ».
 2. La preuve de EN SERVICE mesure la sortie du travail (objectif de Sloth). up, statut 200 ou processus vivant ne
    donnent jamais plus que RÉPOND.
-3. Mesure absente ou périmée = ILLISIBLE, jamais OK par défaut.
+3. Mesure absente ou périmée = ILLISIBLE, jamais OK par défaut, jamais fausse non plus : le niveau prouvé est gardé.
 4. La preuve couvre chaque machine et chaque copie (copies de la fiche).
 5. Un module arrêté ou masqué tombe au même cycle (sa preuve demarre ne tient plus) ; un module retiré ou remplacé
    sort du compte (RETIRÉ).

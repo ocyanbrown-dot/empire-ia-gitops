@@ -113,7 +113,7 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   set illis = {} %}
 {%   for r in (lus.illisibles.json | default({})).get('data', {}).get('result', []) %}{% set _ = illis.update({r.metric.numero: r.value[1]}) %}{% endfor %}
 {%   for r in (lus.compte.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.niveau') %}
-  {{ noms[r.metric.niveau] | default(r.metric.niveau) }} : {{ r.value[1] }} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
+  {{ noms.get(r.metric.niveau, r.metric.niveau) }} : {{ r.value[1] }} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
 {%   endfor %}
 {%   for r in (lus.non_nommees.json | default({})).get('data', {}).get('result', []) %}
   modules décidés sans preuve nommée (DÉCIDÉ au plus) : {{ r.value[1] }}
@@ -127,9 +127,9 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.gatus_jauge.json | default({})).get('data', {}).get('result', []) %}
   séries gatus_results_endpoint_success (dernier résultat de chaque sonde) : {{ r.value[1] }}
 {%   endfor %}
-{%   set etapes = {'2': 'INSTALLÉ', '3': 'DÉMARRÉ', '4': 'RÉPOND', '5t': 'travail (objectif de Sloth)', '5c': 'canari', '5': 'EN SERVICE'} %}
+{%   set etapes = {'2': 'INSTALLÉ', '3': 'DÉMARRÉ', '4': 'RÉPOND', '5t': 'travail (objectif de Sloth)', '5c': 'canari', '5': 'EN SERVICE', '4.5t': 'travail sur 1 h et 6 h (alertes page de Sloth)', '4.5': 'PROBATION EN SERVICE'} %}
 {%   for r in (lus.preuves_fausses.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
-  preuve fausse (ce qui retient le module) : module {{ r.metric.numero }}, {{ etapes[r.metric.niveau] | default(r.metric.niveau) }}
+  preuve fausse (ce qui retient le module) : module {{ r.metric.numero }}, {{ etapes.get(r.metric.niveau, r.metric.niveau) }}
 {%   endfor %}
 {%   for r in (lus.budgets.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.sloth_service') %}
   budget d'erreur restant de {{ r.metric.sloth_service }}/{{ r.metric.sloth_slo }} : {{ '%.1f' | format((r.value[1] | float) * 100) }} %
@@ -162,6 +162,6 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
   appels à GitHub d'alertmanager-to-github en 6 h, {{ r.metric.api | default('?') }} statut {{ r.metric.status | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}
 {%   for r in (lus.niveaux.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
-  {{ r.metric.numero }} {{ r.metric.module }} : {{ noms[r.value[1]] }}{% if r.metric.numero in illis %}, preuve de {{ noms[illis[r.metric.numero]] }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
+  {{ r.metric.numero }} {{ r.metric.module }} : {{ noms.get(r.value[1], r.value[1]) }}{% if r.metric.numero in illis %}, preuve de {{ noms.get(illis[r.metric.numero], illis[r.metric.numero]) }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
 {%   endfor %}
 {% endif %}
