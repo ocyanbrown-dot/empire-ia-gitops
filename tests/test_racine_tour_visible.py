@@ -98,3 +98,15 @@ def test_verdict_de_l_eau_lu_a_chaque_passage():
     assert "import_tasks: garde_derive.yml" in gatus and "garde_derive.txt.j2" not in gatus, "deux sources"
     propre = yaml.safe_load(open(RACINE + "/roles/verite/tasks/garde_derive.yml", encoding="utf-8"))
     assert any("garde_derive.txt" in str(t.get("ansible.builtin.template", {}).get("dest", "")) for t in propre)
+
+
+def test_cibles_prometheus_et_files_prefect_lues():
+    """19/12 : le portable n'avait aucune mesure dans Prometheus et une file du pool eau était rouge dans Prefect, sans
+    cause lisible par le connecteur. garde_derive.yml lit la santé des cibles de Prometheus et les pools et files de
+    Prefect dans leurs API officielles, écrites dans etat/garde_derive.txt à chaque passage."""
+    taches = yaml.safe_load(open(RACINE + "/roles/verite/tasks/garde_derive.yml", encoding="utf-8"))
+    urls = " ".join(str((t.get("ansible.builtin.uri") or {}).get("url", "")) for t in taches)
+    assert "/api/v1/targets" in urls and "/work_pools/filter" in urls and "/work_pools/eau/queues/filter" in urls
+    for t in taches:
+        if "ansible.builtin.uri" in t:
+            assert t.get("failed_when") is False and t["ansible.builtin.uri"].get("timeout"), t.get("name")

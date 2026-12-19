@@ -42,6 +42,43 @@
   failed_when: false
   check_mode: false
 
+# 19/12 : le portable n'a aucune mesure dans Prometheus (3 DÉMARRÉ) ; la santé de sa cible (job windows) et sa dernière
+# erreur de collecte sont lues dans l'API officielle de Prometheus, sans supposer de cause.
+- name: Cibles de Prometheus lues (santé et dernière erreur de chaque collecte)
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/targets?state=active"
+    return_content: true
+    timeout: 15
+  register: verite_derive_cibles
+  failed_when: false
+  check_mode: false
+
+# 19/12 (Ocyan 21:39 ET, capture de Prefect) : pools et files de Prefect lus dans son API officielle (statut, dernier
+# appel d'un worker), pour nommer la file rouge du pool eau et les pools d'avant le pool eau.
+- name: Pools de Prefect lus (statut)
+  ansible.builtin.uri:
+    url: "{{ verite_prefect_api }}/work_pools/filter"
+    method: POST
+    body_format: json
+    body: {}
+    return_content: true
+    timeout: 15
+  register: verite_derive_pools
+  failed_when: false
+  check_mode: false
+
+- name: Files du pool eau lues (statut, dernier appel d'un worker)
+  ansible.builtin.uri:
+    url: "{{ verite_prefect_api }}/work_pools/eau/queues/filter"
+    method: POST
+    body_format: json
+    body: {}
+    return_content: true
+    timeout: 15
+  register: verite_derive_files
+  failed_when: false
+  check_mode: false
+
 - name: Anti-glissement, preuve etat/garde_derive.txt
   ansible.builtin.template:
     src: garde_derive.txt.j2
