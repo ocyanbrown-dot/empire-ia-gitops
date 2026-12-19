@@ -5,7 +5,7 @@
 # avant : docs/erreurs_connues/wsl.md. Relevé du 18/12 05:19Z (etat/portable_wsl.txt) : WSL 3.0.5.0 et ses fonctions
 # Windows déjà actives, aucun redémarrage du portable n'est nécessaire.
 
-- name: WSL2, distributions installées (wsl.exe de Program Files, celui de System32 refuse la session SSH, #9231)
+- name: WSL2, distributions installées (wsl.exe de Program Files, celui de System32 refuse la session SSH)
   ansible.windows.win_powershell:
     script: |
       $env:WSL_UTF8 = '1'
@@ -37,7 +37,9 @@
 # Nomad le replace ailleurs.
 - name: VM de WSL2 arrêtée pour relire .wslconfig (seulement quand il a changé)
   ansible.windows.win_command: '"{{ portable_wsl_exe }}" --shutdown'
-  when: portable_wslconfig is changed
+  when:
+    - portable_wslconfig is changed
+    - portable_wsl_distro in portable_wsl_liste.output  # distro neuf : sa VM démarre déjà avec le nouveau fichier
 
 - name: Ubuntu installé dans WSL2, sans lancement (même Ubuntu que la tour et le VPS)
   ansible.windows.win_command: >-
@@ -54,14 +56,14 @@
 - name: Premier démarrage, cloud-init fini
   ansible.windows.win_command: >-
     "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec cloud-init status --wait
-  when: portable_wsl_installe is changed
+  when: portable_wsl_distro not in portable_wsl_liste.output  # même condition que l'installation, juste avant
   register: portable_wsl_cloud_init
   failed_when: portable_wsl_cloud_init.rc not in [0, 2]
   timeout: 900
 
 - name: Distro arrêté une fois pour relire /etc/wsl.conf (systemd, utilisateur par défaut)
   ansible.windows.win_command: '"{{ portable_wsl_exe }}" --terminate {{ portable_wsl_distro }}'
-  when: portable_wsl_installe is changed
+  when: portable_wsl_distro not in portable_wsl_liste.output
 
 # Jamais SYSTEM : « Running WSL as local system is not supported » (#9231). Le distro est enregistré pour l'utilisateur.
 # S4U : la tâche part au démarrage même sans session ouverte, sans mot de passe stocké. Rien ne garde le distro allumé
@@ -117,7 +119,9 @@
 
 - name: État de WSL2 écrit dans etat/portable_wsl_etat.txt (lu de l'extérieur)
   ansible.builtin.copy:
-    content: "{{ (portable_wsl_releve.output | default([])) | join('\n') }}\n{{ (portable_wsl_releve.error | default([])) | map(attribute='output', default='') | join('\n') }}\n"
+    content: >-
+      {{ ((portable_wsl_releve.output | default([]))
+          + (portable_wsl_releve.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
     dest: "{{ portable_wsl_etat }}"
     mode: "0644"
   delegate_to: vps
