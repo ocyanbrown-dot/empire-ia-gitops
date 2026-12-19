@@ -194,3 +194,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Le niveau de chaque module est une règle d'enregistrement de Prometheus (empire:module:niveau, toutes les 30 s),
    calculée depuis la preuve nommée dans sa fiche ; la descente part sur ntfy au même cycle (alerte ModuleDescend).
    Charte v2 et ses 10 règles : docs/CHARTE_STATUTS.md. Tout niveau cité se lit dans Prometheus, avec l'heure.
+25. [R-25] **19/12, rien n'entre au registre sans être le meilleur de sa catégorie.**
+   Ocyan 19/12 07:04Z : « moi, par contre, je veux toujours avoir le meilleur module. Le module officiel le plus
+   qualitatif du marché. Donc, avant d'ajouter quoi que ce soit au registre, il faut s'assurer que ce soit le meilleur
+   de sa catégorie. » Toute nouvelle fiche de docs/SLO_MODULES.json (numéro au-dessus de 583) porte « comparaison_marche » :
+   la catégorie, au moins deux concurrents officiels lus (dépôt, étoiles, dernière version) et la raison du choix.
+   Sans cette comparaison, la CI refuse la fiche (test meilleur_du_marche).

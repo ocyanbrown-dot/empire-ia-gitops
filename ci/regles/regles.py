@@ -1176,6 +1176,37 @@ def t_fichiers_avant_validation(racine):
 
 
 
+MEILLEUR_DEPUIS = 583  # [R-25] : fiches existantes au 19/12 07:04Z ; au-dessus, la comparaison du marché est exigée
+PHRASE_R25 = "il faut s'assurer que ce soit le meilleur de sa catégorie"
+
+
+def t_meilleur_du_marche(racine):
+    """[R-25] [F-28] (Ocyan 19/12 07:04Z) : rien n'entre au registre sans être le meilleur de sa catégorie. Chaque
+    fiche au-dessus de MEILLEUR_DEPUIS porte comparaison_marche (catégorie, au moins deux concurrents lus, raison).
+    Partiel : que le module choisi soit vraiment le meilleur est jugé à la revue."""
+    fautes = []
+    rappels = lire(racine, "docs/RAPPELS.md").replace("\n   ", " ")
+    if "[R-25]" not in rappels or PHRASE_R25 not in rappels:
+        fautes.append("docs/RAPPELS.md n'a pas la règle [R-25] avec les mots d'Ocyan (« %s »)" % PHRASE_R25)
+    fiches = json.loads(lire(racine, "docs/SLO_MODULES.json") or "{}").get("modules", [])
+    for m in fiches:
+        if int(m.get("numero", 0)) <= MEILLEUR_DEPUIS:
+            continue
+        c = m.get("comparaison_marche")
+        nom = "fiche %s (%s)" % (m.get("numero"), str(m.get("module", ""))[:40])
+        if not isinstance(c, dict):
+            fautes.append("%s : « comparaison_marche » absente ([R-25])" % nom)
+            continue
+        if not str(c.get("categorie", "")).strip() or not str(c.get("raison", "")).strip():
+            fautes.append("%s : catégorie ou raison du choix vide ([R-25])" % nom)
+        concurrents = c.get("concurrents") or []
+        complets = [x for x in concurrents if isinstance(x, dict)
+                    and all(str(x.get(k, "")).strip() for k in ("module", "depot", "etoiles", "version"))]
+        if len(complets) < 2:
+            fautes.append("%s : moins de deux concurrents lus (module, depot, etoiles, version) ([R-25])" % nom)
+    return fautes
+
+
 TESTS = {
     "fichiers_avant_validation": t_fichiers_avant_validation,
     "charte_v2": t_charte_v2,
@@ -1212,6 +1243,7 @@ TESTS = {
     "retraits_suivis": t_retraits_suivis,
     "charte_vue_par_tous": t_charte_vue_par_tous,
     "preuve_travail": t_preuve_travail,
+    "meilleur_du_marche": t_meilleur_du_marche,
 }
 
 
@@ -1241,7 +1273,19 @@ def ajouter_fin(chemin, texte):
 
 
 # (test, ce que l'échantillon casse, modification)
+
+def fiche_sans_comparaison(r):
+    """Échantillon fautif de [R-25] : une fiche nouvelle sans comparaison du marché."""
+    p = os.path.join(r, "docs/SLO_MODULES.json")
+    d = json.load(open(p, encoding="utf-8"))
+    d["modules"].append({"numero": MEILLEUR_DEPUIS + 1000, "module": "module neuf sans comparaison"})
+    open(p, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1))
+
+
 FIXTURES_PY = [
+    ("meilleur_du_marche", "fiche nouvelle sans comparaison du marché", fiche_sans_comparaison),
+    ("meilleur_du_marche", "mots d'Ocyan de [R-25] retirés",
+     remplacer("docs/RAPPELS.md", "il faut s'assurer que ce soit le meilleur\n   de sa catégorie", "on verra")),
     ("charte_v2", "preuve illisible devenue vraie par défaut",
      remplacer("roles/verite/templates/regles_niveaux.yml.j2", "or on() (0 * max(up{job=\"nomad\"} == 1))",
                "or on() vector(1)")),
