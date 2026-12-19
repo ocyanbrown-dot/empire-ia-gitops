@@ -15,6 +15,9 @@ hdd_deplacement_maison: /home/godadmin
 # Dossier du disque dur qui reçoit les copies. Créé par le passage utilisateur si /mnt/hdd est inscriptible pour
 # godadmin, sinon par le passage root (tasks/racine.yml, étiquette root), au propriétaire godadmin.
 hdd_deplacement_racine: /mnt/hdd/depuis-ssd
+# Seule machine où le passage root touche quelque chose (raison matérielle : /mnt/hdd est un disque de la tour).
+# Autre valeur seulement pour l'essai de Molecule, où la machine d'essai joue la tour.
+hdd_deplacement_hote: tour
 # La racine doit être sur le disque dur monté (findmnt), jamais dans un /mnt/hdd vide du SSD. Faux seulement pour
 # l'essai de Molecule, où la racine est un dossier du runner.
 hdd_deplacement_exiger_montage: true
@@ -42,4 +45,8 @@ hdd_deplacement_budget_s: 900
 # Preuve : journal local de la tour (ajouté à chaque déplacement fait), recopié sur le VPS dans etat/.
 hdd_deplacement_journal: "{{ hdd_deplacement_maison }}/.local/state/empire-ia/hdd_deplacement.txt"
 hdd_deplacement_preuve_vps: "{{ dossier_empire }}/etat/hdd_deplacement.txt"
+# Journal du passage root (tasks/racine_deplacer.yml : dossiers qui ont un fichier d'un autre compte ou illisible pour
+# godadmin, 19/12 07:19Z). Écrit par root hors de la maison de godadmin (jamais un fichier de root dans sa maison),
+# lisible par tous (0644) : le passage utilisateur le joint à son journal dans la copie du VPS.
+hdd_deplacement_journal_racine: /var/lib/empire-ia/hdd_deplacement_racine.txt
 hdd_deplacement_vps: vps

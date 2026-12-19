@@ -38,7 +38,7 @@
     label: "{{ item.source | default('?') }}"
 
 # --- Passage root (gitops_racine, --tags root) : rsync installé et dossier de la racine au propriétaire ---
-- name: Racine, rsync et dossier du disque dur (passage root seulement)
+- name: Racine, rsync, dossier du disque dur et dossiers d'un autre compte (passage root seulement)
   ansible.builtin.import_tasks: racine.yml
   tags: [root]
 
@@ -114,11 +114,21 @@
   when: ansible_check_mode or hdd_attente | trim | length > 0
 
 # --- Preuve : journal de la tour, recopié sur le VPS (etat/hdd_deplacement.txt) ---
-- name: Ce passage a-t-il quelque chose à écrire ? (un déplacement fait, bloqué ou en attente)
+- name: Journal déjà écrit
+  ansible.builtin.slurp:
+    src: "{{ hdd_deplacement_journal }}"
+  register: hdd_journal_avant
+  failed_when: false
+
+# Un dossier laissé au passage root n'est écrit qu'une fois (pas une entrée à chaque passage rejoué en l'attendant).
+- name: Ce passage a-t-il quelque chose à écrire ? (un déplacement fait, bloqué, en attente ou laissé au passage root)
   ansible.builtin.set_fact:
     hdd_a_ecrire: >-
-      {{ (hdd_attente | trim | length > 0)
-         or (hdd_deplacement_bilan | rejectattr('etat', 'in', ['deja', 'absent']) | list | length > 0) }}
+      {% set ns = namespace(racine=0) %}{% for b in hdd_deplacement_bilan if b.etat == 'racine'
+      and (b.source ~ ' -> ' ~ b.destination ~ ' : racine') not in (hdd_journal_avant.content | default('') | b64decode) %}{%
+      set ns.racine = ns.racine + 1 %}{% endfor %}{{ (hdd_attente | trim | length > 0)
+      or (hdd_deplacement_bilan | rejectattr('etat', 'in', ['deja', 'absent', 'racine']) | list | length > 0)
+      or ns.racine > 0 }}
 
 - name: Disque racine après le passage (df -h /)
   ansible.builtin.command:
@@ -134,13 +144,6 @@
     path: "{{ hdd_deplacement_journal | dirname }}"
     state: directory
     mode: "0755"
-  when: hdd_a_ecrire | bool and not ansible_check_mode
-
-- name: Journal déjà écrit
-  ansible.builtin.slurp:
-    src: "{{ hdd_deplacement_journal }}"
-  register: hdd_journal_avant
-  failed_when: false
   when: hdd_a_ecrire | bool and not ansible_check_mode
 
 - name: Journal de la tour (une entrée par passage qui a fait ou tenté quelque chose)
@@ -168,9 +171,21 @@
   register: hdd_journal
   failed_when: false
 
-- name: Journal recopié sur le VPS (etat/hdd_deplacement.txt)
+# Journal du passage root (tasks/racine.yml, dossiers d'un autre compte), 0644 hors de la maison : joint à la preuve.
+- name: Journal du passage root relu pour le VPS
+  ansible.builtin.slurp:
+    src: "{{ hdd_deplacement_journal_racine }}"
+  register: hdd_journal_racine
+  failed_when: false
+
+- name: Journal recopié sur le VPS (etat/hdd_deplacement.txt ; journal root à la suite)
   ansible.builtin.copy:
-    content: "{{ hdd_journal.content | b64decode }}"
+    content: |
+      {{ hdd_journal.content | default('') | b64decode -}}
+      {% if hdd_journal_racine.content is defined %}
+      == journal du passage root ({{ hdd_deplacement_journal_racine }})
+      {{ hdd_journal_racine.content | b64decode -}}
+      {% endif %}
     dest: "{{ hdd_deplacement_preuve_vps }}"
     mode: "0644"
   delegate_to: "{{ hdd_deplacement_vps }}"
@@ -178,16 +193,17 @@
   when:
     - hdd_deplacement_vps in hostvars
     - inventory_hostname != hdd_deplacement_vps
-    - hdd_journal.content is defined
+    - hdd_journal.content is defined or hdd_journal_racine.content is defined
     - not ansible_check_mode
 
 # --- Fin : attente = le play rejoue au passage suivant ; blocage durable = rouge, avec sa raison ---
+# racine : le play rejoue tant que root n'a pas fini ; le passage qui voit le lien posé recopie le journal root au VPS.
 - name: Déplacement pas fini (processus, copie coupée, passage root attendu), le play rejoue au passage suivant
   ansible.builtin.set_fact:
     passage_a_rejouer: true
   when:
     - not ansible_check_mode
-    - (hdd_attente | trim | length > 0) or (hdd_deplacement_bilan | selectattr('etat', 'in', ['occupe', 'suite']) | list | length > 0)
+    - (hdd_attente | trim | length > 0) or (hdd_deplacement_bilan | selectattr('etat', 'in', ['occupe', 'suite', 'racine']) | list | length > 0)
 
 - name: Déplacement bloqué ou copie non conforme (original gardé, raison dans le journal)
   ansible.builtin.fail:

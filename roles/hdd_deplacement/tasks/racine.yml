@@ -1,8 +1,11 @@
 ---
 # Passage root de la tour (rôle gitops_racine, minuterie de root, --tags root) : importé par tasks/main.yml avec
 # l'étiquette root, jamais joué par les passages utilisateur (--skip-tags root). Tour seulement : /mnt/hdd est un
-# disque de la tour. Deux choses seulement : rsync (paquet officiel d'Ubuntu) et le dossier qui reçoit les copies,
-# au propriétaire des dossiers (godadmin), pour que le passage utilisateur copie et vérifie sans sudo.
+# disque de la tour (hdd_deplacement_hote). Trois choses : rsync (paquet officiel d'Ubuntu), le dossier qui reçoit les
+# copies au propriétaire des dossiers (godadmin), et le déplacement des seuls dossiers que godadmin ne peut pas faire
+# lui-même (un fichier d'un autre compte ou illisible pour lui, 19/12 07:19Z : sauvegarde-ssd bloqué sur
+# projects/empire-quarantaine/.../Empire IA - Ghost) : mêmes gardes, même copie vérifiée, rsync en root garde les
+# propriétaires. Les gardes de tasks/main.yml ne sont pas jouées ici (sans l'étiquette root) : elles sont refaites.
 
 - name: Racine, /mnt/hdd monté (disque dur de la tour)
   ansible.builtin.command:
@@ -11,7 +14,14 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  when: inventory_hostname == 'tour'
+  when: inventory_hostname == hdd_deplacement_hote
+
+- name: Racine, le disque dur est-il monté sous la racine des copies ?
+  ansible.builtin.set_fact:
+    hdd_r_monte: >-
+      {{ inventory_hostname == hdd_deplacement_hote
+         and (not (hdd_deplacement_exiger_montage | bool)
+              or (hdd_racine_montage.stdout | default('') | trim) == (hdd_deplacement_racine | dirname)) }}
 
 - name: Racine, rsync installé (paquet officiel d'Ubuntu)
   ansible.builtin.apt:
@@ -24,7 +34,7 @@
   until: hdd_rsync_paquet is succeeded
   retries: 3
   delay: 20
-  when: inventory_hostname == 'tour'
+  when: inventory_hostname == hdd_deplacement_hote
 
 # Jamais sur le SSD : sans /mnt/hdd monté, le dossier n'est pas créé (il le serait dans / sous le point de montage).
 - name: Racine, dossier des copies au propriétaire des dossiers (0755)
@@ -35,6 +45,120 @@
     group: "{{ utilisateur }}"
     mode: "0755"
   become: true
+  when: hdd_r_monte | bool
+
+# --- Déplacement par root des dossiers que godadmin ne peut pas faire (gardes refaites ici, chemins littéraux) ---
+- name: Racine, garde des chemins (maison, racine du disque dur, chaque source et chaque copie)
+  ansible.builtin.assert:
+    that:
+      - hdd_deplacement_maison is match('^/home/[a-z_][a-z0-9_-]*$')
+      - hdd_deplacement_racine is match('^/[^.]+$')
+      - hdd_deplacement_racine | length > 1
+      - not (hdd_deplacement_racine ~ '/').startswith(hdd_deplacement_maison ~ '/')
+      - item.source is string and item.destination is string
+      - item.source is match('^/home/[a-z_][a-z0-9_-]*/[A-Za-z0-9._/-]+$')
+      - "'/../' not in (item.source ~ '/') and '/./' not in (item.source ~ '/')"
+      - item.source.startswith(hdd_deplacement_maison ~ '/')
+      - item.source | length > (hdd_deplacement_maison | length + 1)
+      - not item.source.endswith('/')
+      - item.destination is match('^/[A-Za-z0-9._/-]+$') and '/../' not in (item.destination ~ '/')
+      - item.destination.startswith(hdd_deplacement_racine ~ '/')
+      - not item.destination.endswith('/')
+    fail_msg: "hdd_deplacement (root) : chemin refusé {{ item }} : rien n'est touché."
+    quiet: true
+  loop: "{{ hdd_deplacement_liste }}"
+  loop_control:
+    label: "{{ item.source | default('?') }}"
+  when: hdd_r_monte | bool
+
+- name: Racine, version de rsync et début du passage root
+  ansible.builtin.command:
+    argv: [rsync, --version]
+  register: hdd_r_rsync
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: hdd_r_monte | bool
+
+- name: Racine, bilan vide et heure de début
+  ansible.builtin.set_fact:
+    hdd_r_bilan: []
+    hdd_r_debut: "{{ now().timestamp() | int }}"
+
+# Un dossier à la fois ; à blanc (essai de gitops_racine), rien n'est lu ni copié. apply : les tâches incluses gardent
+# l'étiquette root (sinon --tags root les sauterait).
+- name: Racine, déplacement des dossiers que godadmin ne peut pas faire
+  ansible.builtin.include_tasks:
+    file: racine_deplacer.yml
+    apply:
+      tags: [root]
+      become: true
+  loop: "{{ hdd_deplacement_liste }}"
+  loop_control:
+    loop_var: hdd_dep
+    label: "{{ hdd_dep.source }}"
   when:
-    - inventory_hostname == 'tour'
-    - (hdd_racine_montage.stdout | default('') | trim) == (hdd_deplacement_racine | dirname)
+    - hdd_r_monte | bool
+    - (hdd_r_rsync.rc | default(1)) == 0
+    - not ansible_check_mode
+
+# --- Preuve du passage root : son propre journal, hors de la maison de godadmin, joint par le passage utilisateur ---
+- name: Racine, ce passage a-t-il quelque chose à écrire ? (dossier déplacé, en cours, bloqué ou en échec)
+  ansible.builtin.set_fact:
+    hdd_r_ecrit: "{{ hdd_r_bilan | selectattr('etat', 'in', ['deplace', 'occupe', 'suite', 'bloque', 'echec']) | list | length > 0 }}"
+
+- name: Racine, disque après le passage (df -h)
+  ansible.builtin.command:
+    argv: [df, -h, /, "{{ hdd_deplacement_racine | dirname }}"]
+  register: hdd_r_df
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: hdd_r_ecrit | bool
+
+- name: Racine, dossier du journal root (0755, lisible par le passage utilisateur)
+  ansible.builtin.file:
+    path: "{{ hdd_deplacement_journal_racine | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: hdd_r_ecrit | bool and not ansible_check_mode
+
+- name: Racine, journal root déjà écrit
+  ansible.builtin.slurp:
+    src: "{{ hdd_deplacement_journal_racine }}"
+  register: hdd_r_journal_avant
+  become: true
+  failed_when: false
+  when: hdd_r_ecrit | bool and not ansible_check_mode
+
+- name: Racine, journal root (même format que le journal de godadmin)
+  ansible.builtin.copy:
+    dest: "{{ hdd_deplacement_journal_racine }}"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      {{ (hdd_r_journal_avant.content | default('') | b64decode) -}}
+      == {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} passage root : déplacement SSD vers disque dur, {{ hdd_r_rsync.stdout_lines[0] | default('rsync ?') }}
+      {% for b in hdd_r_bilan | selectattr('etat', 'in', ['deplace', 'occupe', 'suite', 'bloque', 'echec']) %}
+      {{ b.source }} -> {{ b.destination }} : {{ b.etat }} ; octets copiés {{ b.octets | default('-') }} ;
+      {{- ' ' }}vérification {{ b.verif | default('-') }} ; original retiré {{ b.retire | default('non') }}
+      {{- (' ; raison : ' ~ b.raison) if b.raison | default('') else '' }}
+      {% endfor %}
+      df -h après :
+      {{ hdd_r_df.stdout | default('df illisible') }}
+  become: true
+  when: hdd_r_ecrit | bool and not ansible_check_mode
+
+# Copie coupée, budget épuisé ou dossier occupé : pas rouge, repris au passage root suivant. Bloqué ou copie non
+# conforme : rouge (gitops_racine prévient Gatus, puis ntfy), original gardé, raison dans le journal root.
+- name: Racine, déplacement bloqué ou copie non conforme (original gardé, raison dans le journal root)
+  ansible.builtin.fail:
+    msg: >-
+      hdd_deplacement (root) :
+      {{ hdd_r_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | map(attribute='source') | join(', ') }}
+      gardé sur le SSD : {{ hdd_r_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | map(attribute='raison') | join(' | ') }}
+  when: hdd_r_bilan | selectattr('etat', 'in', ['bloque', 'echec']) | list | length > 0

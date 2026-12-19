@@ -2,8 +2,9 @@
 # Un dossier (hdd_dep.source vers hdd_dep.destination), inclus par tasks/main.yml pour chaque entrée de
 # hdd_deplacement_liste. Rien n'est retiré tant que la copie n'est pas vérifiée ; tout résultat entre dans
 # hdd_deplacement_bilan (preuve). États : deja, deplace, lien-repose, absent, occupe ou suite (réessai au passage
-# suivant : processus dans le dossier, copie coupée, budget du passage épuisé), bloque ou echec (original gardé, rôle
-# rouge avec la raison).
+# suivant : processus dans le dossier, copie coupée, budget du passage épuisé), racine (un fichier d'un autre compte
+# ou illisible : laissé au passage root, tasks/racine_deplacer.yml ; pas rouge, play rejoué pour recopier la preuve),
+# bloque ou echec (original gardé, rôle rouge avec la raison).
 
 - name: "Source, telle quelle (sans suivre un lien) : {{ hdd_dep.source }}"
   ansible.builtin.stat:
@@ -53,20 +54,25 @@
 
 # Erreur connue (rsync #1177, #1191) : un fichier illisible d'un groupe de liens physiques peut figer rsync -H ; et un
 # fichier d'un autre compte ne pourrait pas être retiré par godadmin (original à moitié retiré). Vu avant de copier.
+# 19/12 07:19Z (KEDB) : sauvegarde-ssd en avait un ; ce dossier est désormais fait par le passage root, qui garde les
+# propriétaires. Code 1 avec « Permission denied » = un dossier que godadmin ne peut pas parcourir : aussi pour root.
 - name: Fichiers d'un autre compte, illisibles ou dossiers non inscriptibles dans la source ?
   ansible.builtin.command:
     argv: [find, "{{ hdd_dep.source }}", "!", -type, l, "(", "!", -user, "{{ ansible_facts.user_id | default(ansible_facts.env.USER) }}",
            -o, "!", -readable, -o, "(", -type, d, "!", -writable, ")", ")", -printf, "%p\n", -quit]
   register: hdd_droits
   changed_when: false
-  failed_when: hdd_droits.rc != 0
+  failed_when: hdd_droits.rc not in [0, 1] or (hdd_droits.rc == 1 and 'Permission denied' not in hdd_droits.stderr)
   when: hdd_etat == 'a-copier'
 
-- name: Source avec un fichier que godadmin ne peut pas lire ou retirer (rien touché)
+- name: Source avec un fichier que godadmin ne peut pas lire ou retirer, laissée au passage root (rien touché ici)
   ansible.builtin.set_fact:
-    hdd_etat: bloque
-    hdd_raison: "fichier d'un autre compte ou illisible : {{ hdd_droits.stdout | trim }} (rien copié, rien retiré)"
-  when: hdd_etat == 'a-copier' and hdd_droits.stdout | default('') | trim | length > 0
+    hdd_etat: racine
+    hdd_raison: >-
+      fichier d'un autre compte ou illisible :
+      {{ hdd_droits.stdout | trim if hdd_droits.stdout | trim | length > 0 else (hdd_droits.stderr | trim)[:200] }} :
+      laissé au passage root (rien copié ni retiré par ce passage)
+  when: hdd_etat == 'a-copier' and (hdd_droits.stdout | default('') | trim | length > 0 or hdd_droits.rc | default(0) == 1)
 
 # Un processus qui travaille dans le dossier (dossier courant, exécutable, racine, fichier ouvert, bibliothèque chargée
 # comme libtorch d'un python du venv, dont l'exécutable reste /usr/bin/python3) pourrait y écrire après la vérification :

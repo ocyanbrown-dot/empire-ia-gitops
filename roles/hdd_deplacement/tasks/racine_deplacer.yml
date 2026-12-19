@@ -1,0 +1,279 @@
+---
+# Passage root, un dossier (hdd_dep.source vers hdd_dep.destination), inclus par tasks/racine.yml avec l'étiquette root.
+# Root ne prend QUE les dossiers que godadmin ne peut pas faire lui-même : un fichier d'un autre compte, illisible ou un
+# dossier non inscriptible pour godadmin (le même find que tasks/deplacer.yml, joué SOUS godadmin par runuser). Les
+# autres sont laissés au passage utilisateur (jamais deux copies du même dossier en même temps). Même procédure que
+# deplacer.yml : copie, vérification indépendante, processus relus, puis seulement retrait de l'original par son chemin
+# complet littéral et lien symbolique au propriétaire godadmin. Root garde les propriétaires (rsync --numeric-ids) ; il
+# ne fait ni chown ni chmod des données. États : deja, utilisateur, hors (rien fait ici), deplace, occupe ou suite
+# (repris au passage root suivant), bloque ou echec (original gardé, passage root rouge).
+
+- name: "Racine, source telle quelle (sans suivre un lien) : {{ hdd_dep.source }}"
+  ansible.builtin.stat:
+    path: "{{ hdd_dep.source }}"
+    follow: false
+    get_checksum: false
+  register: hdd_r_src
+
+- name: "Racine, copie sur le disque dur : {{ hdd_dep.destination }}"
+  ansible.builtin.stat:
+    path: "{{ hdd_dep.destination }}"
+    follow: false
+    get_checksum: false
+  register: hdd_r_dst
+
+# Déjà un lien vers sa copie (dossier déjà déplacé) = rien. Lien ailleurs, autre chose qu'un dossier, source absente :
+# rien ici, le passage utilisateur le constate et l'écrit dans son journal.
+- name: Racine, état de départ de ce dossier
+  ansible.builtin.set_fact:
+    hdd_etat: >-
+      {{ 'deja' if (hdd_r_src.stat.islnk | default(false) and hdd_r_src.stat.lnk_source | default('') == hdd_dep.destination)
+         else 'a-voir' if (hdd_r_src.stat.isdir | default(false) and not hdd_r_src.stat.islnk | default(false))
+         else 'hors' }}
+    hdd_raison: ""
+    hdd_octets: "-"
+    hdd_verif: "-"
+    hdd_retire: non
+
+# Le find du passage utilisateur (deplacer.yml), joué sous godadmin : ce qu'il voit est ce qui bloque godadmin. Code 1
+# avec « Permission denied » = un dossier que godadmin ne peut pas parcourir (aussi à root) ; tout autre code = rouge.
+- name: Racine, ce dossier a-t-il un fichier que godadmin ne peut pas lire ou retirer ? (find sous godadmin)
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ utilisateur }}", --, find, "{{ hdd_dep.source }}", "!", -type, l, "(", "!", -user, "{{ utilisateur }}",
+           -o, "!", -readable, -o, "(", -type, d, "!", -writable, ")", ")", -printf, "%p\n", -quit]
+  register: hdd_r_droits
+  changed_when: false
+  failed_when: hdd_r_droits.rc not in [0, 1] or (hdd_r_droits.rc == 1 and 'Permission denied' not in hdd_r_droits.stderr)
+  when: hdd_etat == 'a-voir'
+
+- name: Racine, dossier que godadmin peut faire lui-même, laissé au passage utilisateur
+  ansible.builtin.set_fact:
+    hdd_etat: utilisateur
+  when:
+    - hdd_etat == 'a-voir'
+    - hdd_r_droits.stdout | default('') | trim | length == 0
+    - hdd_r_droits.rc | default(0) == 0
+
+- name: Racine, ce dossier est pour root
+  ansible.builtin.set_fact:
+    hdd_etat: a-copier
+    hdd_raison: >-
+      fichier d'un autre compte ou illisible pour {{ utilisateur }} :
+      {{ hdd_r_droits.stdout | trim if hdd_r_droits.stdout | trim | length > 0 else (hdd_r_droits.stderr | trim)[:200] }}
+  when: hdd_etat == 'a-voir'
+
+- name: Racine, budget du passage épuisé, ce dossier attend le passage root suivant (rien touché)
+  ansible.builtin.set_fact:
+    hdd_etat: suite
+    hdd_raison: "budget de {{ hdd_deplacement_budget_s }} s du passage root épuisé, repris au passage root suivant"
+  when: hdd_etat == 'a-copier' and (now().timestamp() | int) - (hdd_r_debut | int) > (hdd_deplacement_budget_s | int)
+
+- name: Racine, copie déjà sous un autre nom de fichier qu'un dossier (rien touché)
+  ansible.builtin.set_fact:
+    hdd_etat: bloque
+    hdd_raison: "{{ hdd_dep.destination }} existe et n'est pas un dossier, rien touché"
+  when: hdd_etat == 'a-copier' and hdd_r_dst.stat.exists and not hdd_r_dst.stat.isdir | default(false)
+
+# Même relevé que tasks/deplacer.yml (tests/test_hdd_racine.py vérifie que les deux textes sont identiques) ; en root,
+# les processus de tous les comptes sont lisibles (Docker, root, godadmin).
+- name: Racine, processus qui utilisent le dossier (/proc, avant la copie)
+  ansible.builtin.shell: &hdd_r_processus |
+    set -o pipefail
+    s="$HDD_SOURCE"
+    for p in /proc/[0-9]*; do
+      n=${p#/proc/}
+      [ "$n" = "$$" ] && continue
+      for l in cwd exe root; do
+        t=$(readlink "$p/$l" 2>/dev/null) || continue
+        case "$t" in "$s"|"$s"/*) echo "$n $l $t"; continue 2 ;; esac
+      done
+      for f in "$p"/fd/*; do
+        t=$(readlink "$f" 2>/dev/null) || continue
+        case "$t" in "$s"|"$s"/*) echo "$n fd $t"; continue 2 ;; esac
+      done
+      grep -qsF "$s/" "$p/maps" 2>/dev/null && echo "$n maps"
+    done | head -5 || true
+  args:
+    executable: /bin/bash
+  environment:
+    HDD_SOURCE: "{{ hdd_dep.source }}"
+  register: hdd_r_proc
+  changed_when: false
+  when: hdd_etat == 'a-copier'
+
+- name: Racine, dossier en cours d'utilisation, rien ne sera retiré (repris au passage root suivant)
+  ansible.builtin.set_fact:
+    hdd_etat: occupe
+    hdd_raison: "copie faite, original gardé, processus dans le dossier : {{ hdd_r_proc.stdout_lines | default([]) | join(' / ') }}"
+  when: hdd_etat == 'a-copier' and hdd_r_proc.stdout | default('') | trim | length > 0
+
+- name: Racine, place prise par la source et par une copie partielle, place libre du disque dur (octets)
+  ansible.builtin.shell: |
+    set -o pipefail
+    du -s -B1 -- "$HDD_SOURCE" | cut -f1
+    if [ -d "$HDD_DESTINATION" ]; then du -s -B1 -- "$HDD_DESTINATION" | cut -f1; else echo 0; fi
+    df -B1 --output=avail -- "$HDD_RACINE" | tail -n1 | tr -d ' '
+  args:
+    executable: /bin/bash
+  environment:
+    HDD_SOURCE: "{{ hdd_dep.source }}"
+    HDD_DESTINATION: "{{ hdd_dep.destination }}"
+    HDD_RACINE: "{{ hdd_deplacement_racine }}"
+  register: hdd_r_place
+  changed_when: false
+  when: hdd_etat in ['a-copier', 'occupe']
+
+- name: Racine, pas assez de place sur le disque dur (rien copié)
+  ansible.builtin.set_fact:
+    hdd_etat: bloque
+    hdd_raison: >-
+      place : source {{ ((hdd_r_place.stdout_lines[0] | int) / 1073741824) | round(1) }} Go + marge
+      {{ hdd_deplacement_marge_go }} Go, libre {{ ((hdd_r_place.stdout_lines[2] | int) / 1073741824) | round(1) }} Go
+      (+ {{ ((hdd_r_place.stdout_lines[1] | int) / 1073741824) | round(1) }} Go déjà copiés)
+  when:
+    - hdd_etat in ['a-copier', 'occupe']
+    - (hdd_r_place.stdout_lines[0] | int) + (hdd_deplacement_marge_go | int) * 1073741824
+      > (hdd_r_place.stdout_lines[2] | int) + (hdd_r_place.stdout_lines[1] | int)
+
+- name: Racine, copie, vérification, retrait et lien
+  when: hdd_etat in ['a-copier', 'occupe']
+  block:
+    # Mêmes options que deplacer.yml ; en root, -a garde aussi le propriétaire et le groupe de chaque fichier
+    # (--numeric-ids : les numéros tels quels). Pas de --sparse ni --append (rsync #1217), --no-inc-recursive (#1177).
+    - name: Racine, copie vers le disque dur (rsync en root, priorité basse)
+      ansible.builtin.command:
+        argv: [timeout, --kill-after=60, "{{ hdd_deplacement_delai_s }}", nice, -n, "19", ionice, -c, "2", -n, "7",
+               rsync, -aHAX, --numeric-ids, --no-inc-recursive, --delete, --stats, "{{ hdd_dep.source }}/", "{{ hdd_dep.destination }}/"]
+      register: hdd_r_copie
+      timeout: "{{ hdd_deplacement_delai_s | int + 120 }}"
+      changed_when: true
+      failed_when: false
+
+    - name: Racine, copie coupée par le délai, reprise au passage root suivant
+      ansible.builtin.set_fact:
+        hdd_etat: suite
+        hdd_raison: "copie root coupée après {{ hdd_deplacement_delai_s }} s, fichiers finis gardés, reprise au passage root suivant"
+      when: hdd_r_copie.rc == 124
+
+    - name: Racine, copie en erreur, original gardé
+      ansible.builtin.set_fact:
+        hdd_etat: echec
+        hdd_raison: "rsync (root) code {{ hdd_r_copie.rc }} : {{ (hdd_r_copie.stderr | default('') | trim)[-300:] }} (original gardé)"
+      when: hdd_r_copie.rc not in [0, 24, 124]
+
+    - name: Racine, octets copiés (rsync --stats)
+      ansible.builtin.set_fact:
+        hdd_octets: >-
+          {{ (hdd_r_copie.stdout | regex_search('Total transferred file size: ([0-9,.]+)', '\1') | first | default('?'))
+             ~ ' transférés sur ' ~ (hdd_r_copie.stdout | regex_search('Total file size: ([0-9,.]+)', '\1') | first | default('?')) }}
+
+    # Vérification indépendante : en root, -a compare aussi propriétaires et groupes ; une ligne = rien retiré.
+    - name: Racine, vérification de la copie (rsync --checksum à blanc, zéro ligne attendue)
+      ansible.builtin.command:
+        argv: [timeout, --kill-after=60, "{{ hdd_deplacement_delai_s }}", nice, -n, "19", ionice, -c, "2", -n, "7",
+               rsync, -aHAXn, --numeric-ids, --no-inc-recursive, --checksum, --itemize-changes, --delete,
+               "{{ hdd_dep.source }}/", "{{ hdd_dep.destination }}/"]
+      register: hdd_r_verif_rsync
+      timeout: "{{ hdd_deplacement_delai_s | int + 120 }}"
+      changed_when: false
+      failed_when: false
+      when: hdd_etat == 'a-copier'
+
+    - name: Racine, vérification coupée par le délai, reprise au passage root suivant (rien retiré)
+      ansible.builtin.set_fact:
+        hdd_etat: suite
+        hdd_raison: "copie faite, vérification coupée après {{ hdd_deplacement_delai_s }} s, reprise au passage root suivant"
+      when: hdd_etat == 'a-copier' and hdd_r_verif_rsync.rc == 124
+
+    - name: Racine, nombre d'entrées et octets des fichiers de chaque côté (find)
+      ansible.builtin.shell: |
+        set -o pipefail
+        for d in "$HDD_SOURCE" "$HDD_DESTINATION"; do
+          printf '%s %s\n' "$(find "$d" -mindepth 1 -printf . | wc -c)" \
+            "$(find "$d" -mindepth 1 ! -type d -printf '%s\n' | awk '{t += $1} END {printf "%.0f", t}')"
+        done
+      args:
+        executable: /bin/bash
+      environment:
+        HDD_SOURCE: "{{ hdd_dep.source }}"
+        HDD_DESTINATION: "{{ hdd_dep.destination }}"
+      register: hdd_r_compte
+      changed_when: false
+      when: hdd_etat == 'a-copier'
+
+    - name: Racine, résultat de la vérification
+      ansible.builtin.set_fact:
+        hdd_verif: >-
+          {{ 'ok (checksum 0 ligne, ' ~ hdd_r_compte.stdout_lines[0] | split(' ') | first ~ ' entrées, '
+             ~ hdd_r_compte.stdout_lines[0] | split(' ') | last ~ ' octets des deux côtés, propriétaires gardés)'
+             if hdd_r_verif_rsync.rc == 0 and hdd_r_verif_rsync.stdout | trim | length == 0
+                and hdd_r_compte.stdout_lines | length == 2 and hdd_r_compte.stdout_lines[0] == hdd_r_compte.stdout_lines[1]
+             else 'NON (rsync code ' ~ hdd_r_verif_rsync.rc ~ ', ' ~ (hdd_r_verif_rsync.stdout_lines | length) ~ ' ligne(s) : '
+                  ~ (hdd_r_verif_rsync.stdout_lines[:3] | join(' / ')) ~ ' ; comptes ' ~ (hdd_r_compte.stdout_lines | join(' contre '))
+                  ~ ' ' ~ (hdd_r_verif_rsync.stderr | default('') | trim)[:200] ~ ')' }}
+      when: hdd_etat == 'a-copier'
+
+    - name: Racine, copie non conforme, original gardé
+      ansible.builtin.set_fact:
+        hdd_etat: echec
+        hdd_raison: "copie root non conforme, original gardé et copie laissée pour la reprise : {{ hdd_verif }}"
+      when: hdd_etat == 'a-copier' and not hdd_verif.startswith('ok')
+
+    - name: Racine, processus qui utilisent le dossier (relu juste avant le retrait)
+      ansible.builtin.shell: *hdd_r_processus
+      args:
+        executable: /bin/bash
+      environment:
+        HDD_SOURCE: "{{ hdd_dep.source }}"
+      register: hdd_r_proc_avant
+      changed_when: false
+      when: hdd_etat == 'a-copier'
+
+    - name: Racine, dossier repris par un processus pendant la copie, original gardé (repris au passage root suivant)
+      ansible.builtin.set_fact:
+        hdd_etat: occupe
+        hdd_raison: "copie vérifiée et gardée, processus dans le dossier : {{ hdd_r_proc_avant.stdout_lines | default([]) | join(' / ') }}"
+      when: hdd_etat == 'a-copier' and hdd_r_proc_avant.stdout | default('') | trim | length > 0
+
+    # Dernière garde avant le seul retrait root : chemin complet littéral de la liste, sous la maison, jamais elle.
+    - name: Racine, garde avant retrait (chemin complet sous la maison, jamais la maison, copie vérifiée)
+      ansible.builtin.assert:
+        that:
+          - hdd_dep.source is match('^/home/[a-z_][a-z0-9_-]*/[A-Za-z0-9._/-]+$')
+          - hdd_dep.source.startswith(hdd_deplacement_maison ~ '/')
+          - hdd_dep.source != hdd_deplacement_maison
+          - hdd_dep.source | length > (hdd_deplacement_maison | length + 1)
+          - hdd_dep.destination.startswith(hdd_deplacement_racine ~ '/')
+          - hdd_verif.startswith('ok')
+        quiet: true
+      when: hdd_etat == 'a-copier'
+
+    - name: "Racine, original retiré du SSD, chemin complet : {{ hdd_dep.source }}"
+      ansible.builtin.file:
+        path: "{{ hdd_dep.source }}"
+        state: absent
+      when: hdd_etat == 'a-copier'
+
+    - name: Racine, original retiré
+      ansible.builtin.set_fact:
+        hdd_retire: oui
+        hdd_etat: deplace
+      when: hdd_etat == 'a-copier'
+
+# Le lien lui-même au propriétaire godadmin (lchown) : c'est son ancien chemin, dans sa maison.
+- name: "Racine, lien symbolique à l'ancien chemin vers la copie, à godadmin : {{ hdd_dep.source }}"
+  ansible.builtin.file:
+    path: "{{ hdd_dep.source }}"
+    src: "{{ hdd_dep.destination }}"
+    state: link
+    force: false
+    follow: false
+    owner: "{{ utilisateur }}"
+    group: "{{ utilisateur }}"
+  when: hdd_etat == 'deplace'
+
+- name: Racine, bilan de ce dossier
+  ansible.builtin.set_fact:
+    hdd_r_bilan: >-
+      {{ hdd_r_bilan + [{'source': hdd_dep.source, 'destination': hdd_dep.destination, 'etat': hdd_etat,
+         'octets': hdd_octets, 'verif': hdd_verif, 'retire': hdd_retire, 'raison': hdd_raison | trim}] }}
