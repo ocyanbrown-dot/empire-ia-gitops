@@ -129,3 +129,14 @@ def test_groupes_des_agents_et_collecteur_systemd_lus():
     assert "nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j" in sh
     assert t["environment"]["Q_SYSTEMD"] == 'node_scrape_collector_success{collector="systemd"}'
     assert "$Q_SYSTEMD" in sh
+
+
+def test_cause_des_echecs_lue_dans_nomad():
+    """[R-16] cause vérifiée, jamais supposée. Le 19/12 10:03Z, le groupe docker de node-exporter échoue sur la tour et
+    le collecteur systemd vaut 0 sur le VPS : la lecture écrit les événements de la dernière allocation en échec de
+    chaque groupe et les erreurs du journal de chaque allocation en marche. Rouge sur main : ni l'un ni l'autre."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
+    sh = t["ansible.builtin.shell"]
+    assert 'eq .ClientStatus "failed"' in sh and "sed -n '/^Recent Events/,/^$/p'" in sh
+    assert 'eq .ClientStatus "running"' in sh and "nomad alloc logs" in sh and "-stderr" in sh
