@@ -60,6 +60,13 @@ passage_litellm_router_claude: true
 passage_litellm_router_hermes: true
 passage_litellm_hermes_config: "{{ ansible_facts.env.HOME }}/.hermes/config.yaml"
 passage_litellm_hermes_env: "{{ ansible_facts.env.HOME }}/.hermes/.env"
+# Unité (--user) de la passerelle de Hermes, relancée en douceur une seule fois quand elle tourne depuis avant l'écriture
+# de l'en-tête du proxy dans son .env (oui d'Ocyan du 19/12 16:01 UTC). Attente de la nouvelle passerelle : la relance
+# finit d'abord les tours en cours ; au-delà, la route attend le passage suivant.
+passage_litellm_hermes_unite: hermes-gateway.service
+passage_litellm_hermes_relance_essais: 60
+passage_litellm_hermes_relance_delai: 10
+passage_litellm_hermes_bilan: "{{ dossier_empire }}/etat/hermes_route.txt"
 passage_litellm_reglages_claude: "{{ ansible_facts.env.HOME }}/.claude/settings.json"
 passage_litellm_modele_essai: claude-haiku-4-5
 
