@@ -32,9 +32,7 @@ roles/prefect_worker/files/canari_prefect.py
 roles/prefect_worker/files/fuites_depot.py
 roles/production_flux/files/appels_repetes.py
 roles/production_flux/files/controle_visages.py
-roles/production_flux/files/deployer_flux.py
 roles/production_flux/files/flux_reel.py
-roles/production_flux/files/hermes/chaine_reel_lancer.sh
 roles/production_flux/files/hermes/chaine_reel_rouges.sh
 roles/production_flux/files/hermes/squelette_compte.sh
 roles/production_flux/files/squelette.py

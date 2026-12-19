@@ -1,0 +1,32 @@
+# Géré par GitOps (rôle production_flux). Déploiements de la chaîne Reel au format officiel de Prefect (prefect.yaml),
+# posés par « prefect deploy --all » (PrefectHQ/prefect). Remplace le lanceur maison chaine_reel_lancer.sh (tâche cron
+# de Hermes + systemd-run) et le déployeur maison deployer_flux.py (Ocyan 19/12 17:56Z : « Tout ce qui était maison
+# pour le remplacer le plus vite possible »).
+name: empire-ia
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: "{{ production_flux_dossier }}"
+deployments:
+{% if prefect_file == 'vps' %}
+  # Le flux « reel » chaque jour à l'heure qu'avait la tâche de Hermes, sur la file du VPS : il lit la configuration
+  # de Hermes et d'Empire IA posée sur le VPS (comme avant, quand Hermes le lançait là).
+  - name: quotidien
+    entrypoint: flux_reel.py:reel
+    work_pool:
+      name: "{{ prefect_pool }}"
+      work_queue_name: "{{ prefect_file }}"
+      job_variables:
+        env:
+          PREFECT_RESULTS_PERSIST_BY_DEFAULT: "true"
+    schedules:
+      - cron: "{{ production_flux_heure }}"
+        timezone: America/Toronto
+{% endif %}
+  # Étapes lourdes : un déploiement « etape » par file de cette machine (et la file commune depuis la tour).
+{% for file in [prefect_file] + ([prefect_file_commune] if prefect_file == 'tour' else []) %}
+  - name: "{{ file }}"
+    entrypoint: flux_reel.py:etape
+    work_pool:
+      name: "{{ prefect_pool }}"
+      work_queue_name: "{{ file }}"
+{% endfor %}
