@@ -134,7 +134,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf
       exception écrite avec sa raison dans ci/regles/hors_nomad_exceptions.txt : il lit les fichiers d'une machine,
       c'est une sonde du noyau, c'est le cerveau de Hermes, ou c'est l'entrée Internet. Les services d'avant la règle
-      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre.
+      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre. Catégories remplacées le 19/12 03:38Z par
+      [R-23] : socle ou pièce maison seulement.
    3. Les workers Prefect tournent comme jobs Nomad, un par machine ; Prefect donne chaque exécution au worker libre du
       pool (aucune intégration officielle Prefect vers Nomad n'existe, rien d'inventé).
    4. Aucun travail perdu ni repris de zéro : un travail en cours se termine, ou s'arrête à un point de reprise
@@ -176,3 +177,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ocyan 19/12 03:06Z : « plus de contradiction svp ». Le même chiffre est lu partout au même endroit : le CPU de
    chaque machine dans Prometheus (machine:cpu_travail:pourcent), pour la charte, Sloth et etat/eau.txt. Deux chiffres
    différents pour la même mesure sont une faute, pas un débat. Détail et test : docs/FOCUS.md [F-26].
+23. [R-23] **19/12, TOUT est un job Nomad, sauf le socle.**
+   Ocyan 19/12 03:38Z : « enfaite pourquoi TOUT TOUT TOUT n'est pas un job nomad? nomad/autoscaler devrait toujours
+   avoir une grip sur tout au complet. » Hors Nomad : seulement le socle (ce qui fait tourner Nomad ou l'installe) et
+   les pièces maison qui attendent leur remplaçant. Détail : docs/FOCUS.md [F-27], docs/NOMAD_PARTOUT.md. Hermes aussi :
+   son cerveau devient un job Nomad contraint au VPS.

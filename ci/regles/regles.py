@@ -265,6 +265,68 @@ def t_charte_vue_par_tous(racine):
     return fautes
 
 
+# Charte, niveau 5 condition b (règle du 19/12 03:19Z, après la preuve slo-prometheus restée verte alors que le portable
+# n'avait aucune mesure de CPU) : une preuve vérifie le travail, pas seulement la réponse.
+PHRASE_PREUVE_TRAVAIL = "Une preuve vérifie le travail, pas seulement la réponse"
+PREUVES_REPONSE_SEULE = "ci/regles/preuves_reponse_seule.txt"
+PREUVES_REPONSE_SEULE_MAX = 3  # liste figée le 19/12 : elle ne peut que descendre
+# Définition testable d'une preuve « réponse seule » : la sli_requete de la fiche (docs/SLO_MODULES.json) nomme au moins
+# un signal de vie (RE_SIGNAL_VIE : métrique up, connexion ouverte *_connected, adresse de santé /health, /-/ready,
+# /-/healthy, /readyz, /livez, « is-active », « HTTP 200 », [STATUS] == 200, « vivant », « vie », « répond ») et aucun
+# signal de travail (RE_SIGNAL_TRAVAIL : canari, témoin, compte, nombre, part des, compteur _total, increase(, « seulement
+# si », relevé, écart, ratio, journal, essai, lecture d'une API, seuil « plus de » ou « moins de », contenu rendu ou
+# contenu attendu, PONG, bout en bout, appel réel).
+RE_SIGNAL_VIE = re.compile(r"\bup\b|_connected\b|/health\w*|/-/ready|/-/healthy|/readyz|/livez|\bis-active\b|\bHTTP 200\b"
+                           r"|\[STATUS\] == 200|\bvivant\b|\bvie\b|répond(?! active)")
+RE_SIGNAL_TRAVAIL = re.compile(r"(?i)canari|témoin|compte|nombre|part des|_total|increase\(|seulement si|relevé|écart|ratio"
+                               r"|journal|essai|lit l'API|plus de \d|moins de \d|rend |contient|PONG|bout en bout"
+                               r"|appel réel|vrai appel")
+
+
+def preuves_reponse_seule(racine):
+    """Fiches dont la preuve ne vérifie que la réponse du module : « <numéro> <cle_sonde> »."""
+    try:
+        modules = json.loads(lire(racine, "docs/SLO_MODULES.json")).get("modules", [])
+    except ValueError:
+        return set()
+    return {"%s %s" % (m.get("numero"), m.get("cle_sonde") or "-") for m in modules
+            if RE_SIGNAL_VIE.search(m.get("sli_requete", "")) and not RE_SIGNAL_TRAVAIL.search(m.get("sli_requete", ""))}
+
+
+def t_preuve_travail(racine):
+    """Charte, niveau 5 condition b : une preuve qui vérifie seulement que le module répond (statut 200, up, ready,
+    health) prouve RÉPOND, jamais EN SERVICE. La charte porte la phrase ; les fiches dont la preuve ne vérifie que la
+    réponse sont dans la liste figée, qui ne peut que descendre ; Prometheus a un 2e objectif qui vérifie son travail
+    (part des machines du système mesurées) ; la sonde Gatus slo-<service> juge le pire objectif du service."""
+    fautes = []
+    charte = re.sub(r"\s+", " ", lire(racine, "docs/CHARTE_STATUTS.md"))
+    i, j = charte.find("b. "), charte.find("c. ")
+    if PHRASE_PREUVE_TRAVAIL not in charte[i:j] or "prouve RÉPOND, jamais EN SERVICE" not in charte[i:j]:
+        fautes.append("docs/CHARTE_STATUTS.md niveau 5 condition b : « %s » absente" % PHRASE_PREUVE_TRAVAIL)
+    if not os.path.isfile(os.path.join(racine, PREUVES_REPONSE_SEULE)):
+        return fautes + ["%s absent" % PREUVES_REPONSE_SEULE]
+    figees = set(lignes_liste(racine, PREUVES_REPONSE_SEULE))
+    if len(figees) > PREUVES_REPONSE_SEULE_MAX:
+        fautes.append("%s : %d preuves qui ne vérifient que la réponse, plus que les %d figées le 19/12"
+                      % (PREUVES_REPONSE_SEULE, len(figees), PREUVES_REPONSE_SEULE_MAX))
+    vues = preuves_reponse_seule(racine)
+    for f in sorted(vues - figees):
+        fautes.append("docs/SLO_MODULES.json fiche %s : sa preuve ne vérifie que la réponse (statut 200, up, ready, "
+                      "health) ; elle prouve RÉPOND, jamais EN SERVICE : mesurer le travail" % f)
+    for f in sorted(figees - vues):
+        fautes.append("%s : « %s » vérifie maintenant le travail, la retirer de la liste" % (PREUVES_REPONSE_SEULE, f))
+    slo = yaml.safe_load(lire(racine, "slo/prometheus.yaml") or "{}") or {}
+    if not any("machine:plafond_cpu:pourcent unless on(machine) machine:cpu_travail:pourcent" in str(o.get("sli"))
+               for o in slo.get("slos", [])):
+        fautes.append("slo/prometheus.yaml : objectif « mesure des machines » absent (part des machines de "
+                      "machine:plafond_cpu:pourcent qui ont machine:cpu_travail:pourcent)")
+    gatus = lire(racine, "roles/verite/templates/57-verite.yaml.j2")
+    k = gatus.find("- name: slo-{{ s }}\n")
+    if k < 0 or "query={{ ('min(1 - (slo:sli_error" not in gatus[k:k + 400]:
+        fautes.append("roles/verite/templates/57-verite.yaml.j2 : la sonde slo-<service> ne juge pas le pire objectif (min)")
+    return fautes
+
+
 def t_eau_nomad_prefect(racine):
     """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-18] (Ocyan 18/12 21:51Z,
     « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
@@ -609,10 +671,15 @@ def t_vps_epargne(racine):
 
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
-# Liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ;
-# 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12). Elle ne peut que descendre.
-A_MIGRER_MAX = 15
-CATEGORIES_HORS_NOMAD = ("fichiers-machine", "sonde-noyau", "cerveau-hermes", "entree-internet")
+A_MIGRER_MAX = 15  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12) ; elle ne peut que descendre
+HORS_NOMAD_RECLASSES = "ci/regles/hors_nomad_reclasses.txt"
+RECLASSES_MAX = 9  # [R-23] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; elle ne peut que descendre
+# [R-23] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
+# (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
+CATEGORIES_HORS_NOMAD = ("socle", "maison")
+RE_SOCLE = re.compile(r"^(nomad\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+RE_ISSUE = re.compile(r"#\d+")
+LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
 RE_UNITE_TACHE = re.compile(r"(?:dest: [^ ]*systemd/(?:system|user)/|nom: )([A-Za-z0-9@._-]+\.(?:service|timer))\b")
 
@@ -653,22 +720,42 @@ def t_nomad_par_defaut(racine):
 
 
 def t_hors_nomad_exception(racine):
-    """[R-18] point 2 : tout service posé hors Nomad par un rôle est une exception écrite (catégorie permise, raison)
-    ou dans la liste figée « à migrer », qui ne grandit pas."""
+    """[R-18] point 2, resserré par [F-27] [R-23] (Ocyan 19/12 03:38Z) : tout service posé hors Nomad par un rôle est
+    du socle (RE_SOCLE) ou une pièce maison qui cite l'issue de son remplaçant, sinon il est dans une liste figée qui
+    ne grandit pas (« à migrer » d'avant le 18/12, « reclassés » du 19/12)."""
     fautes = []
+    mot = "pourquoi TOUT TOUT TOUT n'est pas un job nomad?"
+    if mot not in lire(racine, "docs/FOCUS.md") or "docs/NOMAD_PARTOUT.md" not in lire(racine, "docs/FOCUS.md"):
+        fautes.append("docs/FOCUS.md [F-27] : mots d'Ocyan du 19/12 03:38Z ou renvoi à docs/NOMAD_PARTOUT.md absents")
+    if "[R-23]" not in lire(racine, "docs/RAPPELS.md") or "TOUT TOUT TOUT" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md [R-23] absent")
     exceptions = {}
     for l in lignes_liste(racine, HORS_NOMAD_EXCEPTIONS):
         parts = [x.strip() for x in l.split("|")]
         if len(parts) != 3 or parts[1] not in CATEGORIES_HORS_NOMAD or not parts[2]:
             fautes.append("%s : « %s » sans catégorie permise (%s) ou sans raison"
                           % (HORS_NOMAD_EXCEPTIONS, l[:80], ", ".join(CATEGORIES_HORS_NOMAD)))
+        elif parts[1] == "socle" and not RE_SOCLE.search(parts[0].rsplit("/", 1)[-1].split(":")[-1]):
+            fautes.append("%s : « %s » n'est pas du socle (agent Nomad, ansible-pull) ; le déployer comme job Nomad "
+                          "([R-23])" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
+        elif parts[1] == "maison" and not RE_ISSUE.search(parts[2]):
+            fautes.append("%s : pièce maison « %s » sans l'issue de son remplaçant (#N)" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
         exceptions[parts[0]] = l
+    reclasses = {}
+    for l in lignes_liste(racine, HORS_NOMAD_RECLASSES):
+        parts = [x.strip() for x in l.split("|")]
+        if len(parts) != 3 or parts[1] not in LOTS_RECLASSES or not parts[2]:
+            fautes.append("%s : « %s » sans lot (%s) ou sans job cible" % (HORS_NOMAD_RECLASSES, l[:80], ", ".join(LOTS_RECLASSES)))
+        reclasses[parts[0]] = l
+    if len(reclasses) > RECLASSES_MAX:
+        fautes.append("%s : %d services reclassés, plus que les %d figés le 19/12 ; un nouveau service va dans Nomad"
+                      % (HORS_NOMAD_RECLASSES, len(reclasses), RECLASSES_MAX))
     a_migrer = set(lignes_liste(racine, HORS_NOMAD_A_MIGRER))
     if len(a_migrer) > A_MIGRER_MAX:
         fautes.append("%s : %d services « à migrer », plus que les %d figés le 18/12 ; un nouveau service va dans Nomad"
                       % (HORS_NOMAD_A_MIGRER, len(a_migrer), A_MIGRER_MAX))
     for u in sorted(unites_hors_nomad(racine)):
-        if u not in exceptions and u not in a_migrer:
+        if u not in exceptions and u not in a_migrer and u not in reclasses:
             fautes.append("%s : service hors Nomad sans exception écrite ; le déployer comme job Nomad "
                           "ou l'écrire dans %s avec sa raison" % (u, HORS_NOMAD_EXCEPTIONS))
     return fautes
@@ -923,6 +1010,7 @@ TESTS = {
     "pieces_depot_listees": t_pieces_depot_listees,
     "retraits_suivis": t_retraits_suivis,
     "charte_vue_par_tous": t_charte_vue_par_tous,
+    "preuve_travail": t_preuve_travail,
 }
 
 
@@ -1024,6 +1112,15 @@ FIXTURES_PY = [
                "modules_retires_fichiers_utilisateur: [piece-oubliee.service, evolution-traits.timer,")),
     ("charte_vue_par_tous", "CLAUDE.md ne charge plus les rappels",
      remplacer("CLAUDE.md", "@docs/RAPPELS.md\n", "")),
+    ("preuve_travail", "phrase « une preuve vérifie le travail » retirée de la charte",
+     remplacer("docs/CHARTE_STATUTS.md", PHRASE_PREUVE_TRAVAIL, "Une preuve suffit")),
+    ("preuve_travail", "nouvelle fiche dont la preuve ne vérifie que la réponse",
+     remplacer("docs/SLO_MODULES.json", '"sli_requete": "prefect_flow_runs_terminal_total : flux hors CRASHED sur tous les '
+               'flux terminés (prometheus-prefect-exporter)"', '"sli_requete": "HTTP 200 sur /api/health du serveur Prefect"')),
+    ("preuve_travail", "objectif « mesure des machines » de Prometheus retiré",
+     remplacer("slo/prometheus.yaml", "count(machine:plafond_cpu:pourcent unless", "count(machine:autre:pourcent unless")),
+    ("preuve_travail", "sonde slo-<service> qui ne lit que le premier objectif",
+     remplacer("roles/verite/templates/57-verite.yaml.j2", "query={{ ('min(1 - (slo:sli_error", "query={{ ('(1 - (slo:sli_error")),
 ]
 
 # (nom, politique, fichier d'entrée, modification, message attendu dans la sortie de Conftest)

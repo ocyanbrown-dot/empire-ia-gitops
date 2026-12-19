@@ -30,6 +30,7 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `lot_direct*` | lancement direct d'un lot | Prefect deployment run (PrefectHQ/prefect) | prefect-worker-vps |
 | `enchainer_etape*` | enchaînement des étapes | flux Prefect reel (PrefectHQ/prefect) | flux-reel |
 | `main_doeuvre*` | répartition du travail | pool Prefect eau | prefect-worker-vps |
+| `eau_mesure*` | mesure de l'eau : écrit etat/eau.txt (CPU de chaque machine contre son plafond, lu dans Prometheus depuis le 19/12) et pousse les sondes eau-* | page Backstage de chaque module avec le plugin Prometheus (OUI/NON en direct, backstage/community-plugins) + alertes de brûlure Sloth de slo/eau.yaml (slok/sloth) envoyées par Alertmanager à ntfy ; eau_mesure.py est retiré dans le lot où ce remplaçant est prouvé au niveau 5 de la charte, pas avant (issue #232, Ocyan 19/12 03:22Z « eau.txt c du homemade non? ») | slo-eau-alertes |
 | `dossier_tache*` | dossier d'une tâche | Prefect (artefacts de run) | prefect-worker-vps |
 | `guichet*` | guichet d'ordres | Hermes kanban | hermes |
 | `bascule_*` | passage Claude ↔ GLM | claude-code-router (musistudio/claude-code-router ★25k) + agentgateway (agentgateway/agentgateway) | agentgateway |
