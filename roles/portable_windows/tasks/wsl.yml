@@ -1,0 +1,124 @@
+---
+# Issue #237, Ocyan 19/12 03:46Z « JE DIS OUI! » : le portable devient hybride. Un Ubuntu dans WSL2 (outil de Microsoft)
+# sera le client Nomad Linux du portable. Ce fichier pose le côté Windows : le distro, sa configuration de premier
+# démarrage (cloud-init, Canonical), .wslconfig (doc Microsoft wsl-config) et son démarrage. Pannes connues lues
+# avant : docs/erreurs_connues/wsl.md. Relevé du 18/12 05:19Z (etat/portable_wsl.txt) : WSL 3.0.5.0 et ses fonctions
+# Windows déjà actives, aucun redémarrage du portable n'est nécessaire.
+
+- name: WSL2, distributions installées (wsl.exe de Program Files, celui de System32 refuse la session SSH, #9231)
+  ansible.windows.win_powershell:
+    script: |
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      @(& '{{ portable_wsl_exe }}' --list --quiet) | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
+  register: portable_wsl_liste
+  check_mode: false
+
+- name: Dossier .cloud-init de l'utilisateur
+  ansible.windows.win_file:
+    path: "{{ portable_wsl_profil }}\\.cloud-init"
+    state: directory
+
+# Le fichier porte le nom du distro (doc Canonical) et doit exister AVANT l'installation : cloud-init le lit au premier
+# démarrage seulement.
+- name: Premier démarrage du distro décrit pour cloud-init (utilisateur, systemd, utilisateur par défaut)
+  ansible.windows.win_template:
+    src: wsl_user-data.j2
+    dest: "{{ portable_wsl_profil }}\\.cloud-init\\{{ portable_wsl_distro }}.user-data"
+    newline_sequence: "\n"
+
+- name: Réglages de WSL2 (.wslconfig, réseau miroir, plafonds, jamais éteint à l'inactivité)
+  ansible.windows.win_template:
+    src: wslconfig.j2
+    dest: "{{ portable_wsl_profil }}\\.wslconfig"
+  register: portable_wslconfig
+
+# .wslconfig n'est relu qu'au prochain démarrage de la VM (doc wsl-config). Le travail Nomad d'Ubuntu s'arrête avec ;
+# Nomad le replace ailleurs.
+- name: VM de WSL2 arrêtée pour relire .wslconfig (seulement quand il a changé)
+  ansible.windows.win_command: '"{{ portable_wsl_exe }}" --shutdown'
+  when: portable_wslconfig is changed
+
+- name: Ubuntu installé dans WSL2, sans lancement (même Ubuntu que la tour et le VPS)
+  ansible.windows.win_command: >-
+    "{{ portable_wsl_exe }}" --install --distribution {{ portable_wsl_distro }} --no-launch
+  when: portable_wsl_distro not in portable_wsl_liste.output
+  register: portable_wsl_installe
+  until: portable_wsl_installe.rc == 0
+  retries: 3
+  delay: 30
+  timeout: 1800
+
+# Premier démarrage : cloud-init crée l'utilisateur et écrit /etc/wsl.conf. Codes de « cloud-init status » : 0 fini,
+# 2 fini avec un avertissement récupérable, 1 en erreur.
+- name: Premier démarrage, cloud-init fini
+  ansible.windows.win_command: >-
+    "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec cloud-init status --wait
+  when: portable_wsl_installe is changed
+  register: portable_wsl_cloud_init
+  failed_when: portable_wsl_cloud_init.rc not in [0, 2]
+  timeout: 900
+
+- name: Distro arrêté une fois pour relire /etc/wsl.conf (systemd, utilisateur par défaut)
+  ansible.windows.win_command: '"{{ portable_wsl_exe }}" --terminate {{ portable_wsl_distro }}'
+  when: portable_wsl_installe is changed
+
+# Jamais SYSTEM : « Running WSL as local system is not supported » (#9231). Le distro est enregistré pour l'utilisateur.
+# S4U : la tâche part au démarrage même sans session ouverte, sans mot de passe stocké. Rien ne garde le distro allumé
+# que les réglages officiels (instanceIdleTimeout=-1) ; la répétition toutes les 5 min le relance s'il est tombé.
+- name: Distro démarré par l'utilisateur (démarrage, ouverture de session, toutes les 5 min)
+  community.windows.win_scheduled_task:
+    name: EmpireIA-WSL
+    description: Démarre Ubuntu de WSL2, client Nomad Linux du portable (empire-ia-gitops, issue 237)
+    actions:
+      - path: "{{ portable_wsl_exe }}"
+        arguments: "--distribution {{ portable_wsl_distro }} --exec /bin/true"
+    triggers:
+      - type: boot
+      - type: logon
+        user_id: "{{ ansible_user }}"
+      - type: time
+        start_boundary: "2026-12-19T00:00:00"
+        repetition:
+          interval: PT5M
+    username: "{{ ansible_user }}"
+    logon_type: s4u
+    run_level: highest
+    multiple_instances: 2
+    execution_time_limit: PT5M
+    state: present
+    enabled: true
+
+- name: Distro démarré tout de suite
+  ansible.windows.win_command: schtasks /Run /TN EmpireIA-WSL
+  register: portable_wsl_lance
+  changed_when: portable_wsl_lance.rc == 0
+  failed_when: false
+
+- name: État de WSL2 relevé (distro, systemd, utilisateur, CPU, mémoire, adresses)
+  ansible.windows.win_powershell:
+    script: |
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      $w = '{{ portable_wsl_exe }}'
+      $d = '{{ portable_wsl_distro }}'
+      Start-Sleep -Seconds 20
+      "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+      "distributions :"; (& $w --list --verbose | Out-String).Trim()
+      "systemd : $((& $w --distribution $d --exec systemctl is-system-running | Out-String).Trim())"
+      "utilisateur_par_defaut : $((& $w --distribution $d --exec whoami | Out-String).Trim())"
+      "processeurs : $((& $w --distribution $d --exec nproc | Out-String).Trim())"
+      "memoire :"; (& $w --distribution $d --exec free -h | Out-String).Trim()
+      "adresses :"; (& $w --distribution $d --exec ip -4 -brief address | Out-String).Trim()
+      "tache_planifiee : $((Get-ScheduledTask -TaskName EmpireIA-WSL | Get-ScheduledTaskInfo).LastTaskResult)"
+  register: portable_wsl_releve
+  check_mode: false
+  failed_when: false
+
+- name: État de WSL2 écrit dans etat/portable_wsl_etat.txt (lu de l'extérieur)
+  ansible.builtin.copy:
+    content: "{{ (portable_wsl_releve.output | default([])) | join('\n') }}\n{{ (portable_wsl_releve.error | default([])) | map(attribute='output', default='') | join('\n') }}\n"
+    dest: "{{ portable_wsl_etat }}"
+    mode: "0644"
+  delegate_to: vps
+  when: not ansible_check_mode
