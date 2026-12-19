@@ -73,7 +73,9 @@ tests:
         exp_alerts:
           - exp_labels: {numero: "20", module: "Prefect worker tour-1, pool « tour »", severity: page, objectif: charte}
             exp_annotations:
-              summary: "Prefect worker tour-1, pool « tour » (module 20) vient de descendre au niveau 2 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE)."
+              summary: >-
+                Prefect worker tour-1, pool « tour » (module 20) vient de descendre au niveau 2
+                (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE).
   # R3 : SLO sans aucun événement dans l'heure (NaN) = travail illisible, jamais tenu. Le worker reste à RÉPOND et la
   # charte dit quelle preuve manque (5).
   - interval: 30s
