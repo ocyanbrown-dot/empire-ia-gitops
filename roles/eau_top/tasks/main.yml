@@ -116,6 +116,15 @@
       timeout 120 du -x --max-depth=1 -BG / 2>/dev/null | sort -n -r | head -12 || true;
       echo "== Docker (images, conteneurs, volumes, cache de construction)"; timeout 60 docker system df 2>&1 || true;
       echo "== dossier de données de Nomad"; timeout 60 du -xsh /opt/nomad /var/lib/nomad 2>/dev/null || true;
+      echo "== dossiers de l'utilisateur sur 2 niveaux, même disque (Gio, les 25 plus gros)";
+      timeout 120 du -x --max-depth=2 -BG "$HOME" 2>/dev/null | sort -n -r | head -25 || true;
+      echo "== fichiers de plus de 500 Mio de l'utilisateur, même disque";
+      timeout 120 find "$HOME" -xdev -type f -size +500M -printf '%s\t%TY-%Tm-%Td\t%p\n' 2>/dev/null
+      | sort -n -r | head -20 | awk -F'\t' '{printf "%.1f Gio\t%s\t%s\n", $1/1073741824, $2, $3}' || true;
+      echo "== images Docker (taille, date)"; timeout 60 docker image ls --format
+      '{{ '{{' }}.Size{{ '}}' }}\t{{ '{{' }}.CreatedSince{{ '}}' }}\t{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }}'
+      2>&1 | head -30 || true;
+      echo "== volumes Docker (taille)"; timeout 60 docker system df -v 2>/dev/null | sed -n '/VOLUME NAME/,/^$/p' | head -20 || true;
       echo "== qui écrit etat/disques.json"; ls -l --time-style=+%d/%m_%H:%M "$HOME"/empire-ia/etat/disques.json 2>&1 || true;
       timeout 60 grep -rls --include='*.service' --include='*.timer' --include='*.py' --include='*.sh' disques.json
       "$HOME"/.config/systemd "$HOME"/.local/bin "$HOME"/.local/libexec "$HOME"/empire-ia/scripts 2>/dev/null | head || true;
