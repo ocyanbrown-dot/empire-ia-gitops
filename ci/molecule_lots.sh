@@ -18,6 +18,9 @@ if [ "${1:-}" = tous ]; then
   jq -cn --arg l "$tous" '[{nom: "complet", lots: $l}]'
   exit 0
 fi
+changes=$(cat)
+# [R-15] (Ocyan 18/12 18:55 ET) : un rôle touché sans ses pannes connues remplies = rouge (ci/pannes_connues.py).
+printf '%s\n' "$changes" | python3 ci/pannes_connues.py . >&2 || exit 1
 touches=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue
@@ -32,5 +35,5 @@ while IFS= read -r f; do
       [ "$f" = "$c" ] && touches+=("$lot")
     done
   done
-done
+done <<< "$changes"
 printf '%s\n' "${touches[@]}" | sed '/^$/d' | sort -u | jq -Rcn '[inputs | {nom: ., lots: .}]'
