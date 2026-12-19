@@ -51,6 +51,12 @@ locals {
     #   la place disque de chaque machine reste lue par node_exporter (machine:disque_libre:pourcent) ;
     # - percpu : une série par cœur et par cgroup (4 cœurs sur la tour, 8 sur le portable) ; le total par cgroup reste.
     "--disable_metrics=advtcp,cpu_topology,cpuset,disk,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp",
+    # Étiquettes Docker coupées (docs/runtime_options.md, « Container labels ») : par défaut cAdvisor copie chaque
+    # étiquette de chaque conteneur (container_label_*, union de tous les conteneurs, vides comprises) sur CHAQUE série.
+    # 19/12 23:05Z sur la tour : ~100 étiquettes par série (compose de Langfuse, images), /metrics de 31,9 Mo pour
+    # 9 797 séries, 18 à 27 s par collecte (délai 10 s), cAdvisor tué par OOM ; objectif prometheus-collecte en échec.
+    # Rien ne lit container_label_* ; les étiquettes id, name et image restent.
+    "--store_container_labels=false",
   ]
 }
 
