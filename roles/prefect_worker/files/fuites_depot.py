@@ -267,16 +267,23 @@ else:
 
 
 def variables_job(a):
-    return {"env": {"EMPIRE_TRUFFLEHOG": a.trufflehog, "EMPIRE_GIT_DOSSIER": a.git_dossier}}
+    """Chemins propres à une machine ; avec --depot, aucun : le worker trouve trufflehog et git dans son PATH."""
+    env = {"EMPIRE_TRUFFLEHOG": a.trufflehog, "EMPIRE_GIT_DOSSIER": a.git_dossier}
+    return {"env": env} if not a.depot else {"env": {k: v for k, v in env.items() if v}}
 
 
 def deployer(a):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
-    dossier = os.path.abspath(os.path.expanduser(a.dossier))
-    if not os.path.isfile(os.path.join(dossier, "fuites_depot.py")):
-        raise SystemExit("fuites_depot.py absent de %s" % dossier)
-    f = flow.from_source(source=dossier, entrypoint=ENTREE)
+    if a.depot:
+        # File portable (19/12) : code tiré du dépôt comme fuites-depot-nomad, aucun chemin du portable Windows.
+        from prefect.runner.storage import GitRepository
+        f = flow.from_source(source=GitRepository(url=DEPOT, branch=BRANCHE), entrypoint=ENTREE_DEPOT)
+    else:
+        dossier = os.path.abspath(os.path.expanduser(a.dossier))
+        if not os.path.isfile(os.path.join(dossier, "fuites_depot.py")):
+            raise SystemExit("fuites_depot.py absent de %s" % dossier)
+        f = flow.from_source(source=dossier, entrypoint=ENTREE)
     ident = f.deploy(name="%s-%s" % (NOM_FLUX, a.file), work_pool_name=a.pool, work_queue_name=a.file,
                      interval=INTERVALLE_S, job_variables=variables_job(a), tags=ETIQUETTES, print_next_steps=False,
                      ignore_warnings=True)
@@ -317,9 +324,12 @@ def analyser(argv):
     ap.add_argument("--dossier")
     ap.add_argument("--trufflehog")
     ap.add_argument("--git-dossier", dest="git_dossier")
+    ap.add_argument("--depot", action="store_true")
     a = ap.parse_args(argv)
-    if a.deployer and not (a.file and a.dossier and a.trufflehog):
-        ap.error("--deployer demande --file, --dossier et --trufflehog")
+    if a.deployer and not a.file:
+        ap.error("--deployer demande --file")
+    if a.deployer and not a.depot and not (a.dossier and a.trufflehog):
+        ap.error("--deployer sans --depot demande --dossier et --trufflehog")
     return a
 
 

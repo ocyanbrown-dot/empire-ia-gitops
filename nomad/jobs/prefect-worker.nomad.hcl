@@ -354,9 +354,13 @@ job "prefect-worker" {
         change_mode = "noop"
       }
 
+      # Fin de la bascule du portable (19/12, Ocyan « je dis oui ») : la file du portable (meta.prefect_file) est au seul
+      # worker Docker de son Ubuntu (groupe conteneur). Les deux l'écoutaient ; ses déploiements portaient des chemins
+      # C:\ et chaque exécution prise par le conteneur plantait (Crashed, budget de prefect-flux-finis épuisé). Ce
+      # worker garde commun et nomad, dont le code vient du dépôt (git_clone) : il calcule toujours sur le secteur.
       config {
         command = "C:\\empire-ia\\uv\\prefect-3.9.8-paramiko-5.1.0\\bin\\prefect.exe"
-        args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",
+        args = ["worker", "start", "--pool", "eau", "--work-queue", "commun", "--work-queue", "nomad",
                 "--name", "${meta.prefect_file}-nomad", "--type", "process", "--limit", "${meta.prefect_limite}"]
       }
 
