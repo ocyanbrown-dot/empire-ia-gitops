@@ -42,6 +42,32 @@
   failed_when: false
   check_mode: false
 
+# 19/12 10:17Z ([R-16] règle 2, cause vérifiée seulement) : ntfy refusait des envois d'Alertmanager (clientError) sans
+# que rien ne dise le statut. Alertmanager l'écrit dans son journal (err=...) ; lu dans l'API de Nomad, lecture seule.
+- name: Allocations d'Alertmanager dans Nomad
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/verite-alertmanager/allocations"
+    return_content: true
+    timeout: 15
+  register: verite_am_allocs
+  failed_when: false
+  check_mode: false
+
+- name: Fin du journal d'Alertmanager (sortie d'erreur de l'allocation en marche)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/client/fs/logs/{{ alloc_am }}?{{ parametres }}"
+    return_content: true
+    timeout: 20
+  vars:
+    alloc_am: "{{ (verite_am_allocs.json | selectattr('ClientStatus', 'equalto', 'running') | first).ID }}"
+    parametres: task=alertmanager&type=stderr&origin=end&offset=200000&plain=true
+  register: verite_am_journal
+  failed_when: false
+  check_mode: false
+  when: >-
+    verite_am_allocs.status | default(0) == 200
+    and (verite_am_allocs.json | default([]) | selectattr('ClientStatus', 'equalto', 'running') | list | length) > 0
+
 # 19/12 : le portable n'a aucune mesure dans Prometheus (3 DÉMARRÉ) ; la santé de sa cible (job windows) et sa dernière
 # erreur de collecte sont lues dans l'API officielle de Prometheus, sans supposer de cause.
 - name: Cibles de Prometheus lues (santé et dernière erreur de chaque collecte)

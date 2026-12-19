@@ -1,3 +1,10 @@
+## garde_derive lit les erreurs d'envoi dans le journal d'Alertmanager (FOCUS point 6, issue #238)
+
+19/12 10:17Z : la réserve de recherche GitHub est tombée à 0 en 6 h (cause vérifiée des 127 erreurs vers issues-github,
+aucune dans la dernière heure), et ntfy refuse encore 10 envois par heure (clientError) sans statut connu. Le rapport lit
+maintenant la fin du journal d'Alertmanager dans l'API de Nomad et compte chaque erreur par récepteur, adresses masquées.
+Test rouge puis vert : tests/test_pousse_en_service.py.
+
 ## garde_derive lit la réserve d'appels GitHub (FOCUS point 6, issue #238)
 
 Pour vérifier la cause des 127 erreurs serveur vers issues-github (19/12 09:50Z) : alertmanager-to-github ne compte un

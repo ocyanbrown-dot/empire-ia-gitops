@@ -130,3 +130,34 @@ def test_installe_veut_une_sonde_verte_dans_le_jour():
                     or f'gatus_results_endpoint_success{{name="{nom}"}} == 1' in q), (f["numero"], nom)
         assert installe["source"].startswith("count(gatus_results_endpoint_success{"), f["numero"]
     assert vues >= 190
+
+
+def test_garde_derive_dit_pourquoi_alertmanager_rate_ses_envois():
+    """Règle 2 de [R-16] : cause vérifiée seulement. Rouge sur main, 19/12 10:17Z : 10 envois refusés par ntfy en 1 h
+    (clientError), mais rien ne disait quel statut ntfy renvoyait. Alertmanager l'écrit dans son journal (err=...) ;
+    garde_derive lit ce journal dans l'API de Nomad (client/fs/logs) et compte chaque erreur, adresses masquées."""
+    import jinja2
+    taches = yaml.safe_load(lire("roles/verite/tasks/garde_derive.yml"))
+    urls = [t.get("ansible.builtin.uri", {}).get("url", "") for t in taches]
+    assert any("/v1/job/verite-alertmanager/allocations" in u for u in urls)
+    journal = [t for t in taches if "/v1/client/fs/logs/" in t.get("ansible.builtin.uri", {}).get("url", "")]
+    assert journal and "task=alertmanager" in journal[0]["vars"]["parametres"]
+    assert "type=stderr" in journal[0]["vars"]["parametres"]
+    gabarit = lire("roles/verite/templates/garde_derive.txt.j2")
+    debut = gabarit.index("{# Envois ratés d'Alertmanager, lus dans son journal #}")
+    bloc = gabarit[debut:gabarit.index("{# fin du journal d'Alertmanager #}") + len("{# fin du journal d'Alertmanager #}")]
+    journal = "\n".join([
+        'time=2026-12-19T10:01:00Z level=WARN source=notify.go:866 msg="Notify attempt failed, will retry later"'
+        ' receiver=ntfy integration=webhook[0] aggrGroup="{}:{alertname=\\"ModuleDescend\\"}" attempts=1'
+        ' err="unexpected status code 413: http://127.0.0.1:18081/sujet-secret: {\\"code\\":41301}"',
+        'time=2026-12-19T10:02:00Z level=WARN source=notify.go:866 msg="Notify attempt failed, will retry later"'
+        ' receiver=ntfy integration=webhook[0] attempts=2'
+        ' err="unexpected status code 413: http://127.0.0.1:18081/sujet-secret: {\\"code\\":41301}"',
+        'time=2026-12-19T10:03:00Z level=INFO msg="Completed loading of configuration file"',
+    ])
+    env = jinja2.Environment(trim_blocks=True)
+    texte = env.from_string(bloc).render(
+        verite_am_allocs={"status": 200, "json": [{"ID": "abc", "ClientStatus": "running"}]},
+        verite_am_journal={"status": 200, "content": journal})
+    assert "erreurs d'envoi dans le journal d'Alertmanager, récepteur ntfy : 2 × unexpected status code 413" in texte
+    assert "sujet-secret" not in texte and "127.0.0.1" not in texte
