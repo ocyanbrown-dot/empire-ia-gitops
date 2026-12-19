@@ -1,0 +1,50 @@
+---
+# Anti-glissement (Ocyan 17/12 17:15, « Oui, tout ») : preuve etat/garde_derive.txt, réécrite à chaque passage.
+# Chaque objectif, son niveau de la charte et la dernière alerte, lus dans Prometheus de la tour (vérificateur
+# indépendant). Lecture seule (module uri officiel) ; Prometheus injoignable = écrit tel quel, jamais inventé.
+- name: Anti-glissement, valeurs des objectifs lues dans Prometheus
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ item.requete | urlencode }}"
+    return_content: true
+    timeout: 15
+  loop: "{{ verite_objectifs_derive }}"
+  loop_control: {label: "{{ item.nom }}"}
+  register: verite_derive_valeurs
+  failed_when: false
+  check_mode: false
+
+- name: Anti-glissement, alertes en cours dans Prometheus
+  ansible.builtin.uri:
+    url: "{{ verite_url_depuis_vps }}/api/v1/rules?type=alert"
+    return_content: true
+    timeout: 15
+  register: verite_derive_regles
+  failed_when: false
+  check_mode: false
+
+# Couche 3 (correction seule) : lue dans l'API de Nomad (serveur de la tour), lecture seule. Allocations de
+# l'autoscaler (état, relances faites par check_restart) et politiques de mise à l'échelle déclarées dans les jobs.
+- name: Anti-glissement couche 3, allocations du Nomad Autoscaler
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/autoscaler/allocations"
+    return_content: true
+    timeout: 15
+  register: verite_couche3_allocs
+  failed_when: false
+  check_mode: false
+
+- name: Anti-glissement couche 3, politiques de mise à l'échelle dans Nomad
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/scaling/policies"
+    return_content: true
+    timeout: 15
+  register: verite_couche3_politiques
+  failed_when: false
+  check_mode: false
+
+- name: Anti-glissement, preuve etat/garde_derive.txt
+  ansible.builtin.template:
+    src: garde_derive.txt.j2
+    dest: "{{ dossier_empire }}/etat/garde_derive.txt"
+    mode: "0644"
+  changed_when: false  # rapport réécrit à chaque passage (heure comprise), pas une configuration
