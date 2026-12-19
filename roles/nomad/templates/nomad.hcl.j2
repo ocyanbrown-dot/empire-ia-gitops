@@ -4,7 +4,19 @@ data_dir   = "/opt/nomad/data"
 name       = "{{ inventory_hostname }}"
 
 # Écoute seulement sur le maillage privé, jamais sur l'IP publique.
+{% if nomad_wsl | default(false) %}
+# WSL2 en réseau miroir (issue 237) : Tailscale tourne sur Windows seulement, Ubuntu n'a pas de tailscale0 ; l'adresse
+# du maillage est sur une carte miroir dont le nom n'est pas fixe. Retenue par son réseau, comme le client Windows.
+bind_addr = {% raw %}"{{ GetAllInterfaces | include \"network\" \"100.64.0.0/10\" | attr \"address\" }}"{% endraw %}
+
+# Réseau miroir : Windows et Ubuntu partagent les ports de 100.64.0.3. L'agent Windows tient 4646 et sa plage
+# dynamique tant que le client Linux n'est pas prouvé ; celui-ci prend d'autres ports (docs/erreurs_connues/wsl.md).
+ports {
+  http = {{ nomad_port_http }}
+}
+{% else %}
 bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
+{% endif %}
 
 {% if inventory_hostname in groups['nomad_serveurs'] %}
 server {
@@ -32,6 +44,11 @@ client {
   node_class = "{{ nomad_classe }}"
   node_pool  = "{{ 'portable' if nomad_classe == 'portable' else 'default' }}"
   servers    = ["{{ nomad_serveur_adresse }}"]
+{% if nomad_wsl | default(false) %}
+  network_interface = {% raw %}"{{ GetAllInterfaces | include \"network\" \"100.64.0.0/10\" | attr \"name\" }}"{% endraw %}
+  min_dynamic_port  = {{ nomad_port_dynamique_min }}
+  max_dynamic_port  = {{ nomad_port_dynamique_max }}
+{% endif %}
 
   reserved {
     # [R-18] plafond CPU de la machine : puissance mesurée par Nomad x (100 - plafond) %

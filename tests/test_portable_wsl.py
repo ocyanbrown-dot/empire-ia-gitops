@@ -74,3 +74,10 @@ def test_distro_demarre_par_l_utilisateur_jamais_system():
     p = planif[0]["community.windows.win_scheduled_task"]
     assert p["username"] == "{{ ansible_user }}" and p["logon_type"] == "s4u"
     assert {"boot", "logon"} <= {t["type"] for t in p["triggers"]}
+
+
+def test_installation_bornee_sans_store():
+    taches = yaml.safe_load(lire("tasks/wsl.yml"))
+    inst = [t for t in taches if "--install" in str(t.get("ansible.windows.win_command", ""))][0]
+    assert "--web-download" in inst["ansible.windows.win_command"]
+    assert int(inst.get("retries", 0)) <= 1 and int(inst["timeout"]) <= 900
