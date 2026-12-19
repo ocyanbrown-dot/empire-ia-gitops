@@ -14,4 +14,6 @@
 - slo/backstage.yaml : objectif de Sloth backstage-catalogue (99 %), sonde slo-backstage (verite_slo).
 - docs/SLO_MODULES.json, fiche 110 : preuve complète (installe/demarre Nomad backstage, repond backstage-pret, travail
   Sloth, canari deux sondes sur 1 h), champs sans « sonde à poser ».
-- tests/test_backstage_en_service.py : 5 rouges sur main, 5 verts ici. Refs #624.
+- backstage-image : HOME et DOCKER_CONFIG de godadmin dans la tâche image (panne connue 31, code 125).
+- Ordre du poussage : job backstage sain et compte du catalogue exact d'abord, sondes Gatus ensuite (panne 34).
+- tests/test_backstage_en_service.py : 6 rouges sur main, 6 verts ici. Refs #624.

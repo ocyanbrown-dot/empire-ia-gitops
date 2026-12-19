@@ -98,3 +98,11 @@ def test_fiche_110_complete_et_preuve_nommee():
     for nom in ("backstage-canari", "backstage-temoin"):
         assert 'name="%s"' % nom in p["canari"]["promql"]
     assert "=~" not in json.dumps(p)
+
+
+def test_construction_de_l_image_avec_le_home_de_godadmin():
+    """Panne connue 31 : sous raw_exec, HOME=/root ; « docker buildx build --file » sort en 125 (greffon introuvable)."""
+    job = lire("nomad/jobs/backstage-image.nomad.hcl")
+    tache = job[job.index('task "image"'):]
+    assert 'user = "godadmin"' in tache
+    assert 'HOME          = "/home/godadmin"' in tache and 'DOCKER_CONFIG = "/home/godadmin/.docker"' in tache

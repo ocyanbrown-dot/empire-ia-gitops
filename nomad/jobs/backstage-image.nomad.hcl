@@ -128,6 +128,13 @@ job "backstage-image" {
                 "${NOMAD_ALLOC_DIR}/app"]
       }
 
+      # Panne connue 31 : raw_exec garde le HOME de l'agent Nomad (root) ; le CLI Docker lancé en godadmin ne peut pas lire
+      # /root/.docker, ne charge plus le greffon buildx et refuse « --file » (code 125, vu le 19/12 23:37Z).
+      env {
+        HOME          = "/home/godadmin"
+        DOCKER_CONFIG = "/home/godadmin/.docker"
+      }
+
       kill_timeout = "60s"
 
       # Le CLI attend ; le travail est fait par le démon Docker (BuildKit), hors de la mesure de Nomad.
