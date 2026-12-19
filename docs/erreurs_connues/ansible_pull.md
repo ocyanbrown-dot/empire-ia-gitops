@@ -12,6 +12,7 @@ ligne « # renovate: ». Aucune version n'a changé dans cette PR (0.3.55, derni
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Une version de Mitogen ne connaît pas la version d'ansible-core | Mitogen suit chaque ansible-core par une liste de versions permises | toute montée de l'un sans l'autre | oui : ansible-core 2.21.7 figé | 4 | 3 | 2 | canari avant activation ; un passage qui sort autrement qu'en 0, 2 ou 75 coupe Mitogen (.coupe) | canari du rôle | notes de version de Mitogen (titres seulement) |
 | 2 | VPS et tour sur deux versions de Mitogen | deux variables (gitops_mitogen_version, ansible_pull_tour_mitogen_version) | toute PR qui n'en monte qu'une | oui | 2 | 2 | 2 | les deux sont annotées pour Renovate (même depName, même PR groupée) | à écrire | notre installation |
+| 3 | Rôle qui lit le fichier d'un autre rôle (plafonds de roles/eau/defaults/main.yml) pas rejoué quand ce fichier change | roles_a_jouer.py ne voyait que les fichiers du rôle lui-même | notre script (jusqu'au 19/12) | oui : rôles nomad et portable_windows | 3 | 4 | 4 | un rôle du play qui nomme le chemin entier du fichier changé est rejoué | essai du script (cas « fichier d'un autre rôle lu par ra ») et tests/test_nomad_plafonds.py::test_role_rejoue_quand_le_fichier_lu_change | notre installation |
 
 Pannes rencontrées après l'installation (la base reste vivante) :
 

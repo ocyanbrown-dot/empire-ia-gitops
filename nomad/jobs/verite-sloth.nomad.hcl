@@ -96,6 +96,9 @@ job "verite-sloth" {
 
       config {
         image        = "ghcr.io/slok/sloth:${local.sloth_image}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
         network_mode = "host"
         args = ["server",
                 "--prometheus-address=${local.prometheus_url}",

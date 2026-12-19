@@ -97,6 +97,9 @@ job "graphiti" {
 
       config {
         image = "zepai/knowledge-graph-mcp:${local.graphiti_image_mcp}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
         # Réseau de l'hôte, comme l'ancien compose : le serveur joint FalkorDB (127.0.0.1:16379), la passerelle GLM par
         # le tunnel (127.0.0.1:25798) et Ollama de la tour, et n'écoute que sur l'adresse du maillage.
         network_mode = "host"
