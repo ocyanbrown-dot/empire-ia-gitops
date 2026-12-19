@@ -295,3 +295,26 @@ def test_deploiement_donne_les_adresses_du_maillage(charger):
         assert '%s, "{{ %s }}"' % (opt, var) in b, opt
     for f in (FLUX, "roles/prefect_worker/defaults/main.yml", "roles/prefect_worker/tasks/bertopic.yml"):
         assert "0.0.0.0" not in _texte(f), f
+
+
+def test_liste_des_exclusions_uv_une_ligne_par_paquet(tmp_path):
+    """Molecule 19/12 09:01Z : uv refusait « Unnamed requirements are not allowed as exclusions » parce que la liste
+    était écrite sur une seule ligne avec des « \\n » littéraux. La tâche réelle est jouée par ansible-playbook."""
+    import shutil
+    import subprocess
+    import pytest
+    import yaml
+    if not shutil.which("ansible-playbook"):
+        pytest.skip("ansible-playbook absent")
+    taches = yaml.safe_load(open(os.path.join(RACINE, "roles/prefect_worker/tasks/main.yml"), encoding="utf-8"))
+    t = [x for x in taches if "Paquets écartés" in x.get("name", "")][0]
+    copie = dict(t["ansible.builtin.copy"], dest=str(tmp_path / "exclus.txt"))
+    pb = [{"hosts": "localhost", "gather_facts": False,
+           "vars": {"prefect_bertopic_exclus": ["sentence-transformers", "hdbscan", "umap-learn", "llvmlite"]},
+           "tasks": [{"ansible.builtin.copy": copie}]}]
+    f = tmp_path / "pb.yml"
+    f.write_text(yaml.safe_dump(pb, allow_unicode=True), encoding="utf-8")
+    r = subprocess.run(["ansible-playbook", "-i", "localhost,", "-c", "local", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout[-500:]
+    assert (tmp_path / "exclus.txt").read_text().split() == ["sentence-transformers", "hdbscan", "umap-learn", "llvmlite"]
+    assert "\\" not in (tmp_path / "exclus.txt").read_text()

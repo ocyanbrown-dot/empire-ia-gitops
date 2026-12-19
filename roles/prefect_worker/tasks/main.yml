@@ -57,8 +57,12 @@
 - name: Paquets écartés de l'installation légère de BERTopic (sentence-transformers, torch, umap-learn, hdbscan, numba)
   ansible.builtin.copy:
     dest: "{{ prefect_bertopic_fichier_exclus }}"
+    # Une ligne par paquet. Pas de join('\n') : dans un bloc YAML, Ansible garde le \n tel quel, et uv lit alors une
+    # seule ligne comme un chemin (« Unnamed requirements are not allowed as exclusions », Molecule du 19/12 09:01Z).
     content: |
-      {{ prefect_bertopic_exclus | join('\n') }}
+      {% for paquet in prefect_bertopic_exclus %}
+      {{ paquet }}
+      {% endfor %}
     mode: "0644"
   when: prefect_bertopic_ici | bool
 
