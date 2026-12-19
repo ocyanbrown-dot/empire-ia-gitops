@@ -1745,7 +1745,7 @@
    "verificateur": "Gatus, sonde externe maillage-paires (lit le fichier daté, pas Headscale)",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
+   "sonde_sante": "headscale-sante",
    "sonde_slo": "",
    "raison_d_etre": "Être le serveur du maillage qui relie le VPS, la tour et le portable (registre : serveur du maillage) ; PIECES_MAISON lui confie le travail des anciennes pièces maillage_*, ruche_* et jumeler_*.",
    "mission": "Headscale fait X = chaque paire de machines du maillage se joint par tailscale ping.",
@@ -1762,16 +1762,16 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"maillage-paires\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-paires\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"headscale-sante\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"headscale-sante\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-paires\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-paires\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"headscale-sante\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"headscale-sante\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-paires\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-paires\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"headscale-sante\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"headscale-sante\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le résultat mesuré par maillage-paires"

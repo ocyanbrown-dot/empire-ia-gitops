@@ -1,3 +1,11 @@
+## Sondes réelles, lot 2 : Headscale nomme la sonde officielle déjà posée (FOCUS point 6, issue #238)
+
+La fiche 37 (Headscale) nommait maillage-paires, sonde jamais posée : le module restait DÉCIDÉ. headscale-sante
+(Gatus sur l'API officielle /health de Headscale, rôle gatus_preuves) le sonde déjà et était verte le 19/12 11:52Z ; la
+fiche la nomme pour installe, demarre et repond (champ sonde_sante). Elle prouve RÉPOND au plus ; la preuve travail
+reste à poser. Les autres sondes candidates ont été écartées : non posées par le dépôt, pièces maison, ou mesure pas
+encore prouvée (cAdvisor INSTALLÉ). Test rouge puis vert : tests/test_sondes_modules_lot2.py.
+
 ## Alertmanager : ntfy borné à 4 alertes par message, objectifs sans NaN (FOCUS point 6, issue #238)
 
 Deux causes vérifiées qui gardent Alertmanager (358) à RÉPOND : 28 refus de ntfy code 40041 (message trop long, lu dans

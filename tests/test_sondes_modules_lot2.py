@@ -1,0 +1,30 @@
+"""Lot 2 des sondes réelles (coordination 19/12 08:59Z, « une sonde réelle par module, pas de faux vert »).
+Une fiche qui nomme une sonde jamais posée reste DÉCIDÉ. Quand une sonde officielle posée par le dépôt mesure déjà
+ce module, la fiche la nomme : Headscale (37) nommait maillage-paires, jamais posée, alors que headscale-sante
+(Gatus sur l'API officielle /health de Headscale, rôle gatus_preuves, 54-maillage.yaml.j2) le sonde déjà.
+Une sonde /health prouve RÉPOND au plus : la preuve travail reste à poser.
+
+Rouge sur main : la fiche 37 nomme encore maillage-paires pour installe, demarre et repond."""
+import json
+import os
+
+from conftest import RACINE
+
+# numéro de fiche -> (sonde posée qui le mesure, gabarit Gatus qui la pose)
+SONDES = {37: ("headscale-sante", "roles/gatus_preuves/templates/54-maillage.yaml.j2")}
+
+
+def lire(*chemin):
+    with open(os.path.join(RACINE, *chemin), encoding="utf-8") as f:
+        return f.read()
+
+
+def test_les_fiches_nomment_la_sonde_officielle_deja_posee():
+    fiches = {f["numero"]: f for f in json.loads(lire("docs/SLO_MODULES.json"))["modules"]}
+    for numero, (sonde, gabarit) in SONDES.items():
+        assert f"- name: {sonde}\n" in lire(gabarit), (numero, sonde)
+        preuve = fiches[numero]["preuve"]
+        for niveau in ("installe", "demarre", "repond"):
+            assert f'name=\\"{sonde}\\"' in json.dumps(preuve[niveau]), (numero, niveau)
+        assert "== 1" in preuve["repond"]["promql"]
+        assert "sloth" not in preuve["travail"], "une sonde /health ne prouve pas le travail"
