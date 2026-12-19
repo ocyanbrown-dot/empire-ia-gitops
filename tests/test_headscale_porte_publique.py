@@ -147,3 +147,13 @@ def test_liens_et_paquet_de_caddy_verifiables():
     assert re.search(r"ansible\.builtin\.apt:\n\s+name: caddy\n", t)
     assert "Pin: version {{ caddy_version }}" in t and "/etc/apt/preferences.d/caddy" in t
     assert t.index("/etc/apt/preferences.d/caddy") < t.index("ansible.builtin.apt:")
+
+
+def test_connexion_jamais_en_extra_vars(charger):
+    """CAPA du 19/12 22:52Z : « -e ansible_host=192.168.0.98 » pour portable2 a aussi redirigé la lecture de la clé
+    déléguée au VPS (delegate_to: vps) vers portable2 : « File not found headscale_preauth.key ». Une variable de la
+    ligne de commande s'impose à tous les hôtes ; l'adresse d'un hôte va dans host_vars."""
+    regles = charger("ci/regles/regles.py")
+    assert regles.TESTS["connexion_jamais_en_extra_vars"](RACINE) == []
+    hv = _yaml("host_vars/empire-ia-portable2.yml") or {}
+    assert hv.get("ansible_host") == "192.168.0.98"
