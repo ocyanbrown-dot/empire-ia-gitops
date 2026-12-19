@@ -34,3 +34,13 @@
   tests/test_eau_reveil_heartbeat.py), leurs lignes de ci/verifs.sh et de ci/regles/pieces_depot.txt, les tâches qui
   branchaient la source monitor d'approfondissement. Copies du VPS retirées par le rôle (state: absent).
 - Les tâches cron heartbeat-ame et approfondissement restent en pause (rien de supprimé dans jobs.json).
+
+## 19/12 07:45Z : squelette, lot 11, Langfuse lu par son API v4, la porte du jour par appelant (FOCUS point 2)
+- Cause lue (Ocyan 07:14Z « pourquoi le Langfuse voit aucun appel ? ») : le Langfuse de la tour est en v4 (file
+  v4_legacy_api_usage, 172 ingestions OTel par heure dans etat/diag_langfuse_tour.txt). En v4 (events_only), l'ancienne
+  GET /api/public/observations répond 404 et l'ancienne table ClickHouse « observations » n'est plus écrite. La preuve
+  du proxy (« Langfuse illisible (HTTPError) »), squelette.py et appels_repetes.py lisaient ces deux voies : 0 toujours.
+- Les trois lisent maintenant l'API officielle Observations v2 (/api/public/v2/observations, pagination meta.cursor) ;
+  la preuve écrit le code HTTP quand Langfuse refuse. squelette.txt ajoute la porte du jour par appelant.
+- Cache : Redis exact du proxy, 41 lectures servies sur 433 depuis son démarrage (passage_oblige.txt 07:00 UTC) ;
+  le cache Prefect INPUTS est à 0 parce qu'aucune tâche « muscle » n'a tourné en 7 jours.

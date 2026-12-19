@@ -23,3 +23,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 |---|---|---|---|
 | 19/12 | 11 passages du modèle en même temps au premier envoi d'Alertmanager | un groupe par alerte et machine | lot 8b : un seul groupe (verificateur), tests/test_alertes_hermes.py |
 | 19/12 | — (retrait) | gate_heartbeat.sh et approfondissement_sujet.sh remplacés par la route « alertes » | scripts retirés du dépôt et du VPS (production_flux_scripts_retires), tests/test_alertes_hermes.py::test_pieces_maison_remplacees_retirees |
+| 19/12 | squelette.txt écrit « Langfuse 0 » chaque jour, 0 groupe répété vu dans Langfuse | squelette.py et appels_repetes.py lisaient l'ancienne table ClickHouse « observations », que Langfuse v4 (events_only) n'écrit plus | lecture par l'API officielle Observations v2 (/api/public/v2/observations), clés du projet lues dans passage-langfuse.env ; ligne « porte du jour par appelant » ajoutée, tests/test_langfuse_v4_lecture.py |

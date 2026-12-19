@@ -3,8 +3,8 @@
 fois, il est automatiquement transformé en squelette »).
 
 Sources (modules officiels, rien d'inventé) :
-  1. Langfuse (langfuse/langfuse), sur la tour : chaque génération tracée (table ClickHouse observations, type GENERATION),
-     regroupée par nom + empreinte MD5 de l'entrée, sur 7 jours.
+  1. Langfuse v4 (langfuse/langfuse), sur la tour : chaque génération tracée, lue par l'API officielle Observations v2
+     (/api/public/v2/observations, type GENERATION), regroupée par nom + modèle + empreinte MD5 de l'entrée, sur 7 jours.
   2. La porte LLM (porte/logs/porte.jsonl) : champ « empreinte » de chaque appel, sur 7 jours.
 Un appel vu 2 fois ou plus = candidat. Le rapport dit quoi, combien, qui l'appelle ; la conversion en code se fait par
 le cache Prefect INPUTS (mêmes entrées = même résultat, sans modèle) puis par DSPy + GEPA une fois le juge vert.
@@ -12,11 +12,16 @@ le cache Prefect INPUTS (mêmes entrées = même résultat, sans modèle) puis p
   appels_repetes.py            rapport -> ~/empire-ia/etat/appels_repetes.json et .txt ; sonde Gatus reel-appels-repetes
   appels_repetes.py --tester   essais sans réseau ; imprime REPETES_OK
 """
+import base64
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import Counter, defaultdict
 
 HOME = os.path.expanduser("~")
@@ -25,32 +30,81 @@ SORTIE = os.path.join(E, "etat/appels_repetes")
 PORTE = os.path.join(E, "porte/logs/porte.jsonl")
 POINTEUR = os.path.join(HOME, ".config/empire/gatus_pointer.sh")
 JOURS = 7
-REQUETE = """SELECT name, coalesce(provided_model_name, '') AS modele, lower(hex(MD5(coalesce(input, '')))) AS h,
- count() AS n, any(substring(coalesce(input, ''), 1, 160)) AS extrait
-FROM observations WHERE type = 'GENERATION' AND start_time > now() - INTERVAL %d DAY
-GROUP BY name, modele, h HAVING n >= 2 ORDER BY n DESC LIMIT 40 FORMAT JSONEachRow""" % JOURS
+LANGFUSE = os.environ.get("LANGFUSE_VPS", "http://127.0.0.1:13100")  # Langfuse de la tour, tunnel langfuse-vers-vps
+CLES = os.path.join(HOME, ".config/empire/passage-langfuse.env")      # clés du projet, écrites par le rôle passage_litellm
+PAGES_MAX = 50
+
+
+def lire_json(url, entetes=None, delai=30):
+    rq = urllib.request.Request(url, headers=entetes or {})
+    with urllib.request.urlopen(rq, timeout=delai) as r:
+        return r.status, json.loads(r.read().decode() or "{}")
+
+
+def cles_langfuse(chemin=CLES):
+    vals = {}
+    try:
+        for ligne in open(chemin, encoding="utf-8"):
+            if "=" in ligne and not ligne.lstrip().startswith("#"):
+                k, v = ligne.strip().split("=", 1)
+                vals[k] = v.strip().strip('"')
+    except OSError:
+        pass
+    return (os.environ.get("LANGFUSE_PUBLIC_KEY") or vals.get("LANGFUSE_PUBLIC_KEY", ""),
+            os.environ.get("LANGFUSE_SECRET_KEY") or vals.get("LANGFUSE_SECRET_KEY", ""))
+
+
+def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CLES):
+    """-> (générations, cause ou None). API officielle Observations v2 de Langfuse (/api/public/v2/observations).
+    Le Langfuse de la tour est en v4 (mode events_only par défaut) : plus rien n'est écrit dans l'ancienne table
+    ClickHouse « observations » que ce script lisait avant le 19/12, d'où « Langfuse 0 » chaque jour (guide officiel
+    « upgrade v3 to v4 »). Pagination par meta.cursor ; une page vide avec un curseur n'est pas la fin."""
+    lire = lire or lire_json
+    pub, sec = cles_langfuse(chemin_cles)
+    if not (pub and sec):
+        return [], "clés Langfuse absentes (%s)" % chemin_cles
+    auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
+    tout, curseur = [], None
+    for _ in range(PAGES_MAX):
+        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": champs, "limit": 1000}
+        if curseur:
+            q["cursor"] = curseur
+        try:
+            _, d = lire("%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q)), auth, 60)
+        except urllib.error.HTTPError as e:
+            return tout, "Langfuse HTTP %d sur /api/public/v2/observations" % e.code
+        except (OSError, ValueError) as e:
+            return tout, "Langfuse injoignable : %s" % type(e).__name__
+        tout += d.get("data") or []
+        curseur = (d.get("meta") or {}).get("cursor")
+        if not curseur:
+            return tout, None
+    return tout, "Langfuse : plus de %d pages, lecture coupée" % PAGES_MAX
+
+
+def grouper(observations):
+    """-> candidats Langfuse : même nom + même modèle + même entrée (empreinte MD5) vus 2 fois ou plus."""
+    n, ex, cle = Counter(), {}, {}
+    for o in observations:
+        entree = o.get("input")
+        entree = entree if isinstance(entree, str) else json.dumps(entree, ensure_ascii=False, sort_keys=True)
+        modele = o.get("providedModelName") or o.get("provided_model_name") or o.get("model") or ""
+        k = (o.get("name") or "(sans nom)", modele, hashlib.md5((entree or "").encode()).hexdigest())
+        n[k] += 1
+        ex.setdefault(k, (entree or "")[:160])
+    return [{"source": "langfuse", "nom": k[0], "modele": k[1], "empreinte": k[2], "n": c, "extrait": ex[k]}
+            for k, c in n.most_common(40) if c >= 2]
+
+
+def iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
 def langfuse():
-    """-> (liste de candidats, cause d'échec ou None). Lecture seule, par la commande officielle clickhouse-client."""
-    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "tour", "docker", "exec", "-i",
-           "langfuse-clickhouse-1", "sh", "-c",
-           'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD"']
-    try:
-        r = subprocess.run(cmd, input=REQUETE, capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return [], "Langfuse injoignable : %s" % type(e).__name__
-    if r.returncode != 0:
-        return [], "Langfuse (ClickHouse) code %d : %s" % (r.returncode, (r.stderr or r.stdout).strip()[-200:])
-    out = []
-    for ligne in r.stdout.splitlines():
-        try:
-            d = json.loads(ligne)
-        except ValueError:
-            continue
-        out.append({"source": "langfuse", "nom": d.get("name") or "(sans nom)", "modele": d.get("modele"),
-                    "empreinte": d.get("h"), "n": int(d.get("n", 0)), "extrait": d.get("extrait", "")})
-    return out, None
+    """-> (liste de candidats, cause d'échec ou None), sur 7 jours. Lecture seule."""
+    now = time.time()
+    obs, cause = generations(iso(now - JOURS * 86400), iso(now), "core,basic,io,model")
+    return grouper(obs), cause
 
 
 def porte(lignes, maintenant):
@@ -167,8 +221,9 @@ def tester():
     if [x["empreinte"] for x in p] != ["a"] or p[0]["n"] != 2 or p[0]["appelants"] != {"texte": 2} \
             or p[0]["servis"] != 1 or "servis par le modèle" not in ligne_groupe(p[0]):
         ko.append("porte:%s" % p)
-    if "HAVING n >= 2" not in REQUETE or "GENERATION" not in REQUETE:
-        ko.append("requete")
+    g = grouper([{"name": "j", "input": "x"}, {"name": "j", "input": "x"}, {"name": "j", "input": "y"}])
+    if len(g) != 1 or g[0]["n"] != 2:
+        ko.append("grouper:%s" % g)
     print("REPETES_OK" if not ko else "REPETES_KO " + " ".join(ko))
     return 0 if not ko else 3
 
