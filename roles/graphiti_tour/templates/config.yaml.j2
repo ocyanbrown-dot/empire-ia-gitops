@@ -1,5 +1,6 @@
 # Géré par GitOps (rôle graphiti_tour). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
 # Configuration officielle du serveur MCP de Graphiti (getzep/graphiti, mcp_server/config/config.yaml), mêmes clés.
+# Rendue par le rôle dans la variable Nomad nomad/jobs/graphiti (config_yaml), écrite par Nomad dans le job graphiti.
 # Aucun secret ici : le mot de passe de FalkorDB arrive par la variable FALKORDB_PASSWORD (fichier 0600 de la tour).
 # Les clés « api_key » ci-dessous ne sont pas des secrets : agentgateway et Ollama n'en demandent aucune, le client
 # OpenAI officiel exige seulement une valeur non vide.

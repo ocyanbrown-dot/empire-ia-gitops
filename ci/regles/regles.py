@@ -556,7 +556,7 @@ def t_parallele_systeme(racine):
 
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
-A_MIGRER_MAX = 21  # taille de la liste figée le 18/12 ; elle ne peut que descendre
+A_MIGRER_MAX = 19  # 21 figés le 18/12 ; 19 le 19/12 (preuve de Graphiti en job Nomad) ; elle ne peut que descendre
 CATEGORIES_HORS_NOMAD = ("fichiers-machine", "sonde-noyau", "cerveau-hermes", "entree-internet")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
 RE_UNITE_TACHE = re.compile(r"(?:dest: [^ ]*systemd/(?:system|user)/|nom: )([A-Za-z0-9@._-]+\.(?:service|timer))\b")

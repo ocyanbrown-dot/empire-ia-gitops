@@ -8671,7 +8671,7 @@
   {
    "numero": 364,
    "module": "Graphiti (mémoire temporelle des faits et des décisions, serveur MCP officiel)",
-   "depot": "getzep/graphiti (Apache-2.0) : image officielle zepai/knowledge-graph-mcp 1.1.5-standalone (graphiti-core 0.32.1) + falkordb/falkordb v4.24.1, figées par empreinte ; rôle graphiti_tour",
+   "depot": "getzep/graphiti (Apache-2.0) : image officielle zepai/knowledge-graph-mcp 1.1.5-standalone (graphiti-core 0.32.1) + falkordb/falkordb v4.24.1, figées par empreinte ; jobs Nomad graphiti (serveur MCP) et graphiti-preuve (preuve), FalkorDB en compose ; rôle graphiti_tour",
    "decision": "décidé",
    "cle_sonde": "graphiti",
    "type": "garde",
@@ -8679,7 +8679,7 @@
    "sli_requete": "battement Gatus graphiti-preuve : poussé vert seulement si, après clear_graph du groupe canari-graphiti puis deux add_memory datés T1 et T2, search_memory_facts rend le fait Alpha avec invalid_at = T2 (à un jour près), le fait Beta sans invalid_at, et la recherche invalid_at_after=T1 retrouve le fait Alpha",
    "slo_seuil": ">= 1 preuve verte par 7 h, aucune preuve rouge",
    "fenetre": "7 h glissantes (battement Gatus ; preuve toutes les 6 h)",
-   "verificateur": "Gatus, sonde externe graphiti-preuve (battement 7 h, rouge tout de suite si la preuve échoue), alimentée par un client MCP indépendant du serveur",
+   "verificateur": "Gatus, sonde externe graphiti-preuve (battement 7 h, rouge tout de suite si la preuve échoue), alimentée par un client MCP indépendant du serveur : job Nomad périodique graphiti-preuve (allocation à part, lit le serveur par le maillage comme Hermes)",
    "canari": "faux fait « Pivert travaille pour Alpha » (T1) remplacé par « Pivert travaille pour Beta » (T2), injecté toutes les 6 h dans le groupe à part canari-graphiti, vidé à chaque passage",
    "sens_attendu": "hausse",
    "sonde_sante": "graphiti-sante",
@@ -8688,14 +8688,14 @@
    "mission": "Graphiti fait X = il rend un fait remplacé marqué invalide avec la date du remplacement, et le fait nouveau valide.",
    "question_live": "La dernière preuve (moins de 7 h) a-t-elle relu le fait remplacé marqué invalide à la bonne date ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour (Docker), conteneur honcho-ollama (nomic-embed-text), agentgateway du VPS par le tunnel glm-vers-tour (GLM flash, quota Ghost), maillage Headscale, tunnel gatus-vers-tour, Gatus",
+   "depend_de": "tour (Docker, client Nomad : jobs graphiti et graphiti-preuve), compose FalkorDB (volume graphiti_falkordb_donnees), conteneur honcho-ollama (nomic-embed-text), agentgateway du VPS par le tunnel glm-vers-tour (GLM flash, quota Ghost), maillage Headscale, tunnel gatus-vers-tour, Gatus",
    "sonde_canari": "graphiti-preuve",
    "osquery": {
     "machines": [
      "tour"
     ],
-    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp'",
-    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp' AND state = 'running'"
+    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp%'",
+    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp%' AND state = 'running'"
    }
   },
   {

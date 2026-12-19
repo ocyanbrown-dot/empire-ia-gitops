@@ -2,17 +2,18 @@
 # Graphiti (getzep/graphiti, Apache-2.0) : mémoire temporelle des faits et des décisions de Hermes, posée À CÔTÉ de Honcho
 # (Honcho reste la mémoire des pairs). Un fait remplacé n'est pas effacé : Graphiti le marque invalide avec sa date
 # (invalid_at). Décidé par : Ocyan 17/12 18:18Z. Serveur MCP officiel du même dépôt (mcp_server), image officielle
-# zepai/knowledge-graph-mcp, base FalkorDB officielle. Tout sur la tour (services lourds), en conteneurs Docker, sans sudo.
+# zepai/knowledge-graph-mcp, base FalkorDB officielle. Tout sur la tour (services lourds), sans sudo.
+# 19/12 (Ocyan 02:32Z, « c'est mieux d'être lancé avec Nomad ») : le serveur MCP et la preuve sont des jobs Nomad
+# (nomad/jobs/graphiti.nomad.hcl et graphiti-preuve.nomad.hcl, image figée là) ; FalkorDB reste dans le compose de la
+# tour tant que le client Nomad ne peut pas monter son volume (docs/erreurs_connues/graphiti_tour.md, ligne 3).
 graphiti_tour_dossier: "{{ ansible_facts.env.HOME }}/.local/share/graphiti"
-graphiti_tour_preuve_dossier: "{{ graphiti_tour_dossier }}/preuve"
-graphiti_tour_projet: graphiti   # nom du projet Docker Compose (conteneurs graphiti-mcp et graphiti-falkordb)
+graphiti_tour_projet: graphiti   # nom du projet Docker Compose (conteneur graphiti-falkordb, et l'ancien graphiti-mcp)
 # Mot de passe de FalkorDB : généré une fois sur la tour, fichier 0600, jamais dans Git.
 graphiti_tour_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti.env"
 
 # Images officielles figées par empreinte (index multi-architecture lu sur Docker Hub le 17/12). Renovate fait monter
-# l'étiquette ET l'empreinte ensemble (renovate.json, motif « étiquette@sha256 »).
-# renovate: datasource=docker depName=zepai/knowledge-graph-mcp
-graphiti_tour_image_mcp: "1.1.5-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597"
+# l'étiquette ET l'empreinte ensemble (renovate.json, motif « étiquette@sha256 »). L'image du serveur MCP est figée
+# dans les deux jobs Nomad (local graphiti_image_mcp), plus ici.
 # Retour à v4.24.1 (18/12, cause relevée par etat/graphiti_cause.txt) : le volume falkordb_donnees contient des écritures
 # de graphe au format d'effets 2, écrites par v4.24.1. FalkorDB 6.2.1 (Valkey comme Redis) ne lit que le format 3 et
 # s'arrête au chargement (« effects buffer is version 2, this build reads 3 », 23 redémarrages). Passer en 6.x demande
@@ -49,15 +50,25 @@ graphiti_tour_ollama_url_forcee: ""
 graphiti_tour_embed_modele: nomic-embed-text
 graphiti_tour_embed_dimensions: 768
 
-# Part de la tour (eau) : chaque conteneur borné.
+# Jobs Nomad du serveur MCP et de la preuve, et la bascule depuis le compose (API officielle de Nomad, sans ACL tant
+# que le maillage reste privé). Variables Nomad « nomad/jobs/<job> » : lues par les gabarits de chaque job seulement.
+graphiti_tour_nomad: "http://{{ nomad_serveur_adresse }}:4646"
+graphiti_tour_job: graphiti
+graphiti_tour_job_tache: graphiti-mcp
+graphiti_tour_job_preuve: graphiti-preuve
+graphiti_tour_ancien_mcp: "{{ graphiti_tour_projet }}-mcp"   # conteneur du compose remplacé par le job graphiti
+graphiti_tour_anciennes_unites: [graphiti-preuve.timer, graphiti-preuve.service]   # remplacées par graphiti-preuve
+graphiti_tour_bascule_essais: 30   # 30 x 10 s pour que Nomad serve /health une fois l'ancien conteneur arrêté
+
+# Part de la tour (eau) : le conteneur de FalkorDB borné (le job Nomad borne le serveur MCP).
 graphiti_tour_cpus: "1.0"
 graphiti_tour_memoire: 1g
 
-# Preuve de travail (charte, niveau 5) : un épisode d'essai écrit puis remplacé, relu avec sa date de validité.
+# Preuve de travail (charte, niveau 5) : un épisode d'essai écrit puis remplacé, relu avec sa date de validité. Job
+# Nomad périodique graphiti-preuve (heure et arguments dans le job ; tests/test_graphiti_nomad.py vérifie qu'ils
+# valent ces valeurs).
 graphiti_tour_preuve_groupe: canari-graphiti
-graphiti_tour_preuve_heure: "*-*-* 00/6:17:00"   # toutes les 6 h
 graphiti_tour_preuve_attente_s: 1500             # temps laissé à GLM flash pour traiter les deux épisodes
-graphiti_tour_preuve_sortie: "{{ graphiti_tour_dossier }}/preuve.txt"
 
 # Gatus (VPS) : sonde de santé (maillage) et battement de la preuve (poussé par la tour, tunnel gatus-vers-tour).
 graphiti_tour_vps: vps
