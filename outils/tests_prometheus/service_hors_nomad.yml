@@ -1,0 +1,31 @@
+# [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : une unité systemd qui devient active
+# sur une machine alors qu'elle ne l'était pas la veille, hors du socle, est un service lancé hors de Nomad (le travail
+# lancé par Nomad n'est pas une unité systemd). Lu par le collecteur systemd officiel de node_exporter (job Nomad
+# node-exporter). Pas d'alerte le premier jour d'une machine (aucune mesure la veille) ni pour le socle.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # Mesurée depuis plus d'un jour.
+      - series: 'node_systemd_unit_state{machine="vps",name="cron.service",state="active",type="simple"}'
+        values: '1x1800'
+      # Nouveau service hors Nomad, actif depuis la fin du 1er jour.
+      - series: 'node_systemd_unit_state{machine="vps",name="nouveau-travail.service",state="active",type="simple"}'
+        values: '_x1500 1x300'
+      # Socle : l'agent Nomad redémarré ne compte pas.
+      - series: 'node_systemd_unit_state{machine="vps",name="nomad.service",state="active",type="simple"}'
+        values: '_x1500 1x300'
+      # Tour mesurée depuis peu : aucune alerte avant une journée de mesure.
+      - series: 'node_systemd_unit_state{machine="tour",name="netdata.service",state="active",type="simple"}'
+        values: '_x1500 1x300'
+    alert_rule_test:
+      - eval_time: 1d2h
+        alertname: ServiceHorsNomad
+        exp_alerts:
+          - exp_labels: {severity: ticket, objectif: tout-dans-nomad, machine: vps, name: nouveau-travail.service, state: active, type: simple}
+            exp_annotations:
+              summary: "nouveau-travail.service est actif sur vps depuis plus de 30 min sans être un job Nomad ni du socle ([F-27]) : le passer en job Nomad."
+      - eval_time: 20h
+        alertname: ServiceHorsNomad
+        exp_alerts: []
