@@ -110,3 +110,11 @@ def test_cibles_prometheus_et_files_prefect_lues():
     for t in taches:
         if "ansible.builtin.uri" in t:
             assert t.get("failed_when") is False and t["ansible.builtin.uri"].get("timeout"), t.get("name")
+
+
+def test_series_cpu_du_portable_lues():
+    """19/12 22:17 ET : cible windows du portable « up », mais aucune série portable de machine:cpu_travail:pourcent.
+    garde_derive.yml lit les noms des séries windows_cpu* reçues, pour lire la cause au lieu de la supposer."""
+    taches = yaml.safe_load(open(RACINE + "/roles/verite/tasks/garde_derive.yml", encoding="utf-8"))
+    urls = " ".join(str((t.get("ansible.builtin.uri") or {}).get("url", "")) for t in taches)
+    assert "windows_cpu" in urls and "__name__" in urls

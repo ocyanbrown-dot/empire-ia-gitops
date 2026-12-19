@@ -68,3 +68,16 @@ Prefect, pools et files (lus dans {{ verite_prefect_api }}) :
   file eau/{{ q.name }} : {{ q.status | default('?') }}, dernier appel d'un worker {{ ((q.last_polled[:19] | replace('T', ' ')) ~ ' UTC') if q.last_polled else 'jamais' }}{{ ', en pause' if q.is_paused | default(false) else '' }}
 {%   endfor %}
 {% endif %}
+
+Séries de CPU reçues du portable (job windows, lues dans Prometheus) :
+{% if verite_derive_series_portable.status | default(0) != 200 %}
+  NON MESURÉ (statut {{ verite_derive_series_portable.status | default('?') }})
+{% else %}
+{%   set series = (verite_derive_series_portable.json | default({})).get('data', {}).get('result', []) %}
+{%   if not series %}
+  aucune série windows_cpu* reçue
+{%   endif %}
+{%   for r in series %}
+  {{ r.metric.__name__ }} (machine={{ r.metric.machine | default('?') }}) : {{ r.value[1] }} séries
+{%   endfor %}
+{% endif %}
