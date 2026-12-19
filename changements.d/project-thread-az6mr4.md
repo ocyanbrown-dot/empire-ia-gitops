@@ -1,3 +1,12 @@
+## 19/12 09:00Z : session charte, garde_derive.txt dit ce qui retient chaque module (FOCUS point 4, point 6)
+
+Règle 11 de la charte (Ocyan 19/12 06:14Z) : pousser un module jusqu'à EN SERVICE commence par lire ce qui le retient.
+Lu à 08:49:31Z : Alertmanager (358) et Prometheus (357) restent à RÉPOND, sans que le rapport dise pourquoi.
+- roles/verite : garde_derive.txt liste chaque preuve fausse par module (empire:preuve:ok == 0), le budget d'erreur
+  restant de chaque objectif de Sloth, les envois ratés d'Alertmanager par récepteur sur 6 h et les appels à GitHub
+  d'alertmanager-to-github par statut sur 6 h.
+- Test : tests/test_pousse_en_service.py::test_garde_derive_dit_ce_qui_retient_chaque_module.
+
 ## 19/12 06:55Z : session charte, preuve nommée pour 186 modules décidés (FOCUS point 4, point 6)
 
 Règle 11 de la charte (Ocyan 19/12 06:14Z) : un module sans preuve nommée commence par sa preuve.

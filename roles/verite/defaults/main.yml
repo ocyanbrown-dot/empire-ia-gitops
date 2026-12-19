@@ -230,6 +230,11 @@ verite_niveaux_requetes:
   # 19/12 05:13Z : preuves Gatus de 34, 268 et 361 illisibles ; séries réellement reçues lues, cause jamais supposée.
   gatus: 'count by (name) (gatus_results_total{name=~"langfuse.*|sauvegarde-restic|garde-final-kanban|preuve-renovate-tableau|ntfy"})'
   gatus_jauge: 'count(gatus_results_endpoint_success)'
+  # Règle 11 (Ocyan 19/12 06:14Z) : ce qui retient chaque module sous EN SERVICE, lu et jamais supposé.
+  preuves_fausses: 'empire:preuve:ok == 0'
+  budgets: 'slo:period_error_budget_remaining:ratio'
+  envois_rates: 'sum by (receiver, integration) (increase(alertmanager_notifications_failed_total[6h]))'
+  appels_github: 'sum by (api, status) (increase(github_api_requests_total[6h]))'
 
 # Squelette (Ocyan 17/12 13:20) : route webhook « alertes » de Hermes, sur l'adresse du maillage du VPS (comme
 # node_exporter). Secret écrit sur le VPS par le rôle hermes_config.
