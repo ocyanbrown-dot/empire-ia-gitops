@@ -85,4 +85,24 @@ def test_battements_remplaces_par_la_route_en_pause():
     travail part deux fois au modèle."""
     d = yaml.safe_load(lire("roles/production_flux/defaults/main.yml"))
     assert {"heartbeat-ame", "approfondissement"} <= set(d["production_flux_pauses"])
-    assert d["production_flux_approfondissement_monitor"] is False  # plus de source monitor maison à brancher
+
+
+MAISON_RETIREES = ["roles/production_flux/files/hermes/gate_heartbeat.sh",
+                   "roles/production_flux/files/hermes/approfondissement_sujet.sh",
+                   "roles/production_flux/files/essai_gate_heartbeat.sh",
+                   "roles/production_flux/files/essai_approfondissement_sujet.sh"]
+
+
+def test_pieces_maison_remplacees_retirees():
+    """Oui d'Ocyan 19/12 07:04Z : « tu peux retirer Gate Heartbeat et tu peux retirer Approfondissement Sujet. En autant
+    qu'on a leur remplaçant ». Remplaçant prouvé : route « alertes » (heartbeat.jsonl 06:31Z, 06:32Z) ; 0 tâche cron de
+    Hermes avec modèle depuis 06:47Z. Retirés du dépôt (Git les garde), de la liste des pièces et du VPS."""
+    for f in MAISON_RETIREES:
+        assert not os.path.exists(os.path.join(RACINE, f)), f
+    assert not any(os.path.basename(f) in lire("ci/verifs.sh") for f in MAISON_RETIREES)
+    assert not any(f in lire("ci/regles/pieces_depot.txt") for f in MAISON_RETIREES)
+    t = lire("roles/production_flux/tasks/main.yml")
+    assert "production_flux_approfondissement_monitor" not in t
+    assert "production_flux_scripts_retires" in t  # copies du VPS retirées (state: absent)
+    d = yaml.safe_load(lire("roles/production_flux/defaults/main.yml"))
+    assert set(d["production_flux_scripts_retires"]) == {"gate_heartbeat.sh", "approfondissement_sujet.sh"}

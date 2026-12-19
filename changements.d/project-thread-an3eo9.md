@@ -25,3 +25,12 @@
   la source monitor maison d'approfondissement n'est plus branchée. Leur sonde Gatus « battements » passera au rouge,
   comme strangler-executeur au lot 5 (sondes orphelines : #153).
 - Pannes connues [R-15] : docs/erreurs_connues/production_flux.md (nouveau).
+
+## 19/12 07:10Z : squelette, lot 10, pièces maison gate_heartbeat.sh et approfondissement_sujet.sh retirées (FOCUS point 5)
+- Oui d'Ocyan 19/12 07:04Z : « tu peux retirer Gate Heartbeat et tu peux retirer Approfondissement Sujet. En autant
+  qu'on a leur remplaçant ». Remplaçant prouvé : route webhook « alertes » de Hermes (analyses 06:31Z et 06:32Z dans
+  heartbeat.jsonl), 0 tâche cron de Hermes avec modèle depuis 06:47Z.
+- Retirés du dépôt (Git les garde) : les 2 scripts, leurs essais (essai_gate_heartbeat.sh, essai_approfondissement_sujet.sh,
+  tests/test_eau_reveil_heartbeat.py), leurs lignes de ci/verifs.sh et de ci/regles/pieces_depot.txt, les tâches qui
+  branchaient la source monitor d'approfondissement. Copies du VPS retirées par le rôle (state: absent).
+- Les tâches cron heartbeat-ame et approfondissement restent en pause (rien de supprimé dans jobs.json).

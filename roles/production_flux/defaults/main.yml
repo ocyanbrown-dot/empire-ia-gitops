@@ -21,5 +21,7 @@ production_flux_reparer: false
 # pannes, trouver la cause) part maintenant d'une alerte NOUVELLE d'Alertmanager par la route webhook « alertes » de
 # Hermes (rôles verite et hermes_config), vue au travail le 19/12 06:31Z (heartbeat.jsonl, « source » : « alertes »).
 production_flux_pauses: [audit-doctrine-integrite, strangler-executeur, heartbeat-ame, approfondissement]
-# Plus de source monitor maison (approfondissement_sujet.sh) à brancher : la tâche est en pause.
-production_flux_approfondissement_monitor: false
+# Oui d'Ocyan 19/12 07:04Z (« tu peux retirer Gate Heartbeat et tu peux retirer Approfondissement Sujet. En autant
+# qu'on a leur remplaçant ») : pièces maison retirées du dépôt (Git les garde) et du VPS ; remplaçant prouvé, la route
+# webhook « alertes » de Hermes (heartbeat.jsonl 19/12 06:31Z et 06:32Z).
+production_flux_scripts_retires: [gate_heartbeat.sh, approfondissement_sujet.sh]

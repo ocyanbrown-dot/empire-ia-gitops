@@ -128,7 +128,7 @@
         src: "hermes/{{ item }}"
         dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
         mode: "0755"
-      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh, gate_heartbeat.sh, approfondissement_sujet.sh]
+      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh]
       when: production_flux_hermes | bool
 
     - name: Tâches cron d'Hermes déjà là ?
@@ -255,58 +255,13 @@
       loop: "{{ (production_flux_pauses_actives.stdout | default('')).split() }}"
       when: production_flux_hermes | bool and not ansible_check_mode
 
-    # approfondissement : le modèle ne se réveille plus toutes les 6 h ; le mode monitor officiel de Hermes le réveille
-    # seulement quand la liste des sondes rouges ou des cartes todo du plan-jour change (approfondissement_sujet.sh).
-    - name: Source monitor de approfondissement déjà branchée ?
-      ansible.builtin.command:
-        argv:
-          - python3
-          - -c
-          - >-
-            import json,sys; j=json.load(open(sys.argv[1]));
-            x=[t for t in j.get('jobs',[]) if t.get('name')=='approfondissement'];
-            print('absente' if not x else ('ok' if (x[0].get('monitor_script') or '').endswith('approfondissement_sujet.sh')
-            else 'a_brancher'))
-          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
-      register: production_flux_approfondissement
-      changed_when: false
-      check_mode: false
-      when: production_flux_hermes | bool and production_flux_approfondissement_monitor | bool
-
-    - name: Approfondissement réveillé seulement quand son sujet change (mode monitor officiel de Hermes)
-      ansible.builtin.command:
-        argv:
-          - "{{ production_flux_hermes_bin }}"
-          - cron
-          - edit
-          - approfondissement
-          - --monitor-script
-          - approfondissement_sujet.sh
-      changed_when: true
-      when: >-
-        production_flux_hermes | bool and production_flux_approfondissement_monitor | bool and not ansible_check_mode
-        and (production_flux_approfondissement.stdout | default('') | trim) == 'a_brancher'
-
-    - name: Essai de la source monitor de approfondissement (sortie stable, réveil seulement sur changement)
-      ansible.builtin.command:
-        argv: [bash, "{{ role_path }}/files/essai_approfondissement_sujet.sh"]
-      # Essai des fichiers du dépôt : sur le contrôleur, où role_path existe (la tour applique au VPS, 18/12).
-      delegate_to: localhost
-      register: production_flux_sujet
-      changed_when: false
-      failed_when: production_flux_sujet.rc != 0 or 'SUJET_OK' not in production_flux_sujet.stdout
-      check_mode: false
-      when: production_flux_hermes | bool
-
-    - name: Essai du filtre de réveil de heartbeat-ame (réveil seulement sur un changement)
-      ansible.builtin.command:
-        argv: [bash, "{{ role_path }}/files/essai_gate_heartbeat.sh"]
-      # Essai des fichiers du dépôt : sur le contrôleur, où role_path existe (la tour applique au VPS, 18/12).
-      delegate_to: localhost
-      register: production_flux_gate
-      changed_when: false
-      failed_when: production_flux_gate.rc != 0 or 'GATE_OK' not in production_flux_gate.stdout
-      check_mode: false
+    # Pièces maison remplacées par la route webhook « alertes » de Hermes (oui d'Ocyan 19/12 07:04Z) : copies du VPS
+    # retirées. Leurs tâches cron (heartbeat-ame, approfondissement) restent en pause (production_flux_pauses).
+    - name: Scripts maison remplacés retirés du VPS (Git les garde)
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
+        state: absent
+      loop: "{{ production_flux_scripts_retires }}"
       when: production_flux_hermes | bool
 
     - name: Dossier conf.d de Gatus présent ?
