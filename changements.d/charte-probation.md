@@ -11,6 +11,8 @@ Décision d'Ocyan 19/12 16:05 ET : « on le classe comme terminé parce que le r
 - outils/tests_prometheus/niveaux.yml : remontée 4 → 4.5 → 5 (jamais 5 avant une heure verte, aucune issue en
   probation) et probation → RÉPOND au même cycle quand le budget d'erreur s'épuise (DÉGRADÉ, ModuleDescend).
 - ci/regles/regles.py (charte_v2, règle 11) : seuil 4.5 attendu dans ModuleSousEnService.
+- tests/test_charte_probation.py : rouge sur main (aucun terme 4.5, « < 5 » accepté, suivi_pieces lit 4.5 comme RÉPOND),
+  vert sur la tête.
 - roles/verite/templates/garde_derive.txt.j2 et roles/ansible_pull/files/suivi_pieces.py : le niveau 4.5 est nommé
   (avant : clé « 4.5 » inconnue, la tâche garde_derive échouait ; suivi_pieces arrondissait 4.5 à RÉPOND).
 - site.yml (play « Tour, rôles liés au VPS ») : `apply: tags` sur l'inclusion de langfuse_tour/decouverte.yml. Constat
