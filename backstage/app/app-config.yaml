@@ -6,27 +6,20 @@ app:
   packages: all
 
   extensions:
-    # Empire IA : l'onglet Tech Insights de chaque module montre la fiche de la charte (un contrôle par champ) et la
-    # porte EN SERVICE (contrôles de techInsights.factChecker.checks, plus bas).
+    # Empire IA : l'onglet Tech Insights de chaque module montre les contrôles des récupérateurs de faits intégrés
+    # (techInsights.factChecker.checks, plus bas). La fiche de la charte n'y est pas : aucun récupérateur officiel ne lit
+    # les annotations empire-ia/* (TROU, docs/PIECES_MAISON.md du dépôt).
     - entity-content:tech-insights/scorecards-content:
         config:
-          title: Fiche de la charte
-          description: Les 13 champs de la fiche obligatoire et la porte EN SERVICE (docs/CHARTE_STATUTS.md)
+          title: Qualité de la fiche du catalogue
+          description: Titre, description, étiquettes, propriétaire et TechDocs de l'entité (récupérateurs intégrés de Tech Insights)
           checkIds:
-            - en_service_permis
-            - fiche_raison_d_etre
-            - fiche_mission
-            - fiche_question_live
-            - fiche_type
-            - fiche_objectif
-            - fiche_sli_requete
-            - fiche_slo_seuil
-            - fiche_fenetre
-            - fiche_verificateur
-            - fiche_canari
-            - fiche_sens_attendu
-            - fiche_proprietaire
-            - fiche_depend_de
+            - entite_titre
+            - entite_description
+            - entite_etiquettes
+            - entite_proprietaire
+            - entite_proprietaire_groupe
+            - entite_techdocs
     # Default landing page configuration.
     # The catalog is mounted at /catalog by default but is overridden here to
     # serve as the root page. To switch to the Home page, comment out the
@@ -255,8 +248,10 @@ mcpActions:
   description: 'Tools for managing your software catalog, creating new services from templates, and exploring your developer portal' # optional
 
 # Empire IA (étape 2 de Backstage) : Tech Insights (module 227) et plugin Prometheus de Roadie (module 393).
-# Tout ce qui suit est de la configuration des plugins officiels ; la seule pièce de code est le module
-# plugins/tech-insights-backend-module-fiche-empire (un fait par champ de la fiche, valeur telle quelle).
+# Tout ce qui suit est de la configuration des plugins officiels ; aucune pièce de code. La fiche de la charte
+# (annotations empire-ia/* posées par le job Nomad backstage) n'a pas de récupérateur de faits officiel : TROU écrit dans
+# docs/PIECES_MAISON.md du dépôt ; la règle de la fiche complète reste gardée par policy/registre/fiche.rego (Conftest)
+# et fiche_manquante() de compte_modules.py.
 techInsights:
   factRetrievers:
     # Les trois récupérateurs intégrés, allumés (toutes les fonctions d'un module, Ocyan 16/12 21:08).
@@ -269,200 +264,75 @@ techInsights:
     techdocsFactRetriever:
       cadence: '*/30 * * * *'
       lifecycle: { timeToLive: { weeks: 2 } }
-    # Les 13 champs de la fiche (annotations empire-ia/* posées par le job Nomad backstage) : relus toutes les 15 min,
-    # une fiche changée au dépôt est vue au plus 15 min après la nouvelle allocation.
-    ficheEmpireFactRetriever:
-      cadence: '*/15 * * * *'
-      lifecycle: { maxItems: 96 }
-  # Fiche complète = même règle que policy/registre/fiche.rego et fiche_manquante() de compte_modules.py : chaque champ
-  # ni vide ni « à définir », type et sens_attendu dans la liste de la charte, canari exigé sauf pour un module
-  # cadencé. json-rules-engine n'a ni « commence par » ni minuscules : l'écart est écrit dans
-  # docs/erreurs_connues/backstage.md (le vérificateur interdit, Hermes ou le module lui-même, reste vu par la CI).
+  # Un contrôle json-rules-engine (module jsonfc) par fait des trois récupérateurs intégrés, forme du README officiel.
   factChecker:
     checks:
-      fiche_raison_d_etre:
+      entite_titre:
         type: json-rules-engine
-        name: 'Fiche : Raison d''être'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
+        name: Titre
+        description: 'metadata.title est rempli.'
+        factIds: [entityMetadataFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_raison_d_etre
-                fact: raison_d_etre
-                operator: notIn
-                value: ['', à définir]
-      fiche_mission:
+              - fact: hasTitle
+                operator: equal
+                value: true
+      entite_description:
         type: json-rules-engine
-        name: 'Fiche : Mission'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
+        name: Description
+        description: 'metadata.description est rempli.'
+        factIds: [entityMetadataFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_mission
-                fact: mission
-                operator: notIn
-                value: ['', à définir]
-      fiche_question_live:
+              - fact: hasDescription
+                operator: equal
+                value: true
+      entite_etiquettes:
         type: json-rules-engine
-        name: 'Fiche : Question live'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
+        name: Étiquettes
+        description: 'metadata.tags a au moins une étiquette.'
+        factIds: [entityMetadataFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_question_live
-                fact: question_live
-                operator: notIn
-                value: ['', à définir]
-      fiche_type:
+              - fact: hasTags
+                operator: equal
+                value: true
+      entite_proprietaire:
         type: json-rules-engine
-        name: 'Fiche : Type'
-        description: 'Un des quatre types de la charte : cadencé, événementiel, garde, secours.'
-        factIds: [ficheEmpireFactRetriever]
+        name: Propriétaire
+        description: 'spec.owner est rempli.'
+        factIds: [entityOwnershipFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_type
-                fact: type
-                operator: in
-                value: [cadencé, événementiel, garde, secours]
-      fiche_objectif:
+              - fact: hasOwner
+                operator: equal
+                value: true
+      entite_proprietaire_groupe:
         type: json-rules-engine
-        name: 'Fiche : Objectif'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
+        name: Propriétaire de groupe
+        description: 'spec.owner désigne un groupe, pas une personne.'
+        factIds: [entityOwnershipFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_objectif
-                fact: objectif
-                operator: notIn
-                value: ['', à définir]
-      fiche_sli_requete:
+              - fact: hasGroupOwner
+                operator: equal
+                value: true
+      entite_techdocs:
         type: json-rules-engine
-        name: 'Fiche : Requête du SLI'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
+        name: TechDocs
+        description: 'L''annotation backstage.io/techdocs-ref est posée.'
+        factIds: [techdocsFactRetriever]
         rule:
           conditions:
             all:
-              - &rempli_sli_requete
-                fact: sli_requete
-                operator: notIn
-                value: ['', à définir]
-      fiche_slo_seuil:
-        type: json-rules-engine
-        name: 'Fiche : Seuil du SLO'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_slo_seuil
-                fact: slo_seuil
-                operator: notIn
-                value: ['', à définir]
-      fiche_fenetre:
-        type: json-rules-engine
-        name: 'Fiche : Fenêtre'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_fenetre
-                fact: fenetre
-                operator: notIn
-                value: ['', à définir]
-      fiche_verificateur:
-        type: json-rules-engine
-        name: 'Fiche : Vérificateur'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_verificateur
-                fact: verificateur
-                operator: notIn
-                value: ['', à définir]
-      fiche_canari:
-        type: json-rules-engine
-        name: 'Fiche : Canari'
-        description: 'Panne injectée et sa fréquence ; obligatoire sauf pour un module cadencé.'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_canari
-                any:
-                  - fact: type
-                    operator: equal
-                    value: cadencé
-                  - fact: canari
-                    operator: notIn
-                    value: ['', à définir, aucun, aucun (cadencé)]
-      fiche_sens_attendu:
-        type: json-rules-engine
-        name: 'Fiche : Sens attendu'
-        description: 'hausse, baisse ou cible.'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_sens_attendu
-                fact: sens_attendu
-                operator: in
-                value: [hausse, baisse, cible]
-      fiche_proprietaire:
-        type: json-rules-engine
-        name: 'Fiche : Propriétaire'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_proprietaire
-                fact: proprietaire
-                operator: notIn
-                value: ['', à définir]
-      fiche_depend_de:
-        type: json-rules-engine
-        name: 'Fiche : Dépend de'
-        description: 'Ni vide ni « à définir ».'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - &rempli_depend_de
-                fact: depend_de
-                operator: notIn
-                value: ['', à définir]
-      # Charte des statuts : « Sans fiche complète, un module ne peut pas dépasser RÉPOND. » Ce contrôle est la porte :
-      # en échec, le niveau 5 EN SERVICE est refusé au module, quel que soit son OUI/NON en direct (onglet Prometheus).
-      en_service_permis:
-        type: json-rules-engine
-        name: EN SERVICE permis (fiche complète)
-        description: 'Sans fiche complète, un module ne peut pas dépasser RÉPOND (charte des statuts).'
-        factIds: [ficheEmpireFactRetriever]
-        rule:
-          conditions:
-            all:
-              - *rempli_raison_d_etre
-              - *rempli_mission
-              - *rempli_question_live
-              - *rempli_type
-              - *rempli_objectif
-              - *rempli_sli_requete
-              - *rempli_slo_seuil
-              - *rempli_fenetre
-              - *rempli_verificateur
-              - *rempli_canari
-              - *rempli_sens_attendu
-              - *rempli_proprietaire
-              - *rempli_depend_de
+              - fact: hasAnnotationBackstageIoTechdocsRef
+                operator: equal
+                value: true
 
 # Plugin Prometheus de Roadie : le navigateur passe par le proxy du backend (jeton de l'utilisateur exigé), qui lit le
 # Prometheus de la tour sur le maillage (rôle verite, 100.64.0.2:9095).

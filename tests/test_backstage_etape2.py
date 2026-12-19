@@ -1,8 +1,9 @@
 """Backstage étape 2 (110, Tech Insights 227, plugin Prometheus de Roadie 393 ; Ocyan 18/12 18:13Z « Donc, j'ai dit oui à
 tout. », 19/12 02:32Z « c'est mieux d'être lancé avec Nomad. On veut pas loader encore une fois le VPS ») : application
 create-app officielle avec ses plugins, construite par un job Nomad batch, poussée dans un registre local (job Nomad),
-empreinte relue par le play « Jobs Nomad » ; Tech Insights porte la fiche de la charte et la porte EN SERVICE ; le
-catalogue porte la série OUI/NON des sondes slo-* pour le plugin Prometheus. Rien de tout cela ne peut faire échouer le
+empreinte relue par le play « Jobs Nomad » ; Tech Insights avec ses seuls récupérateurs intégrés et des contrôles en
+configuration (aucun module maison : la fiche de la charte est un TROU écrit dans docs/PIECES_MAISON.md) ; le catalogue
+porte la série OUI/NON des sondes slo-* pour le plugin Prometheus. Rien de tout cela ne peut faire échouer le
 passage, et l'image officielle continue de servir le catalogue tant que l'image construite n'est pas prouvée."""
 import json
 import re
@@ -17,8 +18,6 @@ JOB_REGISTRE = RACINE + "/nomad/jobs/registre-images.nomad.hcl"
 VOLUME_REGISTRE = RACINE + "/nomad/volumes/registre-images.volume.hcl"
 JOB_BACKSTAGE = RACINE + "/nomad/jobs/backstage.nomad.hcl"
 PLAY = "Jobs Nomad (tout fichier de nomad/jobs, soumis seul toutes les 30 min par ansible-pull)"
-CHAMPS = ["raison_d_etre", "mission", "question_live", "type", "objectif", "sli_requete", "slo_seuil", "fenetre",
-          "verificateur", "canari", "sens_attendu", "proprietaire", "depend_de"]
 
 
 def _lire(chemin):
@@ -73,8 +72,7 @@ def test_application_create_app_officielle_avec_ses_plugins():
     backend = _json(APP + "/packages/backend/package.json")["dependencies"]
     app = _json(APP + "/packages/app/package.json")["dependencies"]
     for dep in ("@backstage-community/plugin-tech-insights-backend",
-                "@backstage-community/plugin-tech-insights-backend-module-jsonfc",
-                "@internal/backstage-plugin-tech-insights-backend-module-fiche-empire"):
+                "@backstage-community/plugin-tech-insights-backend-module-jsonfc"):
         assert dep in backend, dep
     for dep in ("@backstage-community/plugin-tech-insights", "@roadiehq/backstage-plugin-prometheus"):
         assert dep in app, dep
@@ -83,55 +81,54 @@ def test_application_create_app_officielle_avec_ses_plugins():
         if version.startswith("npm:") or version[:1] in "^~0123456789":
             assert '"%s@npm:' % dep in verrou, "%s absent de yarn.lock (yarn install --immutable refuserait)" % dep
     index = _lire(APP + "/packages/backend/src/index.ts")
-    # backend-ligne 21 : le module seul laisse Tech Insights « still initializing » (essai local du 19/12).
-    for p in ("@backstage-community/plugin-tech-insights-backend'", "plugin-tech-insights-backend-module-jsonfc'",
-              "plugin-tech-insights-backend-module-fiche-empire'"):
+    # backend-ligne 21 : un module seul laisse Tech Insights « still initializing » (essai local du 19/12).
+    for p in ("@backstage-community/plugin-tech-insights-backend'", "plugin-tech-insights-backend-module-jsonfc'"):
         assert re.search(r"backend\.add\(\s*import\('[^']*%s\)" % re.escape(p), index), p
-    # Ligne 19 : backend-test-utils tirait better-sqlite3 13.2.0, qui ne se compile pas dans l'image slim.
-    module = _json(APP + "/plugins/tech-insights-backend-module-fiche-empire/package.json")
-    assert "@backstage/backend-test-utils" not in module.get("devDependencies", {})
 
 
-def test_module_des_faits_porte_les_13_champs_de_la_charte_sans_regle():
-    charte = _lire(RACINE + "/docs/CHARTE_STATUTS.md")
-    bloc = charte[charte.index("## La fiche obligatoire"):charte.index("Sans fiche complète")]
-    champs = re.findall(r"(?m)^- ([a-z_]+)(?: :|,)", bloc) + re.findall(r"(?m)^- [a-z_]+, ([a-z_]+)", bloc)
-    assert champs == CHAMPS
-    src = _lire(APP + "/plugins/tech-insights-backend-module-fiche-empire/src/module.ts")
-    liste = re.search(r"CHAMPS_FICHE = \[(.*?)\] as const", src, re.S).group(1)
-    assert re.findall(r"'([a-z_]+)'", liste) == CHAMPS
-    assert "`empire-ia/${champ.replace(/_/g, '-')}`" in src, "annotation empire-ia/<champ> du job backstage"
-    assert "techInsightsFactRetrieversExtensionPoint" in src
-    # Aucune règle dans le code : la valeur telle quelle ; ce qu'est une fiche complète est dans app-config.yaml.
-    assert "à définir" not in src and "cadencé" not in src
+def test_aucun_module_maison_et_trou_de_la_fiche_ecrit():
+    """Zéro pièce maison (Ocyan 17/12 14:01) : aucun paquet @internal/ ni plugin à nous dans l'application ; le besoin
+    (un fait par champ de la fiche, annotations empire-ia/*) est un TROU de docs/PIECES_MAISON.md avec les candidats
+    officiels vérifiés."""
+    import os
+    assert sorted(os.listdir(APP + "/plugins")) == ["README.md"], "plugin ou module maison dans backstage/app/plugins"
+    for paquet in ("/package.json", "/packages/backend/package.json", "/packages/app/package.json"):
+        deps = _json(APP + paquet)
+        for cle in ("dependencies", "devDependencies"):
+            assert not [d for d in deps.get(cle, {}) if d.startswith("@internal/")], paquet
+    assert "@internal/" not in _lire(APP + "/yarn.lock")
+    assert "@internal/" not in _lire(APP + "/packages/backend/src/index.ts")
+    doc = _lire(RACINE + "/docs/PIECES_MAISON.md")
+    ligne = [l for l in doc.splitlines() if l.startswith("| `*fiche-empire*` |")]
+    assert len(ligne) == 1, "ligne TROU de la fiche absente de docs/PIECES_MAISON.md"
+    assert ligne[0].count(" | ") == 3, "la ligne doit garder les 4 colonnes lues par amorcage/pieces_maison.py"
+    remplacant = ligne[0].split(" | ")[2]
+    assert remplacant.startswith("TROU")
+    for candidat in ("entityMetadataFactRetriever", "entityOwnershipFactRetriever", "techdocsFactRetriever", "jsonfc",
+                     "scorecard-backend-module-catalog"):
+        assert candidat in remplacant, candidat
+    # Le motif passe avant « * » (le premier motif qui correspond gagne).
+    assert doc.index("| `*fiche-empire*` |") < doc.index("| `*` |")
 
 
-def test_controles_tech_insights_meme_regle_que_la_charte():
+def test_controles_tech_insights_sur_les_faits_integres_seulement():
     cfg = yaml.safe_load(_lire(APP + "/app-config.yaml"))
     ti = cfg["techInsights"]
-    for r in ("entityMetadataFactRetriever", "entityOwnershipFactRetriever", "techdocsFactRetriever",
-              "ficheEmpireFactRetriever"):
+    # Faits rendus par les trois récupérateurs intégrés de @backstage-community/plugin-tech-insights-backend 3.4.0 (dist
+    # lu le 19/12) : aucun autre récupérateur n'existe dans l'application.
+    faits = {"entityMetadataFactRetriever": {"hasTitle", "hasDescription", "hasTags"},
+             "entityOwnershipFactRetriever": {"hasOwner", "hasGroupOwner"},
+             "techdocsFactRetriever": {"hasAnnotationBackstageIoTechdocsRef", "hasAnnotationBackstageIoTechdocsEntity"}}
+    assert set(ti["factRetrievers"]) == set(faits)
+    for r in faits:
         assert ti["factRetrievers"][r]["cadence"], r
     checks = ti["factChecker"]["checks"]
-    assert set(checks) == {"fiche_%s" % c for c in CHAMPS} | {"en_service_permis"}
+    assert checks
     for nom, c in checks.items():
-        assert c["type"] == "json-rules-engine" and c["factIds"] == ["ficheEmpireFactRetriever"], nom
-    rego = _lire(RACINE + "/policy/registre/fiche.rego")
-
-    def liste_rego(nom):
-        return sorted(re.findall(r'"([^"]+)"', re.search(r"%s := \{([^}]*)\}" % nom, rego).group(1)))
-
-    cond = {c: checks["fiche_%s" % c]["rule"]["conditions"]["all"][0] for c in CHAMPS}
-    assert sorted(cond["type"]["value"]) == liste_rego("types_fiche") and cond["type"]["operator"] == "in"
-    assert sorted(cond["sens_attendu"]["value"]) == liste_rego("sens_fiche")
-    for c in CHAMPS:
-        if c not in ("type", "sens_attendu", "canari"):
-            assert cond[c] == {"fact": c, "operator": "notIn", "value": ["", "à définir"]}, c
-    canari = cond["canari"]["any"]
-    assert {"fact": "type", "operator": "equal", "value": "cadencé"} in canari
-    assert any(x.get("fact") == "canari" and {"", "à définir", "aucun"} <= set(x["value"]) for x in canari)
-    # La porte EN SERVICE = toutes les conditions des 13 champs (charte : « Sans fiche complète, … pas au-delà de RÉPOND »).
-    assert checks["en_service_permis"]["rule"]["conditions"]["all"] == [cond[c] for c in CHAMPS]
+        assert c["type"] == "json-rules-engine" and c["factIds"] and set(c["factIds"]) <= set(faits), nom
+        permis = set().union(*(faits[r] for r in c["factIds"]))
+        for cond in c["rule"]["conditions"]["all"]:
+            assert cond["fact"] in permis, (nom, cond["fact"])
     onglet = [e for e in cfg["app"]["extensions"] if isinstance(e, dict) and "entity-content:tech-insights/scorecards-content" in e]
     assert onglet and set(onglet[0]["entity-content:tech-insights/scorecards-content"]["config"]["checkIds"]) == set(checks)
     assert "tech-insights" in cfg["backend"]["actions"]["pluginSources"], "actions MCP de Tech Insights allumées"

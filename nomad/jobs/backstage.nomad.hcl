@@ -8,8 +8,9 @@
 # Roadie (393) demandent une image construite avec ces plugins : étape 2 (changements.d/backstage-etape2.md), application
 # backstage/app construite par le job batch backstage-image et poussée au registre local (job registre-images). Ce job
 # reste sur l'image officielle tant que l'image construite n'est pas prouvée ; il y passe, figée « commit@sha256 », dans
-# un changement suivant (empreinte relue dans ~/empire-ia/etat/backstage_image.txt). Le catalogue porte déjà ce que les
-# deux plugins lisent : les 13 champs (empire-ia/*) et la série OUI/NON (prometheus.io/rule).
+# un changement suivant (empreinte relue dans ~/empire-ia/etat/backstage_image.txt). Le catalogue porte déjà les 13
+# champs (empire-ia/*, sans lecteur officiel dans Tech Insights : TROU, docs/PIECES_MAISON.md) et la série OUI/NON
+# (prometheus.io/rule) que lit le plugin Prometheus.
 #
 # Image : ghcr.io/backstage/backstage, la seule image publiée par le projet Backstage lui-même. C'est exactement
 # « npx @backstage/create-app » construit avec le Dockerfile officiel (workflow deploy_docker-image.yml du dépôt
@@ -225,8 +226,8 @@ EOT
       }
 
       # Fiches du catalogue : une entité Component par module de docs/SLO_MODULES.json. Les 13 champs de la fiche de la
-      # charte (docs/CHARTE_STATUTS.md) sont en annotations empire-ia/* pour les scorecards de Tech Insights (étape
-      # suivante) ; un champ absent reste vide, jamais inventé. Un module qui a sa sonde slo-<service> (sonde_slo) porte
+      # charte (docs/CHARTE_STATUTS.md) sont en annotations empire-ia/* ; aucun récupérateur de faits officiel de Tech
+      # Insights ne les lit encore (TROU, docs/PIECES_MAISON.md) ; un champ absent reste vide, jamais inventé. Un module qui a sa sonde slo-<service> (sonde_slo) porte
       # aussi les annotations du plugin Prometheus de Roadie (393) : prometheus.io/rule = la série OUI/NON lue par cette
       # sonde Gatus (roles/verite/templates/57-verite.yaml.j2, même requête), prometheus.io/alert + labels = ses alertes
       # SloBudget* ; sans virgule ni barre verticale, que le plugin prend pour des séparateurs.
@@ -281,7 +282,7 @@ metadata:
     empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/sonde-slo: {{ with .sonde_slo }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
 {{- with .sonde_slo }}{{ $s := regexReplaceAll "^slo-" "" (printf "%v" .) }}
-    prometheus.io/rule: {{ printf "1 - (slo:sli_error:ratio_rate5m{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q}))" $s $s | toJSON }}
+    prometheus.io/rule: {{ printf "min(1 - (slo:sli_error:ratio_rate5m{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q})))" $s $s | toJSON }}
     prometheus.io/alert: "all"
     prometheus.io/labels: {{ printf "sloth_service=%v" $s | toJSON }}
 {{- end }}

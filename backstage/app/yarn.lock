@@ -5789,17 +5789,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@internal/backstage-plugin-tech-insights-backend-module-fiche-empire@workspace:^, @internal/backstage-plugin-tech-insights-backend-module-fiche-empire@workspace:plugins/tech-insights-backend-module-fiche-empire":
-  version: 0.0.0-use.local
-  resolution: "@internal/backstage-plugin-tech-insights-backend-module-fiche-empire@workspace:plugins/tech-insights-backend-module-fiche-empire"
-  dependencies:
-    "@backstage-community/plugin-tech-insights-node": "npm:^2.12.0"
-    "@backstage/backend-plugin-api": "npm:^1.12.1"
-    "@backstage/catalog-client": "npm:^1.16.5"
-    "@backstage/cli": "npm:^0.37.0"
-  languageName: unknown
-  linkType: soft
-
 "@internationalized/date@npm:^3.12.0, @internationalized/date@npm:^3.12.1, @internationalized/date@npm:^3.12.4":
   version: 3.12.4
   resolution: "@internationalized/date@npm:3.12.4"
@@ -14589,7 +14578,6 @@ __metadata:
     "@backstage/plugin-signals-backend": "npm:^0.3.22"
     "@backstage/plugin-techdocs-backend": "npm:^2.5.0"
     "@backstage/plugin-user-settings-backend": "npm:^0.4.10"
-    "@internal/backstage-plugin-tech-insights-backend-module-fiche-empire": "workspace:^"
     app: "link:../app"
     better-sqlite3: "npm:^12.0.0"
     node-gyp: "npm:^10.0.0"
