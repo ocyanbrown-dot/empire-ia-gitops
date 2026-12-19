@@ -2,12 +2,42 @@
 # 17/12 : une unité déjà absente (fichier retiré par le lot zéro maison) est déjà « arrêtée et désactivée ».
 # systemd_service échoue sur une unité introuvable et arrêtait tout le passage (reprise 09:37, mem0-memoire.service) :
 # on lit d'abord l'état de chargement de chaque unité et on ne touche qu'à celles que systemd connaît.
+# Ocyan 19/12 17:47Z : unités posées hors du dépôt qui lancent un programme maison retiré (modules_retires_programmes),
+# trouvées par leur ExecStart (lecture seule de systemd, comme inventaire_maison), avec la minuterie qui les déclenche.
+- name: Unités utilisateur qui lancent un programme maison retiré (lecture de systemd)
+  ansible.builtin.shell: |
+    set -o pipefail
+    systemctl --user show '*' --property=Id,ExecStart,TriggeredBy --no-pager | python3 -c '
+    import sys
+    chemins = sys.argv[1:]
+    for bloc in sys.stdin.read().split("\n\n"):
+        champs = dict(l.split("=", 1) for l in bloc.splitlines() if "=" in l)
+        if any(c in champs.get("ExecStart", "") for c in chemins):
+            print(champs.get("Id", ""))
+            print(champs.get("TriggeredBy", ""))
+    ' {{ modules_retires_programmes | map(attribute='chemin') | map('quote') | join(' ') }}
+  args:
+    executable: /bin/bash
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
+  register: modules_retires_programmes_unites
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: modules_retires_programmes | length > 0
+
+- name: Unités à retirer, trouvées par leur programme
+  ansible.builtin.set_fact:
+    modules_retires_par_programme: >-
+      {{ (modules_retires_programmes_unites.stdout | default('')).split() | select | unique | list }}
+
 - name: État de chargement des modules retirés (unités utilisateur)
   ansible.builtin.command:
     argv: [systemctl, --user, show, -p, LoadState, --value, "{{ item }}"]
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['user_uid'] }}"
-  loop: "{{ modules_retires_utilisateur + modules_retires_decides_utilisateur + modules_retires_remplaces_utilisateur }}"
+  loop: "{{ modules_retires_utilisateur + modules_retires_decides_utilisateur + modules_retires_remplaces_utilisateur
+            + modules_retires_par_programme | default([]) }}"
   register: modules_retires_etat_utilisateur
   changed_when: false
   failed_when: false
@@ -97,6 +127,14 @@
   loop: "{{ modules_retires_lignes }}"
   loop_control: {label: "{{ item.fichier }}"}
   failed_when: false
+
+# Ocyan 19/12 17:47Z : programme maison retiré une fois ses unités arrêtées ci-dessus (historique git de ~/empire-ia).
+- name: Programmes maison retirés (unités arrêtées, remplaçant écrit dans modules_retires_programmes)
+  ansible.builtin.file:
+    path: "{{ ansible_facts['env']['HOME'] }}/{{ item.chemin }}"
+    state: absent
+  loop: "{{ modules_retires_programmes }}"
+  loop_control: {label: "{{ item.chemin }}"}
 
 # FOCUS point 5 : jamais retiré sans suite. Le remplaçant officiel tourne ; s'il est introuvable, c'est un TROU, dit en clair.
 - name: État de chargement des remplaçants

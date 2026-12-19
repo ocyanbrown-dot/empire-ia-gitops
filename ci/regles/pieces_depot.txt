@@ -17,7 +17,6 @@ roles/coordination_github/files/appel_mcp.py
 roles/coordination_github/files/questions_ocyan.py
 roles/eau/files/eau_mesure.py
 roles/falco/templates/empire-falco-bilan.py.j2
-roles/gatus_preuves/files/releve_gatus_ntfy.sh
 roles/gatus_preuves/templates/preuves.sh.j2
 roles/gitops_racine/templates/empire-gitops-racine.sh.j2
 roles/graphiti_tour/files/preuve_graphiti.py
