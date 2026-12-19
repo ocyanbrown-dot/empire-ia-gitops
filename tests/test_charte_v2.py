@@ -61,3 +61,15 @@ def test_heures_des_niveaux_en_utc():
     t = open(RACINE + "/roles/verite/templates/garde_derive.txt.j2", encoding="utf-8").read()
     bloc = t[t.index("Niveaux des modules (charte v2"):]
     assert "strftime(r.value[0] | int)" not in bloc and bloc.count("utc=true") >= 2
+
+
+def test_preuves_gatus_lues_dans_le_dernier_resultat():
+    """19/12 05:35Z : les sondes Gatus à battement (restic 26 h, garde kanban 2 h) n'ont pas de compteur qui bouge en
+    10 min ; la preuve lisait gatus_results_total et restait illisible ou fausse. Prometheus reçoit
+    gatus_results_endpoint_success (127 séries lues à 05:35:40Z), le dernier résultat de chaque sonde. Langfuse : la sonde
+    s'appelle langfuse-web, pas langfuse."""
+    fiches = json.load(open(RACINE + "/docs/SLO_MODULES.json", encoding="utf-8"))["modules"]
+    vie = json.dumps([[f["preuve"].get(k) for k in ("installe", "demarre", "repond")] for f in fiches if f.get("preuve")])
+    assert "gatus_results_total" not in vie
+    m = {f["numero"]: f for f in fiches}
+    assert 'gatus_results_endpoint_success{name=\"langfuse-web\"}' in m[34]["preuve"]["repond"]["promql"]

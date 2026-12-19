@@ -567,8 +567,8 @@
      "groupe": "linux"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"prefect-worker-tour\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"prefect-worker-tour\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"prefect-worker-tour\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"prefect-worker-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
     },
     "travail": {
      "sloth": [
@@ -961,7 +961,7 @@
    "verificateur": "Prometheus de la tour (statsd_exporter et blackbox_exporter), lu par Gatus slo-langfuse et canari-langfuse",
    "canari": "trace canari-langfuse en OTLP/HTTP JSON (blackbox_exporter, toutes les 5 min), réponse 200, rangée par le worker (otel_ingestion)",
    "sens_attendu": "hausse",
-   "sonde_sante": "langfuse",
+   "sonde_sante": "langfuse-web",
    "sonde_slo": "slo-langfuse",
    "raison_d_etre": "Apprendre de chaque appel LLM et de chaque verdict d'Ocyan.",
    "mission": "Langfuse fait X = il reçoit des traces et des scores et les range, sans en perdre.",
@@ -971,16 +971,16 @@
    "sonde_canari": "canari-langfuse",
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"langfuse\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"langfuse-web\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"langfuse-web\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"langfuse\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"langfuse-web\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"langfuse-web\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"langfuse\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"langfuse-web\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"langfuse-web\"})"
     },
     "travail": {
      "sloth": [
@@ -1984,16 +1984,16 @@
    "sonde_canari": "canari-ntfy",
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"ntfy\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"ntfy\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"ntfy\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
     },
     "travail": {
      "sloth": [
@@ -2563,16 +2563,16 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le battement preuve-renovate-tableau"
@@ -6574,16 +6574,16 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le battement sauvegarde-restic"
@@ -9035,16 +9035,16 @@
    "sonde_canari": "canari-budget-bascule",
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur la sonde budget-bascule-semaine"
@@ -9079,16 +9079,16 @@
    "depend_de": "Hermes Agent (hermes_cli.plugins, agent.turn_finalizer, plugins.enabled de config.yaml), ~/empire-ia/vole/evaluateurs-traces/garde_fait_avec_preuve.py (hors dépôt), Prefect (worker vps), Gatus",
    "preuve": {
     "installe": {
-     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"})"
     },
     "demarre": {
-     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"})"
     },
     "repond": {
-     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
-     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le battement garde-final-kanban"
