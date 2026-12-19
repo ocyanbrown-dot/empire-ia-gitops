@@ -435,3 +435,27 @@ tests:
               summary: >-
                 Prefect serveur 3.9.8 (module 19) vient de descendre au niveau 1 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ,
                 4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).
+  # Issue #627 (régression de #617) : le job canari-ntfy n'est collecté que toutes les 5 min. Lue sur 90 s, la source
+  # du canari n'existait que 90 s sur 5 min ; ntfy alternait entre 4 et 4.5 et n'atteignait jamais EN SERVICE. Lue sur
+  # 6 min, la preuve 5c tient entre deux collectes : ntfy est EN SERVICE à toute phase du cycle de 5 min.
+  - interval: 30s
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="ntfy"}'
+        values: '1x220'
+      - series: 'probe_success{job="canari-ntfy"}'
+        values: '1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9 1 _x9'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="ntfy",sloth_slo="ntfy-publication"}'
+        values: '1x220'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="ntfy",sloth_slo="ntfy-publication"}'
+        values: '0x220'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="74"}
+        eval_time: 95m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
+            value: 5
+      - expr: empire:module:niveau{numero="74"}
+        eval_time: 98m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
+            value: 5

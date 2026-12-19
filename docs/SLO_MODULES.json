@@ -3177,7 +3177,7 @@
     },
     "canari": {
      "promql": "count(max_over_time(probe_success{job=\"canari-ntfy\"}[1h]) == 1)",
-     "source": "count(last_over_time(probe_success{job=\"canari-ntfy\"}[90s]))"
+     "source": "count(last_over_time(probe_success{job=\"canari-ntfy\"}[6m]))"
     },
     "remontee": "1h"
    }
