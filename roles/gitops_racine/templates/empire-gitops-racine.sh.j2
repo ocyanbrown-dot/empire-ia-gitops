@@ -106,13 +106,16 @@ print(json.dumps(garde, sort_keys=True, default=str))' 2>/dev/null
     fi
     COMMUNS=(inventory group_vars host_vars ansible.cfg requirements.yml)
     CHEMINS=("${COMMUNS[@]}")
-    for x in $ROLES; do CHEMINS+=("roles/$x"); done
+    # 19/12 (Ocyan 03:26Z, [F-26]) : un rôle root lit aussi des fichiers d'autres rôles par leur chemin entier (plafonds de
+    # CPU de roles/eau/defaults/main.yml lus par le rôle nomad) ; il compte comme changé quand l'un d'eux change.
+    lus_par() { printf 'roles/%s\n' "$1"; grep -rhoE '(^|[^A-Za-z0-9_./-])roles/[A-Za-z0-9_]+/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+' "roles/$1" 2>/dev/null | sed -E 's#^[^r]*roles/#roles/#' | grep -v "^roles/$1/" | sort -u; }
+    for x in $ROLES; do while IFS= read -r c; do CHEMINS+=("$c"); done < <(lus_par "$x"); done
     if [ "$SITE_PAREIL" = oui ] && git diff --quiet "$P" "$N" -- "${CHEMINS[@]}"; then
       r "rien pour root : aucun fichier des plays root changé depuis $P (rôles : ${ROLES% })"
       alerte true ""; fin "rien à faire pour root"; exit 0
     fi
     if [ "$SITE_PAREIL" = oui ] && git diff --quiet "$P" "$N" -- "${COMMUNS[@]}"; then
-      CHANGES=" "; for x in $ROLES; do git diff --quiet "$P" "$N" -- "roles/$x" || CHANGES+="$x "; done
+      CHANGES=" "; for x in $ROLES; do mapfile -t L < <(lus_par "$x"); git diff --quiet "$P" "$N" -- "${L[@]}" || CHANGES+="$x "; done
       GARDE=" "; TOUS=" "
       while IFS='|' read -r t g; do
         [ -n "$t" ] || continue

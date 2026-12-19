@@ -67,6 +67,25 @@ tests:
         exp_samples:
           - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
             value: 2
+      # Règle 11 : sous EN SERVICE depuis 10 min, l'issue est demandée (ModuleSousEnService en feu, avec sa session) ;
+      # à EN SERVICE l'alerte est résolue, ce qui ferme l'issue ; à la descente, 10 min plus tard, elle revient.
+      - expr: ALERTS{alertname="ModuleSousEnService",numero="20"}
+        eval_time: 40m
+        exp_samples:
+          - labels: >-
+              ALERTS{alertname="ModuleSousEnService",alertstate="firing",numero="20",module="Prefect worker
+              tour-1, pool « tour »",session="modules",severity="ticket",objectif="pousse-en-service"}
+            value: 1
+      - expr: ALERTS{alertname="ModuleSousEnService",numero="20"}
+        eval_time: 80m
+        exp_samples: []
+      - expr: ALERTS{alertname="ModuleSousEnService",numero="20",alertstate="firing"}
+        eval_time: 101m
+        exp_samples:
+          - labels: >-
+              ALERTS{alertname="ModuleSousEnService",alertstate="firing",numero="20",module="Prefect worker
+              tour-1, pool « tour »",session="modules",severity="ticket",objectif="pousse-en-service"}
+            value: 1
     alert_rule_test:
       - eval_time: 90m
         alertname: ModuleDescend

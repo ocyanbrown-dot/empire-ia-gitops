@@ -10,7 +10,7 @@
 - roles/nomad : plugin docker avec allow_privileged et volumes (pris au prochain redémarrage de Nomad, passage root).
 - roles/verite : étiquette machine reprise des services Nomad ; règles service_systemd:swap:octets,
   service_systemd:cpu:coeurs et leurs 5 plus gros par machine ; objectif slo/cadvisor.yaml (sonde slo-cadvisor).
-- Fiche 582 (docs/SLO_MODULES.json) et ligne 582 du registre ; pannes connues docs/erreurs_connues/cadvisor.md,
+- Fiche 583 (docs/SLO_MODULES.json) et ligne 583 du registre ; pannes connues docs/erreurs_connues/cadvisor.md,
   nomad.md (C1 à C5), verite.md (V1, V2).
 - Swap de la tour (99,9 % le 19/12 06:13Z, etat/swap_tour.txt figé depuis le 18/12 11:50 ET) : la minuterie eau-cause
   de la tour lit son swap comme le VPS (swap_cause.py en lecture seule, toutes les 5 min) et le pousse dans etat/ du VPS

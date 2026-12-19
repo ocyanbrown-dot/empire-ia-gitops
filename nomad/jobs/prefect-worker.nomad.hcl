@@ -202,7 +202,7 @@ job "prefect-worker" {
       # Git (MinGit) pour cloner le code des déploiements depuis le dépôt, TruffleHog pour le scan, posés par
       # portable_windows. Nomad n'interpole pas ${env["PATH"]} dans ce bloc (vérifié, Nomad 1.10.5) : chemin en entier.
       env {
-        PATH               = "C:\\empire-ia\\outils\\mingit\\cmd;C:\\empire-ia\\uv\\bin;C:\\Windows\\System32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
+        PATH               = "C:\\empire-ia\\outils\\mingit\\cmd;C:\\empire-ia\\uv\\prefect-3.9.8-paramiko-5.1.0\\bin;C:\\empire-ia\\uv\\bin;C:\\Windows\\System32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
         EMPIRE_TRUFFLEHOG  = "C:\\empire-ia\\outils\\trufflehog\\trufflehog.exe"
         EMPIRE_GIT_DOSSIER = "C:\\empire-ia\\outils\\mingit\\cmd"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
@@ -225,7 +225,7 @@ job "prefect-worker" {
       }
 
       config {
-        command = "C:\\empire-ia\\uv\\bin\\prefect.exe"
+        command = "C:\\empire-ia\\uv\\prefect-3.9.8-paramiko-5.1.0\\bin\\prefect.exe"
         args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",
                 "--name", "${meta.prefect_file}-nomad", "--type", "process", "--limit", "${meta.prefect_limite}"]
       }

@@ -1,0 +1,14 @@
+---
+# Preuve lisible par godadmin (etat/docker_data_root.txt), recopiée sur le VPS par le premier play de site.yml.
+- name: Dossier etat de godadmin présent ?
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_preuve | dirname }}"
+  register: docker_data_root_dossier_preuve
+
+- name: Preuve écrite (etat/docker_data_root.txt)
+  ansible.builtin.copy:
+    content: "{{ docker_data_root_lignes | join('\n') }}\n"
+    dest: "{{ docker_data_root_preuve }}"
+    owner: "{{ utilisateur }}"
+    mode: "0644"
+  when: docker_data_root_dossier_preuve.stat.isdir | default(false)

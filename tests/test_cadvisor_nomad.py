@@ -1,4 +1,4 @@
-"""Module 582 cAdvisor (Ocyan 19/12 06:14Z : « Je dis oui pour C Advisor ») : job Nomad system, un par client Linux, qui
+"""Module 583 cAdvisor (Ocyan 19/12 06:14Z : « Je dis oui pour C Advisor ») : job Nomad system, un par client Linux, qui
 publie pour Prometheus le CPU, la mémoire et le swap de chaque conteneur ET de chaque unité systemd (--docker_only=false).
 Tour et VPS : image officielle avec les options du README (privileged, montages en lecture seule, /dev/kmsg), ce que le
 pilote docker de Nomad refuse par défaut ; portable_linux (sans Docker) : binaire officiel de la release, somme vérifiée.
@@ -48,7 +48,7 @@ def test_docker_sur_tour_et_vps_avec_les_options_du_readme():
     g = groupe("docker")
     assert re.search(r'attribute = "\$\{attr\.driver\.docker\}"\s*\n\s*value\s*=\s*"1"', g)
     assert 'driver = "docker"' in g
-    assert 'image = "ghcr.io/google/cadvisor:${local.cadvisor_image}"' in g
+    assert re.search(r'image\s+= "ghcr.io/google/cadvisor:\$\{local.cadvisor_image\}"', g)
     assert "privileged = true" in g
     assert 'cgroupns = "host"' in g
     assert 'network_mode = "host"' in g

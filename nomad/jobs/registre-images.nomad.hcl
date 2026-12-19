@@ -84,8 +84,9 @@ job "registre-images" {
       }
 
       config {
-        image        = "registry:${local.registre_image}"
-        network_mode = "host"
+        image          = "registry:${local.registre_image}"
+        network_mode   = "host"
+        cpu_hard_limit = true
       }
 
       # Configuration officielle par variables d'environnement (REGISTRY_<section>_<clé>, doc « Configuring a registry »).

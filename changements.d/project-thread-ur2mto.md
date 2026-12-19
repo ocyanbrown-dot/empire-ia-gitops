@@ -30,3 +30,15 @@ classe dans le rôle portable_windows (docs/erreurs_connues/wsl.md, ligne 14).
 FOCUS point 3 (l'eau). Passage de la tour du 19/12 05:44:59Z : l'installation de Prefect par uv a échoué sur le
 portable (dossier tenu, signalé sur #236) et les tâches WSL2, importées en dernier, n'ont pas été jouées. WSL2 ne dépend
 ni de l'agent Nomad Windows ni de Prefect : il passe maintenant juste après les réglages.
+
+## Portable hybride : règles Hyper-V déjà posées reconnues (issue #237)
+
+FOCUS point 3 (l'eau). Relevé du 19/12 06:10Z : Windows rend l'adresse distante en masque, pas en /10 ;
+comparée à « /10 », chaque règle était retirée puis reposée à chaque passage. Les deux écritures comptent maintenant.
+
+## Portable hybride : première application des rôles root d'Ubuntu (issue #237)
+
+FOCUS point 3 (l'eau). Relevé du 19/12 06:29Z : la minuterie gitops_racine d'Ubuntu tourne depuis 06:10Z mais nomad
+n'est pas installé. Son passage commence par un essai à blanc, qui ne peut pas réussir sur un Ubuntu vierge ; la tour
+et le VPS ont eu leur première application à la main. L'amorçage applique maintenant les rôles root une fois pour de
+vrai, tant que nomad manque, et le relevé recopie historique.log (docs/erreurs_connues/wsl.md, ligne 15).

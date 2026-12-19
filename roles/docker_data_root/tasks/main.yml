@@ -1,0 +1,68 @@
+---
+# Stockage de Docker sur le disque dur de la tour (Ocyan 19/12 06:14Z : « Déplacer le stockage Docker avec les
+# réglages officiels de Docker. Parfait aussi. »). Joué par le passage root (rôle gitops_racine, --tags root), essai
+# à blanc d'abord : en essai, seul le relevé est fait. Ordre : reprise d'un passage coupé, relevé et décision,
+# migration (copie à chaud, arrêt, copie finale, vérification, data-root, relance), retrait de l'ancien contenu.
+- name: "Stockage de Docker sur le disque dur (contrainte matérielle : seule la tour a ce SSD plein et ce disque dur)"
+  when: inventory_hostname in docker_data_root_hotes
+  block:
+    - name: Garde des chemins (origine /var/lib/docker, cible sur le disque dur, jamais l'une dans l'autre)
+      ansible.builtin.assert:
+        that:
+          - docker_data_root_ancien == '/var/lib/docker'
+          - docker_data_root_cible.startswith(docker_data_root_disque ~ '/')
+          - not docker_data_root_cible.startswith('/var/lib/docker')
+          - docker_data_root_etat.startswith('/var/lib/empire-')
+        quiet: true
+
+    - name: Début de la preuve
+      ansible.builtin.set_fact:
+        docker_data_root_lignes:
+          - "stockage de Docker sur {{ inventory_hostname }}, passage root du {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+          - "de {{ docker_data_root_ancien }} vers {{ docker_data_root_cible }} (data-root, daemon.json)"
+
+    - name: Reprise d'un passage coupé pendant l'arrêt de Docker
+      ansible.builtin.import_tasks: reprise.yml
+
+    - name: Relevé et décision (lecture seule)
+      ansible.builtin.import_tasks: releve.yml
+
+    - name: Décision notée
+      ansible.builtin.set_fact:
+        docker_data_root_lignes: >-
+          {{ docker_data_root_lignes + ['DockerRootDir avant : ' ~ docker_data_root_docker.get('DockerRootDir', '?')
+             ~ ' ; pilote ' ~ docker_data_root_docker.get('Driver', '?') ~ ' ; Docker ' ~ docker_data_root_docker.get('ServerVersion', '?'),
+             'disque dur : ' ~ (docker_data_root_hdd | join(' ')) ~ ' ; unité ' ~ docker_data_root_unite_disque ~ ' : '
+             ~ (docker_data_root_unite_lue.stdout | default('') | trim or 'non permanente'),
+             'volumes locaux liés par bind (remontés par Docker sous le nouveau dossier) : '
+             ~ (docker_data_root_lies | map(attribute='Name') | join(', ') or 'aucun'),
+             'décision : ' ~ ('déjà fait' if docker_data_root_deja | bool else ('migration' if docker_data_root_migrer | bool
+             else 'attente, ' ~ docker_data_root_raison))] }}
+
+    - name: Essai à blanc, rien n'est changé (constat)
+      ansible.builtin.debug:
+        msg: "docker_data_root={{ 'deja' if docker_data_root_deja | bool else ('a_migrer' if docker_data_root_migrer | bool else 'attente') }}"
+      when: ansible_check_mode
+
+    - name: Migration
+      ansible.builtin.import_tasks: migration.yml
+      when: docker_data_root_migrer | bool and not ansible_check_mode
+
+    # Après un échec, la preuve garde le détail de l'échec (retour.yml) : elle n'est pas réécrite.
+    - name: Raison de l'attente écrite dans la preuve (rien changé)
+      when: docker_data_root_raison | length > 0 and not docker_data_root_marque.echec and not ansible_check_mode
+      block:
+        - name: Raison notée
+          ansible.builtin.set_fact:
+            docker_data_root_lignes: "{{ docker_data_root_lignes + ['rien changé : ' ~ docker_data_root_raison] }}"
+
+        - name: Preuve de l'attente
+          ansible.builtin.import_tasks: preuve.yml
+
+        - name: Constat de l'attente
+          ansible.builtin.debug:
+            msg: "docker_data_root=attente"
+
+    - name: Retrait de l'ancien contenu après vérification
+      ansible.builtin.import_tasks: nettoyage.yml
+      when: not ansible_check_mode

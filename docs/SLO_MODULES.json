@@ -422,6 +422,32 @@
     ],
     "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/empire-gitops-tour.timer'",
     "demarre": "SELECT 1 FROM file WHERE path LIKE '/home/%/.config/systemd/user/timers.target.wants/empire-gitops-tour.timer'"
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(max(empire_gitops_passages_total))",
+     "source": "count(up{job=\"node\"} == 1)"
+    },
+    "demarre": {
+     "promql": "count(time() - max(empire_gitops_passage_fin_timestamp_secondes) < 25200)",
+     "source": "count(empire_gitops_passage_fin_timestamp_secondes)"
+    },
+    "repond": {
+     "promql": "count((empire_gitops_passage_code_sortie and on(machine) topk(1, empire_gitops_passage_fin_timestamp_secondes)) == 0)",
+     "source": "count(empire_gitops_passage_code_sortie)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "ansible-pull",
+       "ansible-pull-passage"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
    }
   },
   {
@@ -14691,6 +14717,50 @@
   },
   {
    "numero": 582,
+   "module": "alertmanager-to-github (une issue par module sous EN SERVICE, fermée seule à EN SERVICE)",
+   "depot": "pfnet-research/alertmanager-to-github (v0.3.2, Apache-2.0 ; image ghcr.io figée par empreinte)",
+   "decision": "décidé",
+   "cle_sonde": "verite-issues",
+   "type": "événementiel",
+   "objectif": "Chaque module calculé sous EN SERVICE depuis 10 min a son issue ouverte, et chaque module passé à EN SERVICE a son issue fermée, sans appel à GitHub en échec.",
+   "sli_requete": "github_api_requests_total{job=\"verite-issues\"} : part des appels à l'API de GitHub réussis (statut 200 ou 201) sur tous les appels",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 1 heure",
+   "verificateur": "Prometheus de la tour (lit /metrics de alertmanager-to-github et l'alerte ModuleSousEnService) ; les issues elles-mêmes, lues sur GitHub",
+   "canari": "à poser : un faux module de test dont le niveau descend puis remonte, issue ouverte puis fermée en bout de chaîne",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "",
+   "raison_d_etre": "Pousser mécaniquement chaque module jusqu'à EN SERVICE, sans que personne décide de le laisser à une étape (Ocyan 19/12 06:14Z « Il faut que ça se fasse automatiquement »).",
+   "mission": "alertmanager-to-github fait X = il tient une issue ouverte pour chaque module sous EN SERVICE et la ferme quand le module atteint EN SERVICE.",
+   "question_live": "Chaque module sous EN SERVICE a-t-il son issue ouverte en ce moment, et chaque module EN SERVICE la sienne fermée ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour (empire:module:niveau, alerte ModuleSousEnService), Alertmanager de la tour (récepteur issues-github), Nomad (job verite-issues), jeton GitHub d'Ocyan (variable Nomad posée par coordination_github)",
+   "sonde_canari": "",
+   "session": "charte",
+   "preuve": {
+    "installe": {
+     "nomad": "verite-issues"
+    },
+    "demarre": {
+     "nomad": "verite-issues",
+     "groupe": "issues"
+    },
+    "repond": {
+     "promql": "count(up{job=\"verite-issues\"} == 1)",
+     "source": "count(up{job=\"verite-issues\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur github_api_requests_total{job=\"verite-issues\"} (appels réussis sur tous les appels)"
+    },
+    "canari": {
+     "a_poser": "faux module de test qui descend puis remonte, issue ouverte puis fermée"
+    },
+    "remontee": "1h"
+   }
+  },
+  {
+   "numero": 583,
    "module": "cAdvisor (CPU, mémoire et swap de chaque conteneur et de chaque unité systemd, par machine Linux)",
    "depot": "google/cadvisor (Apache-2.0 ; image ghcr.io/google/cadvisor 0.61.1 et binaire de la release v0.61.1, figés par empreinte)",
    "decision": "décidé",

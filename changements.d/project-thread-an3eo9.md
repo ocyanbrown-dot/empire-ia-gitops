@@ -10,3 +10,18 @@
   - Hermes : plateforme webhook, route « alertes » (signature gitlab, filtre status firing, regroupement par groupKey,
     réponse au journal), sur l'adresse du maillage du VPS seulement ; secret généré une fois, dans ~/.hermes/.env.
 - heartbeat-ame reste en marche ; il sera mis en pause au lot suivant, une fois une alerte réellement traitée par la route.
+
+## 19/12 06:35Z : squelette, lot 8b, un seul réveil de Hermes pour toutes les alertes en feu (FOCUS point 2)
+- Mesuré dans ~/.hermes/logs/gateway.log : la route « alertes » écoute depuis 06:23:49Z (100.64.0.1:8644, sans
+  redémarrage) et Alertmanager l'a atteinte à 06:27:18Z, jeton accepté ; mais 11 groupes d'alertes ont donné
+  11 passages du modèle en même temps (un groupe par alerte et machine).
+- Alertmanager : la route Hermes des autres alertes regroupe par « verificateur » (étiquette externe de Prometheus,
+  la même sur chaque alerte) : un seul réveil pour l'ensemble, au plus toutes les 15 min quand une alerte s'ajoute.
+
+## 19/12 06:45Z : squelette, lot 9, heartbeat-ame et approfondissement en pause, remplacés par la route « alertes » (FOCUS point 2)
+- Mesuré : la route webhook « alertes » de Hermes a traité de vraies alertes (heartbeat.jsonl 06:31Z et 06:32Z,
+  « source » : « alertes » : SloBudgetEauVpsSous30, GitopsCommitTropLent, causes prouvées).
+- production_flux_pauses : heartbeat-ame (#213) et approfondissement (#214) ajoutés (hermes cron pause, réversible) ;
+  la source monitor maison d'approfondissement n'est plus branchée. Leur sonde Gatus « battements » passera au rouge,
+  comme strangler-executeur au lot 5 (sondes orphelines : #153).
+- Pannes connues [R-15] : docs/erreurs_connues/production_flux.md (nouveau).

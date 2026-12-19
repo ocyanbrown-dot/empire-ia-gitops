@@ -70,7 +70,7 @@
     dest: "{{ nomad_dossier }}\\bin"
     creates: "{{ nomad_dossier }}\\bin\\nomad.exe"
 
-# [R-18] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - 85) %, réservée dans le client. Premier
+# [R-18] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - plafond) %, réservée dans le client. Premier
 # passage (agent pas encore lancé) : aucune réservation, le passage suivant la pose.
 - name: Puissance CPU mesurée par Nomad sur le portable (empreinte cpu.totalcompute)
   ansible.windows.win_command: >-
@@ -82,10 +82,9 @@
 
 - name: Réservation CPU selon le plafond du portable
   ansible.builtin.set_fact:
-    portable_cpu_reserve_mesuree: >-
-      {{ ((portable_total | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
+    portable_cpu_reserve_mesuree: "{{ portable_cpu_reserve_calculee }}"
   vars:
-    portable_total: >-
+    portable_cpu_total_mesure: >-
       {{ ((portable_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
          if portable_empreinte.rc == 0 else 0 }}
 

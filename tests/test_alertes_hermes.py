@@ -21,7 +21,8 @@ def alertmanager(jeton="secret-essai"):
     t = jinja2.Template(lire("roles/verite/templates/alertmanager.yml.j2"))
     return yaml.safe_load(t.render(
         verite_ntfy={"url": "http://n", "topic": "t", "user": "", "mdp": ""}, verite_ntfy_tour="http://127.0.0.1:1",
-        verite_hermes_webhook_url="http://100.64.0.1:8644/webhooks/alertes", verite_hermes_webhook_jeton=jeton))
+        verite_hermes_webhook_url="http://100.64.0.1:8644/webhooks/alertes", verite_hermes_webhook_jeton=jeton,
+        verite_issues_port=9096, verite_issues_depot="o/r"))
 
 
 def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
@@ -36,9 +37,16 @@ def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
     assert sondes["matchers"] == ['alertname="SondeGatusRouge"'] and sondes["receiver"] == "hermes"
     assert not sondes.get("continue")  # Gatus prévient déjà Ocyan sur ntfy pour ses sondes
     assert sondes["group_by"] == ["alertname"] and sondes["repeat_interval"] == "24h"
-    autres = routes[1]
+    # Règle 11 de la charte : les issues des modules sous EN SERVICE passent avant la route générale de Hermes.
+    assert routes[1]["matchers"] == ['alertname="ModuleSousEnService"'] and not routes[1].get("continue")
+    autres = routes[2]
     assert autres["matchers"] == ['alertname!="Watchdog"'] and autres["receiver"] == "hermes"
     assert autres["continue"] is True and autres["repeat_interval"] == "24h"
+    # Un seul groupe pour toutes ces alertes : un réveil de Hermes, pas un par alerte (19/12 06:27Z, 11 groupes = 11
+    # passages du modèle en même temps au premier envoi). verificateur est l'étiquette externe que Prometheus pose sur
+    # chaque alerte (prometheus.yml.j2, external_labels).
+    assert autres["group_by"] == ["verificateur"] and autres["group_interval"] == "15m"
+    assert "external_labels: {verificateur: prometheus-tour}" in lire("roles/verite/templates/prometheus.yml.j2")
     assert routes[-1] == {"receiver": "ntfy"}  # tout le reste part encore sur ntfy, comme avant
 
 
@@ -69,3 +77,12 @@ def test_alertmanager_vise_le_maillage_du_vps():
     d = yaml.safe_load(lire("roles/verite/defaults/main.yml"))
     assert d["verite_hermes_webhook_url"] == "http://{{ verite_vps_maillage }}:8644/webhooks/alertes"
     assert d["verite_vps_maillage"] == yaml.safe_load(lire("host_vars/vps.yml"))["maillage_ip"]
+
+
+def test_battements_remplaces_par_la_route_en_pause():
+    """La route « alertes » fait le travail de heartbeat-ame (#213) et d'approfondissement (#214) : relire sondes et
+    pannes, chercher la cause. Les deux tâches cron sont en pause (hermes cron pause, réversible), sinon le même
+    travail part deux fois au modèle."""
+    d = yaml.safe_load(lire("roles/production_flux/defaults/main.yml"))
+    assert {"heartbeat-ame", "approfondissement"} <= set(d["production_flux_pauses"])
+    assert d["production_flux_approfondissement_monitor"] is False  # plus de source monitor maison à brancher

@@ -1,0 +1,137 @@
+---
+# Relevé en lecture seule, joué aussi par l'essai à blanc du passage root : rien n'est changé ici. Il décide si la
+# migration a lieu (docker_data_root_raison vide), si elle est déjà faite, ou pourquoi elle attend.
+- name: Repères de la migration (passage coupé, échec, copie vérifiée en attente du retrait)
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_etat }}/{{ item }}"
+  loop: [arret_en_cours, echec, verifie]
+  register: docker_data_root_reperes
+
+- name: Docker lu par son démon (docker info)
+  ansible.builtin.command:
+    argv: [docker, info, --format, "{{ '{{' }}json .{{ '}}' }}"]
+  register: docker_data_root_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Réglages actuels de Docker (daemon.json, absent = aucun réglage)
+  ansible.builtin.slurp:
+    src: "{{ docker_data_root_daemon_json }}"
+  register: docker_data_root_json_lu
+  failed_when: false
+
+- name: Disque dur monté (source, système de fichiers, place libre en octets)
+  ansible.builtin.command:
+    argv: [findmnt, -n, -b, -o, "SOURCE,FSTYPE,AVAIL", --mountpoint, "{{ docker_data_root_disque }}"]
+  register: docker_data_root_disque_lu
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Montage du disque dur permanent (fstab ou fichier .mount, lu par systemd)
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=FragmentPath, --value, "{{ docker_data_root_unite_disque }}"]
+  register: docker_data_root_unite_lue
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Montages actuels (cible et type, pour ceux posés sous /var/lib/docker)
+  ansible.builtin.command:
+    argv: [findmnt, -rn, -o, "TARGET,FSTYPE"]
+  register: docker_data_root_montages
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Lignes de fstab (aucune ne doit viser /var/lib/docker)
+  ansible.builtin.command:
+    argv: [findmnt, --fstab, -rn, -o, TARGET]
+  register: docker_data_root_fstab
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Les volumes de Langfuse (langfuse_langfuse_*) : /dev/sdb1 est monté sur leurs dossiers _data (relevé du 19/12 01:03 ET).
+# Le compose de Langfuse n'est pas dans le dépôt : ce relevé dit si ce sont des volumes « local » liés par bind
+# (driver_opts type none, o bind, device = dossier du disque dur). Docker les monte lui-même sous <data-root>/volumes au
+# démarrage d'un conteneur et les démonte à l'arrêt : avec le nouveau data-root, il les remonte sous /mnt/hdd/docker/volumes,
+# sur le même dossier du disque dur (options copiées avec volumes/). Tout autre montage sous /var/lib/docker arrête tout.
+- name: Volumes Docker (pilote, options et point de montage)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      docker volume ls -q | xargs -r docker volume inspect
+    executable: /bin/bash
+  register: docker_data_root_volumes_lus
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: docker_data_root_info.rc == 0
+
+- name: Faits lus
+  ansible.builtin.set_fact:
+    docker_data_root_docker: "{{ docker_data_root_info.stdout | from_json if docker_data_root_info.rc == 0 else {} }}"
+    docker_data_root_json: >-
+      {{ (docker_data_root_json_lu.content | b64decode | from_json) if docker_data_root_json_lu.content is defined else {} }}
+    docker_data_root_json_existe: "{{ docker_data_root_json_lu.content is defined }}"
+    docker_data_root_volumes: >-
+      {{ (docker_data_root_volumes_lus.stdout | default('', true) | trim | default('[]', true)) | from_json }}
+    docker_data_root_hdd: "{{ (docker_data_root_disque_lu.stdout | default('')).split() }}"
+    docker_data_root_marque: "{{ dict(['arret_en_cours', 'echec', 'verifie'] | zip(docker_data_root_reperes.results | map(attribute='stat.exists'))) }}"
+
+- name: Montages sous /var/lib/docker et volumes liés par bind que Docker remonte lui-même
+  ansible.builtin.set_fact:
+    # Couches des conteneurs (overlay) et /dev/shm des conteneurs (tmpfs) : posés et retirés par Docker.
+    docker_data_root_sous_ancien: >-
+      {{ docker_data_root_montages.stdout_lines | default([]) | select('match', '^/var/lib/docker(/| )')
+         | reject('search', ' overlay$') | reject('search', '/mounts/shm tmpfs$')
+         | map('regex_replace', ' [^ ]+$', '') | list }}
+    docker_data_root_lies: >-
+      {{ docker_data_root_volumes | selectattr('Driver', 'equalto', 'local') | selectattr('Options')
+         | selectattr('Options.device', 'defined') | list }}
+    docker_data_root_fstab_ancien: >-
+      {{ docker_data_root_fstab.stdout_lines | default([]) | select('match', '^/var/lib/docker(/|$)') | list }}
+
+- name: Montages inexpliqués (ni couche, ni /dev/shm, ni volume local lié par bind)
+  ansible.builtin.set_fact:
+    docker_data_root_inexpliques: >-
+      {{ docker_data_root_sous_ancien | difference(docker_data_root_lies | map(attribute='Mountpoint') | list) }}
+
+# Une seule raison suffit à ne rien faire ; la première trouvée est écrite dans la preuve. Vide = la migration a lieu.
+- name: Décision (déjà fait, à faire, ou pourquoi elle attend)
+  ansible.builtin.set_fact:
+    docker_data_root_deja: >-
+      {{ docker_data_root_json.get('data-root', '') == docker_data_root_cible
+         and docker_data_root_docker.get('DockerRootDir', '') == docker_data_root_cible }}
+    docker_data_root_raison: >-
+      {%- if docker_data_root_marque.echec -%}arrêtée après un échec : {{ docker_data_root_etat }}/echec à lire puis retirer pour réessayer
+      {%- elif docker_data_root_info.rc != 0 -%}docker info en échec : {{ docker_data_root_info.stderr | default('') | truncate(120) }}
+      {%- elif docker_data_root_docker.get('DockerRootDir', '') == docker_data_root_cible -%}
+      {%- if docker_data_root_json.get('data-root', '') != docker_data_root_cible -%}
+      data-root déjà sur le disque dur, réglé hors de daemon.json{%- endif -%}
+      {%- elif docker_data_root_docker.get('DockerRootDir', '') != docker_data_root_ancien -%}
+      DockerRootDir inattendu : {{ docker_data_root_docker.get('DockerRootDir') }}
+      {%- elif docker_data_root_json.get('data-root') or docker_data_root_json.get('graph') -%}daemon.json a déjà un autre data-root ou graph
+      {%- elif docker_data_root_docker.get('Driver', '') != 'overlay2'
+               or (docker_data_root_docker.get('DriverStatus') | default([], true) | string) is search('io.containerd.snapshotter') -%}
+      magasin d'images de containerd actif (pilote {{ docker_data_root_docker.get('Driver') }}) :
+      images dans /var/lib/containerd, data-root ne les déplace pas
+      {%- elif docker_data_root_docker.get('LiveRestoreEnabled', false) | bool -%}live-restore actif : les conteneurs tourneraient pendant la copie
+      {%- elif docker_data_root_disque_lu.rc | default(1) != 0 -%}{{ docker_data_root_disque }} n'est pas monté
+      {%- elif docker_data_root_hdd[1] | default('') not in docker_data_root_fs_acceptes -%}
+      système de fichiers {{ docker_data_root_hdd[1] | default('?') }} non accepté pour overlay2
+      {%- elif not (docker_data_root_unite_lue.stdout | default('') | trim) -%}{{ docker_data_root_unite_disque }} n'est pas permanent (ni fstab ni .mount)
+      {%- elif docker_data_root_fstab_ancien | length > 0 -%}fstab monte sous /var/lib/docker : {{ docker_data_root_fstab_ancien | join(', ') }}
+      {%- elif docker_data_root_inexpliques | length > 0 -%}montages inexpliqués sous /var/lib/docker : {{ docker_data_root_inexpliques | join(', ') }}
+      {%- endif -%}
+
+# Un gabarit qui ne rend rien vaut None (ansible-core 2.19 et plus) : ramené à une chaîne vide.
+- name: Raison ramenée à une chaîne (vide = rien n'empêche la migration)
+  ansible.builtin.set_fact:
+    docker_data_root_raison: "{{ docker_data_root_raison | default('', true) | string | trim }}"
+
+- name: Migration à faire ?
+  ansible.builtin.set_fact:
+    docker_data_root_migrer: "{{ docker_data_root_raison | length == 0 and not docker_data_root_deja | bool }}"

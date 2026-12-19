@@ -110,7 +110,9 @@ job "cadvisor" {
       driver = "docker"
 
       config {
-        image = "ghcr.io/google/cadvisor:${local.cadvisor_image}"
+        # Plafond dur du pilote docker : cAdvisor ne dépasse jamais sa part resources.cpu.
+        cpu_hard_limit = true
+        image          = "ghcr.io/google/cadvisor:${local.cadvisor_image}"
         # Réseau de la machine : cAdvisor écoute lui-même sur l'adresse du maillage (--listen_ip), aucune publication
         # de port par Docker (qui la ferait sur l'adresse de la route par défaut, l'IP publique du VPS).
         network_mode = "host"

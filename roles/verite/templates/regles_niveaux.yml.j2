@@ -98,6 +98,10 @@ groups:
       - record: empire:module:preuve_nommee
         expr: 'vector({{ 1 if p else 0 }})'
         labels: {numero: "{{ n }}"}
+      # Règle 11 : la session qui pousse ce module (champ « session » de la fiche, « modules » par défaut).
+      - record: empire:module:session
+        expr: 'vector(1)'
+        labels: {numero: "{{ n }}", session: "{{ m.session | default('modules') }}"}
 {%   if p %}
 {%     set illis = [] %}
 {%     set prec = ['1'] %}
@@ -134,3 +138,12 @@ groups:
         labels: {severity: page, objectif: charte}
         annotations:
           summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) vient de descendre au niveau {{ '{{' }} $value {{ '}}' }} (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE)."
+      # Règle 11 (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser un module ») :
+      # tout module calculé sous EN SERVICE depuis 10 min a son issue ouverte (Alertmanager, récepteur issues-github,
+      # alertmanager-to-github) ; elle se ferme seule à EN SERVICE (alerte résolue) et se rouvre s'il redescend.
+      - alert: ModuleSousEnService
+        expr: (empire:module:niveau < 5) * on(numero) group_left(session) empire:module:session
+        for: 10m
+        labels: {severity: ticket, objectif: pousse-en-service}
+        annotations:
+          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) est au niveau {{ '{{' }} $value {{ '}}' }} : à pousser jusqu'à EN SERVICE (5)."
