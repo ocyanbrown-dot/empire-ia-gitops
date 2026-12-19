@@ -1,0 +1,18 @@
+#cloud-config
+# Géré par Ansible (empire-ia-gitops, rôle portable_windows, issue #237). Lu par cloud-init au premier démarrage du
+# distro {{ portable_wsl_distro }} (doc Canonical « Automatic setup of Ubuntu on WSL with cloud-init »).
+users:
+  - name: {{ utilisateur }}
+    shell: /bin/bash
+    lock_passwd: true
+write_files:
+  - path: /etc/wsl.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      # Géré par Ansible (empire-ia-gitops, rôle portable_windows, issue #237).
+      [boot]
+      systemd=true
+
+      [user]
+      default={{ utilisateur }}

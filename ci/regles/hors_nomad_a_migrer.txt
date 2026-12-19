@@ -15,5 +15,3 @@ roles/prefect_serveur/templates/prefect-server.service.j2
 roles/prefect_serveur/templates/prefect-vers-tour.service.j2
 roles/prefect_serveur/templates/prometheus-prefect-exporter.service.j2
 roles/prefect_worker/templates/prefect-worker-tour.service.j2
-roles/verite/templates/verite-prometheus.service.j2
-roles/verite/templates/verite-alertmanager.service.j2

@@ -1,8 +1,14 @@
-# CHARTE DES STATUTS DE MODULE (v1, 17/12/2026, décidée par Ocyan)
+# CHARTE DES STATUTS DE MODULE (v2, 19/12/2026, décidée par Ocyan ; v1 du 17/12)
+
+Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne. ça ne doit jamais être fixe. la
+mention doit changer en un clin d'oeil. ça ne doit jamais être statique. pcq c'est en LIVE rien d'écrit par personne.
+si c'est EN SERVICE c'est pcq c vrm en service. » 03:52Z : « il faut la définir proprement par contre. »
 
 ## Règle 0
 Personne n'écrit un statut à la main : ni Ocyan, ni Hermes, ni Claude, ni aucun agent.
 Le statut est CALCULÉ par le vérificateur. Tout autre statut est faux.
+En v2, le vérificateur est Prometheus : il recalcule le niveau de chaque module toutes les 30 secondes. Aucun niveau
+n'est écrit dans un fichier, ni dans le dépôt, ni sur une machine.
 
 ## La fiche obligatoire de chaque module (Backstage catalog-info + objectif au format natif de Sloth)
 - raison_d_etre : pourquoi il existe, en une phrase
@@ -11,7 +17,7 @@ Le statut est CALCULÉ par le vérificateur. Tout autre statut est faux.
 - type : cadencé | événementiel | garde | secours
 - objectif : une phrase
 - sli_requete : la requête qui mesure le résultat (PromQL, API Prefect, SQL, mtime + hash)
-- slo_seuil : le seuil chiffré (ex. au moins 1 Reel valide par jour ; VPS < 25 % CPU)
+- slo_seuil : le seuil chiffré (ex. au moins 1 Reel valide par jour ; VPS < 30 % CPU)
 - fenetre : la durée sur laquelle on mesure
 - verificateur : qui mesure (jamais le module lui-même ni Hermes)
 - canari : la fausse entrée ou panne injectée et sa fréquence (obligatoire sauf type cadencé)
@@ -20,19 +26,66 @@ Le statut est CALCULÉ par le vérificateur. Tout autre statut est faux.
 
 Sans fiche complète, un module ne peut pas dépasser RÉPOND.
 
+## La preuve de chaque niveau, nommée dans la fiche (champ « preuve » de docs/SLO_MODULES.json)
+Chaque fiche nomme exactement ce que Prometheus lit pour chaque niveau : installe, demarre, repond, travail, canari,
+le nombre de copies attendues (copies) et la fenêtre de remontée (remontee). Une preuve est une mesure de Prometheus
+(PromQL), un job Nomad, ou un objectif de Sloth. Sans preuve nommée, le module reste DÉCIDÉ : on ne cherche jamais sa
+preuve par ressemblance de nom.
+
 ## Les niveaux
+Chaque niveau demande sa propre preuve ET celles des niveaux d'en dessous. Le niveau d'un module est le plus haut dont
+toutes les preuves tiennent en ce moment.
+
 1. DÉCIDÉ : Ocyan a dit oui. Preuve : sa phrase datée (colonne « décidé par »).
-2. INSTALLÉ : il est sur le disque, version figée. Preuve : ansible / osquery.
-3. DÉMARRÉ : le processus tourne. Preuve : systemd / Nomad.
+   Exemple : Nomad à trois serveurs est décidé, mais un seul serveur existe : il reste DÉCIDÉ.
+2. INSTALLÉ : le module existe sur la machine, version figée. Preuve : Nomad connaît son job, ou Prometheus lit sa
+   mesure (preuve installe).
+   Exemple : le job prefect-worker est connu de Nomad mais aucune copie ne tourne : INSTALLÉ, pas DÉMARRÉ.
+3. DÉMARRÉ : le nombre de copies attendu tourne en ce moment, sur chaque machine prévue. Preuve : Nomad compte ses
+   copies en cours, ou Prometheus les voit répondre (preuve demarre, autant de copies que la fiche en demande).
+   Exemple : le worker tourne, mais sa sonde de vie est rouge : DÉMARRÉ, pas RÉPOND.
 4. RÉPOND : sa sonde de santé est verte. Il est vivant. Ça ne veut PAS dire qu'il travaille.
+   Preuve : sa sonde de vie (up, ready, health, statut 200) lue en ce moment (preuve repond).
+   Exemple : Prometheus répond « prêt », mais une machine n'a aucune mesure de CPU : RÉPOND, pas EN SERVICE.
 5. EN SERVICE : les 4 conditions sont vraies au moment où on lit :
    a. sa fiche est complète, raison d'être et mission claires ;
-   b. un vérificateur indépendant mesure son RÉSULTAT (Gatus ou Prometheus de l'extérieur) ;
+   b. un vérificateur indépendant mesure son RÉSULTAT (Gatus ou Prometheus de l'extérieur).
+      Une preuve vérifie le travail, pas seulement la réponse : une preuve qui vérifie seulement que le module
+      répond (statut 200, up, ready, health) prouve RÉPOND, jamais EN SERVICE (règle du 19/12 03:19Z : la preuve
+      slo-prometheus restait verte alors que le portable n'avait aucune mesure de CPU) ;
    c. le résultat atteint son objectif chiffré dans la fenêtre en cours ;
    d. garde, secours, événementiel : le canari a été traité de bout en bout dans la fenêtre.
    Réponse à la question live : OUI.
+   Preuve : l'objectif de Sloth du module a encore du budget d'erreur, aucune de ses alertes page n'est en feu, sa
+   mesure existe dans la dernière heure (preuve travail), le canari est passé (preuve canari), et tout cela tient
+   depuis une fenêtre complète (remontee, 1 h par défaut).
+   Exemple : le worker répond et a fini des flux il y a 3 jours, mais aucun flux dans la dernière heure : la mesure
+   est illisible, il reste RÉPOND.
 
-Hors échelle : DÉGRADÉ = il travaille, mais rate son objectif chiffré. Compté à part, jamais comme EN SERVICE.
+Hors échelle :
+- DÉGRADÉ = il travaille, mais rate son objectif chiffré (budget d'erreur épuisé ou alerte page en feu). Compté à part,
+  jamais comme EN SERVICE.
+- ILLISIBLE = la mesure du niveau juste au-dessus manque ou est périmée. Le module garde le niveau prouvé ; il ne monte
+  jamais par défaut.
+- RETIRÉ = arrêté, masqué ou remplacé par décision d'Ocyan (champ retire de la fiche, avec sa phrase datée). Il sort du
+  compte au passage qui applique la décision.
+
+## Les 10 règles du calcul (v2)
+1. Le niveau est une règle d'enregistrement de Prometheus (empire:module:niveau), évaluée toutes les 30 secondes.
+   Rien n'est « généré à chaque passage ».
+2. La preuve de EN SERVICE mesure la sortie du travail (objectif de Sloth). up, statut 200 ou processus vivant ne
+   donnent jamais plus que RÉPOND.
+3. Mesure absente ou périmée = ILLISIBLE, jamais OK par défaut.
+4. La preuve couvre chaque machine et chaque copie (copies de la fiche).
+5. Un module arrêté ou masqué tombe au même cycle (sa preuve demarre ne tient plus) ; un module retiré ou remplacé
+   sort du compte (RETIRÉ).
+6. La descente est immédiate, avec l'alerte ModuleDescend sur ntfy au même cycle. La remontée à EN SERVICE attend
+   une fenêtre complète verte.
+7. La seule vue est Backstage (plugin Prometheus). Tout texte qui cite un niveau le lit dans Prometheus, avec l'heure
+   de la mesure. Aucun niveau n'est écrit dans le dépôt.
+8. Chaque niveau est défini par sa preuve exacte, avec un exemple qui le distingue de son voisin (section ci-dessus).
+9. La preuve d'un module est nommée dans sa fiche, jamais trouvée par ressemblance de nom.
+10. Les niveaux 2 et 3 se lisent en continu (Nomad, node_exporter), pas par osquery à chaque passage.
 
 ## Comment tout le monde en parle
 Format obligatoire : « <module> : <NIVEAU> (<chiffre mesuré>, <heure de la mesure>) ».
@@ -40,10 +93,13 @@ Interdit : dire « en service », « ça marche », « c'est fait », « noté �
 Si on ne sait pas : dire le niveau prouvé le plus haut, rien de plus.
 
 ## Les modules officiels qui appliquent la charte
-Backstage (catalogue + Tech Insights scorecards qui bloquent EN SERVICE sans fiche complète, plugin Prometheus qui affiche le OUI/NON live),
-Sloth (format natif des objectifs, règles et alertes SLO page et ticket), Prometheus + blackbox_exporter (vérificateur indépendant, canaris),
-Gatus (sondes RÉPOND), Alertmanager → ntfy (alerte instantanée à Ocyan sur toute baisse de niveau),
-Conftest en CI (refuse un commit qui écrit un statut à la main ou une fiche incomplète).
+Prometheus (règles d'enregistrement roles/verite/templates/regles_niveaux.yml.j2 : empire:module:niveau,
+empire:module:illisible, empire:modules:par_niveau, alerte ModuleDescend), Sloth (format natif des objectifs, règles et
+alertes SLO page et ticket), Nomad (copies en cours de chaque job), blackbox_exporter (canaris),
+Backstage (catalogue + Tech Insights scorecards qui bloquent EN SERVICE sans fiche complète, plugin Prometheus qui affiche
+le niveau live), Gatus (sondes RÉPOND), Alertmanager → ntfy (alerte instantanée à Ocyan sur toute baisse de niveau),
+Conftest en CI (refuse un commit qui écrit un statut à la main ou une fiche incomplète), promtool en CI (teste le calcul
+des niveaux : outils/tests_prometheus/niveaux.yml).
 
 ## Où elle vit (tout le monde la voit)
 - docs/CHARTE_STATUTS.md dans le dépôt GitOps (source unique)
@@ -51,4 +107,5 @@ Conftest en CI (refuse un commit qui écrit un statut à la main ou une fiche in
 - les fichiers de règles de chaque agent (AGENTS.md / CLAUDE.md)
 - page d'accueil de Backstage
 - mémoire de Claude Duet
-Le registre (docs/REGISTRE_MODULES.md) et etat/vrai_compte.txt sont générés selon cette charte à chaque passage d'ansible-pull.
+Les niveaux eux-mêmes ne vivent que dans Prometheus. etat/vrai_compte.txt et la colonne Statut de
+docs/REGISTRE_MODULES.md sont des pièces maison de la v1, retirées une fois Backstage prouvé à leur place.

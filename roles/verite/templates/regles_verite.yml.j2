@@ -18,8 +18,47 @@ groups:
         expr: >-
           100 * (1 - sum by (machine) (rate(node_cpu_seconds_total{mode=~"idle|iowait|steal"}[5m]))
           / sum by (machine) (rate(node_cpu_seconds_total[5m])))
-          or 100 * (1 - sum by (machine) (rate(windows_cpu_time_total{mode="idle"}[5m]))
-          / sum by (machine) (rate(windows_cpu_time_total[5m])))
+          or 100 * (1 - sum by (machine) (rate(windows_cpu_time_seconds_total{mode="idle"}[5m]))
+          / sum by (machine) (rate(windows_cpu_time_seconds_total[5m])))
+      # 19/12 (Ocyan 23:12 ET : « avoir les vrais chiffres live des cpu, mémoire, stockage pour ne pas foncer dans un
+      # mur ») : mémoire, swap et disque de chaque machine, une seule source (Prometheus), lus aussi par garde_derive.
+      # windows_exporter 0.32.1 (le portable) : windows_cpu_time_seconds_total, windows_memory_*, windows_pagefile_*,
+      # windows_logical_disk_* (noms lus dans Prometheus le 19/12 23:17 ET pour le CPU).
+      - record: machine:memoire:pourcent
+        expr: >-
+          100 * (1 - sum by (machine) (node_memory_MemAvailable_bytes) / sum by (machine) (node_memory_MemTotal_bytes))
+          or 100 * (1 - sum by (machine) (windows_memory_available_bytes) / sum by (machine) (windows_memory_physical_total_bytes))
+      - record: machine:swap:pourcent
+        expr: >-
+          100 * (1 - sum by (machine) (node_memory_SwapFree_bytes) / sum by (machine) (node_memory_SwapTotal_bytes > 0))
+          or 100 * (1 - sum by (machine) (windows_pagefile_free_bytes) / sum by (machine) (windows_pagefile_limit_bytes > 0))
+      - record: machine:disque_libre:pourcent
+        expr: >-
+          min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
+          / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
+          or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      - alert: MemoirePresquePleine
+        expr: machine:memoire:pourcent > 90
+        for: 10m
+        labels: {severity: page, objectif: memoire}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : mémoire à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % depuis 10 min."}
+      - alert: SwapPresquePlein
+        expr: machine:swap:pourcent > 90
+        for: 10m
+        labels: {severity: page, objectif: memoire}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : swap à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % depuis 10 min."}
+      - alert: DisquePresquePlein
+        expr: machine:disque_libre:pourcent < 10
+        for: 15m
+        labels: {severity: page, objectif: disque}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : il reste {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de disque."}
+      - alert: DisqueVaManquer
+        expr: >-
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}[6h], 24 * 3600) < 0
+          or predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
+        for: 30m
+        labels: {severity: page, objectif: disque}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
       - record: machine:plafond_cpu:pourcent
         expr: vector(30)
         labels: {machine: vps, plafond: "30"}

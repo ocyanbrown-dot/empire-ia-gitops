@@ -17,3 +17,9 @@ prefect_exporteur_port: 9394
 # Réglage officiel de Prefect 3 : PREFECT_SERVER_UI_API_URL. Port relayé sur le maillage par le rôle maillage_serve.
 prefect_serveur_adresse_maillage: "100.64.0.2"
 prefect_serveur_ui_api_url: "http://{{ prefect_serveur_adresse_maillage }}:4200/api"
+# Anciens pools « tour » et « vps » (avant le pool unique « eau », commit 98335db du 17/12) : NOT_READY, aucun worker ne
+# les écoute (etat/garde_derive.txt du 19/12 04:23Z). Ocyan 19/12 04:42Z, en appel vocal : « oui, supprime les deux ».
+# Supprimés seulement s'ils ont 0 exécution et 0 worker, lu dans l'API de Prefect juste avant ; sinon gardés et notés.
+prefect_pools_retires: [tour, vps]
+prefect_serveur_api: "http://127.0.0.1:4200/api"
+prefect_pools_retires_preuve: "{{ ansible_facts.env.HOME }}/empire-ia/etat/prefect_pools_retires.txt"

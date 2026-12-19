@@ -1,0 +1,10 @@
+### Nomad partout, étape 1 : hors Nomad, seulement le socle et les pièces maison (FOCUS point 3, [F-27], #239)
+
+- Ocyan 19/12 03:38Z : « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ». Règle [F-27] dans FOCUS.md, [R-23] dans
+  RAPPELS.md ; inventaire des 3 machines classé A à E dans docs/NOMAD_PARTOUT.md (relevé du 18/12 23:05 ET).
+- ci/regles/hors_nomad_exceptions.txt : deux catégories seulement, `socle` (agent Nomad, ansible-pull) et `maison`
+  (avec l'issue du remplaçant). node_exporter, falcosidekick, AIDE, restic, tunnel, voie de Hermes et porte LiteLLM
+  passent dans ci/regles/hors_nomad_reclasses.txt (lot et job cible), liste figée à 9 qui ne fait que descendre.
+- Doc officielle de Nomad lue : `resources.cpu` est un poids, `cpu_hard_limit` n'existe que pour docker, raw_exec n'a
+  aucune limite ; risque d'un seul serveur Nomad écrit.
+- Aucun changement sur les machines : le test refuse seulement de nouveaux services hors Nomad.

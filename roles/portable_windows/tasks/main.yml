@@ -247,3 +247,7 @@
 - name: Restauration du système (VSS, protection de C:, point de restauration)
   ansible.builtin.import_tasks: restauration.yml
   tags: [restauration]
+
+- name: WSL2, Ubuntu futur client Nomad Linux du portable (issue 237)
+  ansible.builtin.import_tasks: wsl.yml
+  tags: [wsl]
