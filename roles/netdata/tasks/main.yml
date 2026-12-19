@@ -195,8 +195,10 @@
     timeout: 10
   register: nd_job_sert
   until: (nd_job_sert.status | default(0)) == 200
-  retries: 20
-  delay: 6
+  # 15 min : premier démarrage du conteneur (image tirée sur le VPS bridé) ; le passage root ne rejoue ce rôle
+  # inchangé qu'au passage complet, toutes les 6 h (garde bascule_attente, docs/CAPA.md 19/12 15:40Z).
+  retries: 90
+  delay: 10
   failed_when: false
   when:
     - not ansible_check_mode
@@ -214,7 +216,7 @@
     - nd_enfant | bool
     - (nd_job_sert.status | default(0)) == 200
 
-- name: Le job netdata ne sert pas ici, l'unité reprend (réessai au passage suivant)
+- name: Le job netdata ne sert pas ici, l'unité reprend (réessai au prochain passage qui rejoue ce rôle)
   ansible.builtin.systemd_service:
     name: netdata.service
     enabled: true

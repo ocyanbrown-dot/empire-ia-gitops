@@ -76,7 +76,7 @@ def test_role_bascule_seulement_si_le_job_sert():
     assert arret["ansible.builtin.systemd_service"]["enabled"] is False
     assert "masked" not in arret["ansible.builtin.systemd_service"]
     assert "(fsk_job_sert.status | default(0)) == 200" in arret["when"]
-    reprise = p["Le job falcosidekick ne sert pas ici, l'unité reprend (réessai au passage suivant)"]
+    reprise = p["Le job falcosidekick ne sert pas ici, l'unité reprend (réessai au prochain passage qui rejoue ce rôle)"]
     assert reprise["ansible.builtin.systemd_service"]["state"] == "started"
     assert "(fsk_job_sert.status | default(0)) != 200" in reprise["when"]
     assert noms.index("Unité falcosidekick arrêtée, le job Nomad prend le port 2801") < noms.index(

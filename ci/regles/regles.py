@@ -772,6 +772,51 @@ def _taches_a_plat(taches):
             yield from _taches_a_plat(t.get(cle))
 
 
+BASCULE_ATTENTE_MIN_S = 900
+def _bascules(racine):
+    """(rôle, fichier, tâche d'attente, secondes) pour chaque tâche systemd qui arrête une unité quand une attente
+    (until + retries) a réussi : la bascule d'une unité vers le job Nomad qui la remplace."""
+    for f in sorted(glob.glob(os.path.join(racine, "roles", "*", "tasks", "*.yml"))):
+        try:
+            taches = list(_taches_a_plat(yaml.safe_load(open(f, encoding="utf-8"))))
+        except yaml.YAMLError:
+            continue
+        attentes = {}
+        for t in taches:
+            if t.get("until") and t.get("register"):
+                attentes[str(t["register"])] = t
+        for t in taches:
+            m = None
+            for mod in ("ansible.builtin.systemd_service", "ansible.builtin.systemd", "systemd_service", "systemd"):
+                if isinstance(t.get(mod), dict):
+                    m = t[mod]
+            if not m or not (m.get("state") == "stopped" or m.get("masked") is True or m.get("enabled") is False):
+                continue
+            quand = " ".join(str(x) for x in (t.get("when") if isinstance(t.get("when"), list) else [t.get("when")]))
+            for reg, a in attentes.items():
+                if re.search(r"\b%s\.status\b" % re.escape(reg), quand) and "== 200" in quand:
+                    s = int(a.get("retries", 3)) * int(a.get("delay", 5))
+                    yield f.split(os.sep)[-3], f, a, s
+
+
+def bascules_vues(racine):
+    return {r for r, _f, _a, _s in _bascules(racine)}
+
+
+def t_bascule_attente(racine):
+    """[R-20] CAPA du 19/12 15:40Z : le rôle netdata relançait l'ancienne unité après 2 min d'attente du conteneur,
+    « au passage suivant » ; le passage root ne rejoue un rôle inchangé que toutes les 6 h, et l'unité a tourné à côté
+    du job Nomad. Une bascule d'unité vers un job Nomad attend au moins BASCULE_ATTENTE_MIN_S le conteneur (premier
+    démarrage, image tirée sur une machine bridée)."""
+    fautes = []
+    for _r, f, a, s in _bascules(racine):
+        if s < BASCULE_ATTENTE_MIN_S:
+            fautes.append("%s : « %s » n'attend que %d s avant de garder l'unité (au moins %d s : le passage root ne "
+                          "rejoue un rôle inchangé que toutes les 6 h) [R-20]"
+                          % (os.path.relpath(f, racine), a.get("name", "?"), s, BASCULE_ATTENTE_MIN_S))
+    return fautes
+
+
 def t_masque_unite_posee(racine):
     """[R-20] CAPA du 19/12 07:44Z : systemd masque une unité par un lien vers /dev/null dans /etc/systemd/system ; une
     unité que le rôle pose lui-même dans /etc/systemd/system ne peut pas être masquée (« File ... already exists ») et
@@ -1314,6 +1359,7 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
+    "bascule_attente": t_bascule_attente,
     "sli_sans_trafic": t_sli_sans_trafic,
     "ntfy_message_borne": t_ntfy_message_borne,
     "archive_racine_sans_initd": t_archive_racine_sans_initd,
@@ -1432,6 +1478,8 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("bascule_attente", "bascule netdata décidée après 2 min d'attente",
+     remplacer("roles/netdata/tasks/main.yml", "  retries: 90\n  delay: 10\n", "  retries: 20\n  delay: 6\n")),
     ("sli_sans_trafic", "total d'événements sans « > 0 » (NaN sur 30 j)",
      remplacer("slo/alertmanager.yaml", "[{{.window}}])) > 0", "[{{.window}}]))")),
     ("ntfy_message_borne", "récepteur ntfy sans max_alerts",

@@ -8,3 +8,10 @@
 - Doc officielle de Nomad lue : `resources.cpu` est un poids, `cpu_hard_limit` n'existe que pour docker, raw_exec n'a
   aucune limite ; risque d'un seul serveur Nomad écrit.
 - Aucun changement sur les machines : le test refuse seulement de nouveaux services hors Nomad.
+
+### Nomad partout : bascule d'une unité vers son job Nomad, attente de 15 min (FOCUS point 3)
+
+- Lu le 19/12 15:40Z : job netdata en Docker sur le VPS depuis 14:28Z, déploiement sain, et l'ancienne unité
+  netdata.service encore mesurée par cAdvisor à côté. Les rôles netdata, falco et node_exporter attendaient le conteneur
+  2 min avant de garder l'unité ; le passage root ne rejoue un rôle inchangé que toutes les 6 h. Attente portée à 15 min
+  dans les trois, garde de classe bascule_attente (docs/CAPA.md), tests/test_bascule_attente.py.

@@ -120,8 +120,10 @@
     return_content: false
   register: ne_job_sert
   until: (ne_job_sert.status | default(0)) == 200
-  retries: 20
-  delay: 6
+  # 15 min : premier démarrage du conteneur (image tirée sur le VPS bridé) ; le passage root ne rejoue ce rôle
+  # inchangé qu'au passage complet, toutes les 6 h (garde bascule_attente, docs/CAPA.md 19/12 15:40Z).
+  retries: 90
+  delay: 10
   failed_when: false
   when:
     - not ansible_check_mode
@@ -139,7 +141,7 @@
     - ne_job_present
     - (ne_job_sert.status | default(0)) == 200
 
-- name: Le job ne sert pas ici, l'unité du paquet reprend (réessai au passage suivant)
+- name: Le job ne sert pas ici, l'unité du paquet reprend (réessai au prochain passage qui rejoue ce rôle)
   ansible.builtin.systemd_service:
     name: prometheus-node-exporter.service
     masked: false

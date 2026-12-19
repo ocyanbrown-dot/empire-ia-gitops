@@ -34,3 +34,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
 | 19/12 07:44Z | passage root du VPS en échec : « Failed to mask unit: File /etc/systemd/system/falcosidekick.service already exists » ; play arrêté avant node_exporter | systemd masque par un lien dans /etc/systemd/system ; notre unité y est déjà (posée par le rôle) | unité désactivée et arrêtée, jamais masquée ; garde de classe masque_unite_posee (docs/CAPA.md), tests/test_masque_unite_posee.py |
+| 19/12 15:40Z | même bascule que netdata (2 min d'attente du conteneur avant de relancer l'unité), vue par la garde de classe | attente plus courte que le premier démarrage du conteneur, rôle inchangé rejoué toutes les 6 h seulement | attente portée à 15 min ; garde bascule_attente, tests/test_bascule_attente.py |

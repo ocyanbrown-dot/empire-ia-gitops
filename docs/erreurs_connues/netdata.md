@@ -25,3 +25,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 15:40Z | ancienne unité netdata.service encore mesurée par cAdvisor (0,023 cœur, 15:10Z à 15:40Z) à côté du conteneur Nomad en marche depuis 14:28Z | le rôle n'attend le conteneur que 2 min avant de relancer l'unité, et le passage root ne rejoue un rôle inchangé que toutes les 6 h | attente portée à 15 min ; garde de classe bascule_attente (docs/CAPA.md), tests/test_bascule_attente.py |
