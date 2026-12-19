@@ -835,6 +835,42 @@ def t_essai_hote_non_vise(racine):
     return []
 
 
+def t_nomad_journaux_disque(racine):
+    """[R-20] CAPA du 19/12 18:59Z : passage de la tour en code 2, « nomad job plan » refuse canari-nomad.nomad.hcl
+    (« log storage (100 MB) must be less than requested disk capacity (10 MB) »). Nomad garde par défaut 10 fichiers de
+    journal de 10 Mo par tâche. Dans tout groupe qui déclare ephemeral_disk, la place des journaux de chaque tâche
+    (max_files x max_file_size) reste sous la taille du disque."""
+    def blocs(texte, mot):
+        out = []
+        for m in re.finditer(r"\b%s\s*(\"[^\"]*\"\s*)?\{" % mot, texte):
+            i, prof = m.end(), 1
+            while prof:
+                prof += {"{": 1, "}": -1}.get(texte[i], 0)
+                i += 1
+            out.append(texte[m.end():i - 1])
+        return out
+
+    def nombre(texte, cle, defaut):
+        m = re.search(r"\b%s\s*=\s*(\d+)" % cle, texte)
+        return int(m.group(1)) if m else defaut
+
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "nomad", "jobs", "*.hcl"))):
+        texte = open(f, encoding="utf-8").read()
+        for groupe in blocs(texte, "group"):
+            disques = blocs(groupe, "ephemeral_disk")
+            if not disques:
+                continue
+            taille = nombre(disques[0], "size", 300)
+            for tache in blocs(groupe, "task"):
+                logs = (blocs(tache, "logs") or [""])[0]
+                place = nombre(logs, "max_files", 10) * nombre(logs, "max_file_size", 10)
+                if place >= taille:
+                    fautes.append(f"nomad/jobs/{os.path.basename(f)} : journaux de {place} Mo pour un disque de "
+                                  f"{taille} Mo, refusé par Nomad [R-20]")
+    return fautes
+
+
 def t_masque_unite_posee(racine):
     """[R-20] CAPA du 19/12 07:44Z : systemd masque une unité par un lien vers /dev/null dans /etc/systemd/system ; une
     unité que le rôle pose lui-même dans /etc/systemd/system ne peut pas être masquée (« File ... already exists ») et
@@ -1379,6 +1415,7 @@ TESTS = {
     "masque_unite_posee": t_masque_unite_posee,
     "bascule_attente": t_bascule_attente,
     "essai_hote_non_vise": t_essai_hote_non_vise,
+    "nomad_journaux_disque": t_nomad_journaux_disque,
     "sli_sans_trafic": t_sli_sans_trafic,
     "ntfy_message_borne": t_ntfy_message_borne,
     "archive_racine_sans_initd": t_archive_racine_sans_initd,
@@ -1497,6 +1534,8 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("nomad_journaux_disque", "job Nomad aux journaux plus gros que son disque",
+     remplacer("nomad/jobs/canari-nomad.nomad.hcl", "        max_files     = 1\n", "        max_files     = 20\n")),
     ("essai_hote_non_vise", "essai partiel sans tâche pour l'hôte jugé en échec",
      remplacer("roles/gitops_racine/templates/empire-gitops-racine.sh.j2",
                'if [ -n "${SAUTE[*]:-}" ] && aucun_play "$J/essai.log"; then', 'if false; then')),
