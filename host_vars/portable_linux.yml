@@ -16,3 +16,5 @@ nomad_port_http: 4656
 nomad_port_dynamique_min: 33000
 nomad_port_dynamique_max: 34999
 nomad_adresse_locale: "http://100.64.0.3:4656"  # même port que nomad_port_http
+# Machine physique de ce client : le portable (plafond CPU 85 % d'Ocyan, eau_plafonds_pct), pas le plus strict.
+nomad_machine: portable

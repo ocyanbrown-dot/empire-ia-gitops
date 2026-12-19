@@ -55,3 +55,10 @@ Nomad ready, sans allocation. Le job system node-exporter demande meta.maillage_
 du play « Jobs Nomad » sautait tout client sans prefect_file. Chaque clé est maintenant posée dès qu'elle est dans
 host_vars : maillage_ip seul pour portable_linux, rien ne change pour tour, vps et portable. Test rouge puis vert :
 tests/test_portable_wsl_meta.py.
+
+## Portable WSL2 : portable_linux prend le plafond CPU du portable, 85 % (issue #237)
+
+FOCUS point 3 (l'eau). portable_linux, absent de eau_plafonds_pct et de classe calcul, recevait le plafond le plus strict
+(30 %), donc Nomad lui réservait 70 % de sa puissance. Nouvelle variable nomad_machine (défaut : le nom de l'hôte) : la
+machine physique d'un client ; host_vars/portable_linux.yml la met à portable. Rien ne change pour les autres. Test
+rouge puis vert : tests/test_portable_wsl_plafond.py.
