@@ -155,7 +155,7 @@
             zram_generator_bascule_possible: >-
               {{ (zram_generator_retour_octets | int) + (zram_generator_marge_octets | int) < (zram_generator_dispo_octets | int) }}
 
-        - name: zram0 refait avec l'algorithme du réglage (seulement s'il diffère et si la mémoire le permet)
+        - name: Appareil zram0 refait avec l'algorithme du réglage (seulement s'il diffère et si la mémoire le permet)
           when:
             - zram_generator_algo_actuel not in ['', '-']
             - zram_generator_algo_actuel != zram_generator_compression
