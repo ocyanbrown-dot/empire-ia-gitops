@@ -33,6 +33,8 @@
 
     - name: Dépôt apt officiel de Falco
       ansible.builtin.deb822_repository:
+        # Module officiel : installe python3-debian s'il manque (machine neuve, ex. Ubuntu WSL2 du portable le 19/12 06:54Z).
+        install_python_debian: true
         name: falcosecurity
         uris: "{{ falco_depot }}"
         suites: stable

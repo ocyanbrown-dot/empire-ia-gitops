@@ -2,6 +2,8 @@
 # Sert à la découverte (« rien d'installé sans le savoir ») et aux sondes de l'audit des options éteintes.
 - name: Dépôt apt officiel d'osquery
   ansible.builtin.deb822_repository:
+    # Module officiel : installe python3-debian s'il manque (machine neuve, ex. Ubuntu WSL2 du portable le 19/12 06:54Z).
+    install_python_debian: true
     name: osquery
     uris: "{{ osquery_depot }}"
     suites: deb
