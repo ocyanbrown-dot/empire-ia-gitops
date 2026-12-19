@@ -40,6 +40,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | prefect (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_version) | pypi | tour | oui | regex |
 | uv (PyPI) | roles/prefect_worker/defaults/main.yml (uv_version) | pypi | tour | oui | regex |
 | paramiko (PyPI) | roles/prefect_worker/defaults/main.yml (paramiko_version) | pypi | tour, VPS | oui | regex |
+| bertopic (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_bertopic_version) | pypi | tour | oui | regex |
 | scrapling | roles/outils_utilisateur/defaults/main.yml (scrapling_version) | pypi | tour | oui | regex |
 | trufflesecurity/trufflehog | roles/outils_utilisateur/defaults/main.yml (trufflehog_version) | github-releases | VPS, tour | oui (**avant : non**) | version écrite dans l'adresse d'une liste ; passée dans une variable annotée, somme liée par trufflehog_sha256_version |
 | benbjohnson/litestream | roles/outils_utilisateur/defaults/main.yml (litestream_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |

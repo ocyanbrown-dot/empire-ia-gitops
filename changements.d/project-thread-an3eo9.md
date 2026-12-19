@@ -59,3 +59,49 @@
   de la dernière, et pousse la sonde Gatus traces-hermes-langfuse : rouge si Hermes a ouvert une session sans trace.
 - squelette.txt dit qui remplit Langfuse (par nom) et ses plus gros groupes répétés ; une coupure de la lecture
   (RemoteDisconnected, 02:34 ET) est réessayée une fois, puis la cause dit la page.
+
+## 19/12 : squelette, lot 14, BERTopic regroupe les appels répétés par le sens, sans LLM (registre 584, FOCUS point 2)
+- Ocyan 19/12 07:35Z (« Ben oui, on les ajoute au registre. Je dis oui à tout ») et 07:14Z (« il va vraiment falloir que
+  le squelette s'étende partout ») : le flux Prefect bertopic-groupes (roles/prefect_worker/files/bertopic_groupes.py)
+  lit les générations Langfuse des 7 derniers jours (API officielle Observations v2, comme appels_repetes.py), garde le
+  dernier message de l'utilisateur de chaque appel, calcule ses vecteurs avec nomic-embed-text (Ollama honcho-ollama de
+  la tour, /api/embed, préfixe « clustering: ») et les regroupe avec BERTopic 0.17.4 (PCA et HDBSCAN de scikit-learn,
+  mots par c-TF-IDF). Aucune représentation par LLM : zéro appel de modèle (règle d'Ocyan 17/12 13:20).
+- Sortie : etat/groupes_bertopic.json et .txt de la machine qui exécute, artefact Prefect « groupes-bertopic »,
+  battement Gatus bertopic-groupes (groupe squelette, 70 min, templates/61-bertopic.yaml.j2 posé par le VPS).
+- Déploiement sans machine imposée ([R-18]) : file nomad du pool eau, code tiré de la branche valide, toutes les heures,
+  une exécution à la fois, étiquette reprise, regroupement persisté (stockage partagé de fuites_depot.py).
+- Installation : « uv tool install prefect --with paramiko --with bertopic==0.17.4 --excludes » (même mécanisme que
+  paramiko), sauf sur le VPS. Dans la roue officielle 0.17.4, sentence-transformers est une dépendance dure (METADATA lu) :
+  elle est écartée avec hdbscan, umap-learn et llvmlite par l'option officielle de uv ; BERTopic tourne alors en
+  installation légère (essai local de bout en bout avec BERTopic réel).
+- Secrets : clés du projet Langfuse et jeton Gatus rangés par le passage du VPS dans la variable Nomad
+  nomad/jobs/prefect-worker/linux/prefect, rendus au worker du groupe linux dans son environnement, jamais dans Git.
+- Pièce de colle ajoutée à ci/regles/pieces_depot.txt : aucun module officiel ne relie Langfuse, Ollama, BERTopic,
+  Prefect et Gatus ; le script ne fait que les appeler. Il remplace le repérage maison des familles d'appels
+  (distiller_appels*, docs/PIECES_MAISON.md).
+- Limite écrite (docs/erreurs_connues/prefect_worker.md, ligne 28) : Langfuse, Gatus et honcho-ollama ne sont joignables
+  que sur la tour ; une exécution prise par le portable le dit en clair (cause qui nomme la machine et l'adresse).
+  Aucun port ouvert. Décision à prendre par Ocyan : ouvrir Langfuse et Gatus au maillage, ou écrire une raison
+  matérielle pour la file de la tour.
+
+## 19/12 : squelette, lot 14 suite, BERTopic lit Langfuse, Ollama et Gatus par le maillage privé (FOCUS point 2)
+- Décision de la coordination du 19/12 08:53Z, prise pour Ocyan : maillage privé seulement, jamais public. La limite de
+  la ligne 28 (docs/erreurs_connues/prefect_worker.md) est levée : le flux bertopic-groupes peut tourner sur tout worker
+  Linux de la file nomad (tour, portable WSL2).
+- Mécanisme officiel déjà en service pour Gatus, Prefect et Backstage : tailscale serve --tcp (rôle maillage_serve),
+  qui relaie le port de l'adresse 100.64 de la machine vers 127.0.0.1 sans changer l'écoute du service ni ouvrir un
+  port sur l'IP publique ou le réseau local. Aucune publication Docker sur une adresse du maillage (elle échouerait au
+  démarrage tant que tailscale0 n'est pas monté).
+  - Langfuse web : l'entrée langfuse du rôle visait 3000, où rien de Langfuse n'écoute ; corrigée en 3100 (port mesuré
+    le 17/12 20:47Z, le même que le tunnel langfuse-vers-vps). 100.64.0.2:3100.
+  - Ollama de honcho-ollama : nouvelle entrée ollama-vecteurs, 100.64.0.2:11434 vers 127.0.0.1:11434 de la tour. Son
+    compose est celui de Honcho, hors du dépôt : si le port n'y est pas publié sur l'hôte, le flux le dit en clair.
+  - Gatus du VPS : déjà relayé en 100.64.0.1:8090.
+  - Pare-feu : aucun rôle n'en gère sur le VPS ni la tour (ufw seulement sur le portable, pour SSH) ; la restriction au
+    maillage vient de l'adresse d'écoute de tailscale serve.
+- Flux : adresses du maillage par défaut, données au worker par les variables du déploiement (EMPIRE_LANGFUSE_URL,
+  EMPIRE_GATUS_URL, EMPIRE_OLLAMA_URL), tirées de maillage_ip (host_vars) par le rôle prefect_worker. Plus de lecture du
+  Docker local pour Ollama. Un service muet donne une cause qui nomme la machine, l'adresse et le relais.
+- Tests rouges puis verts : tests/test_bertopic_groupes.py (4 nouveaux). Pannes connues : maillage_serve lignes 7 à 10,
+  prefect_worker ligne 32.

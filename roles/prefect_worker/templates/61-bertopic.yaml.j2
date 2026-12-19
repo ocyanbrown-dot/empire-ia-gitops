@@ -1,0 +1,8 @@
+# Géré par GitOps (rôle prefect_worker). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Registre 584, BERTopic (MaartenGr/BERTopic, décidé par Ocyan 19/12 07:35Z ; FOCUS point 2, squelette).
+#  - bertopic-groupes : battement poussé par le flux Prefect bertopic-groupes (file nomad du pool eau) après chaque
+#    regroupement des générations Langfuse des 7 derniers jours, sans aucun appel de LLM. Vert : toutes les pages de
+#    Langfuse lues, vecteurs et regroupement faits, etat/groupes_bertopic.json écrit. Rouge tout de suite si une étape
+#    échoue (cause dans l'erreur), rouge aussi après 70 min sans battement (fiche 584 : un regroupement neuf par 70 min).
+external-endpoints:
+  - {name: bertopic-groupes, group: squelette, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}

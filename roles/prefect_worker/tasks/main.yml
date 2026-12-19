@@ -45,11 +45,35 @@
 
 # Reprise (19/12) : paramiko ajouté à l'environnement de Prefect (stockage partagé des résultats en sftp). « uv tool list
 # --show-with » écrit « prefect v3.9.8 [with: paramiko==5.1.0] » : réinstallé si l'un des deux manque ou change.
+# Registre 584 (BERTopic, FOCUS point 2) : bertopic ajouté de la même façon, sauf sur le VPS (prefect_bertopic_ici), en
+# installation légère : la liste des paquets écartés (option officielle « --excludes » de uv) est posée avant.
+- name: Dossier de la configuration privée (liste des paquets écartés de BERTopic)
+  ansible.builtin.file:
+    path: "{{ prefect_bertopic_fichier_exclus | dirname }}"
+    state: directory
+    mode: "0700"
+  when: prefect_bertopic_ici | bool
+
+- name: Paquets écartés de l'installation légère de BERTopic (sentence-transformers, torch, umap-learn, hdbscan, numba)
+  ansible.builtin.copy:
+    dest: "{{ prefect_bertopic_fichier_exclus }}"
+    # Une ligne par paquet. Pas de join('\n') : dans un bloc YAML, Ansible garde le \n tel quel, et uv lit alors une
+    # seule ligne comme un chemin (« Unnamed requirements are not allowed as exclusions », Molecule du 19/12 09:01Z).
+    content: |
+      {% for paquet in prefect_bertopic_exclus %}
+      {{ paquet }}
+      {% endfor %}
+    mode: "0644"
+  when: prefect_bertopic_ici | bool
+
 - name: Prefect installé par uv seulement s'il manque ou n'est pas à la bonne version, version {{ prefect_version }}
-  ansible.builtin.command: "{{ uv_binaire }} tool install --force prefect=={{ prefect_version }} --with paramiko=={{ paramiko_version }}"
+  ansible.builtin.command: >-
+    {{ uv_binaire }} tool install --force prefect=={{ prefect_version }} --with paramiko=={{ paramiko_version }}
+    {% if prefect_bertopic_ici | bool %}--with bertopic=={{ prefect_bertopic_version }} --excludes {{ prefect_bertopic_fichier_exclus }}{% endif %}
   when: >-
     prefect_version | string not in (prefect_version_lue.stdout | default(''))
     or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
+    or (prefect_bertopic_ici | bool and ('bertopic==' ~ prefect_bertopic_version) not in (prefect_version_lue.stdout | default('')))
   changed_when: true
 
 - name: Version de Prefect relue après installation
@@ -67,6 +91,7 @@
     that:
       - prefect_version | string in (prefect_version_relue.stdout | default(''))
       - ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default(''))
+      - not (prefect_bertopic_ici | bool) or ('bertopic==' ~ prefect_bertopic_version) in (prefect_version_relue.stdout | default(''))
     fail_msg: "Prefect pas en {{ prefect_version }} après installation : {{ prefect_version_relue.stderr | default('') | truncate(200) }}"
   when: not ansible_check_mode
 
@@ -74,9 +99,12 @@
   ansible.builtin.assert:
     that: >-
       (prefect_version | string in (prefect_version_relue.stdout | default(''))
-       and ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default('')))
+       and ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default(''))
+       and (not (prefect_bertopic_ici | bool)
+            or ('bertopic==' ~ prefect_bertopic_version) in (prefect_version_relue.stdout | default(''))))
       or prefect_version | string not in (prefect_version_lue.stdout | default(''))
       or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
+      or (prefect_bertopic_ici | bool and ('bertopic==' ~ prefect_bertopic_version) not in (prefect_version_lue.stdout | default('')))
     success_msg: "Prefect déjà à la version déclarée, ou installation prévue au passage réel"
     fail_msg: "Prefect pas à la version déclarée et aucune installation prévue"
   when: ansible_check_mode
@@ -306,3 +334,7 @@
          else ('déjà à jour' if prefect_resultats_var.status | default(0) == 200
                else 'Nomad injoignable (code ' ~ (prefect_resultats_var.status | default('aucun')) ~ '), réessai au passage suivant') }}
   when: inventory_hostname == 'tour' and not ansible_check_mode
+
+# Registre 584, BERTopic (FOCUS point 2) : flux bertopic-groupes sans machine imposée, ses secrets et sa sonde Gatus.
+- name: BERTopic, regroupement des appels répétés sans LLM (tasks/bertopic.yml)
+  ansible.builtin.import_tasks: bertopic.yml

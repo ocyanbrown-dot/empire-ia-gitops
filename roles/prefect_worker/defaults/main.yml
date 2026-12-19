@@ -52,3 +52,29 @@ prefect_resultats_cles_autorisees: /etc/ssh/cles_autorisees
 # Ubuntu 24.04 : « Include /etc/ssh/sshd_config.d/*.conf » en tête de sshd_config ; le premier réglage lu l'emporte,
 # d'où le préfixe 10- (avant les fichiers posés par cloud-init et les paquets, en 50-).
 prefect_resultats_sshd_conf: /etc/ssh/sshd_config.d/10-prefect-resultats.conf
+# Registre 584, BERTopic (MaartenGr/BERTopic, MIT ; FOCUS point 2, squelette) : flux bertopic-groupes, regroupement par le
+# sens des générations Langfuse des 7 derniers jours, sans aucun appel de LLM (tasks/bertopic.yml). Installé avec Prefect
+# par « uv tool install --with », comme paramiko, en installation légère (doc de BERTopic, « lightweight installation ») :
+# les vecteurs viennent de nomic-embed-text (Ollama de la tour), la réduction et le regroupement de scikit-learn (PCA,
+# HDBSCAN). Les dépendances déclarées mais inutiles ici sont écartées par l'option officielle de uv « --excludes » :
+# sentence-transformers (dépendance dure de bertopic 0.17.4, METADATA lu le 19/12, tirerait torch), hdbscan, umap-learn
+# et llvmlite (numba). Pas sur le VPS : son worker n'écoute pas la file nomad et le VPS reste sous 30 %.
+# renovate: datasource=pypi depName=bertopic
+prefect_bertopic_version: "0.17.4"
+prefect_bertopic_ici: "{{ inventory_hostname != 'vps' }}"
+prefect_bertopic_exclus: [sentence-transformers, hdbscan, umap-learn, llvmlite]
+prefect_bertopic_fichier_exclus: "{{ ansible_facts.env.HOME }}/.config/empire/uv-exclus-bertopic.txt"
+# Secrets du flux (clés du projet Langfuse, jeton Gatus) : rangés par le passage du VPS (seul à les avoir) dans la variable
+# Nomad de la tâche du groupe linux du job prefect-worker, rendus au worker dans son environnement, jamais dans Git.
+prefect_bertopic_variable: nomad/jobs/prefect-worker/linux/prefect
+prefect_bertopic_env_langfuse: "{{ ansible_facts.env.HOME }}/.config/empire/passage-langfuse.env"
+# Gatus du VPS : sonde externe bertopic-groupes (groupe squelette), battement de 70 min (fiche 584), écrite en clair dans
+# templates/61-bertopic.yaml.j2 (même clé squelette_bertopic-groupes que le flux).
+prefect_bertopic_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+prefect_bertopic_gatus_fichier: 61-bertopic.yaml
+# Adresses lues par le flux, les mêmes sur toute machine (coordination 19/12 08:53Z, décision prise pour Ocyan : maillage
+# privé Headscale seulement, jamais public) : relais tailscale serve --tcp du rôle maillage_serve vers 127.0.0.1 de la
+# machine du service. Passées au déploiement (variables EMPIRE_*_URL du worker), tirées de maillage_ip (host_vars).
+prefect_bertopic_langfuse_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:3100"
+prefect_bertopic_ollama_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:11434"
+prefect_bertopic_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"
