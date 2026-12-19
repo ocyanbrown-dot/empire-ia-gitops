@@ -501,6 +501,22 @@ def t_preuve_chevauche(racine):
     return fautes
 
 
+def t_objectif_du_jour(racine):
+    """[F-24] (Ocyan 19/12 00:32Z et 00:37Z) : objectif figé 24 heures, l'eau EN SERVICE = la charge du VPS répartie ;
+    ordre en 3 étapes ; toute PR hors objectif attend ; remarques en liste d'attente ; liste des services à migrer."""
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-24]")
+    bloc = focus[i:] if i >= 0 else ""
+    fautes = [] if bloc else ["docs/FOCUS.md n'a pas la règle [F-24]"]
+    for m in ("figé 24 heures", "la charge du VPS répartie", "worker Nomad de la tour", "basculées sur Nomad",
+              "ci/regles/hors_nomad_a_migrer.txt", "sous 30 %", "attente-objectif", "attend"):
+        if bloc and m not in bloc:
+            fautes.append("docs/FOCUS.md [F-24] : « %s » absent" % m)
+    if not os.path.isfile(os.path.join(racine, "ci/regles/hors_nomad_a_migrer.txt")):
+        fautes.append("ci/regles/hors_nomad_a_migrer.txt absent")
+    return fautes
+
+
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 21  # taille de la liste figée le 18/12 ; elle ne peut que descendre
@@ -801,6 +817,7 @@ TESTS = {
     "carte_fonctionnalites": t_carte_fonctionnalites,
     "fonctions_payantes": t_fonctions_payantes,
     "erreurs_connues": t_erreurs_connues,
+    "objectif_du_jour": t_objectif_du_jour,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -870,6 +887,8 @@ FIXTURES_PY = [
      remplacer("docs/fonctionnalites/prefect.md", "Version figée", "Version")),
     ("erreurs_connues", "nouveau rôle sans ses pannes connues",
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
+    ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
+     remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",

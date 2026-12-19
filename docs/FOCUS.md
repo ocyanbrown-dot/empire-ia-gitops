@@ -114,3 +114,14 @@ Règles de travail qui vont avec :
   (cache exact et sémantique, alias de bascule Claude et GLM, envoi à Langfuse, garde de sortie). Bifrost, Agent
   Router, Kong AI Gateway, new-api et Higress sont écartés ; TensorZero attend sa carte des fonctionnalités ([R-17]).
   Une décision tranchée par Ocyan ne se repose pas : on l'applique.
+- [F-24] Ocyan 19/12 00:32Z : « c'est le goulot. c'est justement a cause de ça que le vps atteint de niveau pas possible.
+  quand la répartition sera faite, on pourra arrêter d'avoir peur de déclencher le bridage du cpu. » Puis 00:37Z, « oui
+  go. » à l'objectif figé 24 heures. **Objectif du jour, figé 24 heures : l'eau EN SERVICE, la charge du VPS répartie.**
+  La charge existe déjà : ce sont les services qui tournent sur le VPS hors de Nomad. L'eau n'est EN SERVICE que quand
+  cette charge est répartie, pas quand des workers existent. Ordre : 1) worker Nomad de la tour (cause vérifiée) ;
+  2) files Prefect des anciens workers basculées sur Nomad, anciens workers arrêtés ; 3) services de
+  ci/regles/hors_nomad_a_migrer.txt qui chargent le VPS passés en jobs Nomad, un par un et sans échec, avec la preuve
+  (etat/eau.txt) que le VPS reste sous 30 % pendant que la charge part ailleurs. Toute PR qui ne sert ni l'objectif du
+  jour ni une panne qui le bloque attend. Les remarques d'Ocyan pendant ces 24 heures vont dans la liste d'attente
+  (issues GitHub, étiquette « attente-objectif »), pas en nouvelle règle, sauf s'il dit explicitement que c'est une
+  règle.
