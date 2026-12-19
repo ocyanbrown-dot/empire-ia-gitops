@@ -1,5 +1,5 @@
 ---
-# 585 zram-generator : swap compressé en RAM devant le swap disque, sans redémarrage de la machine et sans jamais retirer
+# 586 zram-generator : swap compressé en RAM devant le swap disque, sans redémarrage de la machine et sans jamais retirer
 # un swap en service (aucun swapoff : les pages déjà sur le disque y restent, rien n'est effacé). Joué par le passage
 # root (rôle gitops_racine, --tags root) : essai à blanc d'abord, où seuls les relevés sont faits.
 - name: "Swap compressé en RAM (contrainte matérielle : le swap de chaque machine Linux, vps et tour)"
@@ -163,7 +163,7 @@
     - name: Preuve écrite (etat/zram_<machine>.txt)
       ansible.builtin.copy:
         content: |
-          zram sur {{ inventory_hostname }}, passage root du {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} (rôle zram_generator, module 585)
+          zram sur {{ inventory_hostname }}, passage root du {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} (rôle zram_generator, module 586)
           décision : {{ zram_generator_decision }}
           réglages : {{ zram_generator_reglages }}
           aucun swapoff : le swap disque reste en service, ses pages y restent jusqu'à leur relecture

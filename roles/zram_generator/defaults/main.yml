@@ -1,6 +1,6 @@
 ---
-# 585 zram-generator (systemd/zram-generator, MIT ; paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3).
-# Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça ». Comparaison du marché ([R-25]) dans la fiche 585
+# 586 zram-generator (systemd/zram-generator, MIT ; paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3).
+# Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça ». Comparaison du marché ([R-25]) dans la fiche 586
 # de docs/SLO_MODULES.json ; pannes connues : docs/erreurs_connues/zram_generator.md.
 #
 # Pourquoi : le swap disque de 4 Gio de la tour est plein depuis le 17/12 (vidé une fois le 18/12 09:27, de nouveau plein

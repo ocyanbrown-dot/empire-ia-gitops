@@ -52,7 +52,7 @@ groups:
         expr: 100 * max by (machine) (rate(node_pressure_memory_stalled_seconds_total[5m]))
       - record: machine:tues_faute_de_memoire:1h
         expr: sum by (machine) (increase(node_vmstat_oom_kill[1h]))
-      # Swap compressé en RAM (module 585 zram-generator) : taille et usage de /dev/zram0, collecteur swap de node_exporter.
+      # Swap compressé en RAM (module 586 zram-generator) : taille et usage de /dev/zram0, collecteur swap de node_exporter.
       - record: machine:swap_zram:octets
         expr: sum by (machine) (node_swap_size_bytes{device="/dev/zram0"})
       - record: machine:swap_zram_utilise:octets
@@ -128,6 +128,14 @@ groups:
         annotations: {summary: "L'eau : {{ '{{' }} $labels.machine {{ '}}' }} à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de CPU depuis 10 min, au-dessus de son plafond de {{ '{{' }} $labels.plafond {{ '}}' }} %."}
       # 19/12 (Ocyan 03:06Z, [F-26]) : une machine du système sans mesure de CPU dans Prometheus = l'eau ne peut pas être
       # jugée ; le portable était dans ce cas sans alerte (job windows, pas job node).
+      # 19/12 (Ocyan 04:39Z « un serveur nomade par appareil », 16:01Z « c'est inacceptable ») : 3 serveurs Nomad, le
+      # cluster tolère la perte d'un serveur. Le chef publie la tolérance d'Autopilot (nomad/autopilot.go, SetGauge
+      # nomad.autopilot.failure_tolerance) ; à 0, une panne de plus arrête tout placement (docs/erreurs_connues/nomad.md S2).
+      - alert: NomadSansTolerance
+        expr: max(nomad_nomad_autopilot_failure_tolerance) < 1
+        for: 15m
+        labels: {severity: ticket, objectif: plafonds-eau}
+        annotations: {summary: "Nomad ne tolère plus la perte d'un serveur depuis 15 min : un des 3 serveurs manque."}
       - alert: MachineSansMesure
         expr: count by (machine) (machine:plafond_cpu:pourcent) unless count by (machine) (machine:cpu_travail:pourcent)
         for: 10m

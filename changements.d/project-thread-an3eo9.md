@@ -113,3 +113,12 @@
 - Le rôle passage_litellm pose l'en-tête, puis l'adresse seulement si le proxy est prêt ET si la passerelle de Hermes
   qui tourne porte déjà l'en-tête (elle lit son .env au démarrage) ; retrait symétrique. Aucun redémarrage forcé.
 - Décision d'Ocyan du 17/12 21:12 UTC : le proxy est la route obligée de chaque appel Claude (cache, traces).
+
+## 19/12 : Hermes relancé en douceur pour passer par LiteLLM (FOCUS point 2)
+
+- Relevé du 19/12 16:00 UTC (etat/passage_oblige.txt) : 25 appels de Hermes dans l'heure, 0 par le proxy ; upstream_url
+  jamais posé, parce que la preuve du lot 15 (en-tête visible dans /proc) ne pouvait pas devenir vraie : Hermes charge son
+  .env en Python.
+- Nouvelle preuve : la passerelle qui tourne a démarré après la dernière écriture du .env. Sinon une seule relance en
+  douceur par le rechargement officiel de l'unité (Hermes finit ses tours, puis systemd le relance), oui d'Ocyan du
+  19/12 16:01 UTC ; route posée dans le même passage une fois la nouvelle passerelle active. Bilan : etat/hermes_route.txt.

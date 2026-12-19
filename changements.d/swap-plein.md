@@ -4,8 +4,8 @@
   disque de 4 Gio plein depuis le 17/12, vidé une fois le 18/12 09:27 et plein de nouveau en 16 h, avec 3,74 Gio de RAM
   disponibles : surtout des pages froides et les pages des conteneurs bornés (Docker leur laisse autant de swap que de
   mémoire sans --memory-swap ; la surcouche Langfuse de la tour seule en permet 4,2 Gio).
-- Module 585 zram-generator (systemd/zram-generator, paquet Ubuntu systemd-zram-generator 1.1.2-3), comparé à zram-tools,
-  zram-config, zram-swap et zswap ([R-25], fiche 585) : rôle root zram_generator, play « Swap compressé en RAM » (vps,
+- Module 586 zram-generator (systemd/zram-generator, paquet Ubuntu systemd-zram-generator 1.1.2-3), comparé à zram-tools,
+  zram-config, zram-swap et zswap ([R-25], fiche 586) : rôle root zram_generator, play « Swap compressé en RAM » (vps,
   tour, tags root et zram). /dev/zram0 en zstd, min(ram / 2, 4096), priorité 100 devant le swap disque. Démarré par
   systemctl (daemon-reload puis dev-zram0.swap), sans redémarrage, sans swapoff ; jamais relancé ni arrêté. Module zram
   du noyau qui tourne (linux-modules-extra s'il manque), sinon rien n'est changé et la preuve le dit.

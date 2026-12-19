@@ -18,3 +18,5 @@ nomad_port_dynamique_max: 34999
 nomad_adresse_locale: "http://100.64.0.3:4656"  # même port que nomad_port_http
 # Machine physique de ce client : le portable (plafond CPU 85 % d'Ocyan, eau_plafonds_pct), pas le plus strict.
 nomad_machine: portable
+# Docker Engine pour le pilote docker de Nomad (Ocyan 19/12 16:01Z « oh que oui »), disque borné d'abord (rôle nomad).
+nomad_docker: true

@@ -12,7 +12,7 @@ docs/NOMAD_PARTOUT.md lot B).
   - notes de version : CHANGELOG 1.12.x (aucun changement cassant) ; 1.13.x pas lu dans la copie servie
   - doc : README (collecteur systemd désactivé par défaut, filtres unit-include et unit-exclude)
   - essai : Nomad 2.1.1 en mode dev, 19/12 05:51Z
-- Mise à jour 19/12 11:30 ET (session swap-plein, Claude) : collecteur swap (preuve du module 585). Sources : README et
+- Mise à jour 19/12 11:30 ET (session swap-plein, Claude) : collecteur swap (preuve du module 586). Sources : README et
   CHANGELOG de main, collector/swap_linux.go (node_swap_size_bytes, node_swap_used_bytes) ; gh api search/issues
   « "/proc/swaps" » (0), « swap collector » (25, titres).
 

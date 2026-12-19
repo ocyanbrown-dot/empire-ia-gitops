@@ -23,6 +23,8 @@ Le premier motif qui correspond au nom du fichier gagne. Étoiles : non revérif
 | `routeur_semantique*` | classe chaque message vers une ligne de config/frustrations_ocyan.md et repère les refus probables (vole/, 127.0.0.1:5817, appelé par les crochets de Hermes, routeur_modeles.py et le proxy LiteLLM) ; 1,37 Gio de swap, le 1er du VPS (etat/swap_vps.txt, 19/12) | vLLM Semantic Router (vllm-project/semantic-router ★6 771, Apache-2.0, dernier commit le 19/12, registre 306, décidé par Ocyan 16/12 17:13 et 19/12 05:57Z) en job Nomad hors du VPS ; issue #19, lot 2 | - |
 | `eau_cause*` | CPU de chaque unité systemd, système et --user, écrit dans etat/eau_cause_*.txt ; 2,69 % du VPS, la 1re pièce du VPS (etat/eau_cause_vps.txt, 19/12 00:55) | cAdvisor (google/cadvisor ★19 601, module 368, oui d'Ocyan 19/12 06:14Z) en job Nomad system, règle service_systemd:cpu:coeurs (PR #288, session GitOps) : une seule source pour ce chiffre ([F-26]). Écartés le 19/12 : systemd_exporter (unit_cpu_seconds_total décrit mais plus collecté depuis 0.6.0, « Remove use of cgroups #105 », code lu), process-exporter (regroupe par nom de processus, dernier commit le 21/04/2025) ; issue #19 | - |
 | `generer_masque*` | liste les fichiers de secrets de ~/.hermes, ~/empire-ia et ~/duet que le connecteur mcp-duet doit cacher (masque.json) ; 1,06 % du VPS | gitleaks (gitleaks/gitleaks ★31 933, registre 9) appelé directement ; issue #19, lot 3 | - |
+| `empire-garde-sortie*` | plugin de Hermes (crochet transform_llm_output) qui ajoute une ligne « GARDE » à une réponse sans identifiant de tâche ou qui contredit une sonde verte (rôle hermes_plugins, ADR 0013) | garde de sortie de la porte LLM unique ([F-23], LiteLLM derrière agentgateway) ; déclaré maison dans hermes_plugins_actifs (policy/hermes_plugins) ; issue #19 | - |
+| `empire-glm*` | plugin de Hermes, commande /glm : une réponse de GLM flash sans changer le cerveau de la session (hors dépôt, ~/.hermes/plugins) | commande native /model de Hermes sur le fournisseur ghost déjà déclaré (à confirmer dans la doc de Hermes) ; déclaré maison dans hermes_plugins_actifs ; issue #19 | - |
 | `masque_gitleaks*` | même travail du côté du connecteur ; 0,89 % du VPS | gitleaks appelé directement ; issue #19, lot 3 | - |
 | `pointer*` | rejoue les vérifications des lots 1-10 à 41-50 et pousse les battements Gatus (la ligne l09 vise Phoenix, retiré) ; 0,31 % du VPS | sondes Gatus (TwiN/gatus ★13 174) et blackbox_exporter directes ; une ligne dont le module est retiré sort avec lui ; issue #19, lot 3 | gatus |
 | `porte_proxy*` | proxy maison de la porte 5799 (/opt/porte) | agentgateway (agentgateway/agentgateway), décision 3 ([F-23]) ; session passage (#49) | agentgateway |
@@ -177,6 +179,9 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | ~/empire-ia/porte/tests/sentinelle_porte.sh | vps | garde de la porte 5799 toutes les 5 min (2,5 % du VPS) | porte-sentinelle.timer, porte-sentinelle.service | Ocyan 18/12 « Oui aux deux » ; remplacée par Gatus 55-porte.yaml et Falco (coffre, sorties directes) |
 | fichier d'unité ~/.config/systemd/user/prefect-worker-claude-tache.service | vps | 2e worker Prefect, hors dépôt et hors Nomad (pool claude-tache, issue #217) ; arrêté par la PR #269 | prefect-worker-claude-tache.service | oui écrit d'Ocyan 19/12 07:04Z ; remplacé par le job Nomad prefect-worker |
 | ligne `"9": "l09-trace-phoenix"` de ~/empire-ia/vole/lot-1-10/pointer.sh | vps | vérification de Phoenix, retiré le 16/12 (registre 62) | aucune (unité lot-1-10-pointer déjà retirée) | oui écrit d'Ocyan 19/12 07:04Z ; Langfuse remplace Phoenix |
+| ~/.local/libexec/empire-ia/eau_cause.py (dépôt : roles/eau_top/files/eau_cause.py) | vps, tour | CPU par groupe d'unités systemd sur 30 min, pointes de 5 min (etat/eau_cause_*.txt, etat/eau_pointes_*.txt) | aucune (la minuterie empire-eau-cause garde la lecture du swap) | oui écrit d'Ocyan 19/12 16:01Z (« Donc oui ») ; remplacé par cAdvisor, règle service_systemd:cpu:coeurs (#19) |
+| tâches cron de Hermes `audit-doctrine-integrite` et `strangler-executeur` (en pause depuis le 17/12) | vps | contrôle de la doctrine ; retrait et remplacement des pièces maison | aucune (hermes cron remove) | oui écrit d'Ocyan 19/12 16:01Z (« je dis oui aux deux ») ; remplacées par la sonde Gatus charte-chargee, Conftest en CI et le kanban de Hermes |
+| ~/empire-ia/sources/or/ai-ugc/Grace Blair Studio/daily-packs/faire-un-reel.py | vps | outil d'un jour du 13/11 (copie une commande JSON en gardant un Reel) | aucune | oui écrit d'Ocyan 19/12 16:01Z (« je dis oui a tout ») ; plus appelé, aucun remplaçant nécessaire |
 
 Ce que porte-sentinelle faisait et qui n'a pas encore de remplaçant officiel posé (TROU) : la recherche des valeurs
 des clés dans ~360 000 fichiers (son point R1 b). Remplaçant prévu : gitleaks ou TruffleHog une fois par jour, Nice 19.
@@ -202,11 +207,11 @@ pas repointé vers les sondes Gatus de la porte.
   e13a8006 de ~/empire-ia, archive 8e5182ef) ; la tâche échouait à chaque passage (« Script not found »). Son travail
   (vérifier que la doctrine déployée est intègre) est fait par des modules officiels : Conftest en CI
   (ci/verifs.sh, à chaque commit) et la sonde Gatus charte-chargee. Le registre (ligne 140) propose aussi
-  `ansible-pull --check`. Réglage : `production_flux_pauses`.
+  `ansible-pull --check`. RETIRÉE le 19/12 (oui d'Ocyan 16:01Z) : `production_flux_retirees`.
 - `strangler-executeur` (tâche cron de Hermes avec modèle, toutes les 4 h) : en pause le 17/12. Il retire ou remplace
   les pièces maison (migration_strangler.md), le même travail que le lot zéro maison et la session Pièces ; deux
   exécuteurs ne travaillent jamais sur la même chose. Dernier travail réel : 17/12 12:05, 1 fichier retiré
-  (verif_modele_wow.py). Registre ligne 143 : « retirer », proposé par Claude. Réglage : `production_flux_pauses`.
+  (verif_modele_wow.py). Registre ligne 143 : « retirer ». RETIRÉE le 19/12 (oui d'Ocyan 16:01Z) : `production_flux_retirees`.
 - Crochets de Hermes `~/.hermes/agent-hooks/` (jev_pre_llm.py, jev_routes.py, garde_main.py, contexte_distille.py) :
   pièces maison encore actives que l'inventaire zéro maison n'a pas vues (`amorcage/pieces_maison.py` ne lit pas ce
   dossier). Remplaçants au registre : Honcho (mémoire de Hermes), skills de Hermes (routes), Guardrails AI (ligne 335).

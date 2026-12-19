@@ -1,6 +1,6 @@
 # Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
 # alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte : docs/SLO_MODULES.json,
-# module 585 zram-generator (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
+# module 586 zram-generator (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
 version: prometheus/v1
 service: zram
 labels:

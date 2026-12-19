@@ -143,6 +143,21 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.reserve_github.json | default({})).get('data', {}).get('result', []) %}
   réserve d'appels GitHub la plus basse en 6 h, api {{ r.metric.api | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}
+{%   set cad = {} %}
+{%   for cle in ['cadvisor_delai', 'cadvisor_reussies', 'cadvisor_series', 'cadvisor_part', 'cadvisor_freine'] %}
+{%     for r in (lus.get(cle, {}).json | default({})).get('data', {}).get('result', []) %}{% set _ = cad.update({cle ~ '|' ~ (r.metric.machine | default(r.metric.host | default('?'))): r.value[1]}) %}{% endfor %}
+{%   endfor %}
+{%   for r in (lus.get('cadvisor_duree', {}).json | default({})).get('data', {}).get('result', []) %}
+{%     set mq = r.metric.machine | default('?') %}
+  collecte de cAdvisor, machine {{ mq }} : {{ '%.1f' | format(r.value[1] | float) }} s au plus en 1 h (délai permis {{ cad.get('cadvisor_delai|' ~ mq, '?') }} s), {{ '%.0f' | format((cad.get('cadvisor_reussies|' ~ mq, 'nan') | float) * 100) }} % réussies, {{ cad.get('cadvisor_series|' ~ mq, '?') }} séries
+{%   endfor %}
+{%   for r in (lus.get('cadvisor_cpu', {}).json | default({})).get('data', {}).get('result', []) %}
+{%     set hq = r.metric.host | default('?') %}
+  CPU de cAdvisor, machine {{ hq }} : {{ '%.1f' | format(r.value[1] | float) }} MHz en moyenne sur 1 h pour une part de {{ cad.get('cadvisor_part|' ~ hq, '?') }} MHz, freiné {{ '%.2f' | format((cad.get('cadvisor_freine|' ~ hq, 'nan') | float) / 1e9) }} s
+{%   endfor %}
+{%   for r in (lus.get('cpu_vole', {}).json | default({})).get('data', {}).get('result', []) %}
+  CPU du {{ r.metric.machine | default('?') }} pris par l'hébergeur (steal) en 1 h : {{ '%.1f' | format((r.value[1] | float) * 100) }} %
+{%   endfor %}
 {%   for r in (lus.appels_github.json | default({})).get('data', {}).get('result', []) %}
   appels à GitHub d'alertmanager-to-github en 6 h, {{ r.metric.api | default('?') }} statut {{ r.metric.status | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}

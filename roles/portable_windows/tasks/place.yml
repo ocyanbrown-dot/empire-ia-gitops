@@ -1,0 +1,49 @@
+---
+# Ocyan 19/12 16:22Z : « non mais voir qu'est-ce qui prend bcq de place pour que docker le plus confortable possible ».
+# Inventaire en lecture seule, du plus gros au plus petit : robocopy /L (outil de Windows, liste sans rien copier, /XJ
+# sans suivre les jonctions) compte les octets de chaque dossier ; DISM /AnalyzeComponentStore (outil officiel de
+# Windows) dit ce que le magasin de composants peut rendre. Rien n'est supprimé ici : le ménage attend le oui d'Ocyan.
+- name: Place sur le disque C du portable, dossier par dossier (lecture seule)
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      function Taille([string]$p) {
+        $s = robocopy $p NULL /L /S /NJH /BYTES /NFL /NDL /NC /XJ /R:0 /W:0 2>$null
+        foreach ($l in $s) { if ($l -match '^\s*(Bytes|Octets)\s*:\s*(\d+)') { return [int64]$Matches[2] } }
+        return [int64]0
+      }
+      $u = $env:USERPROFILE
+      $dossiers = @()
+      $dossiers += Get-ChildItem -LiteralPath 'C:\' -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne 'Users' }
+      $dossiers += Get-ChildItem -LiteralPath 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -ne $u }
+      $dossiers += Get-ChildItem -LiteralPath $u -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne 'AppData' }
+      $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Local') -Directory -Force -ErrorAction SilentlyContinue
+      $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Roaming') -Directory -Force -ErrorAction SilentlyContinue
+      $lignes = foreach ($d in $dossiers) { [pscustomobject]@{ Go = [math]::Round((Taille $d.FullName) / 1GB, 2); Chemin = $d.FullName } }
+      $lignes += Get-ChildItem -LiteralPath 'C:\' -File -Force -ErrorAction SilentlyContinue |
+        ForEach-Object { [pscustomobject]@{ Go = [math]::Round($_.Length / 1GB, 2); Chemin = $_.FullName } }
+      $v = Get-Volume -DriveLetter C
+      "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+      "disque C : $([math]::Round($v.Size / 1GB, 1)) Gio, libre $([math]::Round($v.SizeRemaining / 1GB, 1)) Gio"
+      "dossiers et fichiers de 0,5 Gio et plus, du plus gros au plus petit :"
+      $lignes | Where-Object { $_.Go -ge 0.5 } | Sort-Object Go -Descending | ForEach-Object { "{0,8:N2} Gio  {1}" -f $_.Go, $_.Chemin }
+      "magasin de composants de Windows (DISM /AnalyzeComponentStore) :"
+      (dism.exe /Online /Cleanup-Image /AnalyzeComponentStore /English 2>&1 |
+        Select-String -Pattern 'Size|Reclaimable|Recommended' | Out-String).Trim()
+  register: portable_place
+  check_mode: false
+  failed_when: false
+  timeout: 900
+
+- name: Place du portable écrite dans etat/portable_place.txt (lu de l'extérieur)
+  ansible.builtin.copy:
+    content: >-
+      {{ ((portable_place.output | default([]))
+          + (portable_place.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
+    dest: "{{ portable_place_etat }}"
+    mode: "0644"
+  delegate_to: vps
+  when: not ansible_check_mode

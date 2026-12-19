@@ -1,7 +1,7 @@
 # Erreurs connues : zram-generator (systemd/zram-generator)
 
 Base d'erreurs connues (Known Error Database, ITIL 4) écrite AVANT l'installation, selon docs/RAPPELS.md [R-15].
-Module 585, rôle root zram_generator (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
+Module 586, rôle root zram_generator (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
 
 - Version figée : paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3 (candidat lu par apt-cache policy le
   19/12) ; amont 1.2.1 (Cargo.toml de main). Réglages : roles/zram_generator/defaults/main.yml.
@@ -27,7 +27,7 @@ Module 585, rôle root zram_generator (Ocyan 19/12 16:01Z, swap plein de la tour
 | 6 | pages compressées deux fois (zswap devant zram) | zswap allumé par le noyau | noyaux avec zswap par défaut | non : Ubuntu 6.8 a CONFIG_ZSWAP_DEFAULT_ON éteint ; l'état de zswap est écrit dans la preuve | 2 | 1 | 2 | zswap relu à chaque passage (/sys/module/zswap/parameters/enabled) | preuve etat/zram_<machine>.txt | #156 |
 | 7 | machine figée 30 à 60 s quand zram se remplit | zram plein, plus rien à sortir, flush des caches | toutes | possible si la mémoire manque vraiment | 3 | 2 | 3 | taille par défaut min(ram / 2, 4096) (pas ram entier) ; swap disque gardé derrière zram ; alerte SwapPresquePlein sur les pages relues et objectif Sloth zram-pression-memoire (PSI full) | outils/tests_prometheus/swap_plein.yml, sloth_zram.yml | #230 |
 | 8 | deux gestionnaires sur /dev/zram0 (zram-tools zramswap.service et zram-generator) | les deux prennent zram0 | toutes | non lu sur nos machines : relu à chaque passage | 3 | 1 | 3 | zramswap.service actif = rien changé, dit dans la preuve | tests/test_swap_plein.py | doc du paquet zram-tools |
-| 9 | service pas lancé au démarrage | générateur non relu, config absente | 1.x | à surveiller : le paquet charge zram par modules-load.d et le générateur crée l'unité au démarrage | 2 | 2 | 2 | preuve réécrite à chaque passage root (ACTIF ou PAS ACTIF) ; preuve de la charte : node_swap_size_bytes de /dev/zram0 | règles des niveaux (fiche 585) | #205 |
+| 9 | service pas lancé au démarrage | générateur non relu, config absente | 1.x | à surveiller : le paquet charge zram par modules-load.d et le générateur crée l'unité au démarrage | 2 | 2 | 2 | preuve réécrite à chaque passage root (ACTIF ou PAS ACTIF) ; preuve de la charte : node_swap_size_bytes de /dev/zram0 | règles des niveaux (fiche 586) | #205 |
 
 Pannes rencontrées après l'installation (la base reste vivante) :
 

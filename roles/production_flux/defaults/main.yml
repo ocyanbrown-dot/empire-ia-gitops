@@ -20,7 +20,14 @@ production_flux_reparer: false
 # 19/12 (lot squelette 9) : heartbeat-ame (#213) et approfondissement (#214) en pause ; leur travail (relire sondes et
 # pannes, trouver la cause) part maintenant d'une alerte NOUVELLE d'Alertmanager par la route webhook « alertes » de
 # Hermes (rôles verite et hermes_config), vue au travail le 19/12 06:31Z (heartbeat.jsonl, « source » : « alertes »).
-production_flux_pauses: [audit-doctrine-integrite, strangler-executeur, heartbeat-ame, approfondissement]
+production_flux_pauses: [heartbeat-ame, approfondissement]
+# Oui d'Ocyan 19/12 16:01Z (« je dis oui aux deux ») : tâches maison déjà en pause, retirées de Hermes (hermes cron
+# remove, commande officielle) ; leur travail est fait par la sonde Gatus charte-chargee, Conftest en CI et le kanban
+# de Hermes (issue #19). Leur définition reste dans l'historique Git de ce rôle.
+production_flux_retirees: [audit-doctrine-integrite, strangler-executeur]
+# Oui d'Ocyan 19/12 16:01Z (« je dis oui a tout ») : outil d'un jour du 13/11 (copie une commande JSON en gardant un
+# Reel), rangé dans l'archive du savoir, plus appelé par rien. Retiré ; l'historique de ~/empire-ia le garde.
+production_flux_fichiers_retires: ["sources/or/ai-ugc/Grace Blair Studio/daily-packs/faire-un-reel.py"]
 # Oui d'Ocyan 19/12 07:04Z (« tu peux retirer Gate Heartbeat et tu peux retirer Approfondissement Sujet. En autant
 # qu'on a leur remplaçant ») : pièces maison retirées du dépôt (Git les garde) et du VPS ; remplaçant prouvé, la route
 # webhook « alertes » de Hermes (heartbeat.jsonl 19/12 06:31Z et 06:32Z).

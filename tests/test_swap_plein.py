@@ -2,7 +2,7 @@
 
 Constat (etat/swap_tour.txt, 19/12 11:00 ET) : swap disque de 4 Gio plein depuis le 17/12 (vidé le 18/12 09:27, plein de
 nouveau en 16 h) avec 3,74 Gio de RAM disponibles ; next-server (web de Langfuse) tué chaque heure dans la borne de
-900m de son conteneur (CONSTRAINT_MEMCG). Rouge sur main : aucun swap compressé (module 585 zram-generator), l'alerte
+900m de son conteneur (CONSTRAINT_MEMCG). Rouge sur main : aucun swap compressé (module 586 zram-generator), l'alerte
 sonne pour des pages froides, aucune alerte sur les processus tués, web de Langfuse sans réglage de Node.
 Vert : rôle root zram_generator (officiel de systemd, sans redémarrage, sans swapoff), alerte jugée sur les pages
 relues (node-mixin officiel), processus tués comptés, objectif Sloth sur la pression mémoire (PSI), surcouche mémoire
@@ -129,18 +129,18 @@ def test_objectifs_plus_sur_le_swap_des_machines_linux():
         assert 'machine:tues_faute_de_memoire:1h{machine="%s"}' % m in requetes, m
 
 
-def test_objectif_sloth_et_fiche_585():
+def test_objectif_sloth_et_fiche_586():
     slo = charger_yaml("slo/zram.yaml")
     assert slo["service"] == "zram"
     assert "node_pressure_memory_stalled_seconds_total" in slo["slos"][0]["sli"]["raw"]["error_ratio_query"]
     assert "zram" in charger_yaml("roles/verite/defaults/main.yml")["verite_slo"]
     fiches = {m["numero"]: m for m in json.loads(lire("docs/SLO_MODULES.json"))["modules"]}
-    f = fiches[585]
+    f = fiches[586]
     assert "zram-generator" in f["module"] and f["sonde_slo"] == "slo-zram"
     assert f["preuve"]["travail"] == {"sloth": [["zram", "zram-pression-memoire"]]}
     c = f["comparaison_marche"]
     assert len([x for x in c["concurrents"] if all(x.get(k) for k in ("module", "depot", "etoiles", "version"))]) >= 2
-    assert re.search(r"(?m)^\| 585 \| zram-generator ", lire("docs/REGISTRE_MODULES.md"))
+    assert re.search(r"(?m)^\| 586 \| zram-generator ", lire("docs/REGISTRE_MODULES.md"))
     for t in ("outils/tests_prometheus/swap_plein.yml", "outils/tests_prometheus/sloth_zram.yml"):
         assert os.path.exists(os.path.join(RACINE, t)), t
 

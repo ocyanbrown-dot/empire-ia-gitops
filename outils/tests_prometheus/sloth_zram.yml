@@ -1,4 +1,4 @@
-# Module 585 zram-generator : objectif slo/zram.yaml (règles générées par `sloth generate` dans /tmp/regles_sloth,
+# Module 586 zram-generator : objectif slo/zram.yaml (règles générées par `sloth generate` dans /tmp/regles_sloth,
 # ci/verifs.sh promtool). Erreur = part du temps où toutes les tâches attendent la mémoire (PSI full), moyenne du VPS
 # et de la tour : la tour bloquée tout le temps, le VPS jamais = 0,5 d'erreur (valeurs exactes en virgule flottante) ; le portable n'entre pas dans la moyenne.
 rule_files: [/tmp/regles_sloth/zram.yaml]

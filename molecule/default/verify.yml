@@ -36,7 +36,7 @@
       register: ddr_fichiers
       failed_when: ddr_fichiers.stat.exists
 
-    # Swap compressé (rôle zram_generator, module 585) : la preuve existe et dit ce qui est vrai. ACTIF = /dev/zram0 est
+    # Swap compressé (rôle zram_generator, module 586) : la preuve existe et dit ce qui est vrai. ACTIF = /dev/zram0 est
     # dans /proc/swaps ; sinon la seule raison admise est un noyau sans module zram (rien n'a été bricolé).
     - name: Preuve du swap compressé lue
       when: "'noyau' in lots_essai"

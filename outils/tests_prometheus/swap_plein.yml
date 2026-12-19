@@ -1,7 +1,7 @@
 # 19/12 (Ocyan 16:01Z, swap plein de la tour : « tu vas réglé ça ») : un swap plein de pages froides ne sonne plus ; il
 # sonne quand les pages en reviennent (node-mixin officiel : plus de 500 défauts de page majeurs par seconde pendant
 # 15 min). Un processus tué faute de mémoire (oom_kill, cgroup d'un conteneur compris) sonne en ticket. Le swap
-# compressé (zram0, module 585) est lu par le collecteur swap de node_exporter.
+# compressé (zram0, module 586) est lu par le collecteur swap de node_exporter.
 rule_files: [/tmp/regles_verite.yml]
 evaluation_interval: 1m
 tests:
