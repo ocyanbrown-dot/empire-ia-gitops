@@ -33,7 +33,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"heartbeat-ame\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"hermes-regles\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})"
     },
     "demarre": {
@@ -77,7 +77,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"memoire-hermes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"memoire-hermes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"memoire-hermes\"})"
     },
     "demarre": {
@@ -122,7 +122,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"honcho\"} or gatus_results_endpoint_success{name=\"honcho-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"honcho\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"honcho-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"honcho\"} or gatus_results_endpoint_success{name=\"honcho-canari\"})"
     },
     "demarre": {
@@ -175,7 +175,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"adr-a-jour\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"adr-a-jour\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"adr-a-jour\"})"
     },
     "demarre": {
@@ -219,7 +219,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"claude-rc\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
     },
     "demarre": {
@@ -264,7 +264,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"} or gatus_results_endpoint_success{name=\"contrat-mcp-duet\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"contrat-mcp-duet\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"} or gatus_results_endpoint_success{name=\"contrat-mcp-duet\"})"
     },
     "demarre": {
@@ -315,7 +315,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"mcp-duet-public\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"mcp-duet-public\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"mcp-duet-public\"})"
     },
     "demarre": {
@@ -366,7 +366,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"terraform-cloudflare-derive\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"terraform-cloudflare-derive\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"terraform-cloudflare-derive\"})"
     },
     "demarre": {
@@ -416,7 +416,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
     },
     "demarre": {
@@ -462,7 +462,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"derive-empire-ia\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"derive-empire-ia\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"derive-empire-ia\"})"
     },
     "demarre": {
@@ -514,7 +514,7 @@
    "preuve": {
     "copies": 3,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"} or gatus_results_endpoint_success{name=\"derive-empire-ia\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"racine-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"derive-empire-ia\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"} or gatus_results_endpoint_success{name=\"derive-empire-ia\"})"
     },
     "demarre": {
@@ -565,7 +565,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-ansible-lint\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
     },
     "demarre": {
@@ -612,7 +612,7 @@
    "preuve": {
     "copies": 3,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"} or gatus_results_endpoint_success{name=\"derive-empire-ia\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"racine-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"derive-empire-ia\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"} or gatus_results_endpoint_success{name=\"derive-empire-ia\"})"
     },
     "demarre": {
@@ -656,7 +656,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tailscale-client-code\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tailscale-client-code\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"tailscale-client-code\"})"
     },
     "demarre": {
@@ -700,7 +700,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"portable-windows-passage\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"portable-windows-passage\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"portable-windows-passage\"})"
     },
     "demarre": {
@@ -807,7 +807,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"etckeeper-commit\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"})"
     },
     "demarre": {
@@ -859,7 +859,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"minuteur-gitops-horaire\"} or gatus_results_endpoint_success{name=\"derive-check\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"minuteur-gitops-horaire\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"derive-check\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"minuteur-gitops-horaire\"} or gatus_results_endpoint_success{name=\"derive-check\"})"
     },
     "demarre": {
@@ -1011,7 +1011,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
     },
     "demarre": {
@@ -1063,7 +1063,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"uv-prefect-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"prefect-worker-tour\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
     },
     "demarre": {
@@ -1107,7 +1107,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-passage\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-passage\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"litellm-passage\"})"
     },
     "demarre": {
@@ -1152,7 +1152,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"garde-glm\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"garde-glm\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"garde-glm\"})"
     },
     "demarre": {
@@ -1197,7 +1197,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"minuteur-bascule-glm\"} or gatus_results_endpoint_success{name=\"bascule-glm-coherence\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"minuteur-bascule-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"bascule-glm-coherence\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"minuteur-bascule-glm\"} or gatus_results_endpoint_success{name=\"bascule-glm-coherence\"})"
     },
     "demarre": {
@@ -1242,7 +1242,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"slo-jauge-quota\"} or gatus_results_endpoint_success{name=\"canari-jauge-quota\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"slo-jauge-quota\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-jauge-quota\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"slo-jauge-quota\"} or gatus_results_endpoint_success{name=\"canari-jauge-quota\"})"
     },
     "demarre": {
@@ -1294,7 +1294,7 @@
    "preuve": {
     "copies": 3,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"repli-quota-glm\"} or gatus_results_endpoint_success{name=\"canari-porte-inconnu\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"repli-quota-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-porte-inconnu\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"repli-quota-glm\"} or gatus_results_endpoint_success{name=\"canari-porte-inconnu\"})"
     },
     "demarre": {
@@ -1390,7 +1390,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-netdata-alarme\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-netdata-alarme\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-netdata-alarme\"})"
     },
     "demarre": {
@@ -1444,7 +1444,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"} or gatus_results_endpoint_success{name=\"reconciliateur-webhook\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"test-reconciliateur\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"reconciliateur-webhook\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"} or gatus_results_endpoint_success{name=\"reconciliateur-webhook\"})"
     },
     "demarre": {
@@ -1495,7 +1495,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-stackstorm\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-stackstorm\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-stackstorm\"})"
     },
     "demarre": {
@@ -1550,7 +1550,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"eda-gatus\"} or gatus_results_endpoint_success{name=\"eda-cobaye\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"eda-gatus\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"eda-cobaye\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"eda-gatus\"} or gatus_results_endpoint_success{name=\"eda-cobaye\"})"
     },
     "demarre": {
@@ -1667,7 +1667,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"langfuse-evaluateurs\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"langfuse-evaluateurs\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"langfuse-evaluateurs\"})"
     },
     "demarre": {
@@ -1711,7 +1711,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"contrat-mcp-duet\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"contrat-mcp-duet\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"contrat-mcp-duet\"})"
     },
     "demarre": {
@@ -1762,7 +1762,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-paires\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"maillage-paires\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"maillage-paires\"})"
     },
     "demarre": {
@@ -1814,7 +1814,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"maillage-tailscale\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"})"
     },
     "demarre": {
@@ -1865,7 +1865,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"wireguard-secours\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"wireguard-secours\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"wireguard-secours\"})"
     },
     "demarre": {
@@ -2008,7 +2008,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"portable-secteur\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"portable-secteur\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"portable-secteur\"})"
     },
     "demarre": {
@@ -2053,7 +2053,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-hermes-api\"} or gatus_results_endpoint_success{name=\"hermes-api-public\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-hermes-api\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"hermes-api-public\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-hermes-api\"} or gatus_results_endpoint_success{name=\"hermes-api-public\"})"
     },
     "demarre": {
@@ -2099,7 +2099,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"admission-vps\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"admission-vps\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"admission-vps\"})"
     },
     "demarre": {
@@ -2143,7 +2143,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"preuve-aide-rapport\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-aide-rapport\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"preuve-aide-rapport\"})"
     },
     "demarre": {
@@ -2188,7 +2188,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} or gatus_results_endpoint_success{name=\"slo-eau\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"slo-eau\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} or gatus_results_endpoint_success{name=\"slo-eau\"})"
     },
     "demarre": {
@@ -2245,7 +2245,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"registre-compte\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"registre-compte\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"registre-compte\"})"
     },
     "demarre": {
@@ -2289,7 +2289,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-whatsapp\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-whatsapp\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-whatsapp\"})"
     },
     "demarre": {
@@ -2343,7 +2343,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"} or gatus_results_endpoint_success{name=\"ventes-affiliation\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"ventes-affiliation\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"e2e-mcp-duet\"} or gatus_results_endpoint_success{name=\"ventes-affiliation\"})"
     },
     "demarre": {
@@ -2387,7 +2387,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})"
     },
     "demarre": {
@@ -2433,7 +2433,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
     },
     "demarre": {
@@ -2511,7 +2511,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"barrieres-semgrep\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"barrieres-semgrep\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"barrieres-semgrep\"})"
     },
     "demarre": {
@@ -2555,7 +2555,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"capa-couverture\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
     },
     "demarre": {
@@ -2599,7 +2599,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gatus\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
     },
     "demarre": {
@@ -3109,7 +3109,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-open-webui\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-open-webui\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-open-webui\"})"
     },
     "demarre": {
@@ -3155,7 +3155,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"minuteries-45\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"minuteries-45\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"minuteries-45\"})"
     },
     "demarre": {
@@ -3734,7 +3734,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"correctifs-securite\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"})"
     },
     "demarre": {
@@ -3786,7 +3786,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"ansible-core-version\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
     },
     "demarre": {
@@ -3830,7 +3830,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"filtre-etat-hermes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"filtre-etat-hermes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"filtre-etat-hermes\"})"
     },
     "demarre": {
@@ -3874,7 +3874,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"retires-eteints\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"retires-eteints\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"retires-eteints\"})"
     },
     "demarre": {
@@ -3925,7 +3925,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-exact\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-exact\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-cache-exact\"})"
     },
     "demarre": {
@@ -3971,7 +3971,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"reel-appels-repetes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"})"
     },
     "demarre": {
@@ -4015,7 +4015,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"skills-hermes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"skills-hermes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"skills-hermes\"})"
     },
     "demarre": {
@@ -4059,7 +4059,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
     },
     "demarre": {
@@ -4128,7 +4128,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"})"
     },
     "demarre": {
@@ -4172,7 +4172,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-restart\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-restart\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-restart\"})"
     },
     "demarre": {
@@ -4218,7 +4218,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"backstage-catalogue\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"})"
     },
     "demarre": {
@@ -4286,7 +4286,7 @@
    "preuve": {
     "copies": 4,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"zero-maison\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
     },
     "demarre": {
@@ -4362,7 +4362,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"trivy-inventaire\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"})"
     },
     "demarre": {
@@ -4406,7 +4406,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-services\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nomad-services\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"nomad-services\"})"
     },
     "demarre": {
@@ -4450,7 +4450,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-relance\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})"
     },
     "demarre": {
@@ -4496,7 +4496,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-watchdog\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-watchdog\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-watchdog\"})"
     },
     "demarre": {
@@ -4542,7 +4542,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"alias-seul-chemin\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"alias-seul-chemin\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"alias-seul-chemin\"})"
     },
     "demarre": {
@@ -4586,7 +4586,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"honcho-appels-porte\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"honcho-appels-porte\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"honcho-appels-porte\"})"
     },
     "demarre": {
@@ -4630,7 +4630,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-embeddings\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"})"
     },
     "demarre": {
@@ -4677,7 +4677,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"garde-glm\"} or gatus_results_endpoint_success{name=\"canari-budget-bascule\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"garde-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-budget-bascule\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"garde-glm\"} or gatus_results_endpoint_success{name=\"canari-budget-bascule\"})"
     },
     "demarre": {
@@ -4777,7 +4777,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})"
     },
     "demarre": {
@@ -4821,7 +4821,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"hermes-voie-glm\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"hermes-voie-glm\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"hermes-voie-glm\"})"
     },
     "demarre": {
@@ -4865,7 +4865,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"traces-hermes-langfuse\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"traces-hermes-langfuse\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"traces-hermes-langfuse\"})"
     },
     "demarre": {
@@ -4978,7 +4978,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"hermes-parole-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"hermes-parole-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"hermes-parole-canari\"})"
     },
     "demarre": {
@@ -5024,7 +5024,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"garde-final-kanban\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"garde-final-kanban\"})"
     },
     "demarre": {
@@ -5068,7 +5068,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crochets-contexte\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crochets-contexte\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"crochets-contexte\"})"
     },
     "demarre": {
@@ -5112,7 +5112,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"routage-cran-libre\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"routage-cran-libre\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"routage-cran-libre\"})"
     },
     "demarre": {
@@ -5157,7 +5157,7 @@
    "preuve": {
     "copies": 4,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"l34-storm-angles\"} or gatus_results_endpoint_success{name=\"l35-graphrag-passe\"} or gatus_results_endpoint_success{name=\"l32-contradicteur\"} or gatus_results_endpoint_success{name=\"contradicteur\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"l34-storm-angles\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l35-graphrag-passe\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l32-contradicteur\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"contradicteur\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"l34-storm-angles\"} or gatus_results_endpoint_success{name=\"l35-graphrag-passe\"} or gatus_results_endpoint_success{name=\"l32-contradicteur\"} or gatus_results_endpoint_success{name=\"contradicteur\"})"
     },
     "demarre": {
@@ -5201,7 +5201,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-contradicteur\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-contradicteur\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-contradicteur\"})"
     },
     "demarre": {
@@ -5247,7 +5247,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"pointeur-battements\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"pointeur-battements\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"pointeur-battements\"})"
     },
     "demarre": {
@@ -5298,7 +5298,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"battement-coeur-veille\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"battement-coeur-veille\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"battement-coeur-veille\"})"
     },
     "demarre": {
@@ -5343,7 +5343,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"} or gatus_results_endpoint_success{name=\"filtre-reveil\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"heartbeat-ame\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"filtre-reveil\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"} or gatus_results_endpoint_success{name=\"filtre-reveil\"})"
     },
     "demarre": {
@@ -5387,7 +5387,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"heartbeat-ame\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"})"
     },
     "demarre": {
@@ -5432,7 +5432,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"charte-chargee\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"charte-chargee\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"hermes-regles\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"charte-chargee\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})"
     },
     "demarre": {
@@ -5477,7 +5477,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"hermes-regles\"} or gatus_results_endpoint_success{name=\"charte-chargee\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"hermes-regles\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"charte-chargee\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"hermes-regles\"} or gatus_results_endpoint_success{name=\"charte-chargee\"})"
     },
     "demarre": {
@@ -5521,7 +5521,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"doctrine-quota-ecarts\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"doctrine-quota-ecarts\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"doctrine-quota-ecarts\"})"
     },
     "demarre": {
@@ -5565,7 +5565,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"strangler-executeur\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"strangler-executeur\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"strangler-executeur\"})"
     },
     "demarre": {
@@ -5609,7 +5609,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"cerveau-entite-decisions\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"cerveau-entite-decisions\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"cerveau-entite-decisions\"})"
     },
     "demarre": {
@@ -5654,7 +5654,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"garde-cove\"} or gatus_results_endpoint_success{name=\"canari-garde-cove\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"garde-cove\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-garde-cove\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"garde-cove\"} or gatus_results_endpoint_success{name=\"canari-garde-cove\"})"
     },
     "demarre": {
@@ -5700,7 +5700,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"lancements-claude\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"lancements-claude\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"lancements-claude\"})"
     },
     "demarre": {
@@ -5744,7 +5744,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-portable-cdp\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-portable-cdp\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-portable-cdp\"})"
     },
     "demarre": {
@@ -5790,7 +5790,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"verifier-live-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"verifier-live-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"verifier-live-canari\"})"
     },
     "demarre": {
@@ -5837,7 +5837,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"prix-glm-juste\"} or gatus_results_endpoint_success{name=\"minuteur-bascule-passation\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"prix-glm-juste\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"minuteur-bascule-passation\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"prix-glm-juste\"} or gatus_results_endpoint_success{name=\"minuteur-bascule-passation\"})"
     },
     "demarre": {
@@ -5881,7 +5881,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"chemin-critique-frais\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"chemin-critique-frais\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"chemin-critique-frais\"})"
     },
     "demarre": {
@@ -5948,7 +5948,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"landscape-couverture\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"landscape-couverture\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"landscape-couverture\"})"
     },
     "demarre": {
@@ -5992,7 +5992,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"registre-releve-etoiles\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"registre-releve-etoiles\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"registre-releve-etoiles\"})"
     },
     "demarre": {
@@ -6036,7 +6036,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"scorecard-registre\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
     },
     "demarre": {
@@ -6080,7 +6080,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tech-radar\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tech-radar\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"tech-radar\"})"
     },
     "demarre": {
@@ -6147,7 +6147,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"adr-revues\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"adr-revues\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"adr-revues\"})"
     },
     "demarre": {
@@ -6198,7 +6198,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-conftest\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})"
     },
     "demarre": {
@@ -6359,7 +6359,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-bifrost\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-bifrost\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-bifrost\"})"
     },
     "demarre": {
@@ -6428,7 +6428,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-agent-router\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-agent-router\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-agent-router\"})"
     },
     "demarre": {
@@ -6474,7 +6474,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tensorzero-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tensorzero-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"tensorzero-canari\"})"
     },
     "demarre": {
@@ -6520,7 +6520,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-kong\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-kong\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-kong\"})"
     },
     "demarre": {
@@ -6567,7 +6567,7 @@
    "preuve": {
     "copies": 4,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"agentgateway\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
     },
     "demarre": {
@@ -6611,7 +6611,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"new-api-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"new-api-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"new-api-canari\"})"
     },
     "demarre": {
@@ -6657,7 +6657,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ccr\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-ccr\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-ccr\"})"
     },
     "demarre": {
@@ -6703,7 +6703,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-higress\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-higress\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-higress\"})"
     },
     "demarre": {
@@ -6750,7 +6750,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} or gatus_results_endpoint_success{name=\"l05-mpt-http\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"l05-montage-mpt\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l05-mpt-http\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} or gatus_results_endpoint_success{name=\"l05-mpt-http\"})"
     },
     "demarre": {
@@ -6794,7 +6794,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-voyager\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-voyager\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-voyager\"})"
     },
     "demarre": {
@@ -6841,7 +6841,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} or gatus_results_endpoint_success{name=\"publication-recente\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"postiz-publications\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"publication-recente\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} or gatus_results_endpoint_success{name=\"publication-recente\"})"
     },
     "demarre": {
@@ -6885,7 +6885,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})"
     },
     "demarre": {
@@ -6931,7 +6931,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"dsers-mcp-releve\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"dsers-mcp-releve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"dsers-mcp-releve\"})"
     },
     "demarre": {
@@ -6982,7 +6982,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-instaloader\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-instaloader\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-instaloader\"})"
     },
     "demarre": {
@@ -7028,7 +7028,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"instagram-mcp-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"instagram-mcp-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"instagram-mcp-canari\"})"
     },
     "demarre": {
@@ -7074,7 +7074,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})"
     },
     "demarre": {
@@ -7120,7 +7120,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})"
     },
     "demarre": {
@@ -7166,7 +7166,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"proactiveagent-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"proactiveagent-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"proactiveagent-canari\"})"
     },
     "demarre": {
@@ -7212,7 +7212,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"youtube-stats-releve\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"youtube-stats-releve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"youtube-stats-releve\"})"
     },
     "demarre": {
@@ -7256,7 +7256,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gpt-researcher\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gpt-researcher\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-gpt-researcher\"})"
     },
     "demarre": {
@@ -7302,7 +7302,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"browser-use-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"browser-use-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"browser-use-canari\"})"
     },
     "demarre": {
@@ -7348,7 +7348,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-guardrails\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-guardrails\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-guardrails\"})"
     },
     "demarre": {
@@ -7395,7 +7395,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"reel-texte-hors-visages\"} or gatus_results_endpoint_success{name=\"canari-visages\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"reel-texte-hors-visages\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-visages\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"reel-texte-hors-visages\"} or gatus_results_endpoint_success{name=\"canari-visages\"})"
     },
     "demarre": {
@@ -7441,7 +7441,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"self-evolution-passage\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"self-evolution-passage\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"self-evolution-passage\"})"
     },
     "demarre": {
@@ -7631,7 +7631,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-embeddings\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
     },
     "demarre": {
@@ -8415,7 +8415,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-autoscaler\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-autoscaler\"})"
     },
     "demarre": {
@@ -8462,7 +8462,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"publication-recente\"} or gatus_results_endpoint_success{name=\"plancher-reels-jour\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"publication-recente\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"plancher-reels-jour\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"publication-recente\"} or gatus_results_endpoint_success{name=\"plancher-reels-jour\"})"
     },
     "demarre": {
@@ -8759,7 +8759,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-mcp-github\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-mcp-github\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-mcp-github\"})"
     },
     "demarre": {
@@ -9012,7 +9012,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"mcp-fabriques\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"mcp-fabriques\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"mcp-fabriques\"})"
     },
     "demarre": {
@@ -9194,7 +9194,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"skills-par-role\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"skills-par-role\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"skills-par-role\"})"
     },
     "demarre": {
@@ -9238,7 +9238,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"juge-accord-ocyan\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"juge-accord-ocyan\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"juge-accord-ocyan\"})"
     },
     "demarre": {
@@ -9282,7 +9282,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"experiences-langfuse\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"experiences-langfuse\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"experiences-langfuse\"})"
     },
     "demarre": {
@@ -9326,7 +9326,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"dspy-gepa-passe\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"dspy-gepa-passe\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"dspy-gepa-passe\"})"
     },
     "demarre": {
@@ -9395,7 +9395,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ootto-licences\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ootto-licences\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"ootto-licences\"})"
     },
     "demarre": {
@@ -9439,7 +9439,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"rea-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"rea-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"rea-canari\"})"
     },
     "demarre": {
@@ -9561,7 +9561,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"pgbackrest-archive\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"pgbackrest-archive\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"pgbackrest-archive\"})"
     },
     "demarre": {
@@ -9663,7 +9663,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litestream-restauration\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litestream-restauration\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"litestream-restauration\"})"
     },
     "demarre": {
@@ -9707,7 +9707,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-nats-sync\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nats-sync\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-nats-sync\"})"
     },
     "demarre": {
@@ -9753,7 +9753,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"})"
     },
     "demarre": {
@@ -9800,7 +9800,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nomad-photo\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
     },
     "demarre": {
@@ -9893,7 +9893,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"onyx-index\"} or gatus_results_endpoint_success{name=\"onyx-recherche\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"onyx-index\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"onyx-recherche\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"onyx-index\"} or gatus_results_endpoint_success{name=\"onyx-recherche\"})"
     },
     "demarre": {
@@ -9944,7 +9944,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"trufflehog-passage\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})"
     },
     "demarre": {
@@ -9996,7 +9996,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"openbao-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
     },
     "demarre": {
@@ -10042,7 +10042,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-scrapling\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-scrapling\"})"
     },
     "demarre": {
@@ -10134,7 +10134,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"rea-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"rea-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"rea-canari\"})"
     },
     "demarre": {
@@ -10297,7 +10297,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-sens\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
     },
     "demarre": {
@@ -10389,7 +10389,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gepa-groupes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"gepa-groupes\"})"
     },
     "demarre": {
@@ -10510,7 +10510,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nut-onduleur\"} or gatus_results_endpoint_success{name=\"canari-nut\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nut-onduleur\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-nut\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"nut-onduleur\"} or gatus_results_endpoint_success{name=\"canari-nut\"})"
     },
     "demarre": {
@@ -10586,7 +10586,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"betterleaks-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"betterleaks-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"betterleaks-canari\"})"
     },
     "demarre": {
@@ -10655,7 +10655,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"sessions-exportees\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"sessions-exportees\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"sessions-exportees\"})"
     },
     "demarre": {
@@ -10837,7 +10837,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"alimentation-portables\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"alimentation-portables\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"alimentation-portables\"})"
     },
     "demarre": {
@@ -10881,7 +10881,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"reglages-appareils-ecarts\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"reglages-appareils-ecarts\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"reglages-appareils-ecarts\"})"
     },
     "demarre": {
@@ -10971,7 +10971,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})"
     },
     "demarre": {
@@ -11017,7 +11017,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"choix-competences\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"choix-competences\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"choix-competences\"})"
     },
     "demarre": {
@@ -11245,7 +11245,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"delestage-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"delestage-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"delestage-canari\"})"
     },
     "demarre": {
@@ -11291,7 +11291,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"eau-cause-frais\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"eau-cause-frais\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"eau-cause-frais\"})"
     },
     "demarre": {
@@ -11335,7 +11335,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"cli-anything-couverture\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"cli-anything-couverture\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"cli-anything-couverture\"})"
     },
     "demarre": {
@@ -11379,7 +11379,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"windows-mcp-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"windows-mcp-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"windows-mcp-canari\"})"
     },
     "demarre": {
@@ -11425,7 +11425,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"icm-architect-regle\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"icm-architect-regle\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"icm-architect-regle\"})"
     },
     "demarre": {
@@ -11469,7 +11469,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"verdicts-sans-rapport\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"verdicts-sans-rapport\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"verdicts-sans-rapport\"})"
     },
     "demarre": {
@@ -11513,7 +11513,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"verification-violations\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"verification-violations\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"verification-violations\"})"
     },
     "demarre": {
@@ -11557,7 +11557,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"glm-flash-seulement\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"glm-flash-seulement\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"glm-flash-seulement\"})"
     },
     "demarre": {
@@ -11601,7 +11601,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"cause-racine-reparations\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"cause-racine-reparations\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"cause-racine-reparations\"})"
     },
     "demarre": {
@@ -11645,7 +11645,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"regle-reparer-cause\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"regle-reparer-cause\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"regle-reparer-cause\"})"
     },
     "demarre": {
@@ -11697,7 +11697,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"preuve-onwatch-releve\"} or gatus_results_endpoint_success{name=\"onwatch-quota-glm\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-onwatch-releve\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"onwatch-quota-glm\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"preuve-onwatch-releve\"} or gatus_results_endpoint_success{name=\"onwatch-quota-glm\"})"
     },
     "demarre": {
@@ -11742,7 +11742,7 @@
    "preuve": {
     "copies": 5,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"canari-falco\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"falco-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-falco\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"canari-falco\"})"
     },
     "demarre": {
@@ -11844,7 +11844,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
     },
     "demarre": {
@@ -11890,7 +11890,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-bpftune\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-bpftune\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-bpftune\"})"
     },
     "demarre": {
@@ -11937,7 +11937,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"preuve-atop-vps\"} or gatus_results_endpoint_success{name=\"preuve-atop-tour\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-atop-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-atop-tour\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"preuve-atop-vps\"} or gatus_results_endpoint_success{name=\"preuve-atop-tour\"})"
     },
     "demarre": {
@@ -12031,7 +12031,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"preuve-models-dev\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-models-dev\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"preuve-models-dev\"})"
     },
     "demarre": {
@@ -12075,7 +12075,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"slo-gatus\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"slo-gatus\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"slo-gatus\"})"
     },
     "demarre": {
@@ -12124,7 +12124,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-guardrails\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-guardrails\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-guardrails\"})"
     },
     "demarre": {
@@ -12170,7 +12170,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"horizon-veille\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"horizon-veille\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"horizon-veille\"})"
     },
     "demarre": {
@@ -12214,7 +12214,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"rsshub-flux\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"rsshub-flux\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"rsshub-flux\"})"
     },
     "demarre": {
@@ -12258,7 +12258,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"changedetection-releve\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"changedetection-releve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"changedetection-releve\"})"
     },
     "demarre": {
@@ -12302,7 +12302,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-pilotage-portable\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-pilotage-portable\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-pilotage-portable\"})"
     },
     "demarre": {
@@ -12372,7 +12372,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"hermes-webapp\"} or gatus_results_endpoint_success{name=\"canari-hermes-app\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"hermes-webapp\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-hermes-app\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"hermes-webapp\"} or gatus_results_endpoint_success{name=\"canari-hermes-app\"})"
     },
     "demarre": {
@@ -12418,7 +12418,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"glance-page\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"glance-page\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"glance-page\"})"
     },
     "demarre": {
@@ -12470,7 +12470,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"beszel-appareils\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"beszel-appareils\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"beszel-appareils\"})"
     },
     "demarre": {
@@ -12521,7 +12521,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"molecule-barriere\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"molecule-barriere\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"molecule-barriere\"})"
     },
     "demarre": {
@@ -12572,7 +12572,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "demarre": {
@@ -12616,7 +12616,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-healthchecks\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})"
     },
     "demarre": {
@@ -12669,7 +12669,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"barriere-lychee\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"barriere-lychee\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"barriere-lychee\"})"
     },
     "demarre": {
@@ -12763,7 +12763,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ventes-affiliation\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"})"
     },
     "demarre": {
@@ -12807,7 +12807,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"healthchecks-vps\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"healthchecks-vps\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"healthchecks-vps\"})"
     },
     "demarre": {
@@ -12859,7 +12859,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
     },
     "demarre": {
@@ -12905,7 +12905,7 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"journaux-centralises\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"journaux-centralises\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"journaux-centralises\"})"
     },
     "demarre": {
@@ -12950,7 +12950,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"netdata-smart\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"})"
     },
     "demarre": {
@@ -12995,7 +12995,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"racine-tour\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"})"
     },
     "demarre": {
@@ -13484,7 +13484,7 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"graphiti-sante\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"graphiti-sante\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"graphiti-sante\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
     },
     "demarre": {
@@ -17707,7 +17707,7 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"deepeval-barriere\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
     },
     "demarre": {
@@ -19120,7 +19120,7 @@
    "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local (nomic-embed-text de la tour), Prefect et Nomad, Gatus",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"bertopic-groupes\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
     },
     "demarre": {

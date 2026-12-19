@@ -1,3 +1,9 @@
+## INSTALLÉ demande une sonde verte dans le jour (FOCUS point 4, issue #238)
+
+La preuve installe tirée des sondes Gatus (190 fiches) tenait dès que la série existait ; Gatus la crée dès que la
+sonde est écrite, même sans module. Elle demande maintenant la sonde verte au moins une fois dans le jour
+(max_over_time sur 1 j). Pas de faux INSTALLÉ (charte, règle 3). Test rouge puis vert : tests/test_pousse_en_service.py.
+
 ## garde_derive nomme le récepteur qui rate (FOCUS point 6, issue #238)
 
 Alertmanager 0.35 nomme le récepteur receiver_name (option receiver-name-in-metrics, déjà allumée) et la raison
