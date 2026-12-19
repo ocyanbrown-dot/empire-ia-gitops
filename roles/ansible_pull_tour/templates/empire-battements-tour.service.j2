@@ -6,7 +6,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 Nice=19
-CPUWeight={{ ansible_pull_tour_cpu_poids }}
+CPUWeight={{ ansible_pull_tour_battements_poids }}
 Environment=ANSIBLE_COLLECTIONS_PATH={{ ansible_pull_tour_collections }}
 Environment=ANSIBLE_LOG_PATH=%h/.cache/empire-battements-tour.ansible.log
 Environment=ANSIBLE_NOCOLOR=1

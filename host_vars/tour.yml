@@ -19,3 +19,8 @@ ansible_pull_tour_controleur: true
 # découvert sur un hôte (python3.12 du VPS) était réutilisé pour l'hôte délégué (la tour, qui n'a pas python3.12) :
 # « /usr/bin/python3.12: No such file or directory », hôte injoignable. Un interpréteur par hôte = aucune découverte.
 ansible_python_interpreter: /usr/bin/python3
+# 19/12 (Ocyan 18:29Z) : le passage root de la tour n'est plus plafonné à 20 % ni en priorité basse ; la tour a droit à
+# 85 % (FOCUS [F-18]) et Nomad tient ce plafond par sa réserve. Le VPS garde son plafond (roles/gitops_racine/defaults).
+gitops_racine_cpu_max: ""
+gitops_racine_nice: 0
+gitops_racine_io_classe: best-effort

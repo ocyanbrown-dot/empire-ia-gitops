@@ -6,9 +6,11 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-Nice=19
-IOSchedulingClass=idle
+Nice={{ gitops_racine_nice }}
+IOSchedulingClass={{ gitops_racine_io_classe }}
+{% if gitops_racine_cpu_max %}
 CPUQuota={{ gitops_racine_cpu_max }}
+{% endif %}
 TimeoutStartSec=2h
 EnvironmentFile=-/etc/empire-ia/gitops-racine.env
 ExecStart=/usr/local/sbin/empire-gitops-racine

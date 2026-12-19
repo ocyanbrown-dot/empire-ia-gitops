@@ -21,7 +21,12 @@ ansible_pull_tour_clone: "{{ ansible_facts.env.HOME }}/.cache/empire-ia-gitops-t
 # sauf si le dernier bilan a plus de 30 min (passage complet, il rattrape toute dérive).
 ansible_pull_tour_verif: "1min"
 ansible_pull_tour_complet_minutes: 30
-ansible_pull_tour_cpu_poids: 20
+# 19/12 (Ocyan 18:29Z, « limité à 10 % d'un seul cœur, c'est quoi qui fait ça ? ») : Nice=19 et CPUWeight=20 venaient du
+# VPS bridé du 17/12 ; sur la tour (85 % permis, 15 jobs Nomad), le passage passait derrière tout le reste. Priorité
+# normale de systemd. Les battements gardent leur priorité basse.
+ansible_pull_tour_nice: 0
+ansible_pull_tour_cpu_poids: 100
+ansible_pull_tour_battements_poids: 20
 
 # Rôles laissés au VPS : ils lisent ou écrivent sur le VPS (delegate_to vps, fichiers de ~/.config/empire du VPS,
 # jeton Gatus de l'environnement du VPS). eau_top et verite écrivent dans etat/ du VPS, restic_sauvegarde prépare le

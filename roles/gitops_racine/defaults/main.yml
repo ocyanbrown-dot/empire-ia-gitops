@@ -16,6 +16,9 @@ gitops_racine_public: /var/lib/empire-ia
 # (« rien de neuf ») ; il regarde donc chaque minute et applique tout de suite un nouveau commit vert.
 gitops_racine_frequence: "*:*:00"
 gitops_racine_cpu_max: "20%"
+# Priorité du passage root (VPS bridé du 17/12). La tour, qui a droit à 85 %, la remet à la normale (host_vars/tour.yml).
+gitops_racine_nice: 19
+gitops_racine_io_classe: idle
 # Clé de déploiement déjà posée pour godadmin sur le VPS (bloc_vps). Copiée pour root sur le VPS et sur la tour.
 gitops_racine_cle_source: "/home/{{ utilisateur }}/.ssh/empire_ia_gitops_deploy"
 gitops_racine_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
