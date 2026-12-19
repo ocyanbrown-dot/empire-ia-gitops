@@ -161,14 +161,14 @@ def test_containerd_deplace_par_son_reglage_root():
     assert "--checksum" in _argv(verif) and "length > 0" in verif["failed_when"]
     noms = [t.get("name") for t in taches]
     arret_docker = noms.index("Docker arrêté (les conteneurs de la tour s'arrêtent)")
-    arret_ctd = [i for i, n in enumerate(noms) if n and n.startswith("containerd arrêté")][0]
+    arret_ctd = [i for i, n in enumerate(noms) if n and n.startswith("Containerd arrêté")][0]
     assert arret_docker < arret_ctd < noms.index(final["name"])
     conf = [t for t in taches if "config.toml.nouveau" in str((t.get("ansible.builtin.lineinfile") or {}).get("path"))]
     assert conf and conf[0]["ansible.builtin.lineinfile"]["validate"] == "containerd --config %s config dump"
     assert "insertbefore" in conf[0]["ansible.builtin.lineinfile"], "clé de premier niveau avant toute table TOML"
     pose = [i for i, n in enumerate(noms) if n and n.startswith("Réglage officiel root de containerd posé")][0]
     verifie = [i for i, n in enumerate(noms) if n and n.startswith("Repère « copie vérifiée »")][0]
-    depart_ctd = [i for i, n in enumerate(noms) if n and n.startswith("containerd relancé sur le disque dur")][0]
+    depart_ctd = [i for i, n in enumerate(noms) if n and n.startswith("Containerd relancé sur le disque dur")][0]
     assert verif["name"] in noms and noms.index(verif["name"]) < verifie < pose < depart_ctd < noms.index("Docker relancé sur le disque dur")
     assert any("docker_data_root_containerd_dropin" in str((t.get("ansible.builtin.copy") or {}).get("dest"))
                and "RequiresMountsFor" in str(t["ansible.builtin.copy"].get("content")) for t in taches)

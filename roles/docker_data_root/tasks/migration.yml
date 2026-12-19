@@ -230,7 +230,7 @@
 
     # Magasin de containerd : containerd s'arrête aussi (après Docker, qui s'en sert), pour une copie cohérente de
     # son dossier (base meta.db, couches). Ses tâches restantes (shims) ont fini avec les conteneurs de Docker.
-    - name: containerd arrêté (magasin d'images de Docker, après Docker)
+    - name: Containerd arrêté (magasin d'images de Docker, après Docker)
       ansible.builtin.systemd_service:
         name: containerd.service
         state: stopped
@@ -343,7 +343,7 @@
         mode: "0755"
       when: docker_data_root_containerd | bool
 
-    - name: containerd attend le disque dur au démarrage (RequiresMountsFor=, réglage officiel de systemd)
+    - name: Containerd attend le disque dur au démarrage (RequiresMountsFor=, réglage officiel de systemd)
       ansible.builtin.copy:
         content: |
           # Géré par Ansible (empire-ia-gitops, rôle docker_data_root). Ne pas modifier ici : changer le dépôt.
@@ -353,7 +353,7 @@
         mode: "0644"
       when: docker_data_root_containerd | bool
 
-    - name: containerd relancé sur le disque dur
+    - name: Containerd relancé sur le disque dur
       ansible.builtin.systemd_service:
         name: containerd.service
         daemon_reload: true
