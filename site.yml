@@ -696,14 +696,15 @@
         a="http://{{ nomad_serveur_adresse }}:4646"
         id=$(nomad node status -address="$a" -quiet -filter 'Name == "{{ item }}"')
         [ -n "$id" ] || { echo "absent"; exit 0; }
-        lu=$(nomad node meta read -address="$a" -node-id "$id" -json)
-        if printf '%s' "$lu" | grep -q '"prefect_file": *"{{ hostvars[item].prefect_file }}"' \
-           && printf '%s' "$lu" | grep -q '"prefect_limite": *"{{ hostvars[item].prefect_limite }}"'; then echo deja; exit 0; fi
+        if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
+        d=json.load(sys.stdin).get("Dynamic") or {}
+        sys.exit(0 if d.get("prefect_file")==sys.argv[1] and d.get("prefect_limite")==sys.argv[2] else 1)' \
+          "{{ hostvars[item].prefect_file }}" "{{ hostvars[item].prefect_limite }}"; then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
           prefect_file={{ hostvars[item].prefect_file }} prefect_limite={{ hostvars[item].prefect_limite }} && echo pose
       args:
         executable: /bin/bash
-      loop: "{{ groups['nomad_clients'] | select('in', hostvars) | list }}"
+      loop: "{{ (groups['nomad_clients'] + ['portable']) | select('in', hostvars) | list }}"
       register: meta_nomad
       changed_when: "'pose' in meta_nomad.stdout"
       failed_when: false

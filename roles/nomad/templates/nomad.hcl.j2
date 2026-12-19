@@ -41,9 +41,8 @@ client {
 
   meta {
     appareil = "{{ inventory_hostname }}"
-    # [R-18] lus par le job prefect-worker (nomad/jobs) pour nommer le worker de cette machine ; ils ne la visent pas.
-    prefect_file   = "{{ prefect_file | default(inventory_hostname) }}"
-    prefect_limite = "{{ prefect_limite | default(2) }}"
+    # [R-18] prefect_file et prefect_limite (lus par le job prefect-worker) ne sont pas ici : une seule source, les
+    # métadonnées dynamiques posées par le play « Jobs Nomad » de site.yml depuis host_vars (19/12).
   }
 
   # Avant un arrêt de l'appareil (redémarrage, portable débranché), Nomad déplace d'abord son travail ailleurs.

@@ -1,0 +1,5 @@
+---
+# Portable Windows d'Ocyan. [R-18] File et limite de son worker Prefect sous Nomad : posées sur son nœud Nomad par les
+# métadonnées dynamiques (play « Jobs Nomad » de site.yml), seule source de ces deux valeurs (19/12).
+prefect_file: portable
+prefect_limite: 2

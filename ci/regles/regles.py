@@ -320,10 +320,14 @@ def t_workers_prefect_nomad(racine):
     if "nomad job run" in lire(racine, "roles/nomad/tasks/main.yml"):
         fautes.append("roles/nomad/tasks/main.yml soumet aussi des jobs : deux chemins de soumission, un seul est "
                       "permis (le play « Jobs Nomad »)")
+    # 19/12 : une seule source pour prefect_file et prefect_limite, les métadonnées dynamiques du play « Jobs Nomad »
+    # (deux sources divergeaient : la tour n'avait pas la meta de config, rôle nomad joué seulement en root).
+    if not m or "node meta apply" not in m.group(0):
+        fautes.append("site.yml : le play « Jobs Nomad » ne pose pas prefect_file et prefect_limite (nomad node meta apply)")
     for gabarit in ("roles/nomad/templates/nomad.hcl.j2", "roles/portable_windows/templates/nomad.hcl.j2"):
-        g = lire(racine, gabarit)
-        if "prefect_file" not in g or "prefect_limite" not in g:
-            fautes.append("%s : meta prefect_file ou prefect_limite absente (lue par le job des workers)" % gabarit)
+        g = re.sub(r"(?m)^\s*#.*$", "", lire(racine, gabarit))
+        if "prefect_file" in g or "prefect_limite" in g:
+            fautes.append("%s : meta prefect_file ou prefect_limite écrite aussi dans la config (deux sources)" % gabarit)
     return fautes
 
 PHRASE_F17 = "reprend la mise en service complète de tous les modules confondus dans le bon ordre"
