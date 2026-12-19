@@ -25,3 +25,31 @@ slos:
       ticket_alert:
         labels:
           severity: ticket
+  # Charte, niveau 5 condition b (19/12 03:19Z) : « Une preuve vérifie le travail, pas seulement la réponse ». La
+  # collecte (ci-dessus) restait à 100 % alors que le portable n'avait aucune mesure de CPU : une machine qui n'est pas
+  # une cible n'entre pas dans up. Ce 2e objectif vérifie le travail de Prometheus : chaque machine du système (une série
+  # machine:plafond_cpu:pourcent par machine, plafonds d'Ocyan 18/12 19:23Z) a sa mesure de CPU
+  # (machine:cpu_travail:pourcent, la seule source de l'eau, [F-26]). Une machine sur trois sans mesure = 33 % d'erreur :
+  # la sonde slo-prometheus (pire des deux objectifs) passe au rouge et Prometheus reste sous EN SERVICE.
+  - name: prometheus-mesure-des-machines
+    objective: 99.0
+    description: >-
+      Part des machines du système (vps, tour, portable) qui ont une mesure de CPU dans Prometheus ; erreur = part des
+      machines sans mesure (0 quand toutes le sont, jamais vide), moyennée minute par minute sur la fenêtre.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time(((count(machine:plafond_cpu:pourcent unless on(machine) machine:cpu_travail:pourcent)
+          or count(machine:plafond_cpu:pourcent) * 0) / count(machine:plafond_cpu:pourcent))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetPrometheusMesureDesMachines
+      labels:
+        objectif: prometheus
+      annotations:
+        summary: 'SLO Prometheus mesure le CPU de chaque machine du système : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
