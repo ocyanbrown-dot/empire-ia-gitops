@@ -36,6 +36,27 @@
       register: ddr_fichiers
       failed_when: ddr_fichiers.stat.exists
 
+    # Swap compressé (rôle zram_generator, module 585) : la preuve existe et dit ce qui est vrai. ACTIF = /dev/zram0 est
+    # dans /proc/swaps ; sinon la seule raison admise est un noyau sans module zram (rien n'a été bricolé).
+    - name: Preuve du swap compressé lue
+      when: "'noyau' in lots_essai"
+      ansible.builtin.slurp:
+        src: /var/lib/empire-ia/zram_instance.txt
+      register: zram_preuve
+
+    - name: Swaps du noyau lus
+      when: "'noyau' in lots_essai"
+      ansible.builtin.slurp:
+        src: /proc/swaps
+      register: zram_swaps
+
+    - name: Zram0 en swap, ou noyau sans module zram dit dans la preuve
+      when: "'noyau' in lots_essai"
+      ansible.builtin.assert:
+        that: >-
+          ('décision : ACTIF' in (zram_preuve.content | b64decode) and '/dev/zram0' in (zram_swaps.content | b64decode))
+          or ('module zram absent du noyau' in (zram_preuve.content | b64decode))
+
     - name: État des services du système
       ansible.builtin.service_facts:
 

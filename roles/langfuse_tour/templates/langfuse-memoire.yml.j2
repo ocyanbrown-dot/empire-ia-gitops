@@ -1,0 +1,9 @@
+# Géré par empire-ia-gitops (rôle langfuse_tour), ne pas modifier ici. Surcouche du compose officiel de Langfuse, lue
+# après les autres (elle gagne) : borne mémoire du web, sans swap, et tas de Node réglé dans cette borne
+# (doc Langfuse self-hosting, « Node.js memory settings » : NODE_OPTIONS=--max-old-space-size).
+services:
+  {{ langfuse_tour_service_web }}:
+    mem_limit: {{ langfuse_tour_web_memoire }}
+    memswap_limit: {{ langfuse_tour_web_memoire }}
+    environment:
+      NODE_OPTIONS: "--max-old-space-size={{ langfuse_tour_web_tas_mio }}"

@@ -20,6 +20,10 @@ premier play de site.yml (lecture seule de l'API HTTP de Prometheus de la tour, 
   2 ; event-recorder et nflog muet en PR, 8 titres), hashicorp/nomad (« kill_timeout max_kill_timeout », 9 ; « raw_exec
   user cgroup memory is:open », 9). Essais locaux : deux Prometheus 3.17.0 sur la même base (le 2e s'arrête : « lock DB
   directory: resource temporarily unavailable »), POST /-/reload (200) et /-/healthy ; alertmanager 0.35.1 --help.
+- Mise à jour 19/12 11:30 ET (session swap-plein, Claude) : alerte du swap jugée sur les pages relues. Sources : node-mixin
+  officiel (docs/node-mixin/alerts/alerts.libsonnet et config.libsonnet de prometheus/node_exporter, lus), noyau
+  Documentation/accounting/psi.rst, collector/vmstat_linux.go (champs par défaut) ; gh api search/issues sur
+  prometheus/node_exporter : « pgmajfault » (1, #1791 lue), « oom_kill vmstat » (12, titres), « pressure "not supported" » (1, #1961).
 
 | # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -50,6 +54,8 @@ premier play de site.yml (lecture seule de l'API HTTP de Prometheus de la tour, 
 | 22 | Motif de blackbox sans lookahead (RE2) | Go n'a pas de « (?!…) » | toutes | oui : « un nom qui ne finit pas par -nomad » s'écrit en alternatives | 2 | 3 | 3 | motif en alternatives, essayé en local sur blackbox_exporter 0.30.0 contre un serveur Prefect 3.9.8 (tour-1 : échec par motif ; tour-nomad : succès ; serveur muet : échec sans motif) | tests/test_prefect_reprises.py | essai local 19/12 |
 | 23 | Webhook d'Alertmanager refusé par Hermes (403) | en-tête X-Gitlab-Token absent ou faux : http_headers mal rendu, secret pas encore posé | toutes | oui : route « alertes » de Hermes, signature gitlab | 3 | 2 | 3 | sans jeton lu sur le VPS, aucun récepteur hermes (SondeGatusRouge vers « silence ») ; amtool check-config avant chargement | tests/test_alertes_hermes.py | lot squelette 8 |
 | 24 | Une même alerte relance Hermes à chaque renvoi | repeat_interval court, send_resolved true | notre configuration | oui : chaque renvoi est un passage du modèle | 3 | 3 | 3 | repeat_interval 24h et send_resolved false sur les routes hermes | tests/test_alertes_hermes.py | lot squelette 8 |
+| 28 | Alerte « swap > 90 % » qui sonne pour des pages froides (tour à 100 % avec 3,7 Gio de RAM libres le 19/12) | le noyau garde dans le swap les pages jamais relues, et Docker y envoie les pages des conteneurs bornés sans --memory-swap | toutes | oui, c'était le cas du 17/12 au 19/12 | 2 | 5 | 2 | SwapPresquePlein demande aussi plus de 500 défauts de page majeurs par seconde (seuil du node-mixin officiel) ; objectifs pages relues et processus tués à la place du swap | outils/tests_prometheus/swap_plein.yml, memoire_disque.yml | node-mixin de prometheus/node_exporter (alerts.libsonnet, config.libsonnet) |
+| 29 | oom_kill absent : l'alerte des processus tués ne voit rien | noyau sans le compteur oom_kill de /proc/vmstat (avant 4.13) ou champ filtré | noyaux anciens, --collector.vmstat.fields changé | non : noyau 6.8, filtre par défaut ^(oom_kill\|pgpg\|pswp\|pg.*fault).* gardé | 2 | 1 | 3 | filtre vmstat par défaut, jamais changé | outils/tests_prometheus/swap_plein.yml | prometheus/node_exporter#1791 |
 
 Pannes rencontrées après l'installation (la base reste vivante) :
 

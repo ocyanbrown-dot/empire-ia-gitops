@@ -42,3 +42,14 @@ langfuse_tour_statsd_correspondances: statsd-correspondances.yml
 # renovate: datasource=docker depName=prom/statsd-exporter
 langfuse_tour_statsd_version: "v0.31.0@sha256:1d5d341c4eb7abdd3445a3f85c3d498402b676ad29b4cf0421f5d280943871ab"
 langfuse_tour_statsd_port: 9102
+# Web de Langfuse (next-server, Next.js) tué par le noyau chaque heure sur la tour le 19/12 (05:32, 06:33, 07:34, 08:35 ET,
+# CONSTRAINT_MEMCG, ~900 Mo anon-rss) : la surcouche faite à la main (services/langfuse/docker-compose.override.yml) le
+# borne à mem_limit 900m sans régler Node. Doc officielle de Langfuse (self-hosting, « Node.js memory settings ») : par
+# défaut Node prend un tas de 1,7 Gio, plus que la borne du conteneur ; régler --max-old-space-size par NODE_OPTIONS sur
+# la mémoire donnée au conteneur. Le minimum officiel (« Sizing & Scaling ») est 4 Gio pour le web ; la tour (15 Gio
+# partagés, 3,7 Gio disponibles le 19/12 11:00 ET) en donne 1,5 Gio : tas de Node à 1 Gio, le reste pour le code et les
+# tampons de Next.js. memswap_limit égal à mem_limit (docs Docker « resource constraints ») : le conteneur n'envoie plus
+# ses pages dans le swap partagé de la tour (sans lui, Docker lui en laisse autant que sa mémoire).
+langfuse_tour_surcouche_memoire: langfuse-memoire.yml
+langfuse_tour_web_memoire: 1536m
+langfuse_tour_web_tas_mio: 1024

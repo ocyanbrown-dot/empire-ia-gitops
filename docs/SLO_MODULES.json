@@ -19163,6 +19163,89 @@
     ],
     "raison": "Regroupe par embeddings locaux, HDBSCAN et c-TF-IDF sans aucun appel de modèle ; Langfuse Topics, kura et PostHog font résumer chaque trace par un modèle, l'inverse du but. Lu le 19/12 (docs/fonctionnalites/bertopic.md)."
    }
+  },
+  {
+   "numero": 585,
+   "module": "zram-generator (swap compressé en RAM devant le swap disque, VPS et tour)",
+   "depot": "systemd/zram-generator (★828, MIT ; paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3, dernière version amont 1.2.1)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça » (module choisi par la session swap-plein selon [R-25], comparaison du marché ci-dessous)",
+   "cle_sonde": "zram",
+   "type": "garde",
+   "objectif": "99 % du temps, le VPS et la tour avancent sans que toutes leurs tâches attendent la mémoire (PSI full sous 1 % du temps, moyenne des deux machines), avec /dev/zram0 en service devant le swap disque.",
+   "sli_requete": "slo/zram.yaml : avg(sum by (machine) (rate(node_pressure_memory_stalled_seconds_total{job=\"node\", machine=~\"vps|tour\"}[fenêtre]))) = part du temps où toutes les tâches non oisives sont bloquées sur la mémoire (/proc/pressure/memory, ligne full).",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes",
+   "verificateur": "Prometheus de la tour (node_exporter de chaque machine, collecteurs pressure, vmstat et swap) lu par Gatus slo-zram ; alertes de brûlure de Sloth vers ntfy",
+   "canari": "pages réellement sorties dans /dev/zram0 (node_swap_used_bytes > 0) sur le VPS et la tour : la voie de swap compressé sert pour de vrai",
+   "sens_attendu": "baisse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-zram",
+   "raison_d_etre": "Le swap disque de 4 Gio de la tour est plein depuis le 17/12 (vidé le 18/12 09:27, plein de nouveau en 16 h) et celui du VPS à 90 % : plus aucune marge quand la mémoire se serre, le noyau passe alors au tueur OOM. Ocyan 19/12 16:01Z : « tu vas réglé ça ».",
+   "mission": "zram-generator fait X = il tient sur le VPS et la tour un swap compressé en RAM (zstd, priorité 100) qui reçoit les pages sorties avant le swap disque, posé sans redémarrage et sans jamais retirer un swap en service.",
+   "question_live": "Le VPS et la tour ont-ils /dev/zram0 en service, qui reçoit des pages, et leurs tâches avancent-elles sans attendre la mémoire (PSI full) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "noyau Ubuntu avec zram.ko (linux-modules-extra du noyau qui tourne), paquet systemd-zram-generator, passage root (gitops_racine), node_exporter du job Nomad node-exporter (collecteur swap), Prometheus de la tour, Sloth",
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 2,
+    "installe": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "demarre": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "repond": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "zram",
+       "zram-pression-memoire"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(node_swap_used_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_used_bytes)",
+     "copies": 2
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "swap compressé en RAM sous Ubuntu, posé sans redémarrage",
+    "concurrents": [
+     {
+      "module": "zram-tools (zramswap.service)",
+      "depot": "highvoltage/zram-tools",
+      "etoiles": "38",
+      "version": "0.3.3.1-1.1 (Ubuntu 24.04 universe)"
+     },
+     {
+      "module": "zram-config",
+      "depot": "ecdye/zram-config",
+      "etoiles": "561",
+      "version": "non lue (pages des versions GitHub injoignables le 19/12), aucun paquet Ubuntu"
+     },
+     {
+      "module": "zswap (cache compressé du noyau devant le swap disque)",
+      "depot": "torvalds/linux (Documentation/admin-guide/mm/zswap.rst)",
+      "etoiles": "257 294",
+      "version": "noyau Ubuntu 6.8 : CONFIG_ZSWAP=y, éteint par défaut"
+     },
+     {
+      "module": "zram-swap",
+      "depot": "foundObjects/zram-swap",
+      "etoiles": "353",
+      "version": "non lue, dernier commit 11/10/2022"
+     }
+    ],
+    "raison": "zram-generator est le générateur officiel du projet systemd (Fedora l'emploie par défaut, paquet Debian et Ubuntu), le plus suivi (★828) et réglé par un simple fichier : unité systemd native, démarrée sans redémarrage. zram-tools et zram-swap sont des scripts shell peu suivis ; zram-config n'a pas de paquet Ubuntu. zswap ne fait que compresser devant le swap disque : chaque page y garde sa place sur le disque, il n'ajoute aucune capacité à un swap déjà plein. Écartés aussi : un swapfile plus grand (SSD de la tour à 96 % le 19/12 01:03 ET ; sur le disque dur /mnt/hdd chaque page relue coûte un accès disque lent) et vm.swappiness (la doc du noyau sysctl/vm.rst en fait un rapport de coût d'E/S, pas une capacité). Lu le 19/12."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

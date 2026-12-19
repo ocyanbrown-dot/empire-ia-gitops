@@ -12,6 +12,9 @@ docs/NOMAD_PARTOUT.md lot B).
   - notes de version : CHANGELOG 1.12.x (aucun changement cassant) ; 1.13.x pas lu dans la copie servie
   - doc : README (collecteur systemd désactivé par défaut, filtres unit-include et unit-exclude)
   - essai : Nomad 2.1.1 en mode dev, 19/12 05:51Z
+- Mise à jour 19/12 11:30 ET (session swap-plein, Claude) : collecteur swap (preuve du module 585). Sources : README et
+  CHANGELOG de main, collector/swap_linux.go (node_swap_size_bytes, node_swap_used_bytes) ; gh api search/issues
+  « "/proc/swaps" » (0), « swap collector » (25, titres).
 
 | # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -26,6 +29,7 @@ docs/NOMAD_PARTOUT.md lot B).
 | 9 | collecteur systemd en conteneur à 0 : « couldn't get dbus connection: An AppArmor policy prevents this sender from sending this message » | l'image n'a pas de bus (réglé par DBUS_SYSTEM_BUS_ADDRESS sur /host) ; puis le profil AppArmor docker-default d'Ubuntu refuse le message Hello à D-Bus | toutes en conteneur sous AppArmor | oui : VPS, lu le 19/12 10:30Z (etat/nomad_lecture.txt, allocation 7d569b49) | 3 | 5 | 2 | DBUS_SYSTEM_BUS_ADDRESS=unix:path=/host/run/dbus/system_bus_socket et security_opt apparmor=unconfined (comme le binaire en raw_exec remplacé ; nobody, / en lecture seule) | tests/test_node_exporter_nomad.py (collecteur_systemd_hors_du_profil_apparmor_de_docker) | prometheus/node_exporter#3117 (lue), lecture du VPS |
 | 11 | séries node_filesystem_* en double sur /run/user : « was collected before with the same name and label values » | /run/user monté deux fois sous WSL2 | WSL2 | oui : portable_linux, lu le 19/12 10:30Z (allocation 719e8897) ; les autres séries servent | 2 | 5 | 2 | aucun encore | aucun | prometheus/node_exporter#2805 (ouverte, titre) |
 | 10 | image non tirée : 429 Too Many Requests de registry-1.docker.io | limite de Docker Hub pour les tirages anonymes, par adresse IP | toutes | faible : un tirage par machine et par version (tour, VPS) ; vu dans le bac à sable dont l'adresse est partagée | 2 | 2 | 2 | empreinte figée (même image partout, aucun tirage répété) ; restart en mode delay | aucun | essai du 19/12 09:24Z |
+| 12 | collecteur swap absent ou refusé (« unknown long flag '--collector.swap' ») | collecteur ajouté en 1.10.0, éteint par défaut | avant 1.10.0 (paquet Ubuntu 1.7.0) | non pour le job (1.13.1) ; oui si l'unité du paquet revenait : le drapeau n'est posé que dans le job Nomad | 2 | 1 | 2 | --collector.swap dans node_exporter_args du job seulement, jamais dans /etc/default/prometheus-node-exporter | tests/test_swap_plein.py | CHANGELOG 1.10.0 « swaps: Add new collector #3428 » ; README (Disabled by default : swap) |
 
 Pannes rencontrées après l'installation (la base reste vivante) :
 

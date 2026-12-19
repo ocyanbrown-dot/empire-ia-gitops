@@ -167,6 +167,11 @@
     # Stockage de Docker (19/12) : le runner n'est pas la tour ; le rôle ne doit rien y toucher (contrainte matérielle).
     - role: docker_data_root
       when: "'noyau' in lots_essai"
+    # Swap compressé en RAM (module 585, 19/12) : joué pour de vrai sur le runner (Ubuntu 24.04), pris comme le VPS et la
+    # tour : module zram du noyau qui tourne, paquet officiel, zram0 démarré sans redémarrage ni swapoff.
+    - role: zram_generator
+      when: "'noyau' in lots_essai"
+      zram_generator_hotes: [instance]
     # Netdata (19/12) : lecture seulement ; sur le runner sans Netdata, le fichier dit « netdata absent ».
     - role: netdata
       when: "'noyau' in lots_essai"

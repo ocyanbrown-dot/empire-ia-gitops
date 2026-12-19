@@ -1,0 +1,33 @@
+---
+# 585 zram-generator (systemd/zram-generator, MIT ; paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3).
+# Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça ». Comparaison du marché ([R-25]) dans la fiche 585
+# de docs/SLO_MODULES.json ; pannes connues : docs/erreurs_connues/zram_generator.md.
+#
+# Pourquoi : le swap disque de 4 Gio de la tour est plein depuis le 17/12 (vidé une fois le 18/12 09:27, de nouveau plein
+# en 16 h) alors que 3,7 Gio de RAM restent disponibles. Ce sont surtout des pages froides ET les conteneurs bornés en
+# mémoire : Docker laisse chaque conteneur avec --memory sans --memory-swap prendre autant de swap que de mémoire
+# (docs Docker « resource constraints »), et la surcouche Langfuse de la tour seule en permet 4,2 Gio. Un swap plein
+# n'est pas une panne en soi, mais il ne laisse plus aucune marge : à la prochaine pression, le noyau ne peut plus
+# sortir de pages anonymes et passe au tueur OOM. zram ajoute un swap compressé en RAM (zstd), de priorité 100, devant
+# le swap disque (priorité négative par défaut) : les nouvelles sorties vont en RAM compressée, relues sans accès au disque.
+#
+# Machines (contrainte matérielle : swap des machines Linux elles-mêmes ; le portable Windows a son fichier d'échange).
+zram_generator_hotes: [vps, tour]
+# Réglage officiel du paquet : un fichier ajouté dans zram-generator.conf.d (le fichier du paquet reste intact, dpkg ne
+# demande rien à la mise à jour). Fichier ordinaire, jamais un lien (systemd/zram-generator#241).
+zram_generator_dropin: /etc/systemd/zram-generator.conf.d/50-empire-ia.conf
+zram_generator_device: zram0
+# Taille par défaut du projet (README : « min(ram / 2, 4096) ») ; c'est la taille vue par le noyau, la RAM réellement
+# prise est la taille compressée (environ un tiers en zstd).
+zram_generator_taille: "min(ram / 2, 4096)"
+# zstd : meilleur taux de compression du noyau Ubuntu (CONFIG_CRYPTO_ZSTD=m) ; le défaut du noyau est lzo-rle.
+zram_generator_compression: zstd
+# Priorité du projet par défaut (zram-generator.conf(5) : 100) : au-dessus du swap disque, utilisé en premier.
+zram_generator_priorite: 100
+# vm.swappiness : laissé à 60 (défaut du noyau). La doc du noyau (sysctl/vm.rst) propose plus de 100 pour un swap
+# seulement en RAM ; ici le swap disque reste derrière zram, et le pousser plus fort enverrait aussi plus de pages au
+# disque une fois zram plein. Rien n'est changé : réglage éteint exprès, avec cette raison.
+#
+# Preuve root, lisible par godadmin (0644), recopiée sur le VPS dans etat/zram_<machine>.txt (premier play de site.yml
+# pour la tour ; directement sur le VPS, où ~/empire-ia est local).
+zram_generator_preuve: "/var/lib/empire-ia/zram_{{ inventory_hostname }}.txt"

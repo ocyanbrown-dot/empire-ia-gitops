@@ -1,0 +1,20 @@
+# Module 585 zram-generator : objectif slo/zram.yaml (règles générées par `sloth generate` dans /tmp/regles_sloth,
+# ci/verifs.sh promtool). Erreur = part du temps où toutes les tâches attendent la mémoire (PSI full), moyenne du VPS
+# et de la tour : la tour bloquée tout le temps, le VPS jamais = 0,5 d'erreur (valeurs exactes en virgule flottante) ; le portable n'entre pas dans la moyenne.
+rule_files: [/tmp/regles_sloth/zram.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_pressure_memory_stalled_seconds_total{job="node",machine="tour"}'
+        values: '0+60x40'
+      - series: 'node_pressure_memory_stalled_seconds_total{job="node",machine="vps"}'
+        values: '0+0x40'
+      - series: 'node_pressure_memory_stalled_seconds_total{job="node",machine="portable_linux"}'
+        values: '0+30x40'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="zram-pression-memoire"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="zram-zram-pression-memoire",sloth_service="zram",sloth_slo="zram-pression-memoire",sloth_window="5m"}'
+            value: 0.5
