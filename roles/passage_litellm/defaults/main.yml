@@ -92,6 +92,10 @@ passage_litellm_gatus_preuve: passage-litellm-preuve
 # Fiche 126 : le plugin Langfuse officiel de Hermes écrit-il ? Même relevé, sonde à part (Hermes ne passe pas par le proxy).
 passage_litellm_gatus_hermes: traces-hermes-langfuse
 passage_litellm_gatus_battement: 1h
+# Canari du cache (module 52) : job Nomad périodique canari-cache-litellm (nomad/jobs), qui lit la clé maîtresse dans
+# sa variable Nomad ; modèle simulé canari-cache (mock_response, aucun appel au modèle ni quota).
+passage_litellm_canari_cache_job: canari-cache-litellm
+passage_litellm_nomad: "http://{{ nomad_serveur_adresse }}:4646"
 passage_litellm_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 passage_litellm_gatus_fichier: 60-passage.yaml
 passage_litellm_gatus_env: "{{ ansible_facts.env.HOME }}/.config/empire/passage-gatus.env"

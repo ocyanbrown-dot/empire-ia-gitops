@@ -9,10 +9,8 @@ roles/ansible_pull/files/suivi_pieces.py
 roles/atop/files/swap_cause.py
 roles/bascule_glm/files/bascule_glm.py
 roles/bascule_glm/files/budget_passerelle.py
-roles/bascule_glm/files/diag_chaine.py
 roles/bascule_glm/files/garde_ghost.py
 roles/bascule_glm/files/glm_consommation.py
-roles/bascule_glm/files/pret_7h.py
 roles/coordination_github/files/appel_mcp.py
 roles/coordination_github/files/questions_ocyan.py
 roles/eau/files/eau_mesure.py

@@ -681,7 +681,7 @@ RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles re
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
 # (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
-RE_SOCLE = re.compile(r"^(nomad\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
@@ -819,6 +819,20 @@ def t_bascule_attente(racine):
                           "rejoue un rôle inchangé que toutes les 6 h) [R-20]"
                           % (os.path.relpath(f, racine), a.get("name", "?"), s, BASCULE_ATTENTE_MIN_S))
     return fautes
+
+
+def t_essai_hote_non_vise(racine):
+    """[R-20] CAPA du 19/12 18:30Z : sur portable_linux, le seul rôle root changé (docker_data_root) visait la tour ;
+    l'essai à blanc partiel ne jouait aucune tâche pour l'hôte, n'écrivait aucune ligne de bilan, et le script root le
+    jugeait « pas propre » à chaque minute : rien appliqué jusqu'au passage complet des 6 h. Tout script de passage qui
+    saute des tags doit traiter « aucune tâche pour cet hôte » comme rien à faire, avant de juger l'essai."""
+    t = lire(racine, "roles/gitops_racine/templates/empire-gitops-racine.sh.j2")
+    i = t.find('aucun_play "$J/essai.log"')
+    j = t.find('if ! propre "$J/essai.log"')
+    if i < 0 or j < 0 or i > j:
+        return ["roles/gitops_racine/templates/empire-gitops-racine.sh.j2 : un essai partiel sans tâche pour l'hôte est "
+                "jugé « pas propre » (aucun_play absent avant propre) [R-20]"]
+    return []
 
 
 def t_masque_unite_posee(racine):
@@ -1364,6 +1378,7 @@ TESTS = {
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
     "bascule_attente": t_bascule_attente,
+    "essai_hote_non_vise": t_essai_hote_non_vise,
     "sli_sans_trafic": t_sli_sans_trafic,
     "ntfy_message_borne": t_ntfy_message_borne,
     "archive_racine_sans_initd": t_archive_racine_sans_initd,
@@ -1482,6 +1497,9 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("essai_hote_non_vise", "essai partiel sans tâche pour l'hôte jugé en échec",
+     remplacer("roles/gitops_racine/templates/empire-gitops-racine.sh.j2",
+               'if [ -n "${SAUTE[*]:-}" ] && aucun_play "$J/essai.log"; then', 'if false; then')),
     ("bascule_attente", "bascule netdata décidée après 2 min d'attente",
      remplacer("roles/netdata/tasks/main.yml", "  retries: 90\n  delay: 10\n", "  retries: 20\n  delay: 6\n")),
     ("sli_sans_trafic", "total d'événements sans « > 0 » (NaN sur 30 j)",

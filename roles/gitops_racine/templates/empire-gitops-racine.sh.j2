@@ -154,8 +154,19 @@ print(json.dumps(garde, sort_keys=True, default=str))' 2>/dev/null
 fi
 propre() { grep -qE "^$H +: ok=" "$1" && ! grep -qE "^$H +: .*(failed|unreachable|ignored)=[1-9]" "$1"; }
 bilan() { grep -E "^$H +: " "$1" | tr -s ' '; }
+# 19/12 18:30Z (portable_linux : « essai à blanc pas propre », rien appliqué à chaque minute depuis 17:57Z) : le seul rôle
+# root changé (docker_data_root) vise la tour ; tous les autres tags sautés, Ansible ne joue AUCUNE tâche pour $H, donc
+# aucune ligne de bilan, et propre() refusait l'essai sans fin (dernier_applique jamais avancé). Aucune tâche jouée,
+# aucune erreur et Ansible bien lancé (ligne PLAY) = rien à faire pour root sur cet hôte, pas un échec.
+aucun_play() { grep -q "^PLAY \[" "$1" && ! grep -qE "^$H +: " "$1" && ! grep -q "^TASK \[" "$1" \
+  && ! grep -qE "ERROR!|\[ERROR\]|fatal: \[|failed: \[" "$1"; }
 
 A --check --diff "${SAUTE[@]}" > "$J/essai.log" 2>&1
+if [ -n "${SAUTE[*]:-}" ] && aucun_play "$J/essai.log"; then
+  r "rien pour root : les rôles changés ne visent pas $H"
+  echo "$N" > "$J/dernier_applique"
+  alerte true ""; fin "rien à faire pour root"; exit 0
+fi
 if ! propre "$J/essai.log"; then
   r "essai à blanc : $(bilan "$J/essai.log")"
   extrait "$J/essai.log"
