@@ -18,10 +18,15 @@ route:
       group_interval: 15m
       repeat_interval: 24h
 {% if verite_hermes_webhook_jeton | default('') | length > 0 %}
-    # Toute autre alerte (sauf Watchdog) : à Hermes pour la cause, ET encore à ntfy pour Ocyan (continue).
+    # Toute autre alerte (sauf Watchdog) : à Hermes pour la cause, ET encore à ntfy pour Ocyan (continue). Un seul
+    # groupe (verificateur, étiquette externe de Prometheus sur chaque alerte) : un réveil de Hermes pour l'ensemble, pas
+    # un par alerte (19/12 06:27Z : 11 groupes = 11 passages du modèle en même temps au premier envoi).
     - matchers: ['alertname!="Watchdog"']
       receiver: hermes
       continue: true
+      group_by: [verificateur]
+      group_wait: 1m
+      group_interval: 15m
       repeat_interval: 24h
 {% endif %}
     - matchers: ['alertname="Watchdog"']
