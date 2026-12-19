@@ -9,3 +9,4 @@ pas). Une erreur sans garde de classe n'est pas corrigée.
 |------|--------|--------|-----------------|----|
 | 2026-12-18 | PR 190 : le rôle nomad soumettait aussi les jobs déjà soumis par le play « Jobs Nomad », et le job lisait une meta pas encore posée | code écrit sans lire ce qui fait déjà la même chose, et testé seulement par un test du même auteur, jamais joué pour de vrai | workers_prefect_nomad | #191 |
 | 2026-12-18 | même erreur : Molecule ne joue que 17 rôles sur 44 (pas nomad), sa barrière a été sautée sur la PR 190 | rôle jamais essayé pour de vrai par Molecule | molecule_couverture | #193 |
+| 2026-12-19 | PR 247 : prometheus.yml validé par promtool check config avant que regles/niveaux.yml soit posé dans la même boucle ; passage de la tour en code 2 à 04:59Z, niveaux jamais chargés | configuration validée par l'outil officiel qui lit un fichier posé plus tard dans la même boucle | fichiers_avant_validation | #253 |

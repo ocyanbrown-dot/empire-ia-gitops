@@ -1060,9 +1060,35 @@ def t_charte_v2(racine):
         fautes.append("docs/RAPPELS.md : règle [R-24] (mots d'Ocyan du 19/12 03:51Z) absente")
     return fautes
 
+def t_fichiers_avant_validation(racine):
+    """[R-20] classe « configuration validée par l'outil officiel qui lit un fichier posé plus tard dans la même boucle »
+    (19/12 04:59Z : prometheus.yml validé par promtool check config avant que regles/niveaux.yml existe, passage en
+    code 2). Pour chaque tâche template en boucle dont un élément est validé par « check config », chaque fichier de
+    son rule_files posé par la même boucle doit l'être avant lui."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles/*/tasks/*.yml"))):
+        taches = yaml.safe_load(open(f, encoding="utf-8")) or []
+        for t in taches if isinstance(taches, list) else []:
+            if not isinstance(t, dict) or "ansible.builtin.template" not in t or not isinstance(t.get("loop"), list):
+                continue
+            items = [i for i in t["loop"] if isinstance(i, dict) and "dest" in i]
+            dests = [i["dest"] for i in items]
+            for k, i in enumerate(items):
+                if "check config" not in str(i.get("validate", "")):
+                    continue
+                src = os.path.join(os.path.dirname(os.path.dirname(f)), "templates", i["src"])
+                lus = re.findall(r"\}\}/([^\s\"*]+)\"", open(src, encoding="utf-8").read().split("rule_files:", 1)[-1]
+                                 .split("\nalerting:", 1)[0]) if os.path.exists(src) else []
+                for d in lus:
+                    if d in dests and dests.index(d) > k:
+                        fautes.append("%s : %s validé avant que %s soit posé (même boucle)"
+                                      % (os.path.relpath(f, racine), i["dest"], d))
+    return fautes
+
 
 
 TESTS = {
+    "fichiers_avant_validation": t_fichiers_avant_validation,
     "charte_v2": t_charte_v2,
     "porte_llm_unique": t_porte_llm_unique,
     "workers_prefect_nomad": t_workers_prefect_nomad,

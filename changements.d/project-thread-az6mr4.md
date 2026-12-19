@@ -16,3 +16,9 @@ clin d'oeil » (issue #238, [R-24]).
 - Barrière 1 rouge sur main (outils/tests_prometheus/sloth_prometheus.yml) : l'essai donnait au portable l'ancien nom
   windows_cpu_time_total alors que la règle lit windows_cpu_time_seconds_total depuis la PR 243 ; nom corrigé dans
   l'essai, la règle ne change pas.
+
+## 19/12 05:15Z : session charte, règles des niveaux posées avant prometheus.yml (FOCUS point 4)
+
+Le passage de la tour sur e2aa41c (PR 247) est sorti en code 2 à 04:59Z : promtool check config refusait prometheus.yml
+parce que regles/niveaux.yml, qu'il charge, était posé après lui dans la même boucle (« does not point to an existing
+file », reproduit avec promtool 3.17.0). Règles posées d'abord ; garde de classe fichiers_avant_validation (docs/CAPA.md).
