@@ -145,3 +145,7 @@ Règles de travail qui vont avec :
      fait par le passé par quelqu'un d'autre. » Avant tout correctif, l'issue ou le correctif est cherché dans le dépôt
      officiel du module, puis inscrit dans docs/erreurs_connues avec son test ; un échec n'est jamais présenté comme
      une erreur nouvelle. TruffleHog reste hors des tests de GitHub : scan à part, en flux Prefect placé par Nomad.
+  5. Ocyan 02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui qui dirige
+     puis qui s'assure de l'équité énergétique et de la distribution. » Tout ce qui est lancé, maintenant et ensuite,
+     par une session Claude, par Hermes ou par un rôle, est un job Nomad. Un service systemd ou compose hors Nomad n'est
+     admis que dans ci/regles/hors_nomad_exceptions.txt avec sa catégorie et sa raison (test hors_nomad_exception, [R-18]).
