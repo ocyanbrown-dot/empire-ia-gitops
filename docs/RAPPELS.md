@@ -172,6 +172,10 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui qui dirige puis
    qui s'assure de l'équité énergétique et de la distribution. » Hermes aussi : tout ce qu'il lance passe par Nomad
    (job soumis au serveur Nomad de la tour), jamais un processus lancé à la main sur une machine.
+   03:26Z : « c'est pas GitHub [GitOps] qui devrait dire à Nomad de replacer son travail. Genre, Nomad, il devrait
+   être autonome. Puis respecter les limites. [...] le VPS, c'est $30 max. Puis que la tour, puis le portable, c'est
+   85% max. » Nomad tient lui-même les plafonds : chaque client réserve la part au-delà de son plafond, chaque
+   conteneur est tenu à sa part (cpu_hard_limit).
    Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08] (un module à la fois).
 22. [R-22] **19/12, plus de contradiction : une seule source par mesure.**
    Ocyan 19/12 03:06Z : « plus de contradiction svp ». Le même chiffre est lu partout au même endroit : le CPU de

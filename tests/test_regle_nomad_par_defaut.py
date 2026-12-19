@@ -62,7 +62,9 @@ def test_nomad_reglages(charger, tmp_path):
     t.write_text(t.read_text(encoding="utf-8").replace("-scheduler-algorithm=spread", "-scheduler-algorithm=binpack"),
                  encoding="utf-8")
     assert any("spread" in x for x in regles.TESTS["nomad_reglages"](str(copie)))
+    # 19/12 (Ocyan 03:26Z, [F-26]) : les plafonds ne sont plus recopiés dans le rôle nomad ; en écrire un est refusé
+    # par nomad_reserve (une seule source, roles/eau/defaults/main.yml).
     copie = _copie(tmp_path / "d")
     d = copie / "roles/nomad/defaults/main.yml"
-    d.write_text(d.read_text(encoding="utf-8").replace("vps: 30", "vps: 60"), encoding="utf-8")
-    assert any("plafond" in x for x in regles.TESTS["nomad_reglages"](str(copie)))
+    d.write_text(d.read_text(encoding="utf-8") + "nomad_plafonds_vps:\n  vps: 60\n", encoding="utf-8")
+    assert any("plafond écrit une seconde fois" in x for x in regles.TESTS["nomad_reserve"](str(copie)))

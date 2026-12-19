@@ -761,6 +761,7 @@ def t_hors_nomad_exception(racine):
     return fautes
 
 
+SOURCE_PLAFONDS = "roles/eau/defaults/main.yml"
 def t_nomad_serveurs_impair(racine):
     """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
     Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
@@ -775,24 +776,52 @@ def t_nomad_serveurs_impair(racine):
     return []
 
 
-PLAFONDS_NOMAD = {"vps": 30, "tour": 85, "portable": 85}
-
 
 def t_nomad_reglages(racine):
     """[R-18] point 1 : le rôle nomad impose spread par l'API à chaque passage (default_scheduler_config n'est lu qu'au
-    premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds."""
+    premier démarrage du cluster) et réserve le CPU depuis la puissance mesurée par Nomad, selon les plafonds lus dans
+    leur seule source (eau_plafonds_pct, [F-26]), jamais recopiés."""
     fautes = []
     taches = lire(racine, "roles/nomad/tasks/main.yml")
     for m in ("/v1/operator/scheduler/configuration", "-scheduler-algorithm=spread", "-memory-oversubscription=true",
               "cpu.totalcompute"):
         if m not in taches:
             fautes.append("roles/nomad/tasks/main.yml : « %s » absent (spread imposé par l'API, puissance mesurée)" % m)
-    defauts = lire(racine, "roles/nomad/defaults/main.yml")
-    for appareil, pct in PLAFONDS_NOMAD.items():
-        if not re.search(r"(?m)^\s+%s: %d\b" % (appareil, pct), defauts):
-            fautes.append("roles/nomad/defaults/main.yml : plafond %s %d %% absent (nomad_plafonds_cpu)" % (appareil, pct))
     if "nomad_cpu_reserve_mesuree" not in lire(racine, "roles/nomad/templates/nomad.hcl.j2"):
         fautes.append("roles/nomad/templates/nomad.hcl.j2 : la réservation CPU ne vient pas de la puissance mesurée")
+    return fautes
+
+
+RE_PLAFOND_ECRIT = re.compile(r"(?m)^\s*(?:[a-z_]*plafond[a-z_]*|vps|tour|portable):\s*\d+\s*$")
+DEFAUTS_PLAFONDS_LUS = ("roles/nomad/defaults/main.yml", "roles/portable_windows/defaults/main.yml")
+RE_CLIENT = re.compile(r"(?m)^client\s*\{")
+RE_RESERVE_CPU = re.compile(r"(?ms)^\s*reserved\s*\{[^}]*?^\s*cpu\s*=\s*\{\{\s*([a-z_]+_cpu_reserve_mesuree)\b")
+
+
+def t_nomad_reserve(racine):
+    """Ocyan 19/12 03:26Z « c'est pas gitops qui devrait dire à Nomad de replacer son travail. Nomad, il devrait être
+    autonome. Puis respecter les limites » : chaque config de client Nomad (roles/*/templates/nomad.hcl.j2 avec un bloc
+    client) a un bloc reserved dont le CPU vient de la puissance mesurée par Nomad x (100 - plafond) %, pour que Nomad
+    n'alloue jamais plus que le plafond de la machine ; les plafonds y sont lus dans leur seule source
+    (roles/eau/defaults/main.yml, [F-26]), jamais écrits une seconde fois."""
+    fautes = []
+    gabarits = sorted(glob.glob(os.path.join(racine, "roles/*/templates/nomad.hcl.j2")))
+    if not gabarits:
+        return ["aucune config de client Nomad (roles/*/templates/nomad.hcl.j2)"]
+    for g in gabarits:
+        texte = open(g, encoding="utf-8").read()
+        if not RE_CLIENT.search(texte):
+            continue
+        if not RE_RESERVE_CPU.search(texte):
+            fautes.append("%s : client Nomad sans bloc reserved { cpu = <puissance mesurée x (100 - plafond) %%> } ; "
+                          "Nomad pourrait allouer toute la machine au-delà de son plafond" % os.path.relpath(g, racine))
+    for d in DEFAUTS_PLAFONDS_LUS:
+        texte = lire(racine, d)
+        if SOURCE_PLAFONDS not in texte or "eau_plafonds_pct" not in texte:
+            fautes.append("%s : plafonds pas lus dans %s (eau_plafonds_pct, une seule source)" % (d, SOURCE_PLAFONDS))
+        for m in RE_PLAFOND_ECRIT.finditer(texte):
+            fautes.append("%s : plafond écrit une seconde fois (« %s ») ; le lire dans %s"
+                          % (d, m.group(0).strip(), SOURCE_PLAFONDS))
     return fautes
 
 
@@ -807,8 +836,8 @@ def t_portable_pause(racine):
                       "sans machine imposée ne l'atteint pas")
     if "portable_cpu_reserve_mesuree" not in gabarit:
         fautes.append("portable_windows nomad.hcl.j2 : réservation CPU absente (plafond 85 %)")
-    if not re.search(r"(?m)^portable_plafond_cpu: 85$", lire(racine, "roles/portable_windows/defaults/main.yml")):
-        fautes.append("portable_windows defaults : plafond 85 % absent (portable_plafond_cpu)")
+    if "eau_plafonds_pct.portable" not in lire(racine, "roles/portable_windows/defaults/main.yml"):
+        fautes.append("portable_windows defaults : plafond du portable pas lu dans eau_plafonds_pct (portable_plafond_cpu)")
     taches = lire(racine, "roles/portable_windows/tasks/main.yml")
     if "node drain -self -enable" not in taches or "AcOnline" not in taches:
         fautes.append("portable_windows : pause au débranchement absente (drain -enable sur l'événement 105, AcOnline)")
@@ -1113,6 +1142,7 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "portable_pause": t_portable_pause,
+    "nomad_reserve": t_nomad_reserve,
     "preuve_chevauche": t_preuve_chevauche,
     "niveau_mesure_seulement": t_niveau_mesure_seulement,
     "cause_verifiee_seulement": t_cause_verifiee_seulement,
@@ -1208,6 +1238,10 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
      remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
+    ("nomad_reserve", "client Nomad sans bloc reserved",
+     remplacer("roles/nomad/templates/nomad.hcl.j2", "  reserved {", "  sans_reserve {")),
+    ("nomad_reserve", "plafond recopié dans le rôle nomad",
+     remplacer("roles/nomad/defaults/main.yml", "nomad_adresse_locale:", "nomad_plafond_tour: 85\nnomad_adresse_locale:")),
     ("vps_epargne", "job Nomad qui peut atterrir sur le VPS",
      remplacer("nomad/jobs/verite-sloth.nomad.hcl", 'value     = "leger"', 'value     = "rien"')),
     ("source_unique", "SLI de Sloth qui recalcule le CPU à côté",

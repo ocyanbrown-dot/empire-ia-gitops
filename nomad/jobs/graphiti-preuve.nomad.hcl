@@ -57,6 +57,9 @@ job "graphiti-preuve" {
 
       config {
         image = "zepai/knowledge-graph-mcp:${local.graphiti_image_mcp}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
+        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
+        cpu_hard_limit = true
         # Réseau de l'hôte : serveur MCP sur 100.64.0.2:8020 (maillage), Gatus par le tunnel en 127.0.0.1:18090.
         network_mode = "host"
         entrypoint   = ["/app/mcp/.venv/bin/python"]

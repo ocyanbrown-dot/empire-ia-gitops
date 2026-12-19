@@ -31,24 +31,23 @@ job "autoscaler" {
       port "http" {}
     }
 
-    # Découverte de services intégrée à Nomad (provider nomad, sans Consul, rejeté). check_restart : 3 échecs de
-    # /v1/health d'affilée et Nomad relance la tâche seul, selon le bloc restart ci-dessous.
+    # Découverte de services intégrée à Nomad (provider nomad, sans Consul, rejeté). Sans bloc check : hashicorp/nomad
+    # #28813 (2.1.1, ouverte) lance une sonde HTTP du provider nomad bien plus souvent que son intervalle, de plus en plus
+    # avec l'âge de l'allocation (même réglage que verite-sloth et verite-blackbox, docs/erreurs_connues/verite.md ligne 5).
+    # Santé du déploiement par l'état des tâches ; un arrêt de l'autoscaler est relancé par le bloc restart, et lu hors
+    # de Nomad par garde_derive (roles/verite, allocations du job autoscaler).
     service {
       name     = "nomad-autoscaler"
       provider = "nomad"
       port     = "http"
+    }
 
-      check {
-        type     = "http"
-        path     = "/v1/health"
-        interval = "30s"
-        timeout  = "5s"
-
-        check_restart {
-          limit = 3
-          grace = "60s"
-        }
-      }
+    update {
+      max_parallel     = 1
+      health_check     = "task_states"
+      min_healthy_time = "15s"
+      healthy_deadline = "3m"
+      auto_revert      = true
     }
 
     restart {
@@ -81,6 +80,16 @@ http {
 }
 apm "nomad-apm" {
   driver = "nomad-apm"
+}
+# APM officiel prometheus (Ocyan 19/12 03:26Z « Nomad, il devrait être autonome. Puis respecter les limites ») : le
+# Prometheus de la tour (roles/verite, même adresse que verite_url_depuis_vps), qui lit chaque agent Nomad (job nomad)
+# et le CPU de chaque machine (machine:cpu_travail:pourcent, [F-26]) contre son plafond (machine:plafond_cpu:pourcent).
+# Un bloc scaling d'un job peut s'y appuyer (source = "prometheus") ; aucun job n'a encore de copies à faire varier.
+apm "prometheus" {
+  driver = "prometheus"
+  config = {
+    address = "http://100.64.0.2:9095"
+  }
 }
 strategy "target-value" {
   driver = "target-value"

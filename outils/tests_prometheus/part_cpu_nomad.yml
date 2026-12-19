@@ -1,0 +1,39 @@
+# Part CPU des tâches Nomad (Ocyan 19/12 03:26Z « Nomad, il devrait être autonome. Puis respecter les limites ») :
+# mesures publiées par les agents Nomad (job nomad de prometheus.yml). Règles du rôle verite (/tmp/regles_verite.yml),
+# jouées par promtool dans la barrière 1.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  # Sloth sur la tour : 48 MHz utilisés sur une part de 50 MHz pendant 45 min = au bout de sa part (alerte) ;
+  # Backstage : 300 MHz sur 1000 MHz = rien.
+  - interval: 1m
+    input_series:
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="verite-sloth",task_group="sloth",task="sloth",host="tour",alloc_id="a"}'
+        values: '48x60'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="verite-sloth",task_group="sloth",task="sloth",host="tour",alloc_id="a"}'
+        values: '50x60'
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
+        values: '300x60'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
+        values: '1000x60'
+      - series: 'nomad_client_unallocated_cpu{host="tour",node_class="calcul"}'
+        values: '7000x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: TacheNomadAuBoutDeSaPart
+        exp_alerts:
+          - exp_labels: {severity: ticket, objectif: plafonds-eau, exported_job: verite-sloth, task_group: sloth,
+                         task: sloth, host: tour}
+            exp_annotations:
+              summary: "Tâche Nomad verite-sloth/sloth sur tour à 90 % de sa part CPU depuis 30 min : relever resources.cpu de son job."
+    promql_expr_test:
+      - expr: tache_nomad:cpu_mhz:pic_1j{exported_job="backstage"}
+        eval_time: 50m
+        exp_samples:
+          - labels: 'tache_nomad:cpu_mhz:pic_1j{exported_job="backstage",task_group="backstage",task="backstage",host="tour"}'
+            value: 300
+      - expr: noeud_nomad:cpu_mhz:libre
+        eval_time: 50m
+        exp_samples:
+          - labels: 'noeud_nomad:cpu_mhz:libre{host="tour",node_class="calcul"}'
+            value: 7000
