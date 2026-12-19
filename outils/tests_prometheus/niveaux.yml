@@ -265,7 +265,7 @@ tests:
       - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
         values: '0x240'
       - series: 'ALERTS{alertname="SloBudgetPrefectWorkerTourFluxFinis",alertstate="firing",sloth_severity="page",sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-flux-finis"}'
-        values: '_x69 1x170'
+        values: '_x70 1x169'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
         eval_time: 30m
@@ -378,7 +378,8 @@ tests:
             value: 4
   # Issue #614 (Langfuse 34, worker 20 et quota 26 tombés à DÉCIDÉ à 19:55:30Z) : ILLISIBLE garde le niveau prouvé.
   # La sonde de vie de 348 manque 5 min (collecte ratée, 50 à 55 min) : il reste 4.5 et la preuve 4 est dite illisible ;
-  # elle revient fausse à 80 min : il descend à DÉMARRÉ au même cycle et ModuleDescend part.
+  # elle revient fausse à 80 min : il descend à DÉMARRÉ au même cycle et ModuleDescend part (19, qui lit la même
+  # sonde, aussi).
   - interval: 30s
     input_series:
       - series: 'up{job="prefect"}'
@@ -424,3 +425,9 @@ tests:
               summary: >-
                 Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard) (module 348) vient de
                 descendre au niveau 3 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).
+          # Prefect serveur (19) lit la même sonde de vie : faux à 80 min, il descend au même cycle.
+          - exp_labels: {numero: "19", module: "Prefect serveur 3.9.8", severity: page, objectif: charte}
+            exp_annotations:
+              summary: >-
+                Prefect serveur 3.9.8 (module 19) vient de descendre au niveau 1 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ,
+                4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).
