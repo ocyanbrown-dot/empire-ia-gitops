@@ -43,9 +43,13 @@
 
 - name: Relevés figés de eau_cause.py retirés (un indicateur figé est périmé)
   ansible.builtin.file:
-    path: "{{ dossier_empire }}/etat/{{ item }}_{{ inventory_hostname }}.txt"
+    path: "{{ dossier_empire }}/etat/{{ item }}"
     state: absent
-  loop: [eau_cause, eau_pointes]
+  # Le .json aussi (écrit par eau_cause.py jusqu'à son retrait, lu sur le VPS le 19/12 à 11:15 ET).
+  loop:
+    - "eau_cause_{{ inventory_hostname }}.txt"
+    - "eau_cause_{{ inventory_hostname }}.json"
+    - "eau_pointes_{{ inventory_hostname }}.txt"
   delegate_to: vps
 
 # Sur chaque machine (VPS 19/12 04:46Z ; tour 19/12 06:13Z : swap à 99,9 %, etat/swap_tour.txt figé depuis le 18/12), en
