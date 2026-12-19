@@ -379,7 +379,7 @@
   when:
     - not ansible_check_mode
     - passage_litellm_canari_cle | length > 0
-    - (passage_litellm_canari_var.json.Items | default({}) if passage_litellm_canari_var.status == 200 else {}) != {'cle': passage_litellm_canari_cle}
+    - (passage_litellm_canari_var.json.Items | default({}) if passage_litellm_canari_var.status == 200 else {}) != dict(cle=passage_litellm_canari_cle)
   no_log: true
   tags: [molecule-notest]
 

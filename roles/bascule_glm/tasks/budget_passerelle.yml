@@ -34,7 +34,7 @@
       Le budget de bascule_quota ne repose plus que sur garde_ghost.py (barrière 2, maison).
   when: bascule_glm_ag_fichiers.results | rejectattr('stat.exists') | list | length > 0
 
-- name: Config de production d'agentgateway lue (étape 1 de sa mise en dépôt, issue #49)
+- name: Config de production d'agentgateway lue (étape 1 de sa mise en dépôt, issue 49)
   ansible.builtin.slurp:
     src: "{{ bascule_glm_ag_config }}"
   register: bascule_glm_ag_lue
