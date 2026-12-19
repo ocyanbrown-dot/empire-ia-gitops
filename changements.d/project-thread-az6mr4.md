@@ -13,3 +13,6 @@ clin d'oeil » (issue #238, [R-24]).
 - outils/tests_prometheus/niveaux.yml (promtool) : module 20 arrêté = INSTALLÉ, 290 avec un seul votant = DÉCIDÉ,
   mesure absente = ILLISIBLE, remontée après 1 h, descente et alerte au même cycle, DÉGRADÉ.
 - etat/garde_derive.txt affiche les niveaux lus dans Prometheus avec l'heure et le coût du calcul.
+- Barrière 1 rouge sur main (outils/tests_prometheus/sloth_prometheus.yml) : l'essai donnait au portable l'ancien nom
+  windows_cpu_time_total alors que la règle lit windows_cpu_time_seconds_total depuis la PR 243 ; nom corrigé dans
+  l'essai, la règle ne change pas.
