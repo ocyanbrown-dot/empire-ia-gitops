@@ -35,3 +35,17 @@ toutes les fonctionnalités que les modules qu'on a déjà font vraiment. »
 ## Ce que ce module ne fait pas
 
 Il ne calcule aucun niveau (Prometheus le fait) et n'assigne aucune session : l'étiquette session: vient de la fiche.
+
+## Meilleur de sa catégorie (Ocyan 19/12 07:04Z)
+
+« avant d'ajouter quoi que ce soit au registre, il faut s'assurer que ce soit le meilleur de sa catégorie ». Catégorie :
+une issue GitHub ouverte et fermée depuis une alerte d'Alertmanager. Lu le 19/12/2026 vers 07:10Z (API de recherche de
+GitHub, README et code de chaque dépôt, documentation de Keep). Alertmanager n'a aucun récepteur GitHub natif (Jira
+seulement).
+
+| module | étoiles | dernière activité | licence | ferme à la résolution | retrouve l'issue par | gabarits | verdict |
+|---|---|---|---|---|---|---|---|
+| pfnet-research/alertmanager-to-github | 70 | v0.3.2, 09/10/2026 | Apache-2.0 | oui, et rouvre | identifiant stable (gabarit) | titre, corps, étiquettes | retenu |
+| m-lab/alertmanager-github-receiver | 49 | 18/10/2026 | Apache-2.0 | oui | titre de l'issue | titre seulement | écarté : une issue renommée est perdue |
+| keephq/keep | 12 640 | 16/12/2026 | avec partie entreprise | non | sans objet | sans objet | écarté : son fournisseur GitHub ne crée ni ne ferme d'issue |
+| autres dépôts trouvés | 0 ou 1 | | | | | | écartés : pas de communauté |

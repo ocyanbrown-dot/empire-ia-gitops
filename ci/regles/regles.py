@@ -1072,7 +1072,8 @@ def t_charte_v2(racine):
         # Règle 10 : installé et démarré en continu (Nomad ou mesure Prometheus), jamais osquery.
         for etape in ("installe", "demarre"):
             e = p.get(etape, {})
-            if not ({"nomad", "promql", "sans_objet"} & set(e)) or "osquery" in json.dumps(e):
+            # Une requête osquery (clé osquery ou SQL), pas le nom d'une sonde Gatus qui contient le mot.
+            if not ({"nomad", "promql", "sans_objet"} & set(e)) or "osquery" in e or "SELECT " in json.dumps(e):
                 fautes.append("règle 10 : module %s, preuve %s ni Nomad ni Prometheus" % (n, etape))
         if "sans_objet" in p.get("repond", {"sans_objet": 1}):
             fautes.append("règle 3 : module %s, preuve repond absente ou sans objet" % n)
