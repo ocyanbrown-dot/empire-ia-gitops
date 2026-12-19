@@ -149,3 +149,9 @@ Règles de travail qui vont avec :
      puis qui s'assure de l'équité énergétique et de la distribution. » Tout ce qui est lancé, maintenant et ensuite,
      par une session Claude, par Hermes ou par un rôle, est un job Nomad. Un service systemd ou compose hors Nomad n'est
      admis que dans ci/regles/hors_nomad_exceptions.txt avec sa catégorie et sa raison (test hors_nomad_exception, [R-18]).
+- [F-26] Ocyan 19/12 03:06Z : « plus de contradiction svp ». Une seule source par mesure : le CPU de chaque machine est la
+  série machine:cpu_travail:pourcent de Prometheus de la tour (vérificateur indépendant). La charte
+  (etat/garde_derive.txt), Sloth (slo/eau.yaml) et etat/eau.txt (eau_mesure.py) lisent tous ce même chiffre ; plus aucun
+  script ne mesure à côté en lisant un exportateur. Une machine du système sans mesure dans Prometheus déclenche l'alerte
+  MachineSansMesure (10 min), et eau.txt la dit « ILLISIBLE » comme la charte la dit « aucune mesure ». Test
+  source_unique.

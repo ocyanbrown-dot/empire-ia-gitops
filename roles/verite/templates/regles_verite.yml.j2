@@ -34,6 +34,13 @@ groups:
         for: 10m
         labels: {severity: page, objectif: plafonds-eau}
         annotations: {summary: "L'eau : {{ '{{' }} $labels.machine {{ '}}' }} à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de CPU depuis 10 min, au-dessus de son plafond de {{ '{{' }} $labels.plafond {{ '}}' }} %."}
+      # 19/12 (Ocyan 03:06Z, [F-26]) : une machine du système sans mesure de CPU dans Prometheus = l'eau ne peut pas être
+      # jugée ; le portable était dans ce cas sans alerte (job windows, pas job node).
+      - alert: MachineSansMesure
+        expr: count by (machine) (machine:plafond_cpu:pourcent) unless count by (machine) (machine:cpu_travail:pourcent)
+        for: 10m
+        labels: {severity: page, objectif: plafonds-eau}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} n'a plus de mesure de CPU dans Prometheus depuis 10 min : l'eau ne peut pas être jugée pour cette machine."}
       - alert: MachineMuette
         expr: up{job="node"} == 0
         for: 5m

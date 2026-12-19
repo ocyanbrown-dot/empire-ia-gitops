@@ -172,3 +172,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    qui s'assure de l'équité énergétique et de la distribution. » Hermes aussi : tout ce qu'il lance passe par Nomad
    (job soumis au serveur Nomad de la tour), jamais un processus lancé à la main sur une machine.
    Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08] (un module à la fois).
+22. [R-22] **19/12, plus de contradiction : une seule source par mesure.**
+   Ocyan 19/12 03:06Z : « plus de contradiction svp ». Le même chiffre est lu partout au même endroit : le CPU de
+   chaque machine dans Prometheus (machine:cpu_travail:pourcent), pour la charte, Sloth et etat/eau.txt. Deux chiffres
+   différents pour la même mesure sont une faute, pas un débat. Détail et test : docs/FOCUS.md [F-26].
