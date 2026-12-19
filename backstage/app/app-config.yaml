@@ -1,0 +1,471 @@
+app:
+  title: Scaffolded Backstage App
+  baseUrl: http://localhost:3000
+
+  # Enable all packages by default, this will discover packages from packages/app/package.json
+  packages: all
+
+  extensions:
+    # Empire IA : l'onglet Tech Insights de chaque module montre la fiche de la charte (un contrôle par champ) et la
+    # porte EN SERVICE (contrôles de techInsights.factChecker.checks, plus bas).
+    - entity-content:tech-insights/scorecards-content:
+        config:
+          title: Fiche de la charte
+          description: Les 13 champs de la fiche obligatoire et la porte EN SERVICE (docs/CHARTE_STATUTS.md)
+          checkIds:
+            - en_service_permis
+            - fiche_raison_d_etre
+            - fiche_mission
+            - fiche_question_live
+            - fiche_type
+            - fiche_objectif
+            - fiche_sli_requete
+            - fiche_slo_seuil
+            - fiche_fenetre
+            - fiche_verificateur
+            - fiche_canari
+            - fiche_sens_attendu
+            - fiche_proprietaire
+            - fiche_depend_de
+    # Default landing page configuration.
+    # The catalog is mounted at /catalog by default but is overridden here to
+    # serve as the root page. To switch to the Home page, comment out the
+    # catalog path override and uncomment the path override under page:home below.
+    - page:catalog:
+        config:
+          path: /
+
+    # Visit tracking records which pages users navigate to and is disabled by default.
+    # Enable it to populate the Most Visited and Recently Visited widgets on the Home page.
+    # Visit data is stored via UserSettings storage if available, otherwise browser localStorage.
+    # - api:home/visits: true
+    # - app-root-element:home/visit-listener: true
+    - home-page-widget:home/toolkit:
+        config:
+          tools:
+            - url: https://backstage.io/docs
+              label: Docs
+              icon: docs
+            - url: https://github.com/backstage/backstage
+              label: GitHub
+              icon: github
+            - url: https://github.com/backstage/backstage/blob/master/CONTRIBUTING.md
+              label: Contributing
+              icon: docs
+            - url: https://backstage.io/plugins
+              label: Plugins Directory
+              icon: kind:component
+            - url: https://github.com/backstage/backstage/issues/new/choose
+              label: Submit New Issue
+              icon: github
+    - home-page-widget:home/world-clock:
+        config:
+          clockConfigs:
+            - label: NYC
+              timeZone: America/New_York
+            - label: UTC
+              timeZone: UTC
+            - label: STO
+              timeZone: Europe/Stockholm
+            - label: TYO
+              timeZone: Asia/Tokyo
+    - page:home:
+        config:
+          # path: /
+          defaultConfig:
+            - component: HomePageSearchBar
+              column: 0
+              row: 0
+              width: 12
+              height: 2
+              deletable: false
+            - component: GettingStarted
+              column: 0
+              row: 1
+              width: 4
+              height: 11
+            - component: HomePageStarredEntities
+              column: 4
+              row: 2
+              width: 4
+              height: 4
+            - component: HomePageRandomJoke
+              column: 8
+              row: 2
+              width: 4
+              height: 4
+            - component: HomePageToolkit
+              column: 4
+              row: 6
+              width: 4
+              height: 3
+            - component: HomePageWorldClock
+              column: 8
+              row: 6
+              width: 4
+              height: 3
+            - component: HomePageMostVisited
+              column: 4
+              row: 9
+              width: 4
+              height: 4
+            - component: HomePageRecentlyVisited
+              column: 8
+              row: 9
+              width: 4
+              height: 4
+
+organization:
+  name: My Company
+
+backend:
+  # Used for enabling authentication, secret is shared by all backend plugins
+  # See https://backstage.io/docs/auth/service-to-service-auth for
+  # information on the format
+  # auth:
+  #   keys:
+  #     - secret: ${BACKEND_SECRET}
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+    # Uncomment the following host directive to bind to specific interfaces
+    # host: 127.0.0.1
+  csp:
+    connect-src: ["'self'", 'http:', 'https:']
+    # Content-Security-Policy directives follow the Helmet format: https://helmetjs.github.io/#reference
+    # Default Helmet Content-Security-Policy values can be removed by setting the key to false
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  # This is for local development only, it is not recommended to use this in production
+  # The production database configuration is stored in app-config.production.yaml
+  database:
+    client: embedded-postgres
+  # see https://backstage.io/docs/ai/mcp-actions#actions-configuration for more details
+  actions:
+    pluginSources:
+      - auth
+      - catalog
+      - scaffolder
+      - tech-insights
+  # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
+
+integrations:
+  github:
+    - host: github.com
+      # This is a Personal Access Token or PAT from GitHub. You can find out how to generate this token, and more information
+      # about setting up the GitHub integration here: https://backstage.io/docs/integrations/github/locations#configuration
+      token: ${GITHUB_TOKEN}
+    ### Example for how to add your GitHub Enterprise instance using the API:
+    # - host: ghe.example.net
+    #   apiBaseUrl: https://ghe.example.net/api/v3
+    #   token: ${GHE_TOKEN}
+
+proxy:
+  endpoints:
+    # Plugin Prometheus de Roadie : Prometheus de la tour sur le maillage (rôle verite), lecture seule de /api/v1.
+    '/prometheus/api':
+      target: http://100.64.0.2:9095/api/v1/
+      changeOrigin: true
+      allowedMethods: [GET]
+  ### Example for how to add a proxy endpoint for the frontend.
+  ### A typical reason to do this is to handle HTTPS and CORS for internal services.
+  # endpoints:
+  #   '/test':
+  #     target: 'https://example.com'
+  #     changeOrigin: true
+
+# Reference documentation http://backstage.io/docs/features/techdocs/configuration
+# Note: After experimenting with basic setup, use CI/CD to generate docs
+# and an external cloud storage when deploying TechDocs for production use-case.
+# https://backstage.io/docs/features/techdocs/how-to-guides#how-to-migrate-from-techdocs-basic-to-recommended-deployment-approach
+techdocs:
+  builder: 'local' # Alternatives - 'external'
+  generator:
+    runIn: 'docker' # Alternatives - 'local'
+  publisher:
+    type: 'local' # Alternatives - 'googleGcs' or 'awsS3'. Read documentation for using alternatives.
+
+auth:
+  # see https://backstage.io/docs/auth/ to learn about auth providers
+  providers:
+    # See https://backstage.io/docs/auth/guest/provider
+    guest: {}
+  # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
+  # to learn more about client id metadata documents
+  clientIdMetadataDocuments:
+    enabled: false
+    # Optional: restrict which `client_id` URLs are allowed (defaults to ['*'])
+    # allowedClientIdPatterns:
+    #   - 'https://example.com/*'
+    #   - 'https://*.trusted-domain.com/*'
+    # Optional: restrict which redirect URIs are allowed (defaults to ['*'])
+    # allowedRedirectUriPatterns:
+    #   - 'http://localhost:*'
+    #   - 'https://*.example.com/*'
+
+scaffolder:
+  # see https://backstage.io/docs/features/software-templates/configuration for software template options
+
+catalog:
+  import:
+    entityFilename: catalog-info.yaml
+    pullRequestBranchName: backstage-integration
+  rules:
+    - allow: [Component, System, API, Resource, Location]
+  locations:
+    # Local example data, file locations are relative to the backend process, typically `packages/backend`
+    - type: file
+      target: ../../examples/entities.yaml
+
+    # Local example template
+    - type: file
+      target: ../../examples/template/template.yaml
+      rules:
+        - allow: [Template]
+
+    # Local example organizational data
+    - type: file
+      target: ../../examples/org.yaml
+      rules:
+        - allow: [User, Group]
+
+    ## Uncomment these lines to add more example data
+    # - type: url
+    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
+
+    ## Uncomment these lines to add an example org
+    # - type: url
+    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/acme-corp.yaml
+    #   rules:
+    #     - allow: [User, Group]
+
+kubernetes:
+  # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
+
+# see https://backstage.io/docs/permissions/getting-started for more on the permission framework
+permission:
+  # setting this to `false` will disable permissions
+  enabled: true
+
+# see https://backstage.io/docs/ai/mcp-actions for more details
+mcpActions:
+  name: 'My Company Backstage' # defaults to "backstage"
+  description: 'Tools for managing your software catalog, creating new services from templates, and exploring your developer portal' # optional
+
+# Empire IA (étape 2 de Backstage) : Tech Insights (module 227) et plugin Prometheus de Roadie (module 393).
+# Tout ce qui suit est de la configuration des plugins officiels ; la seule pièce de code est le module
+# plugins/tech-insights-backend-module-fiche-empire (un fait par champ de la fiche, valeur telle quelle).
+techInsights:
+  factRetrievers:
+    # Les trois récupérateurs intégrés, allumés (toutes les fonctions d'un module, Ocyan 16/12 21:08).
+    entityMetadataFactRetriever:
+      cadence: '*/30 * * * *'
+      lifecycle: { timeToLive: { weeks: 2 } }
+    entityOwnershipFactRetriever:
+      cadence: '*/30 * * * *'
+      lifecycle: { timeToLive: { weeks: 2 } }
+    techdocsFactRetriever:
+      cadence: '*/30 * * * *'
+      lifecycle: { timeToLive: { weeks: 2 } }
+    # Les 13 champs de la fiche (annotations empire-ia/* posées par le job Nomad backstage) : relus toutes les 15 min,
+    # une fiche changée au dépôt est vue au plus 15 min après la nouvelle allocation.
+    ficheEmpireFactRetriever:
+      cadence: '*/15 * * * *'
+      lifecycle: { maxItems: 96 }
+  # Fiche complète = même règle que policy/registre/fiche.rego et fiche_manquante() de compte_modules.py : chaque champ
+  # ni vide ni « à définir », type et sens_attendu dans la liste de la charte, canari exigé sauf pour un module
+  # cadencé. json-rules-engine n'a ni « commence par » ni minuscules : l'écart est écrit dans
+  # docs/erreurs_connues/backstage.md (le vérificateur interdit, Hermes ou le module lui-même, reste vu par la CI).
+  factChecker:
+    checks:
+      fiche_raison_d_etre:
+        type: json-rules-engine
+        name: 'Fiche : Raison d''être'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_raison_d_etre
+                fact: raison_d_etre
+                operator: notIn
+                value: ['', à définir]
+      fiche_mission:
+        type: json-rules-engine
+        name: 'Fiche : Mission'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_mission
+                fact: mission
+                operator: notIn
+                value: ['', à définir]
+      fiche_question_live:
+        type: json-rules-engine
+        name: 'Fiche : Question live'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_question_live
+                fact: question_live
+                operator: notIn
+                value: ['', à définir]
+      fiche_type:
+        type: json-rules-engine
+        name: 'Fiche : Type'
+        description: 'Un des quatre types de la charte : cadencé, événementiel, garde, secours.'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_type
+                fact: type
+                operator: in
+                value: [cadencé, événementiel, garde, secours]
+      fiche_objectif:
+        type: json-rules-engine
+        name: 'Fiche : Objectif'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_objectif
+                fact: objectif
+                operator: notIn
+                value: ['', à définir]
+      fiche_sli_requete:
+        type: json-rules-engine
+        name: 'Fiche : Requête du SLI'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_sli_requete
+                fact: sli_requete
+                operator: notIn
+                value: ['', à définir]
+      fiche_slo_seuil:
+        type: json-rules-engine
+        name: 'Fiche : Seuil du SLO'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_slo_seuil
+                fact: slo_seuil
+                operator: notIn
+                value: ['', à définir]
+      fiche_fenetre:
+        type: json-rules-engine
+        name: 'Fiche : Fenêtre'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_fenetre
+                fact: fenetre
+                operator: notIn
+                value: ['', à définir]
+      fiche_verificateur:
+        type: json-rules-engine
+        name: 'Fiche : Vérificateur'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_verificateur
+                fact: verificateur
+                operator: notIn
+                value: ['', à définir]
+      fiche_canari:
+        type: json-rules-engine
+        name: 'Fiche : Canari'
+        description: 'Panne injectée et sa fréquence ; obligatoire sauf pour un module cadencé.'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_canari
+                any:
+                  - fact: type
+                    operator: equal
+                    value: cadencé
+                  - fact: canari
+                    operator: notIn
+                    value: ['', à définir, aucun, aucun (cadencé)]
+      fiche_sens_attendu:
+        type: json-rules-engine
+        name: 'Fiche : Sens attendu'
+        description: 'hausse, baisse ou cible.'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_sens_attendu
+                fact: sens_attendu
+                operator: in
+                value: [hausse, baisse, cible]
+      fiche_proprietaire:
+        type: json-rules-engine
+        name: 'Fiche : Propriétaire'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_proprietaire
+                fact: proprietaire
+                operator: notIn
+                value: ['', à définir]
+      fiche_depend_de:
+        type: json-rules-engine
+        name: 'Fiche : Dépend de'
+        description: 'Ni vide ni « à définir ».'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - &rempli_depend_de
+                fact: depend_de
+                operator: notIn
+                value: ['', à définir]
+      # Charte des statuts : « Sans fiche complète, un module ne peut pas dépasser RÉPOND. » Ce contrôle est la porte :
+      # en échec, le niveau 5 EN SERVICE est refusé au module, quel que soit son OUI/NON en direct (onglet Prometheus).
+      en_service_permis:
+        type: json-rules-engine
+        name: EN SERVICE permis (fiche complète)
+        description: 'Sans fiche complète, un module ne peut pas dépasser RÉPOND (charte des statuts).'
+        factIds: [ficheEmpireFactRetriever]
+        rule:
+          conditions:
+            all:
+              - *rempli_raison_d_etre
+              - *rempli_mission
+              - *rempli_question_live
+              - *rempli_type
+              - *rempli_objectif
+              - *rempli_sli_requete
+              - *rempli_slo_seuil
+              - *rempli_fenetre
+              - *rempli_verificateur
+              - *rempli_canari
+              - *rempli_sens_attendu
+              - *rempli_proprietaire
+              - *rempli_depend_de
+
+# Plugin Prometheus de Roadie : le navigateur passe par le proxy du backend (jeton de l'utilisateur exigé), qui lit le
+# Prometheus de la tour sur le maillage (rôle verite, 100.64.0.2:9095).
+prometheus:
+  proxyPath: /prometheus/api
+  uiUrl: http://100.64.0.2:9095

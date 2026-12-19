@@ -223,7 +223,10 @@ EOT
 
       # Fiches du catalogue : une entité Component par module de docs/SLO_MODULES.json. Les 13 champs de la fiche de la
       # charte (docs/CHARTE_STATUTS.md) sont en annotations empire-ia/* pour les scorecards de Tech Insights (étape
-      # suivante) ; un champ absent reste vide, jamais inventé.
+      # suivante) ; un champ absent reste vide, jamais inventé. Un module qui a sa sonde slo-<service> (sonde_slo) porte
+      # aussi les annotations du plugin Prometheus de Roadie (393) : prometheus.io/rule = la série OUI/NON lue par cette
+      # sonde Gatus (roles/verite/templates/57-verite.yaml.j2, même requête), prometheus.io/alert + labels = ses alertes
+      # SloBudget* ; sans virgule ni barre verticale, que le plugin prend pour des séparateurs.
       template {
         destination = "local/catalogue/modules.yaml"
         change_mode = "noop"
@@ -273,6 +276,12 @@ metadata:
     empire-ia/sens-attendu: {{ with .sens_attendu }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/proprietaire: {{ with .proprietaire }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/sonde-slo: {{ with .sonde_slo }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+{{- with .sonde_slo }}{{ $s := regexReplaceAll "^slo-" "" (printf "%v" .) }}
+    prometheus.io/rule: {{ printf "1 - (slo:sli_error:ratio_rate5m{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q}))" $s $s | toJSON }}
+    prometheus.io/alert: "all"
+    prometheus.io/labels: {{ printf "sloth_service=%v" $s | toJSON }}
+{{- end }}
 spec:
   type: module
   lifecycle: {{ with .decision }}{{ printf "%v" . | toJSON }}{{ else }}"inconnu"{{ end }}
