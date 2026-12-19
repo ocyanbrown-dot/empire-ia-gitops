@@ -4536,39 +4536,45 @@
    "cle_sonde": "nomad",
    "type": "garde",
    "objectif": "100 % des services à sonde rouge relancés en moins de 2 minutes ; le témoin relancé à chaque essai.",
-   "sli_requete": "sonde à poser : canari-nomad-relance, qui lit l'API de Nomad de la tour (port 4646, /v1/allocation/<id> du témoin) et cherche un événement de relance dû à check_restart après la panne injectée",
-   "slo_seuil": ">= 1 relance réussie du témoin par 6 h, délai < 2 min",
+   "sli_requete": "slo/nomad.yaml, objectif nomad-relance : nomad_client_allocs_failed sur (failed + restart), compteurs publiés par chaque client Nomad (client/allocrunner/taskrunner/task_runner.go v2.1.1) et lus par le Prometheus de la tour",
+   "slo_seuil": "0.99",
    "fenetre": "6 h glissantes",
-   "verificateur": "Gatus, sonde externe canari-nomad-relance, qui lit l'API de Nomad de l'extérieur",
-   "canari": "tâche Nomad témoin dont la sonde de vie échoue exprès toutes les 6 h ; check_restart doit la relancer",
+   "verificateur": "Prometheus de la tour (job nomad) ; objectif Sloth nomad-relance et Gatus slo-nomad",
+   "canari": "job canari-relance (nomad/jobs/canari-relance.nomad.hcl) : sa sonde TCP vise un port où rien n'écoute, check_restart doit relancer la tâche ; 2 relances par 6 h (restart mode delay), compté par nomad_client_allocs_restart{exported_job=\"canari-relance\"}",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad",
    "raison_d_etre": "Empêcher un module de rester sans répondre : Nomad le relance seul (registre, décidé 22:15 ; LiteLLM devait être le premier sous Nomad).",
    "mission": "Nomad fait X = un service dont la vraie sonde échoue est relancé seul en moins de 2 minutes.",
    "question_live": "La tâche témoin rendue malade dans les 6 dernières heures a-t-elle été relancée par Nomad en moins de 2 minutes ?",
    "proprietaire": "Ocyan",
-   "depend_de": "serveur Nomad de la tour, clients Nomad (VPS, tour, portable), maillage Headscale, Gatus",
+   "depend_de": "serveurs Nomad (tour, VPS, Ubuntu du portable), clients Nomad avec Docker, maillage Headscale, Prometheus de la tour",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-relance\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})"
+     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"})",
+     "source": "max(up{job=\"nomad\"} == 1)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})"
+     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"} >= 1)",
+     "source": "max(up{job=\"nomad\"} == 1)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})"
+     "promql": "count(up{job=\"nomad\"} == 1)",
+     "source": "count(up{job=\"nomad\"})",
+     "copies": 3
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-nomad-relance"
+     "sloth": [
+      [
+       "nomad",
+       "nomad-relance"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-relance\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-relance\"})",
+     "promql": "count(sum(increase(nomad_client_allocs_restart{exported_job=\"canari-relance\"}[6h])) > 0)",
+     "source": "max(up{job=\"nomad\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"
