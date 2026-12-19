@@ -15,8 +15,14 @@ def _texte(p):
 
 
 def test_aucune_bride_ni_sparse():
+    """Le seul --resize rend le disque à la taille par défaut de WSL (1 To), jamais plus petit (passage de 16:37Z)."""
     wsl = _texte("roles/portable_windows/tasks/wsl.yml")
-    assert "--resize" not in wsl and "--set-sparse" not in wsl
+    assert "--set-sparse" not in wsl
+    tailles = re.findall(r"--resize\s+(\S+)", wsl)
+    assert tailles == ["1024GB"], tailles
+    taches = yaml.safe_load(wsl)
+    rendu = [t for t in taches if "--resize" in str(t)][0]
+    assert "-ge" in str(rendu) and "900 * 1GB" in str(rendu)
     assert "portable_wsl_disque_max_go" not in _texte("roles/portable_windows/defaults/main.yml")
     assert "disque_ok" not in _texte("roles/nomad/tasks/docker.yml")
 

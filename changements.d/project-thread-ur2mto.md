@@ -92,3 +92,10 @@ confortable possible ». Le redimensionnement du disque d'Ubuntu à 20 Gio (PR 5
 (PR 556) sont retirés. Le rôle portable_windows écrit etat/portable_place.txt : place du disque C, dossiers de 0,5 Gio et
 plus du plus gros au plus petit (robocopy /L, lecture seule), magasin de composants de Windows (DISM
 /AnalyzeComponentStore). Rien n'est supprimé sans le oui d'Ocyan. Test rouge puis vert : tests/test_portable_wsl_disque.py.
+
+## Portable WSL2 : disque d'Ubuntu rendu à la taille par défaut de WSL (issue #237)
+
+FOCUS point 3 (l'eau). Le passage de 16:37Z a appliqué la PR 552 avant la PR 561 : le disque d'Ubuntu est passé de
+1 To à 20 Gio (relevé etat/portable_wsl_etat.txt, 16:38Z, « L'opération a réussi »). Ocyan ne veut pas de bride (16:22Z) :
+le rôle portable_windows le rend à 1 To par la même commande officielle, jamais plus petit. Test rouge puis vert :
+tests/test_portable_wsl_disque.py (seul --resize permis : 1024GB, quand le disque est sous 900 Gio).
