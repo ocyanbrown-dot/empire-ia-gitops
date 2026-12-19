@@ -1,0 +1,80 @@
+---
+# ADR 0015 (17/12, FOCUS points 4 et 5) : quatre causes d'unités --user en échec qui n'étaient pas des pannes.
+# Chaque règle dit pourquoi une unité finit ; une vraie panne garde son code d'échec (files/issue_unite.py).
+issues_unites_scripts: "{{ dossier_empire }}/scripts"
+issues_unites_config: "{{ dossier_empire }}/config/issues_unites.json"
+issues_unites_etat: "{{ dossier_empire }}/etat/issues_unites.json"
+issues_unites_gatus_url: "http://127.0.0.1:8090"
+issues_unites_systemd: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+
+# --- 1. porte-sentinelle : R1 aligné sur l'ADR 0009 (Hermes -> agentgateway 5798 -> porte 5799) ---
+issues_unites_porte_tests: "{{ dossier_empire }}/porte/tests"
+issues_unites_r1: "{{ issues_unites_porte_tests }}/test_r1_contournement.sh"
+issues_unites_agentgateway_config: "/home/{{ utilisateur }}/.config/agentgateway/config_prod.yaml"
+
+# --- 2. lots 1-10 et 21-30 : ECHEC d'un module retiré (remplaçant vert exigé) ou hors focus ---
+# cle : texte cherché dans la ligne ECHEC (avant « rc= »). statut : retire | hors_focus.
+issues_unites_lots_declares:
+  - cle: l02-memoire-mem0
+    statut: retire
+    remplacant: Honcho (plastic-labs/honcho, 40/40 souvenirs importés, session import-mem0-20261215)
+    sonde_remplacant: l23-honcho-http
+    decision: Ocyan 15/12 21:24 « Oui, arrête Mem0 », registre 57
+  - cle: honcho-ollama
+    statut: retire
+    remplacant: Honcho (mémoire) et agentgateway (repli sur refus, ADR 0009) ; plus aucun LLM sur la tour
+    sonde_remplacant: [l23-honcho-http, l41-agentgateway-http]
+    decision: Ocyan 15/12 21:21 « pas de llm sur le processeur de la tour » et 23:31, registre 66 et 195
+  - cle: l05-montage-mpt
+    statut: hors_focus
+    decision: chaîne Reel actuelle obsolète, aucun lot ne la contrôle (FOCUS, Ocyan 17/12 16:21) ; verdict gardé comme donnée
+
+# --- 3. branchements-sonde : ligne qui appelle GLM pendant un quota Ghost épuisé = attente, pas panne ---
+issues_unites_lignes_glm: ["73b"]
+issues_unites_code_quota: 75  # EX_TEMPFAIL : lisible dans le journal, déclaré succès par SuccessExitStatus
+
+# --- 4. coeur-veille : exit 3 sans lancement en échec = rien à lancer ---
+issues_unites_coeur_code_rien: 3
+
+# Règles écrites dans config/issues_unites.json, lu par issue_unite.py.
+issues_unites_regles:
+  gatus_url: "{{ issues_unites_gatus_url }}"
+  etat: "{{ issues_unites_etat }}"
+  unites:
+    lot-1-10-pointer.service: &lots
+      regle: lots
+      declares: "{{ issues_unites_lots_declares }}"
+    lot-21-30-pointer.service: *lots
+    branchements-sonde.service:
+      regle: quota_glm
+      lignes_glm: "{{ issues_unites_lignes_glm }}"
+      ghost_quota: "{{ dossier_empire }}/etat/ghost_quota.json"
+      quota_age_max_s: 900
+      flux_json: "{{ dossier_empire }}/etat/branchements_flow.json"
+      code_issue: "{{ issues_unites_code_quota }}"
+    coeur-veille.service:
+      regle: rien_a_lancer
+      code_rien: "{{ issues_unites_coeur_code_rien }}"
+      journal: "{{ dossier_empire }}/etat/coeur_veille.jsonl"
+
+# Commandes d'origine (unités du VPS, lues le 17/12), lancées telles quelles par l'enveloppe.
+issues_unites_enveloppes:
+  - unite: lot-1-10-pointer.service
+    origine: "%h/empire-ia/vole/lot-1-10/pointer.sh"
+  - unite: lot-21-30-pointer.service
+    origine: "%h/empire-ia/vole/lot-21-30/pointer.sh"
+  - unite: branchements-sonde.service
+    origine: >-
+      /bin/bash -c '%h/empire-ia/vole/_venvs/prefect/bin/python -I %h/empire-ia/vole/sonde_flow.py
+      || bash %h/empire-ia/vole/sonde_branchement.sh'
+    succes: "{{ issues_unites_code_quota }}"
+  - unite: coeur-veille.service
+    origine: "/usr/bin/python3 %h/empire-ia/scripts/coeur.py veille"
+
+# Unités dont l'échec en cours est rejoué une fois avec la nouvelle règle (jamais un reset-failed à l'aveugle).
+issues_unites_a_rejouer:
+  - porte-sentinelle.service
+  - lot-1-10-pointer.service
+  - lot-21-30-pointer.service
+  - branchements-sonde.service
+  - coeur-veille.service

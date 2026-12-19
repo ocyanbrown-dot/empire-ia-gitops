@@ -468,6 +468,18 @@
         - name: Échec de hermes_plugins noté, les modules suivants sont quand même tentés
           ansible.builtin.set_fact:
             modules_en_echec: "{{ (modules_en_echec | default([])) + ['hermes_plugins'] }}"
+    # ADR 0015 (FOCUS points 4 et 5) : sentinelle R1 alignée sur agentgateway ; lots, branchements-sonde et coeur-veille
+    # disent « retiré », « quota épuisé » ou « rien à lancer » au lieu d'un échec systemd. Une vraie panne reste rouge.
+    - name: Module issues_unites
+      tags: [issues_unites]
+      block:
+        - name: Rôle issues_unites
+          ansible.builtin.import_role:
+            name: issues_unites
+      rescue:
+        - name: Échec de issues_unites noté, les modules suivants sont quand même tentés
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['issues_unites'] }}"
     - name: Module eau
       when: "'eau' not in passage_saute | default([])"
       tags: [eau]
