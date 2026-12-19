@@ -39,7 +39,7 @@ Un job ne peut pas porter ce qui fait tourner Nomad ou l'installe.
 
 | service | lu le 18/12 23:05 ET (part de la capacité) | job cible |
 |---|---|---|
-| node_exporter (prometheus-node-exporter.service) | VPS 0,39 %, tour 0,53 % | job system node-exporter (raw_exec, binaire officiel, accès /proc et /sys de l'hôte) |
+| node_exporter (prometheus-node-exporter.service) | VPS 0,39 %, tour 0,53 % | job system node-exporter : image officielle prom/node-exporter tenue par cpu_hard_limit sur la tour et le VPS (Docker), binaire officiel en raw_exec sur portable_linux (sans Docker) |
 | Falco (falco-modern-bpf.service) et falcosidekick | VPS 1,37 %, tour 1,75 % | job system falco (docker privilégié, image officielle falcosecurity/falco, cpu_hard_limit) |
 | Netdata (netdata.service) | VPS 1,31 %, tour 3,30 % | job system netdata (image officielle netdata/netdata, cpu_hard_limit) |
 | osquery (osqueryd.service) | tour 0,01 % | job system osquery |

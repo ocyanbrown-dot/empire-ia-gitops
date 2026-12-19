@@ -65,3 +65,68 @@ def test_role_bascule_seulement_si_le_job_sert():
 
 def test_pannes_connues_ecrites():
     assert os.path.isfile(os.path.join(RACINE, "docs", "erreurs_connues", "node_exporter.md"))
+
+
+# Coordination 19/12 09:21Z (sur la comparaison postée dans #239) : « Va pour Docker avec image officielle et
+# cpu_hard_limit, un job à la fois, prouvé avant le suivant (node_exporter puis falcosidekick). Ancien chemin gardé tant
+# que le nouveau ne répond pas. » raw_exec n'a aucune limite de CPU dans Nomad ; le pilote docker la tient
+# (cpu_hard_limit). Rouge sur main : un seul groupe raw_exec, aucune limite dure.
+def groupe(nom):
+    t = job()
+    i = t.index('group "%s"' % nom)
+    j = t.find("\n  group ", i + 1)
+    return t[i:j if j > 0 else len(t)]
+
+
+def test_docker_image_officielle_tenue_a_sa_part():
+    g = groupe("docker")
+    assert re.search(r'attribute = "\$\{attr\.driver\.docker\}"\s*\n\s*value\s*=\s*"1"', g)
+    assert 'driver = "docker"' in g
+    assert "cpu_hard_limit = true" in g
+    assert re.search(r'image\s+= "prom/node-exporter:\$\{local.node_exporter_image\}"', g)
+    # options du README officiel (docker run --net=host --pid=host -v /:/host:ro,rslave --path.rootfs=/host)
+    assert 'network_mode = "host"' in g
+    assert 'pid_mode     = "host"' in g
+    assert re.search(r'source\s+= "/"\s*\n\s*target\s+= "/host"\s*\n\s*readonly\s+= true', g)
+    assert 'propagation = "rslave"' in g
+    assert '"--path.rootfs=/host"' in g
+    assert '"--collector.textfile.directory=/host${local.textfile}"' in g
+    # collecteur systemd : le bus D-Bus de la machine, lu dans le montage /host
+    assert 'DBUS_SYSTEM_BUS_ADDRESS = "unix:path=/host/run/dbus/system_bus_socket"' in g
+
+
+def test_image_et_binaire_meme_version_vus_par_renovate():
+    t = job()
+    assert re.search(r'# renovate: datasource=docker depName=prom/node-exporter\n\s*node_exporter_image\s+= '
+                     r'"v[0-9.]+@sha256:[0-9a-f]{64}"', t)
+    v = re.search(r'node_exporter_version\s+=\s+"([^"]+)"', t).group(1)
+    assert re.search(r'node_exporter_image\s+= "v%s@' % re.escape(v), t)
+
+
+def test_binaire_garde_pour_les_clients_sans_docker():
+    g = groupe("binaire")
+    assert re.search(r'attribute = "\$\{attr\.driver\.docker\}"\s*\n\s*operator\s*=\s*"is_not_set"', g)
+    assert 'driver = "raw_exec"' in g
+    assert 'checksum = "sha256:${local.node_exporter_sha256}"' in g
+
+
+def test_deux_groupes_memes_adresses_et_meme_port():
+    for nom in ("docker", "binaire"):
+        g = groupe(nom)
+        assert "static = 9100" in g
+        assert 'address  = "${meta.maillage_ip}"' in g
+    t = job()
+    assert t.count("args = local.node_exporter_args") + t.count("local.node_exporter_args)") == 2
+
+
+def test_udev_de_la_machine():
+    assert '"--path.udev.data=/host/run/udev/data"' in groupe("docker")
+
+
+def test_pilote_docker_permet_pid_host():
+    import jinja2
+    rendu = jinja2.Environment().from_string(lire("roles", "nomad", "templates", "nomad.hcl.j2")).render(
+        nomad_datacenter="empire", inventory_hostname="tour", groups={"nomad_serveurs": []}, nomad_classe="calcul",
+        nomad_serveurs_adresses=["100.64.0.2"], nomad_cpu_reserve=100, nomad_memoire_reserve=256)
+    bloc = rendu[rendu.index('plugin "docker"'):]
+    assert re.search(r'allowed_modes \{\s*pid = \["", "host"\]\s*\}', bloc)
