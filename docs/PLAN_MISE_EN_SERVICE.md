@@ -4,8 +4,9 @@ Demande d'Ocyan, 18/12 20:40Z : « Je veux un plan concret MAINTENANT qui calcul
 l'objectif qui est la mise en service de tous les modules. » Puis 20:46Z : « pas oublier de complètement exterminer tous
 les modules maison. J'en veux plus un seul, même pas un. Je veux 0. »
 
-Qui fait quoi : la session GitOps exécute, un module à la fois ([F-17]). Hermes lit ce plan par FOCUS [F-20]. Personne
-n'écrit un niveau à la main : chaque niveau cité ici vient de `etat/vrai_compte.txt` (charte, règle 0). Ce plan ne
+Qui fait quoi : les chantiers exécutent, le socle fondateur d'abord ([F-30]), en parallèle tout ce qui n'attend pas une
+étape antérieure ([F-25]). Hermes lit ce plan par FOCUS [F-20]. Personne n'écrit un niveau à la main : les niveaux se
+lisent dans Prometheus (empire:module:niveau, charte v2) ; les chiffres datés du 18/12 ci-dessous sont de l'historique. Ce plan ne
 coupe pas le périmètre : Ocyan a refusé le 17/12 21:45Z de geler ou de réduire le registre.
 
 Sources lues le 18/12 entre 15:25 et 16:05 ET : `etat/vrai_compte.txt` (15:25), `etat/eau.txt` (15:40 et 16:04),
@@ -17,8 +18,8 @@ Relu par un agent neuf sans contexte le 18/12 vers 16:10 ET ; ses 15 remarques s
 
 ## 0. En bref
 
-1. **Où on en est :** 21 modules EN SERVICE sur 212 décidés (15:25 ET), selon un compteur que [R-09] déclare faux
-   (il ne compare pas la mesure au seuil de la fiche). L'étape 1 commence donc par un état zéro vérifié.
+1. **Où on en était le 18/12 :** 21 modules EN SERVICE sur 212 décidés (15:25 ET), selon l'ancien compteur maison,
+   retiré le 19/12 ([R-09] fait) ; le compte vivant est empire:modules:par_niveau dans Prometheus. L'étape 1 commence donc par un état zéro vérifié.
    Sur les 191 qui restent, 28 sont des pièces maison : elles ne se mettent pas en service, elles sortent par leur
    remplaçant. Il reste 163 modules à prouver, plus 61 approuvés sans fiche et 219 que personne n'a encore décidés.
 2. **Ce qui manque, compté dans les fiches des 163 :** 627 morceaux de travail, dont 162 sondes de SLO, 127 sondes de

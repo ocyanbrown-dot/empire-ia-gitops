@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Preuve de la règle « eau » (Ocyan 16/12 18:40, 17/12 13:22 « donc l'eau en priorité ») ; plafonds d'Ocyan du 18/12
-14:23 ET : VPS sous 30 % de CPU (55 % depuis le 19/12 16:37Z, [F-29]), tour et portable jusqu'à 85 %.
+14:23 ET : VPS sous 30 % de CPU (55 % depuis le 19/12 16:37Z, [F-18]), tour et portable jusqu'à 85 %.
 
 Colle seulement : la mesure est celle de prometheus/node_exporter (déjà en service sur chaque machine), la preuve est
 Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « eau », une file par machine) et Nomad
@@ -380,7 +380,7 @@ def travail(m):
 # Plafonds d'Ocyan (18/12 14:23 ET) : « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
 # peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85. » Ils remplacent le VPS sous 25 %
 # et l'écart de moins de 30 points entre machines. Le VPS doit rester SOUS son plafond, les autres peuvent l'atteindre.
-# VPS relevé à 55 % le 19/12 16:37Z ([F-29]) : « okay donc on monte la limite permise a 55% pour le vps ».
+# VPS relevé à 55 % le 19/12 16:37Z ([F-18]) : « okay donc on monte la limite permise a 55% pour le vps ».
 PLAFONDS_PCT = {"vps": 55, "tour": 85, "portable": 85}
 
 

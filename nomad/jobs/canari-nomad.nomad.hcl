@@ -21,7 +21,7 @@ job "canari-nomad" {
   }
 
   group "canari" {
-    # contrainte : plafond du VPS (55 %, [F-29]) : le canari va sur la tour ou un portable, jamais sur la classe « leger »
+    # contrainte : plafond du VPS (55 %, [F-18]) : le canari va sur la tour ou un portable, jamais sur la classe « leger »
     constraint {
       attribute = "${node.class}"
       operator  = "!="

@@ -1,6 +1,7 @@
 # Plan de production des Reels (Grace, Nicole)
 
-Version du 17/12/2026, lot 10d. Copié par GitOps dans `~/empire-ia/etat/plan_production.md` à chaque lot.
+Version du 17/12/2026 (lot 10d), mise à jour le 19/12 : ce qui était périmé est retiré ([F-32]). Ce plan vient après
+le socle fondateur EN SERVICE ([F-30]) ; il ne donne aucun niveau de module, Prometheus les calcule ([R-24]). Copié par GitOps dans `~/empire-ia/etat/plan_production.md` à chaque lot.
 **Hermes, chaque agent et chaque lot lisent ce fichier d'abord**, surtout après une compression de contexte.
 Source détaillée des modules : `audit-production/inventaire_modules_production.md` (158 modules, 24 écartés en 17 b).
 
@@ -16,12 +17,12 @@ chaque étape, passe le résultat à la suivante, prouve que chaque étape a tou
 
 | Quand (heure de Sherbrooke) | Qui | Quoi |
 |---|---|---|
-| Chaque jour 05:30 | Hermes, tâche cron `chaine-reel-lancer` (script, **sans modèle**) | Lance le flux Prefect « reel » sur les deux comptes |
-| Toutes les 30 min | Hermes, tâche cron `chaine-reel-reparer` (le script de surveillance tourne ; le modèle ne se réveille **que si l'état change**) | Lit `etat/flux_reel/dernier.json`, trouve la cause racine de chaque étape branchée rouge, ouvre une tâche kanban « réparer reel-NN », répare lui-même sauf root, dépense, suppression ou envoi public, relance la chaîne |
-| Pendant le flux | Pool Prefect `eau` : workers vps-1 (file vps) et tour-1 (file tour), puis portables | Reçoivent les étapes placées sur eux (règle « eau ») |
+| Chaque jour 05:30 | Prefect, déploiement `reel/quotidien` (horaire de Prefect, **sans modèle**, posé par `prefect deploy`) | Lance le flux Prefect « reel » sur les deux comptes |
+| Toutes les 30 min | Hermes, tâche cron `chaine-reel-reparer` (en pause tant que ses pièces maison n'ont pas leur remplaçant) | Lit `etat/flux_reel/dernier.json`, trouve la cause racine de chaque étape branchée rouge, ouvre une tâche kanban « réparer reel-NN » |
+| Pendant le flux | Workers Prefect du pool `eau`, jobs Nomad placés par Nomad ([R-10], [F-25]) | Reçoivent les étapes ; Nomad choisit la machine sous les plafonds de [F-18] |
 | À chaque rendu | `controle_visages.py` (MediaPipe) | Refuse un rendu dont le texte touche un visage |
 | 11:00, 14:00, 17:00 | Publication (lot 22), seulement les Reels avec le OUI d'Ocyan | Décision du coordinateur, Ocyan peut changer |
-| Après chaque lot GitOps | Ocyan colle le bloc ; Claude lit le résumé | Rien ne s'applique tout seul (pause du 17/12 01:25) |
+| À chaque commit fusionné | ansible-pull sur la branche `valide` (tour), seulement les rôles touchés ([R-06]) | S'applique tout seul ; délai lu dans `etat/delais_tour.txt` |
 
 ## 3. Squelette et muscles (jamais de manque de quota)
 
@@ -38,25 +39,22 @@ deviennent que les muscles a des moments clées, on aura plus jamais de manque d
 ## 4. Une seule réserve de calcul (règle « eau »)
 
 Ocyan 17/12 02:01 : « unifier toutes les ressources… le portable, la tour, le vps, les portables, le cloud claude, RUNPOD +
-ComfyUI ». Chaque étape va à la machine la **moins chargée en % de sa capacité** (charge lue sur node_exporter,
-prometheus/node_exporter ★14 053). Une ressource payante passe après toutes les gratuites.
+ComfyUI ». Chaque étape va à la machine la **moins chargée en % de sa capacité** (charge lue dans Prometheus,
+mesurée par prometheus/node_exporter ★14 053). Une ressource payante passe après toutes les gratuites.
 
-**Lot « eau » (17/12, Ocyan 13:22 « donc l'eau en priorité »)** : un seul pool Prefect `eau` ; chaque machine y a sa file
-à son nom (`vps`, `tour`, puis `portable`) et toutes écoutent la file `commun`. Le travail sans machine imposée part au
-premier worker qui a une place, donc en proportion de sa limite (VPS 1, tour 4, portables 2). Nomad en mode spread.
-Preuve toutes les 2 min (rôle `eau`) : `etat/eau.txt` (% de CPU de chaque machine, node_exporter), sondes Gatus
-`eau-vps-sous-25` (VPS sous 25 % de CPU) et `eau-ecart` (rouge si l'écart entre machines dépasse 30 points, valeur de
-départ ajustable, après 3 passages de suite). La cause de la charge du VPS est relevée par le bloc dans `etat/eau_cause.txt` :
-ce qui tourne hors GitOps (minuteries maison, conteneur G0DM0D3 non inscrit) ne bouge que sur le oui d'Ocyan, ligne par ligne.
+**L'eau = Nomad** ([R-10]) : un seul pool Prefect `eau`, dont les workers sont des jobs Nomad sans machine imposée ;
+Prefect donne chaque exécution au worker libre, Nomad place les workers et tient lui-même les plafonds de [F-18]
+(VPS 55 % max, tour et portables 85 % max) par la réserve de chaque client. Mesure unique ([F-26]) : la série
+`machine:cpu_travail:pourcent` de Prometheus, lue par `etat/eau.txt`, l'objectif Sloth `slo/eau.yaml` et la charte.
 
-| Ressource | Comment elle entre dans la réserve | Sait faire | État 17/12 |
-|---|---|---|---|
-| VPS (srv1928513) | worker Prefect `vps-1`, limite 1, pool `eau`, file `vps` | appels aux services en ligne, petits calculs | worker en ligne (sonde prefect-worker-vps) |
-| Tour (GTX 1050) | worker Prefect `tour-1`, limite 4, pool `eau`, file `tour`, serveur Prefect | rendus, ffmpeg, GPU si sa mémoire suffit | joignable (lot 10b : ssh code 0) ; mémoire GPU lue par le flux |
-| Portable Windows d'Ocyan | worker Prefect (lot 10e), sur secteur seulement | calcul | pas encore de worker |
-| Portables du père (Ubuntu) | worker Prefect, quand Ocyan dit go | calcul | pas installés |
-| Claude (Claude Code, `claude -p`) | les 3 muscles | texte, juge, DM | revenu à 07:00 le 17/12 |
-| RunPod + ComfyUI | runpod-workers/worker-comfyui ★751 (point d'accès serverless officiel), flux Tensor Labs (SCAIL, GOD, Krea 2 LoRA), inventaire_comfyui.py | GPU à la seconde | **dépense** : compte et chaque lot = OK d'Ocyan, coût estimé affiché avant ; pas de compte |
+| Ressource | Comment elle entre dans la réserve | Sait faire |
+|---|---|---|
+| VPS (srv1928513) | worker Prefect `vps-1`, limite 1, pool `eau`, file `vps` | appels aux services en ligne, petits calculs |
+| Tour (GTX 1050) | worker Prefect `tour-1`, limite 4, pool `eau`, file `tour`, serveur Prefect | rendus, ffmpeg, GPU si sa mémoire suffit |
+| Portable Windows d'Ocyan | worker Prefect (lot 10e), sur secteur seulement | calcul |
+| Portables du père (Ubuntu) | worker Prefect, quand Ocyan dit go | calcul |
+| Claude (Claude Code, `claude -p`) | les 3 muscles | texte, juge, DM |
+| RunPod + ComfyUI | runpod-workers/worker-comfyui ★751 (point d'accès serverless officiel), flux Tensor Labs (SCAIL, GOD, Krea 2 LoRA), inventaire_comfyui.py | GPU à la seconde |
 
 Étapes GPU (ProPainter sczhou ★7 168, SAM 2 facebookresearch ★20 373, MatAnyone 2 pq-yang ★971) : sur la tour **seulement
 si un vrai essai** y a tourné sans manque de mémoire (`etat/flux_reel/gpu_essais.json`, lot 19), sinon RunPod après l'OK.
@@ -64,7 +62,8 @@ Aucun seuil de mémoire inventé.
 
 ## 4 bis. Hermes superviseur (après la preuve de l'eau, Ocyan 18/12 18:01 « comment hermes peut tout superviser lui-même? »)
 
-Pas avant que l'eau (Nomad par défaut) soit EN SERVICE ; un seul module à la fois. Modules officiels seulement :
+Dans l'ordre du socle ([F-17], [F-30]) ; tout ce qui n'attend pas une étape antérieure avance en parallèle ([F-25]).
+Modules officiels seulement :
 1. Alertmanager (prometheus/alertmanager) envoie chaque alerte (Gatus, Prometheus, Falco) par webhook à la boîte d'Hermes
    (Hermes API server, port 8642), en plus de ntfy.
 2. Accès natif d'Hermes à Nomad, Prefect, Prometheus/Alertmanager, Gatus et Langfuse : MCP officiel de chaque module, ou
@@ -77,18 +76,18 @@ Preuve EN SERVICE : une panne provoquée exprès, vue, traitée et rapportée pa
 
 ## 5. La chaîne d'un Reel (10 étapes, ordre de fabrication)
 
-| # | Étape | Modules (officiels) | Où | Sonde Gatus | Lot qui la branche | État 17/12 |
-|---|---|---|---|---|---|---|
-| 1 | Chasse : copier une vraie virale (2 de portée pour 1 de vente) | yt-dlp, Instaloader, lecture IG par Chrome CDP | cpu | reel-01-chasse | 12 | pas branchée |
-| 2 | Dissection : plans, texte mot pour mot, police, son, temps forts, pourquoi | FFmpeg, faster-whisper, PaddleOCR, librosa, grilles Kallaway | cpu | reel-02-dissection | 18 | pas branchée |
-| 3 | Texte de la virale adapté (muscle 1) | Claude Code + cache Prefect | llm | reel-03-texte | 13 | pas branchée |
-| 4 | Effacer le texte incrusté | LaMa, ProPainter | gpu | reel-04-effacement | 19 | pas branchée |
-| 5 | Détourer (MatAnyone 2 + SAM 2, **jamais RVM**) | SAM 2, MatAnyone 2 | gpu | reel-05-detourage | 19 | pas branchée |
-| 6 | Génération Genjutsu 480p 9:16 | Higgsfield Genjutsu, plafond de dépense dans la tâche Prefect | saas | reel-06-generation | 11 | pas branchée |
-| 7 | Incrustation : miroir, texte comme dans Edits, son de la virale, **texte centré hors visages** | Remotion (remotion-dev ★79 966), MediaPipe (google-ai-edge ★38 203), FFmpeg hflip | cpu | reel-07-incrustation + reel-texte-hors-visages | 13 | pas branchée ; contrôle des visages posé (10d) |
-| 8 | Finition : revue d'images, look 9, -14 LUFS, 1080x1920 | FFmpeg loudnorm, VMAF | cpu | reel-08-finition | 20 | pas branchée |
-| 9 | Juge calibré sur les verdicts d'Ocyan (muscle 2) | juge_reel.py + juge_fiabilite.py, Langfuse, DSPy + GEPA | llm | reel-09-juge | 21 | compteur : 6 NON lus sur 10 requis |
-| 10 | Livraison : ready/, mot-clé Eversell, lien LinkTwin, produit, publication après le OUI | Eversell (seul répondeur DM), LinkTwin, API Graph | saas | reel-10-livraison | 14 | pas branchée |
+| # | Étape | Modules (officiels) | Où | Sonde Gatus | Lot qui la branche |
+|---|---|---|---|---|---|
+| 1 | Chasse : copier une vraie virale (2 de portée pour 1 de vente) | yt-dlp, Instaloader, lecture IG par Chrome CDP | cpu | reel-01-chasse | 12 |
+| 2 | Dissection : plans, texte mot pour mot, police, son, temps forts, pourquoi | FFmpeg, faster-whisper, PaddleOCR, librosa, grilles Kallaway | cpu | reel-02-dissection | 18 |
+| 3 | Texte de la virale adapté (muscle 1) | Claude Code + cache Prefect | llm | reel-03-texte | 13 |
+| 4 | Effacer le texte incrusté | LaMa, ProPainter | gpu | reel-04-effacement | 19 |
+| 5 | Détourer (MatAnyone 2 + SAM 2, **jamais RVM**) | SAM 2, MatAnyone 2 | gpu | reel-05-detourage | 19 |
+| 6 | Génération Genjutsu 480p 9:16 | Higgsfield Genjutsu, plafond de dépense dans la tâche Prefect | saas | reel-06-generation | 11 |
+| 7 | Incrustation : miroir, texte comme dans Edits, son de la virale, **texte centré hors visages** | Remotion (remotion-dev ★79 966), MediaPipe (google-ai-edge ★38 203), FFmpeg hflip | cpu | reel-07-incrustation + reel-texte-hors-visages | 13 |
+| 8 | Finition : revue d'images, look 9, -14 LUFS, 1080x1920 | FFmpeg loudnorm, VMAF | cpu | reel-08-finition | 20 |
+| 9 | Juge calibré sur les verdicts d'Ocyan (muscle 2) | juge_reel.py + juge_fiabilite.py, Langfuse, DSPy + GEPA | llm | reel-09-juge | 21 |
+| 10 | Livraison : ready/, mot-clé Eversell, lien LinkTwin, produit, publication après le OUI | Eversell (seul répondeur DM), LinkTwin, API Graph | saas | reel-10-livraison | 14 |
 
 Bout en bout : sonde `reel-bout-en-bout`, verte seulement quand un Reel est sorti de l'étape 10.
 
@@ -113,6 +112,9 @@ Bout en bout : sonde `reel-bout-en-bout`, verte seulement quand un Reel est sort
 - **Jamais de suppression comme réparation** (16/12 18:45) : cause racine d'abord.
 
 ## 7. Ordre de mise en service (ce qui a vendu en octobre d'abord)
+
+Ces lots viennent après le socle fondateur EN SERVICE ([F-30]) ; leurs pièces maison sont remplacées par leur
+module officiel ([F-11], [F-17]).
 
 | Lot | Contenu |
 |---|---|
@@ -150,4 +152,5 @@ identifiants de suivi Amazon, clé API LinkTwin, « Go live » d'Eversell, sudo 
 
 Les 24 outils de la section 17 b de l'inventaire, dont : Kling et Wan (« le seul modèle puissant et réaliste c'est
 genjutsu »), RVM, rembg, color-matcher, iphone_look.py, ManyChat, OpenArt, delogo et flou, Seedance video edit,
-compte à rebours en story, shuffle, « Link in my bio », LiteLLM, rea-unlimited (archives de refus).
+compte à rebours en story, shuffle, « Link in my bio », rea-unlimited (archives de refus). LiteLLM n'est plus écarté :
+il est revenu le 17/12 21:12 comme porte de chaque appel de modèle, derrière agentgateway ([F-23]).

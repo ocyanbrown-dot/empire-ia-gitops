@@ -1,4 +1,4 @@
-"""[F-29] [R-26] Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Hostinger vide les
+"""[F-18] [R-12] Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Hostinger vide les
 crédits CPU du VPS au-dessus de 60 % de ses 2 cœurs : 55 % reste sous ce seuil. Tour et portable restent à 85 %.
 Une seule source (roles/eau/defaults/main.yml, [F-26]) et chaque endroit qui recopie le chiffre (règles de Prometheus,
 objectif de Sloth, sonde Gatus, eau_mesure.py) dit 55. Rouge sur main : tout dit 30."""
