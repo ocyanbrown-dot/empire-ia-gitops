@@ -15,11 +15,10 @@ client {
   # 18/12 18:53 ET : sans ce réglage, l'empreinte réseau cherchait l'interface de la route par défaut et l'agent sortait
   # en code 1 (« No default interface found with matching IP »). L'interface du maillage est retenue par son réseau.
   network_interface = {% raw %}"{{ GetAllInterfaces | include \"network\" \"100.64.0.0/10\" | attr \"name\" }}"{% endraw %}
-  # [R-18] file et limite lues par le job prefect-worker (nomad/jobs), elles ne visent pas le portable.
+  # [R-18] prefect_file et prefect_limite (lus par le job prefect-worker) ne sont pas ici : une seule source, les
+  # métadonnées dynamiques posées par le play « Jobs Nomad » de site.yml depuis host_vars/portable.yml (19/12).
   meta {
     appareil       = "portable"
-    prefect_file   = "{{ prefect_portable_file }}"
-    prefect_limite = "{{ prefect_portable_limite }}"
   }
   reserved {
     cpu = {{ portable_cpu_reserve_mesuree | default(0) }}
