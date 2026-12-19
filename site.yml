@@ -296,6 +296,52 @@
       when:
         - not ansible_check_mode
         - trivy_rapports.results | default([]) | length > 0
+    # 19/12 (docs/erreurs_connues/gitops_racine.md ligne 7) : le passage root de la tour échoue à son essai à blanc et son
+    # résumé est dans /var/log/empire-gitops-racine (0750, root), illisible par godadmin. Le job Nomad racine-releve
+    # (nomad/jobs/racine-releve.nomad.hcl, toutes les 15 min sur la tour, root, lecture seule) en écrit les extraits dans
+    # alloc/data/racine.txt (résumé, tâches en échec coupées à 300 caractères, bilans ; jamais --diff ni journal entier).
+    # Lu ici par l'API officielle de Nomad, comme Trivy : dernière allocation finie, puis /v1/client/fs/cat. Rien n'est
+    # réécrit quand Nomad n'a plus d'allocation finie : le dernier relevé reste, daté.
+    - name: Relevés du passage root de la tour listés par Nomad (allocations du job périodique racine-releve)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/allocations?filter={{ 'JobID matches \"^racine-releve/periodic-\"' | urlencode }}"
+        return_content: true
+        timeout: 30
+      register: racine_releve_allocations
+      timeout: 60
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Relevé du passage root lu dans la dernière allocation finie (API fs de Nomad, alloc/data/racine.txt)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/client/fs/cat/{{ racine_releve_finies[-1].ID }}?path=alloc/data/racine.txt"
+        return_content: true
+        timeout: 30
+      vars:
+        racine_releve_finies: >-
+          {{ (racine_releve_allocations.json | default([]) if racine_releve_allocations.status | default(0) == 200 else [])
+             | selectattr('ClientStatus', 'equalto', 'complete') | sort(attribute='CreateIndex') | list }}
+      register: racine_releve_lu
+      timeout: 60
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: racine_releve_finies | length > 0
+    - name: Relevé du passage root de la tour recopié sur le VPS (etat/racine_releve_tour.txt)
+      ansible.builtin.copy:
+        content: |
+          {% set alloc = racine_releve_lu.url | default('') | regex_replace('^.*/fs/cat/([0-9a-f]{8}).*$', '\\1') %}
+          lu {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} par le job Nomad racine-releve (allocation {{ alloc }})
+          {{ racine_releve_lu.content | default('') }}
+        dest: "{{ dossier_empire }}/etat/racine_releve_tour.txt"
+        mode: "0644"
+      failed_when: false
+      # Un relevé illisible ne doit jamais arrêter le passage (any_errors_fatal) : une erreur de modèle Jinja n'est pas
+      # vue par failed_when, ignore_errors la retient.
+      ignore_errors: true  # noqa: ignore-errors
+      when:
+        - not ansible_check_mode
+        - racine_releve_lu.status | default(0) == 200
     # 19/12 : etat/garde_derive.txt (niveau de l'eau et des objectifs, lu dans Prometheus de la tour, vérificateur
     # indépendant) n'était écrit que quand le rôle verite rejouait ; l'objectif du jour [F-24] se lit dedans.
     - name: Niveaux de l'eau lus dans Prometheus à chaque passage (etat/garde_derive.txt, rôle verite)
