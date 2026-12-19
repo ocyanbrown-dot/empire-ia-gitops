@@ -8,7 +8,10 @@
       empire:preuve:ok{numero, niveau}   1 = la preuve de ce niveau tient, 0 = elle ne tient pas ; ABSENTE = illisible
                                          (niveau 2, 3, 4, 5t travail, 5c canari, 5 = 5t et 5c)
       empire:preuve:stable{numero}       1 quand la preuve 5 a tenu sur toute la fenêtre de remontée (R6)
-      empire:module:niveau{numero, module}  1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE
+      empire:module:niveau{numero, module}  1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE,
+                                         5 EN SERVICE. PROBATION (Ocyan 19/12 16:05 ET « on le classe comme terminé
+                                         parce que le résultat va venir plus tard ») : toutes les preuves vertes
+                                         maintenant (5t et 5c), fenêtre de remontée R6 pas encore finie (pas stable)
       empire:module:illisible{numero}    n = la preuve du niveau n (celui juste au-dessus) est illisible, 0 sinon (R3)
       empire:module:preuve_nommee{numero} 1 = la fiche nomme sa preuve, 0 = DÉCIDÉ au plus (R9)
       empire:module:degrade{numero}      1 = DÉGRADÉ : il répond, son travail est lisible mais rate son objectif
@@ -88,8 +91,14 @@ groups:
 {%   for niv in ['5', '4', '3', '2'] if niv in chaine %}
 {%     set conds = [] %}
 {%     for avant in ['2', '3', '4'] if avant | int <= niv | int and avant in chaine %}{% set _ = conds.append('(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ avant ~ '"} == 1)') %}{% endfor %}
-{%     if niv == '5' %}{% set _ = conds.append('empire:preuve:stable{numero="' ~ n ~ '"}') %}{% endif %}
-{%     set _ = termes.append('(vector(' ~ niv ~ ') and on() ' ~ (conds | join(' and on() ')) ~ ')') %}
+{%     if niv == '5' %}
+{%       set _ = termes.append('(vector(5) and on() ' ~ ((conds + ['empire:preuve:stable{numero="' ~ n ~ '"}']) | join(' and on() ')) ~ ')') %}
+{#-        PROBATION EN SERVICE : les mêmes preuves vertes en ce moment, sans la fenêtre stable. Il monte seul à 5 après
+           une fenêtre verte ; une preuve rouge le ramène au niveau prouvé d'avant au même cycle (R6). #}
+{%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(empire:preuve:ok{numero="' ~ n ~ '",niveau="5"} == 1)']) | join(' and on() ')) ~ ')') %}
+{%     else %}
+{%       set _ = termes.append('(vector(' ~ niv ~ ') and on() ' ~ (conds | join(' and on() ')) ~ ')') %}
+{%     endif %}
 {%   endfor %}
 {%   set _ = termes.append('vector(1)') %}
       - record: empire:module:niveau
@@ -120,7 +129,7 @@ groups:
 {%     endif %}
 {%   endif %}
 {% endfor %}
-{% for niv in ['1', '2', '3', '4', '5'] %}
+{% for niv in ['1', '2', '3', '4', '4.5', '5'] %}
       - record: empire:modules:par_niveau
         expr: 'count(empire:module:niveau == {{ niv }}) or vector(0)'
         labels: {niveau: "{{ niv }}"}
@@ -137,13 +146,14 @@ groups:
         expr: empire:module:niveau < max_over_time(empire:module:niveau[2m])
         labels: {severity: page, objectif: charte}
         annotations:
-          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) vient de descendre au niveau {{ '{{' }} $value {{ '}}' }} (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE)."
+          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) vient de descendre au niveau {{ '{{' }} $value {{ '}}' }} (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE)."
       # Règle 11 (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser un module ») :
       # tout module calculé sous EN SERVICE depuis 10 min a son issue ouverte (Alertmanager, récepteur issues-github,
       # alertmanager-to-github) ; elle se ferme seule à EN SERVICE (alerte résolue) et se rouvre s'il redescend.
+      # PROBATION EN SERVICE (4.5, Ocyan 19/12 16:05 ET) compte comme terminé : la session passe au module suivant.
       - alert: ModuleSousEnService
-        expr: (empire:module:niveau < 5) * on(numero) group_left(session) empire:module:session
+        expr: (empire:module:niveau < 4.5) * on(numero) group_left(session) empire:module:session
         for: 10m
         labels: {severity: ticket, objectif: pousse-en-service}
         annotations:
-          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) est au niveau {{ '{{' }} $value {{ '}}' }} : à pousser jusqu'à EN SERVICE (5)."
+          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) est au niveau {{ '{{' }} $value {{ '}}' }} : à pousser jusqu'à PROBATION EN SERVICE (4.5) puis EN SERVICE (5)."

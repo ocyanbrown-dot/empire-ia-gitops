@@ -62,6 +62,17 @@ toutes les preuves tiennent en ce moment.
    Exemple : le worker répond et a fini des flux il y a 3 jours, mais aucun flux dans la dernière heure : la mesure
    est illisible, il reste RÉPOND.
 
+PROBATION EN SERVICE (4.5, juste en dessous de EN SERVICE ; décision d'Ocyan 19/12 16:05 ET : « on le classe comme
+terminé parce que le résultat va venir plus tard ») :
+   toutes les preuves du module sont vertes maintenant (niveaux 2 à 4, objectif de Sloth « travail » sans erreur,
+   canari passé), mais la fenêtre de stabilité (remontee, 1 h par défaut, règle 6) n'est pas finie.
+   Le module compte comme terminé : la session passe au module suivant, aucune issue pousse-en-service (règle 11).
+   Il devient EN SERVICE tout seul après une fenêtre verte complète, et retombe au niveau prouvé d'avant au même cycle
+   si une preuve devient rouge (alerte ModuleDescend).
+   Preuve : empire:preuve:ok{niveau="5"} vaut 1 en ce moment, empire:preuve:stable ne tient pas encore.
+   Exemple : LiteLLM vient d'être poussé, son canari est passé il y a 10 minutes et son budget d'erreur est plein :
+   PROBATION EN SERVICE ; dans 50 minutes de vert il sera EN SERVICE, sans que personne n'écrive rien.
+
 Hors échelle :
 - DÉGRADÉ = il travaille, mais rate son objectif chiffré (budget d'erreur épuisé ou alerte page en feu). Compté à part,
   jamais comme EN SERVICE.
@@ -80,7 +91,7 @@ Hors échelle :
 5. Un module arrêté ou masqué tombe au même cycle (sa preuve demarre ne tient plus) ; un module retiré ou remplacé
    sort du compte (RETIRÉ).
 6. La descente est immédiate, avec l'alerte ModuleDescend sur ntfy au même cycle. La remontée à EN SERVICE attend
-   une fenêtre complète verte.
+   une fenêtre complète verte ; pendant cette fenêtre, le module est PROBATION EN SERVICE (4.5).
 7. La seule vue est Backstage (plugin Prometheus). Tout texte qui cite un niveau le lit dans Prometheus, avec l'heure
    de la mesure. Aucun niveau n'est écrit dans le dépôt.
 8. Chaque niveau est défini par sa preuve exacte, avec un exemple qui le distingue de son voisin (section ci-dessus).
@@ -93,13 +104,15 @@ le laisse à répondre ou on le laisse à décider. Non. Il faut que ça se fass
 service tout seul, parce que c'est le but final » ; « en service, c'est le seul moment où est-ce qu'on arrête de pousser
 un module vers l'étape supérieure ».
 
-11. EN SERVICE est le seul niveau où l'on arrête de pousser un module. DÉCIDÉ, INSTALLÉ, DÉMARRÉ, RÉPOND, ILLISIBLE et
+11. EN SERVICE est le seul niveau où l'on arrête de pousser un module ; PROBATION EN SERVICE compte comme terminé
+    (Ocyan 19/12 16:05 ET), parce qu'il monte seul à EN SERVICE sans autre travail. DÉCIDÉ, INSTALLÉ, DÉMARRÉ, RÉPOND, ILLISIBLE et
     DÉGRADÉ sont des étapes, jamais un endroit où un module reste : personne ne décide de l'y laisser, personne ne pose
-    la question. La poussée est mécanique : tant que Prometheus calcule un module sous EN SERVICE pendant 10 minutes,
+    la question. La poussée est mécanique : tant que Prometheus calcule un module sous PROBATION EN SERVICE (4.5)
+    pendant 10 minutes,
     l'alerte ModuleSousEnService est en feu, et Alertmanager la donne à alertmanager-to-github
     (pfnet-research/alertmanager-to-github, module 582), qui ouvre une issue par module dans le dépôt (étiquettes
     pousse-en-service et session:<session de sa couche>, champ « session » de la fiche, « modules » par défaut). L'issue
-    se ferme seule quand le module atteint EN SERVICE et se rouvre seule s'il redescend. Seul un module RETIRÉ (décision
+    se ferme seule quand le module atteint PROBATION EN SERVICE ou EN SERVICE et se rouvre seule s'il redescend. Seul un module RETIRÉ (décision
     d'Ocyan) sort de la poussée, parce qu'il sort du calcul. La session de la couche prend l'issue et amène le module à
     l'étape suivante, jusqu'à EN SERVICE ; un module sans preuve nommée commence par sa preuve, écrite dans sa fiche.
 

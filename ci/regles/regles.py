@@ -1369,8 +1369,8 @@ def pousse_en_service(racine, fiches, regles, charte):
     if "EN SERVICE est le seul niveau où l'on arrête de pousser un module" not in charte:
         fautes.append("règle 11 : docs/CHARTE_STATUTS.md ne dit pas qu'EN SERVICE est le seul arrêt")
     alerte = [r for r in regles if r.get("alert") == "ModuleSousEnService"]
-    if not alerte or "empire:module:niveau < 5" not in alerte[0]["expr"] or "group_left(session)" not in alerte[0]["expr"]:
-        fautes.append("règle 11 : alerte ModuleSousEnService (niveau < 5, avec sa session) absente")
+    if not alerte or "empire:module:niveau < 4.5" not in alerte[0]["expr"] or "group_left(session)" not in alerte[0]["expr"]:
+        fautes.append("règle 11 : alerte ModuleSousEnService (niveau < 4.5 : sous PROBATION EN SERVICE, Ocyan 19/12 16:05 ET, avec sa session) absente")
     decides = {str(m["numero"]) for m in fiches if m["decision"] == "décidé" and "retire" not in m}
     sessions = {r["labels"]["numero"] for r in regles if r.get("record") == "empire:module:session"}
     if sessions != decides:
