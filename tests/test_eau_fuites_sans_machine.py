@@ -30,8 +30,8 @@ def _groupes(job):
 
 def test_file_nomad_ecoutee_partout_sauf_sur_le_vps():
     g = _groupes(_texte(JOB))
-    assert set(g) == {"linux", "vps", "windows"}
-    for nom in ("linux", "windows"):
+    assert set(g) == {"linux", "conteneur", "vps", "windows"}
+    for nom in ("linux", "conteneur", "windows"):
         assert '"--work-queue", "nomad"' in g[nom], nom
         assert '"--work-queue", "commun"' in g[nom], nom
     assert '"--work-queue", "nomad"' not in g["vps"]

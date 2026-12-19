@@ -20,3 +20,10 @@ nomad_adresse_locale: "http://100.64.0.3:4656"  # même port que nomad_port_http
 nomad_machine: portable
 # Docker Engine pour le pilote docker de Nomad (Ocyan 19/12 16:01Z « oh que oui »), disque borné d'abord (rôle nomad).
 nomad_docker: true
+# File Prefect du portable (issue #237, Ocyan 19/12 16:01Z « oh que oui » à Docker dans l'Ubuntu du portable) : même
+# file et même limite que l'agent Windows (Ocyan 16/12 18:53 UTC, portable 2), pour que Prefect donne chaque exécution
+# au worker libre pendant la bascule ; l'agent Windows s'arrête ensuite. prefect_conteneur : le job prefect-worker y
+# pose son worker dans l'image officielle prefecthq/prefect (groupe « conteneur », cpu_hard_limit), jamais en raw_exec.
+prefect_file: portable
+prefect_limite: 2
+prefect_conteneur: "oui"

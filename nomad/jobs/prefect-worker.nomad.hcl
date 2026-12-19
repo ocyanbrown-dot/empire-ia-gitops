@@ -23,6 +23,21 @@
 # l'enfermement. Tant que le passage root n'a pas posé ce compte, la connexion échoue et les flux gardent leurs
 # résultats sur la machine (fuites_depot.py), sans échec.
 # vps : job system, le VPS garde son propre worker (groupe « vps », sa file et commun seulement, limite 1) ([F-18]).
+# conteneur (19/12, issue #237) : client qui annonce meta.prefect_conteneur=oui (Ubuntu de WSL2 du portable). Le worker y
+# tourne dans l'image officielle prefecthq/prefect (git et Python compris), avec Docker et cpu_hard_limit : le worker et
+# les flux qu'il lance (type process, dans le même conteneur) ne dépassent jamais sa part resources.cpu. Il écoute sa file,
+# commun et nomad ; TruffleHog (flux fuites-depot de la file nomad), absent de l'image, arrive par le bloc artifact de
+# Nomad (release officielle, somme SHA-256 vérifiée) dans /local, mis devant dans le PATH.
+locals {
+  # renovate: datasource=docker depName=prefecthq/prefect
+  prefect_image = "3.9.8-python3.12@sha256:9400ea765433581a85e84dae11e2e7f8272cfbcacacfe84ce3482f0f4fcc03e6"
+  # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
+  trufflehog_version = "3.100.1"
+  # Somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt de la release, lue le 19/12 17:20Z).
+  trufflehog_sha256_version = "3.100.1"
+  trufflehog_sha256         = "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+}
+
 job "prefect-worker" {
   datacenters = ["empire"]
   type        = "system"
@@ -46,6 +61,14 @@ job "prefect-worker" {
       attribute = "${meta.prefect_file}"
       operator  = "!="
       value     = "vps"
+    }
+
+    # Un client sans binaire prefect sur l'hôte (meta.prefect_conteneur=oui) a son worker dans le groupe « conteneur ».
+    # contrainte : matériel : pas de binaire prefect sur l'hôte des clients prefect_conteneur=oui.
+    constraint {
+      attribute = "${meta.prefect_conteneur}"
+      operator  = "!="
+      value     = "oui"
     }
 
     restart {
@@ -120,6 +143,94 @@ job "prefect-worker" {
       resources {
         cpu    = 100
         memory = 300
+      }
+    }
+  }
+
+  group "conteneur" {
+    # contrainte : matériel : image Linux.
+    constraint {
+      attribute = "${attr.kernel.name}"
+      value     = "linux"
+    }
+
+    # contrainte : matériel : client sans binaire prefect sur l'hôte, qui l'annonce (meta.prefect_conteneur=oui).
+    constraint {
+      attribute = "${meta.prefect_conteneur}"
+      value     = "oui"
+    }
+
+    # contrainte : matériel : Docker installé et sain sur la machine.
+    constraint {
+      attribute = "${attr.driver.docker}"
+      value     = "1"
+    }
+
+    restart {
+      attempts = 5
+      interval = "10m"
+      delay    = "30s"
+      mode     = "delay"
+    }
+
+    task "prefect" {
+      driver       = "docker"
+      kill_signal  = "SIGINT"
+      kill_timeout = "60s"
+
+      env {
+        # Serveur Prefect de la tour par le maillage (pas de serveur sur ce client).
+        PREFECT_API_URL                    = "http://100.64.0.2:4200/api"
+        # TruffleHog de l'artifact (/local) devant le PATH de l'image (python et prefect dans /usr/local/bin).
+        PATH = "/local:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
+        PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
+        EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
+        # Stockage des résultats par sftp : même paramiko que le worker Windows (prefect-3.9.8-paramiko-5.1.0). Variable
+        # officielle de l'image prefecthq/prefect (entrypoint.sh), installée au départ du conteneur.
+        EXTRA_PIP_PACKAGES = "paramiko==5.1.0"
+      }
+
+      # TruffleHog : release officielle linux_amd64, somme vérifiée par go-getter avant décompression dans /local.
+      artifact {
+        source      = "https://github.com/trufflesecurity/trufflehog/releases/download/v${local.trufflehog_version}/trufflehog_${local.trufflehog_version}_linux_amd64.tar.gz"
+        destination = "local"
+        options {
+          checksum = "sha256:${local.trufflehog_sha256}"
+        }
+      }
+
+      # Reprise : même clé que les autres groupes, par l'environnement (voir le groupe linux).
+      template {
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/prefect-worker" -}}{{- with nomadVar "nomad/jobs/prefect-worker" -}}
+        EMPIRE_RESULTATS_CLE_B64={{ .cle_resultats.Value | base64Encode }}
+        {{- end -}}{{- end }}
+        EOT
+        destination = "secrets/resultats.env"
+        env         = true
+        perms       = "0600"
+        change_mode = "noop"
+      }
+
+      config {
+        # Plafond dur du pilote docker : le worker et ses flux ne dépassent jamais resources.cpu.
+        cpu_hard_limit = true
+        image          = "prefecthq/prefect:${local.prefect_image}"
+        # Réseau de la machine : le serveur Prefect et le stockage des résultats sont joints par le maillage (100.64.0.2).
+        network_mode = "host"
+        command      = "prefect"
+        args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",
+                "--name", "${node.unique.name}-docker", "--type", "process", "--limit", "${meta.prefect_limite}"]
+      }
+
+      # Part de départ (limite 2 flux) : se règle ensuite sur la mesure (tache_nomad:cpu_mhz:pic_1j, [F-25] point 6).
+      resources {
+        cpu        = 4000
+        memory     = 2048
+        memory_max = 6144
       }
     }
   }
