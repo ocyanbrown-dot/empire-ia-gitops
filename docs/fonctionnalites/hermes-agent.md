@@ -24,7 +24,7 @@ déclarer un trou, on cherche ici si un module qu'on a déjà fait le travail.
 | Passerelle (gateway) | process permanent : messageries, dispatcher kanban, cron | `hermes gateway`, `platforms.*` | ON (registre 1, 49) | | |
 | Plateforme WhatsApp | canal manuel d'Ocyan vers Hermes | `platforms.whatsapp` | ON (registre 49) | | |
 | Plateformes qqbot, weixin | messageries chinoises | plugins | à vérifier | registre 129 : « retirer », décision d'Ocyan 23:31 | |
-| Plateforme webhook | une requête HTTP entrante ouvre une session ; ces sessions suivent `approvals.unattended_mode` | `platforms.webhook` (clés exactes à relire) | À ACTIVER | | gate_heartbeat.sh, chaine_reel_rouges.sh, approfondissement_sujet.sh (réveil par Alertmanager ou une Automation Prefect au lieu d'un script de garde) |
+| Plateforme webhook | une requête HTTP entrante ouvre une session ; ces sessions suivent `approvals.unattended_mode` | `platforms.webhook` (route « alertes », rôle hermes_config) | ON (19/12, lot squelette 8) | | gate_heartbeat.sh, chaine_reel_rouges.sh, approfondissement_sujet.sh (réveil par Alertmanager ou une Automation Prefect au lieu d'un script de garde) |
 | API Server | point HTTP compatible OpenAI (/v1, /api/sessions) | `gateway.api_server.enabled` | OFF | registre 44 : section sans `enabled: true` ; décidé, pas encore posé | canal Claude vers Hermes (ligne 89, déjà rejetée) |
 | Cron : planification | tâches en langage naturel ou expression cron, fuseau, rattrapage | `hermes cron create`, `--timezone`, `--catch-up`, `--grace-minutes` | ON | | |
 | Cron : `--no-agent` | lance un script et livre sa sortie, zéro appel de modèle | `--script <f> --no-agent` | ON (chaine-reel-lancer, squelette-compte) | | ne remplace pas le script : il l'exécute |

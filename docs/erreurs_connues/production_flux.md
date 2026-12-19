@@ -22,3 +22,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
 | 19/12 | 11 passages du modèle en même temps au premier envoi d'Alertmanager | un groupe par alerte et machine | lot 8b : un seul groupe (verificateur), tests/test_alertes_hermes.py |
+| 19/12 | — (retrait) | gate_heartbeat.sh et approfondissement_sujet.sh remplacés par la route « alertes » | scripts retirés du dépôt et du VPS (production_flux_scripts_retires), tests/test_alertes_hermes.py::test_pieces_maison_remplacees_retirees |

@@ -177,6 +177,14 @@ pas repointé vers les sondes Gatus de la porte.
 
 ## Tâches de Hermes mises en pause (pas retirées)
 
+- `heartbeat-ame` et `approfondissement` (tâches cron de Hermes avec modèle, toutes les 30 min et toutes les 6 h) :
+  en pause le 19/12 06:47Z (`production_flux_pauses`). Leurs scripts maison `gate_heartbeat.sh` (#213) et
+  `approfondissement_sujet.sh` (#214), avec leurs essais, sont RETIRÉS le 19/12 (oui d'Ocyan 07:04Z : « tu peux retirer
+  Gate Heartbeat et tu peux retirer Approfondissement Sujet. En autant qu'on a leur remplaçant »), du dépôt (Git les
+  garde) et de ~/.hermes/scripts du VPS. Remplaçant : Prometheus (alerte SondeGatusRouge) + Alertmanager (une alerte
+  NOUVELLE, un seul groupe, 24 h entre deux relances) + la route webhook « alertes » de Hermes (rôles verite et
+  hermes_config). Preuve : analyses de la route dans heartbeat.jsonl (19/12 06:31Z et 06:32Z), 0 tâche cron de Hermes
+  avec modèle depuis 06:47Z.
 - `chaine-reel-reparer` (tâche cron de Hermes, créée par le rôle production_flux) : en pause le 17/12 par
   `hermes cron pause`, réversible par `hermes cron resume`. Raison : Ocyan 17/12 16:21 (docs/FOCUS.md), la méthode
   actuelle des Reels est obsolète et aucun lot ne la répare ni ne la contrôle. Son remplaçant : les modules en dormance,
