@@ -62,3 +62,16 @@ def test_116_travail_sloth_et_canari_relance():
     assert "gatus_results_endpoint_success" not in json.dumps(m["preuve"])
     job = open(os.path.join(RACINE, "nomad/jobs/canari-relance.nomad.hcl"), encoding="utf-8").read()
     assert "check_restart {" in job and 'port     = "sonde"' in job and "cpu_hard_limit = true" in job
+
+
+def test_228_travail_sloth_et_canari_de_charge():
+    """19/12 19:05Z : fiche 228 (Nomad Autoscaler). Rouge avant : travail « a_poser », preuves sur une sonde Gatus
+    canari-autoscaler qui n'existe pas, aucun job canari ni bloc scaling."""
+    service, slos = _slo_nomad()
+    m = _fiches()[228]
+    assert m["preuve"]["travail"] == {"sloth": [[service, "nomad-autoscaler-reaction"]]}
+    assert "nomad-autoscaler-reaction" in slos
+    assert 'exported_job=\\"canari-autoscaler\\"' in json.dumps(m["preuve"]["canari"])
+    assert "gatus_results_endpoint_success" not in json.dumps(m["preuve"])
+    job = open(os.path.join(RACINE, "nomad/jobs/canari-autoscaler.nomad.hcl"), encoding="utf-8").read()
+    assert "scaling {" in job and 'source = "prometheus"' in job and "cpu_hard_limit = true" in job
