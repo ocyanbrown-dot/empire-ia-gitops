@@ -42,6 +42,12 @@ verite_gatus_metriques: "127.0.0.1:18090"
 verite_litellm_metriques: "100.64.0.1:4000"
 # Port HTTP des agents Nomad (bind_addr sur le maillage, roles/nomad et roles/portable_windows), lu par le job nomad.
 verite_nomad_port: 4646
+# Agents Nomad sur un autre port que verite_nomad_port (19/12 19:10Z) : l'Ubuntu WSL2 du portable partage l'adresse
+# 100.64.0.3 avec l'agent Windows (réseau miroir) et écoute sur nomad_port_http (host_vars/portable_linux.yml, 4656).
+# Serveur Nomad depuis la PR 571, il est le chef du cluster à 19:00Z (etat/nomad_lecture.txt) : sans cette cible, les
+# mesures que seul le chef publie (autopilot, job_summary, raft.peers) manquent à Prometheus, et slo-nomad reste rouge.
+verite_nomad_agents_ports_propres:
+  portable_linux: "{{ hostvars['portable_linux']['maillage_ip'] }}:{{ hostvars['portable_linux']['nomad_port_http'] }}"
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 # Adresse du VPS dans le maillage Headscale (host_vars/vps.yml), pour mesurer les routes de la tour vers ntfy.
 verite_vps_maillage: "100.64.0.1"
