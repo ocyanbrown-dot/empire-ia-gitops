@@ -583,3 +583,71 @@
       register: hdd_racine_essai
       changed_when: false
       failed_when: hdd_racine_essai.rc != 0 or 'racine ok' not in hdd_racine_essai.stdout
+
+    # 19/12 (rôle nettoyage_stockage, Ocyan 16:01Z) : chaque réglage relu par son propre outil, daemon.json fusionné (les
+    # clés d'avant sont toutes encore là), Docker qui répond, et l'inventaire écrit sans échec.
+    - name: Plafond de journald relu par systemd (SystemMaxUse=1G)
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.command:
+        argv: [systemd-analyze, cat-config, systemd/journald.conf]
+      register: nt_journald
+      changed_when: false
+      failed_when: "'SystemMaxUse=1G' not in nt_journald.stdout"
+
+    - name: Nettoyage automatique d'apt relu par apt-config (7 jours)
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.command:
+        argv: [apt-config, dump, "APT::Periodic::AutocleanInterval"]
+      register: nt_apt
+      changed_when: false
+      failed_when: "'APT::Periodic::AutocleanInterval \"7\";' not in nt_apt.stdout"
+
+    - name: Fichier daemon.json fusionné, ses versions d'avant gardées à côté (lues par root)
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.shell: |
+        set -eu
+        python3 - <<'PY'
+        import glob, json
+        d = json.load(open("/etc/docker/daemon.json"))
+        gc = d["builder"]["gc"]
+        assert gc["enabled"] is True and gc["defaultKeepStorage"] == "5GB", gc
+        assert d.get("log-driver", "json-file") not in ("json-file", "local") or d["log-opts"]["max-file"], d
+        for b in glob.glob("/etc/docker/daemon.json.*~"):
+            avant = json.load(open(b))
+            assert set(avant) <= set(d), (b, sorted(set(avant) - set(d)))
+        print("fusion ok")
+        PY
+      args:
+        executable: /bin/bash
+      become: true
+      register: nt_fusion
+      changed_when: false
+      failed_when: nt_fusion.rc != 0 or 'fusion ok' not in nt_fusion.stdout
+
+    - name: Docker répond après la fusion (docker info)
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.ServerVersion{{ '}}' }}"]
+      become: true
+      register: nt_docker
+      changed_when: false
+
+    - name: Conteneurs en marche sur le runner
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.command:
+        argv: [docker, ps, -q]
+      become: true
+      register: nt_conteneurs
+      changed_when: false
+
+    - name: Inventaire écrit, sans échec ; réglages de Docker actifs quand aucun conteneur ne tournait
+      when: "'nettoyage' in lots_essai"
+      ansible.builtin.slurp:
+        src: /var/lib/empire-ia/nettoyage_instance.txt
+      register: nt_inventaire
+      failed_when: >-
+        'Inventaire du nettoyage : instance' not in (nt_inventaire.content | b64decode)
+        or 'ÉCHEC' in (nt_inventaire.content | b64decode)
+        or 'Docker builder.gc : enabled true, defaultKeepStorage 5GB' not in (nt_inventaire.content | b64decode)
+        or (nt_conteneurs.stdout | trim | length == 0
+            and 'Docker réglages actifs : oui' not in (nt_inventaire.content | b64decode))

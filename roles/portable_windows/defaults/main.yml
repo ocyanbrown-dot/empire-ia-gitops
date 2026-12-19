@@ -111,3 +111,9 @@ portable_wsl_ansible_core: "2.21.7"
 portable_wsl_depot: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
 # Adresse du client Nomad d'Ubuntu (même valeur que host_vars/portable_linux.yml, nomad_adresse_locale).
 portable_wsl_nomad_adresse: "http://100.64.0.3:4656"
+# Nettoyage du stockage (Ocyan 19/12 16:01Z, « Faire un gros clean up de tout les stockage de tout les appareils » ; « En
+# autant que docker ne prennent pas toute la place de mon stockage de portable »). Inventaire en lecture seule du côté
+# Windows (rien n'est retiré) et inventaire d'Ubuntu de WSL2 relevé par root (rôle nettoyage_stockage), recopiés sur le VPS.
+portable_nettoyage_etat: "/home/{{ utilisateur }}/empire-ia/etat/nettoyage_portable.txt"
+portable_nettoyage_etat_wsl: "/home/{{ utilisateur }}/empire-ia/etat/nettoyage_portable_linux.txt"
+portable_nettoyage_wsl_fichier: /var/lib/empire-ia/nettoyage_portable_linux.txt

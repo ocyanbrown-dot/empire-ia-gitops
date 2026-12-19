@@ -1,0 +1,75 @@
+---
+# Relevé en lecture seule, joué aussi par l'essai à blanc : RIEN n'est retiré ici. Une ligne par catégorie : taille,
+# reproductible ou non, et la commande officielle qui libérerait la place (jamais lancée par le dépôt). Ce qui n'est
+# pas un cache ni reproductible (NON) est la liste soumise à Ocyan.
+- name: Maison de l'utilisateur relevé
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ nettoyage_utilisateur }}"
+  failed_when: false
+  check_mode: false
+
+- name: Caches, journaux, paquets et dossiers de l'utilisateur (du, sans traverser de montage)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      H={{ (ansible_facts.getent_passwd | default({})).get(nettoyage_utilisateur, ['', '', '', '', '/nonexistent'])[4] | quote }}
+      o() { printf '%s\t%s\t%s\t%s\n' "$1" "${2:-0}" "$3" "$4"; }
+      t() { du -sbx "$@" 2>/dev/null | awk '{s+=$1} END {print s+0}'; }
+      echo "#df $(df -B1 --output=size,used,avail,pcent / | tail -1)"
+      echo "#journald $(journalctl --disk-usage 2>&1 | tail -1)"
+      o "apt : paquets téléchargés (/var/cache/apt)" "$(t /var/cache/apt)" "oui : cache de paquets" "apt-get clean (root)"
+      o "journald : journaux (/var/log/journal)" "$(t /var/log/journal)" \
+        "journal : historique des journaux, borné par SystemMaxUse (pas reproductible)" "journalctl --vacuum-size=<taille> (root)"
+      o "journaux texte (/var/log hors journald)" "$(( $(t /var/log) - $(t /var/log/journal) ))" \
+        "à confirmer : journaux tournés par logrotate" "logrotate (déjà planifié par Ubuntu)"
+      if command -v snap >/dev/null; then
+        snap list --all 2>/dev/null | awk 'NR > 1 && $NF ~ /disabled/ {print $1, $3}' | while read -r n r; do
+          o "snap : ancienne révision $n $r" "$(t "/var/lib/snapd/snaps/${n}_${r}.snap")" \
+            "oui : copie de retour arrière, la révision active reste" "snap remove $n --revision=$r (root)"
+        done
+      fi
+      [ -d "$H/.cache/pip" ] && o "pip : cache ($H/.cache/pip)" "$(t "$H/.cache/pip/")" "oui : cache" "pip cache purge"
+      [ -d "$H/.cache/uv" ] && o "uv : cache ($H/.cache/uv)" "$(t "$H/.cache/uv/")" "oui : cache" "uv cache clean"
+      [ -d "$H/.npm/_cacache" ] && o "npm : cache ($H/.npm/_cacache)" "$(t "$H/.npm/_cacache/")" "oui : cache" "npm cache clean --force"
+      if [ -e "$H/.cache/huggingface" ]; then
+        o "Hugging Face : modèles en cache ($(readlink -f "$H/.cache/huggingface"))" "$(t "$H/.cache/huggingface/")" \
+          "oui : re-téléchargeable (gros téléchargement)" "hf cache delete"
+      fi
+      if [ -d "$H/.cache" ]; then
+        du -bx --max-depth=1 "$H/.cache/" 2>/dev/null | sort -rn | awk -v h="$H/.cache" \
+          '$2 != h && $2 != h"/" && $2 !~ /\/(pip|uv|huggingface)$/ && $1 >= 104857600 {print $1"\t"$2}' | head -10 |
+          while IFS=$'\t' read -r s p; do
+            o "cache de ${p##*/} ($p)" "$s" "à confirmer : cache, selon l'outil qui l'a créé" "commande de nettoyage de cet outil"
+          done
+      fi
+      for d in /tmp /var/tmp; do o "fichiers temporaires ($d)" "$(t "$d")" "à confirmer : temporaires" "aucune : à vérifier avant"; done
+      if [ -d "$H" ]; then
+        du -bx --max-depth=2 "$H" 2>/dev/null | sort -rn | awk -v h="$H" -v m={{ nettoyage_seuil_dossier | int }} \
+          '$2 != h && $2 !~ /\/\.(cache|npm)(\/|$)/ && $1 >= m {print $1"\t"$2}' | head -25 |
+          while IFS=$'\t' read -r s p; do
+            o "dossier $p" "$s" "NON : pas un cache (un dossier contient ceux listés sous lui)" "aucune : décision d'Ocyan"
+          done
+      fi
+    executable: /bin/bash
+  register: nettoyage_du
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  timeout: 600
+
+- name: Docker relevé (docker system df -v, images inspectées pour leurs empreintes de registre)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "#pilote $(docker info --format '{{ '{{' }}.Driver{{ '}}' }}' 2>/dev/null)"
+      echo "#df $(timeout 300 docker system df -v --format json 2>/dev/null | tr -d '\n')"
+      docker image ls -aq --no-trunc 2>/dev/null | sort -u | xargs -r docker image inspect \
+        --format '{{ '{{' }}json .Id{{ '}}' }} {{ '{{' }}json .RepoDigests{{ '}}' }}' 2>/dev/null | sed 's/^/#image /'
+    executable: /bin/bash
+  register: nettoyage_docker_releve
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: nettoyage_dockerd is defined and nettoyage_dockerd.rc == 0
+  timeout: 400

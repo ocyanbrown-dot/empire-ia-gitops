@@ -1,0 +1,46 @@
+---
+# Réglages officiels qui bornent les caches purs, puis inventaire en lecture seule (rien n'est retiré par ce rôle).
+# Joué par le passage root de chaque machine Linux (rôle gitops_racine, --tags root), essai à blanc d'abord. Un échec
+# ici est écrit dans l'inventaire et n'arrête pas le passage root (bloc de secours) : la machine reste dans les plays
+# root qui suivent, dont la bascule du stockage de Docker de la tour (docker_data_root).
+- name: Nettoyage du stockage (réglages officiels des caches, inventaire en lecture seule)
+  block:
+    - name: Début de l'inventaire
+      ansible.builtin.set_fact:
+        nettoyage_reglages: []
+        nettoyage_echec: ""
+
+    - name: Plafond des journaux (journald) et nettoyage automatique d'apt
+      ansible.builtin.import_tasks: reglages.yml
+
+    - name: Cache de construction et journaux des conteneurs (daemon.json de Docker, fusion)
+      ansible.builtin.import_tasks: docker.yml
+
+  rescue:
+    - name: Échec noté (le passage root continue)
+      ansible.builtin.set_fact:
+        nettoyage_echec: >-
+          {{ ansible_failed_task.name | default('?') }} : {{ (ansible_failed_result.msg | default('')
+             ~ ' ' ~ ansible_failed_result.stderr | default('')) | trim | truncate(300) }}
+
+  always:
+    # Après les réglages, même s'ils ont échoué : l'inventaire est toujours relevé et écrit.
+    - name: Relevé de ce qui prend de la place (lecture seule)
+      ansible.builtin.import_tasks: releve.yml
+
+    - name: Dossier public des preuves root (0755)
+      ansible.builtin.file:
+        path: "{{ nettoyage_preuve | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Inventaire écrit (recopié sur le VPS dans etat/nettoyage_<machine>.txt)
+      ansible.builtin.template:
+        src: nettoyage.txt.j2
+        dest: "{{ nettoyage_preuve }}"
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false

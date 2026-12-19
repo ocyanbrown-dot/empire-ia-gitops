@@ -252,3 +252,8 @@
 - name: Restauration du système (VSS, protection de C:, point de restauration)
   ansible.builtin.import_tasks: restauration.yml
   tags: [restauration]
+
+# Nettoyage du stockage (Ocyan 19/12 16:01Z) : inventaire en lecture seule de Windows et d'Ubuntu de WSL2, rien retiré.
+- name: Nettoyage du stockage, inventaire en lecture seule (Windows et Ubuntu de WSL2)
+  ansible.builtin.import_tasks: nettoyage.yml
+  tags: [nettoyage]

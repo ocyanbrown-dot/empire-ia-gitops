@@ -1,0 +1,65 @@
+---
+# Nettoyage du stockage (Ocyan 19/12 16:01Z : « Faire un gros clean up de tout les stockage de tout les appareils ça
+# serait bien » ; sur le portable : « En autant que docker ne prennent pas toute la place de mon stockage de portable »).
+# Ce rôle ne retire rien lui-même. Il pose seulement les réglages officiels qui gardent les caches purs à une taille
+# bornée (journald, apt, cache de construction de Docker, journaux des conteneurs), et il relève en lecture seule ce
+# qui prend de la place, catégorie par catégorie, avec la commande officielle qui la libérerait. Tout ce qui n'est pas
+# un cache ou n'est pas reproductible est listé pour la décision d'Ocyan, jamais retiré.
+# Base d'erreurs connues : docs/erreurs_connues/nettoyage_stockage.md.
+
+# Inventaire écrit par root (lisible par godadmin), recopié sur le VPS dans etat/nettoyage_<machine>.txt : par le rôle
+# eau_top pour le VPS et la tour, par le rôle portable_windows pour l'Ubuntu de WSL2 (lu par wsl.exe).
+nettoyage_preuve: "/var/lib/empire-ia/nettoyage_{{ inventory_hostname }}.txt"
+# Compte dont les caches (~/.cache, ~/.npm) sont relevés : celui du système Empire IA sur chaque machine.
+nettoyage_utilisateur: "{{ utilisateur }}"
+
+# journald (systemd, journald.conf(5)) : SystemMaxUse plafonne la place des journaux sur disque ; journald retire
+# lui-même les plus vieux fichiers archivés au-delà. Sans réglage, la limite est 10 % du système de fichiers, plafonnée
+# à 4 Gio. VPS (SSD de 96 Go à 87 %) et tour (SSD de 116 Go à 85-88 %) : 1 Gio ; Ubuntu de WSL2 : 500 Mio.
+nettoyage_journald_max_defaut: 1G
+nettoyage_journald_max:
+  portable_linux: 500M
+nettoyage_journald_dropin: /etc/systemd/journald.conf.d/60-empire-nettoyage.conf
+
+# apt (apt.systemd.daily, lancé par apt-daily-upgrade.timer d'Ubuntu) : « apt-get autoclean » tous les N jours retire
+# les paquets téléchargés qui ne peuvent plus être téléchargés (remplacés par une version plus récente). Les paquets
+# encore téléchargeables restent (« apt-get clean », qui les retire tous, est seulement listé dans l'inventaire).
+nettoyage_apt_autoclean_jours: 7
+nettoyage_apt_conf: /etc/apt/apt.conf.d/52empire-nettoyage
+
+# Docker (doc « Build garbage collection » et dockerd « daemon configuration file ») : ramasse-miettes du cache de
+# construction (builder.gc), taille gardée par machine. Le cache de construction est reproductible par définition
+# (il se reconstruit au prochain docker build). VPS : 2 Go (disque plein) ; tour : 5 Go (5,6 Go relevés le 19/12, 0
+# actif) ; Ubuntu de WSL2 : 5 Go.
+nettoyage_builder_garde_defaut: 5GB
+nettoyage_builder_garde:
+  vps: 2GB
+  tour: 5GB
+  portable_linux: 5GB
+# Journaux des conteneurs hors Nomad (compose de LiteLLM sur le VPS, de Langfuse sur la tour) : rotation du pilote
+# json-file. Les conteneurs de Nomad ont déjà la leur (pilote docker de Nomad : max-file 2, max-size 2m par défaut).
+# Pris seulement par les conteneurs créés après le redémarrage de Docker (doc « Configure logging drivers »).
+nettoyage_docker_journaux:
+  max-size: 10m
+  max-file: "3"
+nettoyage_docker_json: /etc/docker/daemon.json
+# Pilotes de journaux qui comprennent max-size et max-file : la rotation n'est ajoutée qu'avec eux (sinon rien).
+nettoyage_docker_pilotes_rotation: [json-file, local]
+# Coordination avec le rôle docker_data_root (tour) : pendant sa bascule (Docker arrêté), daemon.json n'est pas touché.
+nettoyage_docker_bascule: /var/lib/empire-docker-data-root/arret_en_cours
+# Les réglages de daemon.json ne sont lus qu'au démarrage de dockerd. Docker n'est redémarré par ce rôle que s'il n'a
+# AUCUN conteneur en marche (rien ne s'arrête) ; sinon le réglage attend le prochain démarrage de Docker (sur la tour,
+# celui de la bascule du rôle docker_data_root), et l'inventaire dit « en attente ». Redémarrer Docker sur le VPS
+# arrêterait LiteLLM, Gatus et les autres conteneurs : jamais fait sans le oui d'Ocyan.
+nettoyage_docker_redemarrer_si_vide: true
+
+# Sparse VHD de WSL2 (wsl --manage <distro> --set-sparse true, .wslconfig [experimental] sparseVhd=true) : NON posé,
+# raison écrite (fonction laissée éteinte exprès, docs/erreurs_connues/nettoyage_stockage.md lignes 7 à 9). Microsoft a
+# désactivé ce mode à cause de corruptions possibles (il demande --allow-unsafe, microsoft/WSL#13075) ; un disque sparse
+# est corrompu quand le disque de Windows se remplit (microsoft/WSL#41837), or celui du portable est à 85 % ; et il ne
+# rend pas toute la place (microsoft/WSL#42179). La place se rend à Windows par la commande hors ligne listée dans
+# l'inventaire du portable, une fois, sur décision d'Ocyan.
+nettoyage_wsl_sparse: false
+
+# Relevé : un dossier de l'utilisateur hors cache est listé à partir de cette taille (512 Mio).
+nettoyage_seuil_dossier: 536870912

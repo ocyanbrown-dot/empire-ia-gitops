@@ -161,3 +161,22 @@
     mode: "0644"
   delegate_to: vps
   changed_when: false
+
+# 19/12 16:01Z (Ocyan : « Faire un gros clean up de tout les stockage de tout les appareils ça serait bien ») : l'inventaire
+# du nettoyage est relevé par root (rôle nettoyage_stockage, passage root, lecture seule : journald, apt, Docker, caches
+# de l'utilisateur, et la liste de ce qui n'est pas un cache pour la décision d'Ocyan). Root l'écrit hors de la maison de
+# godadmin (/var/lib/empire-ia, 0644) ; recopié ici sur le VPS à chaque passage, sans sudo.
+- name: Inventaire du nettoyage relevé par root (lu sans sudo)
+  ansible.builtin.slurp:
+    src: "/var/lib/empire-ia/nettoyage_{{ inventory_hostname }}.txt"
+  register: eau_nettoyage
+  failed_when: false
+
+- name: Inventaire du nettoyage recopié sur le VPS (etat/nettoyage_<machine>.txt)
+  ansible.builtin.copy:
+    content: "{{ eau_nettoyage.content | b64decode }}"
+    dest: "{{ dossier_empire }}/etat/nettoyage_{{ inventory_hostname }}.txt"
+    mode: "0644"
+  delegate_to: vps
+  changed_when: false
+  when: (eau_nettoyage.content | default('')) | length > 0

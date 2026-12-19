@@ -1,0 +1,94 @@
+{#- Inventaire du nettoyage (rôle nettoyage_stockage). Lecture seule : rien n'est retiré par le dépôt. -#}
+{%- macro octets(s) -%}
+{%- set m = (s | default('') | string | trim) | regex_search('^([0-9.]+)\\s*([kKMGT]?B)$', '\\1', '\\2') -%}
+{%- if m -%}{{ ((m[0] | float) * {'B': 1, 'kB': 1000, 'KB': 1000, 'MB': 1000000, 'GB': 1000000000, 'TB': 1000000000000}[m[1]]) | int }}
+{%- else -%}0{%- endif -%}
+{%- endmacro -%}
+{%- set ns = namespace(lignes=[], digests={}, utilisees=0, utilisees_octets=0) -%}
+{%- set du = nettoyage_du.stdout_lines | default([]) if nettoyage_du is defined else [] -%}
+{%- for l in du if not l.startswith('#') and l.count('\t') >= 3 -%}
+{%- set c = l.split('\t') -%}
+{%- set ns.lignes = ns.lignes + [{'cat': c[0], 'o': c[1] | int, 'rep': c[2], 'cmd': c[3]}] -%}
+{%- endfor -%}
+{%- set dl = (nettoyage_docker_releve.stdout_lines | default([])) if nettoyage_docker_releve is defined else [] -%}
+{%- set pilote = dl | select('match', '^#pilote ') | map('regex_replace', '^#pilote ', '') | first | default('') -%}
+{%- set dfj = dl | select('match', '^#df ') | map('regex_replace', '^#df ', '') | first | default('') -%}
+{%- set df = (dfj | from_json) if dfj | trim | length > 0 else {} -%}
+{%- for l in dl | select('match', '^#image ') -%}
+{%- set p = l | regex_search('^#image ("[^"]*") (.*)$', '\\1', '\\2') -%}
+{%- if p -%}{%- set ns.digests = ns.digests | combine({p[0] | from_json: (p[1] | from_json) or []}) -%}{%- endif -%}
+{%- endfor -%}
+{%- set containerd = pilote | length > 0 and pilote != 'overlay2' -%}
+{%- for i in df.get('Images', []) -%}
+{%- set taille = octets(i.UniqueSize if i.UniqueSize not in ['N/A', ''] else i.Size) | int -%}
+{%- set nom = i.Repository ~ ':' ~ i.Tag -%}
+{%- if (i.Containers | default('0') | string) not in ['0', 'N/A'] -%}
+{%- set ns.utilisees = ns.utilisees + 1 -%}{%- set ns.utilisees_octets = ns.utilisees_octets + taille -%}
+{%- else -%}
+{%- set dg = ns.digests.get(i.ID, []) -%}
+{%- if containerd -%}
+{%- set rep = "à confirmer : magasin d'images de containerd (empreinte locale, pas une preuve de registre)" -%}
+{%- elif dg | length > 0 and i.Tag != '<none>' -%}
+{%- set rep = 'oui : re-tirable par étiquette ' ~ nom -%}
+{%- elif dg | length > 0 -%}
+{%- set rep = 'oui : re-tirable par empreinte ' ~ dg[0] -%}
+{%- elif i.Tag == '<none>' -%}
+{%- set rep = "NON : construite ici, sans étiquette ni empreinte de registre" -%}
+{%- else -%}
+{%- set rep = "NON : construite ici (aucune empreinte de registre)" -%}
+{%- endif -%}
+{%- set ns.lignes = ns.lignes + [{'cat': 'Docker image inutilisée ' ~ nom ~ ' (' ~ i.ID[7:19] ~ ', créée ' ~ i.CreatedAt[:10] ~ ')',
+                                  'o': taille, 'rep': rep, 'cmd': 'docker image rm ' ~ i.ID[7:19]}] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- for c in df.get('Containers', []) if c.State != 'running' -%}
+{%- set ns.lignes = ns.lignes + [{'cat': 'Docker conteneur arrêté ' ~ c.Names ~ ' (image ' ~ c.Image ~ ', ' ~ c.Status ~ ')',
+                                  'o': octets(c.Size) | int, 'rep': 'NON : couche écrite du conteneur (données possibles)',
+                                  'cmd': 'docker container rm ' ~ c.Names}] -%}
+{%- endfor -%}
+{%- for v in df.get('Volumes', []) if (v.Links | default('0') | string) == '0' -%}
+{%- set ns.lignes = ns.lignes + [{'cat': 'Docker volume sans conteneur ' ~ v.Name, 'o': octets(v.Size) | int,
+                                  'rep': 'NON : données de volume', 'cmd': 'docker volume rm ' ~ v.Name}] -%}
+{%- endfor -%}
+{%- set cache = df.get('BuildCache', []) | selectattr('InUse', 'equalto', 'false') | list -%}
+{%- if df | length > 0 -%}
+{%- set ns.cache = 0 -%}
+{%- for b in cache -%}{%- set ns.cache = ns.cache + (octets(b.Size) | int) -%}{%- endfor -%}
+{%- set ns.lignes = ns.lignes + [{'cat': 'Docker cache de construction inutilisé (' ~ (cache | length) ~ ' entrées)', 'o': ns.cache,
+                                  'rep': 'oui : cache de construction', 'cmd': 'docker builder prune (ou le ramasse-miettes builder.gc)'}] -%}
+{%- endif -%}
+{%- set classes = [['oui', 'Caches et copies reproductibles (oui)'],
+                   ['journal', 'Journaux (bornés par le réglage officiel, pas reproductibles)'],
+                   ['à confirmer', 'À confirmer (probablement des caches, outil à lire avant)'],
+                   ['NON', "Pas un cache ni reproductible : liste pour la décision d'Ocyan (rien n'est retiré)"]] -%}
+{%- set dfl = (du | select('match', '^#df ') | first | default('#df ')).split()[1:] -%}
+Inventaire du nettoyage : {{ inventory_hostname }}, relevé par root le {{ now(utc=true, fmt='%Y-%m-%d %H:%M:%SZ') }} (lecture seule, rien n'est retiré)
+{% if dfl | length >= 4 %}
+Disque / : {{ dfl[1] | int | filesizeformat }} utilisés sur {{ dfl[0] | int | filesizeformat }} ({{ dfl[3] }}), {{ dfl[2] | int | filesizeformat }} libres
+{% endif %}
+journald (journalctl --disk-usage) : {{ (du | select('match', '^#journald ') | first | default('#journald ?'))[10:] }}
+Docker : {{ ('pilote ' ~ pilote ~ ('' if not containerd else " (magasin de containerd)")) if pilote else 'absent ou illisible' }}{% if ns.utilisees > 0 %} ; images utilisées par un conteneur : {{ ns.utilisees }} ({{ ns.utilisees_octets | filesizeformat }}, gardées){% endif %}
+
+Format : catégorie | taille | reproductible ? | commande officielle qui libérerait la place (jamais lancée par le dépôt)
+{% for cl in classes %}
+{% set lignes = ns.lignes | selectattr('rep', 'match', '^' ~ cl[0]) | sort(attribute='o', reverse=true) | list %}
+
+== {{ cl[1] }} : {{ lignes | map(attribute='o') | sum | filesizeformat }} ==
+{% for l in lignes %}
+{{ l.cat }} | {{ l.o | filesizeformat }} | {{ l.rep }} | {{ l.cmd }}
+{% else %}
+(rien)
+{% endfor %}
+{% endfor %}
+
+== Réglages de nettoyage automatique (outils officiels) ==
+{% for r in nettoyage_reglages | default([]) %}
+{{ r }}
+{% endfor %}
+{% if inventory_hostname == 'portable_linux' %}
+WSL2 sparse VHD : {{ 'posé' if nettoyage_wsl_sparse | bool else 'non posé, exprès (corruption possible, --allow-unsafe exigé ; microsoft/WSL#13075, #41837, #42179)' }}
+{% endif %}
+{% if nettoyage_echec | default('') | length > 0 %}
+
+ÉCHEC du rôle ce passage (le passage root a continué) : {{ nettoyage_echec }}
+{% endif %}
