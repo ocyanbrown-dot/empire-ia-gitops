@@ -111,3 +111,14 @@ def test_cle_inscription_par_identifiant():
     t = _texte("roles/headscale_serveur/tasks/cle.yml")
     assert "--user {{ headscale_utilisateur_id }}" in t and "--reusable" in t  # headscale#2602, #3371
     assert "--tags" not in t
+
+
+def test_dossiers_des_complements_crees_avant():
+    """Sur une machine neuve, ni caddy.service.d ni nomad.service.d n'existent ; copy et template ne créent pas le
+    dossier parent."""
+    for role, dossier, fichier in (("headscale_serveur", "caddy.service.d", "caddy.yml"),
+                                   ("nomad", "nomad.service.d", "main.yml")):
+        t = _texte("roles/%s/tasks/%s" % (role, fichier))
+        i = t.index("path: /etc/systemd/system/%s\n" % dossier)
+        assert "state: directory" in t[i:i + 80]
+        assert i < t.index("/etc/systemd/system/%s/" % dossier)
