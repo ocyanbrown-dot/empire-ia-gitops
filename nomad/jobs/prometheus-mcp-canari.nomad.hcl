@@ -1,0 +1,73 @@
+# 585 serveur MCP du projet Prometheus : canari de bout en bout (charte, niveau 5 condition d ; issue #238).
+# Toutes les 10 min, MCP Inspector en ligne de commande (modelcontextprotocol/inspector, MIT, client officiel du projet
+# MCP) appelle l'outil build_info du serveur par le maillage, comme Hermes (outil que Hermes n'appelle pas : l'appel du
+# canari se lit seul). Le serveur compte l'appel lui-même (prom_mcp_tool_call_duration_seconds et
+# prom_mcp_tool_calls_failed_total, étiquette tool_name) ; Prometheus le lit : preuve canari de la fiche 585.
+# Le cache npm de chaque machine garde le paquet entre deux exécutions (téléchargé une fois par version).
+
+locals {
+  # renovate: datasource=npm depName=@modelcontextprotocol/inspector
+  inspector_version = "2.20.0"
+  # renovate: datasource=docker depName=node
+  node_image = "24.24.0-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d"
+}
+
+job "prometheus-mcp-canari" {
+  datacenters = ["empire"]
+  type        = "batch"
+  priority    = 30
+
+  periodic {
+    crons            = ["*/10 * * * *"]
+    time_zone        = "America/Toronto"
+    prohibit_overlap = true
+  }
+
+  group "canari" {
+    # contrainte : plafond : VPS 55 % ([F-29]) ; le paquet npm et node ne tournent que sur la tour ou le portable
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
+    # contrainte : matériel : image Docker (pilote docker sain sur la machine)
+    constraint {
+      attribute = "${attr.driver.docker}"
+      value     = "1"
+    }
+
+    restart {
+      attempts = 0
+      mode     = "fail"
+    }
+
+    reschedule {
+      attempts  = 0
+      unlimited = false
+    }
+
+    task "appel-query" {
+      driver       = "docker"
+      kill_timeout = "10s"
+
+      config {
+        image = "node:${local.node_image}"
+        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part.
+        cpu_hard_limit = true
+        # Réseau de l'hôte : le serveur MCP écoute sur l'adresse du maillage 100.64.0.2:8021 (job prometheus-mcp).
+        network_mode = "host"
+        volumes      = ["/var/cache/empire-npm:/root/.npm"]
+        command      = "npx"
+        args = ["--yes", "@modelcontextprotocol/inspector@${local.inspector_version}", "--cli",
+                "http://100.64.0.2:8021/mcp", "--transport", "http",
+                "--method", "tools/call", "--tool-name", "build_info"]
+      }
+
+      resources {
+        cpu    = 200
+        memory = 256
+      }
+    }
+  }
+}
