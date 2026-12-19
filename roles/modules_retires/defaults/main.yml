@@ -30,3 +30,21 @@ modules_retires_lignes: []
 
 # Chemin qui n'existe jamais : la condition de la surcharge retire.conf n'est jamais vraie, le module retiré ne démarre plus.
 modules_retires_condition: /empire-ia-module-retire-ne-demarre-plus
+# Ocyan 19/12 17:47Z (« pour tout ce qui est module maison, on est censé le remplacer par son module officiel le plus
+# qualitatif, puis ensuite de le supprimer ») : programmes maison posés hors du dépôt. Leurs unités systemd --user sont
+# trouvées par le chemin du programme (ExecStart, comme le rôle inventaire_maison), arrêtées, désactivées, empêchées de
+# redémarrer (même surcharge que ci-dessus), puis le programme est retiré (chemin relatif à ~ ; l'historique git de
+# ~/empire-ia garde la version d'avant). Remplaçant écrit pour chacun (FOCUS point 5, jamais retiré sans suite).
+modules_retires_programmes:
+  - chemin: empire-ia/vole/lot-41-50/pointer.sh
+    remplacant: >-
+      sondes HTTP du groupe modules de Gatus (TwiN/gatus) et battements poussés par le vrai programme, comme les
+      pointeurs 1-10 et 21-30 retirés le 18/12 ; ses lignes 41 et 46 vérifiaient litellm-glm, retiré le 17/12
+  - chemin: empire-ia/vole/prefect_departs/battement_flow_prefect.py
+    remplacant: >-
+      canari de Prefect sur la file de chaque worker (rôle prefect_worker) et Prefect Automations (rôle verite) ; il
+      lançait un run du pool claude-tache (retiré) et poussait l03-flow-prefect, battement retiré le 18/12
+  - chemin: empire-ia/scripts/gabarit_brief.py
+    remplacant: >-
+      kanban de Hermes (cartes avec contrat de fin) et issues GitHub par github-mcp-server ; seul appelant restant, la
+      tâche approfondissement, en pause (#214) et bloquée par approvals.deny ([R-04]) ; strangler-executeur retirée (PR 551)

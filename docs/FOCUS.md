@@ -25,10 +25,13 @@ Règles de travail qui vont avec :
   montre le travail attendu et absent). L'arrêt d'une pièce n'est pas une preuve : il faut d'abord vérifier si un
   autre module fait ce travail et si ce travail est attendu en ce moment. Ocyan 17/12 16:09 : « je ne publie même plus
   de vidéos depuis presque 2 semaines… eversell n'est pas brisé » (un TROU avait été annoncé comme des ventes perdues).
-- [F-11] La méthode actuelle de fabrication des Reels est obsolète. Ocyan 17/12 16:21 : « mais t'occupes pas de ça la toi.
-  les modules en dormance vont tout savoir quoi faire une fois en place. le procéder d'en ce moment pour les reels est
-  obsolète. concentre toi sur le focus ». Aucun lot ne répare ni ne contrôle la chaîne Reel actuelle ; ses verdicts
-  restent des données (verdicts_ocyan.jsonl). Ce sont les modules en dormance, une fois EN SERVICE, qui la remplacent.
+- [F-11] (Corrigé le 19/12 17:56Z par Ocyan.) La chaîne Reel n'a jamais été interdite. Ocyan 19/12 17:56Z : « Pour la
+  chaîne Reel, je t'ai jamais interdit d'y toucher. J'ai dit que je voulais qu'on se calme. Tout ce qui était maison pour
+  le remplacer le plus vite possible. » Ses mots du 17/12 16:21 (« t'occupes pas de ça la toi [...] le procéder d'en ce
+  moment pour les reels est obsolète. concentre toi sur le focus ») voulaient dire : pas de réparation à la main de la
+  méthode actuelle, on se calme. Chaque pièce maison de la chaîne Reel est remplacée par son module officiel le plus
+  qualifié (remplaçant prouvé d'abord, puis la pièce retirée, [F-17]), comme partout ailleurs ; Ocyan valide les Reels
+  dans son canal ; ses verdicts restent des données (verdicts_ocyan.jsonl).
 - [F-12] (Périmètre remplacé le 18/12 18:54Z par [F-17].) Ocyan 18/12 07:49Z, seul périmètre jusqu'à ce que les quatre
   soient EN SERVICE (charte, niveau 5) : « Il faut
   donc prioriser l'eau, le python ouvert en tout temps, + jouer seul le module touché + le squelette. That's it! (Les
@@ -71,8 +74,8 @@ Règles de travail qui vont avec :
   lot du module officiel qui la remplace : le remplaçant prouvé EN SERVICE d'abord, puis la pièce arrêtée et
   supprimée (historique git seulement). Chaque installation et chaque job lourd est placé par Nomad selon la place
   libre (tour et portable sur secteur jusqu'à 85 %, VPS sous 30 %, [F-18]) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
-  lecture en direct sur 15 min). [F-11] et [F-13] restent : rien sur la chaîne Reel actuelle, jamais tous les rôles
-  rejoués d'un coup.
+  lecture en direct sur 15 min). [F-13] reste : jamais tous les rôles rejoués d'un coup ; la chaîne Reel suit la même règle ([F-11], corrigé
+  le 19/12 17:56Z).
 - [F-18] (Plafond du VPS relevé à 55 % le 19/12 16:37Z par [F-29].) Ocyan 18/12 19:23Z, plafonds de CPU de l'eau (toutes les CPU de chaque machine confondues) : « la charge du
   CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC
   portable peut également monter à 85. » Remplace la cible « VPS sous 25 % » et la règle « écart sous 30 points »
