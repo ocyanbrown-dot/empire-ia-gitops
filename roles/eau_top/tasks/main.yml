@@ -41,6 +41,13 @@
     dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py"
     mode: "0755"
 
+- name: Script de lecture du swap (rôle atop, swap_cause.py ; sur le VPS en lecture seule)
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../atop/files/swap_cause.py"
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/swap_cause.py"
+    mode: "0755"
+  when: inventory_hostname == 'vps'
+
 - name: Essai du script de la cause sans systemd
   ansible.builtin.command:
     argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py", --tester]

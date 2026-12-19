@@ -11,4 +11,8 @@ TimeoutStartSec=90
 # Swap (Ocyan 18/12 14:03Z) : le rapport de root (rôle atop, swap_cause.py) est recopié dans etat/swap_tour.txt du VPS
 # (dossier monté), seulement s'il est plus récent. Absent = rien à faire.
 ExecStartPost=-/bin/sh -c 'test -r /var/log/empire-swap/swap_{{ inventory_hostname }}.txt && cp -u /var/log/empire-swap/swap_{{ inventory_hostname }}.txt %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt || true'
+{% else %}
+# Swap du VPS (coordination 19/12 04:46Z, 86 %) : qui le tient (VmSwap de /proc) et quand il s'est rempli (atopsar des 3
+# derniers jours), en LECTURE SEULE, sans root et sans vidage (« ne pas vider à la main ») -> etat/swap_vps.txt.
+ExecStartPost=-/bin/sh -c '/usr/bin/python3 %h/.local/libexec/empire-ia/swap_cause.py --machine {{ inventory_hostname }} > %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf 2>&1 && mv -f %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt'
 {% endif %}
