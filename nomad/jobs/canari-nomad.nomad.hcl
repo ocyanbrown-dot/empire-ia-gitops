@@ -62,6 +62,13 @@ job "canari-nomad" {
         cpu    = 20
         memory = 32
       }
+
+      # Journaux tenus sous le disque de 10 Mo (défaut de Nomad : 10 x 10 Mo = 100 Mo, plan refusé le 19/12 18:59Z,
+      # docs/erreurs_connues/nomad.md).
+      logs {
+        max_files     = 1
+        max_file_size = 1
+      }
     }
   }
 }
