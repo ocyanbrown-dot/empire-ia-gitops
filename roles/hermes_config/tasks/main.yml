@@ -403,3 +403,18 @@
     content: "{{ hermes_session_cloud }}\n"
     dest: "/home/{{ utilisateur }}/empire-ia/config/session_cloud_hermes"
     mode: "0644"
+
+# Ocyan 19/12 16:01Z (« check tt ça ») : les plugins actifs de Hermes sont ceux déclarés au dépôt (hermes_plugins_actifs,
+# contrôlés par Conftest : catalogue officiel ou pièce maison citée par son issue). Lecture seule : un plugin activé hors
+# du dépôt, ou un plugin déclaré qui n'est plus actif, fait échouer le rôle avec son nom ; rien n'est réécrit.
+- name: Plugins actifs de Hermes = ceux déclarés au dépôt (catalogue officiel ou pièce maison suivie)
+  ansible.builtin.assert:
+    that:
+      - hermes_plugins_vivants | sort == hermes_plugins_actifs | map(attribute='nom') | sort
+    fail_msg: >-
+      Plugins actifs hors du dépôt : {{ hermes_plugins_vivants | difference(hermes_plugins_actifs | map(attribute='nom')) }} ;
+      déclarés mais pas actifs : {{ hermes_plugins_actifs | map(attribute='nom') | difference(hermes_plugins_vivants) }}
+    quiet: true
+  vars:
+    hermes_plugins_vivants: "{{ ((hermes_actuel.plugins | default({}, true)).enabled | default([], true)) | list }}"
+

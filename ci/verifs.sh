@@ -94,6 +94,13 @@ PY
   # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
   # est refusée ; chaque test statique est joué ; chaque échantillon volontairement fautif doit être refusé.
   "$d/conftest" test --policy policy/hermes_vps site.yml
+  # Plugins de Hermes (Ocyan 19/12 16:01Z) : catalogue officiel ou pièce maison citée par son issue ; un témoin avec un
+  # plugin du palier community doit être refusé.
+  "$d/conftest" test --policy policy/hermes_plugins roles/hermes_config/defaults/main.yml
+  printf 'hermes_plugins_paliers_admis: [official, verified]\nhermes_plugins_actifs:\n  - {nom: temoin, origine: "catalog:community"}\n' > "$d/temoin_plugins.yml"
+  if "$d/conftest" test --policy policy/hermes_plugins "$d/temoin_plugins.yml" >/dev/null 2>&1; then
+    echo "::error title=échantillon fautif accepté::plugin community passe policy/hermes_plugins : la politique ne teste rien"; return 1
+  fi
   python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
   "$d/conftest" test --policy policy/regles "$d/regles.json"
   python3 ci/regles/regles.py verifier

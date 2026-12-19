@@ -124,6 +124,27 @@ hermes_skills_pocock_dossier: "/home/{{ utilisateur }}/empire-ia/skills/mattpoco
 hermes_skills_racine: "/home/{{ utilisateur }}/empire-ia/skills"
 hermes_skills_addy_dossier: "{{ hermes_skills_racine }}/addyosmani"
 
+# Plugins actifs de Hermes (plugins.enabled de config.yaml, lu sur le VPS le 19/12 à 11:30 ET), avec leur origine.
+# Ocyan 19/12 07:49Z (« plugins officiels ratés ») et 16:01Z (« check tt ça ») : chaque plugin vient du catalogue
+# officiel de Hermes (plugin-catalog/<nom>.yaml de NousResearch/hermes-agent, palier official ou verified, posé par les
+# mainteneurs de Nous) ; un plugin maison n'est admis qu'en attente de son remplaçant, cité par son issue ([F-27]).
+# Conftest (policy/hermes_plugins) refuse tout autre plugin ; le rôle compare cette liste au config.yaml vivant (dérive
+# lue, rien n'est écrit) et échoue si elles diffèrent. Ajouter un plugin = l'écrire ici d'abord.
+hermes_plugins_actifs:
+  - {nom: google, origine: "catalog:official"}
+  - {nom: hermes-mobile-app-connector, origine: "catalog:official"}
+  - {nom: langfuse, origine: "catalog:official"}
+  - {nom: qqbot, origine: "catalog:official"}
+  - {nom: weixin, origine: "catalog:official"}
+  # Garde de sortie (crochet transform_llm_output, ADR 0013, rôle hermes_plugins) : remplaçant, la garde de sortie de
+  # la porte LLM unique ([F-23], LiteLLM derrière agentgateway).
+  - {nom: empire-garde-sortie, origine: maison, issue: "#19"}
+  # Commande /glm (une réponse de GLM flash sans changer le cerveau de la session) : remplaçant à confirmer, la commande
+  # native /model de Hermes sur le fournisseur ghost déjà déclaré dans providers.
+  - {nom: empire-glm, origine: maison, issue: "#19"}
+# Paliers du catalogue de Hermes admis : official (maintenu par NousResearch) et verified (vérifié par Nous comme venant
+# de l'éditeur du produit) ; community est refusé (doc plugin-catalog.md de Hermes, champ tier).
+hermes_plugins_paliers_admis: [official, verified]
 hermes_reglages:
   skills:
     index_desc_limit: 200
