@@ -1381,16 +1381,16 @@
    "sonde_canari": "canari-gatus",
    "preuve": {
     "installe": {
-     "promql": "count(up{job=\"gatus\"} == 1)",
-     "source": "count(up{job=\"gatus\"})"
+     "promql": "count(max_over_time(up{job=\"gatus\"}[90s]) == 1)",
+     "source": "count(max_over_time(up{job=\"gatus\"}[90s]))"
     },
     "demarre": {
-     "promql": "count(up{job=\"gatus\"} == 1)",
-     "source": "count(up{job=\"gatus\"})"
+     "promql": "count(max_over_time(up{job=\"gatus\"}[90s]) == 1)",
+     "source": "count(max_over_time(up{job=\"gatus\"}[90s]))"
     },
     "repond": {
-     "promql": "count(up{job=\"gatus\"} == 1)",
-     "source": "count(up{job=\"gatus\"})"
+     "promql": "count(max_over_time(up{job=\"gatus\"}[90s]) == 1)",
+     "source": "count(max_over_time(up{job=\"gatus\"}[90s]))"
     },
     "travail": {
      "sloth": [
@@ -1402,7 +1402,7 @@
     },
     "canari": {
      "promql": "count(sum(increase(gatus_results_total{name=\"canari-gatus-panne\",success=\"true\"}[1h])) > 0)",
-     "source": "max(up{job=\"gatus\"} == 1)"
+     "source": "max(max_over_time(up{job=\"gatus\"}[90s]) == 1)"
     },
     "remontee": "1h"
    }
@@ -3156,16 +3156,16 @@
    "sonde_canari": "canari-ntfy",
    "preuve": {
     "installe": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
+     "promql": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]) == 1)",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]))"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
+     "promql": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]) == 1)",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]))"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ntfy\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"ntfy\"})"
+     "promql": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]) == 1)",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"ntfy\"}[90s]))"
     },
     "travail": {
      "sloth": [
@@ -3177,7 +3177,7 @@
     },
     "canari": {
      "promql": "count(max_over_time(probe_success{job=\"canari-ntfy\"}[1h]) == 1)",
-     "source": "count(probe_success{job=\"canari-ntfy\"})"
+     "source": "count(last_over_time(probe_success{job=\"canari-ntfy\"}[90s]))"
     },
     "remontee": "1h"
    }
@@ -13432,8 +13432,8 @@
      "nomad": "verite-alertmanager"
     },
     "repond": {
-     "promql": "count(up{job=\"alertmanager\"} == 1)",
-     "source": "count(up{job=\"alertmanager\"})"
+     "promql": "count(max_over_time(up{job=\"alertmanager\"}[90s]) == 1)",
+     "source": "count(max_over_time(up{job=\"alertmanager\"}[90s]))"
     },
     "travail": {
      "sloth": [
@@ -13445,7 +13445,7 @@
     },
     "canari": {
      "promql": "count((sum(increase(alertmanager_notifications_total{integration=\"webhook\"}[1h])) - sum(increase(alertmanager_notifications_failed_total{integration=\"webhook\"}[1h]))) > 0)",
-     "source": "max(up{job=\"alertmanager\"} == 1)"
+     "source": "max(max_over_time(up{job=\"alertmanager\"}[90s]) == 1)"
     },
     "remontee": "1h"
    }

@@ -286,3 +286,46 @@ tests:
               summary: >-
                 Prefect worker tour-1, pool « tour » (module 20) vient de descendre au niveau 4
                 (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE, 5 EN SERVICE).
+  # Socle point 6 (les alertes), constat du 19/12 18:33:30Z et 19:55:00Z : une seule collecte de Gatus ratée (30 s,
+  # up{job="gatus"}=0, séries de Gatus périmées) faisait tomber Gatus (28) et ntfy (74) de EN SERVICE à DÉCIDÉ et
+  # envoyait ModuleDescend. Leurs preuves lisent maintenant la dernière mesure des 90 s : une collecte ratée ne change
+  # rien ; Gatus vraiment arrêté (3 collectes ratées) fait descendre les deux au cycle suivant les 90 s.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="gatus",machine="vps"}'
+        values: '1x189 0 1x9 0x20'
+      - series: 'gatus_results_endpoint_success{name="ntfy"}'
+        values: '1x189 stale 1x9 stale'
+      - series: 'gatus_results_total{name="canari-gatus-panne",success="true"}'
+        values: '0+1x189 stale 191+1x9 stale'
+      - series: 'probe_success{job="canari-ntfy"}'
+        values: '1x220'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="gatus",sloth_slo="gatus-mesure"}'
+        values: '1x220'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="gatus",sloth_slo="gatus-mesure"}'
+        values: '0x220'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="ntfy",sloth_slo="ntfy-publication"}'
+        values: '1x220'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="ntfy",sloth_slo="ntfy-publication"}'
+        values: '0x220'
+    promql_expr_test:
+      # 95 min : collecte ratée en cours (échantillon 190), les deux restent EN SERVICE.
+      - expr: empire:module:niveau{numero=~"28|74"}
+        eval_time: 95m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="28",module="Gatus"}'
+            value: 5
+          - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
+            value: 5
+      # 102 min : Gatus arrêté depuis 2 min (plus de 90 s sans collecte réussie), les deux descendent.
+      - expr: empire:module:niveau{numero=~"28|74"} < 4.5
+        eval_time: 102m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="28",module="Gatus"}'
+            value: 1
+          - labels: 'empire:module:niveau{numero="74",module="ntfy"}'
+            value: 1
+    alert_rule_test:
+      - alertname: ModuleDescend
+        eval_time: 95m30s
+        exp_alerts: []
