@@ -1511,3 +1511,90 @@
         msg: "Modules en échec : {{ bilan_echecs | join(', ') }}"
       when: bilan_echecs | length > 0
       tags: [always]
+
+# Ocyan 19/12 17:39Z : « Ansible pull doit écrire appliquer ». Un passage vert (après le bilan : un passage rouge s'arrête
+# avant) écrit sur chaque PR fusionnée qu'il vient d'appliquer « Appliqué à HH:MM UTC » : les chantiers sont réveillés
+# par l'application au lieu de relire l'état. API REST de GitHub (POST /repos/{dépôt}/issues/{n}/comments), jeton posé
+# par Ocyan pour coordination_github. PR lues dans les fusions de main (« Merge pull request #N »), chacune commentée
+# une seule fois (etat/prs_appliquees.txt ; au premier passage, la liste est seulement remplie, rien n'est écrit).
+- name: Passage vert, « Appliqué » écrit sur les PR fusionnées qu'il vient d'appliquer
+  hosts: vps:tour:portable
+  gather_facts: false
+  # Le portable est sous Windows : stratégie linéaire, jamais Mitogen (test portable_sans_mitogen).
+  strategy: ansible.builtin.linear
+  run_once: true
+  tags: [always]
+  vars:
+    applique_depot: ocyanbrown-dot/empire-ia-gitops
+    applique_fichier: "{{ dossier_empire }}/etat/prs_appliquees.txt"
+    applique_jeton: "/home/{{ utilisateur }}/.config/empire/github_token"
+  tasks:
+    - name: Commentaires « Appliqué » (VPS dans le passage, jamais à blanc)
+      when:
+        - "'vps' in ansible_play_hosts_all"
+        - not ansible_check_mode
+      delegate_to: vps
+      block:
+        - name: PR fusionnées dans main appliquées par ce passage (30 dernières fusions, lues dans le clone du contrôleur)
+          ansible.builtin.set_fact:
+            applique_vues: >-
+              {{ lookup('ansible.builtin.pipe', 'git -C ' ~ (playbook_dir | quote) ~ ' log --merges --first-parent -30 --format=%s HEAD')
+                 | regex_findall('Merge pull request #([0-9]+)') | unique }}
+            applique_commit: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (playbook_dir | quote) ~ ' rev-parse --short HEAD') }}"
+            applique_en_echec: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
+
+        - name: PR déjà commentées
+          ansible.builtin.slurp:
+            src: "{{ applique_fichier }}"
+          register: applique_lu
+          failed_when: false
+
+        - name: PR à commenter
+          ansible.builtin.set_fact:
+            applique_deja: "{{ (applique_lu.content | default('') | b64decode).split() }}"
+            applique_premier: "{{ applique_lu.content is not defined }}"
+
+        - name: Nouvelles PR appliquées
+          ansible.builtin.set_fact:
+            applique_nouvelles: "{{ [] if applique_premier | bool else applique_vues | difference(applique_deja) }}"
+
+        - name: Jeton GitHub d'Ocyan (lu sans journal)
+          ansible.builtin.slurp:
+            src: "{{ applique_jeton }}"
+          register: applique_jeton_lu
+          no_log: true
+          failed_when: false
+          when: applique_nouvelles | length > 0
+
+        - name: « Appliqué à HH:MM UTC » écrit sur la PR
+          ansible.builtin.uri:
+            url: "https://api.github.com/repos/{{ applique_depot }}/issues/{{ item }}/comments"
+            method: POST
+            headers:
+              Authorization: "Bearer {{ applique_jeton_lu.content | b64decode | trim }}"
+              Accept: application/vnd.github+json
+              X-GitHub-Api-Version: "2022-11-28"
+            body_format: json
+            body:
+              body: >-
+                Appliqué à {{ now(utc=true, fmt='%H:%M') }} UTC le {{ now(utc=true, fmt='%d/%m') }}, passage
+                {{ gitops_passage | default('rapide') }} (contrôleur {{ gitops_controleur | default('vps') }}), commit
+                {{ applique_commit }}. Hôtes : {{ ansible_play_hosts | join(', ') }}{{ ('. En échec plus tôt dans le passage : '
+                ~ (applique_en_echec | join(', '))) if applique_en_echec | length > 0 else '' }}.
+                Écrit par ansible-pull (empire-ia-gitops).
+            status_code: 201
+            timeout: 20
+          loop: "{{ applique_nouvelles }}"
+          register: applique_post
+          no_log: true
+          failed_when: false
+          when: applique_jeton_lu.content is defined
+
+        - name: PR commentées notées (seulement celles que GitHub a acceptées ; 300 dernières gardées)
+          ansible.builtin.copy:
+            content: >-
+              {{ ((applique_deja + (applique_vues if applique_premier | bool else
+                 (applique_post.results | default([]) | selectattr('status', 'defined') | selectattr('status', 'equalto', 201)
+                  | map(attribute='item') | list))) | unique)[-300:] | join(' ') }}
+            dest: "{{ applique_fichier }}"
+            mode: "0644"
