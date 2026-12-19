@@ -118,6 +118,12 @@ def test_reserve_par_mhz_jamais_par_coeurs():
 
 def _rendre(gabarit, **v):
     env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+    # Filtre extract d'Ansible (lu dans le modèle pour les serveurs Nomad du groupe nomad_serveurs).
+    env.filters["extract"] = lambda cle, conteneur, attribut=None: (
+        conteneur[cle][attribut] if attribut else conteneur[cle])
+    v.setdefault("hostvars", {"tour": {"maillage_ip": "100.64.0.2"}})
+    v.setdefault("nomad_raft_multiplier", 1)
+    v.setdefault("nomad_serveurs_adresses", ["100.64.0.2"])
     return env.from_string(lire(gabarit)).render(**v)
 
 

@@ -1,0 +1,207 @@
+---
+# Issue #237, Ocyan 19/12 03:46Z « JE DIS OUI! » : le portable devient hybride. Un Ubuntu dans WSL2 (outil de Microsoft)
+# sera le client Nomad Linux du portable. Ce fichier pose le côté Windows : le distro, sa configuration de premier
+# démarrage (cloud-init, Canonical), .wslconfig (doc Microsoft wsl-config) et son démarrage. Pannes connues lues
+# avant : docs/erreurs_connues/wsl.md. Relevé du 18/12 05:19Z (etat/portable_wsl.txt) : WSL 3.0.5.0 et ses fonctions
+# Windows déjà actives, aucun redémarrage du portable n'est nécessaire.
+
+- name: WSL2, distributions installées (wsl.exe de Program Files, celui de System32 refuse la session SSH)
+  ansible.windows.win_powershell:
+    script: |
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      @(& '{{ portable_wsl_exe }}' --list --quiet) | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
+  register: portable_wsl_liste
+  check_mode: false
+
+- name: Dossier .cloud-init de l'utilisateur
+  ansible.windows.win_file:
+    path: "{{ portable_wsl_profil }}\\.cloud-init"
+    state: directory
+
+# Le fichier porte le nom du distro (doc Canonical) et doit exister AVANT l'installation : cloud-init le lit au premier
+# démarrage seulement.
+- name: Premier démarrage du distro décrit pour cloud-init (utilisateur, systemd, utilisateur par défaut)
+  ansible.windows.win_template:
+    src: wsl_user-data.j2
+    dest: "{{ portable_wsl_profil }}\\.cloud-init\\{{ portable_wsl_distro }}.user-data"
+    newline_sequence: "\n"
+
+- name: Réglages de WSL2 (.wslconfig, réseau miroir, plafonds, jamais éteint à l'inactivité)
+  ansible.windows.win_template:
+    src: wslconfig.j2
+    dest: "{{ portable_wsl_profil }}\\.wslconfig"
+  register: portable_wslconfig
+
+# .wslconfig n'est relu qu'au prochain démarrage de la VM (doc wsl-config). Le travail Nomad d'Ubuntu s'arrête avec ;
+# Nomad le replace ailleurs.
+- name: VM de WSL2 arrêtée pour relire .wslconfig (seulement quand il a changé)
+  ansible.windows.win_command: '"{{ portable_wsl_exe }}" --shutdown'
+  when:
+    - portable_wslconfig is changed
+    - portable_wsl_distro in portable_wsl_liste.output  # distro neuf : sa VM démarre déjà avec le nouveau fichier
+
+- name: Ubuntu installé dans WSL2, sans lancement (même Ubuntu que la tour et le VPS)
+  ansible.windows.win_command: >-
+    "{{ portable_wsl_exe }}" --install --distribution {{ portable_wsl_distro }} --no-launch --web-download
+  when: portable_wsl_distro not in portable_wsl_liste.output
+  register: portable_wsl_installe
+  # Un essai de plus au plus, 15 min chacun : un passage bloqué retarde l'application de tout le dépôt (wsl.md ligne 12).
+  until: portable_wsl_installe.rc == 0
+  retries: 1
+  delay: 30
+  timeout: 900
+
+# Premier démarrage : cloud-init crée l'utilisateur et écrit /etc/wsl.conf. Codes de « cloud-init status » : 0 fini,
+# 2 fini avec un avertissement récupérable, 1 en erreur.
+- name: Premier démarrage, cloud-init fini
+  ansible.windows.win_command: >-
+    "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec cloud-init status --wait
+  when: portable_wsl_distro not in portable_wsl_liste.output  # même condition que l'installation, juste avant
+  register: portable_wsl_cloud_init
+  failed_when: portable_wsl_cloud_init.rc not in [0, 2]
+  timeout: 600
+
+- name: Distro arrêté une fois pour relire /etc/wsl.conf (systemd, utilisateur par défaut)
+  ansible.windows.win_command: '"{{ portable_wsl_exe }}" --terminate {{ portable_wsl_distro }}'
+  when: portable_wsl_distro not in portable_wsl_liste.output
+
+# Jamais SYSTEM : « Running WSL as local system is not supported » (#9231). Le distro est enregistré pour l'utilisateur.
+# Jeton de la session ouverte : community.windows.win_scheduled_task refuse S4U sans mot de passe (passage du 19/12
+# 04:46Z) et aucun mot de passe d'Ocyan n'est stocké. Le distro part donc à l'ouverture de session, pas avant (wsl.md
+# ligne 13). Rien ne le garde allumé que les réglages officiels (instanceIdleTimeout=-1) ; la répétition toutes les
+# 5 min le relance s'il est tombé.
+- name: Distro démarré par l'utilisateur (ouverture de session, toutes les 5 min)
+  community.windows.win_scheduled_task:
+    name: EmpireIA-WSL
+    description: Démarre Ubuntu de WSL2, client Nomad Linux du portable (empire-ia-gitops, issue 237)
+    actions:
+      - path: "{{ portable_wsl_exe }}"
+        arguments: "--distribution {{ portable_wsl_distro }} --exec /bin/true"
+    triggers:
+      - type: logon
+        user_id: "{{ ansible_user }}"
+      - type: time
+        start_boundary: "2026-12-19T00:00:00"
+        repetition:
+          interval: PT5M
+    username: "{{ ansible_user }}"
+    logon_type: interactive_token
+    run_level: highest
+    multiple_instances: 2
+    execution_time_limit: PT5M
+    state: present
+    enabled: true
+
+- name: Distro démarré tout de suite
+  ansible.windows.win_command: schtasks /Run /TN EmpireIA-WSL
+  register: portable_wsl_lance
+  changed_when: portable_wsl_lance.rc == 0
+  failed_when: false
+
+# Pare-feu Hyper-V (WSL 2.0.9+, actif par défaut) : en réseau miroir, rien n'entre dans Ubuntu sans règle. Une règle
+# par port, ouverte au maillage seulement (doc Microsoft « Mirrored mode networking »), jamais « tout ouvert ».
+- name: Pare-feu Hyper-V, ports d'Ubuntu ouverts au maillage (Nomad, node_exporter)
+  ansible.windows.win_powershell:
+    # La liste entre par « parameters », jamais collée dans le script (passage du 19/12 05:05Z, wsl.md ligne 14).
+    parameters:
+      Regles: "{{ portable_wsl_ports_entrants }}"
+    script: |
+      param([object[]]$Regles)
+      $Ansible.Changed = $false
+      $vm = '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}'
+      foreach ($p in $Regles) {
+        $nom = "EmpireIA-WSL-$($p.nom)"
+        $e = Get-NetFirewallHyperVRule -Name $nom -ErrorAction SilentlyContinue
+        if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and "$($e.RemoteAddresses)" -eq '100.64.0.0/10') { continue }
+        if ($e) { Remove-NetFirewallHyperVRule -Name $nom }
+        New-NetFirewallHyperVRule -Name $nom -DisplayName $nom -Direction Inbound -VMCreatorId $vm -Protocol TCP `
+          -LocalPorts $p.ports -RemoteAddresses 100.64.0.0/10 | Out-Null
+        $Ansible.Changed = $true
+      }
+
+# Première fois seulement : Ubuntu s'applique ensuite lui-même en root (rôle gitops_racine, minuterie chaque minute,
+# comme la tour et le VPS). Commandes officielles seulement : pip (ansible-core figé), git, ansible-galaxy (collections
+# figées de requirements.yml : ansible-pull ne les installe pas), ansible-playbook ; dépôt public lu en HTTPS.
+- name: Ubuntu prend en charge ses propres passages root (gitops_racine posé une fois)
+  ansible.windows.win_command: >-
+    "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec bash -c
+    "test -e /etc/systemd/system/empire-gitops-racine.timer && exit 0;
+    set -e; A=/opt/empire-amorce; D=/var/lib/empire-ia-gitops-amorce;
+    apt-get update -q; apt-get install -y -q python3-venv git;
+    python3 -m venv $A; $A/bin/pip install -q ansible-core=={{ portable_wsl_ansible_core }};
+    rm -rf $D; git clone -q -b valide {{ portable_wsl_depot }} $D; cd $D;
+    $A/bin/ansible-galaxy collection install -r requirements.yml -p $A/collections;
+    ANSIBLE_COLLECTIONS_PATH=$A/collections $A/bin/ansible-playbook -i inventory/hosts.yml site.yml
+    --limit portable_linux --tags gitops_racine -e ansible_connection=local"
+  register: portable_wsl_amorce
+  changed_when: "'PLAY RECAP' in portable_wsl_amorce.stdout"
+  timeout: 900
+
+# Pause sur batterie, reprise au secteur, pour le client Nomad d'Ubuntu aussi (même modèle que l'agent Windows,
+# fonctions libres de Nomad, drain). Jamais SYSTEM : WSL refuse le compte système (#9231).
+- name: Pause du client Nomad d'Ubuntu au débranchement, reprise au rebranchement
+  community.windows.win_scheduled_task:
+    name: "{{ item.nom }}"
+    actions:
+      - path: "{{ portable_wsl_exe }}"
+        arguments: >-
+          --distribution {{ portable_wsl_distro }} --exec nomad {{ item.arguments }}
+          -address={{ portable_wsl_nomad_adresse }}
+    triggers:
+      - type: event
+        subscription: >-
+          <QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-Power']
+          and EventID=105]] and *[EventData[Data[@Name='AcOnline']='{{ item.secteur }}']]</Select></Query></QueryList>
+    username: "{{ ansible_user }}"
+    logon_type: interactive_token
+    run_level: highest
+    execution_time_limit: PT5M
+    restart_count: 10
+    restart_interval: PT1M
+    state: present
+    enabled: true
+  loop:
+    - nom: EmpireIA-WSL-Nomad-Batterie
+      secteur: "false"
+      arguments: "node drain -self -enable -deadline {{ portable_pause_delai }} -detach -yes"
+    - nom: EmpireIA-WSL-Nomad-Secteur
+      secteur: "true"
+      arguments: "node drain -self -disable -yes"
+  loop_control:
+    label: "{{ item.nom }}"
+
+- name: État de WSL2 relevé (distro, systemd, utilisateur, CPU, mémoire, adresses)
+  ansible.windows.win_powershell:
+    script: |
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      $w = '{{ portable_wsl_exe }}'
+      $d = '{{ portable_wsl_distro }}'
+      Start-Sleep -Seconds 20
+      "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+      "distributions :"; (& $w --list --verbose | Out-String).Trim()
+      "systemd : $((& $w --distribution $d --exec systemctl is-system-running | Out-String).Trim())"
+      "utilisateur_par_defaut : $((& $w --distribution $d --exec whoami | Out-String).Trim())"
+      "processeurs : $((& $w --distribution $d --exec nproc | Out-String).Trim())"
+      "memoire :"; (& $w --distribution $d --exec free -h | Out-String).Trim()
+      "adresses :"; (& $w --distribution $d --exec ip -4 -brief address | Out-String).Trim()
+      "tache_planifiee : $((Get-ScheduledTask -TaskName EmpireIA-WSL | Get-ScheduledTaskInfo).LastTaskResult)"
+      "pare_feu_hyperv :"; (Get-NetFirewallHyperVRule -Name 'EmpireIA-WSL-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { "$($_.Name) $($_.LocalPorts) $($_.RemoteAddresses)" } | Out-String).Trim()
+      "gitops_racine : $((& $w --distribution $d --user root --exec systemctl is-active empire-gitops-racine.timer | Out-String).Trim())"
+      "gitops_racine_dernier :"; (& $w --distribution $d --user root --exec tail -n 15 /var/log/empire-gitops-racine/dernier.txt | Out-String).Trim()
+      "nomad_client :"; (& $w --distribution $d --exec nomad node status -self -address={{ portable_wsl_nomad_adresse }} | Out-String).Trim()
+  register: portable_wsl_releve
+  check_mode: false
+  failed_when: false
+
+- name: État de WSL2 écrit dans etat/portable_wsl_etat.txt (lu de l'extérieur)
+  ansible.builtin.copy:
+    content: >-
+      {{ ((portable_wsl_releve.output | default([]))
+          + (portable_wsl_releve.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
+    dest: "{{ portable_wsl_etat }}"
+    mode: "0644"
+  delegate_to: vps
+  when: not ansible_check_mode

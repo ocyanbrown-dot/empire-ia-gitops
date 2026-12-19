@@ -134,7 +134,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf
       exception écrite avec sa raison dans ci/regles/hors_nomad_exceptions.txt : il lit les fichiers d'une machine,
       c'est une sonde du noyau, c'est le cerveau de Hermes, ou c'est l'entrée Internet. Les services d'avant la règle
-      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre.
+      sont dans ci/regles/hors_nomad_a_migrer.txt, liste figée qui ne fait que descendre. Catégories remplacées le 19/12 03:38Z par
+      [R-23] : socle ou pièce maison seulement.
    3. Les workers Prefect tournent comme jobs Nomad, un par machine ; Prefect donne chaque exécution au worker libre du
       pool (aucune intégration officielle Prefect vers Nomad n'existe, rien d'inventé).
    4. Aucun travail perdu ni repris de zéro : un travail en cours se termine, ou s'arrête à un point de reprise
@@ -180,3 +181,16 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ocyan 19/12 03:06Z : « plus de contradiction svp ». Le même chiffre est lu partout au même endroit : le CPU de
    chaque machine dans Prometheus (machine:cpu_travail:pourcent), pour la charte, Sloth et etat/eau.txt. Deux chiffres
    différents pour la même mesure sont une faute, pas un débat. Détail et test : docs/FOCUS.md [F-26].
+23. [R-23] **19/12, TOUT est un job Nomad, sauf le socle.**
+   Ocyan 19/12 03:38Z : « enfaite pourquoi TOUT TOUT TOUT n'est pas un job nomad? nomad/autoscaler devrait toujours
+   avoir une grip sur tout au complet. » Hors Nomad : seulement le socle (ce qui fait tourner Nomad ou l'installe) et
+   les pièces maison qui attendent leur remplaçant. Détail : docs/FOCUS.md [F-27], docs/NOMAD_PARTOUT.md. Hermes aussi :
+   son cerveau devient un job Nomad contraint au VPS.
+24. [R-24] **19/12, les niveaux vivent dans Prometheus, jamais écrits.**
+   Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne. ça ne doit jamais être
+   fixe. la mention doit changer en un clin d'oeil. ça ne doit jamais être statique. pcq c'est en LIVE rien d'écrit
+   par personne. si c'est EN SERVICE c'est pcq c vrm en service. » 03:52Z : « il faut la définir proprement par
+   contre. » 04:02Z : « dès que c'est autre chose que EN SERVICE on le vois dans l'instant? »
+   Le niveau de chaque module est une règle d'enregistrement de Prometheus (empire:module:niveau, toutes les 30 s),
+   calculée depuis la preuve nommée dans sa fiche ; la descente part sur ntfy au même cycle (alerte ModuleDescend).
+   Charte v2 et ses 10 règles : docs/CHARTE_STATUTS.md. Tout niveau cité se lit dans Prometheus, avec l'heure.

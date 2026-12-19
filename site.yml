@@ -95,6 +95,20 @@
         done
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
+        # Ocyan 19/12 04:39Z (un serveur Nomad par appareil) : Nomad demande moins de 10 ms entre serveurs ; latence du
+        # maillage tour vers VPS lue dans Prometheus (blackbox icmp), en secondes, lue avant toute activation des serveurs.
+        echo "--- serveurs Nomad (nomad server members)"
+        nomad server members -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
+        echo "--- latence du maillage tour -> VPS, secondes (Prometheus, blackbox icmp : dernière, p50 et p99 sur 1 h)"
+        for q in "$Q_RTT" "$Q_RTT_P50" "$Q_RTT_P99"; do
+          echo "$q"
+          curl -s --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$q" 2>&1 | head -c 400; echo
+        done
+      environment:
+        PROM_URL: "http://127.0.0.1:{{ prometheus_port | default(9095) }}"
+        Q_RTT: 'probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}'
+        Q_RTT_P50: 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
+        Q_RTT_P99: 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
       args:
         executable: /bin/bash
       register: gitops_controleur_nomad_serveur
@@ -785,6 +799,18 @@
       failed_when: false
       timeout: 60
 
+    # Backstage étape 2 (Tech Insights 227, plugin Prometheus 393) : l'application backstage/app/ est construite par le
+    # job batch backstage-image au commit qui l'a changée en dernier (NOMAD_VAR_app_commit) ; ce commit change le job,
+    # Nomad relance la construction une seule fois. Même modèle que les fiches du catalogue.
+    - name: Commit de l'application Backstage (dernier commit de backstage/app/)
+      ansible.builtin.command:
+        argv: [git, -C, "{{ playbook_dir }}", log, -1, --format=%H, --, backstage/app/]
+      delegate_to: localhost
+      register: app_commit
+      changed_when: false
+      failed_when: false
+      timeout: 60
+
     # Mot de passe de PostgreSQL de Backstage : généré une fois sur le contrôleur (0600, jamais réécrit), rangé une fois
     # dans les variables de Nomad (?cas=0 : créé seulement s'il n'existe pas, 409 sinon), lu par le job (nomadVar).
     # Jamais dans Git, jamais affiché (no_log).
@@ -858,6 +884,22 @@
         - volumes_hotes.status | default(0) == 200
         - "'backstage-postgres' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
 
+    # Volume des images du registre local (nomad/volumes/registre-images.volume.hcl, job registre-images) : même règle,
+    # créé seulement s'il manque, jamais supprimé (une image figée par empreinte doit rester lisible).
+    - name: Volume des images du registre local créé (seulement s'il est absent)
+      ansible.builtin.command:
+        argv: [nomad, volume, create, "-detach", "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/nomad/volumes/registre-images.volume.hcl') }}"
+      delegate_to: localhost
+      register: volume_registre
+      changed_when: volume_registre.rc == 0
+      failed_when: false
+      timeout: 120
+      when:
+        - not ansible_check_mode
+        - volumes_hotes.status | default(0) == 200
+        - "'registre-images' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
+
     # 18/12 18:55 ET : le chemin du job est celui du clone du contrôleur (la tour) ; sur le VPS il n'existe pas. Le job
     # est lu sur le contrôleur et passé par l'entrée standard (« - »), quel que soit le contrôleur.
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
@@ -866,6 +908,7 @@
         stdin: "{{ lookup('ansible.builtin.file', item) }}"
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
+        NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
       loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
       register: plan_nomad
       changed_when: false
@@ -933,6 +976,7 @@
         stdin: "{{ lookup('ansible.builtin.file', item.item) }}"
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
+        NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
       loop: "{{ plan_nomad.results | default([]) }}"
       loop_control:
         label: "{{ item.item | default('') | basename }}"
@@ -940,6 +984,40 @@
         - not ansible_check_mode
         - item.rc is defined and item.rc == 1
       changed_when: true  # ne tourne que si « nomad job plan » a vu un changement (rc 1)
+
+    # Backstage étape 2 : empreinte de l'image construite par backstage-image, lue au registre local (API officielle
+    # « Docker Registry HTTP API V2 », HEAD /v2/<nom>/manifests/<étiquette>, en-tête Docker-Content-Digest) sur le
+    # contrôleur (la tour, où le registre écoute en 127.0.0.1:5000), puis écrite sur le VPS. C'est cette empreinte que
+    # le job backstage figera (« commit@sha256 ») dans un changement suivant. Absente (construction en cours ou en
+    # échec, registre arrêté) : le fichier le dit, rien d'autre ne change, le passage continue.
+    - name: Empreinte de l'image de Backstage construite (registre local de la tour)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:5000/v2/empire-ia/backstage/manifests/{{ app_commit.stdout | default('', true) | trim or 'main' }}"
+        method: HEAD
+        headers:
+          Accept: >-
+            application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json,
+            application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json
+        status_code: [200, 404]
+        timeout: 10
+      delegate_to: localhost
+      register: backstage_image_empreinte
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Empreinte de l'image de Backstage écrite sur le VPS (etat/backstage_image.txt)
+      ansible.builtin.copy:
+        content: |
+          lu {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}
+          commit de backstage/app : {{ app_commit.stdout | default('', true) | trim or 'inconnu' }}
+          lecture du registre : HTTP {{ backstage_image_empreinte.status | default('injoignable') }}
+          image : {{ ('127.0.0.1:5000/empire-ia/backstage:' ~ (app_commit.stdout | default('', true) | trim) ~ '@'
+                      ~ backstage_image_empreinte.docker_content_digest)
+                     if backstage_image_empreinte.docker_content_digest | default('') else 'pas encore construite' }}
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/backstage_image.txt"
+        mode: "0644"
+      failed_when: false
+      when: not ansible_check_mode
 
     # Preuve que le job sert, lue hors de Nomad : son service est inscrit (API officielle /v1/service) et son adresse
     # répond, lue depuis la machine des anciennes unités (127.0.0.1 de blackbox est celui de la tour).
@@ -1197,7 +1275,8 @@
 - name: Réconciliation root (minuterie systemd de root, essai à blanc puis application de la branche valide)
   # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
   # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.
-  hosts: vps:tour
+  # portable_wsl (issue #237) : Ubuntu dans WSL2 s'applique lui-même, comme la tour et le VPS.
+  hosts: vps:tour:portable_wsl
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, gitops_racine]
   roles:

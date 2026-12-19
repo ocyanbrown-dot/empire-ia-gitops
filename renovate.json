@@ -52,7 +52,7 @@
         "docker"
       ],
       "matchDepNames": [
-        "/(^|/)(falkordb|redis|valkey|redis-stack|postgres|postgresql|pgvector|timescaledb|clickhouse-server|clickhouse|mysql|mariadb|mongo|mongodb|minio|qdrant|neo4j|elasticsearch|opensearch|etcd|nats|rabbitmq|influxdb|prometheus|loki|consul|vault|openbao)$/"
+        "/(^|/)(falkordb|redis|valkey|redis-stack|postgres|postgresql|pgvector|timescaledb|clickhouse-server|clickhouse|mysql|mariadb|mongo|mongodb|minio|qdrant|neo4j|registry|elasticsearch|opensearch|etcd|nats|rabbitmq|influxdb|prometheus|loki|consul|vault|openbao)$/"
       ],
       "dependencyDashboardApproval": true,
       "automerge": false,

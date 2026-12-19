@@ -1,0 +1,85 @@
+"""Issue #237, 2e étape : Ubuntu dans WSL2 devient un client Nomad Linux, appliqué par lui-même en root (gitops_racine).
+Ce test dit d'avance (docs/erreurs_connues/wsl.md, lignes 3, 5 et 6) :
+- réseau miroir : Windows et Ubuntu partagent les ports de 100.64.0.3 ; l'agent Windows tient 4646 et la plage
+  20000-32000, le client Linux prend d'autres ports ;
+- Ubuntu n'a pas d'interface tailscale0 (Tailscale reste sur Windows) : l'adresse du maillage est retenue par son
+  réseau 100.64.0.0/10 ;
+- pare-feu Hyper-V : un port à la fois, ouvert au maillage seulement ;
+- pause sur batterie lancée par l'utilisateur, jamais SYSTEM (WSL refuse le compte système) ;
+- aucun contrôleur ne joint Ubuntu par SSH (le port 22 de 100.64.0.3 est celui de Windows)."""
+import os
+import re
+
+import yaml
+
+from conftest import RACINE
+
+
+def lire(chemin):
+    return open(os.path.join(RACINE, chemin), encoding="utf-8").read()
+
+
+def test_ubuntu_wsl_client_nomad_et_passage_root_local():
+    inv = yaml.safe_load(lire("inventory/hosts.yml"))["all"]["children"]
+    assert "portable_linux" in inv["nomad_clients"]["hosts"]
+    assert "portable_linux" in inv["portable_wsl"]["hosts"]
+    plays = yaml.safe_load(lire("site.yml"))
+    racine = [p for p in plays if "gitops_racine" in (p.get("roles") or [])]
+    assert racine and "portable_wsl" in racine[0]["hosts"].split(":")
+    hv = yaml.safe_load(lire("host_vars/portable_linux.yml"))
+    assert "ansible_connection" not in hv  # jamais « local » par défaut : un contrôleur sans --limit jouerait chez lui
+    assert hv["gitops_racine_url"].startswith("https://github.com/ocyanbrown-dot/empire-ia-gitops")
+
+
+def test_ports_distincts_de_l_agent_windows():
+    hv = yaml.safe_load(lire("host_vars/portable_linux.yml"))
+    assert hv["nomad_wsl"] is True and hv["nomad_classe"] == "calcul"
+    assert hv["nomad_port_http"] != 4646
+    assert hv["nomad_port_dynamique_min"] > 32000  # plage dynamique par défaut de Nomad : 20000-32000
+    assert str(hv["nomad_port_http"]) in hv["nomad_adresse_locale"]
+    d = yaml.safe_load(lire("roles/portable_windows/defaults/main.yml"))
+    ouverts = {r["ports"] for r in d["portable_wsl_ports_entrants"]}
+    assert str(hv["nomad_port_http"]) in ouverts
+    assert "%d-%d" % (hv["nomad_port_dynamique_min"], hv["nomad_port_dynamique_max"]) in ouverts
+    assert d["portable_wsl_nomad_adresse"] == "http://100.64.0.3:%d" % hv["nomad_port_http"]
+
+
+def test_gabarit_nomad_sans_tailscale0_dans_wsl():
+    t = lire("roles/nomad/templates/nomad.hcl.j2")
+    wsl = t[t.index("{% if nomad_wsl | default(false) %}"):t.index("{% else %}")]
+    assert 'GetAllInterfaces | include \\"network\\" \\"100.64.0.0/10\\" | attr \\"address\\"' in wsl
+    assert not [l for l in wsl.splitlines() if l.startswith("bind_addr") and "tailscale0" in l]
+    assert re.search(r"ports \{\s*http = \{\{ nomad_port_http \}\}", wsl)
+    client = t[t.index("client {"):]
+    assert "min_dynamic_port  = {{ nomad_port_dynamique_min }}" in client
+    assert 'attr \\"name\\"' in client  # network_interface du client, comme sous Windows
+
+
+def test_pare_feu_hyperv_port_par_port_et_pause_batterie_utilisateur():
+    w = lire("roles/portable_windows/tasks/wsl.yml")
+    assert "-DefaultInboundAction Allow" not in w  # jamais « tout ouvert »
+    assert "New-NetFirewallHyperVRule" in w and "-RemoteAddresses 100.64.0.0/10" in w
+    taches = yaml.safe_load(w)
+    pause = [t for t in taches if "Batterie" in str(t.get("loop", ""))]
+    assert pause, "pause du client Nomad d'Ubuntu sur batterie absente"
+    p = pause[0]["community.windows.win_scheduled_task"]
+    assert p["username"] == "{{ ansible_user }}" and "SYSTEM" not in str(p)
+    assert "drain -self -enable" in str(pause[0]["loop"])
+
+
+def test_donnees_passees_a_powershell_en_parametres_jamais_collees_dans_le_script():
+    """Passage de la tour du 19/12 05:05Z : la liste des ports, collée dans le script en JSON, a cassé l'analyse de
+    PowerShell (« Jeton inattendu « : » »). Classe : toute donnée Ansible entre dans PowerShell par « parameters »
+    (module officiel ansible.windows.win_powershell), jamais par un filtre to_json écrit dans le script."""
+    for f in ("tasks/wsl.yml", "tasks/main.yml", "tasks/prefect.yml", "tasks/reglages.yml", "tasks/bonjour.yml",
+              "tasks/restauration.yml"):
+        chemin = os.path.join("roles/portable_windows", f)
+        if not os.path.exists(os.path.join(RACINE, chemin)):
+            continue
+        for t in yaml.safe_load(lire(chemin)) or []:
+            ps = (t.get("ansible.windows.win_powershell") or {}).get("script", "")
+            assert "to_json" not in ps and "to_nice_json" not in ps, "%s : %s" % (f, t.get("name"))
+    taches = yaml.safe_load(lire("roles/portable_windows/tasks/wsl.yml"))
+    pf = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]
+    assert pf["parameters"]["Regles"] == "{{ portable_wsl_ports_entrants }}"
+    assert "param(" in pf["script"]

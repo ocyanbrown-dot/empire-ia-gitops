@@ -164,3 +164,9 @@ Règles de travail qui vont avec :
   script ne mesure à côté en lisant un exportateur. Une machine du système sans mesure dans Prometheus déclenche l'alerte
   MachineSansMesure (10 min), et eau.txt la dit « ILLISIBLE » comme la charte la dit « aucune mesure ». Test
   source_unique.
+- [F-27] Ocyan 19/12 03:38Z : « enfaite pourquoi TOUT TOUT TOUT n'est pas un job nomad? nomad/autoscaler devrait
+  toujours avoir une grip sur tout au complet. » Hors de Nomad, il ne reste que le socle (agent Nomad, ansible-pull qui
+  l'installe, systemd, sshd, Docker, Tailscale et Headscale) et les pièces maison en attente de leur remplaçant (issue
+  citée). Les agents par machine sont des jobs system, Hermes un job contraint au VPS, le reste d'officiel des jobs
+  avec une vraie limite de CPU. Inventaire, raisons et ordre : docs/NOMAD_PARTOUT.md. Remplace les quatre catégories
+  d'exception de [R-18] point 2 ; test hors_nomad_exception (ci/regles/hors_nomad_reclasses.txt ne fait que descendre).

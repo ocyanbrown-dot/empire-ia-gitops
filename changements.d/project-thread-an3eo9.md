@@ -1,0 +1,12 @@
+## 19/12 06:20Z : squelette, lot 8, une alerte NOUVELLE réveille Hermes, plus un battement toutes les 30 min (FOCUS point 2)
+- Mesuré (etat/squelette.txt 19/12 00:27 ET) : les gros groupes répétés sont finis (porte 4 533 appels le 17/12, 631 le
+  18/12, 3 le 19/12) ; le répété encore vivant est heartbeat-ame (pièce maison #213) : sonde maison toutes les 30 min,
+  et un passage du modèle à chaque changement, qui finit presque toujours en « diagnostic seulement, R-04 ».
+- Remplaçant, modules officiels seulement, aucun processus ajouté :
+  - Prometheus (rôle verite) : alerte SondeGatusRouge (gatus_results_endpoint_success == 0 depuis 10 min), essai promtool.
+  - Alertmanager : SondeGatusRouge vers Hermes seul (Gatus prévient déjà Ocyan), toute autre alerte sauf Watchdog vers
+    Hermes ET ntfy ; une alerte qui dure ne relance Hermes qu'une fois par 24 h, une alerte qui se tait jamais
+    (send_resolved false). Sans secret posé : SondeGatusRouge ne part nulle part, rien ne change pour ntfy.
+  - Hermes : plateforme webhook, route « alertes » (signature gitlab, filtre status firing, regroupement par groupKey,
+    réponse au journal), sur l'adresse du maillage du VPS seulement ; secret généré une fois, dans ~/.hermes/.env.
+- heartbeat-ame reste en marche ; il sera mis en pause au lot suivant, une fois une alerte réellement traitée par la route.

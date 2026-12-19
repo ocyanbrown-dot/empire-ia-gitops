@@ -1,0 +1,37 @@
+## 19/12 05:00Z : session charte, charte des statuts v2, niveaux calculés en direct par Prometheus (FOCUS point 4, point 6)
+
+Ocyan 19/12 03:51Z : « les valeurs EN SERVICE ne doivent pas être écrite par personne… la mention doit changer en un
+clin d'oeil » (issue #238, [R-24]).
+- docs/CHARTE_STATUTS.md v2 : chaque niveau défini par sa preuve exacte avec un exemple qui le distingue du voisin ;
+  ILLISIBLE et RETIRÉ ajoutés hors échelle ; les 10 règles du calcul.
+- roles/verite/templates/regles_niveaux.yml.j2 : règles d'enregistrement de Prometheus (groupe niveaux, 30 s)
+  générées depuis le nouveau champ « preuve » des fiches : empire:module:niveau, empire:module:illisible,
+  empire:module:degrade, empire:modules:par_niveau, alerte ModuleDescend au même cycle.
+- 21 fiches nomment leur preuve (les 20 modules notés EN SERVICE le 18/12 22:52, plus 290 et 42). Les autres restent
+  DÉCIDÉ tant que leur fiche ne nomme pas sa preuve (règle 9 : plus de ressemblance de nom). Module 20 : sa sonde de
+  santé était celle du worker du VPS.
+- outils/tests_prometheus/niveaux.yml (promtool) : module 20 arrêté = INSTALLÉ, 290 avec un seul votant = DÉCIDÉ,
+  mesure absente = ILLISIBLE, remontée après 1 h, descente et alerte au même cycle, DÉGRADÉ.
+- etat/garde_derive.txt affiche les niveaux lus dans Prometheus avec l'heure et le coût du calcul.
+- Barrière 1 rouge sur main (outils/tests_prometheus/sloth_prometheus.yml) : l'essai donnait au portable l'ancien nom
+  windows_cpu_time_total alors que la règle lit windows_cpu_time_seconds_total depuis la PR 243 ; nom corrigé dans
+  l'essai, la règle ne change pas.
+
+## 19/12 05:15Z : session charte, règles des niveaux posées avant prometheus.yml (FOCUS point 4)
+
+Le passage de la tour sur e2aa41c (PR 247) est sorti en code 2 à 04:59Z : promtool check config refusait prometheus.yml
+parce que regles/niveaux.yml, qu'il charge, était posé après lui dans la même boucle (« does not point to an existing
+file », reproduit avec promtool 3.17.0). Règles posées d'abord ; garde de classe fichiers_avant_validation (docs/CAPA.md).
+
+## 19/12 05:25Z : session charte, lecture des niveaux en UTC et cause des preuves Gatus illisibles (FOCUS point 4)
+
+Lecture de 05:13:57Z : 0 EN SERVICE, 10 RÉPOND, 202 DÉCIDÉ (191 sans preuve nommée). Les heures écrites « UTC » dans
+garde_derive.txt étaient l'heure locale de la tour (strftime utc=true). Preuves Gatus de 34, 268 et 361 illisibles :
+séries de Gatus reçues par Prometheus lues dans garde_derive.txt avant de toucher ces preuves. Module 42 : sans mesure de
+Nomad, INSTALLÉ est illisible, plus 0.
+
+## 19/12 05:45Z : session charte, preuves Gatus lues dans le dernier résultat de chaque sonde (FOCUS point 4)
+
+Lecture de 05:35:40Z : Prometheus reçoit gatus_results_endpoint_success (127 séries) ; la sonde de Langfuse s'appelle
+langfuse-web. Les preuves de vie Gatus (20, 34, 74, 98, 268, 360, 361) lisent ce dernier résultat au lieu d'un compteur
+qui ne bouge pas en 10 min pour une sonde à battement (restic 26 h, garde kanban 2 h).

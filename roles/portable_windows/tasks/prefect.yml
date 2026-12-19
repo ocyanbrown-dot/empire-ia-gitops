@@ -29,9 +29,12 @@
     dest: "{{ prefect_portable_uv }}\\bin"
     creates: "{{ prefect_portable_uv }}\\bin\\uv.exe"
 
-- name: Prefect installé par uv (même version que la tour)
+# Reprise (19/12) : paramiko avec Prefect (stockage partagé des résultats en sftp) ; uv met l'environnement à jour sans
+# --force quand le paquet ajouté change (essai local de uv 0.13.16) et répond « already installed » sinon.
+- name: Prefect installé par uv (même version que la tour, avec paramiko)
   ansible.windows.win_command: >-
     "{{ prefect_portable_uv }}\bin\uv.exe" tool install prefect=={{ prefect_version_portable }} --python 3.12
+    --with paramiko=={{ paramiko_version_portable }}
   environment:
     UV_TOOL_DIR: "{{ prefect_portable_uv }}\\outils"
     UV_TOOL_BIN_DIR: "{{ prefect_portable_uv }}\\bin"

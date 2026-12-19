@@ -11,6 +11,11 @@ temoin-echec-vers-ntfy-canari doit l'annoncer sur un sujet ntfy à part, relu pa
   canari_prefect.py --deployer --pool eau --file tour --dossier ~/empire-ia/prefect-canari
   canari_prefect.py --deployer --temoin --pool eau --file tour --dossier ~/empire-ia/prefect-canari
   canari_prefect.py --tester      essai sans serveur ; imprime CANARI_OK
+
+Reprise (19/12) : le canari porte l'étiquette « reprise » ; un canari coupé par Nomad (worker arrêté, portable sur
+batterie) est passé en Crashed puis replanifié par les Prefect Automations « reprise-* » (rôle verite), comme le scan
+fuites-depot. C'est la preuve la plus fréquente que la reprise marche. Aucun nouvel essai sur échec (retries=0) : un
+canari qui échoue doit se voir. Le témoin n'a pas l'étiquette : il échoue exprès, il ne doit jamais être relancé.
 """
 import argparse
 import os
@@ -22,6 +27,7 @@ INTERVALLE_S = 600
 NOM_TEMOIN = "temoin-echec"
 ENTREE_TEMOIN = "canari_prefect.py:temoin_echec"
 INTERVALLE_TEMOIN_S = 3600
+ETIQUETTES_CANARI = ["reprise"]
 
 try:
     from prefect import flow
@@ -41,6 +47,11 @@ else:
     temoin_echec = None
 
 
+def etiquettes(temoin):
+    """Étiquettes Prefect du déploiement : « reprise » pour le canari, aucune pour le témoin (échec voulu)."""
+    return [] if temoin else list(ETIQUETTES_CANARI)
+
+
 def deployer(pool, file, dossier, temoin=False):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
@@ -50,7 +61,7 @@ def deployer(pool, file, dossier, temoin=False):
         (NOM_FLUX, ENTREE, INTERVALLE_S)
     f = flow.from_source(source=dossier, entrypoint=entree)
     ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file, interval=intervalle,
-                     print_next_steps=False, ignore_warnings=True)
+                     tags=etiquettes(temoin), print_next_steps=False, ignore_warnings=True)
     print("CANARI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (nom, nom, file, ident, pool, file, intervalle))
 
 
@@ -75,6 +86,8 @@ def tester():
         ko.append("témoin : entree ou intervalle")
     if not analyser(["--deployer", "--temoin", "--pool", "eau", "--file", "tour", "--dossier", "/x"]).temoin:
         ko.append("argument témoin")
+    if etiquettes(False) != ["reprise"] or etiquettes(True) != []:
+        ko.append("étiquettes de reprise")
     if canari is not None and canari.fn() != "ok":
         ko.append("flux")
     if temoin_echec is not None:

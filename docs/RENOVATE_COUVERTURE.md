@@ -39,6 +39,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | juanfont/headscale | roles/headscale_serveur/defaults/main.yml (headscale_version) | github-releases | VPS | oui | regex ; l'installation passe par un .deb posé à la main (headscale_deb), pas par cette variable |
 | prefect (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_version) | pypi | tour | oui | regex |
 | uv (PyPI) | roles/prefect_worker/defaults/main.yml (uv_version) | pypi | tour | oui | regex |
+| paramiko (PyPI) | roles/prefect_worker/defaults/main.yml (paramiko_version) | pypi | tour, VPS | oui | regex |
 | scrapling | roles/outils_utilisateur/defaults/main.yml (scrapling_version) | pypi | tour | oui | regex |
 | trufflesecurity/trufflehog | roles/outils_utilisateur/defaults/main.yml (trufflehog_version) | github-releases | VPS, tour | oui (**avant : non**) | version écrite dans l'adresse d'une liste ; passée dans une variable annotée, somme liée par trufflehog_sha256_version |
 | benbjohnson/litestream | roles/outils_utilisateur/defaults/main.yml (litestream_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
@@ -50,15 +51,19 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | prometheus-community/windows_exporter | roles/portable_windows/defaults/main.yml (windows_exporter_version) | github-releases | portable | oui | regex |
 | astral-sh/uv (Windows) | roles/portable_windows/defaults/main.yml (uv_version_portable) | github-releases | portable | oui | regex |
 | prefect (Windows) | roles/portable_windows/defaults/main.yml (prefect_version_portable) | pypi | portable | oui | regex |
+| paramiko (Windows) | roles/portable_windows/defaults/main.yml (paramiko_version_portable) | pypi | portable | oui | regex |
 | trufflesecurity/trufflehog (Windows) | roles/portable_windows/defaults/main.yml (trufflehog_version_portable) | github-releases | portable | oui | regex ; somme liée par trufflehog_portable_sha256_version |
 | git-for-windows/git (MinGit) | roles/portable_windows/defaults/main.yml (mingit_version_portable) | github-releases | portable | oui | regex ; somme liée par mingit_portable_sha256_version |
 | tailscale/tailscale (Windows) | roles/portable_windows/defaults/main.yml (tailscale_version_windows) | github-releases | portable | oui (**avant : non**) | « latest » ; figée à 1.106.6 (installée seulement si Tailscale manque) |
 | hashicorp/nomad-autoscaler | nomad/jobs/autoscaler.nomad.hcl (locals, autoscaler_version) | github-releases | tour (job Nomad) | oui (**avant : non**) | version écrite dans l'adresse de l'artefact ; somme liée par autoscaler_sha256_version |
+| prometheus/node_exporter | nomad/jobs/node-exporter.nomad.hcl (locals, node_exporter_version) | github-releases | chaque machine Linux (job Nomad system) | oui | version écrite dans l'adresse de l'artefact ; somme liée par node_exporter_sha256_version |
 | aquasecurity/trivy | nomad/jobs/trivy.nomad.hcl (locals, trivy_version) | github-releases | tour et VPS (job Nomad) | oui | somme officielle par le fichier checksums de la même version (artifact) |
 | ghcr.io/slok/sloth | nomad/jobs/verite-sloth.nomad.hcl (locals, sloth_image, étiquette@sha256) | docker | placé par Nomad (job verite-sloth) | oui | même étiquette que sloth_version du rôle verite (tests/test_verite_nomad.py) |
 | prometheus/blackbox_exporter (job) | nomad/jobs/verite-blackbox.nomad.hcl (locals, blackbox_version) | github-releases | tour (job verite-blackbox) | oui | même version que blackbox_version du rôle verite, qui télécharge et vérifie le binaire |
 | ghcr.io/backstage/backstage | nomad/jobs/backstage.nomad.hcl (locals, backstage_image) | docker | tour (job Nomad) | oui | regex, étiquette@empreinte (2e motif du gestionnaire des jobs Nomad, 19/12) ; image plus publiée depuis 1.55.2 (backstage #37229), docs/erreurs_connues/backstage.md ligne 1 |
 | postgres (Backstage) | nomad/jobs/backstage.nomad.hcl (locals, postgres_image) | docker | tour (job Nomad) | oui | regex, étiquette@empreinte ; image qui garde des données : montée approuvée à la main (tableau de Renovate) |
+| registry (registre local d'images) | nomad/jobs/registre-images.nomad.hcl (locals, registre_image) | docker | tour (job Nomad) | oui | regex, étiquette@empreinte ; image qui garde des données (images construites) : montée approuvée à la main (tableau de Renovate) |
+| node (construction de Backstage) | nomad/jobs/backstage-image.nomad.hcl (locals, node_image) | docker | tour (job Nomad batch) | oui | regex, étiquette@empreinte ; même Node majeur (24) que le FROM du Dockerfile officiel de backstage/app |
 | zepai/knowledge-graph-mcp | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_mcp) | docker | tour | oui | regex, étiquette@empreinte |
 | zepai/knowledge-graph-mcp | nomad/jobs/graphiti.nomad.hcl et graphiti-preuve.nomad.hcl (local graphiti_image_mcp, même valeur dans les deux) | docker | tour (jobs Nomad, 19/12) | oui | regex des jobs Nomad, étiquette@empreinte |
 | falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |

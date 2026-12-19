@@ -320,7 +320,7 @@ REQUETES_PROMETHEUS = {
     "steal": '100 * sum by (machine) (rate(node_cpu_seconds_total{mode="steal"}[5m]))'
              " / sum by (machine) (rate(node_cpu_seconds_total[5m]))",
     "coeurs": 'count by (machine) (node_cpu_seconds_total{mode="idle"})'
-              ' or count by (machine) (windows_cpu_time_total{mode="idle"})',
+              ' or count by (machine) (windows_cpu_time_seconds_total{mode="idle"})',
     "load1": "sum by (machine) (node_load1)",
     "ram_total": "sum by (machine) (node_memory_MemTotal_bytes) or sum by (machine) (windows_memory_physical_total_bytes)",
     "ram_dispo": "sum by (machine) (node_memory_MemAvailable_bytes) or sum by (machine) (windows_memory_available_bytes)"

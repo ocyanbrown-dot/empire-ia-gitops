@@ -1,0 +1,39 @@
+# 19/12 : l'erreur sur 5 min de l'objectif ansible-pull était absente (« illisible ») quand le VPS était hors synchro,
+# parce que la comparaison sans bool filtrait l'échantillon. Elle vaut maintenant 1 hors synchro ou sans mesure, 0 en
+# synchro. Règles générées par sloth generate dans /tmp/regles_sloth (ci/verifs.sh promtool).
+rule_files: [/tmp/regles_sloth/ansible-pull.yaml]
+evaluation_interval: 1m
+tests:
+  # En synchro : l'heure de synchro avance avec le temps (60 s par minute), écart toujours sous 360 s.
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_synchro_timestamp_secondes'
+        values: '0+60x60'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="ansible-pull"}
+        eval_time: 30m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
+            value: 0
+  # Hors synchro : l'heure de synchro reste figée à 0, l'écart dépasse 360 s dès la 7e minute.
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_synchro_timestamp_secondes'
+        values: '0x60'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="ansible-pull"}
+        eval_time: 30m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
+            value: 1
+  # Sans mesure du tout : compté comme une erreur, jamais absent.
+  - interval: 1m
+    input_series:
+      - series: 'autre_serie'
+        values: '1x60'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="ansible-pull"}
+        eval_time: 30m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
+            value: 1

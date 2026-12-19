@@ -7,6 +7,9 @@
   loop:
     - "{{ bascule_glm_scripts }}"
     - "{{ bascule_glm_etat }}"
+    # Dossier des unités de l'utilisateur : créé ici aussi (19/12, Molecule du lot glm seul, « Destination directory
+    # .../.config/systemd/user does not exist ») ; avant, un rôle d'un autre lot le créait par hasard d'ordre.
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
 
 - name: Bascule GLM, relevé de consommation et bilan de 07:00 (versions du dépôt, ancienne copie gardée)
   ansible.builtin.copy:

@@ -178,6 +178,39 @@ hermes_reglages:
       api_key: "aucune-cle-agentgateway"
     gratuit:
       api_key: "aucune-cle-agentgateway"
+  # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : la route webhook officielle de
+  # Hermes remplace le battement toutes les 30 min (heartbeat-ame, pièce maison #213). Alertmanager (rôle verite) n'envoie
+  # qu'une alerte NOUVELLE ; ici, filtres et regroupement natifs de la route (webhook_filters, webhook_coalesce) : seule
+  # une alerte en feu passe, une rafale du même groupe donne un seul passage du modèle. Écoute l'adresse du maillage
+  # Headscale du VPS seulement (jamais l'adresse publique), comme node_exporter que Prometheus lit depuis la tour ; aucun
+  # processus ajouté (rien hors Nomad, [F-25]). Le secret n'est pas ici : Hermes
+  # remplace ${HERMES_WEBHOOK_ALERTES} par la valeur de ~/.hermes/.env (posée par ce rôle, jamais dans Git). Relu par
+  # la passerelle en marche (réconciliation des plateformes, toutes les 30 s), sans la redémarrer.
+  platforms:
+    webhook:
+      enabled: true
+      extra:
+        host: "{{ maillage_ip }}"
+        port: 8644
+        routes:
+          alertes:
+            signature: gitlab
+            secret: "${HERMES_WEBHOOK_ALERTES}"
+            filters:
+              - {field: status, equals: firing}
+            coalesce: {key: groupKey, window_seconds: 60, max_wait_seconds: 300}
+            deliver: log
+            prompt: >-
+              Alertmanager signale des alertes NOUVELLES en feu ({commonLabels.alertname}). Groupe : {groupLabels}.
+              Alertes : {alerts}. Traite ces alertes seulement, comme ton battement : cause racine vérifiée (méthode
+              systematic-debugging), réparation toi-même si elle est réversible et sans sudo, ni dépense, ni
+              suppression ; sinon écris la cause prouvée. Pause R-04 de docs/RAPPELS.md : ne lance aucune session.
+              Note une ligne dans ~/empire-ia/logs/heartbeat.jsonl (champ « source » : « alertes »).
+
+# Secret de la route webhook « alertes » de Hermes : généré une fois sur le VPS, jamais dans Git ; copié dans
+# ~/.hermes/.env et lu par le rôle verite pour l'en-tête X-Gitlab-Token d'Alertmanager.
+hermes_webhook_jeton_fichier: "/home/{{ utilisateur }}/.config/empire/hermes_webhook_alertes.env"
+hermes_env_fichier: "/home/{{ utilisateur }}/.hermes/.env"
 
 # 17/12 : règles de production d'Ocyan chargées par Hermes (SOUL.md), chemin relatif au dossier du playbook.
 hermes_regles_source: docs/REGLES_PRODUCTION.md

@@ -124,6 +124,22 @@
     verite_ntfy_tour: >-
       {{ (verite_ntfy_valeurs.NTFY_LOCAL | default('', true) or 'http://ntfy') | urlsplit('scheme') }}://127.0.0.1:{{ ntfy_port_tour }}
 
+# Squelette : secret de la route webhook « alertes » de Hermes, posé sur le VPS par le rôle hermes_config. Absent (rôle
+# pas encore passé) : aucun récepteur hermes, et les alertes SondeGatusRouge ne partent nulle part (alertmanager.yml).
+- name: Secret de la route webhook de Hermes (lu sur le VPS, jamais dans Git)
+  ansible.builtin.slurp:
+    src: "{{ verite_hermes_webhook_fichier }}"
+  delegate_to: vps
+  register: verite_hermes_webhook_lu
+  failed_when: false
+  no_log: true
+
+- name: Jeton de la route webhook de Hermes pour Alertmanager
+  ansible.builtin.set_fact:
+    verite_hermes_webhook_jeton: >-
+      {{ ((verite_hermes_webhook_lu.content | default('') | b64decode).strip().split('=', 1) + [''])[1] }}
+  no_log: true
+
 - name: Configurations (Prometheus, règles, Alertmanager, blackbox)
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -131,9 +147,13 @@
     mode: "0600"
     # Une configuration refusée par l'outil officiel ne remplace jamais celle qui tourne.
     validate: "{{ item.validate | default(omit) }}"
+  # Règles d'abord : « promtool check config » de prometheus.yml exige que chaque fichier de rule_files existe déjà
+  # (19/12 04:59Z, passage en code 2 : regles/niveaux.yml posé après prometheus.yml, docs/CAPA.md).
   loop:
-    - {src: prometheus.yml.j2, dest: prometheus.yml, validate: "{{ verite_prometheus_bin }}/promtool check config %s"}
     - {src: regles_verite.yml.j2, dest: regles/verite.yml}
+    # Charte v2 (issue #238) : niveau de chaque module calculé par Prometheus depuis la preuve nommée dans sa fiche.
+    - {src: regles_niveaux.yml.j2, dest: regles/niveaux.yml, validate: "{{ verite_prometheus_bin }}/promtool check rules %s"}
+    - {src: prometheus.yml.j2, dest: prometheus.yml, validate: "{{ verite_prometheus_bin }}/promtool check config %s"}
     - {src: alertmanager.yml.j2, dest: alertmanager.yml, validate: "{{ verite_alertmanager_bin }}/amtool check-config %s"}
     - {src: blackbox.yml.j2, dest: blackbox.yml, validate: "{{ verite_blackbox_bin }}/blackbox_exporter --config.check --config.file=%s"}
   loop_control: {label: "{{ item.dest }}"}
@@ -150,27 +170,24 @@
   changed_when: false
   when: not ansible_check_mode
 
-# 19/12 ([R-21], Ocyan 02:32Z « c'est mieux d'être lancé avec Nomad ») : blackbox_exporter et l'interface de Sloth sont
-# des jobs Nomad (nomad/jobs/verite-blackbox.nomad.hcl et verite-sloth.nomad.hcl). Ce rôle ne pose plus leurs unités ;
-# le play « Jobs Nomad » arrête les anciennes juste avant la soumission et les masque quand le job sert
-# (nomad_unites_remplacees, group_vars/all.yml). Prometheus et Alertmanager restent ici jusqu'à leur propre bascule.
-- name: Unités des services (Prometheus, Alertmanager)
-  ansible.builtin.template:
-    src: "verite-{{ item }}.service.j2"
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/verite-{{ item }}.service"
-    mode: "0644"
-  loop: [prometheus, alertmanager]
-  register: verite_unites
+# 19/12 ([R-21], Ocyan 02:32Z « c'est mieux d'être lancé avec Nomad ») : Prometheus, Alertmanager, blackbox_exporter
+# et l'interface de Sloth sont des jobs Nomad (nomad/jobs/verite-*.nomad.hcl). Ce rôle ne pose plus aucune unité : il
+# télécharge et vérifie les binaires, pose et valide les configurations, compile les règles de Sloth, puis les fait
+# relire par l'API HTTP officielle de chaque service (/-/reload). Le play « Jobs Nomad » arrête les anciennes unités
+# juste avant la soumission et les masque quand le job sert (nomad_unites_remplacees, group_vars/all.yml). Une nouvelle
+# version change le job (version figée dans le job ET ici), Nomad relance alors le service sur le nouveau binaire.
 
-- name: Services actifs et lancés au démarrage (relancés si leur unité ou leur config a changé)
-  ansible.builtin.systemd_service:
-    name: "verite-{{ item }}.service"
-    scope: user
-    enabled: true
-    state: "{{ 'restarted' if (verite_unites.changed or verite_confs.changed or verite_archives.changed) else 'started' }}"
-    daemon_reload: "{{ verite_unites.changed }}"
-  loop: [alertmanager, prometheus]
-  when: not ansible_check_mode
+# Alertmanager n'a pas de relecture automatique (prometheus/alertmanager #5197, ouverte) : /-/reload officiel, seulement
+# quand une configuration a changé (une relecture peut renvoyer des notifications, #3410). Configuration déjà vérifiée
+# par amtool (validate et contrôle ci-dessus). Sert aussi l'ancienne unité tant que la bascule n'est pas faite.
+- name: Alertmanager relit sa configuration (job Nomad, /-/reload)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ alertmanager_port }}/-/reload"
+    method: POST
+  register: verite_alertmanager_relu
+  changed_when: verite_alertmanager_relu.status | default(0) == 200
+  failed_when: false
+  when: not ansible_check_mode and verite_confs.changed
 
 # blackbox_exporter (job Nomad, ou ancienne unité avant la bascule) relit sa configuration sans redémarrer : /-/reload
 # officiel, en plus de --config.enable-auto-reload (30 s) du job. Configuration déjà vérifiée par --config.check.
@@ -256,9 +273,11 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.url | length > 0
 
+# Journal d'Alertmanager : sortie de son allocation Nomad (job verite-alertmanager), lue par la CLI officielle de Nomad.
 - name: Journal d'Alertmanager (dernières erreurs d'envoi)
   ansible.builtin.command:
-    argv: [journalctl, --user, -u, verite-alertmanager.service, -n, "40", --no-pager, -o, cat]
+    argv: [nomad, alloc, logs, "-address=http://{{ nomad_serveur_adresse }}:4646", -job, -stderr, -tail, -n, "40",
+           verite-alertmanager, alertmanager]
   register: verite_diag_am
   changed_when: false
   failed_when: false
@@ -391,7 +410,9 @@
   failed_when: false
   check_mode: false
 
-- name: Prefect Automations enregistrées (échecs et retards vers ntfy, témoin vers son sujet à part)
+# Reprise (19/12) : plus les deux automatisations « reprise-* » (sans battement -> Crashed, Crashed -> Scheduled),
+# limitées aux déploiements étiquetés « reprise » (canari, fuites-depot) : quatre lignes AUTOMATION attendues.
+- name: Prefect Automations enregistrées (échecs et retards vers ntfy, témoin à part, reprise des exécutions coupées)
   ansible.builtin.command:
     argv: ["{{ verite_prefect_python.stdout }}", automations_prefect.py, --appliquer]
     chdir: "{{ verite_automations_dossier }}"
@@ -402,7 +423,7 @@
     NTFY_AUTH: "{{ ((verite_ntfy.user ~ ':' ~ verite_ntfy.mdp) | b64encode) if verite_ntfy.user | length > 0 else '' }}"
   register: verite_automations
   changed_when: "'créée' in verite_automations.stdout"
-  failed_when: verite_automations.rc != 0 or verite_automations.stdout.count('AUTOMATION ') != 2
+  failed_when: verite_automations.rc != 0 or verite_automations.stdout.count('AUTOMATION ') != 4
   no_log: true
   when: >-
     not ansible_check_mode and verite_ntfy.topic | length > 0 and verite_prefect_sante.status | default(0) == 200

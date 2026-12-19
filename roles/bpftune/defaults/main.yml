@@ -1,0 +1,8 @@
+---
+# Ubuntu 24.04 (VPS) n'a pas bpftune dans ses dépôts. Ocyan 19/12 00:57 ET : « Je dis oui pour BPF Tune » (issue #121).
+# Build officiel de oracle/bpftune (commit d5d9f60), compilé le 18/12 dans un conteneur ubuntu:24.04 sur la tour et rangé
+# sur le VPS (issue #121). Installé seulement si son empreinte est celle figée ici ; vide = l'empreinte est lue et écrite
+# dans etat/bpftune_archive.txt, rien n'est installé (1er passage), puis figée par commit.
+bpftune_archive: "/home/{{ utilisateur }}/empire-ia/staging/bpftune/bpftune-d5d9f60-noble.tgz"
+bpftune_archive_sha256: ""
+bpftune_archive_preuve: "/home/{{ utilisateur }}/empire-ia/etat/bpftune_archive.txt"

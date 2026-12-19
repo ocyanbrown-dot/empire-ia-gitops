@@ -85,6 +85,23 @@ def passage(c, fin_ts, code):
     return rendu(c)
 
 
+def strategie(env=None):
+    """-> stratégie d'Ansible du passage : celle du fichier d'activation de Mitogen (EnvironmentFile de l'unité), sinon
+    la stratégie normale d'Ansible. Mitogen niveau 5 (19/12) : sans elle, aucun gain de Mitogen n'est lisible."""
+    env = os.environ if env is None else env
+    return env.get("ANSIBLE_STRATEGY") or "linear"
+
+
+def cout_par_strategie(c, strat, cpu, duree):
+    """Garde le dernier coût (CPU, durée) d'un passage pour chaque stratégie ; le gain de Mitogen se lit dans
+    Prometheus : 1 - duree{strategie="mitogen_linear"} / duree{strategie="linear"}. Renvoie le texte complet."""
+    if cpu is not None:
+        c.setdefault("cpu_par_strategie", {})[strat] = cpu
+    if duree is not None:
+        c.setdefault("duree_par_strategie", {})[strat] = int(duree)
+    return rendu(c)
+
+
 def synchro(c, fin_ts, applique, valide):
     """Module 16, état « en synchro » (OpenGitOps, principe 4 : réconcilié en continu ; Flux : condition Ready quand la
     dernière révision appliquée est la dernière tentée) : la machine porte le dernier commit de « valide » ET le dernier
@@ -153,6 +170,16 @@ def rendu(c):
             "# TYPE empire_gitops_passage_cpu_secondes gauge",
             "empire_gitops_passage_cpu_secondes %s" % c["passage_cpu_s"],
         ]
+    if c.get("duree_par_strategie"):
+        lignes += ["# HELP empire_gitops_passage_duree_secondes Durée du dernier passage, par stratégie d'Ansible "
+                   "(mitogen_linear ou linear).", "# TYPE empire_gitops_passage_duree_secondes gauge"]
+        lignes += ['empire_gitops_passage_duree_secondes{strategie="%s"} %d' % (k, v)
+                   for k, v in sorted(c["duree_par_strategie"].items())]
+    if c.get("cpu_par_strategie"):
+        lignes += ["# HELP empire_gitops_passage_cpu_par_strategie_secondes CPU du dernier passage, par stratégie.",
+                   "# TYPE empire_gitops_passage_cpu_par_strategie_secondes gauge"]
+        lignes += ['empire_gitops_passage_cpu_par_strategie_secondes{strategie="%s"} %s' % (k, v)
+                   for k, v in sorted(c["cpu_par_strategie"].items())]
     if "synchro_fin" in c:
         lignes += [
             "# HELP empire_gitops_synchro_timestamp_secondes Dernière heure (epoch) où la machine portait le dernier commit "
@@ -217,12 +244,13 @@ def principal(clone, code, compte=None):
     unite = os.environ.get("GITOPS_UNITE", "")
     cpu, duree = cout_passage(unite)
     if cpu is not None:
-        ecrire_metriques(lambda cpt: (cpt.__setitem__("passage_cpu_s", cpu), rendu(cpt))[1])
+        strat = strategie()
+        ecrire_metriques(lambda cpt: (cpt.__setitem__("passage_cpu_s", cpu), cout_par_strategie(cpt, strat, cpu, duree))[1])
         with open(os.path.join(ETAT, "passages_cpu.txt"), "a", encoding="utf-8") as f:
-            f.write("%s %s code %s : %s s de CPU %s en %s s (%s %% d'un cœur)\n" % (
+            f.write("%s %s code %s : %s s de CPU %s en %s s (%s %% d'un cœur), stratégie %s\n" % (
                 fin.astimezone().strftime("%d/%m %H:%M:%S"), unite, code, cpu,
                 "de " + os.environ["GITOPS_MACHINE"] if os.environ.get("GITOPS_MACHINE") else "du VPS", duree,
-                round(100 * cpu / duree) if duree else "?"))
+                round(100 * cpu / duree) if duree else "?", strat))
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
     if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):
@@ -294,6 +322,8 @@ def tester():
                  ("empire_gitops_synchro_timestamp_secondes 300", t7)):
         if x + "\n" not in t:
             ko.append("synchro " + x)
+    if strategie({}) != "linear" or "{strategie=\"linear\"} 400" not in cout_par_strategie({}, "linear", 1.0, 400):
+        ko.append("stratégie")
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
