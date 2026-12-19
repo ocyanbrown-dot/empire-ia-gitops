@@ -1,3 +1,11 @@
+## Les 5 portes LLM écartées par Ocyan sortent du calcul (RETIRÉ) (FOCUS point 4, issue #238)
+
+Décision 3 du plan, tranchée par Ocyan le 18/12 22:02Z ([F-23]) : Bifrost (164), Agent Router (166), Kong AI Gateway
+(168), new-api (170) et Higress (172) sont écartés. Leurs fiches restaient « décidé » : Prometheus les comptait à DÉCIDÉ
+et la règle 11 de la charte les poussait vers EN SERVICE. Chaque fiche porte maintenant le champ retire avec la phrase
+datée d'Ocyan ; la charte les sort du calcul et de la poussée. TensorZero (167) attend toujours sa carte. Test rouge
+puis vert : tests/test_portes_ecartees_retirees.py.
+
 ## Sondes réelles, lot 2 : Headscale nomme la sonde officielle déjà posée (FOCUS point 6, issue #238)
 
 La fiche 37 (Headscale) nommait maillage-paires, sonde jamais posée : le module restait DÉCIDÉ. headscale-sante
