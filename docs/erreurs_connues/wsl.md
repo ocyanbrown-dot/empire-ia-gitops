@@ -30,6 +30,7 @@ portable (Ocyan 19/12 03:46Z, « JE DIS OUI! »).
 | 11 | .wslconfig changé sans effet | relu seulement au prochain démarrage de la VM (« wsl --shutdown ») | toutes | oui | 2 | 4 | 2 | wsl --shutdown quand le fichier change ; le travail Nomad du distro s'arrête et Nomad le replace | à écrire | doc wsl-config (lue) |
 | 12 | Une installation figée (téléchargement, invite) bloque tout le passage de la tour, donc l'application de toutes les PR | session SSH sans Microsoft Store ; délai trop long (jusqu.à 4 essais de 30 min posés au départ) | toutes | oui : le passage de la tour est le seul chemin d'application | 4 | 3 | 3 | --web-download (téléchargement direct, sans le Store, doc basic-commands) ; 1 essai de plus au plus, 15 min chacun | tests/test_portable_wsl.py (test_installation_bornee_sans_store) | doc basic-commands (lue) ; passage de la tour sans fin lue de 04:31Z à 05:10Z le 19/12, cause non vérifiée |
 | 13 | Tâche planifiée refusée : « password must be set when logon_type=s4u » | community.windows.win_scheduled_task exige un mot de passe pour S4U ; aucun mot de passe d'Ocyan n'est stocké | notre version de community.windows | oui : vécu au passage de la tour du 19/12 04:46Z | 3 | 5 | 2 | jeton de la session ouverte (interactive_token) : le distro part à l'ouverture de session, pas au démarrage sans session | tests/test_portable_wsl.py (test_distro_demarre_par_l_utilisateur_jamais_system) | passage de la tour du 19/12 04:46Z (etat/resume_gitops_tour.txt) |
+| 14 | Script PowerShell refusé à l'analyse (« Jeton inattendu « : » ») | données Ansible collées dans le script en JSON | notre rôle | oui : vécu au passage de la tour du 19/12 05:05Z | 3 | 4 | 2 | données passées par « parameters » de win_powershell, jamais par to_json dans le script | tests/test_portable_wsl_nomad.py (test_donnees_passees_a_powershell_en_parametres_jamais_collees_dans_le_script) | passage de la tour du 19/12 05:05Z |
 
 Ce que node_exporter dans Ubuntu mesure : la VM de WSL2 (7 fils, 20 Go), pas Windows. La charge du portable entier se lit
 dans windows_exporter (rôle portable_windows). Les deux mesures sont à garder distinctes dans Prometheus.
@@ -38,4 +39,5 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 05:05Z | pare-feu Hyper-V non posé, passage de la tour en code 2 | liste de ports collée en JSON dans le script PowerShell | ligne 14, tests/test_portable_wsl_nomad.py |
 | 19/12 04:46Z | tâche EmpireIA-WSL refusée, passage de la tour en code 2 | win_scheduled_task exige un mot de passe pour S4U | ligne 13, tests/test_portable_wsl.py |

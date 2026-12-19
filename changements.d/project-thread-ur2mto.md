@@ -18,3 +18,9 @@ pause du client sur batterie lancée par l'utilisateur. Installation bornée (t�
 FOCUS point 3 (l'eau). Le passage de la tour du 19/12 04:46Z a fini en code 2 : community.windows.win_scheduled_task
 refuse S4U sans mot de passe, et aucun mot de passe d'Ocyan n'est stocké. Les trois tâches WSL2 du portable prennent
 le jeton de la session ouverte ; Ubuntu démarre à l'ouverture de session (docs/erreurs_connues/wsl.md, ligne 13).
+
+## Portable hybride : ports du pare-feu Hyper-V passés en paramètres à PowerShell (issue #237)
+
+FOCUS point 3 (l'eau). Passage de la tour du 19/12 05:05Z en code 2 : la liste des ports collée en JSON dans le script
+cassait l'analyse de PowerShell. Elle entre maintenant par « parameters » de win_powershell ; un test garde toute la
+classe dans le rôle portable_windows (docs/erreurs_connues/wsl.md, ligne 14).
