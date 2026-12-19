@@ -1,3 +1,9 @@
+## garde_derive lit la réserve d'appels GitHub (FOCUS point 6, issue #238)
+
+Pour vérifier la cause des 127 erreurs serveur vers issues-github (19/12 09:50Z) : alertmanager-to-github ne compte un
+appel GitHub qu'en cas de succès ; le rapport dit maintenant sa réserve d'appels la plus basse en 6 h et les envois
+ratés de la dernière heure. Test rouge puis vert : tests/test_pousse_en_service.py.
+
 ## INSTALLÉ demande une sonde verte dans le jour (FOCUS point 4, issue #238)
 
 La preuve installe tirée des sondes Gatus (190 fiches) tenait dès que la série existait ; Gatus la crée dès que la
