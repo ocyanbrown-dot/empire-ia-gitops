@@ -1,0 +1,6 @@
+---
+# 19/12 (portables Ubuntu) : un complément de nomad.service changé n'est lu par systemd qu'après daemon-reload.
+- name: Relire les compléments de nomad.service
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true

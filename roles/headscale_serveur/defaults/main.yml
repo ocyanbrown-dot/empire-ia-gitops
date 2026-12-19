@@ -29,7 +29,10 @@ headscale_cle_duree: 24h
 # restent intacts. Pannes connues : docs/erreurs_connues/headscale_serveur.md lignes 2 à 9.
 # renovate: datasource=github-releases depName=caddyserver/caddy extractVersion=^v(?<version>.+)$
 caddy_version: "2.11.9"
-caddy_depot: https://dl.cloudsmith.io/public/caddy/stable
+# Adresses complètes (outils/liens_roles.py les retire de lychee et les fait vérifier par apt ; la racine du dépôt
+# répond 404). Version figée par une préférence apt (Pin), le paquet apt est nommé sans version (contrôle apt de la CI).
+caddy_depot: https://dl.cloudsmith.io/public/caddy/stable/deb/debian
+caddy_cle: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
 caddy_nom: "{{ maillage_nom_public }}"
 # L'adresse publique n'est jamais écrite ici (policy/maillage, Issue #37) : caddy.yml la lit sur cette interface.
 caddy_interface_publique: eth0

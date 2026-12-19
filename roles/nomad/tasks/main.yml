@@ -134,14 +134,8 @@
       Wants=tailscaled.service
     mode: "0644"
   become: true
-  register: nomad_ordre_maillage
+  notify: Relire les compléments de nomad.service
   when: nomad_classe == 'portable'
-
-- name: Portable Linux, systemd relit les compléments de nomad.service
-  ansible.builtin.systemd_service:
-    daemon_reload: true
-  become: true
-  when: nomad_ordre_maillage is changed
 
 - name: Portable Linux, arrêt et relance au branchement (règle udev native)
   ansible.builtin.copy:

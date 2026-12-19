@@ -16,23 +16,47 @@
   ansible.builtin.deb822_repository:
     name: caddy-stable
     types: [deb]
-    uris: "{{ caddy_depot }}/deb/debian"
-    suites: [any-version]
-    components: [main]
-    signed_by: "{{ caddy_depot }}/gpg.key"
+    uris: "{{ caddy_depot }}"
+    suites: any-version
+    components: main
+    signed_by: "{{ caddy_cle }}"
     install_python_debian: true
   become: true
   register: caddy_depot_pose
 
+- name: Version de Caddy figée par apt (préférence Pin)
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/caddy
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle headscale_serveur) : caddy_version, montée par Renovate.
+      Package: caddy
+      Pin: version {{ caddy_version }}
+      Pin-Priority: 1001
+  become: true
+
 - name: Caddy installé, version figée
   ansible.builtin.apt:
-    name: "caddy={{ caddy_version }}"
-    update_cache: "{{ caddy_depot_pose is changed }}"
+    name: caddy
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ 0 if (caddy_depot_pose is changed) else 3600 }}"
   become: true
   register: caddy_paquet
   until: caddy_paquet is succeeded
   retries: 5
   delay: 15
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+# Montée de caddy_version par Renovate : la préférence Pin borne « latest » à la version figée ; only_upgrade n'installe
+# rien de neuf (règle package-latest d'ansible-lint).
+- name: Caddy monté à la version figée si elle a changé
+  ansible.builtin.apt:
+    name: caddy
+    state: latest
+    only_upgrade: true
+  become: true
+  register: caddy_montee
   when: not (ansible_check_mode and caddy_depot_pose is changed)
 
 - name: Dossier des compléments de caddy.service
@@ -65,6 +89,6 @@
     name: caddy
     enabled: true
     daemon_reload: "{{ caddy_porte is changed }}"
-    state: "{{ 'restarted' if (caddy_porte is changed or caddy_conf is changed) else 'started' }}"
+    state: "{{ 'restarted' if (caddy_porte is changed or caddy_conf is changed or caddy_montee is changed) else 'started' }}"
   become: true
   when: not ansible_check_mode or caddy_paquet is not skipped

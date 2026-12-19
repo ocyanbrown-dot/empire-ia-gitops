@@ -134,3 +134,16 @@ def test_adresse_publique_jamais_ecrite():
     """policy/maillage (Issue #37) refuse toute IP publique dans la config : caddy.yml la lit sur l'interface."""
     assert "caddy_adresse_publique" not in (_yaml("roles/headscale_serveur/defaults/main.yml") or {})
     assert "caddy_adresse_publique:" in _texte("roles/headscale_serveur/tasks/caddy.yml")
+
+
+def test_liens_et_paquet_de_caddy_verifiables():
+    """Barrière 1 de la PR 613 (19/12 21:40Z) : lychee refusait https://dl.cloudsmith.io/public/caddy/stable (404,
+    racine du dépôt écrite seule dans les defaults) ; le contrôle apt de la CI cherche le paquet par son nom
+    (apt-cache policy), donc jamais « caddy=<version> ». Version figée par une préférence apt (Pin), comme le fait apt."""
+    import subprocess
+    sortie = subprocess.run(["python3", "outils/liens_roles.py"], cwd=RACINE, capture_output=True, text=True).stdout
+    assert not [l for l in sortie.splitlines() if "cloudsmith" in l]
+    t = _texte("roles/headscale_serveur/tasks/caddy.yml")
+    assert re.search(r"ansible\.builtin\.apt:\n\s+name: caddy\n", t)
+    assert "Pin: version {{ caddy_version }}" in t and "/etc/apt/preferences.d/caddy" in t
+    assert t.index("/etc/apt/preferences.d/caddy") < t.index("ansible.builtin.apt:")

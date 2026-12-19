@@ -40,6 +40,7 @@
     --expiration {{ headscale_cle_duree }} --output json
   become: true
   register: headscale_cle_neuve
+  changed_when: true  # ne tourne que si la clé en place est absente ou expirée
   when: not headscale_cle_valable | bool
   no_log: true
 
@@ -48,5 +49,5 @@
     dest: "{{ maillage_cle_fichier }}"
     content: "{{ (headscale_cle_neuve.stdout | from_json).key }}\n"
     mode: "0600"
-  when: headscale_cle_neuve is changed
+  when: not headscale_cle_valable | bool
   no_log: true
