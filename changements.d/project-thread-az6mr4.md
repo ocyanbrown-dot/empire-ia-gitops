@@ -1,3 +1,14 @@
+## 19/12 06:55Z : session charte, preuve nommée pour 186 modules décidés (FOCUS point 4, point 6)
+
+Règle 11 de la charte (Ocyan 19/12 06:14Z) : un module sans preuve nommée commence par sa preuve.
+- docs/SLO_MODULES.json : 186 des 191 modules décidés sans preuve ont la leur, écrite depuis les sondes Gatus que leur
+  fiche nomme (verificateur, sonde_sante, sonde_slo, sonde_canari), jamais par ressemblance de nom (R9). INSTALLÉ = la
+  sonde existe dans Gatus, DÉMARRÉ et RÉPOND = elle est verte ; EN SERVICE seulement par un objectif de Sloth (26
+  jauge-quota, 47 eau, 334 gatus), les autres ont leur objectif « à poser » ; canari = sonde canari nommée.
+- Restent sans preuve : 78, 151, 365, 366, 367 (aucune sonde nommée dans leur fiche).
+- ci/regles/regles.py, règle 10 : une requête osquery se repère à sa clé ou à son SQL, pas au mot dans un nom de sonde.
+- Test : tests/test_pousse_en_service.py (rouge sur main : 191 sans preuve).
+
 ## 19/12 06:40Z : session charte, règle 11, EN SERVICE seul point d'arrêt, poussée automatique (FOCUS point 4, point 6)
 
 Ocyan 19/12 06:14Z : « en service, c'est le seul moment où est-ce qu'on arrête de pousser un module vers l'étape

@@ -50,3 +50,18 @@ def test_fiches_582_et_ansible_pull():
     p = fiches[16]["preuve"]
     assert p["travail"] == {"sloth": [["ansible-pull", "ansible-pull-passage"]]}
     assert "empire_gitops_passage_code_sortie" in p["repond"]["promql"]
+
+
+def test_preuves_nommees_depuis_les_sondes_de_la_fiche():
+    """Règle 11 : un module sans preuve nommée commence par sa preuve. Rouge sur main : 191 modules décidés sans preuve.
+    Chaque preuve écrite ici ne lit que les sondes Gatus que la fiche nomme elle-même (R9)."""
+    fiches = json.loads(lire("docs/SLO_MODULES.json"))["modules"]
+    decides = [m for m in fiches if m["decision"] == "décidé" and "retire" not in m]
+    sans = sorted(m["numero"] for m in decides if "preuve" not in m)
+    # Restent sans preuve : ceux dont la fiche ne nomme aucune sonde (78, 151, 365, 366, 367), à écrire à la main.
+    assert sans == [78, 151, 365, 366, 367]
+    for m in decides:
+        texte = json.dumps(m.get("preuve", {}), ensure_ascii=False)
+        for nom in re.findall(r'gatus_results_endpoint_success\{name=\\"([^"\\]+)\\"\}', texte):
+            nomme = " ".join(str(m.get(k, "")) for k in ("verificateur", "sonde_sante", "sonde_slo", "sonde_canari"))
+            assert nom in nomme, "module %s : sonde %s absente de sa fiche (preuve par ressemblance)" % (m["numero"], nom)
