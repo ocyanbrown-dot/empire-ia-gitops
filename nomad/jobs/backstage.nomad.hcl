@@ -28,6 +28,18 @@
 # (nomad/jobs/backstage), lu ici par nomadVar ; jamais dans Git.
 # Pannes connues : docs/erreurs_connues/backstage.md.
 
+variable "app_commit" {
+  type        = string
+  default     = "main"
+  description = "Commit du dépôt qui a changé backstage/app en dernier : étiquette de l'image construite (posé par site.yml)."
+}
+
+variable "image_empreinte" {
+  type        = string
+  default     = ""
+  description = "Empreinte sha256 de l'image construite, relue au registre local par site.yml avant le plan ; vide = pas construite."
+}
+
 variable "fiches_commit" {
   type        = string
   default     = "main"
@@ -35,8 +47,13 @@ variable "fiches_commit" {
 }
 
 locals {
-  # renovate: datasource=docker depName=ghcr.io/backstage/backstage
-  backstage_image = "1.55.2@sha256:68f2025a3f2774e04d58a65a948ccd04a93ddab7b7977be850e9df6d3beae6e3"
+  # Image construite (backstage/app, Tech Insights 227 et plugin Prometheus 393), figée « commit@sha256 » : l'étiquette
+  # est le commit de backstage/app, l'empreinte celle relue au registre local (job registre-images, 127.0.0.1:5000).
+  # L'image officielle ghcr.io/backstage/backstage 1.55.2 ne démarrait plus avec ce job (panne connue 20 :
+  # app-config.production.yaml de l'image écrit listen en chaîne, ce job en objet) et n'accepte aucun plugin.
+  # Empreinte vide (image pas encore construite) : l'étiquette seule, que Docker ne trouve pas ; le job attend, il ne
+  # sert jamais une autre image en silence.
+  backstage_image = var.image_empreinte != "" ? "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}@${var.image_empreinte}" : "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}"
   # renovate: datasource=docker depName=postgres
   postgres_image = "18.7@sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f"
   # data_dir des clients (roles/nomad/templates/nomad.hcl.j2) : le gabarit des fiches lit l'artefact par son chemin sur
@@ -202,6 +219,12 @@ backend:
     origin: ${local.url_maillage}
     methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
     credentials: true
+  auth:
+    # Sondes Gatus du VPS (backstage-catalogue, backstage-canari, backstage-temoin) : lecture de l'API du catalogue et
+    # de Tech Insights sans jeton. Même exposition que l'invité ci-dessous : un seul utilisateur, maillage privé
+    # seulement (127.0.0.1 servi par tailscale serve). Réglage officiel de backend-defaults (doc « Service to service
+    # auth », dangerouslyDisableDefaultAuthPolicy).
+    dangerouslyDisableDefaultAuthPolicy: true
 auth:
   providers:
     guest:
@@ -257,6 +280,21 @@ metadata:
   description: "Modules du registre (docs/SLO_MODULES.json du dépôt empire-ia-gitops)"
 spec:
   owner: group:default/ocyan
+---
+# Canari de Backstage (module 110, garde) : une fiche volontairement incomplète, sans raison d'être, sans mission et
+# sans description, toujours au catalogue. Le contrôle entite_description de Tech Insights doit la marquer en échec ;
+# la sonde Gatus backstage-canari le vérifie toutes les 15 min, et backstage-temoin vérifie que le même contrôle
+# passe sur la fiche complète de Backstage (module-110). spec.type canari : hors du compte des modules.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: fiche-canari
+  title: "Fiche canari (incomplète exprès)"
+spec:
+  type: canari
+  lifecycle: canari
+  owner: group:default/ocyan
+  system: empire-ia
 {{- range .modules }}
 ---
 apiVersion: backstage.io/v1alpha1
@@ -300,7 +338,7 @@ EOT
       }
 
       config {
-        image        = "ghcr.io/backstage/backstage:${local.backstage_image}"
+        image        = local.backstage_image
         # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
         # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
         cpu_hard_limit = true
