@@ -423,7 +423,8 @@ def t_mise_en_service_complete(racine):
 
 PHRASE_F18 = "La charge du CPU de la tour peut monter à 85"
 PHRASE_F29 = "on monte la limite permise a 55% pour le vps"
-PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85}  # VPS à 55 % depuis le 19/12 16:37Z ([F-18])
+PHRASE_PORTABLES_UBUNTU = "leur plafond CPU est de 90 %"
+PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85, "portables_ubuntu": 90}  # VPS 55 % le 19/12 16:37Z, portables Ubuntu 90 % le 19/12 20:40Z
 
 
 def t_plafonds_eau(racine):
@@ -431,7 +432,7 @@ def t_plafonds_eau(racine):
     consignes sont citées dans FOCUS.md et RAPPELS.md, et le rôle eau porte exactement ces plafonds (eau_plafonds_pct)."""
     fautes = []
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
-        for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z")):
+        for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z"), (PHRASE_PORTABLES_UBUNTU, "19/12 20:40Z")):
             if phrase not in lire(racine, doc).replace("\n  ", " ").replace("\n   ", " "):
                 fautes.append("%s ne cite pas les plafonds d'Ocyan du %s (« %s »)" % (doc, quand, phrase))
     try:
@@ -735,7 +736,9 @@ RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles re
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
 # (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
-RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+# caddy.service (19/12) : porte publique de Headscale, par laquelle les portables Ubuntu rejoignent le maillage dont
+# Nomad dépend (docs/NOMAD_PARTOUT.md, A).
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
@@ -922,6 +925,36 @@ def t_nomad_journaux_disque(racine):
                 if place >= taille:
                     fautes.append(f"nomad/jobs/{os.path.basename(f)} : journaux de {place} Mo pour un disque de "
                                   f"{taille} Mo, refusé par Nomad [R-20]")
+    return fautes
+
+
+def t_dossier_systemd_cree(racine):
+    """[R-20] CAPA du 19/12 21:30Z : sur portable1 neuf, « Destination directory /etc/systemd/logind.conf.d does not exist »
+    (rôle alimentation_portable) ; même classe que caddy.service.d et nomad.service.d le même jour. systemd et les
+    paquets ne créent pas les dossiers de compléments (*.d) sous /etc/systemd, et copy ou template ne créent pas le
+    dossier parent. Tout fichier posé dans un tel dossier exige une tâche file state: directory de ce dossier, avant,
+    dans le même fichier de tâches."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles", "*", "tasks", "*.yml"))):
+        try:
+            taches = list(_taches_a_plat(yaml.safe_load(open(f, encoding="utf-8"))))
+        except yaml.YAMLError:
+            continue
+        crees = set()
+        for t in taches:
+            for mod in ("ansible.builtin.file", "file"):
+                m = t.get(mod)
+                if isinstance(m, dict) and m.get("state") == "directory":
+                    crees.add(str(m.get("path", "")).rstrip("/"))
+            for mod in ("ansible.builtin.template", "ansible.builtin.copy", "template", "copy"):
+                m = t.get(mod)
+                if not isinstance(m, dict):
+                    continue
+                parent = str(m.get("dest", "")).rsplit("/", 1)[0]
+                if parent.startswith("/etc/systemd/") and parent.endswith(".d") and parent not in crees:
+                    fautes.append("%s : « %s » écrit dans %s sans tâche file state: directory avant (copy et template "
+                                  "ne créent pas le dossier parent) [R-20]" % (os.path.relpath(f, racine),
+                                                                              t.get("name", "?"), parent))
     return fautes
 
 
@@ -1467,6 +1500,7 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
+    "dossier_systemd_cree": t_dossier_systemd_cree,
     "bascule_attente": t_bascule_attente,
     "essai_hote_non_vise": t_essai_hote_non_vise,
     "nomad_journaux_disque": t_nomad_journaux_disque,
@@ -1546,6 +1580,13 @@ def archive_racine_avec_initd(r):
         "- name: Archive\n  ansible.builtin.unarchive:\n    src: /var/tmp/x.tgz\n    dest: /\n    remote_src: true\n")
 
 
+def complement_sans_dossier(r):
+    d = os.path.join(r, "roles", "essai_complement", "tasks")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "main.yml"), "w", encoding="utf-8").write(
+        "- name: Complément\n  ansible.builtin.copy:\n    dest: /etc/systemd/logind.conf.d/x.conf\n    content: x\n")
+
+
 def unite_posee_masquee(r):
     d = os.path.join(r, "roles", "essai_masque", "tasks")
     os.makedirs(d, exist_ok=True)
@@ -1590,6 +1631,7 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("dossier_systemd_cree", "complément posé dans /etc/systemd/*.d sans créer le dossier", complement_sans_dossier),
     ("nomad_journaux_disque", "job Nomad aux journaux plus gros que son disque",
      remplacer("nomad/jobs/canari-nomad.nomad.hcl", "        max_files     = 1\n", "        max_files     = 20\n")),
     ("essai_hote_non_vise", "essai partiel sans tâche pour l'hôte jugé en échec",

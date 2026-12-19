@@ -37,6 +37,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | jqlang/jq | roles/hermes_config/defaults/main.yml (jq_version) | github-releases | VPS | oui | regex |
 | rea-agents | roles/hermes_config/defaults/main.yml (hermes_rea_version) | npm | VPS | oui | regex ; le paquet est posé par amorcage/lot8b.sh, le rôle ne fait que le lancer |
 | juanfont/headscale | roles/headscale_serveur/defaults/main.yml (headscale_version) | github-releases | VPS | oui | regex ; l'installation passe par un .deb posé à la main (headscale_deb), pas par cette variable |
+| caddyserver/caddy | roles/headscale_serveur/defaults/main.yml (caddy_version) | github-releases | VPS | oui | regex ; paquet officiel du dépôt apt de caddyserver, version figée dans apt (caddy=<version>) |
 | prefect (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_version) | pypi | tour | oui | regex |
 | uv (PyPI) | roles/prefect_worker/defaults/main.yml (uv_version) | pypi | tour | oui | regex |
 | paramiko (PyPI) | roles/prefect_worker/defaults/main.yml (paramiko_version) | pypi | tour, VPS | oui | regex |

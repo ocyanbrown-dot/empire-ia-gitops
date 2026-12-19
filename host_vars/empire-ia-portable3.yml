@@ -1,0 +1,4 @@
+---
+# Portable Ubuntu Server 26.04 empire-ia-portable3 (19/12, docs/PLAN_MAILLAGE_PORTABLES.md). Réglages communs :
+# group_vars/portables_ubuntu.yml. maillage_ip (adresse 100.64.x.y donnée par Headscale) et ansible_host passent à
+# l'adresse du maillage dès l'inscription lue (étape F du plan) ; le client Nomad y lie son adresse.

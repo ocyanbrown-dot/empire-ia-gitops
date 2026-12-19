@@ -1,0 +1,53 @@
+---
+# Clé d'inscription des portables Ubuntu (19/12, étape D du plan) : la seule clé existante a expiré le 13/12 (lu sur le
+# VPS). Réutilisable, sans tag, expirée seule après headscale_cle_duree (docs/erreurs_connues/headscale_serveur.md
+# lignes 10 et 11). Écrite dans maillage_cle_fichier (VPS, 600, jamais dans Git) seulement si la clé en place est
+# absente ou expirée ; lue par le play des portables (slurp délégué au VPS).
+- name: Clés d'inscription connues de Headscale
+  ansible.builtin.command: headscale preauthkeys list --output json
+  become: true
+  register: headscale_cles
+  changed_when: false
+  check_mode: false
+
+- name: Clé en place lue
+  ansible.builtin.slurp:
+    src: "{{ maillage_cle_fichier }}"
+  register: headscale_cle_en_place
+  failed_when: false
+  no_log: true
+
+# La liste masque la fin de chaque clé (« hskey-auth-<début>-*** », lu le 19/12) : la clé en place est comparée à ce
+# début visible, et doit rester valable au moins une heure.
+- name: La clé en place est-elle encore valable ?
+  ansible.builtin.set_fact:
+    headscale_cle_valable: >-
+      {%- set k = headscale_cle_en_place.content | default('') | b64decode | trim -%}
+      {%- set ns = namespace(ok=false) -%}
+      {%- for c in (headscale_cles.stdout | from_json | default([], true)) -%}
+      {%- set debut = (c.key | default('')) | regex_replace('\\*+$', '') -%}
+      {%- if k and debut and k.startswith(debut)
+            and ((c.expiration | default({})).seconds | default(0) | int) > (now(utc=true).timestamp() | int + 3600) -%}
+      {%- set ns.ok = true -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.ok }}
+  no_log: true
+
+- name: Clé d'inscription neuve (réutilisable, sans tag)
+  ansible.builtin.command: >-
+    headscale preauthkeys create --user {{ headscale_utilisateur_id }} --reusable
+    --expiration {{ headscale_cle_duree }} --output json
+  become: true
+  register: headscale_cle_neuve
+  changed_when: true  # ne tourne que si la clé en place est absente ou expirée
+  when: not headscale_cle_valable | bool
+  no_log: true
+
+- name: Clé neuve écrite sur le VPS (600)
+  ansible.builtin.copy:
+    dest: "{{ maillage_cle_fichier }}"
+    content: "{{ (headscale_cle_neuve.stdout | from_json).key }}\n"
+    mode: "0600"
+  when: not headscale_cle_valable | bool
+  no_log: true

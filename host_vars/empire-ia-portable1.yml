@@ -1,0 +1,6 @@
+---
+# Portable Ubuntu Server 26.04 empire-ia-portable1 (19/12, docs/PLAN_MAILLAGE_PORTABLES.md). Réglages communs :
+# group_vars/portables_ubuntu.yml. Inscrit dans Headscale le 19/12 vers 21:29Z par hs.n4yc0.digital (lu : tailscale ip -4,
+# BackendState Running) ; joint désormais par le maillage, plus par le réseau local (192.168.0.59).
+ansible_host: 100.64.0.4
+maillage_ip: 100.64.0.4

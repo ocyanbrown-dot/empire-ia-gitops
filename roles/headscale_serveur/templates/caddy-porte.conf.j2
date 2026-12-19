@@ -1,0 +1,7 @@
+# Géré par Ansible (empire-ia-gitops, rôle headscale_serveur). Le 443 public (eth0) mène à Caddy seulement pendant que
+# caddy.service tourne : posé au démarrage, retiré à l'arrêt (docs/erreurs_connues/headscale_serveur.md ligne 9).
+# Le DNAT passe avant le filtre INPUT : la règle « drop 443 sur eth0 » de godmode-firewall ne voit plus ce trafic, et
+# 80 et 22 restent fermés au public. « + » : ces deux commandes tournent en root, Caddy reste sous son utilisateur.
+[Service]
+ExecStartPre=+/bin/sh -c 'iptables -t nat -C PREROUTING -i {{ caddy_interface_publique }} -p tcp --dport 443 -j DNAT --to-destination {{ caddy_adresse_publique }}:{{ caddy_https_port }} 2>/dev/null || iptables -t nat -A PREROUTING -i {{ caddy_interface_publique }} -p tcp --dport 443 -j DNAT --to-destination {{ caddy_adresse_publique }}:{{ caddy_https_port }}'
+ExecStopPost=+/bin/sh -c 'while iptables -t nat -D PREROUTING -i {{ caddy_interface_publique }} -p tcp --dport 443 -j DNAT --to-destination {{ caddy_adresse_publique }}:{{ caddy_https_port }} 2>/dev/null; do :; done'

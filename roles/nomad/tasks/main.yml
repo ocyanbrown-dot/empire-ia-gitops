@@ -103,6 +103,15 @@
 # [R-18] point 3 : les jobs du dépôt (nomad/jobs, workers Prefect compris) sont soumis par un seul chemin, le play
 # « Jobs Nomad » de site.yml sur le VPS (plan, puis soumission s'il y a un changement). Pas ici.
 
+# 19/12 : sur un portable neuf, le paquet nomad ne crée pas nomad.service.d ; copy ne crée pas le dossier parent.
+- name: Portable Linux, dossier des compléments de nomad.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/nomad.service.d
+    state: directory
+    mode: "0755"
+  become: true
+  when: nomad_classe == 'portable'
+
 - name: Portable Linux, secteur seulement au démarrage (ConditionACPower, natif systemd)
   ansible.builtin.copy:
     dest: /etc/systemd/system/nomad.service.d/secteur.conf
@@ -111,6 +120,21 @@
       ConditionACPower=true
     mode: "0644"
   become: true
+  when: nomad_classe == 'portable'
+
+# 19/12 (docs/erreurs_connues/headscale_serveur.md, voisines hashicorp/nomad#8169 et #20562) : bind_addr lit l'adresse de
+# tailscale0 ; un portable qui démarre avant tailscaled n'a pas encore cette interface. Ordre natif de systemd ; l'unité
+# officielle de HashiCorp relance Nomad en cas d'échec.
+- name: Portable Linux, Nomad démarre après tailscaled (ordre natif systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nomad.service.d/maillage.conf
+    content: |
+      [Unit]
+      After=tailscaled.service
+      Wants=tailscaled.service
+    mode: "0644"
+  become: true
+  notify: Relire les compléments de nomad.service
   when: nomad_classe == 'portable'
 
 - name: Portable Linux, arrêt et relance au branchement (règle udev native)

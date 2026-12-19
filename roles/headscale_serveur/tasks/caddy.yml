@@ -1,0 +1,94 @@
+---
+# Porte publique de Headscale (19/12, oui d'Ocyan ; docs/PLAN_MAILLAGE_PORTABLES.md étape C). Paquet officiel de Caddy
+# (dépôt apt de caddyserver), Caddyfile validé par Caddy avant de remplacer l'ancien, DNAT lié à caddy.service.
+# Jamais écrite dans le dépôt (policy/maillage) : lue sur l'interface publique, pour default_bind et le DNAT.
+- name: Adresse publique lue sur l'interface publique
+  ansible.builtin.command: ip -4 -o addr show dev {{ caddy_interface_publique }} scope global
+  register: caddy_ip_lue
+  changed_when: false
+  check_mode: false
+
+- name: Adresse publique retenue (première adresse IPv4 globale)
+  ansible.builtin.set_fact:
+    caddy_adresse_publique: "{{ (caddy_ip_lue.stdout_lines | first).split()[3].split('/')[0] }}"
+
+- name: Dépôt apt officiel de Caddy
+  ansible.builtin.deb822_repository:
+    name: caddy-stable
+    types: [deb]
+    uris: "{{ caddy_depot }}"
+    suites: any-version
+    components: main
+    signed_by: "{{ caddy_cle }}"
+    install_python_debian: true
+  become: true
+  register: caddy_depot_pose
+
+- name: Version de Caddy figée par apt (préférence Pin)
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/caddy
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle headscale_serveur) : caddy_version, montée par Renovate.
+      Package: caddy
+      Pin: version {{ caddy_version }}
+      Pin-Priority: 1001
+  become: true
+
+- name: Caddy installé, version figée
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ 0 if (caddy_depot_pose is changed) else 3600 }}"
+  become: true
+  register: caddy_paquet
+  until: caddy_paquet is succeeded
+  retries: 5
+  delay: 15
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+# Montée de caddy_version par Renovate : la préférence Pin borne « latest » à la version figée ; only_upgrade n'installe
+# rien de neuf (règle package-latest d'ansible-lint).
+- name: Caddy monté à la version figée si elle a changé
+  ansible.builtin.apt:
+    name: caddy
+    state: latest
+    only_upgrade: true
+  become: true
+  register: caddy_montee
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+- name: Dossier des compléments de caddy.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/caddy.service.d
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: DNAT du 443 public lié à caddy.service (complément systemd)
+  ansible.builtin.template:
+    src: caddy-porte.conf.j2
+    dest: /etc/systemd/system/caddy.service.d/porte.conf
+    mode: "0644"
+  become: true
+  register: caddy_porte
+
+- name: Caddyfile de la porte publique (validé par Caddy)
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  become: true
+  register: caddy_conf
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+- name: Caddy actif
+  ansible.builtin.systemd_service:
+    name: caddy
+    enabled: true
+    daemon_reload: "{{ caddy_porte is changed }}"
+    state: "{{ 'restarted' if (caddy_porte is changed or caddy_conf is changed or caddy_montee is changed) else 'started' }}"
+  become: true
+  when: not ansible_check_mode or caddy_paquet is not skipped

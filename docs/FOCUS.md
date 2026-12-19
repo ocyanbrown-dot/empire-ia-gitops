@@ -7,7 +7,7 @@
 2. [F-02] **Squelette au maximum.** Le moins d'appels de modèle possible : tout appel qui revient devient du code (tâche Hermes
    --no-agent, filtre de réveil, cache Prefect INPUTS). Mesure : etat/squelette.txt.
 3. [F-03] **L'eau et le cloud d'Anthropic.** Chaque machine porte la même part de sa capacité ; le travail des agents part dans
-   le cloud d'Anthropic. Mesure : etat/eau.txt, plafonds de [F-18] (VPS 55 % max, tour et portables 85 % max). Ocyan 18/12 18:15Z :
+   le cloud d'Anthropic. Mesure : etat/eau.txt, plafonds de [F-18] (VPS 55 % max, tour et portable Windows 85 % max, portables Ubuntu 90 % max). Ocyan 18/12 18:15Z :
    l'eau = Nomad (répartition de charge) ; Prefect = orchestration (étapes, horaires, reprises, cache).
 4. [F-04] **La charte des statuts comprise et appliquée par tous** (docs/CHARTE_STATUTS.md). Personne ne dit « en service »
    sans la preuve de niveau 5, au format « module : NIVEAU (chiffre, heure) ».
@@ -70,7 +70,9 @@ Règles de travail qui vont avec :
   lecture en direct sur 15 min). [F-13] reste : jamais tous les rôles rejoués d'un coup ; la chaîne Reel suit la même règle ([F-11], corrigé
   le 19/12 17:56Z).
 - [F-18] Plafonds de CPU de l'eau, toutes les CPU de chaque machine confondues : **VPS 55 % max, tour 85 % max,
-  portables 85 % max** (un portable ne calcule que sur secteur). Ocyan 18/12 19:23Z : « La charge du CPU de la tour peut
+  portable Windows (EliteBook, et son Ubuntu de WSL2) 85 % max, portables Ubuntu (empire-ia-portable1 à 3) 90 % max** (un
+  portable ne calcule que sur secteur). Ocyan 19/12 20:40Z, pour les portables Ubuntu : « leur plafond CPU est de 90 %,
+  aucune limite du VPS ne s'y applique ». Ocyan 18/12 19:23Z : « La charge du CPU de la tour peut
   monter à 85. Puis la charge du CPU du PC portable peut également monter à 85. » Ocyan 19/12 16:37Z, pour le VPS :
   « okay donc on monte la limite permise a 55% pour le vps ». Hostinger vide les crédits CPU du VPS au-dessus de 60 % de
   ses 2 cœurs : 55 % reste sous ce seuil. Ces plafonds valent pour chaque machine selon sa propre raison : la limite du
@@ -132,7 +134,7 @@ Règles de travail qui vont avec :
   j'avais dit pour les modules de base de données d'erreur [...] le chiffre va aller à 0 sur 10 ». Remplace l'ancienne
   règle d'un module à la fois du 18/12 14:25Z :
   1. Tout travail qui n'attend pas une étape antérieure se fait en parallèle, tant que les plafonds de [F-18] tiennent
-     (VPS 55 % max, tour et portables 85 % max).
+     (VPS 55 % max, tour et portable Windows 85 % max, portables Ubuntu 90 % max).
   2. Le système est un tout : Nomad place et répartit tout le travail lui-même. Aucun job n'est attaché à une machine,
      sauf contrainte matérielle ou plafond écrit avec sa raison (ligne « # contrainte : » au-dessus de chaque bloc
      constraint de nomad/jobs/*.hcl, test parallele_systeme).

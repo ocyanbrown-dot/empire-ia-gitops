@@ -1,0 +1,25 @@
+# Géré par Ansible (empire-ia-gitops, rôle headscale_serveur). Porte publique de Headscale : {{ caddy_nom }}.
+# Pannes connues : docs/erreurs_connues/headscale_serveur.md (lignes 2 à 9).
+{
+	# Traefik tient *:80 et *:443 : Caddy n'écoute que sur l'adresse publique, hors de ces ports (ligne 5).
+	default_bind {{ caddy_adresse_publique }}
+	http_port {{ caddy_http_port }}
+	https_port {{ caddy_https_port }}
+	auto_https disable_redirects
+	servers {
+		# HTTP/3 coupé : seul le TCP 443 est renvoyé vers Caddy (ligne 7, caddyserver/caddy#8412 et #5692).
+		# Aucun délai d'écriture : les sessions Noise de Tailscale restent ouvertes (ligne 8, caddyserver/caddy#8151).
+		protocols h1 h2
+	}
+}
+
+{{ caddy_nom }} {
+	tls {
+		# Le 80 est fermé au public : certificat par le défi TLS-ALPN-01 sur le 443 renvoyé (ligne 6).
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	# Relaie le POST Upgrade de /ts2021 sans réglage (ligne 2, juanfont/headscale#3357).
+	reverse_proxy {{ caddy_amont }}
+}

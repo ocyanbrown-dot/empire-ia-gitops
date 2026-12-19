@@ -54,7 +54,7 @@ server {
 client {
   enabled    = true
   node_class = "{{ nomad_classe }}"
-  node_pool  = "{{ 'portable' if nomad_classe == 'portable' else 'default' }}"
+  node_pool  = "{{ nomad_pool | default('portable' if nomad_classe == 'portable' else 'default') }}"
   # Tous les serveurs du cluster : un serveur éteint ne coupe plus le client.
   servers    = ["{{ nomad_serveurs_adresses | join('", "') }}"]
 {% if nomad_wsl | default(false) %}

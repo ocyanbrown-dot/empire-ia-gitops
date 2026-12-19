@@ -65,7 +65,7 @@ sens_attendu (hausse, baisse ou cible).
 
 - Chaque machine au même % de sa capacité ; tout nouvel appareil reçoit une part de la charge existante (16/12 18:40,
   17/12 13:22).
-- Plafonds de CPU (docs/FOCUS.md [F-18]) : VPS 55 % max, tour et portables 85 % max. « La charge du CPU de la tour
+- Plafonds de CPU (docs/FOCUS.md [F-18]) : VPS 55 % max, tour et portable Windows 85 % max, portables Ubuntu 90 % max. « La charge du CPU de la tour
   peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85 » (18/12 19:23Z) ; « okay donc on
   monte la limite permise a 55% pour le vps » (19/12 16:37Z). La limite du VPS ne s'applique jamais à la tour ([F-31]).
 
