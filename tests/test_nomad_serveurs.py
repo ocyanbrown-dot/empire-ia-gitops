@@ -115,3 +115,17 @@ def test_cpu_par_service_du_vps_lu_par_cadvisor():
     t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
     assert 'service_systemd:cpu:coeurs{machine="vps"}' in t["environment"]["Q_SERVICES_VPS"]
     assert "$Q_SERVICES_VPS" in t["ansible.builtin.shell"]
+
+
+def test_groupes_des_agents_et_collecteur_systemd_lus():
+    """Coordination 19/12 09:21Z : chaque agent passé en image Docker (node-exporter puis falcosidekick) est prouvé avant
+    le suivant. La preuve se lit dans etat/nomad_lecture.txt : groupe placé sur chaque machine (docker ou binaire),
+    et collecteur systemd de node_exporter qui répond sur chaque machine (non prouvé dans l'essai, bac à sable sans
+    systemd). Rouge sur main : la lecture ne dit ni l'un ni l'autre."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
+    sh = t["ansible.builtin.shell"]
+    assert "for j in node-exporter falcosidekick cadvisor; do" in sh
+    assert "nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j" in sh
+    assert t["environment"]["Q_SYSTEMD"] == 'node_scrape_collector_success{collector="systemd"}'
+    assert "$Q_SYSTEMD" in sh
