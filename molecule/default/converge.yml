@@ -110,6 +110,23 @@
         argv: [git, -C, "{{ depot_essai }}", add, scripts/agent.sh]
       changed_when: false
       check_mode: false
+    # 19/12 (rôle hdd_deplacement) : dossiers d'essai sous la maison du runner, avec un lien physique, un lien symbolique
+    # absolu (comme bin/python d'un venv) et un fichier binaire ; disque dur simulé par un dossier de /tmp. Posés une
+    # seule fois : après le déplacement, chaque source est un lien vers sa copie (l'essai d'idempotence le vérifie).
+    - name: Dossiers d'essai du déplacement vers le disque dur (une fois)
+      when: "'disque' in lots_essai"
+      ansible.builtin.shell: |
+        set -eu
+        m="$HOME/hdd-essai"
+        mkdir -p "$m/sauvegarde-ssd/projects" "$m/laya/venv/bin" "$m/.cache/huggingface/hub" /tmp/hdd-essai-disque
+        printf 'données\n' > "$m/sauvegarde-ssd/projects/a.txt"
+        ln -f "$m/sauvegarde-ssd/projects/a.txt" "$m/sauvegarde-ssd/projects/lien-physique.txt"
+        ln -sf /usr/bin/python3 "$m/laya/venv/bin/python"
+        head -c 65536 /dev/urandom > "$m/.cache/huggingface/hub/blob"
+      args:
+        executable: /bin/bash
+        creates: "{{ ansible_facts.env.HOME }}/hdd-essai/sauvegarde-ssd"
+      check_mode: false
   roles:
     # 17/12 (CI plus rapide) : chaque rôle ne joue que si son lot est rejoué (lots.json ; tous sur main).
     # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
@@ -161,3 +178,14 @@
       derive_sonde: true
       derive_sonde_depot: "{{ depot_essai }}"
       derive_sonde_fichier: "{{ ansible_facts.env.HOME }}/derive_essai.json"
+    # 19/12 : déplacement SSD vers disque dur (oui d'Ocyan 06:14Z) : copie, vérification, retrait, lien symbolique.
+    - role: hdd_deplacement
+      when: "'disque' in lots_essai"
+      hdd_deplacement_maison: "{{ ansible_facts.env.HOME }}"
+      hdd_deplacement_racine: /tmp/hdd-essai-disque/depuis-ssd
+      hdd_deplacement_exiger_montage: false
+      hdd_deplacement_marge_go: 0
+      hdd_deplacement_liste:
+        - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/sauvegarde-ssd", destination: /tmp/hdd-essai-disque/depuis-ssd/sauvegarde-ssd}
+        - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/laya/venv", destination: /tmp/hdd-essai-disque/depuis-ssd/laya-venv}
+        - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/.cache/huggingface", destination: /tmp/hdd-essai-disque/depuis-ssd/cache-huggingface}

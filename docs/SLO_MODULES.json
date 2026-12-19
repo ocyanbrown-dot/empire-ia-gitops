@@ -18864,6 +18864,55 @@
     },
     "remontee": "1h"
    }
+  },
+  {
+   "numero": 583,
+   "module": "cAdvisor (CPU, mémoire et swap de chaque conteneur et de chaque unité systemd, par machine Linux)",
+   "depot": "google/cadvisor (Apache-2.0 ; image ghcr.io/google/cadvisor 0.61.1 et binaire de la release v0.61.1, figés par empreinte)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 06:14Z « Je dis oui pour C Advisor »",
+   "cle_sonde": "cadvisor",
+   "type": "cadencé",
+   "objectif": "99 % des minutes, chaque machine Linux collectée (vps, tour, portable_linux) donne le CPU de la machine ET celui de ses unités systemd.",
+   "sli_requete": "slo/cadvisor.yaml : part des cibles cadvisor collectées (up{job=\"cadvisor\"}) dont la machine n'a pas à la fois container_cpu_usage_seconds_total{id=\"/\"} et service_systemd:cpu:coeurs (règle de roles/verite), moyennée minute par minute ; le travail est lu, pas seulement la réponse.",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; relevé attendu toutes les 30 s",
+   "verificateur": "Prometheus de la tour (collecte par le maillage, découverte Nomad, job nomad-services) lu par Gatus slo-cadvisor ; alertes de brûlure de Sloth vers ntfy",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-cadvisor",
+   "raison_d_etre": "Savoir QUI tient le swap et le CPU de chaque machine, unité par unité (Hermes, LiteLLM, pièces maison comprises) : le swap de la tour était plein à 99,9 % le 19/12 06:13Z sans cause lue. Ocyan 19/12 06:14Z « Je dis oui pour C Advisor ».",
+   "mission": "cAdvisor fait X = chaque machine Linux donne à Prometheus, toutes les 30 s, le CPU, la mémoire et le swap de chaque conteneur et de chaque unité systemd.",
+   "question_live": "Quelles unités tiennent le swap et prennent le CPU de chaque machine Linux en ce moment (machine:service_systemd_swap_top5:octets, machine:service_systemd_cpu_top5:coeurs) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (job system cadvisor ; pilote docker avec allow_privileged et volumes sur la tour et le VPS, posés au passage root), meta.maillage_ip de chaque client, Prometheus de la tour (découverte Nomad), règles service_systemd:* de roles/verite, Sloth",
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 3,
+    "installe": {
+     "nomad": "cadvisor"
+    },
+    "demarre": {
+     "nomad": "cadvisor"
+    },
+    "repond": {
+     "promql": "count(up{job=\"cadvisor\"} == 1)",
+     "source": "count(up{job=\"cadvisor\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "cadvisor",
+       "cadvisor-mesure-des-services"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

@@ -7,12 +7,15 @@ ExecStart=/usr/bin/python3 %h/.local/libexec/empire-ia/eau_cause.py --machine {{
 Nice=19
 CPUWeight=20
 TimeoutStartSec=90
-{% if inventory_hostname != 'vps' %}
-# Swap (Ocyan 18/12 14:03Z) : le rapport de root (rôle atop, swap_cause.py) est recopié dans etat/swap_tour.txt du VPS
-# (dossier monté), seulement s'il est plus récent. Absent = rien à faire.
-ExecStartPost=-/bin/sh -c 'test -r /var/log/empire-swap/swap_{{ inventory_hostname }}.txt && cp -u /var/log/empire-swap/swap_{{ inventory_hostname }}.txt %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt || true'
-{% else %}
-# Swap du VPS (coordination 19/12 04:46Z, 86 %) : qui le tient (VmSwap de /proc) et quand il s'est rempli (atopsar des 3
-# derniers jours), en LECTURE SEULE, sans root et sans vidage (« ne pas vider à la main ») -> etat/swap_vps.txt.
+# Swap (Ocyan 18/12 14:03Z ; VPS 19/12 04:46Z ; tour 19/12 06:13Z, swap à 99,9 % et cause jamais relue) : qui tient le
+# swap (VmSwap de /proc) et quand il s'est rempli (atopsar des 3 derniers jours), sur CHAQUE machine, en LECTURE SEULE,
+# sans root et sans vidage (« ne pas vider à la main ») -> etat/swap_<machine>.txt. Avant, la tour recopiait seulement
+# le rapport de root du rôle atop, écrit UNE fois (creates: /var/lib/empire-swap/vide) : figé depuis le 18/12 11:50 ET.
 ExecStartPost=-/bin/sh -c '/usr/bin/python3 %h/.local/libexec/empire-ia/swap_cause.py --machine {{ inventory_hostname }} > %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf 2>&1 && mv -f %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt'
+{% if inventory_hostname != 'vps' %}
+# Hors du VPS, le rapport est poussé dans etat/ du VPS (où le connecteur le lit) au même rythme, toutes les 5 min, par la
+# clé SSH de la tour vers le VPS (rôle ansible_pull_tour : mêmes chemins que host_vars/vps.yml, compte godadmin,
+# « restrict » et from=<tour>, clé d'hôte du VPS seule acceptée), écrit
+# d'abord en .neuf puis renommé. Clé absente ou VPS injoignable : rien (« - »), la recopie de chaque passage reste.
+ExecStartPost=-/bin/sh -c 'test -r %h/.ssh/empire_controleur_vps && /usr/bin/ssh -i %h/.ssh/empire_controleur_vps -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=%h/.ssh/empire_controleur_known_hosts -o ConnectTimeout=20 {{ utilisateur }}@{{ hostvars["vps"].maillage_ip }} "cat > empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf && mv -f empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf empire-ia/etat/swap_{{ inventory_hostname }}.txt" < %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt'
 {% endif %}

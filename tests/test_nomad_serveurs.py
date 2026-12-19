@@ -83,3 +83,15 @@ def test_un_serveur_aujourd_hui_inchange():
     assert "bootstrap_expect = 1" in hcl
     assert "retry_join" not in hcl
     assert 'servers    = ["100.64.0.2"]' in hcl
+
+
+def test_latence_lue_dans_le_prometheus_de_la_tour():
+    """Lu le 19/12 06:45Z dans etat/nomad_lecture.txt : les trois requêtes de latence n'avaient aucune réponse. Le play
+    tourne sur le VPS (contrôleur) et Prometheus est sur la tour : 127.0.0.1:9095 ne répond pas sur le VPS, et curl -s
+    taisait l'erreur. L'adresse est celle de la tour sur le maillage, et curl dit son erreur."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    taches = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")]
+    assert taches, "tâche « Serveur Nomad lu » absente de site.yml"
+    t = taches[0]
+    assert t["environment"]["PROM_URL"] == "http://{{ nomad_serveur_adresse }}:{{ prometheus_port | default(9095) }}"
+    assert "curl -sS " in t["ansible.builtin.shell"]

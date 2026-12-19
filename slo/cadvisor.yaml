@@ -1,0 +1,38 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, module 368, sonde slo-cadvisor.
+version: prometheus/v1
+service: cadvisor
+labels:
+  proprietaire: ocyan
+slos:
+  # Charte, niveau 5 condition b : « Une preuve vérifie le travail, pas seulement la réponse ». up{job="cadvisor"} dit
+  # seulement que cAdvisor répond ; le travail, c'est la mesure de la machine (CPU du cgroup racine) ET celle de ses
+  # unités systemd (service_systemd:cpu:coeurs, roles/verite/templates/regles_verite.yml.j2). Erreur = part des
+  # cAdvisor collectés (une cible par machine Linux) dont la machine n'a pas ces deux mesures, minute par minute.
+  # Écrit « (collectés - mesurés) / collectés » et non « 1 - mesurés / collectés » : promtool 3.17.0 refuse la 2e forme
+  # sur la fenêtre de 3 jours (« would load too many samples »), vérifié le 19/12.
+  - name: cadvisor-mesure-des-services
+    objective: 99.0
+    description: >-
+      Part des machines Linux collectées (vps, tour, portable_linux) dont cAdvisor donne le CPU de la machine et celui de
+      ses unités systemd ; erreur = part des machines sans ces mesures, moyennée minute par minute sur la fenêtre.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg_over_time(((count(up{job="cadvisor"})
+          - (count(count by (machine) (container_cpu_usage_seconds_total{job="cadvisor", id="/"})
+          and on(machine) count by (machine) (service_systemd:cpu:coeurs)) or vector(0)))
+          / count(up{job="cadvisor"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetCadvisorMesureDesServices
+      labels:
+        objectif: cadvisor
+      annotations:
+        summary: 'SLO cAdvisor mesure le CPU, la mémoire et le swap de chaque unité systemd de chaque machine Linux : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

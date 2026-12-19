@@ -1,0 +1,43 @@
+# Module 368 cAdvisor (Ocyan 19/12 06:14Z « Je dis oui pour C Advisor ») : qui tient le swap et le CPU de chaque machine,
+# par unité systemd, lu dans les mesures de cAdvisor (job cadvisor, étiquette machine posée par Prometheus).
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # Tour : Hermes (unité utilisateur) tient 3 Gio de swap, LiteLLM (unité système) 1 Gio ; un conteneur Docker (scope)
+      # et la racine du cgroup ne sont pas des unités systemd.
+      - series: 'container_memory_swap{job="cadvisor",machine="tour",id="/user.slice/user-1000.slice/user@1000.service/app.slice/hermes.service"}'
+        values: '3221225472x10'
+      - series: 'container_memory_swap{job="cadvisor",machine="tour",id="/system.slice/litellm.service"}'
+        values: '1073741824x10'
+      - series: 'container_memory_swap{job="cadvisor",machine="tour",id="/system.slice/docker-abc.scope"}'
+        values: '5x10'
+      - series: 'container_memory_swap{job="cadvisor",machine="tour",id="/"}'
+        values: '9x10'
+      # VPS : Gatus prend un demi-cœur (30 s de CPU par minute).
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",machine="vps",id="/system.slice/gatus.service",cpu="total"}'
+        values: '0+30x10'
+    promql_expr_test:
+      - expr: service_systemd:swap:octets{machine="tour"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'service_systemd:swap:octets{machine="tour",id="/user.slice/user-1000.slice/user@1000.service/app.slice/hermes.service",service="hermes.service"}'
+            value: 3221225472
+          - labels: 'service_systemd:swap:octets{machine="tour",id="/system.slice/litellm.service",service="litellm.service"}'
+            value: 1073741824
+      - expr: machine:service_systemd_swap_top5:octets{machine="tour",service="hermes.service"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'machine:service_systemd_swap_top5:octets{machine="tour",id="/user.slice/user-1000.slice/user@1000.service/app.slice/hermes.service",service="hermes.service"}'
+            value: 3221225472
+      - expr: service_systemd:cpu:coeurs{machine="vps"}
+        eval_time: 8m
+        exp_samples:
+          - labels: 'service_systemd:cpu:coeurs{machine="vps",id="/system.slice/gatus.service",service="gatus.service"}'
+            value: 0.5
+      - expr: machine:service_systemd_cpu_top5:coeurs{machine="vps"}
+        eval_time: 8m
+        exp_samples:
+          - labels: 'machine:service_systemd_cpu_top5:coeurs{machine="vps",id="/system.slice/gatus.service",service="gatus.service"}'
+            value: 0.5
