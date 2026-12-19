@@ -41,6 +41,12 @@ prefect_version_portable: "3.9.8"
 paramiko_version_portable: "5.1.0"
 prefect_portable_dossier: 'C:\empire-ia\prefect'
 prefect_portable_uv: 'C:\empire-ia\uv'
+# 19/12 05:56Z (passage en code 2) : « uv tool install » doit remplacer l'environnement de Prefect pendant que le worker
+# du job Nomad fait tourner prefect.exe ; Windows refuse (« failed to remove directory …\Scripts : Accès refusé »). Un
+# environnement par jeu de versions (UV_TOOL_DIR et UV_TOOL_BIN_DIR, réglages officiels de uv) : une nouvelle version
+# s'installe à côté, sans toucher aux fichiers en cours d'usage ; le job Nomad prefect-worker lance le prefect.exe de ce
+# dossier (même chemin, vérifié par tests/test_portable_prefect_verrou.py). L'ancien dossier reste, jamais supprimé.
+prefect_portable_env: "{{ prefect_portable_uv }}\\prefect-{{ prefect_version_portable }}-paramiko-{{ paramiko_version_portable }}"
 # Le serveur de la tour n'écoute que sur 127.0.0.1 ; tailscale serve (rôle maillage_serve) le relaie sur 100.64.0.2:4200,
 # adresse du maillage seulement (jamais l'IP publique ni le réseau local).
 prefect_portable_api_url: http://100.64.0.2:4200/api
