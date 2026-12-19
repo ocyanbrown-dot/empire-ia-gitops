@@ -82,5 +82,5 @@ ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gito
 ansible_pull_tour_mitogen_reessai: "2026-12-19 portable en strategie normale"
 # Battements Gatus joués par la tour sur le VPS quand elle est le contrôleur (même cadence que gitops_battements_frequence).
 ansible_pull_tour_battements_frequence: "*:0/20"
-# compte_modules.py du VPS (rôle ansible_pull), relancé après chaque passage de la tour contrôleur (issue #115).
-ansible_pull_tour_compte_vps: "/home/{{ utilisateur }}/.local/libexec/empire-ia/compte_modules.py"
+# suivi_pieces.py du VPS (rôle ansible_pull ; compte_modules.py retiré le 19/12), relancé après chaque passage de la tour contrôleur (issue #115).
+ansible_pull_tour_compte_vps: "/home/{{ utilisateur }}/.local/libexec/empire-ia/suivi_pieces.py"

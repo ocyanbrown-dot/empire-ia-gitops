@@ -5,11 +5,17 @@
     state: directory
     mode: "0755"
 
-- name: Compte des modules après chaque passage (Gatus -> etat/compte_modules.txt + ntfy)
-  ansible.builtin.copy:
-    src: compte_modules.py
-    dest: "{{ gitops_compte }}"
-    mode: "0755"
+# Ocyan 19/12 17:47Z : compte_modules.py (charte v1) retiré ; Prometheus calcule les niveaux (empire:module:niveau, 30 s).
+# Ses fichiers sont effacés : un chiffre figé lu plus tard serait faux (règle du 15/12 17:18, [R-22]).
+- name: Compteur maison retiré et ses fichiers figés effacés
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ gitops_compte | dirname }}/compte_modules.py"
+    - "/home/{{ utilisateur }}/empire-ia/etat/vrai_compte.txt"
+    - "/home/{{ utilisateur }}/empire-ia/etat/compte_modules.txt"
+    - "/home/{{ utilisateur }}/empire-ia/etat/compte_modules.json"
 
 - name: Où part le temps entre un commit et son application (etat/delais.txt, après chaque passage)
   ansible.builtin.copy:
@@ -44,7 +50,7 @@
     state: directory
     mode: "0755"
 
-- name: Champs SLO de chaque module (docs/SLO_MODULES.json -> etat/slo_modules.json, lu par etat/vrai_compte.txt)
+- name: Champs SLO de chaque module (docs/SLO_MODULES.json -> etat/slo_modules.json, lu par suivi_pieces.py)
   ansible.builtin.copy:
     src: "{{ role_path }}/../../docs/SLO_MODULES.json"
     dest: "/home/{{ utilisateur }}/empire-ia/etat/slo_modules.json"

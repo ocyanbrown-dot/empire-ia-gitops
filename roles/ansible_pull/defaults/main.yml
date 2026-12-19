@@ -41,6 +41,8 @@ gitops_cpu_poids: 20  # CPUWeight (100 par défaut) : priorité basse sans plafo
 ansible_bin: "%h/.local/bin"
 # Application automatique. Pause du 17/12 01:25 UTC (« je veux recommencer à coller les blocs ») levée par Ocyan le
 # 17/12 13:20 UTC (« l'installation complète de tous les modules AU COMPLET », ansible-pull en automatique) après l'eau.
-# Après chaque passage, compte_modules.py écrit etat/compte_modules.txt (EN SERVICE / PAS EN SERVICE) et ntfy le compte.
+# Après chaque passage, suivi_pieces.py écrit etat/pieces_maison_suivi.md (niveau de chaque remplaçant lu dans Prometheus).
+# compte_modules.py (compteur maison de la charte v1) est retiré le 19/12 (Ocyan 17:47Z) : les niveaux vivent dans
+# Prometheus (empire:module:niveau, toutes les 30 s), jamais dans un fichier.
 gitops_application_auto: true
-gitops_compte: "/home/{{ utilisateur }}/.local/libexec/empire-ia/compte_modules.py"
+gitops_compte: "/home/{{ utilisateur }}/.local/libexec/empire-ia/suivi_pieces.py"
