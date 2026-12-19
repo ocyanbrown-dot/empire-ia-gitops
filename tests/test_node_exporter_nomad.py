@@ -130,3 +130,11 @@ def test_pilote_docker_permet_pid_host():
         nomad_serveurs_adresses=["100.64.0.2"], nomad_cpu_reserve=100, nomad_memoire_reserve=256)
     bloc = rendu[rendu.index('plugin "docker"'):]
     assert re.search(r'allowed_modes \{\s*pid = \["", "host"\]\s*\}', bloc)
+
+
+def test_collecteur_systemd_hors_du_profil_apparmor_de_docker():
+    """Cause lue le 19/12 10:30Z dans etat/nomad_lecture.txt (allocation 7d569b49 du VPS) : « couldn't get dbus
+    connection: An AppArmor policy prevents this sender from sending this message » (profil docker-default d'Ubuntu).
+    Même panne et même résolution upstream : prometheus/node_exporter#3117 (conteneur sans confinement AppArmor).
+    Rouge sur main : le conteneur garde le profil docker-default, collecteur systemd à 0 sur le VPS."""
+    assert re.search(r'security_opt\s*=\s*\["apparmor=unconfined"\]', groupe("docker"))
