@@ -13,8 +13,8 @@
 
 - OOM de la tour (FOCUS point 3, issue #593) : etat/oom_tour.txt réécrit à chaque passage du rôle langfuse_tour (borne
   réelle et NODE_OPTIONS du web par docker inspect, oom_kill de son cgroup, journal du noyau sur 3 h ou « illisible »,
-  plus gros consommateurs de mémoire). zram0 refait avec l'algorithme du réglage (zstd) quand il diffère, seulement si
-  la mémoire disponible reçoit ce qui revient de zram plus 1,5 Gio ; swap remis si la relance échoue.
+  plus gros consommateurs de mémoire). La bascule de zram0 en zstd a échoué dans Molecule : retirée, notée dans
+  docs/erreurs_connues/zram_generator.md.
 
 - Passages de la tour (FOCUS point 3, issue #596) : sur la tour seulement, le passage root n'a plus de CPUQuota de 20 % ni
   de priorité basse (Nice 0, IO best-effort) et le passage utilisateur passe à Nice 0 et CPUWeight 100. Le VPS garde

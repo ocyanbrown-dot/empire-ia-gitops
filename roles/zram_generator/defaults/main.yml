@@ -31,7 +31,3 @@ zram_generator_priorite: 100
 # Preuve root, lisible par godadmin (0644), recopiée sur le VPS dans etat/zram_<machine>.txt (premier play de site.yml
 # pour la tour ; directement sur le VPS, où ~/empire-ia est local).
 zram_generator_preuve: "/var/lib/empire-ia/zram_{{ inventory_hostname }}.txt"
-# Bascule d'algorithme (19/12, zram0 trouvé en lzo-rle sur la tour, réglage zstd jamais pris : l'appareil existait déjà).
-# swapoff ramène en RAM ce que zram tient (DATA décompressé) et libère ce qu'il occupait (TOTAL) : la bascule n'a lieu que
-# si MemAvailable dépasse DATA - TOTAL plus cette marge (1,5 Gio), sinon elle est reportée et la preuve dit pourquoi.
-zram_generator_marge_octets: 1610612736
