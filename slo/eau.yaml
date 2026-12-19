@@ -10,22 +10,23 @@ slos:
   # que lisent aussi la charte (etat/garde_derive.txt) et eau_mesure.py (etat/eau.txt) : un seul chiffre par mesure.
   # Plafonds d'Ocyan 18/12 19:23Z (toutes les CPU de chaque machine confondues) : « la charge du CPU du VPS doit
   # rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
-  # également monter à 85. »
-  - name: eau-vps-sous-30
+  # également monter à 85. » VPS relevé le 19/12 16:37Z ([F-29]) : « okay donc on monte la limite permise a 55% pour
+  # le vps ».
+  - name: eau-vps-sous-55
     objective: 99
     description: >-
-      Part du temps où le travail de nos services sur le VPS dépasse 30 % de son CPU (hébergeur et attente
-      disque exclus) ; visé : 99 % du temps sous 30 %.
+      Part du temps où le travail de nos services sur le VPS dépasse 55 % de son CPU (hébergeur et attente
+      disque exclus) ; visé : 99 % du temps sous 55 %.
     sli:
       raw:
         error_ratio_query: >-
-          avg_over_time((max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30)[{{.window}}:1m])
+          avg_over_time((max(machine:cpu_travail:pourcent{machine="vps"}) > bool 55)[{{.window}}:1m])
     alerting:
-      name: SloBudgetEauVpsSous30
+      name: SloBudgetEauVpsSous55
       labels:
         objectif: eau
       annotations:
-        summary: 'SLO L''eau, le VPS sous 30 % de CPU : le budget d''erreur brûle trop vite.'
+        summary: 'SLO L''eau, le VPS sous 55 % de CPU : le budget d''erreur brûle trop vite.'
       page_alert:
         labels:
           severity: page

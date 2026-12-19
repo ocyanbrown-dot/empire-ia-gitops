@@ -72,7 +72,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    en exterminant tout ce qui est homemade puis en le remplaçant par les modules officiels. C'est ça le plan. »
    Ordre : socle, puis modules de la chaîne Reel, puis le reste du registre, un module à la fois (docs/FOCUS.md
    [F-17]). Une pièce maison n'est arrêtée qu'une fois son module officiel prouvé EN SERVICE.
-12. [R-12] **18/12, plafonds de CPU de l'eau.**
+12. [R-12] **18/12, plafonds de CPU de l'eau.** (VPS relevé à 55 % le 19/12 16:37Z, [R-26].)
    Ocyan 18/12 19:23Z : « Puis la charge du VPS, ça peut rester à 30. La charge du CPU, ben là je parle de toutes les
    CPU confondues, mais la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85.
    Puis la charge du CPU du PC portable peut également monter à 85. »
@@ -200,3 +200,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    de sa catégorie. » Toute nouvelle fiche de docs/SLO_MODULES.json (numéro au-dessus de 583) porte « comparaison_marche » :
    la catégorie, au moins deux concurrents officiels lus (dépôt, étoiles, dernière version) et la raison du choix.
    Sans cette comparaison, la CI refuse la fiche (test meilleur_du_marche).
+26. [R-26] **19/12, le plafond du VPS monte à 55 %.**
+   Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Remplace les 30 % de [R-12] ;
+   55 % reste sous les 60 % où Hostinger commence à vider les crédits CPU du VPS. Tour et portable restent à 85 %.
+   Détail et test : docs/FOCUS.md [F-29].

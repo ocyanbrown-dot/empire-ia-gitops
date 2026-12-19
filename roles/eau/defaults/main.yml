@@ -1,14 +1,15 @@
 ---
 # Lot « eau » (Ocyan 17/12 13:22 UTC « donc l'eau en priorité ») : preuve, toutes les 2 minutes, que chaque machine est
-# sous son plafond de CPU (Ocyan 18/12 14:23 ET : VPS sous 30 %, tour et portable jusqu'à 85 %). Mesure = prometheus/node_exporter (déjà en service),
+# sous son plafond de CPU (Ocyan 18/12 14:23 ET, VPS relevé à 55 % le 19/12 16:37Z : VPS sous 55 %, tour et portable jusqu'à 85 %). Mesure = prometheus/node_exporter (déjà en service),
 # preuve = Gatus (TwiN/gatus, déjà en service), répartition = Prefect (pool « eau ») et Nomad (spread).
 eau_conf: "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
 eau_script: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py"
 # Plafonds de CPU par machine, en % de toute sa capacité (tous les cœurs confondus). Ocyan 18/12 14:23 ET : « la charge
 # du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC
 # portable peut également monter à 85. » Remplacent le VPS sous 25 % et l'écart de moins de 30 points. Gatus ne passe
-# au rouge qu'après 3 passages de suite au-delà (6 minutes).
-eau_plafonds_pct: {vps: 30, tour: 85, portable: 85}
+# au rouge qu'après 3 passages de suite au-delà (6 minutes). Ocyan 19/12 16:37Z ([F-29]) : « okay donc on monte la
+# limite permise a 55% pour le vps » ; Hostinger vide les crédits CPU du VPS au-dessus de 60 % de ses 2 cœurs.
+eau_plafonds_pct: {vps: 55, tour: 85, portable: 85}
 # Une seule source par mesure (Ocyan 19/12 03:06Z « plus de contradiction svp », [F-26]) : eau_mesure.py lit le CPU, la
 # RAM et le swap de chaque machine dans Prometheus de la tour (mêmes séries que la charte et Sloth), plus jamais les
 # exportateurs à côté. Même adresse que verite_url_depuis_vps (rôle verite).

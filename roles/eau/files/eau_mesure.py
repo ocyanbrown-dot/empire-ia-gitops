@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Preuve de la règle « eau » (Ocyan 16/12 18:40, 17/12 13:22 « donc l'eau en priorité ») ; plafonds d'Ocyan du 18/12
-14:23 ET : VPS sous 30 % de CPU, tour et portable jusqu'à 85 %.
+14:23 ET : VPS sous 30 % de CPU (55 % depuis le 19/12 16:37Z, [F-29]), tour et portable jusqu'à 85 %.
 
 Colle seulement : la mesure est celle de prometheus/node_exporter (déjà en service sur chaque machine), la preuve est
 Gatus (TwiN/gatus), la répartition elle-même est faite par Prefect (pool « eau », une file par machine) et Nomad
@@ -380,7 +380,8 @@ def travail(m):
 # Plafonds d'Ocyan (18/12 14:23 ET) : « la charge du CPU du VPS doit rester en bas de 30. La charge du CPU de la tour
 # peut monter à 85. Puis la charge du CPU du PC portable peut également monter à 85. » Ils remplacent le VPS sous 25 %
 # et l'écart de moins de 30 points entre machines. Le VPS doit rester SOUS son plafond, les autres peuvent l'atteindre.
-PLAFONDS_PCT = {"vps": 30, "tour": 85, "portable": 85}
+# VPS relevé à 55 % le 19/12 16:37Z ([F-29]) : « okay donc on monte la limite permise a 55% pour le vps ».
+PLAFONDS_PCT = {"vps": 55, "tour": 85, "portable": 85}
 
 
 def plafonds(conf):
@@ -602,7 +603,7 @@ def tester():
     v = juger(m, {"plafonds_pct": {"tour": 50}})
     if not v[0] or v[2] or v[4] != 54.0:
         ko.append("verdict plafond tour %r" % (v,))
-    v = juger({"vps": {"cpu_pct": 30.0}, "tour": {"cpu_pct": 85.0}}, {})
+    v = juger({"vps": {"cpu_pct": 55.0}, "tour": {"cpu_pct": 85.0}}, {})
     if v[0] or not v[2]:
         ko.append("verdict plafond %r" % (v,))
     v = juger({"vps": {"cpu_pct": 46.0, "steal_pct": 23.5}, "tour": {"cpu_pct": 29.0}}, {})
@@ -633,7 +634,7 @@ def tester():
     t = texte_lisible("maintenant", m, juger(m, {}), [{"quand": "x", "cpu": {"vps": 10.0}}])
     if "dont 4.0 % pris par l'hyperviseur (steal), travail des services 6.0 %" not in t:
         ko.append("texte steal")
-    if "VPS sous 30 %   : OUI" not in t or "Plafonds        : OK" not in t or "swap  75.0 % de 2.0 Gio" not in t:
+    if "VPS sous 55 %   : OUI" not in t or "Plafonds        : OK" not in t or "swap  75.0 % de 2.0 Gio" not in t:
         ko.append("texte")
     if m["vps"].get("swap_pages_s") != 10.0 or m["tour"].get("swap_pages_s") != 0.0:
         ko.append("activité swap %r" % m)

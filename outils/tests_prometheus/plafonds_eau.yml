@@ -29,7 +29,7 @@ tests:
       - eval_time: 20m
         alertname: EauEcartTropGrand
         exp_alerts: []
-  # Tour à 90 %, portable à 90 %, VPS à 35 % : chacune au-dessus de son plafond pendant 10 min.
+  # Tour à 90 %, portable à 90 %, VPS à 65 % (plafond 55 % depuis le 19/12 16:37Z) : chacune au-dessus de son plafond.
   - interval: 1m
     input_series:
       - series: 'node_cpu_seconds_total{machine="tour",mode="idle"}'
@@ -37,9 +37,9 @@ tests:
       - series: 'node_cpu_seconds_total{machine="tour",mode="user"}'
         values: '0+54x30'
       - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'
-        values: '0+39x30'
-      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
         values: '0+21x30'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
+        values: '0+39x30'
       - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="idle"}'
         values: '0+6x30'
       - series: 'windows_cpu_time_seconds_total{machine="portable",core="0,0",mode="user"}'
@@ -54,6 +54,6 @@ tests:
           - exp_labels: {severity: page, objectif: plafonds-eau, machine: tour, plafond: "85"}
             exp_annotations:
               summary: "L'eau : tour à 90 % de CPU depuis 10 min, au-dessus de son plafond de 85 %."
-          - exp_labels: {severity: page, objectif: plafonds-eau, machine: vps, plafond: "30"}
+          - exp_labels: {severity: page, objectif: plafonds-eau, machine: vps, plafond: "55"}
             exp_annotations:
-              summary: "L'eau : vps à 35 % de CPU depuis 10 min, au-dessus de son plafond de 30 %."
+              summary: "L'eau : vps à 65 % de CPU depuis 10 min, au-dessus de son plafond de 55 %."

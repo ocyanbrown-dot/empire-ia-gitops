@@ -73,7 +73,7 @@ Règles de travail qui vont avec :
   libre (tour et portable sur secteur jusqu'à 85 %, VPS sous 30 %, [F-18]) : ce travail est la charge réelle qui prouve l'eau (etat/eau.txt,
   lecture en direct sur 15 min). [F-11] et [F-13] restent : rien sur la chaîne Reel actuelle, jamais tous les rôles
   rejoués d'un coup.
-- [F-18] Ocyan 18/12 19:23Z, plafonds de CPU de l'eau (toutes les CPU de chaque machine confondues) : « la charge du
+- [F-18] (Plafond du VPS relevé à 55 % le 19/12 16:37Z par [F-29].) Ocyan 18/12 19:23Z, plafonds de CPU de l'eau (toutes les CPU de chaque machine confondues) : « la charge du
   CPU du VPS doit rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC
   portable peut également monter à 85. » Remplace la cible « VPS sous 25 % » et la règle « écart sous 30 points »
   (l'écart reste affiché pour information). Le portable ne calcule que sur secteur. Mesure : etat/eau.txt
@@ -173,3 +173,8 @@ Règles de travail qui vont avec :
 - [F-28] Ocyan 19/12 07:04Z : « avant d'ajouter quoi que ce soit au registre, il faut s'assurer que ce soit le meilleur
   de sa catégorie. » Une fiche nouvelle (numéro au-dessus de 583) sans comparaison du marché écrite est refusée par la
   CI ; détail et format : docs/RAPPELS.md [R-25].
+- [F-29] Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Remplace le plafond du VPS de
+  [F-18] (30 %) partout où il est écrit : source unique eau_plafonds_pct (roles/eau/defaults/main.yml, [F-26]), réserve
+  des clients Nomad, règles et alertes de Prometheus, objectif de Sloth, sonde Gatus, etat/eau.txt. Hostinger vide les
+  crédits CPU du VPS au-dessus de 60 % de ses 2 cœurs : 55 % reste sous ce seuil. Tour et portable restent à 85 %.
+  Test plafond_vps_55.
