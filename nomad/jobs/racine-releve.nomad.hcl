@@ -62,7 +62,7 @@ job "racine-releve" {
       driver = "raw_exec"
       # Pas de « user » : la tâche tourne sous l'utilisateur de l'agent Nomad, root (paquet officiel de HashiCorp). Il
       # faut root pour lire /var/log/empire-gitops-racine (0750, root:root). La commande ne fait que lire ces fichiers
-      # et écrire dans le dossier de son allocation.
+      # et écrire dans le dossier de son allocation et dans /var/lib/empire-ia/racine_releve_tour.txt (0644).
       config {
         command = "/bin/sh"
         args = ["-c", <<-EOF
@@ -100,6 +100,11 @@ job "racine-releve" {
             echo "== application"
             extrait "$J/application.log"
           } > "$S.tmp" && mv "$S.tmp" "$S"
+          # Copie hors de l'allocation, lisible par godadmin (lue par le premier play de site.yml) : le client Nomad de la
+          # tour efface les allocations finies dès que son disque dépasse 80 % (gc_disk_usage_threshold, 19/12 12:00Z).
+          P=/var/lib/empire-ia
+          mkdir -p "$P" && chmod 0755 "$P" && install -m 0644 "$S" "$P/racine_releve_tour.txt.neuf" \
+            && mv "$P/racine_releve_tour.txt.neuf" "$P/racine_releve_tour.txt"
           EOF
         ]
       }
