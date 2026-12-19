@@ -126,12 +126,13 @@ verite_objectifs_derive:
     seuil: 300
     unite: s
     groupe: commit-sous-5min
-  # Plafonds de l'eau, Ocyan 18/12 19:23Z : VPS sous 30 %, tour et portable jusqu'à 85 % (travail, hébergeur exclu).
-  - nom: "VPS sous 30 % de CPU"
+  # Plafonds de l'eau, Ocyan 18/12 19:23Z, VPS relevé à 55 % le 19/12 16:37Z ([F-29]) : VPS sous 55 %, tour et
+  # portable jusqu'à 85 % (travail, hébergeur exclu).
+  - nom: "VPS sous 55 % de CPU"
     requete: 'machine:cpu_travail:pourcent{machine="vps"}'
-    seuil: 30
+    seuil: 55
     unite: "%"
-    groupe: vps-sous-30
+    groupe: vps-sous-55
   - nom: "tour jusqu'à 85 % de CPU"
     requete: 'machine:cpu_travail:pourcent{machine="tour"}'
     seuil: 85

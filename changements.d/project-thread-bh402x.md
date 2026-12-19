@@ -22,3 +22,10 @@
   19/12 15:40Z : tour-VPS 26,8 ms en médiane, 35,4 ms au 99e centile ; la doc attend moins de 10 ms sans l'exiger, et
   relâche Raft par raft_multiplier (posé à 5). Pare-feu Hyper-V du portable ouvert à Raft et Serf, alerte
   NomadSansTolerance. L'inventaire passe à 3 serveurs dans l'étape 2, une fois les règles du portable posées.
+
+### L'eau : plafond du VPS relevé à 55 % (FOCUS point 3)
+
+- Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». [F-29] et [R-26] ; source unique
+  eau_plafonds_pct à {vps: 55, tour: 85, portable: 85} (réserve Nomad lue par lookup), règles et alertes de Prometheus
+  (machine:plafond_cpu, EauVpsVaDepasser55), objectif de Sloth eau-vps-sous-55, sonde Gatus, eau_mesure.py, fiches de
+  docs/SLO_MODULES.json. 55 % reste sous les 60 % où Hostinger vide les crédits CPU. Test plafond_vps_55, promtool vert.

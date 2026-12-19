@@ -409,16 +409,19 @@ def t_mise_en_service_complete(racine):
 
 
 PHRASE_F18 = "la charge du CPU du VPS doit rester en bas de 30"
-PLAFONDS_F18 = {"vps": 30, "tour": 85, "portable": 85}
+PHRASE_F29 = "on monte la limite permise a 55% pour le vps"
+PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85}  # VPS relevé de 30 à 55 % le 19/12 16:37Z ([F-29])
 
 
 def t_plafonds_eau(racine):
-    """[F-18] [R-12] (Ocyan 18/12 19:23Z) : VPS sous 30 %, tour et portable jusqu'à 85 % de leur CPU. La consigne est
-    citée dans FOCUS.md et RAPPELS.md, et le rôle eau porte exactement ces plafonds (eau_plafonds_pct)."""
+    """[F-18] [R-12] (Ocyan 18/12 19:23Z) : VPS sous 30 %, tour et portable jusqu'à 85 % de leur CPU. [F-29] [R-26]
+    (Ocyan 19/12 16:37Z) : le VPS monte à 55 %. Les deux consignes sont citées dans FOCUS.md et RAPPELS.md, et le rôle
+    eau porte exactement ces plafonds (eau_plafonds_pct)."""
     fautes = []
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
-        if PHRASE_F18 not in lire(racine, doc).replace("\n  ", " ").replace("\n   ", " "):
-            fautes.append("%s ne cite pas les plafonds d'Ocyan du 18/12 19:23Z (« %s »)" % (doc, PHRASE_F18))
+        for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z")):
+            if phrase not in lire(racine, doc).replace("\n  ", " ").replace("\n   ", " "):
+                fautes.append("%s ne cite pas les plafonds d'Ocyan du %s (« %s »)" % (doc, quand, phrase))
     try:
         defauts = yaml.safe_load(lire(racine, "roles/eau/defaults/main.yml")) or {}
     except yaml.YAMLError as e:
@@ -1514,8 +1517,8 @@ FIXTURES_PY = [
     ("vps_epargne", "job Nomad qui peut atterrir sur le VPS",
      remplacer("nomad/jobs/verite-sloth.nomad.hcl", 'value     = "leger"', 'value     = "rien"')),
     ("source_unique", "SLI de Sloth qui recalcule le CPU à côté",
-     remplacer("slo/eau.yaml", 'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30',
-               '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 30')),
+     remplacer("slo/eau.yaml", 'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 55',
+               '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 55')),
     ("source_unique", "eau.txt mesuré par un exportateur à côté",
      remplacer("roles/eau/templates/eau.json.j2", '"prometheus_api"', '"machines": {"vps": {"url": "http://100.64.0.1:9100/metrics"}}, "x"')),
     ("parallele_systeme", "fin du 1 par 1 retirée de FOCUS.md",
@@ -1526,8 +1529,8 @@ FIXTURES_PY = [
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "| D. lignes", "| lignes")),
-    ("plafonds_eau", "plafond du VPS remis à 25 %",
-     remplacer("roles/eau/defaults/main.yml", "{vps: 30,", "{vps: 25,")),
+    ("plafonds_eau", "plafond du VPS remis à 30 % (avant [F-29])",
+     remplacer("roles/eau/defaults/main.yml", "{vps: 55,", "{vps: 30,")),
     ("plafonds_eau", "consigne du 18/12 19:23Z retirée de RAPPELS.md",
      remplacer("docs/RAPPELS.md", "doit rester en bas de 30", "doit rester bas")),
     ("fondateurs_d_abord", "Backstage passé avant Sloth",

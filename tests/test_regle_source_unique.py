@@ -16,9 +16,9 @@ def test_source_unique(charger, tmp_path):
         shutil.copytree(os.path.join(RACINE, d), copie / d)
     p = copie / "slo/eau.yaml"
     p.write_text(p.read_text(encoding="utf-8").replace(
-        'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30',
-        '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 30'), encoding="utf-8")
-    assert any("eau-vps-sous-30" in f for f in regles.TESTS["source_unique"](str(copie)))
+        'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 55',
+        '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 55'), encoding="utf-8")
+    assert any("eau-vps-sous-55" in f for f in regles.TESTS["source_unique"](str(copie)))
 
 
 def test_eau_mesure_lit_prometheus(charger):

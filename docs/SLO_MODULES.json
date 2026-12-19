@@ -2227,7 +2227,7 @@
      "sloth": [
       [
        "eau",
-       "eau-vps-sous-30"
+       "eau-vps-sous-55"
       ],
       [
        "eau",
@@ -11873,18 +11873,18 @@
    "decision": "décidé",
    "cle_sonde": "prefect",
    "type": "cadencé",
-   "objectif": "VPS sous 30 % de CPU, tour et portable à 85 % ou moins, 99 % du temps (alertes Sloth page et ticket ; plafonds d'Ocyan 18/12 19:23Z).",
-   "sli_requete": "battements Gatus eau-vps-sous-25 (nom gardé : VPS sous son plafond de 30 %), eau-ecart (nom gardé : tour et portable sous 85 %) et eau-swap (aucune machine au swap saturé), poussés par la mesure de l'eau (etat/eau.txt) ; sondes prefect-file-* du pool eau ; appui PromQL : prefect_flow_runs_terminal_total par work_queue_name",
-   "slo_seuil": "VPS < 30 % de CPU, tour <= 85 %, portable <= 85 %, swap < 90 % sur chaque machine, >= 99 % des relevés",
+   "objectif": "VPS sous 55 % de CPU, tour et portable à 85 % ou moins, 99 % du temps (alertes Sloth page et ticket ; plafonds d'Ocyan 18/12 19:23Z, VPS relevé à 55 % le 19/12 16:37Z).",
+   "sli_requete": "battements Gatus eau-vps-sous-25 (nom gardé : VPS sous son plafond de 55 %), eau-ecart (nom gardé : tour et portable sous 85 %) et eau-swap (aucune machine au swap saturé), poussés par la mesure de l'eau (etat/eau.txt) ; sondes prefect-file-* du pool eau ; appui PromQL : prefect_flow_runs_terminal_total par work_queue_name",
+   "slo_seuil": "VPS < 55 % de CPU, tour <= 85 %, portable <= 85 %, swap < 90 % sur chaque machine, >= 99 % des relevés",
    "fenetre": "24 h glissantes, relevé toutes les 10 min",
-   "verificateur": "Gatus : santé eau-vps-sous-25, eau-ecart, eau-swap (sonde_sante « eau- ») ; SLO slo-eau (Sloth natif, slo/eau.yaml : eau-vps-sous-30, eau-tour-sous-85, eau-portable-sous-85, lus par node_exporter et windows_exporter dans le Prometheus de la tour), alertes SloBudgetEauVpsSous30, SloBudgetEauTourSous85, SloBudgetEauPortableSous85 et EauAuDessusDuPlafond",
+   "verificateur": "Gatus : santé eau-vps-sous-25, eau-ecart, eau-swap (sonde_sante « eau- ») ; SLO slo-eau (Sloth natif, slo/eau.yaml : eau-vps-sous-55, eau-tour-sous-85, eau-portable-sous-85, lus par node_exporter et windows_exporter dans le Prometheus de la tour), alertes SloBudgetEauVpsSous55, SloBudgetEauTourSous85, SloBudgetEauPortableSous85 et EauAuDessusDuPlafond",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "eau-",
    "sonde_slo": "slo-eau",
    "raison_d_etre": "Répartir le travail comme de l'eau : chaque appareil tire sa part selon sa capacité, VPS 1, tour 4, portables 2 (Ocyan 16/12 18:53 : « GÉNIAL JE VEUX TOUT »).",
-   "mission": "Prefect pull fait X = chaque machine tire du travail du pool eau, le VPS reste sous 30 % de CPU, la tour et le portable à 85 % ou moins.",
-   "question_live": "Le VPS est-il sous 30 %, la tour et le portable à 85 % ou moins, et aucune machine au swap saturé, en ce moment ?",
+   "mission": "Prefect pull fait X = chaque machine tire du travail du pool eau, le VPS reste sous 55 % de CPU, la tour et le portable à 85 % ou moins.",
+   "question_live": "Le VPS est-il sous 55 %, la tour et le portable à 85 % ou moins, et aucune machine au swap saturé, en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "serveur Prefect, workers du VPS, de la tour et des portables, node_exporter, maillage Headscale",
    "sonde_canari": "",
@@ -11904,7 +11904,7 @@
      "sloth": [
       [
        "eau",
-       "eau-vps-sous-30"
+       "eau-vps-sous-55"
       ],
       [
        "eau",

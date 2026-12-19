@@ -57,7 +57,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |
 | F-15 | `sonde:journal-prive-charge` | exécution | journal privé de Hermes : hermes_config relit empire-ia-journal à chaque battement et l'écrit dans SOUL.md ; la sonde n'est verte que si SOUL.md porte le dernier commit lu (issue #171) |
-| F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 30, tour 85, portable 85) |
+| F-18 | `plafonds_eau` | statique | les plafonds d'Ocyan du 18/12 19:23Z sont cités dans FOCUS.md et RAPPELS.md et portés par roles/eau (eau_plafonds_pct : vps 55 depuis [F-29], tour 85, portable 85) |
+| F-29 | `plafonds_eau` | statique | les mots d'Ocyan du 19/12 16:37Z (VPS à 55 %) sont cités dans FOCUS.md et RAPPELS.md et eau_plafonds_pct vaut vps 55, tour 85, portable 85 |
 | F-19 | `fondateurs_d_abord` | statique | la liste ordonnée des modules fondateurs (Prometheus, Sloth, Backstage + Tech Insights) est écrite dans FOCUS.md et RAPPELS.md |
 | F-20 | `plan_mise_en_service` | statique | FOCUS.md cite docs/PLAN_MISE_EN_SERVICE.md ; le plan garde les fondateurs dans l'ordre de [F-19], ses 4 compteurs maison (objectif 0), ses goulots et les décisions d'Ocyan |
 | F-21 | `preuve_chevauche` | statique | FOCUS.md garde les mots d'Ocyan du 18/12 21:24Z (« OUI JE DIS OUI ») et « il repasse en tête » ; le plan dit la décision 1 tranchée |
@@ -90,6 +91,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-09 | `sans test` | sans test | défaut du compteur noté ; son test rouge s'écrit quand l'eau sera EN SERVICE |
 | R-10 | `eau_nomad_prefect` | statique | un job Nomad qui lance un worker Prefect n'impose pas de machine (ni contrainte de nom ou d'appareil, ni groupe à part) ; la règle est écrite dans FOCUS.md et RAPPELS.md, avec le « parfait » d'Ocyan du 18/12 21:51Z |
 | R-12 | `plafonds_eau` | statique | même règle que F-18 |
+| R-26 | `plafonds_eau` | statique | même règle que F-29 |
 | R-13 | `fondateurs_d_abord` | statique | même règle que F-19 |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
 | R-14 | `motif:roles/hermes_config/tasks/main.yml:Skills de Matt Pocock (mattpocock/skills)` | exécution | Hermes reçoit les skills de Matt Pocock à chaque passage du rôle hermes_config ; les sessions les ont dans .claude/skills |
