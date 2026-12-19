@@ -65,11 +65,89 @@
     modification_time: preserve
   become: true
 
-- name: Node_exporter actif et lancé au démarrage
+# [F-27] (Ocyan 19/12 03:38Z, « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : node_exporter tourne en job Nomad
+# system (nomad/jobs/node-exporter.nomad.hcl). L'unité du paquet sert tant que le job ne sert pas sur cette machine ;
+# quand le job existe, l'unité est arrêtée (le port 9100 se libère, l'allocation le prend), puis masquée seulement si
+# 127.0.0.1:9100 répond ; sinon elle est relancée tout de suite (jamais de machine sans node_exporter).
+- name: Job Nomad node-exporter lu sur le serveur
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/node-exporter"
+    status_code: [200, 404]
+    timeout: 10
+  register: ne_job
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Unité du paquet, état lu
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, prometheus-node-exporter.service]
+  register: ne_unite_etat
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Le job Nomad existe-t-il ?
+  ansible.builtin.set_fact:
+    ne_job_present: "{{ (ne_job.status | default(0)) == 200 }}"
+    ne_unite_masquee: "{{ (ne_unite_etat.stdout | default('')) == 'masked' }}"
+  when: not ansible_check_mode
+
+- name: Node_exporter actif et lancé au démarrage (le job Nomad n'existe pas encore)
   ansible.builtin.systemd_service:
     name: prometheus-node-exporter.service
     enabled: true
     daemon_reload: "{{ ne_dropin.changed }}"
     state: "{{ 'restarted' if (ne_reglage.changed or ne_dropin.changed) else 'started' }}"
   become: true
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - not ne_job_present
+
+- name: Unité du paquet arrêtée, le job Nomad prend le port 9100
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    state: stopped
+  become: true
+  when:
+    - not ansible_check_mode
+    - ne_job_present
+    - not ne_unite_masquee
+
+- name: Le job Nomad sert sur cette machine (127.0.0.1:9100 répond)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+    timeout: 10
+    return_content: false
+  register: ne_job_sert
+  until: (ne_job_sert.status | default(0)) == 200
+  retries: 20
+  delay: 6
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - ne_job_present
+
+- name: Unité du paquet désactivée et masquée (le job Nomad est la seule source)
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    enabled: false
+    masked: true
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - ne_job_present
+    - (ne_job_sert.status | default(0)) == 200
+
+- name: Le job ne sert pas ici, l'unité du paquet reprend (réessai au passage suivant)
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter.service
+    masked: false
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - ne_job_present
+    - (ne_job_sert.status | default(0)) != 200
