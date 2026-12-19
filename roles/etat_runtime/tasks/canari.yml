@@ -31,7 +31,7 @@
         argv: [git, -C, "{{ etat_runtime_canari_dir.path }}", add, canari.env]
       changed_when: false
 
-    - name: gitleaks relit l'index de test, comme pour le commit
+    - name: Gitleaks relit l'index de test, comme pour le commit
       ansible.builtin.command:
         argv: ["{{ etat_runtime_gitleaks }}", git, --staged, --no-banner, --redact, -l, error, .]
         chdir: "{{ etat_runtime_canari_dir.path }}"
