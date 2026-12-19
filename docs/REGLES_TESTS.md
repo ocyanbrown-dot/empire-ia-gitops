@@ -16,7 +16,7 @@ Comment ça marche (job « 1. ansible-lint et syntaxe », étape `bash ci/verifs
 Catégories :
 - **statique** : le test lit le dépôt (fichiers, rôles, site.yml, docs) et refuse le commit qui brise la règle ;
 - **exécution** : la règle porte sur ce qui se passe sur les machines ou sur une façon de faire. Elle est liée au
-  vérificateur qui existe déjà (sonde Gatus, compte_modules.py, essai `--tester`) ; la CI vérifie que ce vérificateur
+  vérificateur qui existe déjà (sonde Gatus, règle de Prometheus, essai `--tester`) ; la CI vérifie que ce vérificateur
   est bien là et, pour un essai, qu'il passe. Aucun test statique n'est inventé pour elles ;
 - **sans test** : aucun vérificateur n'existe dans le dépôt. La CI l'écrit en avertissement à chaque passage.
 
@@ -45,13 +45,13 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-05 | `pieces_depot_listees` | statique | aucun nouveau script maison dans roles/*/files ou templates hors de ci/regles/pieces_depot.txt |
 | F-05 | `retraits_suivis` | statique | chaque fichier d'unité retiré est suivi dans docs/PIECES_MAISON.md, chaque remplaçant a un nom |
 | F-05 | `sonde:zero-maison` | exécution | la sonde Gatus zero-maison existe |
-| F-06 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | le compte des modules (niveau 5 seulement sur les 4 conditions) passe son essai en CI |
-| F-06 | `motif:roles/ansible_pull/files/compte_modules.py:vrai_compte.txt` | exécution | compte_modules.py écrit etat/vrai_compte.txt, la mesure du chapitre |
+| F-06 | `essai:roles/ansible_pull/files/suivi_pieces.py` | exécution | le suivi des pièces maison lit le niveau du remplaçant dans Prometheus et passe son essai en CI |
+| F-06 | `motif:roles/verite/templates/regles_niveaux.yml.j2:empire:modules:par_niveau` | exécution | Prometheus compte les modules à chaque niveau toutes les 30 s, la mesure du chapitre |
 | F-07 | `sans test` | sans test | lots lancés en parallèle seulement sans étape d'Ocyan : rien dans le dépôt ne dit quel lot demande une étape |
 | F-08 | `focus_par_lot` | statique | chaque entrée de lot des fragments changements.d/<branche>.md cite « FOCUS point N » |
 | F-09 | `hermes_charge_focus_rappels` | statique | FOCUS.md puis RAPPELS.md écrits dans SOUL.md de Hermes, sonde charte-chargee comparée à ce texte |
 | F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
-| F-10 | `essai:roles/ansible_pull/files/compte_modules.py` | exécution | un 429 de Ghost est lu « quota », jamais « panne » (essai du compte en CI) |
+| F-10 | `motif:roles/bascule_glm/files/garde_ghost.py:quota Ghost hebdo épuisé` | exécution | un 429 de Ghost est lu « quota », jamais « panne » |
 | F-11 | `sans test` | sans test | aucun lot ne répare la chaîne Reel actuelle : c'est une priorité de travail, aucun fichier ne la dit |
 | F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
@@ -79,8 +79,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
-| R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et compte_modules.py appelle suivi_pieces |
-| R-01 | `motif:roles/ansible_pull/files/compte_modules.py:suivi_pieces` | exécution | le suivi REMPLACÉE, RÉPOND ou TROU tourne à chaque passage |
+| R-01 | `retraits_suivis` | statique | chaque retrait est suivi dans docs/PIECES_MAISON.md et suivi_pieces.py tourne après chaque passage |
+| R-01 | `motif:roles/ansible_pull/defaults/main.yml:suivi_pieces.py` | exécution | le suivi REMPLACÉE, RÉPOND ou TROU tourne à chaque passage |
 | R-02 | `sonde:journal-prive-charge` | exécution | rappel personnel déplacé dans le dépôt privé (RAPPELS_PRIVES.md) ; la sonde dit que SOUL.md porte sa dernière version |
 | R-03 | `sonde:journal-prive-charge` | exécution | rappel personnel déplacé dans le dépôt privé (RAPPELS_PRIVES.md) ; la sonde dit que SOUL.md porte sa dernière version |
 | R-04 | `motif:ci/verifs.sh:PAUSE_KANBAN_OK` | exécution | tant que le rappel 4 est ouvert, ci/verifs.sh refuse un kanban.max_spawn de Hermes différent de 0 |

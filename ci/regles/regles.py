@@ -245,8 +245,8 @@ def t_retraits_suivis(racine):
                 for u, r in (val or {}).items():
                     if not str(r or "").strip():
                         fautes.append("%s : remplaçant vide (jamais retiré sans suite)" % u)
-    if "suivi_pieces" not in lire(racine, "roles/ansible_pull/files/compte_modules.py"):
-        fautes.append("compte_modules.py n'appelle plus suivi_pieces (le suivi des retraits ne tourne plus)")
+    if "suivi_pieces.py" not in lire(racine, "roles/ansible_pull/defaults/main.yml"):
+        fautes.append("gitops_compte ne lance plus suivi_pieces.py après chaque passage (le suivi des retraits ne tourne plus)")
     return fautes
 
 
@@ -520,10 +520,11 @@ def bloc_r16(racine):
 
 def t_niveau_mesure_seulement(racine):
     """[R-16] point 1 (Ocyan 18/12 21:31Z) : aucun niveau ni compte rapporté sans le vérificateur indépendant (Sloth,
-    Tech Insights), avec sa lecture et son heure ; un chiffre du compteur maison porte toujours l'avertissement [R-09]."""
+    Tech Insights), avec sa lecture et son heure ; le chiffre se lit dans Prometheus (empire:module:niveau), le compteur
+    maison compte_modules.py étant retiré le 19/12."""
     b = bloc_r16(racine)
     fautes = [] if b else ["docs/RAPPELS.md n'a pas de règle [R-16]"]
-    for mot in ("1. Niveau mesuré seulement", "Sloth", "Tech Insights", "sa lecture et son heure", "[R-09]"):
+    for mot in ("1. Niveau mesuré seulement", "Sloth", "Tech Insights", "sa lecture et son heure", "le chiffre se lit dans Prometheus"):
         if mot not in b:
             fautes.append("docs/RAPPELS.md [R-16] point 1 : « %s » absent" % mot)
     return fautes
@@ -1494,8 +1495,8 @@ FIXTURES_PY = [
      remplacer("roles/nomad/tasks/main.yml", "-scheduler-algorithm=spread", "-scheduler-algorithm=binpack")),
     ("preuve_chevauche", "mots d'Ocyan du 18/12 21:24Z retirés de FOCUS.md",
      remplacer("docs/FOCUS.md", "« OUI JE DIS OUI. »", "« oui. »")),
-    ("niveau_mesure_seulement", "un compte du compteur maison cité sans l'avertissement [R-09]",
-     remplacer("docs/RAPPELS.md", "avec l'avertissement [R-09]", "tel quel")),
+    ("niveau_mesure_seulement", "un chiffre cité sans dire qu'il se lit dans Prometheus",
+     remplacer("docs/RAPPELS.md", "le chiffre se lit dans Prometheus (empire:module:niveau)", "le chiffre se lit ailleurs")),
     ("cause_verifiee_seulement", "hypothèse permise comme cause",
      remplacer("docs/RAPPELS.md", "Vérifier d'abord (skill", "Supposer (skill")),
     ("trou_au_plan", "tableau des trous retiré du plan",
@@ -1581,7 +1582,7 @@ FIXTURES_CONFTEST = [
      remplacer(TABLEAU, "`essai:roles/production_flux/files/squelette.py`", "`essai:roles/eau/files/eau_mesure.py`"),
      "essai --tester pas joué"),
     ("motif_absent", "policy/regles", None,
-     remplacer(TABLEAU, "compte_modules.py:vrai_compte.txt`", "compte_modules.py:texte que personne n'a écrit`"),
+     remplacer(TABLEAU, "regles_niveaux.yml.j2:empire:modules:par_niveau`", "regles_niveaux.yml.j2:texte que personne n'a écrit`"),
      "fichier absent ou sans"),
     ("mal_classe", "policy/regles", None,
      remplacer(TABLEAU, "| `sonde:zero-maison` | exécution |", "| `sonde:zero-maison` | statique |"),

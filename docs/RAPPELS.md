@@ -20,7 +20,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
 4. [R-04] **17/12 18:53 UTC, lancement de sessions par Hermes en pause.** Ses mots, en réponse à la proposition de ne mettre en
    pause que ce lancement : « oui il fait chier ce qu'on essaye de faire. comment le faire arrêter? ». Hermes ne lance
    plus aucune nouvelle session (ouvriers du kanban, qui partaient en claude --cloud) jusqu'à : tous les modules EN
-   SERVICE (etat/vrai_compte.txt). Réglage : `kanban.max_spawn: 0` dans roles/hermes_config/defaults/main.yml (pause
+   SERVICE (Prometheus, empire:modules:par_niveau). Réglage : `kanban.max_spawn: 0` dans roles/hermes_config/defaults/main.yml (pause
    officielle du répartiteur kanban, relue à chaque passage). Le reste de Hermes tourne : passerelle, voie Claude/GLM,
    cron, règles chargées. Pendant la pause, Hermes ne lance pas non plus `claude --cloud` lui-même : il écrit la carte
    et la laisse au todo. 2e réglage, pour les tâches cron qui lançaient elles-mêmes (heartbeat-ame, approfondissement) :
@@ -58,7 +58,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    au seuil de la fiche (ansible-pull EN SERVICE avec 20 % d'erreurs sur 5 min pour un budget de 1 %), et Mitogen
    reste DÉCIDÉ parce que sa fiche le cherche au mauvais endroit. Remplacement prévu après l'eau : alertes de brûlure
    Sloth dans Prometheus pour la condition « SLO tenu », Backstage Tech Insights comme calculateur des niveaux.
-   compte_modules.py n'est pas supprimé tant que le remplaçant ne fait pas le travail.
+   compte_modules.py n'est pas supprimé tant que le remplaçant ne fait pas le travail. Fait le 19/12 : Prometheus
+   calcule les niveaux (empire:module:niveau), compte_modules.py retiré sur le oui d'Ocyan 17:47Z (PR 580).
 10. [R-10] **18/12, la règle de l'eau.**
    l'eau = Nomad (répartition de charge) ; Prefect = orchestration.
    Ocyan 18/12 18:15Z : « Juste à dire que l'eau, c'est nomade. » et 18:16Z : « Non, t'es trop extrémiste. Mais ce
@@ -105,8 +106,8 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    fil de ses questions. Quatre règles, pour Hermes et chaque session, chacune vérifiée en CI :
    1. Niveau mesuré seulement : aucun niveau ni compte de modules n'est rapporté s'il ne vient pas du vérificateur
       indépendant (alarmes Sloth dans Prometheus, Backstage Tech Insights), cité avec sa lecture et son heure. Tant que
-      ces deux ne sont pas EN SERVICE, un chiffre de etat/vrai_compte.txt se cite toujours avec l'avertissement [R-09]
-      (compteur maison qui ne compare pas la mesure au seuil), jamais seul.
+      ces deux ne sont pas EN SERVICE, le chiffre se lit dans Prometheus (empire:module:niveau), avec son heure ;
+      etat/vrai_compte.txt est retiré le 19/12.
    2. Cause vérifiée seulement : aucune hypothèse n'est envoyée à Ocyan comme cause. Vérifier d'abord (skill
       diagnosing-bugs : une commande qui passe au rouge sur le défaut), ou ne rien dire.
    3. Trou au plan, pas en surprise : tout trou trouvé entre dans docs/PLAN_MISE_EN_SERVICE.md, section 12, avec son
