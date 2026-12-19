@@ -12,6 +12,10 @@ temoin-echec-vers-ntfy-canari doit l'annoncer sur un sujet ntfy à part, relu pa
   canari_prefect.py --deployer --temoin --pool eau --file tour --dossier ~/empire-ia/prefect-canari
   canari_prefect.py --tester      essai sans serveur ; imprime CANARI_OK
 
+Canari du cache Prefect (module 329, 19/12) : canari-cache lance deux fois la tâche muscle-canari avec la même entrée
+(l'identifiant de son exécution, neuf à chaque fois) ; la 2e doit finir en Cached (cache_policy INPUTS, résultat gardé),
+sinon le flux échoue. L'exporteur officiel compte l'état final : Prometheus mesure la part des canari-cache finis.
+
 Reprise (19/12) : le canari porte l'étiquette « reprise » ; un canari coupé par Nomad (worker arrêté, portable sur
 batterie) est passé en Crashed puis replanifié par les Prefect Automations « reprise-* » (rôle verite), comme le scan
 fuites-depot. C'est la preuve la plus fréquente que la reprise marche. Aucun nouvel essai sur échec (retries=0) : un
@@ -28,9 +32,13 @@ NOM_TEMOIN = "temoin-echec"
 ENTREE_TEMOIN = "canari_prefect.py:temoin_echec"
 INTERVALLE_TEMOIN_S = 3600
 ETIQUETTES_CANARI = ["reprise"]
+NOM_CACHE = "canari-cache"
+ENTREE_CACHE = "canari_prefect.py:canari_cache"
+INTERVALLE_CACHE_S = 1800
+NOM_TACHE_CACHE = "muscle-canari"
 
 try:
-    from prefect import flow
+    from prefect import flow, task
 except ImportError:  # --tester hors de l'environnement de Prefect
     flow = None
 
@@ -42,9 +50,33 @@ if flow is not None:
     @flow(name=NOM_TEMOIN, log_prints=False, retries=0)
     def temoin_echec():
         raise RuntimeError("échec voulu : témoin des Prefect Automations (module 348)")
+
+    from datetime import timedelta
+
+    from prefect.cache_policies import INPUTS
+
+    @task(name=NOM_TACHE_CACHE, cache_policy=INPUTS, cache_expiration=timedelta(hours=1), persist_result=True)
+    def muscle_canari(cle):
+        return "servi:" + cle
+
+    @flow(name=NOM_CACHE, log_prints=False, retries=0)
+    def canari_cache():
+        from prefect.runtime import flow_run
+        cle = str(flow_run.id)
+        muscle_canari(cle, return_state=True)
+        second = muscle_canari(cle, return_state=True)
+        return verdict_cache(second.name)
 else:
     canari = None
     temoin_echec = None
+    canari_cache = None
+
+
+def verdict_cache(nom_etat):
+    """La 2e exécution identique doit sortir du cache (état Cached), sinon le canari échoue et se voit."""
+    if nom_etat != "Cached":
+        raise RuntimeError("cache Prefect : 2e exécution identique en %s, pas en Cached" % nom_etat)
+    return "cache"
 
 
 def etiquettes(temoin):
@@ -52,13 +84,13 @@ def etiquettes(temoin):
     return [] if temoin else list(ETIQUETTES_CANARI)
 
 
-def deployer(pool, file, dossier, temoin=False):
+def deployer(pool, file, dossier, temoin=False, cache=False):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
     if not os.path.isfile(os.path.join(dossier, "canari_prefect.py")):
         raise SystemExit("canari_prefect.py absent de %s" % dossier)
     nom, entree, intervalle = (NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S) if temoin else \
-        (NOM_FLUX, ENTREE, INTERVALLE_S)
+        (NOM_CACHE, ENTREE_CACHE, INTERVALLE_CACHE_S) if cache else (NOM_FLUX, ENTREE, INTERVALLE_S)
     f = flow.from_source(source=dossier, entrypoint=entree)
     ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file, interval=intervalle,
                      tags=etiquettes(temoin), print_next_steps=False, ignore_warnings=True)
@@ -69,6 +101,7 @@ def analyser(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--deployer", action="store_true", required=True)
     ap.add_argument("--temoin", action="store_true")
+    ap.add_argument("--cache", action="store_true")
     ap.add_argument("--pool", required=True)
     ap.add_argument("--file", required=True)
     ap.add_argument("--dossier", required=True)
@@ -96,6 +129,13 @@ def tester():
             ko.append("le témoin n'échoue pas")
         except RuntimeError:
             pass
+    if ENTREE_CACHE.split(":")[1] != NOM_CACHE.replace("-", "_") or INTERVALLE_CACHE_S > 3600:
+        ko.append("cache : entree ou intervalle")
+    try:
+        verdict_cache("Completed")
+        ko.append("le canari du cache accepte un 2e passage hors cache")
+    except RuntimeError:
+        pass
     print("CANARI_OK" if not ko else "CANARI_KO " + " ".join(ko))
     return 0 if not ko else 3
 
@@ -104,4 +144,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--tester"]:
         sys.exit(tester())
     args = analyser(sys.argv[1:])
-    deployer(args.pool, args.file, os.path.abspath(os.path.expanduser(args.dossier)), args.temoin)
+    deployer(args.pool, args.file, os.path.abspath(os.path.expanduser(args.dossier)), args.temoin, args.cache)

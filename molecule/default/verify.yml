@@ -251,7 +251,6 @@
       register: bgf
       failed_when: not bgf.stat.exists
       loop:
-        - "{{ dossier_empire }}/etat/pret_7h.txt"
         - "{{ dossier_empire }}/etat/glm_consommation_semaine.txt"
 
     - name: Garde GLM, l'essai synthétique a coupé bascule_quota et compté comme la porte

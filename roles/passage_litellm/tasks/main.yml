@@ -349,6 +349,40 @@
 # --- Proxy pas prêt : la cause est écrite pour être lue sans accès à Docker, et le proxy est arrêté ---
 # Un proxy malade qui redémarre en boucle mange le CPU du VPS (eau) sans rien porter : il est arrêté (pas retiré, le
 # passage suivant le relance avec le dépôt à jour). Rien de secret : état Docker et journal, lignes à jeton enlevées.
+# Canari du cache (module 52) : le job Nomad canari-cache-litellm lit la clé maîtresse dans sa variable Nomad (API
+# officielle /v1/var, même façon que graphiti_tour). Posée seulement si elle diffère et jamais vide.
+- name: Variable Nomad du canari du cache lue
+  ansible.builtin.uri:
+    url: "{{ passage_litellm_nomad }}/v1/var/nomad/jobs/{{ passage_litellm_canari_cache_job }}"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: passage_litellm_canari_var
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Variable Nomad du canari du cache posée si elle diffère (clé maîtresse du proxy)
+  ansible.builtin.uri:
+    url: "{{ passage_litellm_nomad }}/v1/var/nomad/jobs/{{ passage_litellm_canari_cache_job }}"
+    method: PUT
+    body_format: json
+    body:
+      Path: "nomad/jobs/{{ passage_litellm_canari_cache_job }}"
+      Items: {cle: "{{ passage_litellm_canari_cle }}"}
+    status_code: 200
+    timeout: 15
+  vars:
+    passage_litellm_canari_cle: >-
+      {{ (passage_litellm_cle_lue.content | b64decode) | regex_findall('(?m)^LITELLM_MASTER_KEY=(.*)$') | first | default('') | trim }}
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - passage_litellm_canari_cle | length > 0
+    - (passage_litellm_canari_var.json.Items | default({}) if passage_litellm_canari_var.status == 200 else {}) != dict(cle=passage_litellm_canari_cle)
+  no_log: true
+  tags: [molecule-notest]
+
 - name: Cause relevée quand le proxy n'est pas prêt (état Docker, mémoire tuée, dernières lignes du journal)
   ansible.builtin.shell: |
     set -o pipefail

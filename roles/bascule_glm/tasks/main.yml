@@ -11,7 +11,7 @@
     # .../.config/systemd/user does not exist ») ; avant, un rôle d'un autre lot le créait par hasard d'ordre.
     - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
 
-- name: Bascule GLM, relevé de consommation et bilan de 07:00 (versions du dépôt, ancienne copie gardée)
+- name: Bascule GLM, relevé de consommation et garde (versions du dépôt, ancienne copie gardée)
   ansible.builtin.copy:
     src: "{{ item }}"
     dest: "{{ bascule_glm_scripts }}/{{ item }}"
@@ -20,10 +20,18 @@
   loop:
     - bascule_glm.py
     - glm_consommation.py
-    - pret_7h.py
     - garde_ghost.py
-    - diag_chaine.py
     - budget_passerelle.py
+
+# Zéro maison, issue #49 (19/12) : pret_7h.py (bilan du retour du quota du jeudi 17/12 07:00) et diag_chaine.py (relevé de
+# la chaîne des Reels avant ce même 07:00) faisaient un travail qui n'est plus attendu : l'échéance est passée, et la
+# chaîne Reel actuelle n'est plus contrôlée par aucun lot ([F-11]). Ce qui est prêt se lit dans Prometheus
+# (empire:module:niveau, charte v2) et les sondes rouges dans Gatus. Leurs relevés datés restent dans etat/.
+- name: Pièces maison retirées (pret_7h.py, diag_chaine.py) - copies du VPS enlevées
+  ansible.builtin.file:
+    path: "{{ bascule_glm_scripts }}/{{ item }}"
+    state: absent
+  loop: "{{ bascule_glm_pieces_retirees }}"
 
 - name: Essai à blanc de la bascule (règles et projection au reset sur les vrais fichiers), rouge si une règle casse
   ansible.builtin.command:
@@ -131,21 +139,5 @@
       - "{{ bascule_glm_scripts }}/glm_consommation.py"
       - --sortie
       - "{{ bascule_glm_etat }}/glm_consommation_semaine.txt"
-  changed_when: false
-  when: not ansible_check_mode
-
-- name: Relevé de la chaîne des Reels (tour, base ootto, rendu, sondes de production), lecture seule
-  ansible.builtin.command:
-    argv: [python3, "{{ bascule_glm_scripts }}/diag_chaine.py"]
-  changed_when: false
-  failed_when: false
-  when: not ansible_check_mode
-
-- name: Bilan de ce qui sera prêt à 07:00
-  ansible.builtin.command:
-    argv:
-      - python3
-      - "{{ bascule_glm_scripts }}/pret_7h.py"
-      - "{{ bascule_glm_etat }}/essai_bascule_7h.txt"
   changed_when: false
   when: not ansible_check_mode

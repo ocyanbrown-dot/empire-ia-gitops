@@ -41,3 +41,21 @@ bascule_glm_ag_admin: 127.0.0.1:15000
 # ---- Sondes Gatus (fichier conf.d géré par ce rôle) ----
 bascule_glm_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 bascule_glm_gatus_fichier: 52-budget-bascule.yaml
+
+# ---- Zéro maison, issue #49 (19/12) ----
+# Pièces retirées par Git : leur copie du VPS est enlevée au passage (historique git seulement).
+bascule_glm_pieces_retirees:
+  - pret_7h.py
+  - diag_chaine.py
+# Lecture de la config de production d'agentgateway (hors dépôt depuis le lot 4), pour l'écrire ensuite en modèle Jinja
+# dans le dépôt ([F-22] : fichier de réglage dans le format du module). Copie lisible au connecteur, secrets masqués :
+# chaque motif est appliqué dans l'ordre (regex_replace d'Ansible = module re de Python, testé par
+# tests/test_porte_glm_retraits.py).
+bascule_glm_ag_config_lue: "{{ bascule_glm_etat }}/agentgateway_config_lue.yaml"
+bascule_glm_ag_masques:
+  # valeur d'une clé dont le nom dit secret (Authorization, x-api-key, apiKey, token, secret, password...)
+  - ['(?im)^([ \t]*(?:-[ \t]+)?["'']?[\w.-]*(?:authorization|key|secret|token|password)[\w.-]*["'']?[ \t]*:[ \t]*)\S.*$', '\1"***"']
+  # jeton porté dans une valeur (Bearer xxx, Basic xxx)
+  - ['(?i)\b(bearer|basic)[ \t]+[A-Za-z0-9._~+/=-]{8,}', '\1 ***']
+  # toute longue suite qui ressemble à une clé (32 caractères et plus)
+  - ['[A-Za-z0-9_+/=-]{32,}', '***']

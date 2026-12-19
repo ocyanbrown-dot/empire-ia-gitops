@@ -1,0 +1,34 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 329.
+# Le travail du cache Prefect se mesure sur ce qu'il sert : le flux canari-cache (canari_prefect.py, toutes les 30 min)
+# lance deux fois la tâche muscle-canari avec la même entrée ; il finit COMPLETED seulement si la 2e sort en Cached.
+# Objectif 95 % : un canari coupé une fois (machine éteinte) n'allume pas l'alerte page.
+version: prometheus/v1
+service: prefect-cache
+labels:
+  proprietaire: ocyan
+slos:
+  - name: prefect-cache-sert
+    objective: 95.0
+    description: >-
+      Part des flux canari-cache finis en COMPLETED (2e exécution identique sortie du cache), sur tous les canari-cache
+      arrivés à un état final, comptés par l'exporteur officiel de Prefect.
+    sli:
+      events:
+        error_query: >-
+          clamp_min((sum(increase(prefect_flow_runs_terminal_total{flow_name="canari-cache"}[{{.window}}])))
+          - (sum(increase(prefect_flow_runs_terminal_total{flow_name="canari-cache",state_type="COMPLETED"}[{{.window}}])) or vector(0)), 0)
+        total_query: >-
+          sum(increase(prefect_flow_runs_terminal_total{flow_name="canari-cache"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetPrefectCacheSert
+      labels:
+        objectif: prefect-cache
+      annotations:
+        summary: 'SLO cache Prefect sert la 2e exécution identique : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

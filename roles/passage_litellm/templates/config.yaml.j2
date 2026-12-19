@@ -15,6 +15,15 @@ model_list:
       api_key: "aucune-cle-agentgateway"
       extra_headers:
         X-Porte-Appelant: passage-litellm
+  # Canari du cache (module 52, charte condition d) : réponse simulée par mock_response, réglage officiel d'un
+  # déploiement ; aucun appel au modèle, aucun quota. Le job Nomad canari-cache-litellm envoie la même requête toutes les
+  # 10 min : la 1re de chaque période du cache manque, les suivantes doivent sortir du cache (litellm_cache_hits_metric,
+  # essayé sur LiteLLM 1.114.0 le 19/12 : 3 envois, 2 servis par le cache).
+  - model_name: canari-cache
+    litellm_params:
+      model: openai/canari-cache
+      api_key: "aucune-cle-canari"
+      mock_response: "canari-cache servi"
 
 litellm_settings:
   # Cache exact Redis (docs.litellm.ai/docs/proxy/caching) : par défaut il couvre /chat/completions et /v1/messages.
@@ -29,6 +38,13 @@ litellm_settings:
   # Chaque appel, réussi ou raté, va dans Langfuse (docs.litellm.ai/docs/proxy/logging, LANGFUSE_* dans l'environnement).
   success_callback: ["langfuse"]
   failure_callback: ["langfuse"]
+  # Mesures Prometheus libres (docs.litellm.ai/docs/proxy/prometheus, lu le 19/12 18:20 UTC ; registre, fonctions
+  # payantes : « mesures Prometheus : libres ») : litellm_cache_hits_metric et litellm_cache_misses_metric comptent les
+  # requêtes servies ou non par le cache de réponses, la preuve du travail du module 52 (charte, niveau 5). /metrics
+  # demande une clé depuis la v1.85.0 ; le proxy n'a pas de clé maîtresse et n'écoute que 127.0.0.1 (relais du maillage
+  # privé pour le Prometheus de la tour) : on lève cette exigence, réglage officiel.
+  callbacks: ["prometheus"]
+  require_auth_for_metrics_endpoint: false
   # Aucun repli d'un modèle vers un autre (Ocyan 15/12 « je ne veux pas qu'il y ait aucun fallback »).
   drop_params: false
 
