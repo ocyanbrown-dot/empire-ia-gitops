@@ -99,3 +99,26 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
     assert "récepteur issues-github (webhook, clientError) : 42" in texte
     assert "receiver_name" in d["envois_rates"] and "reason" in d["envois_rates"]
     assert "search statut 403 : 40" in texte
+
+
+def test_installe_veut_une_sonde_verte_dans_le_jour():
+    """Pas de faux INSTALLÉ (charte, règle 3). Rouge sur main, 19/12 09:16Z : la preuve installe tirée d'une sonde Gatus
+    tenait dès que la série existait ; or Gatus crée la série dès que la sonde est écrite, même si le module n'est pas
+    là (connexion refusée). INSTALLÉ demande maintenant que la sonde ait été verte au moins une fois dans le jour."""
+    import re
+    fiches = json.loads(lire("docs/SLO_MODULES.json"))["modules"]
+    vues = 0
+    for f in fiches:
+        installe = (f.get("preuve") or {}).get("installe")
+        if not isinstance(installe, dict) or "gatus_results_endpoint_success" not in installe.get("promql", ""):
+            continue
+        vues += 1
+        q = installe["promql"]
+        noms = re.findall(r'gatus_results_endpoint_success\{name="([^"]+)"\}', q)
+        assert noms, f["numero"]
+        for nom in noms:
+            # Une sonde verte en ce moment (« == 1 ») prouve déjà davantage ; sinon verte au moins une fois dans le jour.
+            assert (f'(max_over_time(gatus_results_endpoint_success{{name="{nom}"}}[1d]) == 1)' in q
+                    or f'gatus_results_endpoint_success{{name="{nom}"}} == 1' in q), (f["numero"], nom)
+        assert installe["source"].startswith("count(gatus_results_endpoint_success{"), f["numero"]
+    assert vues >= 190
