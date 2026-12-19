@@ -644,6 +644,10 @@
       ansible.builtin.include_role:
         name: langfuse_tour
         tasks_from: decouverte.yml
+        # 19/12 21:29Z : sans « apply », --tags verite incluait le rôle mais sautait ses tâches ; clés vides, verite
+        # retirait le job canari-langfuse et Langfuse tombait à RÉPOND (preuve 5c illisible).
+        apply:
+          tags: [verite, langfuse, passage]
       tags: [verite, langfuse, passage]
   post_tasks:
     - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)

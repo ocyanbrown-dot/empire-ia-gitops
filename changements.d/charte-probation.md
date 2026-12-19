@@ -13,3 +13,7 @@ Décision d'Ocyan 19/12 16:05 ET : « on le classe comme terminé parce que le r
 - ci/regles/regles.py (charte_v2, règle 11) : seuil 4.5 attendu dans ModuleSousEnService.
 - roles/verite/templates/garde_derive.txt.j2 et roles/ansible_pull/files/suivi_pieces.py : le niveau 4.5 est nommé
   (avant : clé « 4.5 » inconnue, la tâche garde_derive échouait ; suivi_pieces arrondissait 4.5 à RÉPOND).
+- site.yml (play « Tour, rôles liés au VPS ») : `apply: tags` sur l'inclusion de langfuse_tour/decouverte.yml. Constat
+  du 19/12 21:29Z : avec `--tags verite`, le rôle était inclus mais ses tâches sautées ; les clés du canari étaient
+  vides, verite retirait le job canari-langfuse de Prometheus et Langfuse (34) tombait de 5 à 4 (preuve 5c illisible).
+  Job rendu au déploiement de 21:34Z.
