@@ -114,6 +114,11 @@ job "node-exporter" {
             propagation = "rslave"
           }
         }
+        # Collecteur systemd : le profil AppArmor docker-default d'Ubuntu refuse au conteneur de parler à D-Bus
+        # (« An AppArmor policy prevents this sender from sending this message », lu sur le VPS le 19/12 10:30Z ;
+        # prometheus/node_exporter#3117, même résolution). Sans confinement AppArmor, comme le binaire en raw_exec
+        # qu'il remplace ; le reste tient : utilisateur nobody, / en lecture seule, aucun privilège ajouté.
+        security_opt = ["apparmor=unconfined"]
         args = concat([
           "--path.rootfs=/host",
           "--collector.textfile.directory=/host${local.textfile}",
