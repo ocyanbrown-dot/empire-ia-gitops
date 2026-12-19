@@ -1,2 +1,6 @@
 ---
-nomad_adresse_locale: "http://{{ ansible_facts['tailscale0'].ipv4.address | default('127.0.0.1') }}:4646"
+# Adresse du maillage tirée de l'inventaire (maillage_ip, host_vars), jamais d'un fait recueilli : le 19/12, le passage
+# root de la tour lisait l'API sur 127.0.0.1:4646 (fait tailscale0 absent), où Nomad n'écoute plus depuis qu'il écoute
+# sur le maillage seul ; « Configuration de l'ordonnanceur lue » échouait et l'essai à blanc n'appliquait rien depuis le
+# 18/12 19:30Z (docs/erreurs_connues/nomad.md).
+nomad_adresse_locale: "http://{{ maillage_ip | default(ansible_facts['tailscale0'].ipv4.address | default(ansible_host)) }}:4646"
