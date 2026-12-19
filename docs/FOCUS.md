@@ -94,7 +94,7 @@ Règles de travail qui vont avec :
   d'exécution et ses 4 compteurs maison, objectif 0. Il ne remplace aucune règle de ce fichier ; une décision d'Ocyan
   de sa section 9 ou une étape finie le met à jour par PR.
 - [F-21] Ocyan 18/12 21:24Z, décision 1 du plan, en réponse à « Le module suivant peut-il commencer pendant que le
-  précédent se prouve ? » : « OUI JE DIS OUI. » Un seul module en travail à la fois ([R-08] tient) ; dès que son
+  précédent se prouve ? » : « OUI JE DIS OUI. » Un seul module en travail à la fois ([R-08] tient ; remplacé par [F-25] le 19/12 02:23Z) ; dès que son
   travail est fini et qu'il est en train de se prouver (fenêtre de SLO, canari), le module suivant commence. Si sa
   preuve échoue, il repasse en tête : le travail en cours s'arrête à un point propre et on répare le module tombé
   d'abord. Seules les fenêtres de preuve se chevauchent, jamais le travail.
@@ -120,8 +120,28 @@ Règles de travail qui vont avec :
   La charge existe déjà : ce sont les services qui tournent sur le VPS hors de Nomad. L'eau n'est EN SERVICE que quand
   cette charge est répartie, pas quand des workers existent. Ordre : 1) worker Nomad de la tour (cause vérifiée) ;
   2) files Prefect des anciens workers basculées sur Nomad, anciens workers arrêtés ; 3) services de
-  ci/regles/hors_nomad_a_migrer.txt qui chargent le VPS passés en jobs Nomad, un par un et sans échec, avec la preuve
+  ci/regles/hors_nomad_a_migrer.txt qui chargent le VPS passés en jobs Nomad, sans échec (« un par un » remplacé par [F-25] le 19/12 02:23Z), avec la preuve
   (etat/eau.txt) que le VPS reste sous 30 % pendant que la charge part ailleurs. Toute PR qui ne sert ni l'objectif du
   jour ni une panne qui le bloque attend. Les remarques d'Ocyan pendant ces 24 heures vont dans la liste d'attente
   (issues GitHub, étiquette « attente-objectif »), pas en nouvelle règle, sauf s'il dit explicitement que c'est une
   règle.
+- [F-25] Ocyan 19/12 02:23Z : « un seul module à la fois, ça tenait pour mon VPS qui allait exploser hier. Mais là,
+  on a 3 appareils. » ; « c'est fini le 1 par 1, puis un module à la fois. Tout ce qui peut être fait qui ne demande
+  pas une étape antérieure, on le fait. » ; « faut qu'on arrête de parler du système comme la tour, ou le portable, ou
+  le VPS, puis qu'on parle du système en général, puis que ce soit nomade qui gère tout, puis qui puisse répartir
+  lui-même la charge de travail équitablement. » ; « il n'y aura pas d'échec de passe GitOps si on fait comme ce que
+  j'avais dit pour les modules de base de données d'erreur [...] le chiffre va aller à 0 sur 10 ». Puis 02:24Z : « 30%
+  pour le VPS max, puis 85% pour la tour et le portable. » Remplace [R-08], [F-21] et le « un par un » de [F-24] :
+  1. Tout travail qui n'attend pas une étape antérieure se fait en parallèle, tant que les plafonds de [F-18] tiennent
+     (VPS 30 % max, tour et portable 85 % max).
+  2. Le système est un tout : Nomad place et répartit tout le travail lui-même. Aucun job n'est attaché à une machine,
+     sauf contrainte matérielle ou plafond écrit avec sa raison (ligne « # contrainte : » au-dessus de chaque bloc
+     constraint de nomad/jobs/*.hcl, test parallele_systeme).
+  3. Le frein mesuré est GitHub : Molecule (5 min 39 s sur be323ee) et la file d'attente de main (jusqu'à 14 min).
+     Molecule tourne en lots parallèles, un runner par lot ; la durée commit → appliqué est lue dans etat/delais_tour.txt.
+  4. Zéro passe GitOps en échec sur 10 : la base d'erreurs connues de chaque rôle touché (docs/erreurs_connues, [R-15])
+     est écrite et lue avant le changement ; la CI la refuse absente (ci/pannes_connues.py).
+     Ocyan 02:27Z : « Ce qu'on a, c'est pas des erreurs nouvelles. [...] Tout ce qu'on fait en ce moment, ça a déjà été
+     fait par le passé par quelqu'un d'autre. » Avant tout correctif, l'issue ou le correctif est cherché dans le dépôt
+     officiel du module, puis inscrit dans docs/erreurs_connues avec son test ; un échec n'est jamais présenté comme
+     une erreur nouvelle. TruffleHog reste hors des tests de GitHub : scan à part, en flux Prefect placé par Nomad.

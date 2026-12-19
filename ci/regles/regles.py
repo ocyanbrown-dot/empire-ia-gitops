@@ -521,6 +521,36 @@ def t_objectif_du_jour(racine):
     return fautes
 
 
+MOTS_F25 = ("c'est fini le 1 par 1", "que ce soit nomade qui gère tout", "0 sur 10", "30% pour le VPS max",
+            "c'est pas des erreurs nouvelles")
+
+
+def t_parallele_systeme(racine):
+    """[F-25] / [R-21] (Ocyan 19/12 02:23Z, 02:24Z, 02:27Z) : fin du 1 par 1, tout ce qui est prêt se fait en parallèle
+    sous les plafonds ; Nomad répartit tout, aucune contrainte de job sans sa raison écrite ; 0 passe en échec sur 10 avec
+    la base d'erreurs connues lue avant chaque changement."""
+    fautes = []
+    focus = lire(racine, "docs/FOCUS.md")
+    i = focus.find("[F-25]")
+    bloc = re.sub(r"\s+", " ", focus[i:]) if i >= 0 else ""
+    if not bloc:
+        fautes.append("docs/FOCUS.md n'a pas la règle [F-25]")
+    for m in MOTS_F25:
+        if bloc and m not in bloc:
+            fautes.append("docs/FOCUS.md [F-25] : mots d'Ocyan « %s » absents" % m)
+    if "[R-21]" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md n'a pas la règle [R-21]")
+    for chemin in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
+        lignes = open(chemin, encoding="utf-8").read().split("\n")
+        for n, ligne in enumerate(lignes):
+            if ligne.strip() == "constraint {" and not (n > 0 and lignes[n - 1].strip().startswith("# contrainte :")):
+                fautes.append("%s ligne %d : contrainte de job sans sa raison (« # contrainte : ») [F-25]"
+                              % (os.path.relpath(chemin, racine), n + 1))
+    if "pannes_connues.py" not in lire(racine, "ci/molecule_lots.sh"):
+        fautes.append("ci/molecule_lots.sh n'appelle plus ci/pannes_connues.py (base d'erreurs connues) [F-25]")
+    return fautes
+
+
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 21  # taille de la liste figée le 18/12 ; elle ne peut que descendre
@@ -822,6 +852,7 @@ TESTS = {
     "fonctions_payantes": t_fonctions_payantes,
     "erreurs_connues": t_erreurs_connues,
     "objectif_du_jour": t_objectif_du_jour,
+    "parallele_systeme": t_parallele_systeme,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -893,6 +924,10 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
      remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
+    ("parallele_systeme", "fin du 1 par 1 retirée de FOCUS.md",
+     remplacer("docs/FOCUS.md", "c'est fini le 1 par 1", "un module à la fois")),
+    ("parallele_systeme", "contrainte de job Nomad sans sa raison",
+     remplacer("nomad/jobs/autoscaler.nomad.hcl", "# contrainte : classe", "# classe")),
     ("plan_mise_en_service", "FOCUS.md ne cite plus le plan",
      remplacer("docs/FOCUS.md", "Le plan est docs/PLAN_MISE_EN_SERVICE.md", "Le plan est ailleurs")),
     ("plan_mise_en_service", "compteur maison D retiré du plan",

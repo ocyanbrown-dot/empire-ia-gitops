@@ -44,7 +44,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    diagnosing-bugs, étoiles non revérifiées) : chaque changement commence par un test qui échoue et montre le défaut
    (rouge), puis le correctif, puis le même test vert. Le message de la PR cite le test rouge puis le test vert. Aucun
    lancement sans test qui dit d'avance ce qui doit changer. Barrière en CI : ci/preuve_rouge_vert.py ([F-16]).
-8. [R-08] **18/12, une seule pièce à la fois : l'eau jusqu'à EN SERVICE.** Ocyan 18/12 14:25Z : « j'interdis de lancer
+8. [R-08] **18/12, une seule pièce à la fois : l'eau jusqu'à EN SERVICE.** (Remplacé par [R-21] le 19/12 02:23Z.) Ocyan 18/12 14:25Z : « j'interdis de lancer
    plusieurs modules en même temps tant que l'eau est pas réellement opérationnelle, réellement en service … Mon
    portable est prêt à avoir de la charge CPU … tout ce qui nous limite d'avancer plus vite, c'est le bordel de CPU. »
    Seule exception : une dépendance directe de l'eau. La preuve EN SERVICE de l'eau se lit dans les alertes de brûlure
@@ -163,3 +163,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
       d'Ansible) : séquence complète syntax, check, converge, idempotence, verify, avec un verify qui lit le résultat
       réel. Tout nouveau rôle y entre ; les rôles d'avant sont dans ci/regles/molecule_a_couvrir.txt, liste figée qui
       ne peut que descendre.
+21. [R-21] **19/12, fini le « 1 par 1 » : tout ce qui est prêt se fait en parallèle, Nomad répartit tout.**
+   Ocyan 19/12 02:23Z : « c'est fini le 1 par 1, puis un module à la fois. Tout ce qui peut être fait qui ne demande
+   pas une étape antérieure, on le fait. » ; « que ce soit nomade qui gère tout, puis qui puisse répartir lui-même la
+   charge de travail équitablement. » ; « le chiffre va aller à 0 sur 10 » (passes GitOps en échec, si la base
+   d'erreurs connues est prise au sérieux). 02:24Z : « 30% pour le VPS max, puis 85% pour la tour et le portable. »
+   Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08] (un module à la fois).
