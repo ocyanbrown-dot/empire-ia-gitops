@@ -615,6 +615,14 @@
     - role: restic_sauvegarde
       when: "'restic_sauvegarde' not in passage_saute | default([])"
       tags: [restic]
+    # Oui écrit d'Ocyan 19/12 06:14Z : SSD de la tour à 96 %, sauvegarde-ssd (30 Go), laya/venv (7 Go) et
+    # ~/.cache/huggingface (2 Go) déplacés une fois vers le disque dur /mnt/hdd : copie, vérification, retrait de
+    # l'original, lien symbolique à l'ancien chemin. Pas un job Nomad : une copie de données unique, sur la tour
+    # parce que /mnt/hdd est un disque de la tour (raison matérielle). Ici parce que la preuve est recopiée sur le VPS
+    # (etat/hdd_deplacement.txt) ; ses deux tâches root (rsync, dossier du disque dur) passent par gitops_racine.
+    - role: hdd_deplacement
+      when: "'hdd_deplacement' not in passage_saute | default([])"
+      tags: [hdd]
 
 # Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
 # Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
