@@ -12165,7 +12165,7 @@
    "slo_seuil": "= 1,00 des sondes déclarées présentes ; canari vu rouge 100 %",
    "fenetre": "1 h glissante ; canari au moins 1 fois par jour",
    "verificateur": "Prometheus de la tour (lit /metrics de Gatus), lu par la sonde Gatus slo-gatus",
-   "canari": "une fois par jour, un outil fictif preuve-canari dont le fichier de travail n'est pas rafraîchi : sa sonde doit passer au rouge dans sa fenêtre",
+   "canari": "toutes les 30 min, la sonde externe preuve-canari (battement Gatus que rien ne pointe jamais) doit passer au rouge « no update received » : preuve que la 2e vérification de Gatus voit un outil qui ne produit plus",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -12174,7 +12174,7 @@
    "question_live": "Toutes les sondes preuve-* déclarées reçoivent-elles en ce moment leur battement, et le dernier canari est-il passé au rouge ?",
    "proprietaire": "Ocyan",
    "depend_de": "Gatus (VPS), preuves.sh et sa minuterie (rôle gatus_preuves), SSH vers la tour, Prometheus de la tour",
-   "sonde_canari": "",
+   "sonde_canari": "preuve-canari",
    "preuve": {
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"slo-gatus\"}[1d]) == 1))",
@@ -12197,7 +12197,8 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "sum(increase(gatus_results_total{name=\"preuve-canari\",success=\"false\"}[2h]))",
+     "source": "count(gatus_results_total{name=\"preuve-canari\"})"
     },
     "remontee": "1h"
    }
@@ -19279,7 +19280,7 @@
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
    "verificateur": "Prometheus de la tour (lit /metrics du serveur par le service Nomad prometheus-mcp) et Sloth (budget d'erreur, alertes page et ticket) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
-   "canari": "à poser : un appel d'outil query connu toutes les 10 min, comparé à la lecture directe de Prometheus ; impossible en sonde Gatus à une requête tant que le transport HTTP garde une session (v0.18.0), possible avec v0.19.0 stable (HTTP sans état) : docs/PLAN_MISE_EN_SERVICE.md section 12",
+   "canari": "toutes les 10 min, job Nomad périodique prometheus-mcp-canari : MCP Inspector en ligne de commande (modelcontextprotocol/inspector, --cli) appelle l'outil build_info du serveur par le maillage (outil que Hermes n'appelle pas) ; Prometheus lit l'appel servi sans échec sur la mesure du serveur (prom_mcp_tool_call_duration_seconds, tool_name=build_info)",
    "sens_attendu": "hausse",
    "sonde_sante": "prometheus-mcp",
    "sonde_slo": "slo-prometheus-mcp",
@@ -19311,7 +19312,8 @@
      ]
     },
     "canari": {
-     "a_poser": "appel d'outil query connu toutes les 10 min par une sonde Gatus, possible avec v0.19.0 stable (HTTP sans état)"
+     "promql": "(sum(increase(prom_mcp_tool_call_duration_seconds_count{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m])) >= 1) unless on() (sum(increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m])) > 0)",
+     "source": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"})"
     },
     "remontee": "1h"
    },
