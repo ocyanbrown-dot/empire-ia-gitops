@@ -32,5 +32,8 @@ def test_les_fiches_nomment_la_sonde_officielle_deja_posee():
         for niveau in ("installe", "demarre", "repond"):
             assert f'name=\\"{sonde}\\"' in json.dumps(preuve[niveau]), (numero, niveau)
         assert "== 1" in preuve["repond"]["promql"]
-        assert "sloth" not in preuve["travail"], "une sonde de réponse ne prouve pas le travail"
+        # 19/12 19:30Z : le travail de 37 est l'objectif de Sloth maillage-joignable (pings blackbox du maillage,
+        # tests/test_maillage_niveau5.py) : permis, tant que l'objectif ne relit pas la sonde de réponse elle-même.
+        for service, _slo in preuve["travail"].get("sloth", []):
+            assert sonde not in lire("slo", service + ".yaml"), "une sonde de réponse ne prouve pas le travail"
         assert fiches[numero]["sonde_sante"] == sonde
