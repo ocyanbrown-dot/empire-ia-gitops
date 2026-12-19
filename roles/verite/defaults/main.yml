@@ -115,15 +115,10 @@ verite_alertmanager_commande: >-
   --storage.path={{ verite_dossier }}/alertmanager-donnees --web.listen-address=127.0.0.1:{{ alertmanager_port }}
   --cluster.listen-address= --web.external-url=http://127.0.0.1:{{ alertmanager_port }}
   --enable-feature=receiver-name-in-metrics,alert-names-in-metrics,group-key-in-metrics --auto-gomemlimit
-# Sloth v0.16.0 : interface web officielle (sloth server), lit les SLO dans Prometheus. Ports à part (8080 et 8081 pris).
-sloth_ui_port: 8082
-sloth_statut_port: 8083
-verite_sloth_commande: >-
-  {{ verite_sloth }} server --prometheus-address=http://127.0.0.1:{{ prometheus_port }}
-  --app-listen-address=127.0.0.1:{{ sloth_ui_port }} --status-listen-address=127.0.0.1:{{ sloth_statut_port }}
-verite_blackbox_commande: >-
-  {{ verite_blackbox_bin }}/blackbox_exporter --config.file={{ verite_conf }}/blackbox.yml
-  --web.listen-address=127.0.0.1:{{ blackbox_port }}
+# Sloth v0.16.0, interface web officielle (sloth server) : job Nomad nomad/jobs/verite-sloth.nomad.hcl (19/12), placé par
+# Nomad, ports choisis par Nomad sur l'adresse du maillage de sa machine, trouvé par Prometheus (nomad_sd_configs).
+# blackbox_exporter : job Nomad nomad/jobs/verite-blackbox.nomad.hcl (19/12), 127.0.0.1:{{ blackbox_port }} de la tour.
+# Les commandes de ces deux services sont dans leurs jobs ; le binaire de Sloth reste ici pour validate et generate.
 # Anti-glissement (Ocyan 17/12 17:15) : les objectifs suivis dans etat/garde_derive.txt. « bon » = condition PromQL
 # vraie quand l'objectif est tenu ; « requete » = la valeur affichée ; « unite » pour la lecture.
 verite_objectifs_derive:

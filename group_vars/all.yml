@@ -24,6 +24,25 @@ nomad_serveur_adresse: "100.64.0.2"   # tour dans le maillage Headscale
 nomad_classe: calcul
 nomad_cpu_reserve: 200
 nomad_memoire_reserve: 512
+# [R-18], [R-21] (Ocyan 19/12 02:32Z, « c'est mieux d'être lancé avec Nomad ») : unités systemd utilisateur remplacées
+# par un job de nomad/jobs. Le play « Jobs Nomad » de site.yml, tant qu'une unité n'est pas masquée ou que le plan du
+# job change : 1) arrête les unités sur leur machine juste avant « nomad job run » (même port ou mêmes fichiers, jamais
+# deux en même temps) ; 2) attend que Nomad ait le service du job et que son adresse réponde ; 3) alors seulement
+# désactive et masque les unités (patron de roles/prefect_worker) ; sinon les relance, le service ne reste jamais sans
+# personne, et le passage suivant réessaie. « sante » : chemin HTTP lu à l'adresse du service Nomad, depuis « machine ».
+nomad_unites_remplacees:
+  - job: verite-blackbox
+    fichier: verite-blackbox.nomad.hcl
+    machine: tour
+    unites: [verite-blackbox.service]
+    service: verite-blackbox
+    sante: /-/healthy
+  - job: verite-sloth
+    fichier: verite-sloth.nomad.hcl
+    machine: tour
+    unites: [verite-sloth.service]
+    service: verite-sloth-statut
+    sante: /status
 
 # Graphiti (rôle graphiti_tour, décidé par Ocyan 17/12 18:18Z) : serveur MCP de la mémoire temporelle, sur la tour,
 # joint par le maillage. Lu par graphiti_tour (tour) et par hermes_config (VPS, qui le donne à Hermes).

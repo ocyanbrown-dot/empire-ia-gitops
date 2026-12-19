@@ -20,6 +20,16 @@ scrape_configs:
     static_configs: [{targets: ["127.0.0.1:{{ alertmanager_port }}"]}]
   - job_name: blackbox
     static_configs: [{targets: ["127.0.0.1:{{ blackbox_port }}"]}]
+  # Services lancés par Nomad, où qu'il les place (19/12, [R-21]) : découverte intégrée de Nomad (provider nomad, API du
+  # serveur de la tour), seuls ceux qui portent l'étiquette « prometheus » (interface de Sloth, ses /metrics d'abord).
+  - job_name: nomad-services
+    nomad_sd_configs:
+      - server: "http://{{ nomad_serveur_adresse }}:4646"
+        refresh_interval: 30s
+    relabel_configs:
+      - {source_labels: [__meta_nomad_tags], regex: ".*,prometheus,.*", action: keep}
+      - {source_labels: [__meta_nomad_service], target_label: job}
+      - {source_labels: [__meta_nomad_node_id], target_label: nomad_noeud}
   # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
   - job_name: gatus
     static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]

@@ -104,7 +104,7 @@
     },
     {
       "customType": "regex",
-      "description": "Versions figées dans les jobs Nomad, annotées « # renovate: » juste au-dessus d'une ligne « nom = \"version\" » ; une image Docker s'écrit « étiquette@sha256:… » et Renovate fait monter les deux ensemble",
+      "description": "Versions figées dans les jobs Nomad, annotées « # renovate: » juste au-dessus d'une ligne « nom = \"version\" » ou, pour une image Docker, « nom = \"étiquette@sha256:…\" » (Renovate monte les deux ensemble)",
       "managerFilePatterns": [
         "/^nomad/.+\\.nomad\\.hcl$/"
       ],
