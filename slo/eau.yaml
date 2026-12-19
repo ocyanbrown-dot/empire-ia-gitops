@@ -6,6 +6,8 @@ service: eau
 labels:
   proprietaire: ocyan
 slos:
+  # 19/12 (Ocyan 03:06Z « plus de contradiction svp », [F-26]) : chaque SLI lit machine:cpu_travail:pourcent, la série
+  # que lisent aussi la charte (etat/garde_derive.txt) et eau_mesure.py (etat/eau.txt) : un seul chiffre par mesure.
   # Plafonds d'Ocyan 18/12 19:23Z (toutes les CPU de chaque machine confondues) : « la charge du CPU du VPS doit
   # rester en bas de 30. La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
   # également monter à 85. »
@@ -17,8 +19,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="vps",mode=~"idle|iowait|steal"}[2m]))
-          / sum(rate(node_cpu_seconds_total{machine="vps"}[2m]))) > bool 0.30)[{{.window}}:1m])
+          avg_over_time((max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30)[{{.window}}:1m])
     alerting:
       name: SloBudgetEauVpsSous30
       labels:
@@ -38,8 +39,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          avg_over_time(((1 - sum(rate(node_cpu_seconds_total{machine="tour",mode=~"idle|iowait|steal"}[2m]))
-          / sum(rate(node_cpu_seconds_total{machine="tour"}[2m]))) > bool 0.85)[{{.window}}:1m])
+          avg_over_time((max(machine:cpu_travail:pourcent{machine="tour"}) > bool 85)[{{.window}}:1m])
     alerting:
       name: SloBudgetEauTourSous85
       labels:
@@ -59,8 +59,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          avg_over_time(((1 - sum(rate(windows_cpu_time_total{machine="portable",mode="idle"}[2m]))
-          / sum(rate(windows_cpu_time_total{machine="portable"}[2m]))) > bool 0.85)[{{.window}}:1m])
+          avg_over_time((max(machine:cpu_travail:pourcent{machine="portable"}) > bool 85)[{{.window}}:1m])
     alerting:
       name: SloBudgetEauPortableSous85
       labels:

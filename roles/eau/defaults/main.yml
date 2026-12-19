@@ -9,11 +9,10 @@ eau_script: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_mesure.py
 # portable peut également monter à 85. » Remplacent le VPS sous 25 % et l'écart de moins de 30 points. Gatus ne passe
 # au rouge qu'après 3 passages de suite au-delà (6 minutes).
 eau_plafonds_pct: {vps: 30, tour: 85, portable: 85}
-eau_machines:
-  vps: http://100.64.0.1:9100/metrics
-  tour: http://100.64.0.2:9100/metrics
-  # Portable Windows (18/12 14:25Z) : windows_exporter, port 9182 ouvert au seul VPS.
-  portable: http://100.64.0.3:9182/metrics
+# Une seule source par mesure (Ocyan 19/12 03:06Z « plus de contradiction svp », [F-26]) : eau_mesure.py lit le CPU, la
+# RAM et le swap de chaque machine dans Prometheus de la tour (mêmes séries que la charte et Sloth), plus jamais les
+# exportateurs à côté. Même adresse que verite_url_depuis_vps (rôle verite).
+eau_api_prometheus: "http://{{ nomad_serveur_adresse }}:9095"
 # Machines sans lesquelles l'eau n'est pas prouvée : une absente ou illisible rend eau-ecart rouge (eau_mesure.py).
 eau_machines_attendues: [vps, tour, portable]
 # Files du pool Prefect « eau » surveillées ici par Gatus (READY = un worker l'écoute en ce moment). Les files vps et tour

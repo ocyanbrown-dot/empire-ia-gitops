@@ -66,6 +66,8 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-24 | `objectif_du_jour` | statique | FOCUS.md garde l'objectif figé 24 heures (l'eau EN SERVICE, charge du VPS répartie), son ordre en 3 étapes, la liste d'attente des remarques et la liste des services à migrer |
 | F-25 | `parallele_systeme` | statique | FOCUS.md et RAPPELS.md gardent les mots d'Ocyan du 19/12 02:23Z (fin du 1 par 1, Nomad répartit tout, 0 sur 10) et les plafonds 30/85 ; chaque bloc constraint de nomad/jobs/*.hcl a sa ligne « # contrainte : » ; ci/pannes_connues.py est appelé par ci/molecule_lots.sh |
 | R-21 | `parallele_systeme` | statique | même test que [F-25] |
+| F-26 | `source_unique` | statique | eau_mesure.py, Sloth (slo/eau.yaml) et la charte lisent machine:cpu_travail:pourcent dans Prometheus ; aucune adresse d'exportateur dans la configuration de l'eau ; alerte MachineSansMesure présente ; mots d'Ocyan du 19/12 03:06Z dans FOCUS.md |
+| R-22 | `source_unique` | statique | même test que [F-26] |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |

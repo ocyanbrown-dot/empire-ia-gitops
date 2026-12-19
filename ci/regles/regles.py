@@ -554,6 +554,39 @@ def t_parallele_systeme(racine):
     return fautes
 
 
+def t_source_unique(racine):
+    """[F-26] / [R-22] (Ocyan 19/12 03:06Z « plus de contradiction svp ») : une seule source par mesure. Le CPU de chaque
+    machine est machine:cpu_travail:pourcent dans Prometheus, lu par la charte (garde_derive), Sloth (slo/eau.yaml) et
+    eau_mesure.py (etat/eau.txt) ; aucune configuration ne fait lire un exportateur à côté ; une machine sans mesure
+    déclenche l'alerte MachineSansMesure."""
+    fautes = []
+    serie = "machine:cpu_travail:pourcent"
+    conf = lire(racine, "roles/eau/templates/eau.json.j2")
+    if "prometheus_api" not in conf or "/metrics" in conf or "eau_machines." in conf:
+        fautes.append("roles/eau/templates/eau.json.j2 : eau_mesure.py doit lire Prometheus (prometheus_api), jamais un exportateur")
+    if re.search(r"^eau_machines:", lire(racine, "roles/eau/defaults/main.yml"), re.M):
+        fautes.append("roles/eau/defaults/main.yml : adresses d'exportateurs (eau_machines) = 2e source de la mesure du CPU")
+    if 'REQUETES_PROMETHEUS' not in lire(racine, "roles/eau/files/eau_mesure.py") or \
+            '"travail": "%s"' % serie not in lire(racine, "roles/eau/files/eau_mesure.py"):
+        fautes.append("roles/eau/files/eau_mesure.py : le travail du CPU n'est pas la série %s" % serie)
+    slo = yaml.safe_load(lire(racine, "slo/eau.yaml") or "{}") or {}
+    for o in slo.get("slos", []):
+        q = ((o.get("sli") or {}).get("raw") or {}).get("error_ratio_query", "")
+        if serie not in q or "node_cpu_seconds_total" in q or "windows_cpu_time_total" in q:
+            fautes.append("slo/eau.yaml %s : le SLI ne lit pas la série %s (2e calcul du même chiffre)" % (o.get("name"), serie))
+    if "alert: MachineSansMesure" not in lire(racine, "roles/verite/templates/regles_verite.yml.j2"):
+        fautes.append("roles/verite/templates/regles_verite.yml.j2 : alerte MachineSansMesure absente")
+    for o in (yaml.safe_load(lire(racine, "roles/verite/defaults/main.yml")) or {}).get("verite_objectifs_derive", []):
+        if "CPU" in o.get("nom", "") and serie not in o.get("requete", ""):
+            fautes.append("roles/verite/defaults/main.yml : objectif « %s » ne lit pas %s" % (o.get("nom"), serie))
+    focus = re.sub(r"\s+", " ", lire(racine, "docs/FOCUS.md"))
+    if "[F-26]" not in focus or "plus de contradiction svp" not in focus:
+        fautes.append("docs/FOCUS.md : règle [F-26] (« plus de contradiction svp ») absente")
+    if "[R-22]" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md : règle [R-22] absente")
+    return fautes
+
+
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 17  # liste figée le 18/12 (21), 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ; elle ne peut que descendre
@@ -856,6 +889,7 @@ TESTS = {
     "erreurs_connues": t_erreurs_connues,
     "objectif_du_jour": t_objectif_du_jour,
     "parallele_systeme": t_parallele_systeme,
+    "source_unique": t_source_unique,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -927,6 +961,11 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
      remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
+    ("source_unique", "SLI de Sloth qui recalcule le CPU à côté",
+     remplacer("slo/eau.yaml", 'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30',
+               '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 30')),
+    ("source_unique", "eau.txt mesuré par un exportateur à côté",
+     remplacer("roles/eau/templates/eau.json.j2", '"prometheus_api"', '"machines": {"vps": {"url": "http://100.64.0.1:9100/metrics"}}, "x"')),
     ("parallele_systeme", "fin du 1 par 1 retirée de FOCUS.md",
      remplacer("docs/FOCUS.md", "c'est fini le 1 par 1", "un module à la fois")),
     ("parallele_systeme", "contrainte de job Nomad sans sa raison",

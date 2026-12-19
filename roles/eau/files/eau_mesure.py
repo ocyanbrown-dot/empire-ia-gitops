@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 HOME = os.path.expanduser("~")
@@ -311,6 +312,59 @@ def mesurer(machines, lire_fn=lire, pause=5.0, dormir=time.sleep, precedents=Non
     return out
 
 
+# 19/12 (Ocyan 03:06Z « plus de contradiction svp ») : une seule source par mesure. Le CPU, la RAM et le swap de chaque
+# machine sont lus dans Prometheus de la tour (vérificateur indépendant), les mêmes séries que la charte
+# (etat/garde_derive.txt) et Sloth (slo/eau.yaml) : machine:cpu_travail:pourcent est le chiffre jugé partout.
+REQUETES_PROMETHEUS = {
+    "travail": "machine:cpu_travail:pourcent",
+    "steal": '100 * sum by (machine) (rate(node_cpu_seconds_total{mode="steal"}[5m]))'
+             " / sum by (machine) (rate(node_cpu_seconds_total[5m]))",
+    "coeurs": 'count by (machine) (node_cpu_seconds_total{mode="idle"})'
+              ' or count by (machine) (windows_cpu_time_total{mode="idle"})',
+    "load1": "sum by (machine) (node_load1)",
+    "ram_total": "sum by (machine) (node_memory_MemTotal_bytes) or sum by (machine) (windows_memory_physical_total_bytes)",
+    "ram_dispo": "sum by (machine) (node_memory_MemAvailable_bytes) or sum by (machine) (windows_memory_available_bytes)"
+                 " or sum by (machine) (windows_memory_physical_free_bytes)",
+    "swap_total": "sum by (machine) (node_memory_SwapTotal_bytes) or sum by (machine) (windows_pagefile_limit_bytes)",
+    "swap_libre": "sum by (machine) (node_memory_SwapFree_bytes) or sum by (machine) (windows_pagefile_free_bytes)",
+}
+
+
+def requete_prometheus(api, expr, lire=None):
+    """{machine: valeur} d'une requête instantanée de l'API officielle de Prometheus (/api/v1/query)."""
+    lire = lire or (lambda u: urllib.request.urlopen(u, timeout=10).read().decode())
+    d = json.loads(lire("%s/api/v1/query?%s" % (api.rstrip("/"), urllib.parse.urlencode({"query": expr}))))
+    return {r["metric"].get("machine", "?"): float(r["value"][1]) for r in d.get("data", {}).get("result", [])}
+
+
+def mesurer_prometheus(api, noms, lire=None):
+    """Même forme que mesurer(), lue dans Prometheus. Une machine sans série machine:cpu_travail:pourcent est rendue
+    illisible avec cette cause : eau.txt dit alors la même chose que la charte et Sloth."""
+    try:
+        v = {k: requete_prometheus(api, q, lire) for k, q in REQUETES_PROMETHEUS.items()}
+    except Exception as e:
+        return {n: {"erreur": "Prometheus %s : %s" % (api, str(e)[:100])} for n in noms}
+    out = {}
+    for n in noms:
+        if n not in v["travail"]:
+            out[n] = {"erreur": "aucune mesure dans Prometheus (machine:cpu_travail:pourcent absent)"}
+            continue
+        steal = round(v["steal"].get(n, 0.0), 1)
+        coeurs = int(v["coeurs"].get(n, 0)) or 1
+        m = {"cpu_pct": round(v["travail"][n] + steal, 1), "steal_pct": steal, "coeurs": coeurs,
+             "charge_pct": round(100.0 * v["load1"][n] / coeurs, 1) if n in v["load1"] else None,
+             "source": "Prometheus, moyenne 5 min"}
+        if v["ram_total"].get(n) and n in v["ram_dispo"]:
+            m["ram_pct"] = round(100.0 * (1 - v["ram_dispo"][n] / v["ram_total"][n]), 1)
+            m["ram_gio"] = round(v["ram_total"][n] / GIO, 1)
+        if n in v["swap_total"] and n in v["swap_libre"]:
+            t = v["swap_total"][n]
+            m["swap_gio"] = round(t / GIO, 1)
+            m["swap_pct"] = round(100.0 * (1 - v["swap_libre"][n] / t), 1) if t else 0.0
+        out[n] = m
+    return out
+
+
 def compteurs_a_garder(mesures):
     """Retire de chaque mesure les compteurs bruts et les rend, pour le relevé suivant (etat/eau_compteurs.json)."""
     return {nom: m.pop("_compteurs") for nom, m in mesures.items() if "_compteurs" in m}
@@ -404,8 +458,9 @@ def texte_lisible(horodatage, mesures, verdicts, historique, swap=None, part=Non
                   nomad=None, hotes=None):
     vps_ok, vps_raison, ecart_ok, ecart_raison, ecart = verdicts
     p = plafonds(conf or {})
-    lignes = ["L'EAU : VPS sous %.0f %%, tour et portable jusqu'à %.0f %% de leur CPU (relevé %s, node_exporter)" % (
-        p["vps"], p["tour"], horodatage), ""]
+    lignes = ["L'EAU : VPS sous %.0f %%, tour et portable jusqu'à %.0f %% de leur CPU (relevé %s, %s)" % (
+        p["vps"], p["tour"], horodatage, "Prometheus de la tour, moyenne 5 min" if (conf or {}).get("prometheus_api")
+        else "node_exporter"), ""]
     for nom in sorted(mesures):
         m = mesures[nom]
         if "cpu_pct" in m:
@@ -449,7 +504,10 @@ def passage(conf):
             precedents = json.load(f)
     except (OSError, ValueError):
         precedents = {}
-    mesures = mesurer(conf["machines"], precedents=precedents)
+    if conf.get("prometheus_api"):
+        mesures = mesurer_prometheus(conf["prometheus_api"], conf.get("machines_attendues") or [])
+    else:
+        mesures = mesurer(conf["machines"], precedents=precedents)
     os.makedirs(ETAT, exist_ok=True)
     with open(chemin_c + ".tmp", "w", encoding="utf-8") as f:
         json.dump(compteurs_a_garder(mesures), f)
@@ -550,6 +608,24 @@ def tester():
     v = juger({"vps": {"cpu_pct": 46.0, "steal_pct": 23.5}, "tour": {"cpu_pct": 29.0}}, {})
     if not v[0] or "travail des services du VPS 22.5 %" not in v[1] or "part de l'hébergeur 23.5 %" not in v[1]:
         ko.append("verdict sans la part de l'hébergeur %r" % (v,))
+    rep = {"machine:cpu_travail:pourcent": [("vps", 14.0), ("tour", 30.0)], "node_cpu_seconds_total{mode=\"steal\"}": [("vps", 1.0)],
+           "count by (machine) (node_cpu_seconds_total": [("vps", 2), ("tour", 4)], "node_load1": [("vps", 0.4)],
+           "node_memory_MemTotal_bytes": [("vps", 4 * GIO)], "node_memory_MemAvailable_bytes": [("vps", 3 * GIO)],
+           "node_memory_SwapTotal_bytes": [("vps", 2 * GIO)], "node_memory_SwapFree_bytes": [("vps", GIO / 2)]}
+
+    def lire_prom(url):
+        q = urllib.parse.parse_qs(url.split("?", 1)[1])["query"][0]
+        cle = next((k for k in rep if q.startswith(k) or k in q.split(" or ")[0]), None)
+        res = [{"metric": {"machine": n}, "value": [0, str(x)]} for n, x in rep.get(cle, [])]
+        return json.dumps({"status": "success", "data": {"result": res}})
+
+    mp = mesurer_prometheus("http://prom", ["vps", "tour", "portable"], lire_prom)
+    if mp["vps"].get("cpu_pct") != 15.0 or travail(mp["vps"]) != 14.0 or mp["tour"].get("coeurs") != 4:
+        ko.append("prometheus cpu %r" % mp)
+    if mp["vps"].get("ram_pct") != 25.0 or mp["vps"].get("swap_pct") != 75.0 or mp["vps"].get("charge_pct") != 20.0:
+        ko.append("prometheus mémoire %r" % mp)
+    if "aucune mesure dans Prometheus" not in mp["portable"].get("erreur", ""):
+        ko.append("prometheus machine absente %r" % mp)
     m2 = mesurer({"vps": {"url": "http://absent"}}, lire_fn=lire_faux, dormir=lambda s: None)
     v = juger(dict(m2, tour={"cpu_pct": 5.0}), {})
     if v[0] or v[2] or "illisible" not in v[3]:
