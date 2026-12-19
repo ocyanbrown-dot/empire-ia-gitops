@@ -25,6 +25,7 @@ suivant : il lui faut les montages de l'hôte et le mode privilégié, que le pi
 | 5 | job placé sur une machine sans Falco : relais inutile | contrainte par système d'exploitation seulement | notre job | non : meta.falco = "oui" posée par le rôle falco là où il installe Falco | 1 | 2 | 1 | contrainte ${meta.falco} | tests/test_falcosidekick_nomad.py | revue |
 | 6 | course entre plusieurs sorties configurées | défaut corrigé dans 2.35.0 (PR#1390) | avant 2.35.0 | non : 2.35.1, une seule sortie (Webhook) | 2 | 1 | 3 | version figée 2.35.1 | aucun | CHANGELOG 2.35.0 |
 | 7 | bloc check du service Nomad en échec sans raison | hashicorp/nomad #28813 | 2.1.x | non : aucun bloc check, santé par task_states | 2 | 3 | 3 | aucun bloc check | aucun | hashicorp/nomad#28813 (déjà dans node_exporter.md) |
+| 8 | dépôt apt de Falco refusé sur une machine neuve (« python3-debian is not installed ») | ansible.builtin.deb822_repository demande python3-debian | toutes | oui, sur toute machine neuve (vu sur Ubuntu WSL2 du portable le 19/12 pour le dépôt de HashiCorp) | 3 | 2 | 1 | install_python_debian: true (option officielle du module) | tests/test_python_debian.py | passage de la tour du 19/12 06:54Z (etat/resume_gitops_tour.txt) |
 
 Pannes rencontrées après l'installation (la base reste vivante) :
 

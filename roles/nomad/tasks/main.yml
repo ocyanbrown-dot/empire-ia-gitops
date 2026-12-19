@@ -3,6 +3,8 @@
 # Chaque appareil qui lance le client s'inscrit tout seul ; le serveur y place le travail sans qu'on le dise.
 - name: Dépôt apt officiel de HashiCorp
   ansible.builtin.deb822_repository:
+    # Module officiel : installe python3-debian s'il manque (machine neuve, ex. Ubuntu WSL2 du portable le 19/12 06:54Z).
+    install_python_debian: true
     name: hashicorp
     uris: "{{ hashicorp_depot }}"
     suites: "{{ ansible_facts.distribution_release }}"

@@ -55,6 +55,7 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 |---|---|---|---|
 | 18/12 18:53 ET | agent du portable en code 1, absent de Nomad | ligne 1 | PR 202, tests/test_portable_interface_reseau.py |
 | 18/12 18:11 ET | passage de la tour figé sur la lecture du portable (Mitogen + Windows) | Mitogen ne gère pas Windows ; aucune tâche n'avait de délai | PR 200 et 201 (stratégie normale, task_timeout 1200) |
+| 19/12 01:54 ET | « python3-debian is not installed, and install_python_debian is False » au 1er passage root d'Ubuntu WSL2 du portable (dépôt apt de HashiCorp), passage de la tour en code 2 | ansible.builtin.deb822_repository demande la bibliothèque python3-debian, absente d'une Ubuntu neuve | install_python_debian: true (option officielle du module) sur chaque deb822_repository du dépôt ; tests/test_python_debian.py |
 
 Passage à un serveur par appareil (Ocyan 19/12 04:39Z, « Oui, ajoute un serveur nomade par appareil »), lu le 19/12
 04:45Z par la session nomad-partout (#239) :
