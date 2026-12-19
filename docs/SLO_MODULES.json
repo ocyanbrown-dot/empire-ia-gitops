@@ -394,11 +394,11 @@
    "cle_sonde": "gitleaks",
    "type": "garde",
    "objectif": "100 % des faux secrets canari bloqués (code de sortie 1) et 0 secret dans les commits de l'état.",
-   "sli_requete": "sonde à poser : gitleaks-canari : battement poussé seulement si gitleaks git --staged sur un index git de test qui contient un faux jeton rend le code 1, et si le dernier passage du rôle etat_runtime a fini gitleaks au code 0 ou a refusé le commit",
-   "slo_seuil": ">= 1 canari bloqué par 26 h, 0 canari laissé passer",
-   "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe gitleaks-canari (battement 26 h, rouge tout de suite si le canari passe)",
-   "canari": "faux jeton au format d'une clé GitHub (ghp_ suivi de caractères inventés) ajouté chaque jour à un index git de test, jamais au vrai dépôt",
+   "sli_requete": "empire_gitleaks_canari_rc et empire_gitleaks_canari_horodatage, écrits par le rôle etat_runtime à chaque battement de 20 min dans le collecteur textfile de node_exporter du VPS et lus par Prometheus : le canari (faux jeton dans l'index d'un dépôt de test) est refusé par « gitleaks git --staged » (code 1), mesure de moins de 1 h",
+   "slo_seuil": "canari refusé (code 1) à chaque battement, aucun canari laissé passer, mesure de moins de 1 h",
+   "fenetre": "1 h glissante",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter du VPS (collecteur textfile) ; jamais gitleaks lui-même",
+   "canari": "faux jeton AWS (AKIA suivi de 16 lettres tirées au hasard) ajouté à chaque battement à l'index d'un dépôt git de test, jamais au vrai dépôt (rôle etat_runtime, canari.yml)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -416,26 +416,50 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(empire_gitleaks_canari_horodatage)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(time() - empire_gitleaks_canari_horodatage < 3600)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count((empire_gitleaks_canari_rc >= 0) and (empire_gitleaks_canari_rc <= 1) and (time() - empire_gitleaks_canari_horodatage < 3600))",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par gitleaks-canari"
+     "a_poser": "objectif Sloth sur empire_gitleaks_canari_rc : part des battements où le canari est refusé"
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})",
+     "promql": "count((min_over_time(empire_gitleaks_canari_rc[1h]) == 1) and (max_over_time(empire_gitleaks_canari_rc[1h]) == 1))",
+     "source": "count(empire_gitleaks_canari_horodatage)",
      "copies": 1
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "détection de secrets dans les commits (index git)",
+    "concurrents": [
+     {
+      "module": "TruffleHog",
+      "depot": "trufflesecurity/trufflehog",
+      "etoiles": "30 222",
+      "version": "v3.100.2"
+     },
+     {
+      "module": "detect-secrets",
+      "depot": "Yelp/detect-secrets",
+      "etoiles": "4 694",
+      "version": "v1.5.0"
+     },
+     {
+      "module": "Betterleaks",
+      "depot": "betterleaks/betterleaks",
+      "etoiles": "3 571",
+      "version": "v2.0.3"
+     }
+    ],
+    "raison": "gitleaks (31 943 étoiles, MIT, v8.30.1) relit directement l'index git (git --staged), ce que fait le commit d'etat_runtime. TruffleHog vérifie les secrets en direct mais sous AGPL et plus lourd (il garde le scan du disque, module 276). detect-secrets travaille par fichier de référence et avance peu (dernier envoi 04/2026). Betterleaks est le successeur écrit par l'auteur de gitleaks, même format de règles : gitleaks reste choisi tant que Betterleaks n'a pas fait ses preuves au module 293. Lu le 19/12 16:40Z (API GitHub, étiquettes git)."
    }
   },
   {
@@ -2529,6 +2553,24 @@
      "a_poser": "canari de bout en bout à nommer dans la fiche"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "analyse statique du code dans les barrières de CI",
+    "concurrents": [
+     {
+      "module": "Opengrep",
+      "depot": "opengrep/opengrep",
+      "etoiles": "3 532",
+      "version": "v2.2.0"
+     },
+     {
+      "module": "CodeQL",
+      "depot": "github/codeql-action",
+      "etoiles": "10 534 (github/codeql)",
+      "version": "v4.39.7"
+     }
+    ],
+    "raison": "Semgrep CE (18 388 étoiles, LGPL-2.1, v1.190.0) couvre Python, Bash, YAML et Dockerfile, les langages du dépôt, avec un mode qui ne bloque que les nouvelles trouvailles. Mais une part est passée payante (analyse entre fichiers, règles Pro, [R-19]) : Opengrep, le fork libre du même moteur, la rend libre ; CodeQL est gratuit sur un dépôt public mais ne lit ni Bash ni YAML d'Ansible. Verdict à confirmer par un essai d'Opengrep sur ce dépôt avant l'installation (264 trouvailles de Semgrep CE le 19/12). Lu le 19/12 16:40Z."
    }
   },
   {
@@ -4380,6 +4422,24 @@
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "inventaire des bibliothèques (SBOM) et failles connues des machines",
+    "concurrents": [
+     {
+      "module": "Grype + Syft",
+      "depot": "anchore/grype",
+      "etoiles": "13 494 (syft : 10 095)",
+      "version": "v0.124.0"
+     },
+     {
+      "module": "OSV-Scanner",
+      "depot": "google/osv-scanner",
+      "etoiles": "11 829",
+      "version": "v2.8.0"
+     }
+    ],
+    "raison": "Trivy (41 208 étoiles, Apache-2.0, v0.77.0) fait l'inventaire et les failles en un seul outil, sur le système de fichiers entier (rootfs), les paquets et les conteneurs. Grype a besoin de Syft pour l'inventaire ; OSV-Scanner lit surtout les fichiers de dépendances, pas le système entier. Lu le 19/12 16:40Z."
    }
   },
   {
@@ -6054,6 +6114,24 @@
      "a_poser": "canari de bout en bout à nommer dans la fiche"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "note de sécurité des dépôts proposés au registre",
+    "concurrents": [
+     {
+      "module": "Allstar",
+      "depot": "ossf/allstar",
+      "etoiles": "1 466",
+      "version": "v4.7"
+     },
+     {
+      "module": "deps.dev (API qui publie aussi la note Scorecard)",
+      "depot": "google/deps.dev",
+      "etoiles": "470",
+      "version": "API v3"
+     }
+    ],
+    "raison": "OpenSSF Scorecard (5 948 étoiles, Apache-2.0, v5.7.0) est la seule note ouverte d'un dépôt quelconque. Allstar applique des règles à nos propres dépôts, il ne note pas les autres. deps.dev republie la note Scorecard sans en calculer une autre. Lu le 19/12 16:40Z."
    }
   },
   {
@@ -10611,6 +10689,24 @@
      "copies": 1
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "masquage des secrets dans les lectures du connecteur",
+    "concurrents": [
+     {
+      "module": "gitleaks",
+      "depot": "gitleaks/gitleaks",
+      "etoiles": "31 943",
+      "version": "v8.30.1"
+     },
+     {
+      "module": "TruffleHog",
+      "depot": "trufflesecurity/trufflehog",
+      "etoiles": "30 222",
+      "version": "v3.100.2"
+     }
+    ],
+    "raison": "Betterleaks (3 571 étoiles, MIT, v2.0.3, dernier envoi le 19/12) est le successeur de gitleaks par son auteur ; gitleaks ne reçoit plus que des correctifs de sécurité. TruffleHog vérifie les secrets en direct, trop lent pour chaque lecture du connecteur, et il est sous AGPL. Lu le 19/12 16:40Z."
    }
   },
   {

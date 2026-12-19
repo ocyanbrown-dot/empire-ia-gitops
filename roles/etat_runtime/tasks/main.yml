@@ -1,4 +1,8 @@
 ---
+- name: Canari de gitleaks (chaque passage, hors essai à blanc)
+  ansible.builtin.import_tasks: canari.yml
+  when: not ansible_check_mode
+
 # Périmètre voulu = ce que la dérive surveille (rôle derive). L'état runtime = son inverse exact :
 #   ligne voulue « X »            -> « :(exclude)X » (le runtime ne touche pas au voulu)
 #   ligne voulue « :(exclude)Y »  -> inclusion « Y » (exclu du voulu, donc runtime)

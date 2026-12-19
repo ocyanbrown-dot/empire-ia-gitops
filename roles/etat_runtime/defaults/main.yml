@@ -6,6 +6,8 @@
 etat_runtime_depot: "{{ ansible_facts.env.HOME }}/empire-ia"
 etat_runtime_pathspec: "{{ etat_runtime_depot }}/config/derive_voulu.pathspec"
 etat_runtime_gitleaks: "{{ ansible_facts.env.HOME }}/.local/bin/gitleaks"
+# Résultat du canari de gitleaks, lu par le collecteur textfile de node_exporter (fichier à l'utilisateur, rôle node_exporter).
+etat_runtime_textfile: /var/lib/prometheus/node-exporter/empire_gitleaks.prom
 # Au-delà de 50 Mo (somme des fichiers à commiter), refus : rien n'est commité, le fichier doit aller au .gitignore.
 etat_runtime_plafond_octets: 52428800
 etat_runtime_auteur: "ansible (GitOps)"
