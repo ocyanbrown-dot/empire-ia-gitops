@@ -147,7 +147,7 @@ def test_workers_pointent_vers_le_compte_enferme(charger):
     job = _texte(JOB)
     groupes = re.split(r'(?m)^  group "([^"]+)" \{', job)
     g = {groupes[i]: groupes[i + 1] for i in range(1, len(groupes), 2)}
-    assert set(g) == {"linux", "vps", "windows"}
+    assert set(g) == {"linux", "conteneur", "vps", "windows"}
     for nom, texte in g.items():
         assert re.search(r'EMPIRE_RESULTATS_UTILISATEUR\s*=\s*"prefect-resultats"', texte), nom
         assert re.search(r'EMPIRE_RESULTATS_DOSSIER\s*=\s*"/resultats"', texte), nom

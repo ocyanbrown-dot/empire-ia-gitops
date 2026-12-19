@@ -810,6 +810,8 @@
     # Nomad y écoute au lieu de l'adresse de la route par défaut (IP publique du VPS, sans pare-feu devant ses ports).
     # 19/12 07:59Z (issue #237) : portable_linux (WSL2) n'a pas de file Prefect ; sans maillage_ip, node-exporter (job
     # system, meta.maillage_ip is_set) n'y était jamais placé. Chaque clé est posée dès qu'elle est dans host_vars.
+    # 19/12 (issue #237) : prefect_conteneur=oui fait passer le worker Prefect de ce client dans le groupe « conteneur »
+    # du job prefect-worker (image officielle, Docker, cpu_hard_limit) au lieu du groupe raw_exec « linux ».
     - name: Meta lue par le job prefect-worker posée sur chaque client (métadonnées dynamiques de Nomad)
       ansible.builtin.shell: |
         set -o pipefail
@@ -818,15 +820,16 @@
         [ -n "$id" ] || { echo "absent"; exit 0; }
         if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
         d=json.load(sys.stdin).get("Dynamic") or {}
-        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip"), sys.argv[1:4]))
+        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip", "prefect_conteneur"), sys.argv[1:5]))
         sys.exit(0 if all(d.get(k, "")==x for k, x in v.items() if x) else 1)' \
           "{{ hostvars[item].prefect_file | default('') }}" "{{ hostvars[item].prefect_limite | default('') }}" \
-          "{{ hostvars[item].maillage_ip | default('') }}"
+          "{{ hostvars[item].maillage_ip | default('') }}" "{{ hostvars[item].prefect_conteneur | default('') }}"
         then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
           {{ ('prefect_file=' ~ hostvars[item].prefect_file ~ ' prefect_limite=' ~ hostvars[item].prefect_limite)
              if hostvars[item].prefect_file is defined else '' }} \
-          {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} && echo pose
+          {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} \
+          {{ ('prefect_conteneur=' ~ hostvars[item].prefect_conteneur) if hostvars[item].prefect_conteneur is defined else '' }} && echo pose
       args:
         executable: /bin/bash
       loop: "{{ (groups['nomad_clients'] + ['portable']) | select('in', hostvars) | list }}"

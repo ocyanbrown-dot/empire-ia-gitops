@@ -41,7 +41,7 @@ def _groupes(job):
 
 def test_job_donne_battement_stockage_et_cle_a_chaque_groupe():
     g = _groupes(_texte(JOB))
-    assert set(g) == {"linux", "vps", "windows"}
+    assert set(g) == {"linux", "conteneur", "vps", "windows"}
     for nom, texte in g.items():
         assert re.search(r'PREFECT_FLOWS_HEARTBEAT_FREQUENCY\s*=\s*"60"', texte), nom
         assert re.search(r'PREFECT_RESULTS_PERSIST_BY_DEFAULT\s*=\s*"true"', texte), nom
