@@ -62,3 +62,8 @@ FOCUS point 3 (l'eau). portable_linux, absent de eau_plafonds_pct et de classe c
 (30 %), donc Nomad lui réservait 70 % de sa puissance. Nouvelle variable nomad_machine (défaut : le nom de l'hôte) : la
 machine physique d'un client ; host_vars/portable_linux.yml la met à portable. Rien ne change pour les autres. Test
 rouge puis vert : tests/test_portable_wsl_plafond.py.
+
+## Portable WSL2 : deux pannes rencontrées ajoutées à la base d'erreurs connues (issue #237)
+
+FOCUS point 3 (l'eau). docs/erreurs_connues/wsl.md : maillage_ip absent (PR 516) et plafond le plus strict (PR 517),
+avec leur cause et leur test. Comportement inchangé.

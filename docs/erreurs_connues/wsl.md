@@ -40,6 +40,8 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 08:04Z | portable_linux aurait réservé 70 % de sa puissance dans Nomad | absent de eau_plafonds_pct et de classe calcul : plafond le plus strict (30 %) | nomad_machine: portable (host_vars), tests/test_portable_wsl_plafond.py (PR 517) |
+| 19/12 07:59Z | client portable_linux ready, aucun job (node-exporter jamais placé) | la tâche des métadonnées dynamiques du play « Jobs Nomad » sautait tout client sans prefect_file, donc pas de meta.maillage_ip | chaque clé posée dès qu'elle est dans host_vars, tests/test_portable_wsl_meta.py (PR 516) |
 | 19/12 06:54Z | première application root d'Ubuntu en échec au dépôt apt de HashiCorp | « python3-debian is not installed » : deb822_repository le demande, absent d'Ubuntu de WSL vierge (lu dans la sortie de l'amorçage) | python3-debian posé par l'amorçage, tests/test_portable_wsl_nomad.py (test_amorcage_pose_python3_debian_avant_les_depots_deb822) |
 | 19/12 06:10Z | règles Hyper-V retirées et reposées à chaque passage | Windows rend le réseau en masque, comparé à « /10 » | tests/test_portable_wsl_nomad.py (test_regle_hyperv_deja_posee_reconnue) |
 | 19/12 05:05Z | pare-feu Hyper-V non posé, passage de la tour en code 2 | liste de ports collée en JSON dans le script PowerShell | ligne 14, tests/test_portable_wsl_nomad.py |
