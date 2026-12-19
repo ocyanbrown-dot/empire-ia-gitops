@@ -103,11 +103,14 @@
 # par port, ouverte au maillage seulement (doc Microsoft « Mirrored mode networking »), jamais « tout ouvert ».
 - name: Pare-feu Hyper-V, ports d'Ubuntu ouverts au maillage (Nomad, node_exporter)
   ansible.windows.win_powershell:
+    # La liste entre par « parameters », jamais collée dans le script (passage du 19/12 05:05Z, wsl.md ligne 14).
+    parameters:
+      Regles: "{{ portable_wsl_ports_entrants }}"
     script: |
+      param([object[]]$Regles)
       $Ansible.Changed = $false
       $vm = '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}'
-      foreach ($r in @({{ portable_wsl_ports_entrants | map('to_json') | join(', ') }})) {
-        $p = $r | ConvertFrom-Json
+      foreach ($p in $Regles) {
         $nom = "EmpireIA-WSL-$($p.nom)"
         $e = Get-NetFirewallHyperVRule -Name $nom -ErrorAction SilentlyContinue
         if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and "$($e.RemoteAddresses)" -eq '100.64.0.0/10') { continue }

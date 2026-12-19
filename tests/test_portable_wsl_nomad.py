@@ -65,3 +65,21 @@ def test_pare_feu_hyperv_port_par_port_et_pause_batterie_utilisateur():
     p = pause[0]["community.windows.win_scheduled_task"]
     assert p["username"] == "{{ ansible_user }}" and "SYSTEM" not in str(p)
     assert "drain -self -enable" in str(pause[0]["loop"])
+
+
+def test_donnees_passees_a_powershell_en_parametres_jamais_collees_dans_le_script():
+    """Passage de la tour du 19/12 05:05Z : la liste des ports, collée dans le script en JSON, a cassé l'analyse de
+    PowerShell (« Jeton inattendu « : » »). Classe : toute donnée Ansible entre dans PowerShell par « parameters »
+    (module officiel ansible.windows.win_powershell), jamais par un filtre to_json écrit dans le script."""
+    for f in ("tasks/wsl.yml", "tasks/main.yml", "tasks/prefect.yml", "tasks/reglages.yml", "tasks/bonjour.yml",
+              "tasks/restauration.yml"):
+        chemin = os.path.join("roles/portable_windows", f)
+        if not os.path.exists(os.path.join(RACINE, chemin)):
+            continue
+        for t in yaml.safe_load(lire(chemin)) or []:
+            ps = (t.get("ansible.windows.win_powershell") or {}).get("script", "")
+            assert "to_json" not in ps and "to_nice_json" not in ps, "%s : %s" % (f, t.get("name"))
+    taches = yaml.safe_load(lire("roles/portable_windows/tasks/wsl.yml"))
+    pf = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]
+    assert pf["parameters"]["Regles"] == "{{ portable_wsl_ports_entrants }}"
+    assert "param(" in pf["script"]
