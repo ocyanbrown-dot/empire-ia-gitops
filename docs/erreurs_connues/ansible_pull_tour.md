@@ -16,3 +16,5 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 2 | Une machine Windows jouée sous Mitogen fige le passage | Mitogen ne gère pas les cibles Windows (pas de Python, PowerShell) | toutes | oui : le portable ; vu le 18/12 22:49 ET (octet 0xae hors UTF-8), Mitogen coupé sur la tour | 4 | 3 | 2 | plays du portable en stratégie normale (site.yml) | tests/test_portable_sans_mitogen.py | documentation de Mitogen pour Ansible (cibles prises en charge) |
+| 3 | Mitogen reste coupé pour toujours après une seule panne corrigée | la tour n'avait aucun repère de nouvel essai (le VPS en a un : gitops_mitogen_reessai) | notre installation | oui : « Mitogen coupé » lu le 19/12 03:52Z, aucun gain lisible | 2 | 4 | 3 | ansible_pull_tour_mitogen_reessai lève .coupe une fois par valeur ; une nouvelle panne recoupe | tests/test_mitogen_gain_mesure.py | notre installation |
