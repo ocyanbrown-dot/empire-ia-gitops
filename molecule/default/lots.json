@@ -6,7 +6,8 @@
     "prefect": {"roles": ["prefect_worker", "production_juge", "production_flux", "hermes_plugins", "eau"], "chemins": ["docs/PLAN_PRODUCTION.md"]},
     "glm": {"roles": ["budget_glm", "bascule_glm"], "chemins": []},
     "etat": {"roles": ["etat_runtime", "derive"], "chemins": []},
-    "disque": {"roles": ["hdd_deplacement"], "chemins": []}
+    "disque": {"roles": ["hdd_deplacement"], "chemins": []},
+    "nettoyage": {"roles": ["nettoyage_stockage"], "chemins": []}
   },
   "communs": ["molecule/", "requirements.yml", "ansible.cfg", ".github/workflows/barrieres.yml", "ci/molecule_lots.sh"]
 }

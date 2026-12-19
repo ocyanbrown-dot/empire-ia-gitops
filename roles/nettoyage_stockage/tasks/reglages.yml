@@ -1,0 +1,53 @@
+---
+# journald.conf(5) : un fichier de journald.conf.d l'emporte sur journald.conf ; SystemMaxUse borne /var/log/journal.
+# journald retire lui-même les plus vieux fichiers archivés au-delà de la limite (au redémarrage et à chaque rotation).
+- name: Dossier des compléments de journald
+  ansible.builtin.file:
+    path: "{{ nettoyage_journald_dropin | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Plafond des journaux sur disque (SystemMaxUse, réglage officiel de journald)
+  ansible.builtin.copy:
+    content: |
+      # Géré par Ansible (empire-ia-gitops, rôle nettoyage_stockage). Ne pas modifier ici : changer le dépôt.
+      [Journal]
+      SystemMaxUse={{ nettoyage_journald_max[inventory_hostname] | default(nettoyage_journald_max_defaut) }}
+    dest: "{{ nettoyage_journald_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Journald relancé (relit son plafond et retire les plus vieux journaux archivés)
+
+# apt.conf(5) et /usr/lib/apt/apt.systemd.daily : AutocleanInterval en jours. Validé par apt-config lui-même.
+- name: Nettoyage automatique des paquets téléchargés périmés (APT::Periodic::AutocleanInterval)
+  ansible.builtin.copy:
+    content: |
+      // Géré par Ansible (empire-ia-gitops, rôle nettoyage_stockage). Ne pas modifier ici : changer le dépôt.
+      APT::Periodic::AutocleanInterval "{{ nettoyage_apt_autoclean_jours }}";
+    dest: "{{ nettoyage_apt_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: apt-config -c %s dump
+
+- name: Réglages relus par leurs outils (journald et apt)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -E '^SystemMaxUse=' | tail -1 || echo 'SystemMaxUse=?';
+      a=$(apt-config dump APT::Periodic::AutocleanInterval 2>/dev/null | head -1); echo "${a:-APT::Periodic::AutocleanInterval absent}"
+    executable: /bin/bash
+  register: nettoyage_reglages_lus
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Réglages notés
+  ansible.builtin.set_fact:
+    nettoyage_reglages: >-
+      {{ nettoyage_reglages + ['journald (lu par systemd-analyze cat-config) : '
+         ~ (nettoyage_reglages_lus.stdout_lines[0] | default('?')),
+         'apt (lu par apt-config) : ' ~ (nettoyage_reglages_lus.stdout_lines[1] | default('?'))] }}

@@ -212,3 +212,8 @@
         - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/sauvegarde-ssd", destination: /tmp/hdd-essai-disque/depuis-ssd/sauvegarde-ssd}
         - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/laya/venv", destination: /tmp/hdd-essai-disque/depuis-ssd/laya-venv}
         - {source: "{{ ansible_facts.env.HOME }}/hdd-essai/.cache/huggingface", destination: /tmp/hdd-essai-disque/depuis-ssd/cache-huggingface}
+    # 19/12 (Ocyan 16:01Z, nettoyage du stockage) : réglages officiels des caches (journald, apt, daemon.json fusionné,
+    # validé par dockerd) et inventaire en lecture seule, en root comme le passage gitops_racine. Rien n'est retiré.
+    - role: nettoyage_stockage
+      when: "'nettoyage' in lots_essai"
+      become: true

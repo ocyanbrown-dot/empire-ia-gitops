@@ -1,0 +1,5 @@
+---
+- name: Journald relancé (relit son plafond et retire les plus vieux journaux archivés)
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted

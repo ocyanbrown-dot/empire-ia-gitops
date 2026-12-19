@@ -1,0 +1,117 @@
+---
+# daemon.json de Docker : FUSION, jamais réécrit. Les clés déjà là gardent leur valeur (combine récursif, l'existant
+# l'emporte), dont data-root posé par le rôle docker_data_root sur la tour : ses sauvegardes de daemon.json gardent donc
+# aussi ces réglages. Fichier validé par dockerd lui-même (dockerd --validate) avant d'être posé ; ancien fichier gardé
+# à côté (backup d'Ansible, horodaté).
+- name: Docker installé ? (dockerd)
+  ansible.builtin.command:
+    argv: [bash, -c, "command -v dockerd"]
+  register: nettoyage_dockerd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Bascule du stockage de Docker en cours ? (rôle docker_data_root, Docker arrêté)
+  ansible.builtin.stat:
+    path: "{{ nettoyage_docker_bascule }}"
+  register: nettoyage_bascule
+
+- name: Docker absent ou en bascule (daemon.json pas touché)
+  ansible.builtin.set_fact:
+    nettoyage_reglages: >-
+      {{ nettoyage_reglages + ['Docker : ' ~ ('absent (aucun dockerd), daemon.json pas touché' if nettoyage_dockerd.rc != 0
+         else 'bascule du stockage en cours (' ~ nettoyage_docker_bascule ~ '), daemon.json pas touché ce passage')] }}
+  when: nettoyage_dockerd.rc != 0 or nettoyage_bascule.stat.exists
+
+- name: Réglages de Docker (cache de construction, journaux des conteneurs)
+  when: nettoyage_dockerd.rc == 0 and not nettoyage_bascule.stat.exists
+  block:
+    - name: Réglages actuels de Docker (daemon.json, absent = aucun réglage)
+      ansible.builtin.slurp:
+        src: "{{ nettoyage_docker_json }}"
+      register: nettoyage_json_lu
+      failed_when: false
+
+    - name: Réglages voulus (existant gardé, réglages manquants ajoutés)
+      vars:
+        existant: "{{ (nettoyage_json_lu.content | b64decode | from_json) if nettoyage_json_lu.content is defined else {} }}"
+        garde: "{{ nettoyage_builder_garde[inventory_hostname] | default(nettoyage_builder_garde_defaut) }}"
+        pilote: "{{ existant.get('log-driver', 'json-file') }}"
+        ajout: >-
+          {{ {'builder': {'gc': {'enabled': true, 'defaultKeepStorage': garde}}}
+             | combine({'log-opts': nettoyage_docker_journaux} if pilote in nettoyage_docker_pilotes_rotation else {}) }}
+      ansible.builtin.set_fact:
+        nettoyage_json_existant: "{{ existant }}"
+        nettoyage_json_voulu: "{{ ajout | combine(existant, recursive=true) }}"
+        nettoyage_json_pilote: "{{ pilote }}"
+
+    - name: Dossier de Docker
+      ansible.builtin.file:
+        path: "{{ nettoyage_docker_json | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: nettoyage_json_voulu != nettoyage_json_existant
+
+    - name: Fichier daemon.json fusionné, validé par dockerd (ramasse-miettes du cache de construction, rotation des journaux)
+      ansible.builtin.copy:
+        content: "{{ nettoyage_json_voulu | to_nice_json(indent=2) }}\n"
+        dest: "{{ nettoyage_docker_json }}"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: dockerd --validate --config-file %s
+      register: nettoyage_json_pose
+      when: nettoyage_json_voulu != nettoyage_json_existant
+
+    - name: Conteneurs en marche (Docker n'est redémarré que s'il n'y en a aucun)
+      ansible.builtin.command:
+        argv: [docker, ps, -q]
+      register: nettoyage_conteneurs
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Docker redémarré pour lire daemon.json (aucun conteneur en marche, rien ne s'arrête)
+      ansible.builtin.systemd_service:
+        name: docker.service
+        state: restarted
+      when:
+        - nettoyage_docker_redemarrer_si_vide | bool
+        - nettoyage_json_pose is changed
+        - nettoyage_conteneurs.rc == 0
+        - nettoyage_conteneurs.stdout | trim | length == 0
+        - not ansible_check_mode
+
+    # Réglage actif = dockerd démarré après la dernière écriture de daemon.json (il ne relit ce fichier qu'au démarrage).
+    - name: Réglage actif ? (démarrage de dockerd comparé à l'heure de daemon.json)
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          d=$(date -d "$(systemctl show docker.service -p ActiveEnterTimestamp --value)" +%s 2>/dev/null || echo 0);
+          f=$(stat -c %Y {{ nettoyage_docker_json | quote }} 2>/dev/null || echo 0);
+          echo "$d $f"
+        executable: /bin/bash
+      register: nettoyage_docker_heures
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Réglages de Docker notés
+      vars:
+        heures: "{{ (nettoyage_docker_heures.stdout | default('0 0')).split() | map('int') | list }}"
+        actif: "{{ (heures[0] | int) > 0 and (heures[0] | int) >= (heures[1] | int) }}"
+        gc: "{{ nettoyage_json_voulu.get('builder', {}).get('gc', {}) }}"
+      ansible.builtin.set_fact:
+        nettoyage_docker_actif: "{{ actif }}"
+        nettoyage_reglages: >-
+          {{ nettoyage_reglages + [
+             'Docker builder.gc : enabled ' ~ (gc.get('enabled', '?') | string | lower) ~ ', defaultKeepStorage ' ~ gc.get('defaultKeepStorage', '?')
+             ~ (' (posé ce passage)' if nettoyage_json_pose is changed else ' (déjà dans daemon.json)'),
+             'Docker log-opts : ' ~ (nettoyage_json_voulu.get('log-opts', {}) | to_json if nettoyage_json_voulu.get('log-opts')
+             else 'aucun (pilote ' ~ nettoyage_json_pilote ~ ' sans rotation max-size)'),
+             'Docker réglages actifs : ' ~ ('oui (dockerd démarré après daemon.json)' if actif | bool
+             else 'en attente du prochain démarrage de Docker (' ~ (nettoyage_conteneurs.stdout_lines | length)
+             ~ ' conteneurs en marche ; avec des conteneurs en marche, Docker n est pas redémarré sans le oui d Ocyan)')] }}

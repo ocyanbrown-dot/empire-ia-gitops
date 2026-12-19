@@ -1,0 +1,129 @@
+---
+# Nettoyage du stockage, côté Windows : relevé en LECTURE SEULE (rien n'est retiré, aucun réglage changé). Une ligne
+# par catégorie : taille, reproductible ou non, et la commande officielle de Microsoft qui libérerait la place.
+# Ce qui n'est pas un cache (NON) est la liste soumise à Ocyan. Ubuntu de WSL2 a son propre inventaire, relevé par
+# root dans Ubuntu (rôle nettoyage_stockage) et lu ici par wsl.exe.
+- name: Stockage de Windows relevé (caches, temporaires, disque d'Ubuntu de WSL2, corbeille ; lecture seule)
+  ansible.windows.win_powershell:
+    parameters:
+      Wsl: "{{ portable_wsl_exe }}"
+      Distro: "{{ portable_wsl_distro }}"
+    script: |
+      param([string]$Wsl, [string]$Distro)
+      $Ansible.Changed = $false
+      $env:WSL_UTF8 = '1'
+      function Taille([string]$p) {
+        if (-not (Test-Path -LiteralPath $p)) { return $null }
+        $e = $null
+        $s = (Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue -ErrorVariable e |
+              Measure-Object -Property Length -Sum).Sum
+        [pscustomobject]@{ o = [int64]($s + 0); illisibles = @($e).Count }
+      }
+      function Ligne([string]$cat, $t, [string]$rep, [string]$cmd) {
+        if ($null -eq $t) { return }
+        $n = ''
+        if ($t.illisibles -gt 0) { $n = " (partiel : $($t.illisibles) éléments illisibles sans droits d'administrateur)" }
+        "{0} | {1:N1} Go{2} | {3} | {4}" -f $cat, ($t.o / 1GB), $n, $rep, $cmd
+      }
+      $moi = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+      $admin = $moi.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+      $c = Get-PSDrive -Name C
+      $quand = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ')
+      "Inventaire du nettoyage : portable (Windows), relevé le $quand (lecture seule, rien n'est retiré)"
+      "Disque C: : {0:N1} Go utilisés, {1:N1} Go libres ({2:P0} plein) ; session administrateur : {3}" -f `
+        ($c.Used / 1GB), ($c.Free / 1GB), ($c.Used / ($c.Used + $c.Free)), $admin
+      'Format : catégorie | taille | reproductible ? | commande officielle qui libérerait la place (jamais lancée par le dépôt)'
+      ''
+      '== Caches et temporaires =='
+      $stockage = 'Paramètres > Système > Stockage > Fichiers temporaires'
+      $tmp = 'à confirmer : temporaires (certains peuvent être en cours d usage)'
+      $wu = 'C:\Windows\SoftwareDistribution\Download'
+      Ligne "temporaires de l'utilisateur ($env:TEMP)" (Taille $env:TEMP) $tmp $stockage
+      Ligne 'temporaires de Windows (C:\Windows\Temp)' (Taille 'C:\Windows\Temp') $tmp $stockage
+      Ligne "mises à jour Windows téléchargées ($wu)" (Taille $wu) 'oui : re-téléchargeables par Windows Update' `
+        "$stockage > Nettoyage de Windows Update"
+      $caches = @(
+        @("pip : cache", "$env:LOCALAPPDATA\pip\Cache", 'oui : cache', 'pip cache purge'),
+        @("uv : cache", "$env:LOCALAPPDATA\uv\cache", 'oui : cache', 'uv cache clean'),
+        @("npm : cache", "$env:LOCALAPPDATA\npm-cache", 'oui : cache', 'npm cache clean --force'),
+        @("Hugging Face : modèles en cache", "$env:USERPROFILE\.cache\huggingface",
+          'oui : re-téléchargeable (gros téléchargement)', 'hf cache delete')
+      )
+      foreach ($k in $caches) { Ligne "$($k[0]) ($($k[1]))" (Taille $k[1]) $k[2] $k[3] }
+      $sxs = 'magasin de composants (C:\Windows\WinSxS)'
+      $sxsCmd = 'oui : anciennes versions de composants remplacées | Dism.exe /Online /Cleanup-Image /StartComponentCleanup (administrateur)'
+      if ($admin) {
+        "$sxs | non mesuré à chaque passage (Dism /AnalyzeComponentStore : plusieurs minutes de processeur) | $sxsCmd"
+      } else {
+        "$sxs | illisible sans droits d administrateur (Dism /AnalyzeComponentStore) | $sxsCmd"
+      }
+      ''
+      "== Pas un cache ni reproductible : liste pour la décision d'Ocyan (rien n'est retiré) =="
+      $d = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue |
+           Get-ItemProperty | Where-Object { $_.DistributionName -eq $Distro } | Select-Object -First 1
+      if ($d) {
+        $base = [Environment]::ExpandEnvironmentVariables($d.BasePath -replace '^\\\\\?\\', '')
+        $vhd = Join-Path $base 'ext4.vhdx'
+        if (Test-Path -LiteralPath $vhd) {
+          $f = (Get-Item -LiteralPath $vhd).Length
+          [int64]$u = 0
+          $df = (& $Wsl --distribution $Distro --exec df -B1 --output=used / | Select-Object -Last 1)
+          [int64]::TryParse("$df".Trim(), [ref]$u) | Out-Null
+          $taille = "{0:N1} Go (dont {1:N1} Go utilisés dans Ubuntu ; environ {2:N1} Go rendus à Windows par un compactage)" -f `
+            ($f / 1GB), ($u / 1GB), ([math]::Max(0, $f - $u) / 1GB)
+          $compact = "wsl --shutdown, puis diskpart : select vdisk file=`"$vhd`" ; attach vdisk readonly ; compact vdisk ;" + `
+            " detach vdisk (administrateur, hors ligne, sur décision d'Ocyan)"
+          "disque d'Ubuntu de WSL2 ($vhd) | $taille | NON : disque d'Ubuntu (Nomad, Docker, données) | $compact"
+        }
+      } else { "disque d'Ubuntu de WSL2 | introuvable ($Distro absent du registre Lxss) | - | -" }
+      # Corbeille lue par le Shell de Windows ; la session SSH (session 0) peut la refuser : dit tel quel.
+      $vider = 'la vider soi-même (clic droit sur la Corbeille)'
+      try {
+        $b = (New-Object -ComObject Shell.Application).Namespace(10).Items() | Measure-Object -Property Size -Sum
+        "corbeille | {0:N1} Go ({1} éléments) | NON : fichiers supprimés par Ocyan | {2}" -f (($b.Sum + 0) / 1GB), $b.Count, $vider
+      } catch { "corbeille | illisible dans la session SSH ($($_.Exception.Message)) | NON : fichiers supprimés par Ocyan | $vider" }
+      Ligne "Téléchargements ($env:USERPROFILE\Downloads)" (Taille "$env:USERPROFILE\Downloads") "NON : fichiers d'Ocyan" `
+        "aucune : décision d'Ocyan"
+      ''
+      '== Réglages =='
+      'WSL2 sparse VHD : non posé, exprès (corruption possible quand le disque de Windows se remplit, --allow-unsafe exigé ;' + `
+        ' microsoft/WSL#13075, #41837, #42179)'
+  register: portable_nettoyage
+  check_mode: false
+  failed_when: false
+  timeout: 900
+
+- name: Inventaire de Windows écrit dans etat/nettoyage_portable.txt (lu de l'extérieur)
+  ansible.builtin.copy:
+    content: >-
+      {{ ((portable_nettoyage.output | default([]))
+          + (portable_nettoyage.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
+    dest: "{{ portable_nettoyage_etat }}"
+    mode: "0644"
+  delegate_to: vps
+  when: not ansible_check_mode
+
+- name: Inventaire d'Ubuntu de WSL2 lu par wsl.exe (écrit par root dans Ubuntu, rôle nettoyage_stockage)
+  ansible.windows.win_powershell:
+    parameters:
+      Wsl: "{{ portable_wsl_exe }}"
+      Distro: "{{ portable_wsl_distro }}"
+      Fichier: "{{ portable_nettoyage_wsl_fichier }}"
+    script: |
+      param([string]$Wsl, [string]$Distro, [string]$Fichier)
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      (& $Wsl --distribution $Distro --exec cat $Fichier | Out-String).Trim()
+  register: portable_nettoyage_wsl
+  check_mode: false
+  failed_when: false
+
+- name: Inventaire d'Ubuntu de WSL2 recopié sur le VPS (etat/nettoyage_portable_linux.txt)
+  ansible.builtin.copy:
+    content: "{{ portable_nettoyage_wsl.output | default([]) | join('\n') }}\n"
+    dest: "{{ portable_nettoyage_etat_wsl }}"
+    mode: "0644"
+  delegate_to: vps
+  when:
+    - not ansible_check_mode
+    - (portable_nettoyage_wsl.output | default([]) | join('')) is search('Inventaire du nettoyage')

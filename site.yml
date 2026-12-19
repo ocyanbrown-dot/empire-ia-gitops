@@ -1337,6 +1337,20 @@
   roles:
     - gitops_racine
 
+# Ocyan 19/12 16:01Z : « Faire un gros clean up de tout les stockage de tout les appareils ça serait bien » ; sur le
+# portable : « En autant que docker ne prennent pas toute la place de mon stockage de portable ». Réglages officiels qui
+# bornent les caches purs (journald SystemMaxUse, apt AutocleanInterval, builder.gc et rotation des journaux de Docker,
+# daemon.json fusionné), puis inventaire en lecture seule de ce qui prend de la place, catégorie par catégorie. Rien
+# n'est retiré ; ce qui n'est pas un cache est listé pour la décision d'Ocyan (etat/nettoyage_<machine>.txt). Avant la
+# bascule du stockage de Docker de la tour : sa copie de daemon.json garde ces réglages. Un échec ici est écrit dans
+# l'inventaire (bloc de secours) et ne retire la machine d'aucun play root qui suit.
+- name: Nettoyage du stockage (réglages officiels des caches, inventaire en lecture seule)
+  hosts: vps:tour:portable_wsl
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [root, nettoyage]
+  roles:
+    - nettoyage_stockage
+
 # Ocyan 19/12 06:14Z (son oui écrit) : « Déplacer le stockage Docker avec les réglages officiels de Docker. Parfait
 # aussi. » SSD de la tour à 96 % (19/12 01:03 ET), dont environ 43 Go de Docker. Réglage officiel data-root vers
 # /mnt/hdd/docker : copie, vérification, puis retrait de l'original. Root seulement (passage gitops_racine). Après le
