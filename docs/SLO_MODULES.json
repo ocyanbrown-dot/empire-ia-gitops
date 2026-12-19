@@ -14671,7 +14671,7 @@
    "depot": "noyau Linux (dm-cache, device-mapper) et lvm2 (paquet Ubuntu lvm2, Red Hat) ; posé par community.general.lvg et community.general.lvol",
    "decision": "décidé",
    "cle_sonde": "lvm-cache-tour",
-   "type": "service",
+   "type": "événementiel",
    "objectif": "Les blocs les plus lus du disque dur de la tour sont servis depuis le SSD, en mode writethrough (rien n'est perdu si le SSD lâche).",
    "sli_requete": "Prometheus de la tour : part des lectures servies par le cache, lue dans les statistiques de dm-cache (dmsetup status : read hits / (read hits + read misses)) exportées par node_exporter (collecteur textfile).",
    "slo_seuil": "à mesurer après la mise en route",
