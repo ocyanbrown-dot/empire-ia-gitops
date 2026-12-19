@@ -84,3 +84,11 @@ def test_installation_bornee_sans_store():
     inst = [t for t in taches if "--install" in str(t.get("ansible.windows.win_command", ""))][0]
     assert "--web-download" in inst["ansible.windows.win_command"]
     assert int(inst.get("retries", 0)) <= 1 and int(inst["timeout"]) <= 900
+
+
+def test_wsl_avant_prefect_dans_le_role():
+    """Passage de la tour du 19/12 05:44:59Z : l'installation de Prefect par uv a échoué (dossier tenu par le worker),
+    et les tâches WSL2, importées après, n'ont jamais été jouées. WSL2 ne dépend pas de Prefect : il passe avant."""
+    taches = yaml.safe_load(lire("tasks/main.yml"))
+    imports = [t.get("ansible.builtin.import_tasks") for t in taches if t.get("ansible.builtin.import_tasks")]
+    assert imports.index("wsl.yml") < imports.index("prefect.yml")
