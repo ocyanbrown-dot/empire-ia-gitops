@@ -8,8 +8,11 @@ nomad_utilisateur_calcul: calcul
 nomad_plafonds_cpu: "{{ (lookup('ansible.builtin.file', role_path ~ '/../eau/defaults/main.yml') | from_yaml).eau_plafonds_pct }}"
 # Plafond de cette machine ; une machine absente de la liste (portable Ubuntu du père) prend celui des portables, toute
 # autre le plus strict (celui du VPS) : une machine inconnue ne reçoit jamais plus que la plus petite part.
+# nomad_machine (host_vars) : la machine physique d'un client qui n'en porte pas le nom. portable_linux, l'Ubuntu de WSL2
+# (issue #237), tourne sur le portable : plafond du portable (19/12 08:04Z, il recevait 30 %).
 nomad_plafond_machine: >-
-  {{ nomad_plafonds_cpu[inventory_hostname] if inventory_hostname in nomad_plafonds_cpu
+  {{ nomad_plafonds_cpu[nomad_machine | default(inventory_hostname)]
+     if (nomad_machine | default(inventory_hostname)) in nomad_plafonds_cpu
      else nomad_plafonds_cpu.portable if nomad_classe == 'portable' else nomad_plafonds_cpu.values() | min }}
 # Réservation CPU du client (bloc reserved, en MHz) : puissance totale mesurée par Nomad (cpu.totalcompute = cœurs x MHz)
 # x (100 - plafond) %. Nomad ne peut alors allouer que le plafond de la machine, tous ses cœurs confondus
