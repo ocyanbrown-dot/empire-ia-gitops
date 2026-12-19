@@ -522,7 +522,7 @@ def t_objectif_du_jour(racine):
 
 
 MOTS_F25 = ("c'est fini le 1 par 1", "que ce soit nomade qui gère tout", "0 sur 10", "30% pour le VPS max",
-            "c'est pas des erreurs nouvelles")
+            "c'est pas des erreurs nouvelles", "c'est lui qui dirige")
 
 
 def t_parallele_systeme(racine):
@@ -538,8 +538,11 @@ def t_parallele_systeme(racine):
     for m in MOTS_F25:
         if bloc and m not in bloc:
             fautes.append("docs/FOCUS.md [F-25] : mots d'Ocyan « %s » absents" % m)
-    if "[R-21]" not in lire(racine, "docs/RAPPELS.md"):
+    rappels = re.sub(r"\s+", " ", lire(racine, "docs/RAPPELS.md"))
+    if "[R-21]" not in rappels:
         fautes.append("docs/RAPPELS.md n'a pas la règle [R-21]")
+    elif "Hermes aussi : tout ce qu'il lance passe par Nomad" not in rappels:
+        fautes.append("docs/RAPPELS.md [R-21] : Hermes ne passe pas par Nomad pour tout ce qu'il lance (Ocyan 19/12 02:34Z)")
     for chemin in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
         lignes = open(chemin, encoding="utf-8").read().split("\n")
         for n, ligne in enumerate(lignes):

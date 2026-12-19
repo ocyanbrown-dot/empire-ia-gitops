@@ -168,4 +168,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    pas une étape antérieure, on le fait. » ; « que ce soit nomade qui gère tout, puis qui puisse répartir lui-même la
    charge de travail équitablement. » ; « le chiffre va aller à 0 sur 10 » (passes GitOps en échec, si la base
    d'erreurs connues est prise au sérieux). 02:24Z : « 30% pour le VPS max, puis 85% pour la tour et le portable. »
+   02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui qui dirige puis
+   qui s'assure de l'équité énergétique et de la distribution. » Hermes aussi : tout ce qu'il lance passe par Nomad
+   (job soumis au serveur Nomad de la tour), jamais un processus lancé à la main sur une machine.
    Détail et tests : docs/FOCUS.md [F-25]. Remplace [R-08] (un module à la fois).

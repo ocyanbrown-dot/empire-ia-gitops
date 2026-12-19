@@ -19,3 +19,19 @@ def test_parallele_systeme(charger, tmp_path):
     p = copie / "docs/FOCUS.md"
     p.write_text(p.read_text(encoding="utf-8").replace("c'est fini le 1 par 1", "un module à la fois"), encoding="utf-8")
     assert any("c'est fini le 1 par 1" in f for f in regles.TESTS["parallele_systeme"](str(copie)))
+
+
+def test_tout_lance_par_nomad(charger, tmp_path):
+    """Ocyan 19/12 02:34Z : « tout ce qu'on lance en ce moment doit être lancé à partir de Nomad parce que c'est lui
+    qui dirige » ; Hermes compris (RAPPELS.md est écrit dans son SOUL.md, [R-00])."""
+    regles = charger("ci/regles/regles.py")
+    copie = tmp_path / "depot"
+    for d in ("docs", "ci", "nomad"):
+        shutil.copytree(os.path.join(RACINE, d), copie / d)
+    p = copie / "docs/RAPPELS.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("Hermes aussi : tout ce qu'il lance passe par Nomad", "Hermes"),
+                 encoding="utf-8")
+    assert any("Hermes ne passe pas par Nomad" in f for f in regles.TESTS["parallele_systeme"](str(copie)))
+    f = copie / "docs/FOCUS.md"
+    f.write_text(f.read_text(encoding="utf-8").replace("c'est lui qui dirige", "il aide"), encoding="utf-8")
+    assert any("c'est lui qui dirige" in x for x in regles.TESTS["parallele_systeme"](str(copie)))
