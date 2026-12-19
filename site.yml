@@ -770,6 +770,8 @@
     # posées depuis host_vars sur chaque client du groupe nomad_clients, seulement si elles diffèrent.
     # 19/12 (job verite-sloth) : maillage_ip aussi, l'adresse du maillage de la machine (host_vars) ; un service lancé par
     # Nomad y écoute au lieu de l'adresse de la route par défaut (IP publique du VPS, sans pare-feu devant ses ports).
+    # 19/12 07:59Z (issue #237) : portable_linux (WSL2) n'a pas de file Prefect ; sans maillage_ip, node-exporter (job
+    # system, meta.maillage_ip is_set) n'y était jamais placé. Chaque clé est posée dès qu'elle est dans host_vars.
     - name: Meta lue par le job prefect-worker posée sur chaque client (métadonnées dynamiques de Nomad)
       ansible.builtin.shell: |
         set -o pipefail
@@ -778,12 +780,14 @@
         [ -n "$id" ] || { echo "absent"; exit 0; }
         if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
         d=json.load(sys.stdin).get("Dynamic") or {}
-        sys.exit(0 if d.get("prefect_file")==sys.argv[1] and d.get("prefect_limite")==sys.argv[2]
-                 and d.get("maillage_ip", "")==sys.argv[3] else 1)' \
-          "{{ hostvars[item].prefect_file }}" "{{ hostvars[item].prefect_limite }}" "{{ hostvars[item].maillage_ip | default('') }}"
+        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip"), sys.argv[1:4]))
+        sys.exit(0 if all(d.get(k, "")==x for k, x in v.items() if x) else 1)' \
+          "{{ hostvars[item].prefect_file | default('') }}" "{{ hostvars[item].prefect_limite | default('') }}" \
+          "{{ hostvars[item].maillage_ip | default('') }}"
         then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
-          prefect_file={{ hostvars[item].prefect_file }} prefect_limite={{ hostvars[item].prefect_limite }} \
+          {{ ('prefect_file=' ~ hostvars[item].prefect_file ~ ' prefect_limite=' ~ hostvars[item].prefect_limite)
+             if hostvars[item].prefect_file is defined else '' }} \
           {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} && echo pose
       args:
         executable: /bin/bash
@@ -794,7 +798,7 @@
       timeout: 60
       when:
         - not ansible_check_mode
-        - hostvars[item].prefect_file is defined
+        - hostvars[item].prefect_file is defined or hostvars[item].maillage_ip is defined
 
     # 19/12 (Backstage 110, Ocyan 02:32Z « lancer aussi la mise en service de Backstage… avec Nomad ») : ce que le job
     # backstage demande avant d'être soumis. Chaque tâche a un délai et ne peut pas faire échouer le passage : sans elle,

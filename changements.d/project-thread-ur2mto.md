@@ -47,3 +47,11 @@ vrai, tant que nomad manque, et le relevé recopie historique.log (docs/erreurs_
 
 FOCUS point 3 (l'eau). Passage de la tour du 19/12 06:54Z : la première application root d'Ubuntu s'arrête au dépôt apt
 de HashiCorp, « python3-debian is not installed » (ansible.builtin.deb822_repository). L'amorçage le pose avec git.
+
+## Portable WSL2 : maillage_ip posé sur portable_linux, node-exporter peut s'y placer (issue #237)
+
+FOCUS point 3 (l'eau). Relevé etat/portable_wsl_etat.txt du 19/12 07:59Z : portable_linux (Ubuntu de WSL2) est client
+Nomad ready, sans allocation. Le job system node-exporter demande meta.maillage_ip ; la tâche des métadonnées dynamiques
+du play « Jobs Nomad » sautait tout client sans prefect_file. Chaque clé est maintenant posée dès qu'elle est dans
+host_vars : maillage_ip seul pour portable_linux, rien ne change pour tour, vps et portable. Test rouge puis vert :
+tests/test_portable_wsl_meta.py.
