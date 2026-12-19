@@ -19163,6 +19163,83 @@
     ],
     "raison": "Regroupe par embeddings locaux, HDBSCAN et c-TF-IDF sans aucun appel de modèle ; Langfuse Topics, kura et PostHog font résumer chaque trace par un modèle, l'inverse du but. Lu le 19/12 (docs/fonctionnalites/bertopic.md)."
    }
+  },
+  {
+   "numero": 585,
+   "module": "Serveur MCP du projet Prometheus (Hermes lit les mesures, alertes et règles en direct)",
+   "depot": "prometheus/prometheus-mcp (★162 lu le 19/12/2026, Apache-2.0, v0.18.0 ; ancien nom tjhop/prometheus-mcp-server, repris par l'organisation prometheus) : image ghcr.io/tjhop/prometheus-mcp-server:0.18.0 figée par empreinte, job Nomad prometheus-mcp",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 16:01Z : « je dis oui aux deux » (retraits audit-doctrine et strangler-executeur, et ajout du serveur MCP Prometheus au registre)",
+   "cle_sonde": "prometheus-mcp",
+   "type": "événementiel",
+   "objectif": "Au moins 99 % des appels d'outils MCP de Hermes (questions sur les mesures, alertes, règles et cibles) servis sans échec par le serveur, sur 30 jours.",
+   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\"}) / increase(prom_mcp_tool_call_duration_seconds_count{job=\"prometheus-mcp\"}), mesure du serveur lue par Prometheus",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
+   "verificateur": "Prometheus de la tour (lit /metrics du serveur par le service Nomad prometheus-mcp) et Sloth (budget d'erreur, alertes page et ticket) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
+   "canari": "à poser : un appel d'outil query connu toutes les 10 min, comparé à la lecture directe de Prometheus ; impossible en sonde Gatus à une requête tant que le transport HTTP garde une session (v0.18.0), possible avec v0.19.0 stable (HTTP sans état) : docs/PLAN_MISE_EN_SERVICE.md section 12",
+   "sens_attendu": "hausse",
+   "sonde_sante": "prometheus-mcp",
+   "sonde_slo": "slo-prometheus-mcp",
+   "sonde_canari": "",
+   "raison_d_etre": "Écart 2 de l'alignement de Hermes sur sa référence : des scripts maison écrivent etat/*.txt parce que Hermes refuse de lire une adresse interne par le web (errors.log du 19/12) ; la voie native est un serveur MCP qui lit Prometheus, la seule source des mesures ([F-26]).",
+   "mission": "Le serveur MCP Prometheus fait X = toute question de Hermes sur une mesure, une alerte, une règle ou une cible reçoit la réponse en direct de Prometheus.",
+   "question_live": "Les appels d'outils de Hermes de la dernière heure ont-ils été servis sans échec, et le serveur est-il prêt (prom_mcp_server_ready = 1) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour (verite-prometheus, 127.0.0.1:9095), Nomad (job prometheus-mcp), Hermes (mcp_servers, rôle hermes_config), maillage Headscale, Gatus, Sloth",
+   "session": "pieces",
+   "preuve": {
+    "installe": {
+     "nomad": "prometheus-mcp"
+    },
+    "demarre": {
+     "nomad": "prometheus-mcp",
+     "groupe": "mcp"
+    },
+    "repond": {
+     "promql": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"} == 1)",
+     "source": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prometheus-mcp",
+       "prometheus-mcp-outils-reussis"
+      ]
+     ]
+    },
+    "canari": {
+     "a_poser": "appel d'outil query connu toutes les 10 min par une sonde Gatus, possible avec v0.19.0 stable (HTTP sans état)"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "serveur MCP qui donne à un agent la lecture de Prometheus (mesures, alertes, règles, cibles)",
+    "concurrents": [
+     {
+      "module": "Prometheus MCP Server (Python)",
+      "depot": "pab1it0/prometheus-mcp-server",
+      "etoiles": "528 (lu le 19/12/2026)",
+      "version": "1.6.2 (PyPI, 14/11/2026)",
+      "note": "le plus étoilé de la catégorie, mais six outils (requêtes, métriques, cibles) : ni alertes, ni règles, ni état de la base ; dépendances Python non figées hors de son image (fastmcp >= 3.1.0 tire 4.2.10)"
+     },
+     {
+      "module": "Grafana MCP server",
+      "depot": "grafana/mcp-grafana",
+      "etoiles": "3 801 (lu le 19/12/2026)",
+      "version": "v2.10.0",
+      "note": "passe par Grafana et ses sources de données ; Grafana n'est pas au registre, la vue unique est Backstage (charte, règle 7)"
+     },
+     {
+      "module": "prometheus_mcp_server",
+      "depot": "CaesarYangs/prometheus_mcp_server",
+      "etoiles": "33 (lu le 19/12/2026)",
+      "version": "dernier push 05/04/2025",
+      "note": "arrêté"
+     }
+    ],
+    "raison": "Seul serveur MCP du projet Prometheus lui-même (organisation prometheus, Apache-2.0, 217 commits depuis v0.18.0, poussé le 17/12/2026) ; 29 outils contre 6 pour pab1it0 : alertes, règles, cibles, état de la base, flags, documentation officielle de Prometheus, mesures de ses propres appels pour Sloth ; un seul binaire Go. Lu le 19/12 (docs/fonctionnalites/prometheus_mcp.md)."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

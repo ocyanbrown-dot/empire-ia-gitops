@@ -68,9 +68,19 @@ hermes_mcp_http:
     enabled: true
     connect_timeout: 30
     timeout: 300
+  # prometheus : serveur MCP du projet Prometheus (job Nomad prometheus-mcp, fiche 585, oui d'Ocyan 19/12 16:01Z) :
+  # Hermes lit les mesures, les alertes, les règles et les cibles en direct, au lieu des fichiers etat/*.txt. Chemin
+  # /mcp sans barre finale (Streamable HTTP du serveur ; docs/erreurs_connues/prometheus_mcp.md).
+  prometheus:
+    url: "http://{{ prometheus_mcp_hote }}:{{ prometheus_mcp_port }}/mcp"
+    enabled: true
+    connect_timeout: 30
+    timeout: 120
 # Sonde de santé de chaque serveur de hermes_mcp_http (même clé).
 hermes_mcp_http_sondes:
   graphiti: "http://{{ graphiti_hote }}:{{ graphiti_port }}/health"
+  # Le serveur n'a pas de chemin de santé : /metrics répond 200 dès que le serveur web écoute.
+  prometheus: "http://{{ prometheus_mcp_hote }}:{{ prometheus_mcp_port }}/metrics"
 
 
 # Coordination par GitHub Issues (Ocyan 17/12 19:05 UTC « GO ») : l'entrée github de Hermes passe au serveur MCP

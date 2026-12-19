@@ -45,3 +45,5 @@ gatus_modules_honcho_url: http://10.77.0.5:8000
 gatus_modules_wireguard_tour: 10.77.0.5
 gatus_modules_services_nomad: [node-exporter, verite-prometheus, verite-alertmanager]
 gatus_modules_depot: ocyanbrown-dot/empire-ia-gitops
+# Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp) : adresse de group_vars/all.yml.
+gatus_modules_prometheus_mcp_url: "http://{{ prometheus_mcp_hote }}:{{ prometheus_mcp_port }}"
