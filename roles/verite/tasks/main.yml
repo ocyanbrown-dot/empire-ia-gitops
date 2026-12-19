@@ -135,7 +135,7 @@
     - {src: prometheus.yml.j2, dest: prometheus.yml, validate: "{{ verite_prometheus_bin }}/promtool check config %s"}
     - {src: regles_verite.yml.j2, dest: regles/verite.yml}
     - {src: alertmanager.yml.j2, dest: alertmanager.yml, validate: "{{ verite_alertmanager_bin }}/amtool check-config %s"}
-    - {src: blackbox.yml.j2, dest: blackbox.yml}
+    - {src: blackbox.yml.j2, dest: blackbox.yml, validate: "{{ verite_blackbox_bin }}/blackbox_exporter --config.check --config.file=%s"}
   loop_control: {label: "{{ item.dest }}"}
   no_log: true
   register: verite_confs
@@ -150,12 +150,16 @@
   changed_when: false
   when: not ansible_check_mode
 
-- name: Unités des services (Prometheus, Alertmanager, blackbox, interface de Sloth)
+# 19/12 ([R-21], Ocyan 02:32Z « c'est mieux d'être lancé avec Nomad ») : blackbox_exporter et l'interface de Sloth sont
+# des jobs Nomad (nomad/jobs/verite-blackbox.nomad.hcl et verite-sloth.nomad.hcl). Ce rôle ne pose plus leurs unités ;
+# le play « Jobs Nomad » arrête les anciennes juste avant la soumission et les masque quand le job sert
+# (nomad_unites_remplacees, group_vars/all.yml). Prometheus et Alertmanager restent ici jusqu'à leur propre bascule.
+- name: Unités des services (Prometheus, Alertmanager)
   ansible.builtin.template:
     src: "verite-{{ item }}.service.j2"
     dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/verite-{{ item }}.service"
     mode: "0644"
-  loop: [prometheus, alertmanager, blackbox, sloth]
+  loop: [prometheus, alertmanager]
   register: verite_unites
 
 - name: Services actifs et lancés au démarrage (relancés si leur unité ou leur config a changé)
@@ -165,8 +169,19 @@
     enabled: true
     state: "{{ 'restarted' if (verite_unites.changed or verite_confs.changed or verite_archives.changed) else 'started' }}"
     daemon_reload: "{{ verite_unites.changed }}"
-  loop: [blackbox, alertmanager, prometheus, sloth]
+  loop: [alertmanager, prometheus]
   when: not ansible_check_mode
+
+# blackbox_exporter (job Nomad, ou ancienne unité avant la bascule) relit sa configuration sans redémarrer : /-/reload
+# officiel, en plus de --config.enable-auto-reload (30 s) du job. Configuration déjà vérifiée par --config.check.
+- name: Blackbox_exporter relit sa configuration (job Nomad, /-/reload)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ blackbox_port }}/-/reload"
+    method: POST
+  register: verite_blackbox_relu
+  changed_when: verite_blackbox_relu.status | default(0) == 200
+  failed_when: false
+  when: not ansible_check_mode and verite_confs.changed
 
 - name: Prometheus prêt
   ansible.builtin.uri:

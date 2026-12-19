@@ -732,6 +732,8 @@
     # 19/12 00:52Z, lu (nomad node meta read) : la tour n'avait pas meta.prefect_file, posé par le rôle nomad que seul le
     # passage root joue ; le groupe linux du job prefect-worker l'écartait. Métadonnées dynamiques officielles de Nomad,
     # posées depuis host_vars sur chaque client du groupe nomad_clients, seulement si elles diffèrent.
+    # 19/12 (job verite-sloth) : maillage_ip aussi, l'adresse du maillage de la machine (host_vars) ; un service lancé par
+    # Nomad y écoute au lieu de l'adresse de la route par défaut (IP publique du VPS, sans pare-feu devant ses ports).
     - name: Meta lue par le job prefect-worker posée sur chaque client (métadonnées dynamiques de Nomad)
       ansible.builtin.shell: |
         set -o pipefail
@@ -740,10 +742,13 @@
         [ -n "$id" ] || { echo "absent"; exit 0; }
         if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
         d=json.load(sys.stdin).get("Dynamic") or {}
-        sys.exit(0 if d.get("prefect_file")==sys.argv[1] and d.get("prefect_limite")==sys.argv[2] else 1)' \
-          "{{ hostvars[item].prefect_file }}" "{{ hostvars[item].prefect_limite }}"; then echo deja; exit 0; fi
+        sys.exit(0 if d.get("prefect_file")==sys.argv[1] and d.get("prefect_limite")==sys.argv[2]
+                 and d.get("maillage_ip", "")==sys.argv[3] else 1)' \
+          "{{ hostvars[item].prefect_file }}" "{{ hostvars[item].prefect_limite }}" "{{ hostvars[item].maillage_ip | default('') }}"
+        then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
-          prefect_file={{ hostvars[item].prefect_file }} prefect_limite={{ hostvars[item].prefect_limite }} && echo pose
+          prefect_file={{ hostvars[item].prefect_file }} prefect_limite={{ hostvars[item].prefect_limite }} \
+          {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} && echo pose
       args:
         executable: /bin/bash
       loop: "{{ (groups['nomad_clients'] + ['portable']) | select('in', hostvars) | list }}"
@@ -779,6 +784,49 @@
       changed_when: "'change' in spread_nomad.stdout"
       when: not ansible_check_mode
 
+    # [R-18] Unités systemd remplacées par un job (nomad_unites_remplacees, group_vars/all.yml). « is-enabled » dit
+    # « masked » une fois la bascule faite : rien n'est alors refait, sauf si le plan de ce job change.
+    - name: Anciennes unités remplacées par un job Nomad, état lu sur leur machine
+      ansible.builtin.command:
+        argv: [systemctl, --user, is-enabled, "{{ item.1 }}"]
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      register: unites_remplacees_etat
+      changed_when: false
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Jobs dont les anciennes unités sont à basculer (plan changé ou unité pas encore masquée)
+      ansible.builtin.set_fact:
+        jobs_a_basculer: >-
+          {{ (nomad_unites_remplacees
+              | selectattr('fichier', 'in', plan_nomad.results | default([]) | selectattr('rc', 'defined')
+                           | selectattr('rc', 'equalto', 1) | map(attribute='item') | map('basename') | list)
+              | map(attribute='job') | list)
+             + (unites_remplacees_etat.results | default([]) | selectattr('stdout', 'defined')
+                | rejectattr('stdout', 'equalto', 'masked') | map(attribute='item') | map('first')
+                | map(attribute='job') | list)
+             | unique }}
+      when: not ansible_check_mode
+
+    # Juste avant « nomad job run » : l'ancienne unité libère son port (blackbox 127.0.0.1:9115) et ses fichiers ;
+    # le job et l'unité ne tournent jamais ensemble.
+    - name: Anciennes unités arrêtées juste avant la soumission de leur job
+      ansible.builtin.systemd_service:
+        name: "{{ item.1 }}"
+        scope: user
+        state: stopped
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - item.0.job in jobs_a_basculer
+
     - name: Job soumis seulement s'il a changé
       ansible.builtin.command:
         argv: [nomad, job, run, -detach, "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
@@ -790,6 +838,135 @@
         - not ansible_check_mode
         - item.rc is defined and item.rc == 1
       changed_when: true  # ne tourne que si « nomad job plan » a vu un changement (rc 1)
+
+    # Preuve que le job sert, lue hors de Nomad : son service est inscrit (API officielle /v1/service) et son adresse
+    # répond, lue depuis la machine des anciennes unités (127.0.0.1 de blackbox est celui de la tour).
+    - name: Service Nomad du job basculé inscrit (adresse et port)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/service/{{ item.service }}"
+        return_content: true
+        timeout: 10
+      loop: "{{ nomad_unites_remplacees }}"
+      loop_control:
+        label: "{{ item.job }}"
+      register: bascule_service
+      until: bascule_service.json is defined and bascule_service.json | length > 0
+      retries: 30
+      delay: 6
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - item.job in jobs_a_basculer
+
+    - name: Adresse du job basculé répond (le job sert, l'ancienne unité est arrêtée)
+      ansible.builtin.uri:
+        url: "http://{{ item.json[0].Address }}:{{ item.json[0].Port }}{{ item.item.sante }}"
+        timeout: 10
+      loop: "{{ bascule_service.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.job | default('') }}"
+      delegate_to: "{{ item.item.machine }}"
+      register: bascule_sante
+      until: bascule_sante.status | default(0) == 200
+      retries: 10
+      delay: 6
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - item.json is defined and item.json | length > 0
+
+    - name: Jobs qui servent (anciennes unités à masquer)
+      ansible.builtin.set_fact:
+        jobs_qui_servent: >-
+          {{ bascule_sante.results | default([]) | selectattr('status', 'defined') | selectattr('status', 'equalto', 200)
+             | map(attribute='item') | map(attribute='item') | map(attribute='job') | list }}
+      when: not ansible_check_mode
+
+    - name: Anciennes unités désactivées (le job Nomad sert)
+      ansible.builtin.systemd_service:
+        name: "{{ item.1 }}"
+        scope: user
+        enabled: false
+        state: stopped
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - item.0.job in jobs_qui_servent
+
+    - name: Fichier d'unité de l'ancienne unité lu (fichier ou masque)
+      ansible.builtin.stat:
+        path: "{{ hostvars[item.0.machine].ansible_facts.env.HOME | default('/home/' ~ utilisateur) }}/.config/systemd/user/{{ item.1 }}"
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      register: unites_remplacees_fichier
+      when:
+        - not ansible_check_mode
+        - item.0.job in jobs_qui_servent
+
+    - name: Fichier d'unité retiré pour laisser place au masque (le gabarit reste dans l'historique Git)
+      ansible.builtin.file:
+        path: "{{ item.stat.path }}"
+        state: absent
+      loop: "{{ unites_remplacees_fichier.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.1 | default('') }}"
+      delegate_to: "{{ item.item.0.machine }}"
+      when:
+        - not ansible_check_mode
+        - item.stat is defined and item.stat.exists and item.stat.isreg
+
+    - name: Anciennes unités masquées (plus aucun démarrage possible, le job Nomad est la seule source)
+      ansible.builtin.systemd_service:
+        name: "{{ item.1 }}"
+        scope: user
+        masked: true
+        daemon_reload: true
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      when:
+        - not ansible_check_mode
+        - item.0.job in jobs_qui_servent
+
+    # Le job ne sert pas (Docker absent du pilote, image injoignable, port pris) : l'ancienne unité reprend tout de
+    # suite, rien ne reste sans vérificateur ; elle n'est pas masquée, donc le passage suivant réessaie la bascule.
+    - name: Anciennes unités relancées, leur job ne sert pas (bascule réessayée au passage suivant)
+      ansible.builtin.systemd_service:
+        name: "{{ item.1 }}"
+        scope: user
+        state: started
+      loop: "{{ nomad_unites_remplacees | subelements('unites') }}"
+      loop_control:
+        label: "{{ item.0.machine }} {{ item.1 }}"
+      delegate_to: "{{ item.0.machine }}"
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - item.0.job in jobs_a_basculer
+        - item.0.job not in jobs_qui_servent
+
+    - name: Bascule pas finie, le play rejoue au passage suivant (l'ancienne unité sert en attendant)
+      ansible.builtin.set_fact:
+        passage_a_rejouer: true
+      when:
+        - not ansible_check_mode
+        - jobs_a_basculer | difference(jobs_qui_servent) | length > 0
+
+    - name: Bascule des anciennes unités vers leur job Nomad, résultat
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'aucune bascule à faire' if not jobs_a_basculer else
+             'servent en job Nomad, anciennes unités masquées : ' ~ (jobs_qui_servent | join(', ') or 'aucun')
+             ~ ' ; ne servent pas, anciennes unités relancées, réessai au passage suivant : '
+             ~ (jobs_a_basculer | difference(jobs_qui_servent) | join(', ') or 'aucun') }}
+      when: not ansible_check_mode
 
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
 # Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
