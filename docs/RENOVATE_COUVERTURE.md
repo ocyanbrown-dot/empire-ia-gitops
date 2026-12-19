@@ -54,6 +54,9 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | git-for-windows/git (MinGit) | roles/portable_windows/defaults/main.yml (mingit_version_portable) | github-releases | portable | oui | regex ; somme liée par mingit_portable_sha256_version |
 | tailscale/tailscale (Windows) | roles/portable_windows/defaults/main.yml (tailscale_version_windows) | github-releases | portable | oui (**avant : non**) | « latest » ; figée à 1.106.6 (installée seulement si Tailscale manque) |
 | hashicorp/nomad-autoscaler | nomad/jobs/autoscaler.nomad.hcl (locals, autoscaler_version) | github-releases | tour (job Nomad) | oui (**avant : non**) | version écrite dans l'adresse de l'artefact ; somme liée par autoscaler_sha256_version |
+| aquasecurity/trivy | nomad/jobs/trivy.nomad.hcl (locals, trivy_version) | github-releases | tour et VPS (job Nomad) | oui | somme officielle par le fichier checksums de la même version (artifact) |
+| ghcr.io/slok/sloth | nomad/jobs/verite-sloth.nomad.hcl (locals, sloth_image, étiquette@sha256) | docker | placé par Nomad (job verite-sloth) | oui | même étiquette que sloth_version du rôle verite (tests/test_verite_nomad.py) |
+| prometheus/blackbox_exporter (job) | nomad/jobs/verite-blackbox.nomad.hcl (locals, blackbox_version) | github-releases | tour (job verite-blackbox) | oui | même version que blackbox_version du rôle verite, qui télécharge et vérifie le binaire |
 | zepai/knowledge-graph-mcp | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_mcp) | docker | tour | oui | regex, étiquette@empreinte |
 | falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |
 | ghcr.io/berriai/litellm | roles/passage_litellm/defaults/main.yml (passage_litellm_image) | docker | VPS | oui | regex, étiquette@empreinte |
