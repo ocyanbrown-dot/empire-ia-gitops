@@ -57,6 +57,7 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 21:30Z | empire-ia-portable1 neuf : réserve CPU de 200 MHz sur 4000 (5 %) au lieu de 10 % (plafond 90 %) | au premier passage, l'agent ne tourne pas encore : cpu.totalcompute illisible, le rôle pose la réserve de repli nomad_cpu_reserve ; le 2e passage calcule la bonne réserve | aucun réglage nouveau : le 2e passage du tag nomad est dans la procédure d'entrée d'un portable (docs/PLAN_MAILLAGE_PORTABLES.md, étape G) |
 | 18/12 18:53 ET | agent du portable en code 1, absent de Nomad | ligne 1 | PR 202, tests/test_portable_interface_reseau.py |
 | 18/12 18:11 ET | passage de la tour figé sur la lecture du portable (Mitogen + Windows) | Mitogen ne gère pas Windows ; aucune tâche n'avait de délai | PR 200 et 201 (stratégie normale, task_timeout 1200) |
 | 19/12 01:54 ET | « python3-debian is not installed, and install_python_debian is False » au 1er passage root d'Ubuntu WSL2 du portable (dépôt apt de HashiCorp), passage de la tour en code 2 | ansible.builtin.deb822_repository demande la bibliothèque python3-debian, absente d'une Ubuntu neuve | install_python_debian: true (option officielle du module) sur chaque deb822_repository du dépôt ; tests/test_python_debian.py |

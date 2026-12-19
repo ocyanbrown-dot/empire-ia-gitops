@@ -928,6 +928,36 @@ def t_nomad_journaux_disque(racine):
     return fautes
 
 
+def t_dossier_systemd_cree(racine):
+    """[R-20] CAPA du 19/12 21:30Z : sur portable1 neuf, « Destination directory /etc/systemd/logind.conf.d does not exist »
+    (rôle alimentation_portable) ; même classe que caddy.service.d et nomad.service.d le même jour. systemd et les
+    paquets ne créent pas les dossiers de compléments (*.d) sous /etc/systemd, et copy ou template ne créent pas le
+    dossier parent. Tout fichier posé dans un tel dossier exige une tâche file state: directory de ce dossier, avant,
+    dans le même fichier de tâches."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles", "*", "tasks", "*.yml"))):
+        try:
+            taches = list(_taches_a_plat(yaml.safe_load(open(f, encoding="utf-8"))))
+        except yaml.YAMLError:
+            continue
+        crees = set()
+        for t in taches:
+            for mod in ("ansible.builtin.file", "file"):
+                m = t.get(mod)
+                if isinstance(m, dict) and m.get("state") == "directory":
+                    crees.add(str(m.get("path", "")).rstrip("/"))
+            for mod in ("ansible.builtin.template", "ansible.builtin.copy", "template", "copy"):
+                m = t.get(mod)
+                if not isinstance(m, dict):
+                    continue
+                parent = str(m.get("dest", "")).rsplit("/", 1)[0]
+                if parent.startswith("/etc/systemd/") and parent.endswith(".d") and parent not in crees:
+                    fautes.append("%s : « %s » écrit dans %s sans tâche file state: directory avant (copy et template "
+                                  "ne créent pas le dossier parent) [R-20]" % (os.path.relpath(f, racine),
+                                                                              t.get("name", "?"), parent))
+    return fautes
+
+
 def t_masque_unite_posee(racine):
     """[R-20] CAPA du 19/12 07:44Z : systemd masque une unité par un lien vers /dev/null dans /etc/systemd/system ; une
     unité que le rôle pose lui-même dans /etc/systemd/system ne peut pas être masquée (« File ... already exists ») et
@@ -1470,6 +1500,7 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
+    "dossier_systemd_cree": t_dossier_systemd_cree,
     "bascule_attente": t_bascule_attente,
     "essai_hote_non_vise": t_essai_hote_non_vise,
     "nomad_journaux_disque": t_nomad_journaux_disque,
@@ -1549,6 +1580,13 @@ def archive_racine_avec_initd(r):
         "- name: Archive\n  ansible.builtin.unarchive:\n    src: /var/tmp/x.tgz\n    dest: /\n    remote_src: true\n")
 
 
+def complement_sans_dossier(r):
+    d = os.path.join(r, "roles", "essai_complement", "tasks")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "main.yml"), "w", encoding="utf-8").write(
+        "- name: Complément\n  ansible.builtin.copy:\n    dest: /etc/systemd/logind.conf.d/x.conf\n    content: x\n")
+
+
 def unite_posee_masquee(r):
     d = os.path.join(r, "roles", "essai_masque", "tasks")
     os.makedirs(d, exist_ok=True)
@@ -1593,6 +1631,7 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("dossier_systemd_cree", "complément posé dans /etc/systemd/*.d sans créer le dossier", complement_sans_dossier),
     ("nomad_journaux_disque", "job Nomad aux journaux plus gros que son disque",
      remplacer("nomad/jobs/canari-nomad.nomad.hcl", "        max_files     = 1\n", "        max_files     = 20\n")),
     ("essai_hote_non_vise", "essai partiel sans tâche pour l'hôte jugé en échec",

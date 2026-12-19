@@ -94,7 +94,8 @@ Erreurs connues : voir la section « Erreurs connues par étape » ci-dessous (C
 ### Étape G. Poussée de Nomad client (et eau), machines nouvelles seulement
 `ansible-playbook -i inventory/hosts.yml site.yml --tags nomad --limit empire-ia-portable1[,2,3] -K` : agent Nomad
 client (classe portable, secteur seulement par ConditionACPower, réserve = 10 % du CPU) et alimentation_portable (couvercle
-fermé sur le secteur). Le tag eau ne pose rien sur un portable (le rôle eau tourne sur le VPS) : le plafond passe par la
+fermé sur le secteur). Deux passages : au premier, l'agent ne tourne pas encore et la réserve est celle de repli
+(docs/erreurs_connues/nomad.md, 19/12 21:30Z) ; le second la calcule sur cpu.totalcompute. Le tag eau ne pose rien sur un portable (le rôle eau tourne sur le VPS) : le plafond passe par la
 réserve du client Nomad. Les métadonnées dynamiques (maillage_ip) sont posées par le play « Jobs Nomad » du VPS au
 prochain ansible-pull, après la fusion.
 

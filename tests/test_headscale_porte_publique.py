@@ -122,3 +122,15 @@ def test_dossiers_des_complements_crees_avant():
         i = t.index("path: /etc/systemd/system/%s\n" % dossier)
         assert "state: directory" in t[i:i + 80]
         assert i < t.index("/etc/systemd/system/%s/" % dossier)
+
+
+def test_garde_de_classe_dossier_systemd(charger):
+    """CAPA du 19/12 21:30Z : /etc/systemd/logind.conf.d absent sur portable1 neuf (alimentation_portable)."""
+    regles = charger("ci/regles/regles.py")
+    assert regles.TESTS["dossier_systemd_cree"](RACINE) == []
+
+
+def test_adresse_publique_jamais_ecrite():
+    """policy/maillage (Issue #37) refuse toute IP publique dans la config : caddy.yml la lit sur l'interface."""
+    assert "caddy_adresse_publique" not in (_yaml("roles/headscale_serveur/defaults/main.yml") or {})
+    assert "caddy_adresse_publique:" in _texte("roles/headscale_serveur/tasks/caddy.yml")

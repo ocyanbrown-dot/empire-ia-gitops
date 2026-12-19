@@ -1,6 +1,17 @@
 ---
 # Porte publique de Headscale (19/12, oui d'Ocyan ; docs/PLAN_MAILLAGE_PORTABLES.md étape C). Paquet officiel de Caddy
 # (dépôt apt de caddyserver), Caddyfile validé par Caddy avant de remplacer l'ancien, DNAT lié à caddy.service.
+# Jamais écrite dans le dépôt (policy/maillage) : lue sur l'interface publique, pour default_bind et le DNAT.
+- name: Adresse publique lue sur l'interface publique
+  ansible.builtin.command: ip -4 -o addr show dev {{ caddy_interface_publique }} scope global
+  register: caddy_ip_lue
+  changed_when: false
+  check_mode: false
+
+- name: Adresse publique retenue (première adresse IPv4 globale)
+  ansible.builtin.set_fact:
+    caddy_adresse_publique: "{{ (caddy_ip_lue.stdout_lines | first).split()[3].split('/')[0] }}"
+
 - name: Dépôt apt officiel de Caddy
   ansible.builtin.deb822_repository:
     name: caddy-stable

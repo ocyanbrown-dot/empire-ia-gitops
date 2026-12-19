@@ -4,6 +4,14 @@
 #    sur nomad.service, règle udev qui arrête Nomad au débranchement et le relance au branchement ; le script maison
 #    nomad-alimentation est retiré le 19/12) ;
 # 2. couvercle fermé sur le secteur : le portable reste allumé (sinon il s'endort et Nomad le perd).
+# 19/12 21:30Z (portable1 neuf) : Ubuntu Server ne crée pas logind.conf.d ; copy ne crée pas le dossier parent (CAPA,
+# règle dossier_systemd_cree).
+- name: Dossier des compléments de logind
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    mode: "0755"
+
 - name: Couvercle fermé sur le secteur, le portable reste allumé
   ansible.builtin.copy:
     dest: /etc/systemd/logind.conf.d/90-empire-ia.conf

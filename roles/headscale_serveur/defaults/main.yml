@@ -31,7 +31,7 @@ headscale_cle_duree: 24h
 caddy_version: "2.11.9"
 caddy_depot: https://dl.cloudsmith.io/public/caddy/stable
 caddy_nom: "{{ maillage_nom_public }}"
-caddy_adresse_publique: 2.25.133.145
+# L'adresse publique n'est jamais écrite ici (policy/maillage, Issue #37) : caddy.yml la lit sur cette interface.
 caddy_interface_publique: eth0
 caddy_https_port: 8443
 # Aucun site HTTP ni défi HTTP-01 : ce port n'est jamais demandé au public (80 jeté sur eth0, tenu par Traefik).
