@@ -37,6 +37,14 @@ groups:
           min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : Hermes ne relit plus les sondes
+      # toutes les 30 min (heartbeat-ame, pièce maison #213). Une sonde Gatus rouge depuis 10 min devient cette alerte ;
+      # Alertmanager la porte à la route webhook de Hermes seulement quand elle est nouvelle (alertmanager.yml).
+      - alert: SondeGatusRouge
+        expr: gatus_results_endpoint_success == 0
+        for: 10m
+        labels: {severity: ticket, objectif: sondes}
+        annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} rouge depuis 10 min."}
       - alert: MemoirePresquePleine
         expr: machine:memoire:pourcent > 90
         for: 10m

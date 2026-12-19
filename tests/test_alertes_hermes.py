@@ -1,0 +1,71 @@
+"""Squelette (Ocyan 13:20 : « je veux plus d'appels, c'est du code maintenant ») : Hermes ne se réveille plus toutes les
+30 min pour relire les sondes (heartbeat-ame, pièce maison #213). Une alerte NOUVELLE d'Alertmanager le réveille par la
+route webhook officielle de Hermes ; une même alerte répétée ne réveille rien (regroupement d'Alertmanager, filtres et
+regroupement natifs de la route). Modules officiels seulement : Prometheus (règle), Alertmanager (route, récepteur),
+Hermes (plateforme webhook), sur le maillage Headscale déjà là : aucun processus ajouté.
+"""
+import os
+
+import jinja2
+import yaml
+
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def lire(chemin):
+    with open(os.path.join(RACINE, chemin), encoding="utf-8") as f:
+        return f.read()
+
+
+def alertmanager(jeton="secret-essai"):
+    t = jinja2.Template(lire("roles/verite/templates/alertmanager.yml.j2"))
+    return yaml.safe_load(t.render(
+        verite_ntfy={"url": "http://n", "topic": "t", "user": "", "mdp": ""}, verite_ntfy_tour="http://127.0.0.1:1",
+        verite_hermes_webhook_url="http://100.64.0.1:8644/webhooks/alertes", verite_hermes_webhook_jeton=jeton))
+
+
+def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
+    am = alertmanager()
+    recepteurs = {r["name"]: r for r in am["receivers"]}
+    hermes = recepteurs["hermes"]["webhook_configs"][0]
+    assert hermes["url"] == "http://100.64.0.1:8644/webhooks/alertes"
+    assert hermes["send_resolved"] is False  # une alerte qui se tait ne réveille pas le modèle
+    assert hermes["http_config"]["http_headers"]["X-Gitlab-Token"]["secrets"] == ["secret-essai"]
+    routes = am["route"]["routes"]
+    sondes = routes[0]
+    assert sondes["matchers"] == ['alertname="SondeGatusRouge"'] and sondes["receiver"] == "hermes"
+    assert not sondes.get("continue")  # Gatus prévient déjà Ocyan sur ntfy pour ses sondes
+    assert sondes["group_by"] == ["alertname"] and sondes["repeat_interval"] == "24h"
+    autres = routes[1]
+    assert autres["matchers"] == ['alertname!="Watchdog"'] and autres["receiver"] == "hermes"
+    assert autres["continue"] is True and autres["repeat_interval"] == "24h"
+    assert routes[-1] == {"receiver": "ntfy"}  # tout le reste part encore sur ntfy, comme avant
+
+
+def test_sans_jeton_aucun_recepteur_hermes_et_aucun_doublon_sur_ntfy():
+    am = alertmanager(jeton="")
+    assert "hermes" not in {r["name"] for r in am["receivers"]}
+    assert all(r.get("receiver") != "hermes" for r in am["route"]["routes"])
+    # Les sondes Gatus préviennent déjà Ocyan : leur alerte ne part pas une 2e fois sur ntfy.
+    assert am["route"]["routes"][0]["receiver"] == "silence"
+    assert {"name": "silence"} in am["receivers"]
+
+
+def test_route_webhook_de_hermes():
+    d = yaml.safe_load(lire("roles/hermes_config/defaults/main.yml"))
+    w = d["hermes_reglages"]["platforms"]["webhook"]
+    assert w["enabled"] is True
+    # Adresse du maillage seulement, jamais l'adresse publique du VPS (aucun hôte vide = toutes les interfaces).
+    assert w["extra"]["host"] == "{{ maillage_ip }}" and w["extra"]["port"] == 8644
+    r = w["extra"]["routes"]["alertes"]
+    assert r["signature"] == "gitlab" and r["secret"] == "${HERMES_WEBHOOK_ALERTES}"  # secret dans ~/.hermes/.env
+    assert {"field": "status", "equals": "firing"} in r["filters"]
+    assert r["coalesce"]["key"] == "groupKey"
+    assert r["deliver"] == "log"
+    assert "R-04" in r["prompt"]
+
+
+def test_alertmanager_vise_le_maillage_du_vps():
+    d = yaml.safe_load(lire("roles/verite/defaults/main.yml"))
+    assert d["verite_hermes_webhook_url"] == "http://{{ verite_vps_maillage }}:8644/webhooks/alertes"
+    assert d["verite_vps_maillage"] == yaml.safe_load(lire("host_vars/vps.yml"))["maillage_ip"]
