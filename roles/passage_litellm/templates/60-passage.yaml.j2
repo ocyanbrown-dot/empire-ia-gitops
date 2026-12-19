@@ -3,6 +3,8 @@
 #  - {{ passage_litellm_gatus_sante }} : le proxy répond (RÉPOND, niveau 4).
 #  - {{ passage_litellm_gatus_preuve }} : battement poussé par la preuve quand des appels passés par le proxy sont tracés dans
 #    Langfuse dans l'heure (travail réel, lu dans Langfuse et non dans le proxy). Rouge tout de suite si la preuve échoue.
+#  - {{ passage_litellm_gatus_hermes }} : fiche 126, battement poussé par la même preuve quand le plugin Langfuse officiel
+#    de Hermes a écrit au moins une génération dans l'heure (ou quand Hermes n'a ouvert aucune session).
 endpoints:
   - name: {{ passage_litellm_gatus_sante }}
     group: {{ passage_litellm_gatus_groupe }}
@@ -12,3 +14,4 @@ endpoints:
     alerts: [{type: custom, failure-threshold: 2}]
 external-endpoints:
   - {name: {{ passage_litellm_gatus_preuve }}, group: {{ passage_litellm_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ passage_litellm_gatus_battement }}}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: {{ passage_litellm_gatus_hermes }}, group: {{ passage_litellm_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: {{ passage_litellm_gatus_battement }}}, alerts: [{type: custom, failure-threshold: 1}]}

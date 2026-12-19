@@ -51,3 +51,11 @@
   chacun avec sa fiche complète, sa comparaison au marché ([R-25]) et sa carte des fonctionnalités ([R-17]).
 - Cause lue dans le code de LiteLLM v1.114.0 : aucune requête de plus de 4 messages n'est regardée ni rangée en cache
   (cache_params.max_messages, défaut 4), d'où 41 lectures servies sur 439. max_messages: null pour le cache exact.
+
+## 19/12 08:30Z : squelette, lot 13, preuve que le plugin Langfuse de Hermes écrit (fiche 126, FOCUS point 2)
+- Lu sur le VPS : Hermes appelle Claude par son abonnement direct (claude-subscription-directsdk), hors du proxy
+  LiteLLM ; seul le plugin Langfuse officiel (installé et activé) peut tracer ses tours. Allumé n'est pas EN SERVICE.
+- La preuve du passage compte les générations du plugin dans l'heure (métadonnée service = hermes-agent) avec l'heure
+  de la dernière, et pousse la sonde Gatus traces-hermes-langfuse : rouge si Hermes a ouvert une session sans trace.
+- squelette.txt dit qui remplit Langfuse (par nom) et ses plus gros groupes répétés ; une coupure de la lecture
+  (RemoteDisconnected, 02:34 ET) est réessayée une fois, puis la cause dit la page.
