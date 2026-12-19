@@ -81,6 +81,10 @@
     - name: Serveur Nomad lu (nœuds et job prefect-worker)
       ansible.builtin.shell: |
         nomad node status -verbose -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
+        echo "--- meta de chaque nœud (prefect_file, appareil)"
+        for n in $(nomad node status -quiet -address=http://{{ nomad_serveur_adresse }}:4646 2>/dev/null); do
+          echo "$n"; nomad node meta read -node-id "$n" -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
+        done
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
       register: gitops_controleur_nomad_serveur
