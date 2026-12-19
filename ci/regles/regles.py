@@ -314,7 +314,7 @@ def t_workers_prefect_nomad(racine):
                       "avant que la meta arrive)" % JOB_WORKERS)
     site = lire(racine, "site.yml")
     m = re.search(r"(?ms)^- name: Jobs Nomad .*?(?=^- name: )", site)
-    if not m or "/nomad/jobs/*.nomad.hcl" not in m.group(0) or "nomad job run -detach" not in m.group(0):
+    if not m or "/nomad/jobs/*.nomad.hcl" not in m.group(0) or not re.search(r"nomad,? job,? run,? -detach", m.group(0)):
         fautes.append("site.yml : le play « Jobs Nomad » ne soumet pas tout fichier de nomad/jobs (plan puis run) ; "
                       "le job des workers n'est jamais lancé")
     if "nomad job run" in lire(racine, "roles/nomad/tasks/main.yml"):
