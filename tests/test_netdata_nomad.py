@@ -65,5 +65,5 @@ def test_role_pose_meta_variable_et_bascule():
     assert arret["ansible.builtin.systemd_service"]["enabled"] is False
     assert "masked" not in arret["ansible.builtin.systemd_service"]
     assert "(nd_job_sert.status | default(0)) == 200" in arret["when"]
-    reprise = p["Le job netdata ne sert pas ici, l'unité reprend (réessai au passage suivant)"]
+    reprise = p["Le job netdata ne sert pas ici, l'unité reprend (réessai au prochain passage qui rejoue ce rôle)"]
     assert reprise["ansible.builtin.systemd_service"]["state"] == "started"

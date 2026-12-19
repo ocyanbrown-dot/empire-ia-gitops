@@ -56,7 +56,7 @@ def test_role_bascule_seulement_si_le_job_sert():
     masque = par_nom["Unité du paquet désactivée et masquée (le job Nomad est la seule source)"]
     assert masque["ansible.builtin.systemd_service"]["masked"] is True
     assert "(ne_job_sert.status | default(0)) == 200" in masque["when"]
-    reprise = par_nom["Le job ne sert pas ici, l'unité du paquet reprend (réessai au passage suivant)"]
+    reprise = par_nom["Le job ne sert pas ici, l'unité du paquet reprend (réessai au prochain passage qui rejoue ce rôle)"]
     assert reprise["ansible.builtin.systemd_service"]["state"] == "started"
     assert "(ne_job_sert.status | default(0)) != 200" in reprise["when"]
     assert noms.index("Unité du paquet arrêtée, le job Nomad prend le port 9100") < noms.index(
