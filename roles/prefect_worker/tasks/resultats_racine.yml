@@ -1,0 +1,194 @@
+---
+# Cloisonnement du stockage partagé des résultats de Prefect (19/12, oui écrit d'Ocyan pour sudo une fois). Importé
+# par tasks/main.yml avec l'étiquette root : seul le passage root (rôle gitops_racine, minuterie de root, --tags root)
+# joue ces tâches, jamais les passages utilisateur (--skip-tags root). Tour seulement.
+# Fonctions officielles d'OpenSSH (sshd_config(5)) : un compte système sans shell ni mot de passe, enfermé par sshd
+# (Match User, ChrootDirectory, ForceCommand internal-sftp) dans un dossier à root qui ne contient que les résultats.
+# La clé (créée par le passage utilisateur, rangée dans la variable Nomad) n'est autorisée que pour ce compte.
+# Tant que ce passage n'a pas tourné (ou la clé pas encore créée), les flux gardent leurs résultats sur la machine
+# (fuites_depot.py : « RESULTATS locaux ») : rien ne casse, la reprise marche alors sur la même machine seulement.
+
+- name: Reprise racine, sshd lit les fichiers de /etc/ssh/sshd_config.d (Include d'Ubuntu)
+  ansible.builtin.command:
+    argv: [grep, -qE, '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf', /etc/ssh/sshd_config]
+  register: prefect_resultats_include
+  changed_when: false
+  failed_when: prefect_resultats_include.rc not in [0, 1]
+  check_mode: false
+  when: inventory_hostname == 'tour'
+
+- name: Reprise racine, sans Include rien n'est posé (sshd ne lirait pas le bloc Match)
+  ansible.builtin.fail:
+    msg: "/etc/ssh/sshd_config ne lit pas /etc/ssh/sshd_config.d/*.conf : bloc Match du compte enfermé non posé"
+  when: inventory_hostname == 'tour' and prefect_resultats_include.rc | default(0) != 0
+
+# Compte système : pas de shell (nologin), pas de mot de passe (« * » : aucun mot de passe ne correspond, sans être un
+# compte verrouillé « ! »), pas de dossier personnel créé ; son dossier de départ est vu depuis l'enfermement.
+- name: Reprise racine, compte système sans shell ni mot de passe, {{ prefect_resultats_compte }}
+  ansible.builtin.user:
+    name: "{{ prefect_resultats_compte }}"
+    system: true
+    shell: /usr/sbin/nologin
+    password: "*"
+    home: "{{ prefect_resultats_dossier_sftp }}"
+    create_home: false
+    comment: "Stockage partagé des résultats de Prefect (sftp enfermé)"
+  become: true
+  register: prefect_resultats_compte_pose
+  when: inventory_hostname == 'tour'
+
+# Erreur connue (docs/erreurs_connues/prefect_worker.md) : sshd refuse la connexion si la racine de l'enfermement, ou un
+# dossier au-dessus, n'est pas à root ou est inscriptible par le groupe ou les autres.
+- name: Reprise racine, racine de l'enfermement (root:root 0755)
+  ansible.builtin.file:
+    path: "{{ prefect_resultats_chroot }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: inventory_hostname == 'tour'
+
+# En essai à blanc sur une machine neuve, le compte n'existe pas encore : le dossier qui lui appartient vient au
+# passage réel (même passage, juste après le compte).
+- name: Reprise racine, seul dossier inscriptible, au compte enfermé (0700)
+  ansible.builtin.file:
+    path: "{{ prefect_resultats_chroot }}/{{ prefect_resultats_sous_dossier }}"
+    state: directory
+    owner: "{{ prefect_resultats_compte }}"
+    group: "{{ prefect_resultats_compte }}"
+    mode: "0700"
+  become: true
+  when:
+    - inventory_hostname == 'tour'
+    - not (ansible_check_mode and prefect_resultats_compte_pose is changed)
+
+- name: Reprise racine, dossier des clés autorisées hors du compte (root:root 0755)
+  ansible.builtin.file:
+    path: "{{ prefect_resultats_cles_autorisees }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  when: inventory_hostname == 'tour'
+
+- name: Reprise racine, clé publique créée par le passage utilisateur ?
+  ansible.builtin.stat:
+    path: "{{ prefect_resultats_cle_pub }}"
+  register: prefect_resultats_pub_racine
+  become: true
+  when: inventory_hostname == 'tour'
+
+- name: Reprise racine, clé publique lue
+  ansible.builtin.slurp:
+    src: "{{ prefect_resultats_cle_pub }}"
+  register: prefect_resultats_pub_lue
+  become: true
+  when: inventory_hostname == 'tour' and prefect_resultats_pub_racine.stat.exists | default(false)
+
+# Même restriction que la clé de restic_sauvegarde : restrict (aucun tunnel, terminal ni transfert), depuis le maillage
+# et la tour seulement. À root, en 0644 : le compte enfermé ne peut ni la lire depuis l'enfermement ni la changer.
+- name: Reprise racine, clé autorisée pour le compte enfermé seulement
+  ansible.builtin.copy:
+    dest: "{{ prefect_resultats_cles_autorisees }}/{{ prefect_resultats_compte }}"
+    content: |
+      restrict,from="{{ prefect_resultats_depuis }}" {{ prefect_resultats_pub_lue.content | b64decode | trim }}
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  when: inventory_hostname == 'tour' and prefect_resultats_pub_lue is not skipped
+
+- name: Reprise racine, clé pas encore créée (posée au prochain passage root, flux en résultats locaux d'ici là)
+  ansible.builtin.debug:
+    msg: "{{ prefect_resultats_cle_pub }} absente : le passage utilisateur de la tour la crée ; autorisée au prochain passage root"
+  when: inventory_hostname == 'tour' and not prefect_resultats_pub_racine.stat.exists | default(false)
+
+# Le bloc seul est d'abord essayé par sshd (validate, fichier jamais posé s'il est refusé), puis la configuration entière
+# (sshd -t lit tous les fichiers inclus). Refusée : l'ancien fichier revient (ou le nouveau part) avant l'échec, pour
+# que sshd ne redémarre jamais sur une configuration invalide. sshd -t demande root (clés d'hôte).
+- name: Reprise racine, bloc Match du compte enfermé
+  become: true
+  when: inventory_hostname == 'tour'
+  block:
+    - name: Reprise racine, bloc Match posé dans sshd_config.d (essayé seul par sshd -t avant d'être posé)
+      ansible.builtin.template:
+        src: sshd_prefect_resultats.conf.j2
+        dest: "{{ prefect_resultats_sshd_conf }}"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: /usr/sbin/sshd -t -f %s
+      register: prefect_resultats_sshd
+
+    # À chaque passage root, pas seulement quand le bloc change : un autre fichier de sshd changé est vu aussi.
+    - name: Reprise racine, configuration entière de sshd valide (sshd -t)
+      ansible.builtin.command:
+        argv: [/usr/sbin/sshd, -t]
+      changed_when: false
+      check_mode: false
+  rescue:
+    - name: Reprise racine, ancien bloc remis (configuration entière refusée)
+      ansible.builtin.copy:
+        src: "{{ prefect_resultats_sshd.backup_file }}"
+        dest: "{{ prefect_resultats_sshd_conf }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when: prefect_resultats_sshd.backup_file | default('') | length > 0
+
+    - name: Reprise racine, nouveau bloc retiré (aucun ancien, configuration entière refusée)
+      ansible.builtin.file:
+        path: "{{ prefect_resultats_sshd_conf }}"
+        state: absent
+      when:
+        - prefect_resultats_sshd is changed
+        - prefect_resultats_sshd.backup_file | default('') | length == 0
+
+    - name: Reprise racine, échec dit en clair (sshd garde sa configuration d'avant)
+      ansible.builtin.fail:
+        msg: "Bloc Match de {{ prefect_resultats_compte }} refusé par sshd -t : configuration d'avant gardée, rien rechargé"
+
+# Ubuntu 24.04 : ssh peut être lancé par son socket (ssh.socket). try-reload-or-restart relit la configuration si sshd
+# tourne et ne fait rien sinon (il la lira à son prochain départ) ; jamais d'arrêt de sshd.
+- name: Reprise racine, sshd relit sa configuration (seulement si le bloc a changé)
+  ansible.builtin.command:
+    argv: [systemctl, try-reload-or-restart, ssh.service]
+  become: true
+  changed_when: true
+  when: inventory_hostname == 'tour' and prefect_resultats_sshd is changed
+
+# Preuve par sshd lui-même (sshd -T -C : réglages effectifs pour une connexion de ce compte depuis le maillage).
+# Un AllowUsers/DenyUsers de sshd_config qui écarterait le compte est dit ici, au lieu d'un refus muet à la connexion.
+- name: Reprise racine, réglages effectifs de sshd pour le compte enfermé
+  ansible.builtin.command:
+    argv: [/usr/sbin/sshd, -T, -C, "user={{ prefect_resultats_compte }},host=tour,addr=100.64.0.2"]
+  register: prefect_resultats_effectif
+  changed_when: false
+  check_mode: false
+  become: true
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+- name: Reprise racine, compte enfermé, sftp seul, aucun tunnel ni terminal (lu dans sshd -T)
+  ansible.builtin.assert:
+    that:
+      - ("chrootdirectory " ~ prefect_resultats_chroot) in prefect_resultats_effectif.stdout_lines
+      - "'forcecommand internal-sftp' in prefect_resultats_effectif.stdout_lines"
+      - "'allowtcpforwarding no' in prefect_resultats_effectif.stdout_lines"
+      - "'permittty no' in prefect_resultats_effectif.stdout_lines"
+      - "'permittunnel no' in prefect_resultats_effectif.stdout_lines"
+      - "'x11forwarding no' in prefect_resultats_effectif.stdout_lines"
+      - "'allowagentforwarding no' in prefect_resultats_effectif.stdout_lines"
+      - ("authorizedkeysfile " ~ prefect_resultats_cles_autorisees ~ "/%u") in prefect_resultats_effectif.stdout_lines
+      # sshd -T écrit une ligne par entrée d'AllowUsers et de DenyUsers (« allowusers <motif> »).
+      - prefect_resultats_allow | length == 0 or prefect_resultats_allow | select('match', prefect_resultats_motif) | list | length > 0
+      - prefect_resultats_deny | select('match', prefect_resultats_motif) | list | length == 0
+    fail_msg: "sshd ne donne pas au compte {{ prefect_resultats_compte }} l'enfermement voulu (ou l'écarte par AllowUsers/DenyUsers)"
+  vars:
+    prefect_resultats_allow: "{{ prefect_resultats_effectif.stdout_lines | select('match', '^allowusers ') | map('regex_replace', '^allowusers ', '') | list }}"
+    prefect_resultats_deny: "{{ prefect_resultats_effectif.stdout_lines | select('match', '^denyusers ') | map('regex_replace', '^denyusers ', '') | list }}"
+    prefect_resultats_motif: "^(\\*|{{ prefect_resultats_compte }})(@.*)?$"
+  when: inventory_hostname == 'tour' and not ansible_check_mode

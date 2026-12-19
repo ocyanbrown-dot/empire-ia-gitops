@@ -1,0 +1,100 @@
+# Workers Prefect hors Nomad et doubles workers du portable (19/12, coordination 01:49Z, [R-18], nomad #28775).
+# Règles du rôle verite (/tmp/regles_verite.yml), jouées par promtool dans la barrière 1 (ci/verifs.sh promtool).
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  # Seuls des workers « -nomad » en ligne : la sonde passe, aucune alerte ; un seul prefect.exe sur le portable.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '1x15'
+      - series: 'probe_failed_due_to_regex{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '0x15'
+      - series: 'windows_process_info{job="windows",machine="portable",process="prefect",process_id="4100"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PrefectWorkerHorsNomad
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: PrefectWorkersIllisibles
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PortableDeuxWorkersPrefect
+        exp_alerts: []
+  # Un worker hors Nomad (ex. tour-1) apparaît à la 3e minute : la sonde échoue par le motif ; alerte 2 min plus tard,
+  # pas avant. La sonde lit quand même la liste : « illisible » ne sonne pas.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '1 1 1 0 0 0 0 0 0 0'
+      - series: 'probe_failed_due_to_regex{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '0 0 0 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PrefectWorkerHorsNomad
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: PrefectWorkerHorsNomad
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: workers-nomad, job: prefect-workers, instance: prefect-workers-eau}
+            exp_annotations:
+              summary: >-
+                Prefect : un worker en ligne du pool eau n'a pas été posé par Nomad (nom sans « -nomad ») depuis 2 min.
+                Liste : interface de Prefect, pool eau, onglet Workers.
+      - eval_time: 9m
+        alertname: PrefectWorkersIllisibles
+        exp_alerts: []
+  # Serveur Prefect muet : la liste ne se lit plus (échec sans motif) ; l'alerte « illisible » sonne après 10 min.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '0x15'
+      - series: 'probe_failed_due_to_regex{job="prefect-workers",instance="prefect-workers-eau"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PrefectWorkersIllisibles
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: PrefectWorkersIllisibles
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: workers-nomad, job: prefect-workers, instance: prefect-workers-eau}
+            exp_annotations:
+              summary: >-
+                Prefect : la liste des workers du pool eau ne se lit plus depuis 10 min (serveur ou API) ; les workers
+                hors Nomad ne sont plus surveillés.
+      - eval_time: 11m
+        alertname: PrefectWorkerHorsNomad
+        exp_alerts: []
+  # Portable, nomad #28775 : l'ancien prefect.exe (PID 4100) reste vivant quand Nomad lance le nouveau (PID 5200) à la
+  # 2e minute. Deux workers pendant 3 min = alerte ; les processus python (flux) ne comptent pas.
+  - interval: 1m
+    input_series:
+      - series: 'windows_process_info{job="windows",machine="portable",process="prefect",process_id="4100"}'
+        values: '1x10'
+      - series: 'windows_process_info{job="windows",machine="portable",process="prefect",process_id="5200"}'
+        values: '_ _ 1x8'
+      - series: 'windows_process_info{job="windows",machine="portable",process="python",process_id="7000"}'
+        values: '1x11'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PortableDeuxWorkersPrefect
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: PortableDeuxWorkersPrefect
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: workers-nomad, machine: portable}
+            exp_annotations:
+              summary: "Portable : 2 workers Prefect tournent à la fois depuis 3 min (processus prefect.exe) ; un ancien n'a pas été arrêté par Nomad (#28775)."
+  # Bascule normale : l'ancien worker s'arrête 2 min après l'arrivée du nouveau (kill_timeout) : aucune alerte.
+  - interval: 1m
+    input_series:
+      - series: 'windows_process_info{job="windows",machine="portable",process="prefect",process_id="4100"}'
+        values: '1 1 1 1'
+      - series: 'windows_process_info{job="windows",machine="portable",process="prefect",process_id="5200"}'
+        values: '_ _ 1x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: PortableDeuxWorkersPrefect
+        exp_alerts: []
