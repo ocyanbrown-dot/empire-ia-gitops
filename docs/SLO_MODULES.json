@@ -11275,6 +11275,7 @@
   {
    "numero": 317,
    "module": "Mesure du processeur par unité (systemd-cgtop + compte « Consumed » du journal)",
+   "retire": "Ocyan 19/12 16:01Z : « règle moi ça. Et en autant que ya pas de homemade et que du officiel, bat les couilles. Donc oui. » eau_cause.py retiré (PR 551) ; la part de processeur de chaque unité et de chaque conteneur est lue par cAdvisor (fiche 583) dans Prometheus.",
    "depot": "systemd (systemd-cgtop, journald) + procps top",
    "decision": "décidé",
    "cle_sonde": "mesure",
