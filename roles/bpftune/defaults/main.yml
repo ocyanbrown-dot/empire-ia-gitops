@@ -4,5 +4,5 @@
 # sur le VPS (issue #121). Installé seulement si son empreinte est celle figée ici ; vide = l'empreinte est lue et écrite
 # dans etat/bpftune_archive.txt, rien n'est installé (1er passage), puis figée par commit.
 bpftune_archive: "/home/{{ utilisateur }}/empire-ia/staging/bpftune/bpftune-d5d9f60-noble.tgz"
-bpftune_archive_sha256: ""
+bpftune_archive_sha256: "aee7ab377e63a5b66e0c86c360c299c88139edaf9bd075862f7c2c251e506f29"  # lue sur le VPS le 19/12 06:38Z (etat/bpftune_archive.txt)
 bpftune_archive_preuve: "/home/{{ utilisateur }}/empire-ia/etat/bpftune_archive.txt"
