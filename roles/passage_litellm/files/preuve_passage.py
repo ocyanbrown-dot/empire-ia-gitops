@@ -3,7 +3,7 @@
 
 Ce que la preuve lit, chacun à sa source :
   1. le proxy répond (GET /health/liveliness) et son cache répond (GET /cache/ping) : niveau RÉPOND ;
-  2. Langfuse (le Langfuse de la tour, par le tunnel) : les générations écrites par LiteLLM dans la fenêtre, et parmi
+  2. Langfuse (le Langfuse v4 de la tour, par le tunnel, API Observations v2) : les générations écrites par LiteLLM dans la fenêtre, et parmi
      elles celles servies par le cache (métadonnée cache_hit posée par LiteLLM) = appels de modèle évités ;
   3. Redis (conteneur du cache) : succès et échecs de lecture depuis son démarrage.
 Vert (battement Gatus) seulement si le proxy répond ET au moins un appel passé par lui est tracé dans Langfuse dans la
@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -36,18 +37,26 @@ def lire_json(url, entetes=None, delai=10):
         return r.status, json.loads(r.read().decode() or "{}")
 
 
+def meta_de(obs):
+    """Métadonnées d'une observation : l'API v2 peut les rendre en texte JSON brut."""
+    meta = obs.get("metadata") or {}
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except ValueError:
+            return {}
+    return meta if isinstance(meta, dict) else {}
+
+
 def de_litellm(obs):
     """Une génération écrite par le rappel Langfuse de LiteLLM (nom ou métadonnées posés par LiteLLM)."""
     nom = str(obs.get("name") or "")
-    meta = obs.get("metadata") or {}
-    if not isinstance(meta, dict):
-        return False
+    meta = meta_de(obs)
     return nom.startswith("litellm") or any(str(k).startswith(("litellm", "hidden_params")) for k in meta)
 
 
 def servie_par_cache(obs):
-    meta = obs.get("metadata") or {}
-    v = meta.get("cache_hit") if isinstance(meta, dict) else None
+    v = meta_de(obs).get("cache_hit")
     return v is True or str(v).lower() == "true"
 
 
@@ -70,18 +79,29 @@ def juger(proxy_ok, appels, total=None):
     return False, "aucun appel passé par le proxy tracé dans Langfuse dans l'heure"
 
 
-def langfuse_generations(base, depuis):
+def langfuse_generations(base, depuis, jusqua=None):
+    """Générations de la fenêtre, par l'API officielle Observations v2 de Langfuse (/api/public/v2/observations).
+    Langfuse v4 (mode events_only, défaut) répond 404 sur l'ancienne GET /api/public/observations : c'est pourquoi la
+    preuve restait « illisible (HTTPError) » (guide officiel « upgrade v3 to v4 », 19/12). Pagination par meta.cursor ;
+    une page vide avec un curseur n'est pas la fin."""
     pub, sec = os.environ.get("LANGFUSE_PUBLIC_KEY", ""), os.environ.get("LANGFUSE_SECRET_KEY", "")
     if not (pub and sec):
         raise RuntimeError("clés Langfuse absentes du VPS")
     auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
-    tout = []
-    for page in range(1, PAGES_MAX + 1):
-        q = urllib.parse.urlencode({"type": "GENERATION", "fromStartTime": depuis, "limit": 100, "page": page})
-        _, d = lire_json("%s/api/public/observations?%s" % (base.rstrip("/"), q), auth, 20)
-        lot = d.get("data") or []
-        tout += lot
-        if len(lot) < 100:
+    jusqua = jusqua or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tout, curseur = [], None
+    for _ in range(PAGES_MAX):
+        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": "core,basic,metadata",
+             "limit": 1000}
+        if curseur:
+            q["cursor"] = curseur
+        try:
+            _, d = lire_json("%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q)), auth, 20)
+        except urllib.error.HTTPError as x:
+            raise RuntimeError("Langfuse HTTP %d sur /api/public/v2/observations" % x.code) from x
+        tout += d.get("data") or []
+        curseur = (d.get("meta") or {}).get("cursor")
+        if not curseur:
             break
     return tout
 

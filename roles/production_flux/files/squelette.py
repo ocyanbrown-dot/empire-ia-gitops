@@ -7,7 +7,7 @@ Colle, rien d'inventé : ce script ne fait que compter, dans les journaux des mo
      (monitor_script : le modèle ne part que si le script voit un changement), soit un MODÈLE À CHAQUE PASSAGE (même consigne
      relancée : appel répété par définition, à transformer en code).
   2. La porte LLM (porte/logs/porte.jsonl) : appels par jour.
-  3. Langfuse (tour) : générations par jour, et appels répétés (rapport appels_repetes.py, même dossier).
+  3. Langfuse v4 (tour, API Observations v2) : générations par jour, et appels répétés (appels_repetes.py, même dossier).
   4. Prefect (serveur de la tour) : exécutions des tâches « muscle-* » servies par le cache INPUTS (état Cached) sur 7 jours,
      c'est-à-dire des appels de modèle remplacés par un résultat déjà calculé.
 
@@ -34,10 +34,6 @@ H = os.path.join(HOME, ".hermes")
 SORTIE = os.path.join(E, "etat/squelette")
 API = os.environ.get("PREFECT_API_URL", "http://127.0.0.1:4200/api")
 JOURS = 7
-REQ_JOUR = """SELECT toString(toDate(start_time)) AS j, count() AS n FROM observations
-WHERE type = 'GENERATION' AND start_time > now() - INTERVAL %d DAY GROUP BY j ORDER BY j FORMAT JSONEachRow""" % JOURS
-
-
 def jours_recents(maintenant):
     return [(maintenant.date() - datetime.timedelta(days=i)).isoformat() for i in range(JOURS - 1, -1, -1)]
 
@@ -129,24 +125,27 @@ def porte_par_jour(lignes):
     return n
 
 
-def langfuse_par_jour():
-    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "tour", "docker", "exec", "-i",
-           "langfuse-clickhouse-1", "sh", "-c",
-           'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD"']
-    try:
-        r = subprocess.run(cmd, input=REQ_JOUR, capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return Counter(), "Langfuse injoignable (%s)" % type(e).__name__
-    if r.returncode != 0:
-        return Counter(), "Langfuse code %d" % r.returncode
+def generations_par_jour(observations):
+    """Générations Langfuse par jour local (startTime de l'API Observations v2, en UTC)."""
     n = Counter()
-    for l in r.stdout.splitlines():
+    for o in observations:
+        t = str(o.get("startTime") or o.get("start_time") or "")
         try:
-            d = json.loads(l)
-            n[d["j"]] = int(d["n"])
-        except (ValueError, KeyError):
-            pass
-    return n, None
+            d = datetime.datetime.fromisoformat(t.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        n[(d.astimezone() if d.tzinfo else d).date().isoformat()] += 1
+    return n
+
+
+def porte_appelants(lignes, jour):
+    """Appels d'inférence de la porte du jour donné, par appelant (pour savoir d'où vient le compte du jour)."""
+    n = Counter()
+    for d in lignes:
+        ts = str(d.get("ts") or d.get("t") or d.get("date") or "")
+        if ts[:10] == jour and d.get("inference", True):
+            n[d.get("appelant") or d.get("caller") or "inconnu"] += 1
+    return n
 
 
 def prefect_caches(depuis):
@@ -173,11 +172,15 @@ def rapport():
     s_tout, s_cron, s_job, c2 = sessions_hermes(jours[0])
     lignes, c3 = appels_repetes.lire_porte()
     po = porte_par_jour(lignes)
-    lf, c4 = langfuse_par_jour()
+    t0 = m.timestamp()
+    obs, c4 = appels_repetes.generations(appels_repetes.iso(t0 - JOURS * 86400), appels_repetes.iso(t0),
+                                         "core,basic,io,model")
+    lf = generations_par_jour(obs)
     caches, muscles, c5 = prefect_caches((m - datetime.timedelta(days=JOURS)).isoformat())
-    rep_lf, c6 = appels_repetes.langfuse()
-    rep_po = appels_repetes.porte(lignes, m.timestamp())
-    causes = [c for c in (c1, c2, c3, c4, c5, None if c4 else c6) if c]
+    rep_lf = appels_repetes.grouper(obs)
+    rep_po = appels_repetes.porte(lignes, t0)
+    qui = porte_appelants(lignes, jours[-1])
+    causes = [c for c in (c1, c2, c3, c4, c5) if c]
 
     for c in cr:
         c["appels_7j"] = s_job[c["id"]] if c["genre"] != "code" else 0
@@ -190,6 +193,7 @@ def rapport():
          "  jour        Hermes (dont cron)   porte   Langfuse"]
     for j in jours:
         t.append("  %s  %6d (%4d)        %6d   %6d" % (j, s_tout[j], s_cron[j], po[j], lf[j]))
+    t.append("  porte du %s par appelant : %s" % (jours[-1], ", ".join("%s %d" % kv for kv in qui.most_common()) or "aucun"))
     t += ["",
           "Tâches planifiées d'Hermes (%d actives), appels de modèle réels sur 7 jours (sessions cron de state.db) :" % len(cr)]
     for c in sorted(cr, key=lambda c: -c["appels_7j"]):
@@ -212,7 +216,7 @@ def rapport():
     for c in causes:
         t.append("NON LU : " + c)
     res = {"date": m.isoformat(timespec="seconds"), "jours": {j: {"hermes": s_tout[j], "hermes_cron": s_cron[j],
-           "porte": po[j], "langfuse": lf[j]} for j in jours}, "crons": cr, "cache_prefect": caches,
+           "porte": po[j], "langfuse": lf[j]} for j in jours}, "porte_appelants_jour": dict(qui), "crons": cr, "cache_prefect": caches,
            "muscles": muscles, "repetes_langfuse": len(rep_lf), "repetes_porte": len(rep_po), "groupes_porte": rep_po[:20],
            "causes": causes}
     os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
@@ -240,6 +244,11 @@ def tester():
                         {"ts": "2026-12-16T03:00:00", "inference": False}])
     if p["2026-12-17"] != 2 or p["2026-12-16"] != 1:
         ko.append("porte:%s" % dict(p))
+    if generations_par_jour([{"startTime": "2026-12-17T12:00:00Z"}]).get("2026-12-17") != 1:
+        ko.append("langfuse_jour")
+    if porte_appelants([{"ts": "2026-12-17T01:00:00", "appelant": "a"}, {"ts": "2026-12-17T02:00:00"}], "2026-12-17") \
+            != {"a": 1, "inconnu": 1}:
+        ko.append("appelants")
     if len(jours_recents(m)) != 7 or jours_recents(m)[-1] != "2026-12-17":
         ko.append("jours")
     print("SQUELETTE_OK" if not ko else "SQUELETTE_KO " + " ".join(ko))
