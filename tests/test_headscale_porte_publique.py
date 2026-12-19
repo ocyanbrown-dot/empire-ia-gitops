@@ -156,5 +156,5 @@ def test_connexion_jamais_en_extra_vars(charger):
     regles = charger("ci/regles/regles.py")
     assert regles.TESTS["connexion_jamais_en_extra_vars"](RACINE) == []
     hv = _yaml("host_vars/empire-ia-portable2.yml") or {}
-    assert hv.get("ansible_host") == "192.168.0.98"
+    assert hv.get("ansible_host") == hv.get("maillage_ip") == "100.64.0.5"  # inscrit 23:01Z
     assert (_yaml("host_vars/empire-ia-portable3.yml") or {}).get("ansible_host") == "192.168.0.214"
