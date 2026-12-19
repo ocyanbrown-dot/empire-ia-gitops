@@ -1,0 +1,181 @@
+# Charte v2 (issue #238) : niveaux de module calculés par Prometheus, testés par promtool (outil officiel).
+# Règles rendues depuis roles/verite/templates/regles_niveaux.yml.j2 et docs/SLO_MODULES.json (ci/verifs.sh promtool).
+rule_files: [/tmp/regles_niveaux.yml]
+evaluation_interval: 30s
+tests:
+  # Module 20, cas du 18/12 22:52 : le worker de la tour était noté EN SERVICE alors qu'il était arrêté (SLO sur
+  # 30 jours sans événement lu comme tenu). Nomad dit 0 allocation en cours : le module s'arrête à INSTALLÉ, même avec
+  # un budget d'erreur plein et un canari passé.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x200'
+      - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
+        values: '0x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
+      - series: 'up{job="prefect"}'
+        values: '1x200'
+      - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
+        values: '0+1x200'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '0.99x200'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '0x200'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 2
+      - expr: empire:module:illisible{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="20"}'
+            value: 0
+  # Module 20 qui tourne vraiment : EN SERVICE seulement après une heure entière de preuve 5 (R6, remontée), et la
+  # descente se voit au même cycle : l'allocation tombe à 0 à 90 min, le niveau tombe à 2 et ModuleDescend part.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x240'
+      - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
+        values: '1x179 0x60'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x240'
+      - series: 'up{job="prefect"}'
+        values: '1x240'
+      - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
+        values: '0+1x240'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '0.99x240'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '0x240'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 40m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 4
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 5
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 2
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ModuleDescend
+        exp_alerts:
+          - exp_labels: {numero: "20", module: "Prefect worker tour-1, pool « tour »", severity: page, objectif: charte}
+            exp_annotations:
+              summary: >-
+                Prefect worker tour-1, pool « tour » (module 20) vient de descendre au niveau 2
+                (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE).
+  # R3 : SLO sans aucun événement dans l'heure (NaN) = travail illisible, jamais tenu. Le worker reste à RÉPOND et la
+  # charte dit quelle preuve manque (5).
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x200'
+      - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
+        values: '1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
+      - series: 'up{job="prefect"}'
+        values: '1x200'
+      - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
+        values: '0+1x200'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '1x200'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: 'NaN+0x200'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 4
+      - expr: empire:module:illisible{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="20"}'
+            value: 5
+  # R3 : Prometheus ne lit pas Nomad (aucune série up{job="nomad"}) : INSTALLÉ est illisible, le module reste DÉCIDÉ,
+  # jamais plus haut par défaut.
+  - interval: 30s
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 1
+      - expr: empire:module:illisible{numero="20"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="20"}'
+            value: 2
+  # Module 290, cas du 18/12 22:52 : « trois serveurs Nomad » noté RÉPOND (sondes trouvées par le nom) alors que
+  # Raft n'a qu'un votant. La preuve nommée (nomad_raft_peers, 3 copies) le laisse à DÉCIDÉ.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x60'
+      - series: 'up{job="nomad",machine="vps"}'
+        values: '1x60'
+      - series: 'nomad_raft_peers{machine="tour"}'
+        values: '1x60'
+      - series: 'nomad_raft_state_leader{machine="tour"}'
+        values: '1x60'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="290"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="290",module="Nomad : trois serveurs (tour, VPS, portable)"}'
+            value: 1
+      - expr: empire:modules:par_niveau{niveau="5"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'empire:modules:par_niveau{niveau="5"}'
+            value: 0
+  # DÉGRADÉ (hors échelle) : le worker tourne et son travail est lisible, mais le budget d'erreur est épuisé. Il reste
+  # RÉPOND, compté DÉGRADÉ, jamais EN SERVICE.
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x200'
+      - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
+        values: '1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
+      - series: 'up{job="prefect"}'
+        values: '1x200'
+      - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
+        values: '0+1x200'
+      - series: 'slo:period_error_budget_remaining:ratio{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '-0.2x200'
+      - series: 'slo:sli_error:ratio_rate1h{sloth_service="prefect-worker-tour",sloth_slo="prefect-worker-tour-termine"}'
+        values: '0.05x200'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 4
+      - expr: empire:module:degrade{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:degrade{numero="20"}'
+            value: 1
+      - expr: empire:modules:degrades
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:modules:degrades'
+            value: 1

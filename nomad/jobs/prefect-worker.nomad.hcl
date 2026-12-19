@@ -14,6 +14,14 @@
 # imposée (scan TruffleHog quotidien d'abord) y est déposé ; tout worker posé par Nomad l'écoute, sauf celui du VPS, que
 # le plafond d'Ocyan garde sous 30 % (18/12 19:23Z, [R-12]) : le groupe « vps » garde sa file et commun seulement.
 
+# Reprise (19/12, coordination 01:49Z) : chaque groupe donne aux flux le battement de cœur de Prefect (60 s, lu par
+# l'automatisation reprise-sans-battement-vers-crashed du rôle verite), la persistance des résultats et l'adresse du
+# stockage partagé des résultats (sftp vers la tour) ; la clé SSH arrive par la variable Nomad nomad/jobs/prefect-worker,
+# donnée au worker dans son environnement (EMPIRE_RESULTATS_CLE_B64). Cloisonnement (19/12) : la clé n'ouvre que le
+# compte système prefect-resultats de la tour, enfermé par sshd (ChrootDirectory /srv/prefect-resultats, ForceCommand
+# internal-sftp, rôle prefect_worker tasks/resultats_racine.yml, passage root) ; /resultats est le chemin vu dans
+# l'enfermement. Tant que le passage root n'a pas posé ce compte, la connexion échoue et les flux gardent leurs
+# résultats sur la machine (fuites_depot.py), sans échec.
 # vps : job system, le VPS garde son propre worker (groupe « vps », sa file et commun seulement, limite 1) ([F-18]).
 job "prefect-worker" {
   datacenters = ["empire"]
@@ -57,6 +65,31 @@ job "prefect-worker" {
         HOME                               = "/home/godadmin"
         PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
+        PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
+        EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
+      }
+
+      # Reprise : clé SSH du stockage partagé des résultats (dossier de la tour, sftp), rangée par la tour dans la
+      # variable Nomad nomad/jobs/prefect-worker (rôle prefect_worker), jamais dans Git. Donnée au worker par son
+      # environnement (base64), pas par un fichier : un fichier rendu par Nomad appartient à l'agent (root) et le worker
+      # (godadmin) ne pourrait pas le lire en 0600. Le fichier d'environnement reste à root en 0600 (Nomad le lit seul ;
+      # le dossier des secrets de raw_exec est ouvert à tous). Le flux écrit la clé en 0600 dans le profil du compte
+      # qui le lance. Essai local Nomad 1.10.5 (19/12) : clé rendue octet pour octet ; sans variable, la tâche démarre.
+      # nomadVarExists ne bloque pas : sans la variable, rien n'est donné, le worker démarre quand même et les flux
+      # gardent leurs résultats sur la machine. change_mode noop : jamais de redémarrage du worker pour la clé (il
+      # couperait les flux en cours, la chaîne du Reel comprise) ; une clé arrivée après le démarrage sert au suivant.
+      template {
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/prefect-worker" -}}{{- with nomadVar "nomad/jobs/prefect-worker" -}}
+        EMPIRE_RESULTATS_CLE_B64={{ .cle_resultats.Value | base64Encode }}
+        {{- end -}}{{- end }}
+        EOT
+        destination = "secrets/resultats.env"
+        env         = true
+        perms       = "0600"
+        change_mode = "noop"
       }
 
       config {
@@ -102,6 +135,31 @@ job "prefect-worker" {
         HOME                               = "/home/godadmin"
         PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
+        PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
+        EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
+      }
+
+      # Reprise : clé SSH du stockage partagé des résultats (dossier de la tour, sftp), rangée par la tour dans la
+      # variable Nomad nomad/jobs/prefect-worker (rôle prefect_worker), jamais dans Git. Donnée au worker par son
+      # environnement (base64), pas par un fichier : un fichier rendu par Nomad appartient à l'agent (root) et le worker
+      # (godadmin) ne pourrait pas le lire en 0600. Le fichier d'environnement reste à root en 0600 (Nomad le lit seul ;
+      # le dossier des secrets de raw_exec est ouvert à tous). Le flux écrit la clé en 0600 dans le profil du compte
+      # qui le lance. Essai local Nomad 1.10.5 (19/12) : clé rendue octet pour octet ; sans variable, la tâche démarre.
+      # nomadVarExists ne bloque pas : sans la variable, rien n'est donné, le worker démarre quand même et les flux
+      # gardent leurs résultats sur la machine. change_mode noop : jamais de redémarrage du worker pour la clé (il
+      # couperait les flux en cours, la chaîne du Reel comprise) ; une clé arrivée après le démarrage sert au suivant.
+      template {
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/prefect-worker" -}}{{- with nomadVar "nomad/jobs/prefect-worker" -}}
+        EMPIRE_RESULTATS_CLE_B64={{ .cle_resultats.Value | base64Encode }}
+        {{- end -}}{{- end }}
+        EOT
+        destination = "secrets/resultats.env"
+        env         = true
+        perms       = "0600"
+        change_mode = "noop"
       }
 
       config {
@@ -132,7 +190,11 @@ job "prefect-worker" {
     }
 
     task "prefect" {
-      driver       = "raw_exec"
+      driver = "raw_exec"
+      # Erreur connue nomad #13430 (docs/erreurs_connues/nomad.md, ligne 4) : sous Windows, le signal d'arrêt par défaut
+      # n'est pas suivi ; contournement du mainteneur, SIGINT (envoyé en CTRL_BREAK au processus). Le worker s'arrête
+      # alors proprement au drain (batterie) ou à une nouvelle version du job.
+      kill_signal  = "SIGINT"
       kill_timeout = "60s"
 
       # Compte SYSTEM (celui de l'agent Nomad du portable) : son profil Prefect (rôle portable_windows) donne l'adresse
@@ -143,6 +205,23 @@ job "prefect-worker" {
         PATH               = "C:\\empire-ia\\outils\\mingit\\cmd;C:\\empire-ia\\uv\\bin;C:\\Windows\\System32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0"
         EMPIRE_TRUFFLEHOG  = "C:\\empire-ia\\outils\\trufflehog\\trufflehog.exe"
         EMPIRE_GIT_DOSSIER = "C:\\empire-ia\\outils\\mingit\\cmd"
+        PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
+        PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
+        EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
+        EMPIRE_RESULTATS_DOSSIER           = "/resultats"
+        EMPIRE_RESULTATS_UTILISATEUR       = "prefect-resultats"
+      }
+
+      # Reprise : même clé que les groupes Linux, par l'environnement (voir le groupe linux).
+      template {
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/prefect-worker" -}}{{- with nomadVar "nomad/jobs/prefect-worker" -}}
+        EMPIRE_RESULTATS_CLE_B64={{ .cle_resultats.Value | base64Encode }}
+        {{- end -}}{{- end }}
+        EOT
+        destination = "secrets/resultats.env"
+        env         = true
+        change_mode = "noop"
       }
 
       config {

@@ -1,5 +1,5 @@
 {
-  "note": "Lots de Molecule (Ocyan 17/12 18:40Z « comment l'avancement pour être encore optimisé ? »). Une PR ne rejoue que les lots dont un rôle ou un fichier a changé, chacun sur son runner, en même temps. Un push sur main rejoue TOUJOURS tout, en un seul passage, comme avant : la branche valide n'avance que sur l'essai complet. Les rôles qui se lisent l'un l'autre restent dans le même lot. Tout fichier qui n'est pas listé ici mais que Molecule lit (molecule/, requirements.yml, ansible.cfg, ce workflow) rejoue tous les lots.",
+  "note": "Lots de Molecule (Ocyan 17/12 18:40Z « comment l'avancement pour être encore optimisé ? »). Une PR ne rejoue que les lots dont un rôle ou un fichier a changé, chacun sur son runner, en même temps. Un push sur main rejoue TOUJOURS tous les lots, chacun sur son runner, en même temps (19/12, issue #219) : la branche valide n'avance que quand tous sont verts. Les rôles qui se lisent l'un l'autre restent dans le même lot. Tout fichier qui n'est pas listé ici mais que Molecule lit (molecule/, requirements.yml, ansible.cfg, ce workflow) rejoue tous les lots.",
   "lots": {
     "noyau": {"roles": ["node_exporter", "atop", "falco"], "chemins": []},
     "outils": {"roles": ["modules_retires", "onwatch", "models_dev", "gitops_racine", "coordination_github"], "chemins": []},

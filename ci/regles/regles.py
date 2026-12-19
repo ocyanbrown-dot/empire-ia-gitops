@@ -673,8 +673,8 @@ HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 15  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12) ; elle ne peut que descendre
 HORS_NOMAD_RECLASSES = "ci/regles/hors_nomad_reclasses.txt"
-RECLASSES_MAX = 9  # [R-23] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; elle ne peut que descendre
-# [R-23] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
+RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; elle ne peut que descendre
+# [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
 # (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
 RE_SOCLE = re.compile(r"^(nomad\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
@@ -720,15 +720,15 @@ def t_nomad_par_defaut(racine):
 
 
 def t_hors_nomad_exception(racine):
-    """[R-18] point 2, resserré par [F-27] [R-23] (Ocyan 19/12 03:38Z) : tout service posé hors Nomad par un rôle est
+    """[R-18] point 2, resserré par [F-27] [R-24] (Ocyan 19/12 03:38Z) : tout service posé hors Nomad par un rôle est
     du socle (RE_SOCLE) ou une pièce maison qui cite l'issue de son remplaçant, sinon il est dans une liste figée qui
     ne grandit pas (« à migrer » d'avant le 18/12, « reclassés » du 19/12)."""
     fautes = []
     mot = "pourquoi TOUT TOUT TOUT n'est pas un job nomad?"
     if mot not in lire(racine, "docs/FOCUS.md") or "docs/NOMAD_PARTOUT.md" not in lire(racine, "docs/FOCUS.md"):
         fautes.append("docs/FOCUS.md [F-27] : mots d'Ocyan du 19/12 03:38Z ou renvoi à docs/NOMAD_PARTOUT.md absents")
-    if "[R-23]" not in lire(racine, "docs/RAPPELS.md") or "TOUT TOUT TOUT" not in lire(racine, "docs/RAPPELS.md"):
-        fautes.append("docs/RAPPELS.md [R-23] absent")
+    if "[R-24]" not in lire(racine, "docs/RAPPELS.md") or "TOUT TOUT TOUT" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md [R-24] absent")
     exceptions = {}
     for l in lignes_liste(racine, HORS_NOMAD_EXCEPTIONS):
         parts = [x.strip() for x in l.split("|")]
@@ -737,7 +737,7 @@ def t_hors_nomad_exception(racine):
                           % (HORS_NOMAD_EXCEPTIONS, l[:80], ", ".join(CATEGORIES_HORS_NOMAD)))
         elif parts[1] == "socle" and not RE_SOCLE.search(parts[0].rsplit("/", 1)[-1].split(":")[-1]):
             fautes.append("%s : « %s » n'est pas du socle (agent Nomad, ansible-pull) ; le déployer comme job Nomad "
-                          "([R-23])" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
+                          "([R-24])" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
         elif parts[1] == "maison" and not RE_ISSUE.search(parts[2]):
             fautes.append("%s : pièce maison « %s » sans l'issue de son remplaçant (#N)" % (HORS_NOMAD_EXCEPTIONS, parts[0]))
         exceptions[parts[0]] = l
@@ -992,8 +992,118 @@ def t_molecule_couverture(racine):
             fautes.append("rôle %s jamais joué par Molecule (ni dans lots.json ni dans la liste figée)" % r)
     return fautes
 
+def rendre_niveaux(racine):
+    """Règles des niveaux rendues comme Ansible les rend (trim_blocks) depuis les fiches de docs/SLO_MODULES.json."""
+    import jinja2
+    fiches = json.loads(lire(racine, "docs/SLO_MODULES.json"))["modules"]
+    gabarit = lire(racine, "roles/verite/templates/regles_niveaux.yml.j2")
+    return fiches, yaml.safe_load(jinja2.Environment(trim_blocks=True).from_string(gabarit).render(verite_fiches=fiches))
+
+
+def t_charte_v2(racine):
+    """[R-24] (Ocyan 19/12 03:51Z « les valeurs EN SERVICE ne doivent pas être écrite par personne… la mention doit
+    changer en un clin d'oeil », 03:52Z « il faut la définir proprement ») : charte v2, règles 1 à 10 de
+    docs/CHARTE_STATUTS.md. Le calcul lui-même est testé par promtool (outils/tests_prometheus/niveaux.yml)."""
+    fautes = []
+    if not os.path.exists(os.path.join(racine, "roles/verite/templates/regles_niveaux.yml.j2")):
+        return ["roles/verite/templates/regles_niveaux.yml.j2 absent : aucun niveau calculé par Prometheus (règle 1)"]
+    fiches, rendu = rendre_niveaux(racine)
+    regles = [r for g in rendu["groups"] for r in g["rules"]]
+    groupes = {g["name"]: g for g in rendu["groups"]}
+    # Règle 1 : une règle d'enregistrement par module décidé, évaluée toutes les 30 s, chargée par Prometheus.
+    if (groupes.get("niveaux") or {}).get("interval") != "30s":
+        fautes.append("règle 1 : le groupe niveaux n'est pas évalué toutes les 30 s")
+    decides = {str(m["numero"]) for m in fiches if m["decision"] == "décidé" and "retire" not in m}
+    calcules = [r["labels"]["numero"] for r in regles if r.get("record") == "empire:module:niveau"]
+    if sorted(calcules) != sorted(decides):
+        fautes.append("règle 1 : %d modules décidés, %d niveaux calculés" % (len(decides), len(calcules)))
+    if "regles/niveaux.yml" not in lire(racine, "roles/verite/templates/prometheus.yml.j2"):
+        fautes.append("règle 1 : prometheus.yml ne charge pas regles/niveaux.yml")
+    if "regles_niveaux.yml.j2" not in lire(racine, "roles/verite/tasks/main.yml"):
+        fautes.append("règle 1 : le rôle verite ne pose pas regles/niveaux.yml")
+    for m in fiches:
+        p = m.get("preuve")
+        if not p:
+            continue
+        n = m["numero"]
+        textes = json.dumps(p, ensure_ascii=False)
+        # Règle 2 : EN SERVICE seulement par un objectif de Sloth (sortie du travail), jamais par up ou un 200.
+        t_ = p.get("travail", {})
+        if not ("sloth" in t_ or "a_poser" in t_):
+            fautes.append("règle 2 : module %s, preuve travail hors objectif de Sloth" % n)
+        # Règle 3 : jamais vrai par défaut.
+        if re.search(r"or\s+(on\s*\(\s*\)\s*)?vector\(\s*1\s*\)", textes):
+            fautes.append("règle 3 : module %s, preuve vraie par défaut (or vector(1))" % n)
+        # Règle 4 : copies attendues.
+        if not isinstance(p.get("copies", 1), int) or p.get("copies", 1) < 1:
+            fautes.append("règle 4 : module %s, copies attendues absentes ou nulles" % n)
+        # Règle 9 : preuve nommée, jamais par ressemblance de nom.
+        if "=~" in textes:
+            fautes.append("règle 9 : module %s, preuve trouvée par ressemblance de nom (=~)" % n)
+        # Règle 10 : installé et démarré en continu (Nomad ou mesure Prometheus), jamais osquery.
+        for etape in ("installe", "demarre"):
+            e = p.get(etape, {})
+            if not ({"nomad", "promql", "sans_objet"} & set(e)) or "osquery" in json.dumps(e):
+                fautes.append("règle 10 : module %s, preuve %s ni Nomad ni Prometheus" % (n, etape))
+        if "sans_objet" in p.get("repond", {"sans_objet": 1}):
+            fautes.append("règle 3 : module %s, preuve repond absente ou sans objet" % n)
+        if "sans_objet" in p.get("canari", {}) and m["type"] != "cadencé":
+            fautes.append("règle 2 : module %s (%s), canari sans objet hors cadencé" % (n, m["type"]))
+    for r in regles:
+        if r.get("record") == "empire:preuve:ok" and r["labels"]["niveau"] != "5" and "or on() (0 *" not in r["expr"]:
+            fautes.append("règle 3 : preuve %s/%s sans repli illisible" % (r["labels"]["numero"], r["labels"]["niveau"]))
+    # Règle 5 : un module retiré sort du calcul.
+    # Règle 6 : remontée sur une fenêtre entière, descente alertée au même cycle.
+    if not any(r.get("record") == "empire:preuve:stable" and "min_over_time" in r["expr"] for r in regles):
+        fautes.append("règle 6 : aucune remontée sur fenêtre (empire:preuve:stable)")
+    if not any(r.get("alert") == "ModuleDescend" for r in (groupes.get("niveaux") or {}).get("rules", [])):
+        fautes.append("règle 6 : alerte ModuleDescend absente du groupe niveaux")
+    charte = re.sub(r"\s+", " ", lire(racine, "docs/CHARTE_STATUTS.md"))
+    # Règle 7 et 8 : la charte le dit ; chaque niveau a sa preuve et son exemple.
+    for mot in ("Aucun niveau n'est écrit dans le dépôt", "ILLISIBLE", "RETIRÉ", "jamais trouvée par ressemblance de nom",
+                "les valeurs EN SERVICE ne doivent pas être écrite par personne"):
+        if mot not in charte:
+            fautes.append("docs/CHARTE_STATUTS.md : « %s » absent" % mot)
+    niveaux = charte[charte.find("## Les niveaux"):charte.find("Hors échelle")]
+    for i, nom in enumerate(("DÉCIDÉ", "INSTALLÉ", "DÉMARRÉ", "RÉPOND", "EN SERVICE"), 1):
+        bloc = niveaux[niveaux.find("%d. %s" % (i, nom)):]
+        bloc = bloc[:bloc.find("%d. " % (i + 1))] if i < 5 else bloc
+        if "Preuve" not in bloc or "Exemple" not in bloc:
+            fautes.append("règle 8 : niveau %s sans sa preuve ou son exemple" % nom)
+    if "les valeurs EN SERVICE ne doivent pas être écrite par personne" not in re.sub(r"\s+", " ", lire(racine, "docs/RAPPELS.md")):
+        fautes.append("docs/RAPPELS.md : règle [R-24] (mots d'Ocyan du 19/12 03:51Z) absente")
+    return fautes
+
+def t_fichiers_avant_validation(racine):
+    """[R-20] classe « configuration validée par l'outil officiel qui lit un fichier posé plus tard dans la même boucle »
+    (19/12 04:59Z : prometheus.yml validé par promtool check config avant que regles/niveaux.yml existe, passage en
+    code 2). Pour chaque tâche template en boucle dont un élément est validé par « check config », chaque fichier de
+    son rule_files posé par la même boucle doit l'être avant lui."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles/*/tasks/*.yml"))):
+        taches = yaml.safe_load(open(f, encoding="utf-8")) or []
+        for t in taches if isinstance(taches, list) else []:
+            if not isinstance(t, dict) or "ansible.builtin.template" not in t or not isinstance(t.get("loop"), list):
+                continue
+            items = [i for i in t["loop"] if isinstance(i, dict) and "dest" in i]
+            dests = [i["dest"] for i in items]
+            for k, i in enumerate(items):
+                if "check config" not in str(i.get("validate", "")):
+                    continue
+                src = os.path.join(os.path.dirname(os.path.dirname(f)), "templates", i["src"])
+                lus = re.findall(r"\}\}/([^\s\"*]+)\"", open(src, encoding="utf-8").read().split("rule_files:", 1)[-1]
+                                 .split("\nalerting:", 1)[0]) if os.path.exists(src) else []
+                for d in lus:
+                    if d in dests and dests.index(d) > k:
+                        fautes.append("%s : %s validé avant que %s soit posé (même boucle)"
+                                      % (os.path.relpath(f, racine), i["dest"], d))
+    return fautes
+
+
 
 TESTS = {
+    "fichiers_avant_validation": t_fichiers_avant_validation,
+    "charte_v2": t_charte_v2,
     "porte_llm_unique": t_porte_llm_unique,
     "workers_prefect_nomad": t_workers_prefect_nomad,
     "capa_classe": t_capa_classe,
@@ -1056,6 +1166,14 @@ def ajouter_fin(chemin, texte):
 
 # (test, ce que l'échantillon casse, modification)
 FIXTURES_PY = [
+    ("charte_v2", "preuve illisible devenue vraie par défaut",
+     remplacer("roles/verite/templates/regles_niveaux.yml.j2", "or on() (0 * max(up{job=\"nomad\"} == 1))",
+               "or on() vector(1)")),
+    ("charte_v2", "preuve trouvée par ressemblance de nom",
+     remplacer("docs/SLO_MODULES.json", 'gatus_results_endpoint_success{name=\\"prefect-worker-tour\\"}',
+               'gatus_results_endpoint_success{name=~\\"prefect-worker.*\\"}')),
+    ("charte_v2", "niveau RÉPOND sans son exemple",
+     remplacer("docs/CHARTE_STATUTS.md", "   Exemple : Prometheus répond", "   Prometheus répond")),
     ("porte_llm_unique", "décision 3 remise en question dans le plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière",
                "La porte LLM unique : à trancher")),

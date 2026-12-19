@@ -212,3 +212,19 @@ verite_fonctions_eteintes:
   - module: blackbox_exporter
     fonction: "sondes dns, grpc, unix, websocket"
     raison: "aucune cible de ce type dans le système pour l'instant"
+# Charte v2 (Ocyan 19/12 03:51Z « les valeurs EN SERVICE ne doivent pas être écrite par personne », issue #238) :
+# fiches des modules lues dans le dépôt ; regles_niveaux.yml.j2 en tire les règles de Prometheus qui calculent le niveau
+# de chaque module toutes les 30 s depuis la preuve nommée dans la fiche (champ « preuve »). Aucun niveau écrit.
+verite_fiches: >-
+  {{ (lookup('ansible.builtin.file', playbook_dir ~ '/docs/SLO_MODULES.json', errors='warn') | default('{"modules": []}', true)
+  | from_json).modules }}
+# Lecture des niveaux pour etat/garde_derive.txt (lecture seule de l'API de Prometheus, heure de la mesure comprise).
+verite_niveaux_requetes:
+  niveaux: 'empire:module:niveau and on(numero) empire:module:preuve_nommee == 1'
+  illisibles: 'empire:module:illisible > 0'
+  compte: 'empire:modules:par_niveau'
+  non_nommees: 'empire:modules:preuve_non_nommee'
+  cout: 'prometheus_rule_group_last_duration_seconds{rule_group=~".*niveaux.yml;niveaux"}'
+  # 19/12 05:13Z : preuves Gatus de 34, 268 et 361 illisibles ; séries réellement reçues lues, cause jamais supposée.
+  gatus: 'count by (name) (gatus_results_total{name=~"langfuse.*|sauvegarde-restic|garde-final-kanban|preuve-renovate-tableau|ntfy"})'
+  gatus_jauge: 'count(gatus_results_endpoint_success)'

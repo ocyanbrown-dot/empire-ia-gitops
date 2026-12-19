@@ -19,7 +19,12 @@ windows_exporter_nom: "windows_exporter-{{ windows_exporter_version }}-amd64.msi
 windows_exporter_msi: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/{{ windows_exporter_nom }}"
 windows_exporter_sommes: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/sha256sums.txt"
 windows_exporter_dossier: 'C:\empire-ia\windows_exporter'
-windows_exporter_collecteurs: cpu,memory,pagefile,os,system,logical_disk,net
+# 19/12 (erreur connue nomad #28775, docs/erreurs_connues/nomad.md ligne 5) : collecteur officiel « process », limité
+# aux processus prefect (le lanceur prefect.exe de chaque worker) ; Prometheus de la tour alerte quand deux workers
+# tournent à la fois sur le portable (règle PortableDeuxWorkersPrefect du rôle verite).
+windows_exporter_collecteurs: cpu,memory,pagefile,os,system,logical_disk,net,process
+# Sans guillemets dans la valeur : msiexec la reçoit telle quelle dans EXTRA_FLAGS (README officiel, propriétés du MSI).
+windows_exporter_options: "--collector.process.include=^prefect$"
 windows_exporter_lecteur: 100.64.0.1
 # Prometheus de la tour (rôle verite) lit aussi le portable : vérificateur indépendant de l'eau (18/12).
 windows_exporter_prometheus: 100.64.0.2
@@ -31,6 +36,9 @@ uv_version_portable: "0.13.16"
 uv_portable_archive: "https://github.com/astral-sh/uv/releases/download/{{ uv_version_portable }}/uv-x86_64-pc-windows-msvc.zip"
 # renovate: datasource=pypi depName=prefect
 prefect_version_portable: "3.9.8"
+# Reprise (19/12) : même paramiko que la tour et le VPS (stockage partagé des résultats en sftp, rôle prefect_worker).
+# renovate: datasource=pypi depName=paramiko
+paramiko_version_portable: "5.1.0"
 prefect_portable_dossier: 'C:\empire-ia\prefect'
 prefect_portable_uv: 'C:\empire-ia\uv'
 # Le serveur de la tour n'écoute que sur 127.0.0.1 ; tailscale serve (rôle maillage_serve) le relaie sur 100.64.0.2:4200,
@@ -81,3 +89,15 @@ portable_wsl_processeurs: 7
 portable_wsl_memoire: 20GB
 portable_wsl_swap: 4GB
 portable_wsl_etat: "/home/{{ utilisateur }}/empire-ia/etat/portable_wsl_etat.txt"
+# Ports d'Ubuntu ouverts au maillage dans le pare-feu Hyper-V : Nomad (http et plage dynamique, host_vars/portable_linux.yml)
+# et node_exporter (job system de Nomad, docs/NOMAD_PARTOUT.md section B).
+portable_wsl_ports_entrants:
+  - {nom: nomad-http, ports: "4656"}
+  - {nom: nomad-dynamiques, ports: "33000-34999"}
+  - {nom: node-exporter, ports: "9100"}
+# Amorçage d'Ubuntu (une fois) : même ansible-core que gitops_racine (roles/gitops_racine/files/requirements-racine.txt).
+# renovate: datasource=pypi depName=ansible-core
+portable_wsl_ansible_core: "2.21.7"
+portable_wsl_depot: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
+# Adresse du client Nomad d'Ubuntu (même valeur que host_vars/portable_linux.yml, nomad_adresse_locale).
+portable_wsl_nomad_adresse: "http://100.64.0.3:4656"

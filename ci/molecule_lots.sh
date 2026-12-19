@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lots de Molecule à rejouer (Ocyan 17/12 18:40Z, CI plus rapide). Lit molecule/default/lots.json.
-#   ci/molecule_lots.sh tous              -> un seul passage complet (push sur main, workflow_dispatch)
+#   ci/molecule_lots.sh tous              -> chaque lot sur son runner, en même temps (push sur main, workflow_dispatch)
 #   ci/molecule_lots.sh fichiers < liste  -> les lots touchés par les fichiers changés d'une PR
 # Sortie : la matrice JSON de GitHub Actions, [{"nom": "...", "lots": "a,b"}], [] si aucun rôle testé n'a changé.
 # Garde : chaque rôle de molecule/default/converge.yml est dans un seul lot, sinon rouge (jamais d'essai oublié).
@@ -13,9 +13,11 @@ if [ "$roles_conv" != "$roles_lots" ]; then
   diff <(echo "$roles_conv") <(echo "$roles_lots") >&2 || true
   exit 1
 fi
-tous=$(jq -r '.lots | keys | join(",")' "$L")
+# 19/12 (issue #219, Molecule 339 s en un seul passage) : les lots sont indépendants, donc « tous » = chaque lot à part,
+# en même temps ; la branche valide attend toujours chacun d'eux (même sévérité, rien de moins rejoué).
+tous_les_lots() { jq -c '[.lots | keys[] | {nom: ., lots: .}]' "$L"; }
 if [ "${1:-}" = tous ]; then
-  jq -cn --arg l "$tous" '[{nom: "complet", lots: $l}]'
+  tous_les_lots
   exit 0
 fi
 changes=$(cat)
@@ -25,7 +27,7 @@ touches=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   for c in $(jq -r '.communs[]' "$L"); do
-    case "$f" in "$c"*) jq -cn --arg l "$tous" '[{nom: "complet", lots: $l}]'; exit 0 ;; esac
+    case "$f" in "$c"*) tous_les_lots; exit 0 ;; esac
   done
   for lot in $(jq -r '.lots | keys[]' "$L"); do
     for r in $(jq -r --arg l "$lot" '.lots[$l].roles[]' "$L"); do

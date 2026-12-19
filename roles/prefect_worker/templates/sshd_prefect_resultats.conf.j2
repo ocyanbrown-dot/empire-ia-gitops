@@ -1,0 +1,21 @@
+# {{ ansible_managed }} (rôle prefect_worker, tasks/resultats_racine.yml, passage root)
+# Stockage partagé des résultats de Prefect (reprise, 19/12) : le compte {{ prefect_resultats_compte }} ne fait que du
+# sftp, enfermé dans {{ prefect_resultats_chroot }}. Fonctions officielles d'OpenSSH (sshd_config(5)) : Match User,
+# ChrootDirectory, ForceCommand internal-sftp. Aucun shell, aucun tunnel, aucun transfert, aucun terminal.
+# Ce fichier est lu en tête de /etc/ssh/sshd_config (Include) ; le bloc Match finit avec le fichier.
+Match User {{ prefect_resultats_compte }}
+    ChrootDirectory {{ prefect_resultats_chroot }}
+    ForceCommand internal-sftp
+    AuthorizedKeysFile {{ prefect_resultats_cles_autorisees }}/%u
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    AllowTcpForwarding no
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitListen none
+    PermitUserRC no
+    GatewayPorts no

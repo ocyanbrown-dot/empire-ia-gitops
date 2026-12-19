@@ -81,3 +81,20 @@ modules:
       fail_if_body_matches_regexp: ['"error"']
       basic_auth: {username: "{{ langfuse_canari_cles.public }}", password: "{{ langfuse_canari_cles.secret }}"}
 {% endif %}
+  # Workers hors Nomad (19/12, coordination 01:49Z) : l'exporteur officiel prometheus-prefect-exporter (5.3.0) ne publie
+  # aucune mesure des workers (lu dans son code : flux, déploiements, pools, files seulement). Lecture directe de l'API
+  # officielle du serveur Prefect, la liste des workers EN LIGNE du pool eau (POST /work_pools/eau/workers/filter).
+  # Échec si un nom ne finit pas par « -nomad » : seuls les workers posés par le job Nomad prefect-worker s'appellent
+  # « <file>-nomad ». Le motif dit « nom de 5 caractères ou moins, ou dont la fin n'est pas -nomad » (RE2, sans
+  # lookahead). Mesure probe_failed_due_to_regex = 1 lue par la règle PrefectWorkerHorsNomad.
+  prefect_workers_nomad:
+    prober: http
+    timeout: 10s
+    http:
+      method: POST
+      preferred_ip_protocol: ip4
+      headers: {Content-Type: application/json}
+      body: '{"workers": {"status": {"any_": ["ONLINE"]}}, "limit": 200}'
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['^\[']
+      fail_if_body_matches_regexp: ['"name": ?"([^"]{0,5}|[^"]*([^d"]|[^a"]d|[^m"]ad|[^o"]mad|[^n"]omad|[^-"]nomad))"']

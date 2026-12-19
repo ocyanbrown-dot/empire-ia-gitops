@@ -94,6 +94,28 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations: {summary: "Canari en échec depuis 5 min : {{ '{{' }} $labels.instance {{ '}}' }}."}
+      # [R-18] (19/12, coordination 01:49Z) : tout worker Prefect est posé par Nomad (job prefect-worker, nom
+      # « <file>-nomad »). Un worker en ligne du pool eau qui porte un autre nom (ancien tour-1, vps-1, portable-1, ou
+      # lancé à la main) tourne hors de Nomad : Nomad ne le place ni ne le borne. Lu par blackbox à l'API de Prefect.
+      - alert: PrefectWorkerHorsNomad
+        expr: probe_failed_due_to_regex{job="prefect-workers"} == 1
+        for: 2m
+        labels: {severity: page, objectif: workers-nomad}
+        annotations: {summary: "Prefect : un worker en ligne du pool eau n'a pas été posé par Nomad (nom sans « -nomad ») depuis 2 min. Liste : interface de Prefect, pool eau, onglet Workers."}
+      # Sans lecture de la liste, l'alerte ci-dessus ne peut pas sonner : dit à part, pour ne jamais être aveugle.
+      - alert: PrefectWorkersIllisibles
+        expr: probe_success{job="prefect-workers"} == 0 and probe_failed_due_to_regex{job="prefect-workers"} == 0
+        for: 10m
+        labels: {severity: page, objectif: workers-nomad}
+        annotations: {summary: "Prefect : la liste des workers du pool eau ne se lit plus depuis 10 min (serveur ou API) ; les workers hors Nomad ne sont plus surveillés."}
+      # Erreur connue nomad #28775 (docs/erreurs_connues/nomad.md, ligne 5) : à l'arrêt d'une allocation raw_exec sous
+      # Windows, le processus peut rester vivant pendant que Nomad en lance un nouveau. Prefect n'en montre qu'un (même
+      # nom) ; windows_exporter compte les processus prefect (un lanceur prefect.exe par worker, collecteur process).
+      - alert: PortableDeuxWorkersPrefect
+        expr: count by (machine) (windows_process_info{job="windows", machine="portable", process="prefect"}) > 1
+        for: 3m
+        labels: {severity: page, objectif: workers-nomad}
+        annotations: {summary: "Portable : {{ '{{' }} $value {{ '}}' }} workers Prefect tournent à la fois depuis 3 min (processus prefect.exe) ; un ancien n'a pas été arrêté par Nomad (#28775)."}
   # Anti-glissement (Ocyan 17/12 17:15 « ce que je veux c'est que ça glisse pas justement », « Oui, tout ») :
   # voir venir AVANT que l'objectif glisse. Tendance (predict_linear) + taux de combustion du budget sur deux fenêtres
   # (méthode du livre SRE de Google, séries écrites par Sloth). Tout part sur ntfy par Alertmanager.

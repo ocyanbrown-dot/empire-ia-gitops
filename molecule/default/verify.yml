@@ -256,6 +256,16 @@
       register: vfp
       changed_when: false
 
+    # Reprise (19/12) : paramiko dans l'environnement de Prefect (stockage partagé des résultats en sftp, bloc officiel
+    # RemoteFileSystem de Prefect par fsspec).
+    - name: Reprise, paramiko et le client sftp de fsspec importables par le Python de Prefect
+      when: "'prefect' in lots_essai"
+      ansible.builtin.command:
+        argv: ["{{ vfp.stdout }}", -c, "import paramiko, fsspec.implementations.sftp; print('SFTP_OK', paramiko.__version__)"]
+      register: vrp
+      changed_when: false
+      failed_when: vrp.rc != 0 or 'SFTP_OK' not in vrp.stdout
+
     - name: Chaîne des Reels, essai du flux vert (placement « eau », 10 étapes, 3 muscles en cache)
       when: "'prefect' in lots_essai"
       ansible.builtin.command:
