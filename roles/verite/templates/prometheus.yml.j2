@@ -46,6 +46,9 @@ scrape_configs:
 {% for m, cible in (verite_machines | combine(verite_machines_windows)).items() %}
       - {targets: ["{{ cible | regex_replace(':[0-9]+$', ':' ~ verite_nomad_port) }}"], labels: {machine: "{{ m }}"}}
 {% endfor %}
+{% for m, cible in (verite_nomad_serveurs_a_part | default({})).items() %}
+      - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
+{% endfor %}
   # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
   - job_name: gatus
     static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]

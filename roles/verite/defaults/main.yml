@@ -42,6 +42,11 @@ verite_gatus_metriques: "127.0.0.1:18090"
 verite_litellm_metriques: "100.64.0.1:4000"
 # Port HTTP des agents Nomad (bind_addr sur le maillage, roles/nomad et roles/portable_windows), lu par le job nomad.
 verite_nomad_port: 4646
+# Serveurs Nomad qui n'écoutent pas sur verite_nomad_port : l'Ubuntu WSL du portable (host_vars/portable_linux.yml,
+# 4656, à côté de l'agent Windows sur 4646). Le chef (leader) seul publie nomad_nomad_job_summary_* (preuves {"nomad"}
+# des fiches) : chaque serveur doit être lu, sinon les preuves tombent quand il devient chef (19/12 19:09Z).
+verite_nomad_serveurs_a_part:
+  portable_linux: "100.64.0.3:4656"
 # Prometheus vu depuis le VPS (Gatus) : par le maillage.
 # Adresse du VPS dans le maillage Headscale (host_vars/vps.yml), pour mesurer les routes de la tour vers ntfy.
 verite_vps_maillage: "100.64.0.1"
