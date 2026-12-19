@@ -44,3 +44,7 @@ modules_retires_programmes:
     remplacant: >-
       canari de Prefect sur la file de chaque worker (rôle prefect_worker) et Prefect Automations (rôle verite) ; il
       lançait un run du pool claude-tache (retiré) et poussait l03-flow-prefect, battement retiré le 18/12
+  - chemin: empire-ia/scripts/gabarit_brief.py
+    remplacant: >-
+      kanban de Hermes (cartes avec contrat de fin) et issues GitHub par github-mcp-server ; seul appelant restant, la
+      tâche approfondissement, en pause (#214) et bloquée par approvals.deny ([R-04]) ; strangler-executeur retirée (PR 551)

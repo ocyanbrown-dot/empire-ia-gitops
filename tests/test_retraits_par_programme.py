@@ -42,3 +42,21 @@ def test_unites_trouvees_par_programme_puis_arretees():
 def test_battements_du_lot_41_50_retires_de_gatus():
     d = _lire("roles/gatus_preuves/defaults/main.yml")
     assert d["gatus_groupes_retires_par_fichier"]["lot-41-50.yaml"] == ["battements"]
+
+
+def test_lot_b_gabarit_brief_et_releve_gatus_ntfy_retires():
+    """Lot B (19/12, coordination 17:54Z) :
+    - scripts/gabarit_brief.py : seul appelant restant, le texte de la tâche approfondissement de Hermes (en pause depuis
+      01:47 ET, #214), qui lance claude-tache, bloqué par approvals.deny ([R-04]) ; la tâche strangler-executeur qui
+      l'appelait aussi est retirée (PR 551) ;
+    - releve_gatus_ntfy.sh : relevé fait une fois pour écrire l'alerte Gatus vers ntfy (lot 9b5, 16/12), relancé à
+      chaque passage ; aucun fichier du dépôt ne lit etat/releve_gatus_ntfy.txt.
+    Rouge sur main : ni l'un ni l'autre n'est retiré."""
+    d = _lire("roles/modules_retires/defaults/main.yml")
+    assert "empire-ia/scripts/gabarit_brief.py" in [p["chemin"] for p in d["modules_retires_programmes"]]
+    assert not os.path.exists(os.path.join(RACINE, "roles/gatus_preuves/files/releve_gatus_ntfy.sh"))
+    taches = open(os.path.join(RACINE, "roles/gatus_preuves/tasks/main.yml"), encoding="utf-8").read()
+    assert "releve_gatus_ntfy.sh" not in taches
+    retrait = [t for t in _lire("roles/gatus_preuves/tasks/main.yml")
+               if t.get("name", "").startswith("Relevé Gatus et ntfy retiré")][0]
+    assert retrait["ansible.builtin.file"]["state"] == "absent"
