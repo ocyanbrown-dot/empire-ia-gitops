@@ -22,7 +22,6 @@ verite_paquets:
 prometheus_port: 9095
 alertmanager_port: 9093
 blackbox_port: 9115
-verite_retention: 30d
 # Machines mesurées (node_exporter écoute sur le maillage, rôle node_exporter).
 verite_machines:
   vps: "100.64.0.1:9100"
@@ -103,22 +102,13 @@ verite_prometheus_bin: "{{ verite_opt }}/prometheus-{{ prometheus_version }}.lin
 verite_alertmanager_bin: "{{ verite_opt }}/alertmanager-{{ alertmanager_version }}.linux-amd64"
 verite_blackbox_bin: "{{ verite_opt }}/blackbox_exporter-{{ blackbox_version }}.linux-amd64"
 verite_sloth: "{{ verite_opt }}/sloth-{{ sloth_version }}"
-verite_prometheus_commande: >-
-  {{ verite_prometheus_bin }}/prometheus --config.file={{ verite_conf }}/prometheus.yml
-  --storage.tsdb.path={{ verite_dossier }}/prometheus-donnees --storage.tsdb.retention.time={{ verite_retention }}
-  --web.listen-address=127.0.0.1:{{ prometheus_port }} --web.listen-address={{ maillage_ip }}:{{ prometheus_port }}
-  --web.enable-lifecycle --web.external-url=http://{{ maillage_ip }}:{{ prometheus_port }}
-  --enable-feature=concurrent-rule-eval,memory-snapshot-on-shutdown,exemplar-storage
-  --config.auto-reload --config.auto-reload-interval=30s --web.enable-remote-write-receiver --web.enable-otlp-receiver
-verite_alertmanager_commande: >-
-  {{ verite_alertmanager_bin }}/alertmanager --config.file={{ verite_conf }}/alertmanager.yml
-  --storage.path={{ verite_dossier }}/alertmanager-donnees --web.listen-address=127.0.0.1:{{ alertmanager_port }}
-  --cluster.listen-address= --web.external-url=http://127.0.0.1:{{ alertmanager_port }}
-  --enable-feature=receiver-name-in-metrics,alert-names-in-metrics,group-key-in-metrics --auto-gomemlimit
 # Sloth v0.16.0, interface web officielle (sloth server) : job Nomad nomad/jobs/verite-sloth.nomad.hcl (19/12), placé par
 # Nomad, ports choisis par Nomad sur l'adresse du maillage de sa machine, trouvé par Prometheus (nomad_sd_configs).
 # blackbox_exporter : job Nomad nomad/jobs/verite-blackbox.nomad.hcl (19/12), 127.0.0.1:{{ blackbox_port }} de la tour.
-# Les commandes de ces deux services sont dans leurs jobs ; le binaire de Sloth reste ici pour validate et generate.
+# Prometheus et Alertmanager : jobs Nomad nomad/jobs/verite-prometheus.nomad.hcl et verite-alertmanager.nomad.hcl (19/12),
+# sur la tour (leurs données y sont), mêmes ports (9095 sur 127.0.0.1 et le maillage, 9093
+# sur 127.0.0.1), même rétention de 30 jours. Les commandes de ces quatre services sont dans leurs jobs ; les binaires
+# restent téléchargés et vérifiés ici (promtool, amtool, sloth validate et generate s'en servent aussi).
 # Anti-glissement (Ocyan 17/12 17:15) : les objectifs suivis dans etat/garde_derive.txt. « bon » = condition PromQL
 # vraie quand l'objectif est tenu ; « requete » = la valeur affichée ; « unite » pour la lecture.
 verite_objectifs_derive:
@@ -163,6 +153,17 @@ verite_fonctions_eteintes:
   - module: alertmanager
     fonction: "time_intervals (heures calmes)"
     raison: "Ocyan veut l'alerte instantanée sur toute mort (16/12 20:36) : aucune heure calme"
+  # Inventaire de --enable-feature d'Alertmanager 0.35.1 (--help, 19/12, bascule en job Nomad) : trois des huit sont
+  # allumés ; auto-gomemlimit l'est par le drapeau --auto-gomemlimit ; les quatre autres sont éteints ci-dessous.
+  - module: alertmanager
+    fonction: "modes classic-mode et utf8-strict-mode"
+    raison: "modes exclusifs de lecture des étiquettes : le mode par défaut lit l'ancien style et l'UTF-8 ; chacun en refuse un"
+  - module: alertmanager
+    fonction: "event-recorder"
+    raison: "envoie chaque événement vers un webhook de plus à configurer ; ntfy reçoit déjà tout, pannes ouvertes #5775 et #5629"
+  - module: alertmanager
+    fonction: "muted-alerts-in-nflog"
+    raison: "ne sert qu'aux alertes coupées par des heures calmes (time_intervals, éteintes ci-dessus) ; panne #5657"
   - module: blackbox_exporter
     fonction: "sondes dns, grpc, unix, websocket"
     raison: "aucune cible de ce type dans le système pour l'instant"

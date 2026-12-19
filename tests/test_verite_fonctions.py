@@ -19,8 +19,14 @@ def defaults():
     return yaml.safe_load(lire("defaults", "main.yml"))
 
 
+def job(nom):
+    """19/12 : les drapeaux de Prometheus et d'Alertmanager vivent dans leurs jobs Nomad (nomad/jobs/verite-*.nomad.hcl)."""
+    with open(os.path.join(RACINE, "nomad", "jobs", "verite-%s.nomad.hcl" % nom), encoding="utf-8") as f:
+        return f.read()
+
+
 def test_prometheus_fonctions_allumees():
-    cmd = defaults()["verite_prometheus_commande"]
+    cmd = job("prometheus").replace('",\n', '" ').replace('"', "")
     for drapeau in ("concurrent-rule-eval", "memory-snapshot-on-shutdown", "exemplar-storage"):
         assert drapeau in cmd, drapeau
     for option in ("--web.external-url=", "--web.enable-remote-write-receiver", "--web.enable-otlp-receiver",
@@ -31,7 +37,7 @@ def test_prometheus_fonctions_allumees():
 
 
 def test_alertmanager_fonctions_allumees():
-    cmd = defaults()["verite_alertmanager_commande"]
+    cmd = job("alertmanager")
     assert "receiver-name-in-metrics" in cmd and "alert-names-in-metrics" in cmd and "group-key-in-metrics" in cmd and "--web.external-url=" in cmd
     assert "inhibit_rules:" in lire("templates", "alertmanager.yml.j2")
 
@@ -44,7 +50,7 @@ def test_blackbox_icmp_vers_le_vps():
 def test_sloth_valide_et_interface():
     # 19/12 : l'interface de Sloth (sloth server) est le job Nomad verite-sloth (tests/test_verite_nomad.py).
     taches = lire("tasks", "main.yml")
-    assert "validate" in taches and "loop: [prometheus, alertmanager]" in taches
+    assert "validate" in taches and "systemd/user/verite-" not in taches
     assert os.path.exists(os.path.join(RACINE, "nomad", "jobs", "verite-sloth.nomad.hcl"))
 
 
