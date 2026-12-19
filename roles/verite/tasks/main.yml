@@ -446,6 +446,17 @@
   no_log: true
   when: not ansible_check_mode and verite_ntfy.topic | length > 0
 
+- name: Prefect Automations, dernières exécutions du flux témoin (API officielle, lecture seule)
+  ansible.builtin.uri:
+    url: "{{ verite_prefect_api }}/flow_runs/filter"
+    method: POST
+    body_format: json
+    body: {flows: {name: {any_: [temoin-echec]}}, sort: EXPECTED_START_TIME_DESC, limit: 6}
+    status_code: 200
+  register: verite_temoin_executions
+  failed_when: false
+  when: not ansible_check_mode and verite_prefect_sante.status | default(0) == 200
+
 - name: Diagnostic Prefect Automations écrit sur le VPS (sujet et accès ntfy masqués)
   ansible.builtin.copy:
     dest: "{{ dossier_empire }}/etat/diag_prefect_automations.txt"
@@ -455,6 +466,12 @@
       Serveur Prefect de la tour : statut {{ verite_prefect_sante.status | default('aucun') }}
       Enregistrement : {{ (verite_automations.stdout_lines | default([]) | join(' ; ')) if verite_automations is not skipped
         else 'non fait (serveur Prefect ou sujet ntfy absent)' }}
+      Dernières exécutions du flux témoin temoin-echec (état, heure prévue, file) :
+      {% for r in (verite_temoin_executions.json | default([])) %}
+        {{ r.state_name | default('?') }} {{ r.expected_start_time | default('?') }} {{ r.work_queue_name | default('?') }}
+      {% else %}
+        aucune exécution lue (statut {{ verite_temoin_executions.status | default('non lu') }})
+      {% endfor %}
       Canari (lecture du sujet du témoin, 65 dernières minutes), lignes utiles de blackbox_exporter :
       {% for l in (verite_diag_temoin.content | default('non relu')).splitlines()
          if 'probe_success' in l or 'status_code' in l or 'regexp' in l or 'level=error' in l or 'msg=' in l %}
