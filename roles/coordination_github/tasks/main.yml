@@ -7,26 +7,15 @@
     path: "{{ github_mcp_cache }}/{{ github_mcp_version }}.ok"
   register: github_mcp_ok
 
-- name: Release officielle lue sur l'API de GitHub (noms des fichiers de la version figée)
-  ansible.builtin.uri:
-    url: "https://api.github.com/repos/github/github-mcp-server/releases/tags/v{{ github_mcp_version }}"
-    headers: {Accept: application/vnd.github+json}
-    return_content: true
-  register: github_mcp_release
-  until: github_mcp_release is succeeded
-  retries: 5
-  delay: 15
-  when: not github_mcp_ok.stat.exists
-  check_mode: false
-
-- name: Archive Linux x86_64 et fichier de sommes de la release
+# 18/12 19:12 ET : la lecture de la release sur l'API de GitHub (60 lectures par heure sans jeton) a fait tomber l'essai
+# complet de main. Les noms des fichiers de la release sont fixes (goreleaser) : pris par leur adresse de téléchargement
+# officielle, hors de l'API. La somme SHA-256 reste vérifiée contre le fichier de sommes officiel.
+- name: Archive Linux x86_64 et fichier de sommes de la release (adresses de téléchargement officielles)
   ansible.builtin.set_fact:
     github_mcp_archive: >-
-      {{ github_mcp_release.json.assets | selectattr('name', 'search', '(?i)linux_(x86_64|amd64)\.tar\.gz$')
-         | map(attribute='browser_download_url') | first }}
+      https://github.com/github/github-mcp-server/releases/download/v{{ github_mcp_version }}/github-mcp-server_Linux_x86_64.tar.gz
     github_mcp_sommes: >-
-      {{ github_mcp_release.json.assets | selectattr('name', 'search', 'checksums\.txt$')
-         | map(attribute='browser_download_url') | first }}
+      https://github.com/github/github-mcp-server/releases/download/v{{ github_mcp_version }}/github-mcp-server_{{ github_mcp_version }}_checksums.txt
   when: not github_mcp_ok.stat.exists
 
 # Créer un dossier vide ne change rien d'autre : fait aussi en essai à blanc (Molecule 17/12 19:50Z, le téléchargement
