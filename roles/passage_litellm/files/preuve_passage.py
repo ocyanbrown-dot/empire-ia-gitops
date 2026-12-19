@@ -48,8 +48,15 @@ def meta_de(obs):
     return meta if isinstance(meta, dict) else {}
 
 
+CANARI_MODELE = "canari-cache"
+PART_MIN = 0.9
+
+
 def de_litellm(obs):
-    """Une génération écrite par le rappel Langfuse de LiteLLM (nom ou métadonnées posés par LiteLLM)."""
+    """Une génération écrite par le rappel Langfuse de LiteLLM (nom ou métadonnées posés par LiteLLM). Le canari du cache
+    (modèle simulé canari-cache, job Nomad canari-cache-litellm) n'est pas un appel d'agent : il n'est jamais compté."""
+    if CANARI_MODELE in str(obs.get("model") or "") or CANARI_MODELE in str(meta_de(obs).get("model_group") or ""):
+        return False
     nom = str(obs.get("name") or "")
     meta = meta_de(obs)
     return nom.startswith("litellm") or any(str(k).startswith(("litellm", "hidden_params")) for k in meta)
@@ -106,11 +113,18 @@ def juger_hermes(generations, sessions):
         "?" if sessions is None else sessions)
 
 
-def juger(proxy_ok, appels, total=None):
+def juger(proxy_ok, appels, total=None, hermes=None):
     """-> (état, raison) ; état True (vert), False (rouge) ou "ILLISIBLE" (aucun trafic de modèle, rien à juger).
-    total = toutes les générations tracées dans Langfuse dans la fenêtre (None = inconnu, ancien jugement)."""
+    total = toutes les générations tracées dans Langfuse dans la fenêtre (None = inconnu, ancien jugement).
+    hermes = générations du plugin de Hermes dans la fenêtre : le passage obligé (fiche 23) demande qu'au moins PART_MIN
+    de ses appels passent par le proxy, pas un seul (19/12 : 66 par le proxy pour 71 générations de Hermes)."""
     if not proxy_ok:
         return False, "le proxy LiteLLM ne répond pas"
+    if hermes:
+        part = appels / hermes
+        etat = part >= PART_MIN
+        return etat, "%d appels par le proxy pour %d générations de Hermes dans l'heure (%.0f %%, seuil %.0f %%)" % (
+            appels, hermes, 100 * part, 100 * PART_MIN)
     if appels >= 1:
         return True, "%d appels passés par le proxy tracés dans Langfuse dans l'heure" % appels
     if total == 0:
@@ -179,6 +193,8 @@ def tester():
     assert juger(True, 0)[0] is False
     assert juger(True, 3) == (True, "3 appels passés par le proxy tracés dans Langfuse dans l'heure")
     assert juger(True, 0, 0)[0] == "ILLISIBLE" and juger(True, 0, 5)[0] is False and juger(False, 0, 0)[0] is False
+    assert juger(True, 66, 137, 71)[0] is True and juger(True, 30, 137, 71)[0] is False
+    assert compter([{"name": "litellm-x", "model": "canari-cache", "metadata": {}}]) == (0, 0)
     print("PREUVE_PASSAGE_OK")
     return 0
 
@@ -226,14 +242,20 @@ def main():
         redis = "%d lectures servies, %d manquées depuis le démarrage de Redis" % (hits, misses)
     except Exception as x:  # noqa: BLE001
         redis = "illisible (%s)" % type(x).__name__
-    vert, raison = juger(proxy_ok, appels, total)
-    envoi = pousser(a.gatus, a.cle, vert is not False, raison)
+    vert, raison = juger(proxy_ok, appels, total, n_hermes)
+    # Charte, règle 3 : une mesure ILLISIBLE n'est jamais un succès. Aucun battement n'est poussé : Gatus le voit manquer.
+    envoi = pousser(a.gatus, a.cle, vert, raison) if vert in (True, False) else "illisible : aucun battement poussé"
     sessions = sessions_hermes_heure(a.hermes_db, (maintenant - dt.timedelta(hours=FENETRE_H)).timestamp())
     if total is None:
         vert_h, raison_h = False, "Langfuse illisible : traces de Hermes inconnues"
     else:
         vert_h, raison_h = juger_hermes(n_hermes, sessions)
-    envoi_h = pousser(a.gatus, a.cle_hermes, vert_h is not False, raison_h) if a.cle_hermes else "sonde non demandée"
+    if not a.cle_hermes:
+        envoi_h = "sonde non demandée"
+    elif vert_h in (True, False):
+        envoi_h = pousser(a.gatus, a.cle_hermes, vert_h, raison_h)
+    else:
+        envoi_h = "illisible : aucun battement poussé"
     lignes += [
         "# Passage obligé (proxy LiteLLM), relevé du %s. Généré par preuve_passage.py, ne pas écrire à la main." % heure,
         "proxy LiteLLM (%s) : %s" % (a.proxy, "répond" if proxy_ok else "NE RÉPOND PAS"),

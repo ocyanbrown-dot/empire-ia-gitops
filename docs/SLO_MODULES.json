@@ -1119,20 +1119,20 @@
   },
   {
    "numero": 23,
-   "module": "LiteLLM proxy (port 5798, service litellm-glm)",
+   "module": "LiteLLM proxy (passage obligé, 127.0.0.1:4000, rôle passage_litellm)",
    "depot": "BerriAI/litellm",
    "decision": "décidé",
    "cle_sonde": "litellm",
    "type": "garde",
-   "objectif": "100 % des appels de modèle du VPS comptés par le proxy sur 24 h, et le canari horaire compté.",
-   "sli_requete": "sonde à poser : litellm-passage : écart entre le compteur de requêtes du proxy (son /metrics, lu par le Prometheus de la tour) et les appels écrits dans les journaux des clients du VPS (sessions de Hermes et de Claude Code) sur 24 h ; plus le canari de l'heure trouvé dans ce compteur",
-   "slo_seuil": "écart = 0 appel sur 24 h ; canari compté au moins 1 fois par 70 min",
-   "fenetre": "24 h glissantes pour l'écart ; 70 min pour le canari",
-   "verificateur": "Gatus, sonde externe litellm-passage, qui lit le Prometheus de la tour",
-   "canari": "faux appel « canari-passage » envoyé chaque heure au proxy, qui doit apparaître dans son compteur de requêtes",
+   "objectif": "Au moins 90 % des appels de Hermes passent par le proxy dans chaque heure, sur 95 % des relevés, et le canari passe par le proxy dans l'heure.",
+   "sli_requete": "slo/litellm.yaml litellm-passage-oblige : battements Gatus passage-litellm-preuve en succès (gatus_results_total) ; chaque battement est poussé par preuve_passage.py toutes les 15 min, en succès seulement si les appels tracés par le proxy dans Langfuse font au moins 90 % des générations du plugin de Hermes dans l'heure",
+   "slo_seuil": "0.95 des relevés en succès ; chaque relevé : au moins 90 % des appels de Hermes par le proxy",
+   "fenetre": "30 jours glissants, lu sur 1 h ; relevé toutes les 15 min",
+   "verificateur": "Langfuse (traces du proxy et du plugin de Hermes) lu par preuve_passage.py, battement Gatus passage-litellm-preuve, Prometheus de la tour, objectif Sloth litellm-passage-oblige",
+   "canari": "job Nomad canari-cache-litellm : une requête au modèle simulé canari-cache toutes les 10 min par le proxy ; elle doit être comptée par le proxy dans l'heure",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-litellm",
    "raison_d_etre": "Passage obligé de chaque appel de modèle (registre ligne 23 : passage obligé vers GLM) ; désactivé le 16/12 quand agentgateway a pris le port 5798 (ADR 0009 et 0011).",
    "mission": "Le proxy LiteLLM fait X = chaque appel de modèle des agents passe par lui, et aucun ne part à côté.",
    "question_live": "Tous les appels de modèle du dernier jour, et le canari de la dernière heure, sont-ils passés par le proxy ?",
@@ -1141,22 +1141,29 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-passage\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-passage\"})"
+     "promql": "count(up{job=\"litellm\"})",
+     "source": "count(up{job=\"litellm\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-passage\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-passage\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-passage\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-passage\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-passage"
+     "sloth": [
+      [
+       "litellm",
+       "litellm-passage-oblige"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(sum(increase(litellm_deployment_latency_per_output_token_count{model_group=\"canari-cache\"}[1h])) > 0)",
+     "source": "count(up{job=\"litellm\"} == 1)",
+     "copies": 1
     },
     "remontee": "1h"
    }
