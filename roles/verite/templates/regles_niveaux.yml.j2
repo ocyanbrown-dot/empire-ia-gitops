@@ -1,0 +1,136 @@
+{#- Charte des statuts v2 (Ocyan 19/12 03:51Z « les valeurs EN SERVICE ne doivent pas être écrite par personne. ça ne doit
+    jamais être fixe. la mention doit changer en un clin d'oeil », docs/CHARTE_STATUTS.md, issue #238).
+    Règles d'enregistrement de Prometheus, format officiel, générées depuis le champ « preuve » de chaque fiche de
+    docs/SLO_MODULES.json (variable verite_fiches). Aucun niveau n'est écrit nulle part : Prometheus le recalcule à
+    chaque évaluation (30 s) à partir de la preuve nommée dans la fiche (R9, jamais par ressemblance de nom).
+
+    Séries produites :
+      empire:preuve:ok{numero, niveau}   1 = la preuve de ce niveau tient, 0 = elle ne tient pas ; ABSENTE = illisible
+                                         (niveau 2, 3, 4, 5t travail, 5c canari, 5 = 5t et 5c)
+      empire:preuve:stable{numero}       1 quand la preuve 5 a tenu sur toute la fenêtre de remontée (R6)
+      empire:module:niveau{numero, module}  1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE
+      empire:module:illisible{numero}    n = la preuve du niveau n (celui juste au-dessus) est illisible, 0 sinon (R3)
+      empire:module:preuve_nommee{numero} 1 = la fiche nomme sa preuve, 0 = DÉCIDÉ au plus (R9)
+      empire:module:degrade{numero}      1 = DÉGRADÉ : il répond, son travail est lisible mais rate son objectif
+      empire:modules:par_niveau{niveau}  nombre de modules à chaque niveau (illisibles comptés à leur niveau prouvé)
+    Une preuve absente n'est jamais vraie par défaut (R3) : forme unique de chaque preuve,
+      ((VALEUR >= bool COPIES) and on() SOURCE) or on() (0 * SOURCE)
+    où SOURCE n'existe que si la mesure est lisible en ce moment. -#}
+{%- set requis = ['raison_d_etre', 'mission', 'question_live', 'type', 'objectif', 'sli_requete', 'slo_seuil', 'fenetre',
+                  'verificateur', 'sens_attendu', 'proprietaire'] -%}
+{%- macro preuve_expr(p, copies) -%}
+{%-   if p.nomad is defined -%}
+{%-     set sel = 'exported_job="' ~ p.nomad ~ '"' ~ ((',task_group="' ~ p.groupe ~ '"') if p.groupe is defined else '') -%}
+{%-     if p.etape == 'installe' -%}
+((count(nomad_nomad_job_summary_running{ {{- sel -}} }) >= bool 1) and on() max(up{job="nomad"} == 1)) or on() (0 * max(up{job="nomad"} == 1))
+{%-     else -%}
+((sum(max by (task_group) (nomad_nomad_job_summary_running{ {{- sel -}} })) >= bool {{ copies }}) and on() max(up{job="nomad"} == 1)) or on() (0 * max(up{job="nomad"} == 1))
+{%-     endif -%}
+{%-   elif p.sloth is defined -%}
+{%-     set ok = [] -%}{%- set lu = [] -%}
+{%-     for s in p.sloth -%}
+{%-       set sel = 'sloth_service="' ~ s[0] ~ '",sloth_slo="' ~ s[1] ~ '"' -%}
+{%-       set _ = ok.append('((slo:period_error_budget_remaining:ratio{' ~ sel ~ '} > 0) unless on() ALERTS{alertstate="firing",sloth_severity="page",' ~ sel ~ '})') -%}
+{%-       set _ = lu.append('(slo:sli_error:ratio_rate1h{' ~ sel ~ '} >= 0)') -%}
+{%-     endfor -%}
+((count({{ ok | join(' or ') }}) >= bool {{ p.sloth | length }}) and on() (count({{ lu | join(' or ') }}) == {{ p.sloth | length }})) or on() (0 * (count({{ lu | join(' or ') }}) == {{ p.sloth | length }}))
+{%-   elif p.promql is defined -%}
+((({{ p.promql }}) >= bool {{ p.copies | default(copies) }}) and on() ({{ p.source }})) or on() (0 * ({{ p.source }}))
+{%-   endif -%}
+{%- endmacro -%}
+# Géré par GitOps (rôle verite, regles_niveaux.yml.j2), généré depuis docs/SLO_MODULES.json. Ne pas modifier à la main.
+groups:
+  - name: niveaux
+    interval: 30s
+    rules:
+{% for m in verite_fiches if m.decision == 'décidé' and m.retire is not defined %}
+{%   set n = m.numero | string %}
+{%   set p = m.preuve | default({}) %}
+{%   set copies = p.copies | default(1) %}
+{%   set chaine = [] %}
+{%   if p %}
+{%     for etape, niv in [('installe', '2'), ('demarre', '3'), ('repond', '4')] %}
+{%       set e = p[etape] | default({}) %}
+{%       if e.sans_objet is not defined and e %}
+      - record: empire:preuve:ok
+        expr: '{{ preuve_expr(dict(e, etape=etape), copies) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", niveau: "{{ niv }}"}
+{%         set _ = chaine.append(niv) %}
+{%       endif %}
+{%     endfor %}
+{%     set complete = [] %}
+{%     for c in requis if (m[c] | default('') | string | trim) in ['', 'à définir'] or (m[c] | default('') | string).startswith('sonde à poser') %}{% set _ = complete.append(c) %}{% endfor %}
+{%     set t = p.travail | default({}) %}
+{%     set k = p.canari | default({}) %}
+{%     set cinq = t.sloth is defined and not complete and (k.promql is defined or (k.sans_objet is defined and m.type == 'cadencé')) %}
+{%     if cinq %}
+      - record: empire:preuve:ok
+        expr: '{{ preuve_expr(t, copies) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", niveau: "5t"}
+{%       if k.promql is defined %}
+      - record: empire:preuve:ok
+        expr: '{{ preuve_expr(k, 1) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", niveau: "5c"}
+{%       endif %}
+{%       set parts = 2 if k.promql is defined else 1 %}
+      - record: empire:preuve:ok
+        expr: 'min(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) and on() (count(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) == {{ parts }})'
+        labels: {numero: "{{ n }}", niveau: "5"}
+{%       set r = p.remontee | default('1h') %}
+{%       set secondes = (r[:-1] | int) * {'s': 1, 'm': 60, 'h': 3600}[r[-1]] %}
+      - record: empire:preuve:stable
+        expr: '(min_over_time(empire:preuve:ok{numero="{{ n }}",niveau="5"}[{{ r }}]) == 1) and on() (count_over_time(empire:preuve:ok{numero="{{ n }}",niveau="5"}[{{ r }}]) >= {{ (secondes * 0.9 / 30) | int }})'
+        labels: {numero: "{{ n }}"}
+{%       set _ = chaine.append('5') %}
+{%     endif %}
+{%   endif %}
+{%   set termes = [] %}
+{%   for niv in ['5', '4', '3', '2'] if niv in chaine %}
+{%     set conds = [] %}
+{%     for avant in ['2', '3', '4'] if avant | int <= niv | int and avant in chaine %}{% set _ = conds.append('(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ avant ~ '"} == 1)') %}{% endfor %}
+{%     if niv == '5' %}{% set _ = conds.append('empire:preuve:stable{numero="' ~ n ~ '"}') %}{% endif %}
+{%     set _ = termes.append('(vector(' ~ niv ~ ') and on() ' ~ (conds | join(' and on() ')) ~ ')') %}
+{%   endfor %}
+{%   set _ = termes.append('vector(1)') %}
+      - record: empire:module:niveau
+        expr: '{{ termes | join(" or ") }}'
+        labels: {numero: "{{ n }}", module: {{ m.module | tojson }}}
+      - record: empire:module:preuve_nommee
+        expr: 'vector({{ 1 if p else 0 }})'
+        labels: {numero: "{{ n }}"}
+{%   if p %}
+{%     set illis = [] %}
+{%     set prec = ['1'] %}
+{%     for niv in chaine %}
+{%       set _ = illis.append('(vector(' ~ niv ~ ') and on() absent(empire:preuve:ok{numero="' ~ n ~ '",niveau="' ~ niv ~ '"}) and on() (empire:module:niveau{numero="' ~ n ~ '"} == ' ~ prec[-1] ~ '))') %}
+{%       set _ = prec.append(niv) %}
+{%     endfor %}
+      - record: empire:module:illisible
+        expr: '{{ (("max(" ~ (illis | join(" or ")) ~ ") or ") if illis else "") }}vector(0)'
+        labels: {numero: "{{ n }}"}
+{%     if '5' in chaine %}
+      # DÉGRADÉ (hors échelle) : il répond et son travail est lisible, mais rate son objectif (budget épuisé ou page en feu).
+      - record: empire:module:degrade
+        expr: '(vector(1) and on() (empire:preuve:ok{numero="{{ n }}",niveau="5t"} == 0) and on() (empire:module:niveau{numero="{{ n }}"} >= 4)) or vector(0)'
+        labels: {numero: "{{ n }}"}
+{%     endif %}
+{%   endif %}
+{% endfor %}
+{% for niv in ['1', '2', '3', '4', '5'] %}
+      - record: empire:modules:par_niveau
+        expr: 'count(empire:module:niveau == {{ niv }}) or vector(0)'
+        labels: {niveau: "{{ niv }}"}
+{% endfor %}
+      - record: empire:modules:illisibles
+        expr: 'count(empire:module:illisible > 0) or vector(0)'
+      - record: empire:modules:degrades
+        expr: 'count(empire:module:degrade == 1) or vector(0)'
+      - record: empire:modules:preuve_non_nommee
+        expr: 'count(empire:module:preuve_nommee == 0) or vector(0)'
+      # R6 : la descente se voit au même cycle (même groupe, juste après le calcul, ntfy par Alertmanager) ; la remontée
+      # attend la fenêtre (preuve stable).
+      - alert: ModuleDescend
+        expr: empire:module:niveau < max_over_time(empire:module:niveau[2m])
+        labels: {severity: page, objectif: charte}
+        annotations:
+          summary: "{{ '{{' }} $labels.module {{ '}}' }} (module {{ '{{' }} $labels.numero {{ '}}' }}) vient de descendre au niveau {{ '{{' }} $value {{ '}}' }} (1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 5 EN SERVICE)."

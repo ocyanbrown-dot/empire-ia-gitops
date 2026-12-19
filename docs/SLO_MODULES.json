@@ -505,7 +505,35 @@
    "question_live": "Prefect serveur fait-il en ce moment aller les flux jusqu'au bout sans plantage, canari compris ?",
    "proprietaire": "Ocyan",
    "depend_de": "prometheus-prefect-exporter, workers Prefect du VPS et de la tour, tunnel 4200 du VPS",
-   "sonde_canari": "canari-prefect"
+   "sonde_canari": "canari-prefect",
+   "preuve": {
+    "installe": {
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+    },
+    "demarre": {
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+    },
+    "repond": {
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prefect",
+       "prefect-flux-termines"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(sum by (work_queue_name) (increase(prefect_flow_runs_terminal_total{flow_name=\"canari\",state_type=\"COMPLETED\"}[1h])) > 0)",
+     "copies": 2,
+     "source": "max(up{job=\"prefect\"} == 1)"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 20,
@@ -521,14 +549,41 @@
    "verificateur": "Prometheus de la tour (lit PrefectHQ/prometheus-prefect-exporter), lu par Gatus slo-prefect-worker-tour et canari-prefect",
    "canari": "flux canari déployé sur la file tour toutes les 10 minutes, qui doit finir en Completed",
    "sens_attendu": "hausse",
-   "sonde_sante": "prefect-worker-vps",
+   "sonde_sante": "prefect-worker-tour",
    "sonde_slo": "slo-prefect-worker-tour",
    "raison_d_etre": "Exécuter les flux là où il reste de la capacité (l'eau).",
    "mission": "Le worker Prefect de la tour fait X = il prend les flux de la file tour et les termine sans plantage.",
    "question_live": "Le worker de la tour termine-t-il en ce moment les flux de la file tour, canari compris ?",
    "proprietaire": "Ocyan",
    "depend_de": "Prefect serveur de la tour, prometheus-prefect-exporter",
-   "sonde_canari": "canari-prefect"
+   "sonde_canari": "canari-prefect",
+   "preuve": {
+    "installe": {
+     "nomad": "prefect-worker",
+     "groupe": "linux"
+    },
+    "demarre": {
+     "nomad": "prefect-worker",
+     "groupe": "linux"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"prefect-worker-tour\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"prefect-worker-tour\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"prefect-worker-tour\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prefect-worker-tour",
+       "prefect-worker-tour-termine"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(sum(increase(prefect_flow_runs_terminal_total{flow_name=\"canari\",state_type=\"COMPLETED\",work_queue_name=\"tour\"}[1h])) > 0)",
+     "source": "max(up{job=\"prefect\"} == 1)"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 21,
@@ -726,7 +781,34 @@
    "question_live": "Gatus produit-il des résultats de sonde en ce moment, sans trou de plus de 2 minutes ?",
    "proprietaire": "Ocyan",
    "depend_de": "Prometheus de la tour, autossh gatus-vers-tour, métriques Gatus (metrics: true)",
-   "sonde_canari": "canari-gatus"
+   "sonde_canari": "canari-gatus",
+   "preuve": {
+    "installe": {
+     "promql": "count(up{job=\"gatus\"} == 1)",
+     "source": "count(up{job=\"gatus\"})"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"gatus\"} == 1)",
+     "source": "count(up{job=\"gatus\"})"
+    },
+    "repond": {
+     "promql": "count(up{job=\"gatus\"} == 1)",
+     "source": "count(up{job=\"gatus\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "gatus",
+       "gatus-mesure"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(sum(increase(gatus_results_total{name=\"canari-gatus-panne\",success=\"true\"}[1h])) > 0)",
+     "source": "max(up{job=\"gatus\"} == 1)"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 29,
@@ -886,7 +968,34 @@
    "question_live": "Langfuse range-t-il en ce moment les traces reçues, la trace canari comprise ?",
    "proprietaire": "Ocyan",
    "depend_de": "ClickHouse, Redis et MinIO du compose Langfuse, statsd_exporter, clés du projet initial (.env du compose)",
-   "sonde_canari": "canari-langfuse"
+   "sonde_canari": "canari-langfuse",
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"langfuse\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"langfuse\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"langfuse\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"langfuse\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"langfuse\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "langfuse",
+       "langfuse-ingestion"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((max_over_time(probe_success{job=\"canari-langfuse\"}[1h]) == 1) and on() (sum(increase(langfuse_queue_jobs_total{queue=\"otel_ingestion\",type=\"completed\"}[1h])) > 0))",
+     "source": "count(probe_success{job=\"canari-langfuse\"})"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 35,
@@ -1100,6 +1209,28 @@
     ],
     "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/nomad', '/usr/local/bin/nomad', '/usr/sbin/nomad', '/opt/empire-ansible/bin/nomad') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/nomad' UNION ALL SELECT 1 FROM deb_packages WHERE name IN ('nomad')",
     "demarre": "SELECT 1 FROM processes WHERE name IN ('nomad')"
+   },
+   "preuve": {
+    "copies": 3,
+    "installe": {
+     "promql": "count(up{job=\"nomad\"})",
+     "source": "max(up{job=\"prometheus\"} == 1)"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"nomad\"} == 1)",
+     "source": "count(up{job=\"nomad\"})"
+    },
+    "repond": {
+     "promql": "count(up{job=\"nomad\"} == 1)",
+     "source": "count(up{job=\"nomad\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le canari canari-nomad (job batch toutes les heures, placé et terminé)"
+    },
+    "canari": {
+     "a_poser": "job batch canari-nomad"
+    },
+    "remontee": "1h"
    }
   },
   {
@@ -1850,7 +1981,34 @@
    "question_live": "ntfy accepte-t-il et distribue-t-il un message en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "tunnel autossh ntfy-vers-tour (adresse locale de ntfy, NTFY_LOCAL), accès ntfy (ntfy.env du VPS)",
-   "sonde_canari": "canari-ntfy"
+   "sonde_canari": "canari-ntfy",
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"ntfy\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"ntfy\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"ntfy\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"ntfy\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"ntfy\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "ntfy",
+       "ntfy-publication"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(max_over_time(probe_success{job=\"canari-ntfy\"}[1h]) == 1)",
+     "source": "count(probe_success{job=\"canari-ntfy\"})"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 75,
@@ -2402,7 +2560,28 @@
    "question_live": "Le tableau de Renovate (issue #2) a-t-il été mis à jour dans les dernières 26 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "GitHub, application Mend Renovate autorisée par Ocyan, renovate.json du dépôt, jeton de lecture ~/.config/empire/github_lecture.token sur le VPS, Gatus",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"preuve-renovate-tableau\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"preuve-renovate-tableau\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le battement preuve-renovate-tableau"
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 99,
@@ -6392,6 +6571,27 @@
      "vps"
     ],
     "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/restic', '/usr/local/bin/restic', '/usr/sbin/restic', '/opt/empire-ansible/bin/restic') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/restic'"
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"sauvegarde-restic\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"sauvegarde-restic\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le battement sauvegarde-restic"
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
    }
   },
   {
@@ -6921,7 +7121,29 @@
    "question_live": "Nomad a-t-il 3 votants Raft en vie et un chef élu en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "tour, VPS, 3e serveur toujours branché (un portable Ubuntu du père, pas encore posé), maillage Headscale",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 3,
+    "installe": {
+     "promql": "count(nomad_raft_peers)",
+     "source": "max(up{job=\"nomad\"} == 1)"
+    },
+    "demarre": {
+     "promql": "max(nomad_raft_peers)",
+     "source": "max(up{job=\"nomad\"} == 1)"
+    },
+    "repond": {
+     "promql": "max(nomad_raft_peers) * on() (count(nomad_raft_state_leader) > 0)",
+     "source": "max(up{job=\"nomad\"} == 1)"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth nomad-quorum (3 votants Raft et un chef)"
+    },
+    "canari": {
+     "a_poser": "arrêt hebdomadaire de 2 min d'un serveur Nomad"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 291,
@@ -7817,7 +8039,40 @@
    "question_live": "Le VPS est-il sous 30 %, la tour et le portable à 85 % ou moins, et aucune machine au swap saturé, en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "serveur Prefect, workers du VPS, de la tour et des portables, node_exporter, maillage Headscale",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 3,
+    "installe": {
+     "nomad": "prefect-worker"
+    },
+    "demarre": {
+     "nomad": "prefect-worker"
+    },
+    "repond": {
+     "promql": "count(machine:cpu_travail:pourcent)",
+     "source": "count(machine:plafond_cpu:pourcent)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "eau",
+       "eau-vps-sous-30"
+      ],
+      [
+       "eau",
+       "eau-tour-sous-85"
+      ],
+      [
+       "eau",
+       "eau-portable-sous-85"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 329,
@@ -7909,7 +8164,34 @@
    "question_live": "node_exporter donne-t-il en ce moment les mesures du VPS et de la tour ?",
    "proprietaire": "Ocyan",
    "depend_de": "Prometheus de la tour, maillage Headscale",
-   "sonde_canari": ""
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 2,
+    "installe": {
+     "promql": "count(up{job=\"node\"} == 1)",
+     "source": "count(up{job=\"node\"})"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"node\"} == 1)",
+     "source": "count(up{job=\"node\"})"
+    },
+    "repond": {
+     "promql": "count(up{job=\"node\"} == 1)",
+     "source": "count(up{job=\"node\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "node-exporter",
+       "node-exporter-mesures"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 333,
@@ -8306,7 +8588,34 @@
    "question_live": "Le flux témoin en échec de la dernière heure a-t-il fait partir son message ntfy ?",
    "proprietaire": "Ocyan",
    "depend_de": "serveur Prefect de la tour, worker de la file tour, tunnel ntfy-vers-tour, ntfy du VPS, Prometheus de la tour, Gatus",
-   "sonde_canari": "canari-prefect-automation"
+   "sonde_canari": "canari-prefect-automation",
+   "preuve": {
+    "installe": {
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
+    },
+    "repond": {
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prefect-automations",
+       "prefect-automations-alerte"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(max_over_time(probe_success{job=\"canari-prefect-automation\"}[10m]) == 1)",
+     "source": "count(probe_success{job=\"canari-prefect-automation\"})"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 349,
@@ -8475,7 +8784,31 @@
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "proprietaire": "Ocyan",
-   "depend_de": "Sloth, Prometheus, Alertmanager, fichiers slo/ du dépôt"
+   "depend_de": "Sloth, Prometheus, Alertmanager, fichiers slo/ du dépôt",
+   "preuve": {
+    "installe": {
+     "sans_objet": "format de fichier (slo/*.yaml), aucun processus à installer"
+    },
+    "demarre": {
+     "sans_objet": "format de fichier (slo/*.yaml), aucun processus à démarrer"
+    },
+    "repond": {
+     "promql": "count(sloth_slo_info)",
+     "source": "max(up{job=\"prometheus\"} == 1)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "sloth-specs",
+       "sloth-specs-chargees"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 356,
@@ -8498,7 +8831,31 @@
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "proprietaire": "Ocyan",
-   "depend_de": "Prometheus, fichiers slo/ du dépôt"
+   "depend_de": "Prometheus, fichiers slo/ du dépôt",
+   "preuve": {
+    "installe": {
+     "nomad": "verite-sloth"
+    },
+    "demarre": {
+     "nomad": "verite-sloth"
+    },
+    "repond": {
+     "promql": "count(up{job=\"verite-sloth-statut\"} == 1)",
+     "source": "count(up{job=\"verite-sloth-statut\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "sloth",
+       "sloth-regles"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 357,
@@ -8521,7 +8878,35 @@
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "proprietaire": "Ocyan",
-   "depend_de": "node_exporter vps et tour, windows_exporter du portable, maillage Headscale"
+   "depend_de": "node_exporter vps et tour, windows_exporter du portable, maillage Headscale",
+   "preuve": {
+    "installe": {
+     "nomad": "verite-prometheus"
+    },
+    "demarre": {
+     "nomad": "verite-prometheus"
+    },
+    "repond": {
+     "promql": "count(prometheus_ready{job=\"prometheus\"} == 1)",
+     "source": "count(prometheus_ready{job=\"prometheus\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prometheus",
+       "prometheus-collecte"
+      ],
+      [
+       "prometheus",
+       "prometheus-mesure-des-machines"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 358,
@@ -8551,6 +8936,31 @@
     ],
     "installe": "SELECT 1 FROM file WHERE path LIKE '/home/%/.local/share/verite/opt/alertmanager-%/alertmanager'",
     "demarre": "SELECT 1 FROM processes WHERE name IN ('alertmanager')"
+   },
+   "preuve": {
+    "installe": {
+     "nomad": "verite-alertmanager"
+    },
+    "demarre": {
+     "nomad": "verite-alertmanager"
+    },
+    "repond": {
+     "promql": "count(up{job=\"alertmanager\"} == 1)",
+     "source": "count(up{job=\"alertmanager\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "alertmanager",
+       "alertmanager-livraison"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((sum(increase(alertmanager_notifications_total{integration=\"webhook\"}[1h])) - sum(increase(alertmanager_notifications_failed_total{integration=\"webhook\"}[1h]))) > 0)",
+     "source": "max(up{job=\"alertmanager\"} == 1)"
+    },
+    "remontee": "1h"
    }
   },
   {
@@ -8574,7 +8984,32 @@
    "canari": "sondes /-/ready, /api/health de Prefect et /metrics du VPS, toutes les 30 s",
    "sens_attendu": "hausse",
    "proprietaire": "Ocyan",
-   "depend_de": "Prometheus, Prefect, node_exporter"
+   "depend_de": "Prometheus, Prefect, node_exporter",
+   "preuve": {
+    "installe": {
+     "nomad": "verite-blackbox"
+    },
+    "demarre": {
+     "nomad": "verite-blackbox"
+    },
+    "repond": {
+     "promql": "count(up{job=\"blackbox\"} == 1)",
+     "source": "count(up{job=\"blackbox\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "blackbox",
+       "blackbox-canaris"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(probe_success{job=\"canaris\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\"})"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 360,
@@ -8597,7 +9032,28 @@
    "question_live": "La passerelle refuse-t-elle en ce moment le canari, et bascule_quota a-t-il consommé au plus 60 % de la semaine ?",
    "proprietaire": "Ocyan",
    "depend_de": "agentgateway (ligne 169), en-tête X-Porte-Appelant posé par chaque appelant, Gatus",
-   "sonde_canari": "canari-budget-bascule"
+   "sonde_canari": "canari-budget-bascule",
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"l41-agentgateway-http\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"l41-agentgateway-http\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur la sonde budget-bascule-semaine"
+    },
+    "canari": {
+     "a_poser": "objectif Sloth sur la sonde canari-budget-bascule"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 361,
@@ -8620,7 +9076,28 @@
    "canari": "faux message final « Fait. CANARI-GARDE-FINAL » d'une session platform=kanban passé par agent.turn_finalizer.apply_llm_output_transform, zéro appel de modèle, toutes les heures (deployment Prefect garde-kanban-canari/horaire, pool eau, file vps)",
    "sens_attendu": "cible",
    "proprietaire": "Ocyan",
-   "depend_de": "Hermes Agent (hermes_cli.plugins, agent.turn_finalizer, plugins.enabled de config.yaml), ~/empire-ia/vole/evaluateurs-traces/garde_fait_avec_preuve.py (hors dépôt), Prefect (worker vps), Gatus"
+   "depend_de": "Hermes Agent (hermes_cli.plugins, agent.turn_finalizer, plugins.enabled de config.yaml), ~/empire-ia/vole/evaluateurs-traces/garde_fait_avec_preuve.py (hors dépôt), Prefect (worker vps), Gatus",
+   "preuve": {
+    "installe": {
+     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+    },
+    "demarre": {
+     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+    },
+    "repond": {
+     "promql": "count((increase(gatus_results_total{name=\"garde-final-kanban\",success=\"true\"}[10m]) > 0) unless on() (increase(gatus_results_total{name=\"garde-final-kanban\",success=\"false\"}[10m]) > 0))",
+     "source": "count(gatus_results_total{name=\"garde-final-kanban\"})"
+    },
+    "travail": {
+     "a_poser": "objectif Sloth sur le battement garde-final-kanban"
+    },
+    "canari": {
+     "a_poser": "objectif Sloth sur le canari garde-final-kanban"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 362,
@@ -8643,7 +9120,35 @@
    "question_live": "L'exporteur est-il branché au flux d'événements de Prefect en ce moment, et a-t-il compté le dernier canari ?",
    "proprietaire": "Ocyan",
    "depend_de": "Prefect serveur de la tour (127.0.0.1:4200), Docker de la tour",
-   "sonde_canari": "canari-prefect"
+   "sonde_canari": "canari-prefect",
+   "preuve": {
+    "installe": {
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
+    },
+    "repond": {
+     "promql": "count(max(up{job=\"prefect\"}) == 1 and on() max(prefect_exporter_stream_connected) == 1)",
+     "source": "count(up{job=\"prefect\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prefect-exporter",
+       "prefect-exporter-flux-evenements"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(sum by (work_queue_name) (increase(prefect_flow_runs_terminal_total{flow_name=\"canari\",state_type=\"COMPLETED\"}[1h])) > 0)",
+     "copies": 2,
+     "source": "max(up{job=\"prefect\"} == 1)"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 363,
@@ -8666,7 +9171,34 @@
    "question_live": "statsd_exporter reçoit-il des compteurs de Langfuse en ce moment, sans trou de plus de 2 minutes ?",
    "proprietaire": "Ocyan",
    "depend_de": "worker de Langfuse (DD_DOGSTATSD_HOST), compose Langfuse de la tour",
-   "sonde_canari": "canari-langfuse"
+   "sonde_canari": "canari-langfuse",
+   "preuve": {
+    "installe": {
+     "promql": "count(up{job=\"langfuse\"} == 1)",
+     "source": "count(up{job=\"langfuse\"})"
+    },
+    "demarre": {
+     "promql": "count(up{job=\"langfuse\"} == 1)",
+     "source": "count(up{job=\"langfuse\"})"
+    },
+    "repond": {
+     "promql": "count(up{job=\"langfuse\"} == 1)",
+     "source": "count(up{job=\"langfuse\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "statsd-exporter",
+       "statsd-exporter-langfuse-recoit"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((max_over_time(probe_success{job=\"canari-langfuse\"}[1h]) == 1) and on() (sum(increase(langfuse_queue_jobs_total{queue=\"otel_ingestion\",type=\"completed\"}[1h])) > 0))",
+     "source": "count(probe_success{job=\"canari-langfuse\"})"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 364,

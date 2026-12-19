@@ -134,6 +134,8 @@
   loop:
     - {src: prometheus.yml.j2, dest: prometheus.yml, validate: "{{ verite_prometheus_bin }}/promtool check config %s"}
     - {src: regles_verite.yml.j2, dest: regles/verite.yml}
+    # Charte v2 (issue #238) : niveau de chaque module calculé par Prometheus depuis la preuve nommée dans sa fiche.
+    - {src: regles_niveaux.yml.j2, dest: regles/niveaux.yml, validate: "{{ verite_prometheus_bin }}/promtool check rules %s"}
     - {src: alertmanager.yml.j2, dest: alertmanager.yml, validate: "{{ verite_alertmanager_bin }}/amtool check-config %s"}
     - {src: blackbox.yml.j2, dest: blackbox.yml, validate: "{{ verite_blackbox_bin }}/blackbox_exporter --config.check --config.file=%s"}
   loop_control: {label: "{{ item.dest }}"}
