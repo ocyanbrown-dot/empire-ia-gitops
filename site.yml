@@ -105,10 +105,11 @@
         echo "--- latence du maillage tour -> VPS, secondes (Prometheus, blackbox icmp : dernière, p50 et p99 sur 1 h)"
         for q in "$Q_RTT" "$Q_RTT_P50" "$Q_RTT_P99"; do
           echo "$q"
-          curl -s --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$q" 2>&1 | head -c 400; echo
+          curl -sS --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$q" 2>&1 | head -c 400; echo
         done
       environment:
-        PROM_URL: "http://127.0.0.1:{{ prometheus_port | default(9095) }}"
+        # Prometheus est sur la tour (job verite-prometheus, 100.64.0.2:9095) ; ce play tourne sur le VPS.
+        PROM_URL: "http://{{ nomad_serveur_adresse }}:{{ prometheus_port | default(9095) }}"
         Q_RTT: 'probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}'
         Q_RTT_P50: 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
         Q_RTT_P99: 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
