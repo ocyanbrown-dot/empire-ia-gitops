@@ -62,6 +62,13 @@ job "canari-nomad" {
         cpu    = 20
         memory = 32
       }
+
+      # Journaux sous le disque de 10 Mo du groupe : Nomad garde sinon 10 fichiers de 10 Mo et refuse le job (« log
+      # storage (100 MB) must be less than requested disk capacity (10 MB) », passage de la tour du 19/12 13:59 ET).
+      logs {
+        max_files     = 1
+        max_file_size = 1
+      }
     }
   }
 }

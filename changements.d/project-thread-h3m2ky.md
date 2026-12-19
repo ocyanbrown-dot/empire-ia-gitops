@@ -19,3 +19,6 @@
 - Passages de la tour (FOCUS point 3, issue #596) : sur la tour seulement, le passage root n'a plus de CPUQuota de 20 % ni
   de priorité basse (Nice 0, IO best-effort) et le passage utilisateur passe à Nice 0 et CPUWeight 100. Le VPS garde
   son plafond de 20 % et sa priorité basse ; les battements de la tour gardent CPUWeight 20.
+
+- Passage de la tour en code 2 (FOCUS point 3, issue #598) : canari-nomad refusé par Nomad, journaux par défaut
+  (100 Mo) plus gros que son disque de 10 Mo. Bloc logs de 1 x 1 Mo, garde de classe nomad_journaux_disque.
