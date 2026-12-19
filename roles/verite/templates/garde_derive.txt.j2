@@ -116,6 +116,12 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.envois_rates.json | default({})).get('data', {}).get('result', []) %}
   envois ratés par Alertmanager en 6 h, récepteur {{ r.metric.receiver_name | default('?') }} ({{ r.metric.integration | default('?') }}, {{ r.metric.reason | default('?') }}) : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}
+{%   for r in (lus.envois_rates_1h.json | default({})).get('data', {}).get('result', []) %}
+  envois ratés par Alertmanager en 1 h, récepteur {{ r.metric.receiver_name | default('?') }} ({{ r.metric.integration | default('?') }}, {{ r.metric.reason | default('?') }}) : {{ '%.0f' | format(r.value[1] | float) }}
+{%   endfor %}
+{%   for r in (lus.reserve_github.json | default({})).get('data', {}).get('result', []) %}
+  réserve d'appels GitHub la plus basse en 6 h, api {{ r.metric.api | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
+{%   endfor %}
 {%   for r in (lus.appels_github.json | default({})).get('data', {}).get('result', []) %}
   appels à GitHub d'alertmanager-to-github en 6 h, {{ r.metric.api | default('?') }} statut {{ r.metric.status | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}

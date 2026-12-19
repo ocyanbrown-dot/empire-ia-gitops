@@ -72,7 +72,7 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
     restait à RÉPOND sans que garde_derive.txt dise quelle preuve était fausse ni le budget d'erreur restant."""
     import jinja2
     d = yaml.safe_load(lire("roles/verite/defaults/main.yml"))["verite_niveaux_requetes"]
-    assert {"preuves_fausses", "budgets", "envois_rates", "appels_github"} <= set(d)
+    assert {"preuves_fausses", "budgets", "envois_rates", "envois_rates_1h", "appels_github", "reserve_github"} <= set(d)
     gabarit = lire("roles/verite/templates/garde_derive.txt.j2")
     bloc = gabarit[gabarit.index("Niveaux des modules (charte v2"):]
     bloc = bloc[:bloc.index("{% endif %}\n", bloc.index("sort(attribute='metric.numero')")) + len("{% endif %}\n")]
@@ -90,6 +90,12 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
                                          "reason": "clientError"},
                               "value": [1797000000, "42"]}]),
         res("appels_github", [{"metric": {"api": "search", "status": "403"}, "value": [1797000000, "40"]}]),
+        # Rouge le 19/12 09:50Z : 127 erreurs serveur vers issues-github, mais alertmanager-to-github ne compte un appel
+        # GitHub qu'en cas de succès (v0.3.2, Notify) ; sa réserve d'appels la plus basse dit si la limite a été touchée,
+        # et les échecs de la dernière heure disent si la panne dure.
+        res("reserve_github", [{"metric": {"api": "search"}, "value": [1797000000, "0"]}]),
+        res("envois_rates_1h", [{"metric": {"receiver_name": "issues-github", "integration": "webhook",
+                                            "reason": "serverError"}, "value": [1797000000, "12"]}]),
     ] + [res(c, []) for c in ("illisibles", "compte", "non_nommees", "cout", "gatus", "gatus_jauge")]}
     env = jinja2.Environment(trim_blocks=True)
     env.filters["strftime"] = lambda f, t, utc=True: "2026-12-19 08:49:31"
@@ -99,6 +105,8 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
     assert "récepteur issues-github (webhook, clientError) : 42" in texte
     assert "receiver_name" in d["envois_rates"] and "reason" in d["envois_rates"]
     assert "search statut 403 : 40" in texte
+    assert "réserve d'appels GitHub la plus basse en 6 h, api search : 0" in texte
+    assert "envois ratés par Alertmanager en 1 h, récepteur issues-github (webhook, serverError) : 12" in texte
 
 
 def test_installe_veut_une_sonde_verte_dans_le_jour():
