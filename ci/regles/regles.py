@@ -587,6 +587,26 @@ def t_source_unique(racine):
     return fautes
 
 
+RE_HORS_VPS = re.compile(r'attribute\s*=\s*"\$\{node\.class\}"\s*\n\s*operator\s*=\s*"!="\s*\n\s*value\s*=\s*"leger"'
+                         r'|attribute\s*=\s*"\$\{node\.class\}"\s*\n\s*value\s*=\s*"calcul"'
+                         r'|attribute\s*=\s*"\$\{node\.unique\.name\}"\s*\n\s*value\s*=\s*"tour"'
+                         r'|attribute\s*=\s*"\$\{meta\.appareil\}"\s*\n\s*value\s*=\s*"tour"')
+
+
+def t_vps_epargne(racine):
+    """[F-18] / [F-25] (19/12 22:24 ET : Sloth placé par Nomad sur le VPS l'a mis à 39.9 %) : tout job Nomad est tenu
+    hors du VPS (classe « leger ») par une contrainte, sauf s'il porte une ligne « # vps : <raison> » (job lié à la
+    machine elle-même, comme le worker Prefect du VPS ou Trivy qui la scanne)."""
+    fautes = []
+    for chemin in sorted(glob.glob(os.path.join(racine, "nomad/jobs/*.hcl"))):
+        texte = open(chemin, encoding="utf-8").read()
+        if RE_HORS_VPS.search(texte) or re.search(r"^# vps : \S", texte, re.M):
+            continue
+        fautes.append("%s : job sans contrainte hors du VPS ni ligne « # vps : <raison> » (plafond 30 %%, [F-18])"
+                      % os.path.relpath(chemin, racine))
+    return fautes
+
+
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
 A_MIGRER_MAX = 17  # liste figée le 18/12 (21), 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti en jobs Nomad (19/12) ; elle ne peut que descendre
@@ -890,6 +910,7 @@ TESTS = {
     "objectif_du_jour": t_objectif_du_jour,
     "parallele_systeme": t_parallele_systeme,
     "source_unique": t_source_unique,
+    "vps_epargne": t_vps_epargne,
     "plan_mise_en_service": t_plan_mise_en_service,
     "plafonds_eau": t_plafonds_eau,
     "fondateurs_d_abord": t_fondateurs_d_abord,
@@ -961,6 +982,8 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_sans_pannes_connues/tasks/main.yml", "- name: rien\n  ansible.builtin.debug:\n")),
     ("objectif_du_jour", "objectif du jour retiré de FOCUS.md",
      remplacer("docs/FOCUS.md", "la charge du VPS répartie", "la charge ailleurs")),
+    ("vps_epargne", "job Nomad qui peut atterrir sur le VPS",
+     remplacer("nomad/jobs/verite-sloth.nomad.hcl", 'value     = "leger"', 'value     = "rien"')),
     ("source_unique", "SLI de Sloth qui recalcule le CPU à côté",
      remplacer("slo/eau.yaml", 'max(machine:cpu_travail:pourcent{machine="vps"}) > bool 30',
                '(1 - avg(rate(node_cpu_seconds_total{machine="vps",mode="idle"}[2m]))) * 100 > bool 30')),

@@ -14,6 +14,7 @@
 # imposée (scan TruffleHog quotidien d'abord) y est déposé ; tout worker posé par Nomad l'écoute, sauf celui du VPS, que
 # le plafond d'Ocyan garde sous 30 % (18/12 19:23Z, [R-12]) : le groupe « vps » garde sa file et commun seulement.
 
+# vps : job system, le VPS garde son propre worker (groupe « vps », sa file et commun seulement, limite 1) ([F-18]).
 job "prefect-worker" {
   datacenters = ["empire"]
   type        = "system"

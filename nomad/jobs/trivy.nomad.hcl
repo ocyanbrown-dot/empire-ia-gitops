@@ -22,6 +22,7 @@ locals {
   trivy_depot   = "https://github.com/aquasecurity/trivy/releases/download/v${local.trivy_version}"
 }
 
+# vps : Trivy scanne la machine elle-même (rootfs) ; un cœur au plus, une fois par jour à 04:15 ([F-18]).
 job "trivy" {
   datacenters = ["empire"]
   type        = "sysbatch"

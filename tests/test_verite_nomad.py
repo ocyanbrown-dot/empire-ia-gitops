@@ -53,8 +53,11 @@ def test_chaque_contrainte_a_sa_raison():
 
 
 def test_sloth_sans_machine_imposee():
-    """Sloth n'a aucune donnée : aucune machine nommée, ni classe, ni pool."""
-    assert not re.search(r"node\.unique\.|meta\.appareil|attr\.unique\.hostname|node\.class|node_pool", sloth())
+    """Sloth n'a aucune donnée : aucune machine nommée ni pool. Seule exclusion : le VPS (classe leger, plafond de 30 %,
+    19/12 22:24 ET), test vps_epargne ; tour et portable restent au choix de Nomad."""
+    texte = sloth()
+    assert not re.search(r"node\.unique\.|meta\.appareil|attr\.unique\.hostname|node_pool", texte)
+    assert re.findall(r'node\.class\}"\s*\n\s*operator\s*=\s*"([^"]+)"\s*\n\s*value\s*=\s*"([^"]+)"', texte) == [("!=", "leger")]
 
 
 def test_sloth_image_officielle_epinglee():

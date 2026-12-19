@@ -68,6 +68,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-21 | `parallele_systeme` | statique | même test que [F-25] |
 | F-26 | `source_unique` | statique | eau_mesure.py, Sloth (slo/eau.yaml) et la charte lisent machine:cpu_travail:pourcent dans Prometheus ; aucune adresse d'exportateur dans la configuration de l'eau ; alerte MachineSansMesure présente ; mots d'Ocyan du 19/12 03:06Z dans FOCUS.md |
 | R-22 | `source_unique` | statique | même test que [F-26] |
+| F-18 | `vps_epargne` | statique | tout job de nomad/jobs est tenu hors du VPS (classe leger) par une contrainte, ou porte « # vps : <raison> » (job lié à la machine elle-même) |
 | F-16 | `essai:ci/preuve_rouge_vert.py` | exécution | une PR qui change du code sans test rouge sur main puis vert sur la tête est refusée ; canari de 6 PR fabriquées (tests/test_preuve_rouge_vert.py) |
 | R-00 | `hermes_charge_focus_rappels` | statique | RAPPELS.md écrit dans SOUL.md juste après le focus, sonde charte-chargee comparée à ce texte |
 | R-00 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |

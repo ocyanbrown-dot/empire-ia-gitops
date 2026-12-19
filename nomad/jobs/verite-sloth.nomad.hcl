@@ -33,6 +33,14 @@ job "verite-sloth" {
   group "sloth" {
     count = 1
 
+    # Le 19/12 à 22:24 ET, Sloth placé sur le VPS (image tirée, serveur démarré) l'a mis à 39.9 %.
+    # contrainte : plafond du VPS (CPU sous 30 %, [F-18]) : un service sans lien avec le VPS n'y va jamais.
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
     # contrainte : matériel : image officielle Linux (ghcr.io/slok/sloth, linux/amd64 et arm), aucune image Windows.
     constraint {
       attribute = "${attr.kernel.name}"
