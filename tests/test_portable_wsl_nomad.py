@@ -83,3 +83,12 @@ def test_donnees_passees_a_powershell_en_parametres_jamais_collees_dans_le_scrip
     pf = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]
     assert pf["parameters"]["Regles"] == "{{ portable_wsl_ports_entrants }}"
     assert "param(" in pf["script"]
+
+
+def test_regle_hyperv_deja_posee_reconnue():
+    """Relevé du 19/12 06:10:19Z (etat/portable_wsl_etat.txt) : Windows rend l'adresse distante des règles Hyper-V en
+    masque (100.64.0.0/255.192.0.0), jamais en /10. Comparée à « /10 », la règle était retirée puis reposée à chaque
+    passage. La comparaison accepte les deux écritures du même réseau."""
+    taches = yaml.safe_load(lire("roles/portable_windows/tasks/wsl.yml"))
+    script = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]["script"]
+    assert "100.64.0.0/255.192.0.0" in script
