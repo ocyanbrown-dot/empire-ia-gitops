@@ -67,3 +67,12 @@ rouge puis vert : tests/test_portable_wsl_plafond.py.
 
 FOCUS point 3 (l'eau). docs/erreurs_connues/wsl.md : maillage_ip absent (PR 516) et plafond le plus strict (PR 517),
 avec leur cause et leur test. Comportement inchangé.
+
+## Portable WSL2 : disque d'Ubuntu borné à 20 Gio avant Docker (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:01Z, oui à Docker Engine dans l'Ubuntu de WSL2 « en autant que docker ne prennent
+pas toute la place de mon stockage de portable » (disque occupé à 87,2 %, Prometheus 16:02Z). Le rôle portable_windows
+borne le disque d'Ubuntu à portable_wsl_disque_max_go (20 Gio) par la commande officielle wsl --manage --resize, jamais
+le mode sparse (désactivé par Microsoft, microsoft/WSL#13075) ; le relevé dit la taille du disque, de ext4.vhdx, la
+présence de Docker Desktop et l'état de Docker. Pannes 16 à 20 de docs/erreurs_connues/wsl.md lues avant Docker.
+Test rouge puis vert : tests/test_portable_wsl_disque.py.
