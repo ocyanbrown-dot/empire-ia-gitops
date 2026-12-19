@@ -87,6 +87,17 @@
   loop: "{{ modules_retires_fichiers_utilisateur }}"
   notify: Unités utilisateur relues, échec des unités retirées effacé
 
+# Oui écrit d'Ocyan 19/12 07:04Z (issue #19) : une ligne précise d'une pièce maison part (ex. la vérification de
+# Phoenix, retiré), module officiel replace d'Ansible ; fichier absent = rien à faire.
+- name: Lignes retirées des pièces maison (décision écrite d'Ocyan)
+  ansible.builtin.replace:
+    path: "{{ item.fichier }}"
+    regexp: "{{ item.motif }}"
+    replace: ""
+  loop: "{{ modules_retires_lignes }}"
+  loop_control: {label: "{{ item.fichier }}"}
+  failed_when: false
+
 # FOCUS point 5 : jamais retiré sans suite. Le remplaçant officiel tourne ; s'il est introuvable, c'est un TROU, dit en clair.
 - name: État de chargement des remplaçants
   ansible.builtin.command:
