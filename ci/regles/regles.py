@@ -819,6 +819,43 @@ def t_archive_racine_sans_initd(racine):
     return fautes
 
 
+def t_sli_sans_trafic(racine):
+    """[R-20] CAPA du 19/12 10:17Z : budget d'erreur « nan % » pour quatre objectifs. Une fenêtre de 5 min sans aucun
+    événement divise 0 par 0 ; Sloth fait la moyenne sur 30 j des fenêtres de 5 min, un seul NaN empoisonne le budget
+    pendant 30 j (slok/sloth #231, #657). Tout total compté par increase() ou rate() finit par « > 0 » : la fenêtre
+    vide n'a pas de mesure, jamais un NaN, jamais un 0 % d'erreur inventé (règle 3 de la charte)."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "slo", "*.yaml"))):
+        try:
+            spec = yaml.safe_load(open(f, encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            continue
+        for slo in spec.get("slos") or []:
+            total = str(((slo.get("sli") or {}).get("events") or {}).get("total_query", ""))
+            if ("increase(" in total or "rate(" in total) and not total.strip().endswith("> 0"):
+                fautes.append("%s : objectif « %s », total sans « > 0 » : une fenêtre sans événement donne un NaN qui "
+                              "empoisonne le budget sur 30 j [R-20]" % (os.path.relpath(f, racine), slo.get("name")))
+    return fautes
+
+
+def t_ntfy_message_borne(racine):
+    """[R-20] CAPA du 19/12 10:46Z : 28 envois d'Alertmanager refusés par ntfy, code 40041 (message trop long une fois
+    le modèle « alertmanager » appliqué, limite de 4096 octets). Tout récepteur ntfy d'Alertmanager borne le nombre
+    d'alertes par message (max_alerts, réglage officiel), entre 1 et 5."""
+    texte = lire(racine, "roles/verite/templates/alertmanager.yml.j2")
+    defauts = yaml.safe_load(lire(racine, "roles/verite/defaults/main.yml")) or {}
+    fautes = []
+    for bloc in re.findall(r"- url: \"[^\"]*template=alertmanager\"\n((?:        .*\n)+)", texte):
+        if "max_alerts: {{ verite_ntfy_max_alertes }}" not in bloc:
+            fautes.append("alertmanager.yml.j2 : récepteur ntfy sans max_alerts (code 40041 de ntfy) [R-20]")
+    n = defauts.get("verite_ntfy_max_alertes")
+    if not isinstance(n, int) or not 1 <= n <= 5:
+        fautes.append("roles/verite/defaults/main.yml : verite_ntfy_max_alertes doit valoir de 1 à 5 [R-20]")
+    if "template=alertmanager" not in texte:
+        fautes.append("alertmanager.yml.j2 : récepteur ntfy introuvable")
+    return fautes
+
+
 def t_nomad_serveurs_impair(racine):
     """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
     Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
@@ -1277,6 +1314,8 @@ TESTS = {
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
     "masque_unite_posee": t_masque_unite_posee,
+    "sli_sans_trafic": t_sli_sans_trafic,
+    "ntfy_message_borne": t_ntfy_message_borne,
     "archive_racine_sans_initd": t_archive_racine_sans_initd,
     "portable_pause": t_portable_pause,
     "nomad_reserve": t_nomad_reserve,
@@ -1393,6 +1432,10 @@ FIXTURES_PY = [
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
     ("archive_racine_sans_initd", "archive extraite à la racine sans exclure etc/init.d", archive_racine_avec_initd),
     ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
+    ("sli_sans_trafic", "total d'événements sans « > 0 » (NaN sur 30 j)",
+     remplacer("slo/alertmanager.yaml", "[{{.window}}])) > 0", "[{{.window}}]))")),
+    ("ntfy_message_borne", "récepteur ntfy sans max_alerts",
+     remplacer("roles/verite/templates/alertmanager.yml.j2", "        max_alerts: {{ verite_ntfy_max_alertes }}\n", "")),
     ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
      remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
                "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n")),

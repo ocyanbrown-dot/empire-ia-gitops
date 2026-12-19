@@ -55,6 +55,10 @@ receivers:
       # Par le tunnel ntfy-vers-tour (host_vars/vps.yml) : l'adresse publique du VPS ne répond pas à la tour.
       - url: "{{ verite_ntfy_tour }}/{{ verite_ntfy.topic }}?template=alertmanager"
         send_resolved: true
+        # 19/12 10:46Z : 28 refus de ntfy, code 40041 (message trop long une fois le modèle appliqué, limite 4096
+        # octets calée sur FCM et APNS). Alertmanager n'envoie que les premières alertes du groupe, et dit combien
+        # il en a retiré (truncatedAlerts) ; toutes restent dans Alertmanager et Prometheus.
+        max_alerts: {{ verite_ntfy_max_alertes }}
 {% if verite_ntfy.user | length > 0 %}
         http_config:
           basic_auth: {username: "{{ verite_ntfy.user }}", password: "{{ verite_ntfy.mdp }}"}

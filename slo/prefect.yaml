@@ -6,7 +6,7 @@ service: prefect
 labels:
   proprietaire: ocyan
 slos:
-  - name: prefect-flux-termines
+  - name: prefect-flux-finis
     objective: 99.0
     description: >-
       Part des flux arrivés à un état final sans plantage d'infrastructure (Crashed), sur tout le pool
@@ -15,7 +15,7 @@ slos:
       events:
         error_query: >-
           (sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))) - (sum(increase(prefect_flow_runs_terminal_total{state_type!="CRASHED"}[{{.window}}])))
-        total_query: sum(increase(prefect_flow_runs_terminal_total[{{.window}}]))
+        total_query: sum(increase(prefect_flow_runs_terminal_total[{{.window}}])) > 0
     alerting:
       name: SloBudgetPrefectFluxTermines
       labels:

@@ -82,7 +82,7 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
     lus = {"results": [
         res("niveaux", [{"metric": {"numero": "358", "module": "Alertmanager"}, "value": [1797000000, "4"]}]),
         res("preuves_fausses", [{"metric": {"numero": "358", "niveau": "5t"}, "value": [1797000000, "0"]}]),
-        res("budgets", [{"metric": {"sloth_service": "alertmanager", "sloth_slo": "alertmanager-livraison"},
+        res("budgets", [{"metric": {"sloth_service": "alertmanager", "sloth_slo": "alertmanager-envois"},
                          "value": [1797000000, "-0.25"]}]),
         # Alertmanager 0.35 (--enable-feature=receiver-name-in-metrics) nomme le récepteur receiver_name, et dit la
         # raison de l'échec (reason). Rouge le 19/12 09:16Z : garde_derive écrivait « récepteur ? » pour 129 échecs.
@@ -101,7 +101,7 @@ def test_garde_derive_dit_ce_qui_retient_chaque_module():
     env.filters["strftime"] = lambda f, t, utc=True: "2026-12-19 08:49:31"
     texte = env.from_string(bloc).render(verite_niveaux_lus=lus, verite_url_depuis_vps="http://p")
     assert "preuve fausse (ce qui retient le module) : module 358, travail (objectif de Sloth)" in texte
-    assert "budget d'erreur restant de alertmanager/alertmanager-livraison : -25.0 %" in texte
+    assert "budget d'erreur restant de alertmanager/alertmanager-envois : -25.0 %" in texte
     assert "récepteur issues-github (webhook, clientError) : 42" in texte
     assert "receiver_name" in d["envois_rates"] and "reason" in d["envois_rates"]
     assert "search statut 403 : 40" in texte

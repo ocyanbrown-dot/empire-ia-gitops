@@ -918,7 +918,7 @@
      "sloth": [
       [
        "prefect",
-       "prefect-flux-termines"
+       "prefect-flux-finis"
       ]
      ]
     },
@@ -969,7 +969,7 @@
      "sloth": [
       [
        "prefect-worker-tour",
-       "prefect-worker-tour-termine"
+       "prefect-worker-tour-flux-finis"
       ]
      ]
     },
@@ -1632,7 +1632,7 @@
      "sloth": [
       [
        "langfuse",
-       "langfuse-ingestion"
+       "langfuse-ingestions"
       ]
      ]
     },
@@ -13204,7 +13204,7 @@
      "sloth": [
       [
        "alertmanager",
-       "alertmanager-livraison"
+       "alertmanager-envois"
       ]
      ]
     },

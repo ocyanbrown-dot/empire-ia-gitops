@@ -1,3 +1,11 @@
+## Alertmanager : ntfy borné à 4 alertes par message, objectifs sans NaN (FOCUS point 6, issue #238)
+
+Deux causes vérifiées qui gardent Alertmanager (358) à RÉPOND : 28 refus de ntfy code 40041 (message trop long, lu dans
+son journal le 19/12 10:46Z) et budgets « nan % » (0/0 dans une fenêtre de 5 min, moyenne de Sloth sur 30 j, slok/sloth
+#231 et #657). max_alerts: 4 sur le récepteur ntfy ; « > 0 » sur chaque total compté par increase() ou rate() ; nom neuf
+pour les 4 objectifs empoisonnés. Gardes de classe sli_sans_trafic et ntfy_message_borne (docs/CAPA.md). Test rouge puis
+vert : tests/test_alertmanager_envois.py.
+
 ## garde_derive lit les erreurs d'envoi dans le journal d'Alertmanager (FOCUS point 6, issue #238)
 
 19/12 10:17Z : la réserve de recherche GitHub est tombée à 0 en 6 h (cause vérifiée des 127 erreurs vers issues-github,

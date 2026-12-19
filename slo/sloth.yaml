@@ -15,7 +15,7 @@ slos:
           (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])))
           - (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
           - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}])))
-        total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
+        total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])) > 0
     alerting:
       name: SloBudgetSlothRegles
       labels:

@@ -49,6 +49,9 @@ verite_portable_maillage: "100.64.0.3"
 verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ ntfy_env_vps }}"
+# Alertes par message envoyé à ntfy (max_alerts d'Alertmanager) : le modèle « alertmanager » de ntfy écrit environ
+# 600 octets par alerte (adresse de la règle comprise) ; 4 tiennent sous la limite de 4096 octets (code 40041 au-delà).
+verite_ntfy_max_alertes: 4
 verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # SLO lus par Gatus (nom du fichier slo/*.yaml = service Sloth).
 # Services dont Gatus lit en direct les alertes de brûlure en feu (sonde slo-<service>-alertes, preuve de niveau 5).
