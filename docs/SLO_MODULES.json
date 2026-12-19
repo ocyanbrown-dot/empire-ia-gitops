@@ -548,7 +548,7 @@
    "verificateur": "Gatus, sonde externe canari-ansible-lint (battement 26 h), qui lit aussi le résultat du job dans l'API GitHub",
    "canari": "rôle témoin avec un défaut connu (tâche sans nom) passé à ansible-lint une fois par jour par un workflow programmé ; il doit sortir en échec",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
+   "sonde_sante": "ansible-lint-barriere",
    "sonde_slo": "",
    "raison_d_etre": "Refuser avant les machines tout rôle Ansible mal écrit (Ocyan 16/12 21:45 : « on ne veut pas d'erreurs du tout »).",
    "mission": "ansible-lint fait X = aucun commit n'arrive sur main sans passer le profil production d'ansible-lint dans la barrière 1.",
@@ -565,16 +565,16 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-ansible-lint\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le résultat mesuré par canari-ansible-lint"
