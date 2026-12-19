@@ -100,7 +100,16 @@ will continue to run while the Nomad servers are without quorum ». Ce qui s'arr
 d'une tâche morte sur une autre machine, l'autoscaler, les jobs périodiques. Avec tout dans Nomad, une tour éteinte
 fige donc le système au lieu de le déplacer. La voie officielle est 3 serveurs : tour, VPS (serveur léger, à mesurer
 contre son plafond de 30 %) et le client Linux WSL2 du portable (#237) ; le portable sur batterie ne casse pas le
-quorum de 2 sur 3. Décision à prendre avec Ocyan avant de poser un serveur sur le VPS (plafond 30 %).
+quorum de 2 sur 3.
+
+Décision d'Ocyan 19/12 04:39Z : « Oui, ajoute un serveur nomade par appareil. » C'est un seul Nomad : les 3 serveurs
+forment un seul cluster (un seul Raft), élisent un chef qui écrit et copient chaque écriture sur au moins 2 serveurs
+(doc Consensus Protocol). Les clients connaissent les 3 serveurs (nomad_serveurs_adresses). Quand le portable dort :
+2 serveurs sur 3 restent, le quorum tient ; si la tour ou le VPS tombe en même temps, plus de placement jusqu'au retour
+d'un des deux, les tâches en cours continuent. Le VPS et le portable entrent dans le même commit (jamais 2 serveurs),
+quand le client Linux WSL2 du portable existe (#237). Avant ce commit : latence du maillage VPS-tour lue (Nomad demande
+moins de 10 ms entre serveurs) pour régler raft_multiplier, et part du serveur sur le CPU du VPS mesurée après.
+Pannes connues S1 à S7 : docs/erreurs_connues/nomad.md.
 
 ## Ordre
 
