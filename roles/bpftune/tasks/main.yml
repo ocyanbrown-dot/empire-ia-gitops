@@ -64,6 +64,8 @@
     dest: /
     remote_src: true
     creates: /usr/sbin/bpftune
+    # Script OpenRC du Makefile officiel (src/bpftune.initd), refusé par update-rc.d sur Ubuntu : jamais extrait.
+    exclude: [etc/init.d/bpftune]
   become: true
   register: bpftune_archive_installe
   when:
@@ -76,6 +78,16 @@
   become: true
   changed_when: true
   when: bpftune_archive_installe is changed
+
+# Passage root du VPS du 19/12 08:07Z en échec : l'archive (cible install de oracle/bpftune) pose /etc/init.d/bpftune,
+# script OpenRC sans en-tête LSB ; systemctl enable le passe à update-rc.d, qui le refuse. L'unité systemd de l'archive
+# (/lib/systemd/system/bpftune.service) est la seule voie de démarrage sur Ubuntu. Pannes connues : bpftune.md ligne 5.
+- name: Script OpenRC de l'archive retiré (systemd seul démarre bpftune sur Ubuntu)
+  ansible.builtin.file:
+    path: /etc/init.d/bpftune
+    state: absent
+  become: true
+  when: bpftune_candidat == '(none)'
 
 - name: Bpftune du build officiel actif et lancé au démarrage
   ansible.builtin.systemd_service:
