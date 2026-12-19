@@ -58,8 +58,10 @@ job "canari-nomad" {
         args           = ["--version"]
       }
 
+      # 50 MHz et pas 20 : à 20, Nomad 2.1.1 calcule un quota CFS sous 1 ms et Docker refuse le conteneur (« CPU cfs quota
+      # can not be less than 1ms », 19/12 20:07 et 21:07Z) ; tests/test_nomad_plafonds.py le vérifie pour chaque client.
       resources {
-        cpu    = 20
+        cpu    = 50
         memory = 32
       }
 

@@ -4,6 +4,7 @@ remplacer le plus vite possible. » Lot Reel 1 : la chaîne était lancée chaqu
 Remplaçant officiel : un fichier prefect.yaml (format de PrefectHQ/prefect) avec l'horaire du déploiement « reel »
 (schedules, cron 30 5 * * *, America/Toronto), posé par la commande officielle « prefect deploy --all ».
 Rouge sur main : ni prefect.yaml, ni prefect deploy ; le lanceur et le déployeur maison sont encore là."""
+import json
 import os
 
 import yaml
@@ -15,7 +16,9 @@ ROLE = os.path.join(RACINE, "roles/production_flux")
 def _gabarit():
     from jinja2 import Environment
     texte = open(os.path.join(ROLE, "templates/prefect.yaml.j2"), encoding="utf-8").read()
-    return Environment().from_string(texte)
+    env = Environment()
+    env.filters["to_json"] = json.dumps  # filtre d'Ansible (json.dumps), absent de Jinja seul
+    return env.from_string(texte)
 
 
 def test_horaire_du_reel_dans_prefect_yaml_sur_le_vps():
@@ -51,3 +54,12 @@ def test_deploiement_par_la_commande_officielle_et_lanceur_maison_retire():
     assert not os.path.exists(os.path.join(ROLE, "files/hermes/chaine_reel_lancer.sh"))
     d = yaml.safe_load(open(os.path.join(ROLE, "defaults/main.yml"), encoding="utf-8"))
     assert "chaine-reel-lancer" in d["production_flux_retirees"]
+
+
+def test_dossier_windows_du_portable_reste_un_yaml_lisible():
+    """Chemin Windows (portable) : « directory: "{{ dossier }}" » donnait « while scanning a double-quoted scalar »
+    (\\U, \\e lus comme échappements YAML). Le dossier passe par to_json : chaîne JSON, donc YAML valide, intacte."""
+    dossier = "C:\\Users\\empire\\empire-ia\\prefect"
+    y = yaml.safe_load(_gabarit().render(production_flux_dossier=dossier, prefect_pool="eau", prefect_file="portable",
+                                         prefect_file_commune="commun", production_flux_heure="30 5 * * *"))
+    assert y["pull"][0]["prefect.deployments.steps.set_working_directory"]["directory"] == dossier

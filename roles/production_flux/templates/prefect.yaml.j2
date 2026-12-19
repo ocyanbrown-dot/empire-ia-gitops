@@ -5,7 +5,7 @@
 name: empire-ia
 pull:
   - prefect.deployments.steps.set_working_directory:
-      directory: "{{ production_flux_dossier }}"
+      directory: {{ production_flux_dossier | to_json }}
 deployments:
 {% if prefect_file == 'vps' %}
   # Le flux « reel » chaque jour à l'heure qu'avait la tâche de Hermes, sur la file du VPS : il lit la configuration
