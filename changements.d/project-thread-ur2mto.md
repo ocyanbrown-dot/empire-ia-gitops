@@ -84,3 +84,11 @@ stockage de portable ». Le rôle nomad pose Docker Engine (dépôt apt officiel
 (portable_linux seulement), seulement quand le disque tient sous portable_wsl_disque_max_go, avec la rotation des
 journaux et le ménage du cache de construction de Docker (daemon.json) ; les images inutilisées sont retirées par Nomad.
 Sauté à l'essai à blanc tant que Docker manque (wsl.md ligne 21). Test rouge puis vert : tests/test_portable_wsl_docker.py.
+
+## Portable WSL2 : pas de bride sur Docker, inventaire de la place du portable (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:22Z : « non mais voir qu'est-ce qui prend bcq de place pour que docker le plus
+confortable possible ». Le redimensionnement du disque d'Ubuntu à 20 Gio (PR 552) et la condition de taille avant Docker
+(PR 556) sont retirés. Le rôle portable_windows écrit etat/portable_place.txt : place du disque C, dossiers de 0,5 Gio et
+plus du plus gros au plus petit (robocopy /L, lecture seule), magasin de composants de Windows (DISM
+/AnalyzeComponentStore). Rien n'est supprimé sans le oui d'Ocyan. Test rouge puis vert : tests/test_portable_wsl_disque.py.
