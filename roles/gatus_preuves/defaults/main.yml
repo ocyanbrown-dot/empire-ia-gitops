@@ -20,8 +20,10 @@ gatus_agentgateway_pret: 127.0.0.1:15021
 # retirée par une décision écrite au dépôt, sans remplaçant à sonder ici : minuteur-evolution-traits (timer
 # « not-found », ADR 0011 et docs/PIECES_MAISON.md), etat-autocommit (remplacée par le rôle etat_runtime, qui arrête
 # l'unité), l09-phoenix-http (Phoenix retiré par Ocyan le 16/12 00:04, registre n° 62, masqué le 18/12).
+# 19/12 16:01Z (oui d'Ocyan, « je dis oui aux deux ») : la tâche strangler-executeur de Hermes est retirée (PR 551,
+# jobs.json relu à 11:26 ET) ; son battement battements/strangler-executeur resterait rouge à vie.
 gatus_sondes_retirees: [l41-litellm-http, minuteur-ruche-sentinelle, minuteur-porte-sentinelle, minuteur-evolution-traits,
-                        etat-autocommit, l09-phoenix-http]
+                        etat-autocommit, l09-phoenix-http, strangler-executeur]
 # Eau (18/12) : battements nourris par les pointeurs de lots (pièces maison arrêtées par le rôle modules_retires).
 # Retirés de leur fichier écrit à la main ; les sondes HTTP du groupe modules de ces fichiers restent, et le groupe
 # production (prod-*.yaml, poussé par le vrai programme) n'est pas touché.
@@ -45,3 +47,5 @@ gatus_modules_honcho_url: http://10.77.0.5:8000
 gatus_modules_wireguard_tour: 10.77.0.5
 gatus_modules_services_nomad: [node-exporter, verite-prometheus, verite-alertmanager]
 gatus_modules_depot: ocyanbrown-dot/empire-ia-gitops
+# Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp) : adresse de group_vars/all.yml.
+gatus_modules_prometheus_mcp_url: "http://{{ prometheus_mcp_hote }}:{{ prometheus_mcp_port }}"

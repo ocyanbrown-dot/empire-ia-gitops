@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte : docs/SLO_MODULES.json,
+# module 586 zram-generator (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
+version: prometheus/v1
+service: zram
+labels:
+  proprietaire: ocyan
+slos:
+  # Charte, niveau 5 condition b : le travail, pas la réponse. Le travail du swap compressé, c'est que la machine
+  # n'attende pas la mémoire. Erreur = part du temps où TOUTES les tâches non oisives du VPS et de la tour sont bloquées
+  # sur la mémoire (PSI « full », /proc/pressure/memory, Documentation/accounting/psi.rst), moyenne des deux machines.
+  # node_pressure_memory_stalled_seconds_total compte des secondes bloquées : son taux est déjà une part du temps (0 à 1).
+  - name: zram-pression-memoire
+    objective: 99.0
+    description: >-
+      Part du temps où le VPS et la tour avancent sans que toutes leurs tâches attendent la mémoire (PSI full) ;
+      erreur = part du temps bloqué, moyenne des deux machines.
+    sli:
+      raw:
+        error_ratio_query: >-
+          avg(sum by (machine) (rate(node_pressure_memory_stalled_seconds_total{job="node", machine=~"vps|tour"}[{{.window}}])))
+    alerting:
+      name: SloBudgetZramPressionMemoire
+      labels:
+        objectif: memoire
+      annotations:
+        summary: 'SLO swap compressé (zram) : le VPS ou la tour attendent la mémoire trop souvent, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -18,7 +18,6 @@ roles/bascule_glm/files/pret_7h.py
 roles/coordination_github/files/appel_mcp.py
 roles/coordination_github/files/questions_ocyan.py
 roles/eau/files/eau_mesure.py
-roles/eau_top/files/eau_cause.py
 roles/falco/templates/empire-falco-bilan.py.j2
 roles/gatus_preuves/files/releve_gatus_ntfy.sh
 roles/gatus_preuves/templates/preuves.sh.j2

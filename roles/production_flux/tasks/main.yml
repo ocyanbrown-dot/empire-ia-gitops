@@ -255,6 +255,36 @@
       loop: "{{ (production_flux_pauses_actives.stdout | default('')).split() }}"
       when: production_flux_hermes | bool and not ansible_check_mode
 
+    # Oui d'Ocyan 19/12 16:01Z : tâches maison retirées de Hermes par sa commande officielle (hermes cron remove <id>).
+    - name: Identifiants des tâches de Hermes à retirer
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - >-
+            import json,sys; j=json.load(open(sys.argv[1])); n=sys.argv[2].split(',');
+            print(' '.join(t['id'] for t in j.get('jobs',[]) if t.get('name') in n))
+          - "{{ ansible_facts.env.HOME }}/.hermes/cron/jobs.json"
+          - "{{ production_flux_retirees | join(',') }}"
+      register: production_flux_retirees_ids
+      changed_when: false
+      check_mode: false
+      when: production_flux_hermes | bool and production_flux_retirees | length > 0
+
+    - name: Tâches maison retirées de Hermes (leur travail est fait par des modules officiels)
+      ansible.builtin.command:
+        argv: ["{{ production_flux_hermes_bin }}", cron, remove, "{{ item }}"]
+      changed_when: true
+      loop: "{{ (production_flux_retirees_ids.stdout | default('')).split() }}"
+      when: production_flux_hermes | bool and not ansible_check_mode
+
+    - name: Fichiers maison retirés de ~/empire-ia (décision écrite d'Ocyan)
+      ansible.builtin.file:
+        path: "{{ dossier_empire }}/{{ item }}"
+        state: absent
+      loop: "{{ production_flux_fichiers_retires }}"
+      when: production_flux_hermes | bool
+
     # Pièces maison remplacées par la route webhook « alertes » de Hermes (oui d'Ocyan 19/12 07:04Z) : copies du VPS
     # retirées. Leurs tâches cron (heartbeat-ame, approfondissement) restent en pause (production_flux_pauses).
     - name: Scripts maison remplacés retirés du VPS (Git les garde)

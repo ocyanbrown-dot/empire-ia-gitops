@@ -15,3 +15,10 @@
   netdata.service encore mesurée par cAdvisor à côté. Les rôles netdata, falco et node_exporter attendaient le conteneur
   2 min avant de garder l'unité ; le passage root ne rejoue un rôle inchangé que toutes les 6 h. Attente portée à 15 min
   dans les trois, garde de classe bascule_attente (docs/CAPA.md), tests/test_bascule_attente.py.
+
+### Nomad partout : 3 serveurs, étape 1 (Raft relâché, pare-feu du portable, alerte) (FOCUS point 3)
+
+- Ocyan 19/12 04:39Z « Oui, ajoute un serveur nomade par appareil », 16:01Z « c'est inacceptable » au report. Mesuré le
+  19/12 15:40Z : tour-VPS 26,8 ms en médiane, 35,4 ms au 99e centile ; la doc attend moins de 10 ms sans l'exiger, et
+  relâche Raft par raft_multiplier (posé à 5). Pare-feu Hyper-V du portable ouvert à Raft et Serf, alerte
+  NomadSansTolerance. L'inventaire passe à 3 serveurs dans l'étape 2, une fois les règles du portable posées.

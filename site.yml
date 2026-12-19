@@ -50,10 +50,12 @@
       # Relevé du passage root (job Nomad racine-releve, root, lecture seule) : même dossier. Lu ici et non plus par l'API
       # fs de Nomad : la tour au-dessus de 80 % de disque fait effacer aussitôt les allocations finies par le client
       # (gc_disk_usage_threshold), « state for allocation not found on client » le 19/12 12:00Z.
+      # Swap compressé de la tour (rôle zram_generator, passage root, module 586) : sa preuve, même dossier.
       loop: >-
         {{ gitops_controleur_bilans_tour + [{'src': '/var/lib/empire-ia/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'},
                                             {'src': '/var/lib/empire-ia/docker_data_root.txt', 'dest': 'docker_data_root.txt'},
-                                            {'src': '/var/lib/empire-ia/racine_releve_tour.txt', 'dest': 'racine_releve_tour.txt'}] }}
+                                            {'src': '/var/lib/empire-ia/racine_releve_tour.txt', 'dest': 'racine_releve_tour.txt'},
+                                            {'src': '/var/lib/empire-ia/zram_tour.txt', 'dest': 'zram_tour.txt'}] }}
       loop_control: {label: "{{ item.dest }}"}
       register: gitops_controleur_bilans
       delegate_to: tour
@@ -1359,6 +1361,16 @@
   tags: [root, docker_data_root]
   roles:
     - docker_data_root
+
+# Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça ». Module 586 zram-generator (officiel de systemd,
+# paquet Ubuntu) : swap compressé en RAM devant le swap disque, démarré sans redémarrer la machine et sans aucun swapoff.
+# Root seulement (passage gitops_racine). Preuve : /var/lib/empire-ia/zram_<machine>.txt, recopiée dans etat/.
+- name: Swap compressé en RAM (zram-generator officiel), VPS et tour
+  hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : kernel (paquet linux-modules-extra du noyau qui tourne), env, user
+  tags: [root, zram]
+  roles:
+    - zram_generator
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable

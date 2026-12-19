@@ -66,6 +66,27 @@
   ansible.windows.win_command: '"{{ portable_wsl_exe }}" --terminate {{ portable_wsl_distro }}'
   when: portable_wsl_distro not in portable_wsl_liste.output
 
+# Ocyan 19/12 16:22Z : « non mais voir qu'est-ce qui prend bcq de place pour que docker le plus confortable possible »
+# (pas de bride). Le passage de 16:37Z avait déjà ramené le disque d'Ubuntu à 20 Gio (PR 552, retirée par la PR 561) :
+# il est rendu à la taille par défaut de WSL (1 To, doc « disk-space ») par la même commande officielle, WSL arrêté
+# d'abord. Jamais plus petit : rien n'est fait quand le disque a déjà sa taille par défaut ; la sortie va dans le relevé.
+- name: Disque d'Ubuntu rendu à la taille par défaut de WSL (1 To, jamais plus petit)
+  ansible.windows.win_powershell:
+    script: |
+      $env:WSL_UTF8 = '1'
+      $Ansible.Changed = $false
+      $w = '{{ portable_wsl_exe }}'
+      $d = '{{ portable_wsl_distro }}'
+      $taille = [int64]((& $w --distribution $d --exec df -B1 --output=size / | Select-Object -Last 1 | Out-String).Trim())
+      if ($taille -ge [int64](900 * 1GB)) { "disque_par_defaut : deja $taille octets"; return }
+      & $w --shutdown
+      $sortie = (& $w --manage $d --resize 1024GB 2>&1 | Out-String).Trim()
+      "disque_par_defaut : rendu à 1 To (rc $LASTEXITCODE, avant $taille octets) $sortie"
+      $Ansible.Changed = $true
+  register: portable_wsl_disque
+  failed_when: false
+  when: not ansible_check_mode
+
 # Jamais SYSTEM : « Running WSL as local system is not supported » (#9231). Le distro est enregistré pour l'utilisateur.
 # Jeton de la session ouverte : community.windows.win_scheduled_task refuse S4U sans mot de passe (passage du 19/12
 # 04:46Z) et aucun mot de passe d'Ocyan n'est stocké. Le distro part donc à l'ouverture de session, pas avant (wsl.md
@@ -116,9 +137,11 @@
         # Windows rend l'adresse en masque, pas en /10 (relevé du 19/12 06:10Z) : on compare le réseau seulement. Une
         # seule adresse distante est jamais posée par cette tâche, celle du maillage.
         $deja = "$($e.RemoteAddresses)" -like '100.64.0.0/*'
+        # Protocole fixé par le nom de la règle (nomad-serf-udp) : pas comparé, Windows peut le rendre en numéro.
+        $proto = if ($p.protocole) { "$($p.protocole)" } else { 'TCP' }
         if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and $deja) { continue }
         if ($e) { Remove-NetFirewallHyperVRule -Name $nom }
-        New-NetFirewallHyperVRule -Name $nom -DisplayName $nom -Direction Inbound -VMCreatorId $vm -Protocol TCP `
+        New-NetFirewallHyperVRule -Name $nom -DisplayName $nom -Direction Inbound -VMCreatorId $vm -Protocol $proto `
           -LocalPorts $p.ports -RemoteAddresses 100.64.0.0/10 | Out-Null
         $Ansible.Changed = $true
       }
@@ -200,6 +223,12 @@
       "gitops_racine_dernier :"; (& $w --distribution $d --user root --exec tail -n 15 /var/log/empire-gitops-racine/dernier.txt | Out-String).Trim()
       "gitops_racine_historique :"; (& $w --distribution $d --user root --exec tail -n 25 /var/log/empire-gitops-racine/historique.log | Out-String).Trim()
       "nomad_client :"; (& $w --distribution $d --exec nomad node status -self -address={{ portable_wsl_nomad_adresse }} | Out-String).Trim()
+      "disque_wsl :"; (& $w --distribution $d --exec df -h / | Out-String).Trim()
+      $base = (Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss |
+        Where-Object { $_.GetValue('DistributionName') -eq $d }).GetValue('BasePath')
+      "ext4.vhdx : $([math]::Round((Get-Item -LiteralPath (Join-Path $base 'ext4.vhdx')).Length / 1GB, 2)) Gio"
+      "Docker Desktop sur Windows : $(Test-Path (Join-Path $env:ProgramFiles 'Docker\Docker'))"
+      "docker : $((& $w --distribution $d --exec systemctl is-active docker | Out-String).Trim())"
   register: portable_wsl_releve
   check_mode: false
   failed_when: false
@@ -209,6 +238,7 @@
     content: >-
       {{ ((portable_wsl_releve.output | default([]))
           + (portable_wsl_releve.error | default([]) | map(attribute='output', default='') | list)
+          + (portable_wsl_disque.output | default([]))
           + ['amorcage (rc ' ~ (portable_wsl_amorce.rc | default('sauté')) ~ ') :',
              ((portable_wsl_amorce.stdout | default('')) ~ (portable_wsl_amorce.stderr | default('')))[-1500:]])
          | join('\n') }}
@@ -216,3 +246,6 @@
     mode: "0644"
   delegate_to: vps
   when: not ansible_check_mode
+
+- name: Place sur le disque du portable, pour Docker (lecture seule, etat/portable_place.txt)
+  ansible.builtin.import_tasks: place.yml

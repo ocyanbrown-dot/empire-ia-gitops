@@ -1,3 +1,42 @@
+## Comparaison au marché de gitleaks, Semgrep, Trivy, Scorecard et Betterleaks (FOCUS point 6, issue #238)
+
+Ocyan 19/12 16:32Z : « sont ils tous les meilleures de leur catégorie? ». Chaque fiche porte comparaison_marche
+([R-25]) : au moins deux concurrents lus (dépôt, étoiles, dernière version) et la raison. Trivy, Scorecard et
+Betterleaks restent les meilleurs de leur catégorie ; gitleaks reste choisi en attendant son successeur Betterleaks ;
+Semgrep CE est à confirmer face à Opengrep, son fork libre ([R-19]), par un essai sur le dépôt.
+
+## gitleaks prouvé par un canari lu dans Prometheus (FOCUS point 6, issue #238, issue #496)
+
+gitleaks (9) tourne à chaque passage d'etat_runtime, mais sa fiche nommait une sonde jamais posée : il restait DÉCIDÉ.
+Il peut aussi rendre 0 sans avoir rien relu (gitleaks/gitleaks #2129, #2281, #1464). À chaque battement, etat_runtime
+rejoue maintenant le même chemin que le commit (« gitleaks git --staged ») sur un dépôt de test dont l'index contient un
+faux jeton AWS tiré au hasard, et écrit le code retour et l'heure dans le collecteur textfile de node_exporter. La
+fiche lit ces deux mesures. Test rouge puis vert : tests/test_gitleaks_canari.py.
+
+## garde_derive lit pourquoi la collecte de cAdvisor échoue sur le VPS (FOCUS point 6, issue #238)
+
+19/12 15:41Z : Prometheus ne collecte pas cAdvisor sur le VPS (« context deadline exceeded », aussi à 12:28Z) et
+l'objectif cadvisor-mesure-des-services brûle depuis 12:09Z. Avant tout correctif, garde_derive lit par machine la durée
+de collecte face au délai permis, la part réussie, le nombre de séries, le CPU de cAdvisor face à sa part Nomad, son
+temps freiné par le noyau et le CPU pris par l'hébergeur. Panne connue 28 de verite.md. Test rouge puis vert :
+tests/test_collecte_cadvisor.py.
+
+## Sondes réelles, lot 4 : ansible-lint nomme la sonde de sa barrière déjà posée (FOCUS point 6, issue #238)
+
+La fiche 12 (ansible-lint) nommait canari-ansible-lint, sonde jamais posée : le module restait DÉCIDÉ.
+ansible-lint-barriere (Gatus sur l'API GitHub Actions, dernière passe du workflow Barrières sur main, posée au lot 1)
+prouve qu'ansible-lint a tourné et réussi : la fiche la nomme pour installe, demarre et repond. Son canari reste à
+poser. Les 5 autres barrières de la famille (gitleaks, Semgrep, Trivy, Scorecard, Betterleaks) ne tournent dans aucun
+workflow : rien à sonder tant qu'elles ne sont pas installées. Test : tests/test_sondes_modules_lot2.py.
+
+## Les 5 portes LLM écartées par Ocyan sortent du calcul (RETIRÉ) (FOCUS point 4, issue #238)
+
+Décision 3 du plan, tranchée par Ocyan le 18/12 22:02Z ([F-23]) : Bifrost (164), Agent Router (166), Kong AI Gateway
+(168), new-api (170) et Higress (172) sont écartés. Leurs fiches restaient « décidé » : Prometheus les comptait à DÉCIDÉ
+et la règle 11 de la charte les poussait vers EN SERVICE. Chaque fiche porte maintenant le champ retire avec la phrase
+datée d'Ocyan ; la charte les sort du calcul et de la poussée. TensorZero (167) attend toujours sa carte. Test rouge
+puis vert : tests/test_portes_ecartees_retirees.py.
+
 ## Sondes réelles, lot 2 : Headscale nomme la sonde officielle déjà posée (FOCUS point 6, issue #238)
 
 La fiche 37 (Headscale) nommait maillage-paires, sonde jamais posée : le module restait DÉCIDÉ. headscale-sante

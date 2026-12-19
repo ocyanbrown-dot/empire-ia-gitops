@@ -394,11 +394,11 @@
    "cle_sonde": "gitleaks",
    "type": "garde",
    "objectif": "100 % des faux secrets canari bloqués (code de sortie 1) et 0 secret dans les commits de l'état.",
-   "sli_requete": "sonde à poser : gitleaks-canari : battement poussé seulement si gitleaks git --staged sur un index git de test qui contient un faux jeton rend le code 1, et si le dernier passage du rôle etat_runtime a fini gitleaks au code 0 ou a refusé le commit",
-   "slo_seuil": ">= 1 canari bloqué par 26 h, 0 canari laissé passer",
-   "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe gitleaks-canari (battement 26 h, rouge tout de suite si le canari passe)",
-   "canari": "faux jeton au format d'une clé GitHub (ghp_ suivi de caractères inventés) ajouté chaque jour à un index git de test, jamais au vrai dépôt",
+   "sli_requete": "empire_gitleaks_canari_rc et empire_gitleaks_canari_horodatage, écrits par le rôle etat_runtime à chaque battement de 20 min dans le collecteur textfile de node_exporter du VPS et lus par Prometheus : le canari (faux jeton dans l'index d'un dépôt de test) est refusé par « gitleaks git --staged » (code 1), mesure de moins de 1 h",
+   "slo_seuil": "canari refusé (code 1) à chaque battement, aucun canari laissé passer, mesure de moins de 1 h",
+   "fenetre": "1 h glissante",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter du VPS (collecteur textfile) ; jamais gitleaks lui-même",
+   "canari": "faux jeton AWS (AKIA suivi de 16 lettres tirées au hasard) ajouté à chaque battement à l'index d'un dépôt git de test, jamais au vrai dépôt (rôle etat_runtime, canari.yml)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -416,26 +416,50 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(empire_gitleaks_canari_horodatage)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count(time() - empire_gitleaks_canari_horodatage < 3600)",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})"
+     "promql": "count((empire_gitleaks_canari_rc >= 0) and (empire_gitleaks_canari_rc <= 1) and (time() - empire_gitleaks_canari_horodatage < 3600))",
+     "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par gitleaks-canari"
+     "a_poser": "objectif Sloth sur empire_gitleaks_canari_rc : part des battements où le canari est refusé"
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"gitleaks-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"gitleaks-canari\"})",
+     "promql": "count((min_over_time(empire_gitleaks_canari_rc[1h]) == 1) and (max_over_time(empire_gitleaks_canari_rc[1h]) == 1))",
+     "source": "count(empire_gitleaks_canari_horodatage)",
      "copies": 1
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "détection de secrets dans les commits (index git)",
+    "concurrents": [
+     {
+      "module": "TruffleHog",
+      "depot": "trufflesecurity/trufflehog",
+      "etoiles": "30 222",
+      "version": "v3.100.2"
+     },
+     {
+      "module": "detect-secrets",
+      "depot": "Yelp/detect-secrets",
+      "etoiles": "4 694",
+      "version": "v1.5.0"
+     },
+     {
+      "module": "Betterleaks",
+      "depot": "betterleaks/betterleaks",
+      "etoiles": "3 571",
+      "version": "v2.0.3"
+     }
+    ],
+    "raison": "gitleaks (31 943 étoiles, MIT, v8.30.1) relit directement l'index git (git --staged), ce que fait le commit d'etat_runtime. TruffleHog vérifie les secrets en direct mais sous AGPL et plus lourd (il garde le scan du disque, module 276). detect-secrets travaille par fichier de référence et avance peu (dernier envoi 04/2026). Betterleaks est le successeur écrit par l'auteur de gitleaks, même format de règles : gitleaks reste choisi tant que Betterleaks n'a pas fait ses preuves au module 293. Lu le 19/12 16:40Z (API GitHub, étiquettes git)."
    }
   },
   {
@@ -548,7 +572,7 @@
    "verificateur": "Gatus, sonde externe canari-ansible-lint (battement 26 h), qui lit aussi le résultat du job dans l'API GitHub",
    "canari": "rôle témoin avec un défaut connu (tâche sans nom) passé à ansible-lint une fois par jour par un workflow programmé ; il doit sortir en échec",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
+   "sonde_sante": "ansible-lint-barriere",
    "sonde_slo": "",
    "raison_d_etre": "Refuser avant les machines tout rôle Ansible mal écrit (Ocyan 16/12 21:45 : « on ne veut pas d'erreurs du tout »).",
    "mission": "ansible-lint fait X = aucun commit n'arrive sur main sans passer le profil production d'ansible-lint dans la barrière 1.",
@@ -565,16 +589,16 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-ansible-lint\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "travail": {
      "a_poser": "objectif Sloth sur le résultat mesuré par canari-ansible-lint"
@@ -2529,6 +2553,24 @@
      "a_poser": "canari de bout en bout à nommer dans la fiche"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "analyse statique du code dans les barrières de CI",
+    "concurrents": [
+     {
+      "module": "Opengrep",
+      "depot": "opengrep/opengrep",
+      "etoiles": "3 532",
+      "version": "v2.2.0"
+     },
+     {
+      "module": "CodeQL",
+      "depot": "github/codeql-action",
+      "etoiles": "10 534 (github/codeql)",
+      "version": "v4.39.7"
+     }
+    ],
+    "raison": "Semgrep CE (18 388 étoiles, LGPL-2.1, v1.190.0) couvre Python, Bash, YAML et Dockerfile, les langages du dépôt, avec un mode qui ne bloque que les nouvelles trouvailles. Mais une part est passée payante (analyse entre fichiers, règles Pro, [R-19]) : Opengrep, le fork libre du même moteur, la rend libre ; CodeQL est gratuit sur un dépôt public mais ne lit ni Bash ni YAML d'Ansible. Verdict à confirmer par un essai d'Opengrep sur ce dépôt avant l'installation (264 trouvailles de Semgrep CE le 19/12). Lu le 19/12 16:40Z."
    }
   },
   {
@@ -4380,6 +4422,24 @@
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "inventaire des bibliothèques (SBOM) et failles connues des machines",
+    "concurrents": [
+     {
+      "module": "Grype + Syft",
+      "depot": "anchore/grype",
+      "etoiles": "13 494 (syft : 10 095)",
+      "version": "v0.124.0"
+     },
+     {
+      "module": "OSV-Scanner",
+      "depot": "google/osv-scanner",
+      "etoiles": "11 829",
+      "version": "v2.8.0"
+     }
+    ],
+    "raison": "Trivy (41 208 étoiles, Apache-2.0, v0.77.0) fait l'inventaire et les failles en un seul outil, sur le système de fichiers entier (rootfs), les paquets et les conteneurs. Grype a besoin de Syft pour l'inventaire ; OSV-Scanner lit surtout les fichiers de dépendances, pas le système entier. Lu le 19/12 16:40Z."
    }
   },
   {
@@ -6054,6 +6114,24 @@
      "a_poser": "canari de bout en bout à nommer dans la fiche"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "note de sécurité des dépôts proposés au registre",
+    "concurrents": [
+     {
+      "module": "Allstar",
+      "depot": "ossf/allstar",
+      "etoiles": "1 466",
+      "version": "v4.7"
+     },
+     {
+      "module": "deps.dev (API qui publie aussi la note Scorecard)",
+      "depot": "google/deps.dev",
+      "etoiles": "470",
+      "version": "API v3"
+     }
+    ],
+    "raison": "OpenSSF Scorecard (5 948 étoiles, Apache-2.0, v5.7.0) est la seule note ouverte d'un dépôt quelconque. Allstar applique des règles à nos propres dépôts, il ne note pas les autres. deps.dev republie la note Scorecard sans en calculer une autre. Lu le 19/12 16:40Z."
    }
   },
   {
@@ -6379,7 +6457,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 18/12 22:02Z : « LA LA je suis tanner de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Décision 3 de docs/PLAN_MISE_EN_SERVICE.md ([F-23]) : porte LLM unique, agentgateway devant et LiteLLM derrière ; ce module est écarté."
   },
   {
    "numero": 165,
@@ -6448,7 +6527,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 18/12 22:02Z : « LA LA je suis tanner de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Décision 3 de docs/PLAN_MISE_EN_SERVICE.md ([F-23]) : porte LLM unique, agentgateway devant et LiteLLM derrière ; ce module est écarté."
   },
   {
    "numero": 167,
@@ -6540,7 +6620,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 18/12 22:02Z : « LA LA je suis tanner de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Décision 3 de docs/PLAN_MISE_EN_SERVICE.md ([F-23]) : porte LLM unique, agentgateway devant et LiteLLM derrière ; ce module est écarté."
   },
   {
    "numero": 169,
@@ -6631,7 +6712,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 18/12 22:02Z : « LA LA je suis tanner de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Décision 3 de docs/PLAN_MISE_EN_SERVICE.md ([F-23]) : porte LLM unique, agentgateway devant et LiteLLM derrière ; ce module est écarté."
   },
   {
    "numero": 171,
@@ -6723,7 +6805,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 18/12 22:02Z : « LA LA je suis tanner de se tournage en rond la. il faut tranché et arrêter d'y revenir tout le temps. » Décision 3 de docs/PLAN_MISE_EN_SERVICE.md ([F-23]) : porte LLM unique, agentgateway devant et LiteLLM derrière ; ce module est écarté."
   },
   {
    "numero": 173,
@@ -10606,6 +10689,24 @@
      "copies": 1
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "masquage des secrets dans les lectures du connecteur",
+    "concurrents": [
+     {
+      "module": "gitleaks",
+      "depot": "gitleaks/gitleaks",
+      "etoiles": "31 943",
+      "version": "v8.30.1"
+     },
+     {
+      "module": "TruffleHog",
+      "depot": "trufflesecurity/trufflehog",
+      "etoiles": "30 222",
+      "version": "v3.100.2"
+     }
+    ],
+    "raison": "Betterleaks (3 571 étoiles, MIT, v2.0.3, dernier envoi le 19/12) est le successeur de gitleaks par son auteur ; gitleaks ne reçoit plus que des correctifs de sécurité. TruffleHog vérifie les secrets en direct, trop lent pour chaque lecture du connecteur, et il est sous AGPL. Lu le 19/12 16:40Z."
    }
   },
   {
@@ -11270,6 +11371,7 @@
   {
    "numero": 317,
    "module": "Mesure du processeur par unité (systemd-cgtop + compte « Consumed » du journal)",
+   "retire": "Ocyan 19/12 16:01Z : « règle moi ça. Et en autant que ya pas de homemade et que du officiel, bat les couilles. Donc oui. » eau_cause.py retiré (PR 551) ; la part de processeur de chaque unité et de chaque conteneur est lue par cAdvisor (fiche 583) dans Prometheus.",
    "depot": "systemd (systemd-cgtop, journald) + procps top",
    "decision": "décidé",
    "cle_sonde": "mesure",
@@ -19162,6 +19264,166 @@
      }
     ],
     "raison": "Regroupe par embeddings locaux, HDBSCAN et c-TF-IDF sans aucun appel de modèle ; Langfuse Topics, kura et PostHog font résumer chaque trace par un modèle, l'inverse du but. Lu le 19/12 (docs/fonctionnalites/bertopic.md)."
+   }
+  },
+  {
+   "numero": 585,
+   "module": "Serveur MCP du projet Prometheus (Hermes lit les mesures, alertes et règles en direct)",
+   "depot": "prometheus/prometheus-mcp (★162 lu le 19/12/2026, Apache-2.0, v0.18.0 ; ancien nom tjhop/prometheus-mcp-server, repris par l'organisation prometheus) : image ghcr.io/tjhop/prometheus-mcp-server:0.18.0 figée par empreinte, job Nomad prometheus-mcp",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 16:01Z : « je dis oui aux deux » (retraits audit-doctrine et strangler-executeur, et ajout du serveur MCP Prometheus au registre)",
+   "cle_sonde": "prometheus-mcp",
+   "type": "événementiel",
+   "objectif": "Au moins 99 % des appels d'outils MCP de Hermes (questions sur les mesures, alertes, règles et cibles) servis sans échec par le serveur, sur 30 jours.",
+   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\"}) / increase(prom_mcp_tool_call_duration_seconds_count{job=\"prometheus-mcp\"}), mesure du serveur lue par Prometheus",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
+   "verificateur": "Prometheus de la tour (lit /metrics du serveur par le service Nomad prometheus-mcp) et Sloth (budget d'erreur, alertes page et ticket) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
+   "canari": "à poser : un appel d'outil query connu toutes les 10 min, comparé à la lecture directe de Prometheus ; impossible en sonde Gatus à une requête tant que le transport HTTP garde une session (v0.18.0), possible avec v0.19.0 stable (HTTP sans état) : docs/PLAN_MISE_EN_SERVICE.md section 12",
+   "sens_attendu": "hausse",
+   "sonde_sante": "prometheus-mcp",
+   "sonde_slo": "slo-prometheus-mcp",
+   "sonde_canari": "",
+   "raison_d_etre": "Écart 2 de l'alignement de Hermes sur sa référence : des scripts maison écrivent etat/*.txt parce que Hermes refuse de lire une adresse interne par le web (errors.log du 19/12) ; la voie native est un serveur MCP qui lit Prometheus, la seule source des mesures ([F-26]).",
+   "mission": "Le serveur MCP Prometheus fait X = toute question de Hermes sur une mesure, une alerte, une règle ou une cible reçoit la réponse en direct de Prometheus.",
+   "question_live": "Les appels d'outils de Hermes de la dernière heure ont-ils été servis sans échec, et le serveur est-il prêt (prom_mcp_server_ready = 1) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Prometheus de la tour (verite-prometheus, 127.0.0.1:9095), Nomad (job prometheus-mcp), Hermes (mcp_servers, rôle hermes_config), maillage Headscale, Gatus, Sloth",
+   "session": "pieces",
+   "preuve": {
+    "installe": {
+     "nomad": "prometheus-mcp"
+    },
+    "demarre": {
+     "nomad": "prometheus-mcp",
+     "groupe": "mcp"
+    },
+    "repond": {
+     "promql": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"} == 1)",
+     "source": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "prometheus-mcp",
+       "prometheus-mcp-outils-reussis"
+      ]
+     ]
+    },
+    "canari": {
+     "a_poser": "appel d'outil query connu toutes les 10 min par une sonde Gatus, possible avec v0.19.0 stable (HTTP sans état)"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "serveur MCP qui donne à un agent la lecture de Prometheus (mesures, alertes, règles, cibles)",
+    "concurrents": [
+     {
+      "module": "Prometheus MCP Server (Python)",
+      "depot": "pab1it0/prometheus-mcp-server",
+      "etoiles": "528 (lu le 19/12/2026)",
+      "version": "1.6.2 (PyPI, 14/11/2026)",
+      "note": "le plus étoilé de la catégorie, mais six outils (requêtes, métriques, cibles) : ni alertes, ni règles, ni état de la base ; dépendances Python non figées hors de son image (fastmcp >= 3.1.0 tire 4.2.10)"
+     },
+     {
+      "module": "Grafana MCP server",
+      "depot": "grafana/mcp-grafana",
+      "etoiles": "3 801 (lu le 19/12/2026)",
+      "version": "v2.10.0",
+      "note": "passe par Grafana et ses sources de données ; Grafana n'est pas au registre, la vue unique est Backstage (charte, règle 7)"
+     },
+     {
+      "module": "prometheus_mcp_server",
+      "depot": "CaesarYangs/prometheus_mcp_server",
+      "etoiles": "33 (lu le 19/12/2026)",
+      "version": "dernier push 05/04/2025",
+      "note": "arrêté"
+     }
+    ],
+    "raison": "Seul serveur MCP du projet Prometheus lui-même (organisation prometheus, Apache-2.0, 217 commits depuis v0.18.0, poussé le 17/12/2026) ; 29 outils contre 6 pour pab1it0 : alertes, règles, cibles, état de la base, flags, documentation officielle de Prometheus, mesures de ses propres appels pour Sloth ; un seul binaire Go. Lu le 19/12 (docs/fonctionnalites/prometheus_mcp.md)."
+   }
+  },
+  {
+   "numero": 586,
+   "module": "zram-generator (swap compressé en RAM devant le swap disque, VPS et tour)",
+   "depot": "systemd/zram-generator (★828, MIT ; paquet Ubuntu 24.04 universe systemd-zram-generator 1.1.2-3, dernière version amont 1.2.1)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 19/12 16:01Z, sur le swap plein de la tour : « tu vas réglé ça » (module choisi par la session swap-plein selon [R-25], comparaison du marché ci-dessous)",
+   "cle_sonde": "zram",
+   "type": "garde",
+   "objectif": "99 % du temps, le VPS et la tour avancent sans que toutes leurs tâches attendent la mémoire (PSI full sous 1 % du temps, moyenne des deux machines), avec /dev/zram0 en service devant le swap disque.",
+   "sli_requete": "slo/zram.yaml : avg(sum by (machine) (rate(node_pressure_memory_stalled_seconds_total{job=\"node\", machine=~\"vps|tour\"}[fenêtre]))) = part du temps où toutes les tâches non oisives sont bloquées sur la mémoire (/proc/pressure/memory, ligne full).",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants, lu sur 5 minutes",
+   "verificateur": "Prometheus de la tour (node_exporter de chaque machine, collecteurs pressure, vmstat et swap) lu par Gatus slo-zram ; alertes de brûlure de Sloth vers ntfy",
+   "canari": "pages réellement sorties dans /dev/zram0 (node_swap_used_bytes > 0) sur le VPS et la tour : la voie de swap compressé sert pour de vrai",
+   "sens_attendu": "baisse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-zram",
+   "raison_d_etre": "Le swap disque de 4 Gio de la tour est plein depuis le 17/12 (vidé le 18/12 09:27, plein de nouveau en 16 h) et celui du VPS à 90 % : plus aucune marge quand la mémoire se serre, le noyau passe alors au tueur OOM. Ocyan 19/12 16:01Z : « tu vas réglé ça ».",
+   "mission": "zram-generator fait X = il tient sur le VPS et la tour un swap compressé en RAM (zstd, priorité 100) qui reçoit les pages sorties avant le swap disque, posé sans redémarrage et sans jamais retirer un swap en service.",
+   "question_live": "Le VPS et la tour ont-ils /dev/zram0 en service, qui reçoit des pages, et leurs tâches avancent-elles sans attendre la mémoire (PSI full) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "noyau Ubuntu avec zram.ko (linux-modules-extra du noyau qui tourne), paquet systemd-zram-generator, passage root (gitops_racine), node_exporter du job Nomad node-exporter (collecteur swap), Prometheus de la tour, Sloth",
+   "sonde_canari": "",
+   "preuve": {
+    "copies": 2,
+    "installe": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "demarre": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "repond": {
+     "promql": "count(node_swap_size_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_size_bytes)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "zram",
+       "zram-pression-memoire"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(node_swap_used_bytes{device=\"/dev/zram0\"} > 0)",
+     "source": "count(node_swap_used_bytes)",
+     "copies": 2
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "swap compressé en RAM sous Ubuntu, posé sans redémarrage",
+    "concurrents": [
+     {
+      "module": "zram-tools (zramswap.service)",
+      "depot": "highvoltage/zram-tools",
+      "etoiles": "38",
+      "version": "0.3.3.1-1.1 (Ubuntu 24.04 universe)"
+     },
+     {
+      "module": "zram-config",
+      "depot": "ecdye/zram-config",
+      "etoiles": "561",
+      "version": "non lue (pages des versions GitHub injoignables le 19/12), aucun paquet Ubuntu"
+     },
+     {
+      "module": "zswap (cache compressé du noyau devant le swap disque)",
+      "depot": "torvalds/linux (Documentation/admin-guide/mm/zswap.rst)",
+      "etoiles": "257 294",
+      "version": "noyau Ubuntu 6.8 : CONFIG_ZSWAP=y, éteint par défaut"
+     },
+     {
+      "module": "zram-swap",
+      "depot": "foundObjects/zram-swap",
+      "etoiles": "353",
+      "version": "non lue, dernier commit 11/10/2022"
+     }
+    ],
+    "raison": "zram-generator est le générateur officiel du projet systemd (Fedora l'emploie par défaut, paquet Debian et Ubuntu), le plus suivi (★828) et réglé par un simple fichier : unité systemd native, démarrée sans redémarrage. zram-tools et zram-swap sont des scripts shell peu suivis ; zram-config n'a pas de paquet Ubuntu. zswap ne fait que compresser devant le swap disque : chaque page y garde sa place sur le disque, il n'ajoute aucune capacité à un swap déjà plein. Écartés aussi : un swapfile plus grand (SSD de la tour à 96 % le 19/12 01:03 ET ; sur le disque dur /mnt/hdd chaque page relue coûte un accès disque lent) et vm.swappiness (la doc du noyau sysctl/vm.rst en fait un rapport de coût d'E/S, pas une capacité). Lu le 19/12."
    }
   }
  ],

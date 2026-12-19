@@ -1,0 +1,59 @@
+---
+# Docker Engine (module 124, moby/moby, dépôt apt officiel de Docker), posé seulement où host_vars le demande
+# (nomad_docker: true) : l'Ubuntu de WSL2 du portable, pour le pilote docker de Nomad (issue #237). Oui d'Ocyan 19/12
+# 16:01Z : « oh que oui. En autant que docker ne prennent pas toute la place de mon stockage de portable ». La tour et le
+# VPS gardent leur Docker d'avant ce rôle : rien n'y change. Pannes connues : docs/erreurs_connues/wsl.md lignes 16 à 21. Ocyan 19/12
+# 16:22Z : pas de bride, de la place (« voir qu'est-ce qui prend bcq de place pour que docker le plus confortable
+# possible ») : aucune limite de taille ici, l'inventaire de la place est fait par portable_windows (place.yml).
+# Essai à blanc de gitops_racine (check mode) avant toute application : sur une machine sans Docker, le dépôt n'y est
+# pas vraiment posé, donc apt, daemon.json et l'unité docker échoueraient et rien ne serait jamais appliqué (même
+# classe que wsl.md ligne 15). L'installation est sautée à blanc tant que Docker manque, puis faite pour de vrai.
+- name: Docker déjà là ou non
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd
+  register: nomad_dockerd
+  check_mode: false
+
+- name: Docker Engine posé
+  when: not ansible_check_mode or nomad_dockerd.stat.exists
+  become: true
+  block:
+    - name: Dépôt apt officiel de Docker
+      ansible.builtin.deb822_repository:
+        install_python_debian: true
+        name: docker
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts.distribution_release }}"
+        components: stable
+        signed_by: https://download.docker.com/linux/ubuntu/gpg
+      register: nomad_docker_depot
+      until: nomad_docker_depot is succeeded
+      retries: 5
+      delay: 15
+
+    - name: Docker Engine installé (moteur, client, containerd)
+      ansible.builtin.apt:
+        name: [docker-ce, docker-ce-cli, containerd.io]
+        update_cache: true
+        cache_valid_time: "{{ 0 if (nomad_docker_depot is changed) else 3600 }}"
+      register: nomad_docker_paquets
+      until: nomad_docker_paquets is succeeded
+      retries: 5
+      delay: 15
+
+    # Ménage officiel de Docker : journaux des conteneurs tournés (3 x 10 Mo), cache de construction ramassé au-delà de
+    # 2 Go. Les images que plus aucun job n'utilise sont retirées par Nomad lui-même (pilote docker, gc image par défaut).
+    - name: Réglages du démon Docker (rotation des journaux, ménage du cache de construction)
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: |
+          {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"},
+           "builder": {"gc": {"enabled": true, "defaultKeepStorage": "2GB"}}}
+        mode: "0644"
+      register: nomad_docker_reglages
+
+    - name: Docker démarré à chaque démarrage, relu si ses réglages changent
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: "{{ 'restarted' if (nomad_docker_reglages is changed) else 'started' }}"

@@ -67,3 +67,35 @@ rouge puis vert : tests/test_portable_wsl_plafond.py.
 
 FOCUS point 3 (l'eau). docs/erreurs_connues/wsl.md : maillage_ip absent (PR 516) et plafond le plus strict (PR 517),
 avec leur cause et leur test. Comportement inchangé.
+
+## Portable WSL2 : disque d'Ubuntu borné à 20 Gio avant Docker (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:01Z, oui à Docker Engine dans l'Ubuntu de WSL2 « en autant que docker ne prennent
+pas toute la place de mon stockage de portable » (disque occupé à 87,2 %, Prometheus 16:02Z). Le rôle portable_windows
+borne le disque d'Ubuntu à portable_wsl_disque_max_go (20 Gio) par la commande officielle wsl --manage --resize, jamais
+le mode sparse (désactivé par Microsoft, microsoft/WSL#13075) ; le relevé dit la taille du disque, de ext4.vhdx, la
+présence de Docker Desktop et l'état de Docker. Pannes 16 à 20 de docs/erreurs_connues/wsl.md lues avant Docker.
+Test rouge puis vert : tests/test_portable_wsl_disque.py.
+
+## Portable WSL2 : Docker Engine dans Ubuntu, disque borné d'abord (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:01Z : « oh que oui. En autant que docker ne prennent pas toute la place de mon
+stockage de portable ». Le rôle nomad pose Docker Engine (dépôt apt officiel de Docker) où host_vars dit nomad_docker
+(portable_linux seulement), seulement quand le disque tient sous portable_wsl_disque_max_go, avec la rotation des
+journaux et le ménage du cache de construction de Docker (daemon.json) ; les images inutilisées sont retirées par Nomad.
+Sauté à l'essai à blanc tant que Docker manque (wsl.md ligne 21). Test rouge puis vert : tests/test_portable_wsl_docker.py.
+
+## Portable WSL2 : pas de bride sur Docker, inventaire de la place du portable (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:22Z : « non mais voir qu'est-ce qui prend bcq de place pour que docker le plus
+confortable possible ». Le redimensionnement du disque d'Ubuntu à 20 Gio (PR 552) et la condition de taille avant Docker
+(PR 556) sont retirés. Le rôle portable_windows écrit etat/portable_place.txt : place du disque C, dossiers de 0,5 Gio et
+plus du plus gros au plus petit (robocopy /L, lecture seule), magasin de composants de Windows (DISM
+/AnalyzeComponentStore). Rien n'est supprimé sans le oui d'Ocyan. Test rouge puis vert : tests/test_portable_wsl_disque.py.
+
+## Portable WSL2 : disque d'Ubuntu rendu à la taille par défaut de WSL (issue #237)
+
+FOCUS point 3 (l'eau). Le passage de 16:37Z a appliqué la PR 552 avant la PR 561 : le disque d'Ubuntu est passé de
+1 To à 20 Gio (relevé etat/portable_wsl_etat.txt, 16:38Z, « L'opération a réussi »). Ocyan ne veut pas de bride (16:22Z) :
+le rôle portable_windows le rend à 1 To par la même commande officielle, jamais plus petit. Test rouge puis vert :
+tests/test_portable_wsl_disque.py (seul --resize permis : 1024GB, quand le disque est sous 900 Gio).

@@ -34,6 +34,10 @@ locals {
     "--web.listen-address=127.0.0.1:${NOMAD_PORT_metrics}",
     "--web.listen-address=${meta.maillage_ip}:${NOMAD_PORT_metrics}",
     "--collector.systemd",
+    # Collecteur swap (officiel depuis 1.10.0, éteint par défaut, /proc/swaps) : taille et usage de CHAQUE swap
+    # (node_swap_size_bytes et node_swap_used_bytes, étiquettes device et swap_type). Preuve du module 586 zram-generator :
+    # /dev/zram0 en service à côté du swap disque (Ocyan 19/12 16:01Z, swap plein de la tour : « tu vas réglé ça »).
+    "--collector.swap",
   ]
 }
 

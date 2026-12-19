@@ -33,11 +33,10 @@ tests:
           - labels: 'machine:swap:pourcent{machine="vps"}'
             value: 95
     alert_rule_test:
+      # 19/12 : swap à 95 % sans pages relues du disque = pages froides, aucune alerte (outils/tests_prometheus/swap_plein.yml).
       - eval_time: 20m
         alertname: SwapPresquePlein
-        exp_alerts:
-          - exp_labels: {machine: vps, severity: page, objectif: memoire}
-            exp_annotations: {summary: "vps : swap à 95 % depuis 10 min."}
+        exp_alerts: []
       - eval_time: 20m
         alertname: MemoirePresquePleine
         exp_alerts: []
