@@ -44,7 +44,10 @@
         src: "{{ item.src }}"
       # [R-18] Bilan de la minuterie root de la tour (rôle nomad, serveur Nomad) ajouté ici et pas dans group_vars :
       # changer group_vars ferait rejouer tous les plays root.
-      loop: "{{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'}] }}"
+      # Stockage de Docker de la tour (rôle docker_data_root, passage root) : sa preuve recopiée de la même façon.
+      loop: >-
+        {{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'},
+                                            {'src': '~/empire-ia/etat/docker_data_root.txt', 'dest': 'docker_data_root.txt'}] }}
       loop_control: {label: "{{ item.dest }}"}
       register: gitops_controleur_bilans
       delegate_to: tour
@@ -1274,6 +1277,17 @@
   tags: [root, gitops_racine]
   roles:
     - gitops_racine
+
+# Ocyan 19/12 06:14Z (son oui écrit) : « Déplacer le stockage Docker avec les réglages officiels de Docker. Parfait
+# aussi. » SSD de la tour à 96 % (19/12 01:03 ET), dont environ 43 Go de Docker. Réglage officiel data-root vers
+# /mnt/hdd/docker : copie, vérification, puis retrait de l'original. Root seulement (passage gitops_racine). Après le
+# play gitops_racine : un échec ici ne retire la tour d'aucun autre play root. Preuve : etat/docker_data_root.txt.
+- name: Tour, stockage de Docker sur le disque dur (data-root officiel, copie vérifiée puis ancien contenu retiré)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [root, docker_data_root]
+  roles:
+    - docker_data_root
 
 - name: Portable Windows (pool Nomad "portable", calcule seulement sur le secteur)
   hosts: portable
