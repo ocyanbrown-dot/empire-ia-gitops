@@ -93,3 +93,14 @@ def test_regle_hyperv_deja_posee_reconnue():
     script = [t for t in taches if "Hyper-V" in t.get("name", "")][0]["ansible.windows.win_powershell"]["script"]
     assert "-like '100.64.0.0/*'" in script
     assert "-eq '100.64.0.0/10'" not in script
+
+
+def test_amorcage_applique_les_roles_root_une_fois_tant_que_nomad_manque():
+    """Relevé du 19/12 06:29Z : minuterie gitops_racine active depuis 06:10Z, mais nomad toujours absent d'Ubuntu. Le
+    passage root commence par un essai à blanc, qui ne peut pas réussir sur un Ubuntu vierge. La tour et le VPS ont eu
+    leur première application pour de vrai (« sudo une dernière fois ») : Ubuntu aussi, rejouée tant que nomad manque."""
+    w = lire("roles/portable_windows/tasks/wsl.yml")
+    taches = yaml.safe_load(w)
+    a = [t for t in taches if "première fois" in t.get("name", "")][0]["ansible.windows.win_command"]
+    assert "test -x /usr/bin/nomad" in a and "--tags root" in a and "--check" not in a
+    assert "historique.log" in w  # le relevé dit comment les passages root ont fini
