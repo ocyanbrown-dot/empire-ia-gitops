@@ -92,4 +92,11 @@ ansible_python_interpreter: /usr/bin/python3
 # phoenix.service : Arize Phoenix, retrait décidé par Ocyan le 16/12 00:04 UTC (« on garde langfuse », registre 62) ;
 # Langfuse reste l'outil de traces. Arrêté au lot 4, il tourne de nouveau : 2,23 % de la capacité du VPS
 # (etat/eau_cause_vps.txt du 18/12 08:00 ET). La condition jamais vraie du rôle l'empêche de repartir.
-modules_retires_decides_utilisateur: [phoenix.service]
+modules_retires_decides_utilisateur: [phoenix.service, prefect-worker-claude-tache.service]
+
+# 19/12 (issue #217, coordination 05:47Z) : 2e worker Prefect du VPS, hors dépôt et hors Nomad (pool claude-tache,
+# vole/_venvs/prefect, pid lu dans etat/swap_vps.txt à 00:25 ET). Ocyan 19/12 01:43Z : « c'est encore du homemade…
+# il faut exterminer tout ce qui est homemade. Avec suppression réversible grâce à Git ». Arrêté et désactivé (fichiers
+# gardés, réversible par Git) ; ses tâches (lancer des sessions Claude) sont déjà en pause ([R-04], approvals.deny).
+# Le seul worker Prefect est le job Nomad prefect-worker (pool eau).
+# (liste ci-dessus : modules_retires_decides_utilisateur)
