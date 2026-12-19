@@ -18,6 +18,24 @@
         url: "http://{{ maillage_ip }}:9100/metrics"
         status_code: 200
 
+    # Stockage de Docker (rôle docker_data_root) : seule la tour est visée. Sur une autre machine, Docker garde son
+    # dossier, daemon.json n'a pas de data-root et aucune preuve n'est écrite.
+    - name: Docker garde son dossier hors de la tour (DockerRootDir lu par le démon)
+      when: "'noyau' in lots_essai"
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.DockerRootDir{{ '}}' }}"]
+      register: ddr_racine
+      changed_when: false
+      failed_when: ddr_racine.rc == 0 and ddr_racine.stdout | trim != '/var/lib/docker'
+
+    - name: Pas de data-root posé ni de preuve écrite hors de la tour
+      when: "'noyau' in lots_essai"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: ["{{ dossier_empire }}/etat/docker_data_root.txt", /etc/systemd/system/docker.service.d/empire-data-root.conf]
+      register: ddr_fichiers
+      failed_when: ddr_fichiers.stat.exists
+
     - name: État des services du système
       ansible.builtin.service_facts:
 

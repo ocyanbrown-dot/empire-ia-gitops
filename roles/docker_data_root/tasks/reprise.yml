@@ -1,0 +1,39 @@
+---
+# Un passage coupé pendant que Docker était arrêté (limite de 2 h de la minuterie root, coupure de courant) laisse le
+# repère arret_en_cours. Le passage suivant regarde où Docker en est : basculé et lu sur le disque dur = seul le repère
+# reste à retirer ; sinon retour à l'état d'avant (retour.yml) et arrêt en rouge une fois.
+- name: Repère d'un passage coupé pendant l'arrêt de Docker
+  ansible.builtin.stat:
+    path: "{{ docker_data_root_etat }}/arret_en_cours"
+  register: docker_data_root_coupe
+
+- name: Reprise après un passage coupé
+  when: docker_data_root_coupe.stat.exists and not ansible_check_mode
+  block:
+    - name: Reprise, dossier de Docker lu par son démon
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{' }}.DockerRootDir{{ '}}' }}"]
+      register: docker_data_root_reprise_info
+      changed_when: false
+      failed_when: false
+
+    - name: "Reprise, bascule déjà lue sur le disque dur (vérifiée avant la coupure) : repère retiré"
+      ansible.builtin.file:
+        path: "{{ docker_data_root_etat }}/arret_en_cours"
+        state: absent
+      when: docker_data_root_reprise_info.rc == 0 and docker_data_root_reprise_info.stdout | trim == docker_data_root_cible
+
+    - name: Reprise, sinon retour à l'état d'avant
+      when: not (docker_data_root_reprise_info.rc == 0 and docker_data_root_reprise_info.stdout | trim == docker_data_root_cible)
+      block:
+        - name: Reprise, raison
+          ansible.builtin.set_fact:
+            docker_data_root_echec_raison: "passage coupé pendant l'arrêt de Docker (repère arret_en_cours)"
+            docker_data_root_json_pose: true
+
+        - name: Reprise, retour à l'état d'avant
+          ansible.builtin.import_tasks: retour.yml
+
+        - name: Reprise, arrêt en rouge (une fois ; le repère echec arrête les essais suivants)
+          ansible.builtin.fail:
+            msg: "Migration de Docker coupée pendant l'arrêt : retour à {{ docker_data_root_ancien }} fait. Voir {{ docker_data_root_preuve }}."
