@@ -125,7 +125,7 @@ def test_groupes_des_agents_et_collecteur_systemd_lus():
     site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
     t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
     sh = t["ansible.builtin.shell"]
-    assert "for j in node-exporter falcosidekick cadvisor netdata; do" in sh
+    assert "for j in node-exporter falcosidekick cadvisor netdata prometheus-mcp; do" in sh
     assert "nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 $j" in sh
     assert t["environment"]["Q_SYSTEMD"] == 'node_scrape_collector_success{collector="systemd"}'
     assert "$Q_SYSTEMD" in sh
@@ -147,4 +147,12 @@ def test_netdata_lu_avec_les_autres_agents():
     Rouge sur main : la boucle ne lit pas le job netdata."""
     site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
     t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
-    assert "for j in node-exporter falcosidekick cadvisor netdata; do" in t["ansible.builtin.shell"]
+    assert "for j in node-exporter falcosidekick cadvisor netdata prometheus-mcp; do" in t["ansible.builtin.shell"]
+
+
+def test_prometheus_mcp_lu_avec_les_autres_jobs():
+    """Sonde Gatus modules/prometheus-mcp rouge à 16:46Z (19/12) sans cause lue : etat/nomad_lecture.txt ne lisait pas
+    le job prometheus-mcp (PR 557). Rouge sur main : la boucle ne lit pas ce job, donc ni ses allocations ni ses erreurs."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
+    assert "for j in node-exporter falcosidekick cadvisor netdata prometheus-mcp; do" in t["ansible.builtin.shell"]
