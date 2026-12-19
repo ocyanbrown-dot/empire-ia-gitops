@@ -4,7 +4,7 @@ Relevé du 19/12 entre 05:48Z et 06:20Z (etat/eau_cause_vps.txt, etat/swap_vps.t
 inventaire_maison compte 7 pièces actives, mais il ne lit pas ~/empire-ia/vole ni /opt/porte. Y tournent pourtant
 vole/routeur_semantique.py (1,37 Gio de swap, le 1er du VPS), vole/lot-*/pointer.sh, vole/mcp-duet/generer_masque.py
 et /opt/porte/porte_proxy.py. Et docs/PIECES_MAISON.md range routeur_semantique.py sous `routeur_*` (claude-code-router)
-au lieu de vLLM Semantic Router (registre 306, décidé), et eau_cause.py sous `*` (« à désigner »).
+au lieu de vLLM Semantic Router (registre 306, décidé), et eau_cause.py sous `*` (« à désigner ») ; son remplaçant est cAdvisor (oui d'Ocyan 19/12 06:14Z, PR #288).
 
 Rouge sur main : ni vole ni /opt/porte dans les racines, familles fausses ou absentes. Vert : les racines y sont, les
 dépôts officiels copiés sous vole/ (« propriétaire__dépôt ») et les venvs sont écartés, chaque pièce a son remplaçant.
@@ -48,7 +48,7 @@ def test_vole_et_opt_porte_lus_par_l_inventaire():
 
 def test_chaque_piece_qui_tourne_a_son_remplacant():
     assert "vllm-project/semantic-router" in _famille("routeur_semantique.py")
-    assert "Netdata" in _famille("eau_cause.py")
+    assert "cAdvisor" in _famille("eau_cause.py")
     assert "gitleaks" in _famille("generer_masque.py")
     assert "gitleaks" in _famille("masque_gitleaks.py")
     assert "Gatus" in _famille("pointer.sh") and "Gatus" in _famille("pointer_prod.sh")
@@ -58,4 +58,4 @@ def test_chaque_piece_qui_tourne_a_son_remplacant():
 def test_remplacant_d_eau_cause_le_meme_partout():
     exc = _lire("ci", "regles", "hors_nomad_exceptions.txt")
     lignes = [l for l in exc.splitlines() if "eau-cause" in l]
-    assert lignes and all("Netdata" in l and "process-exporter" not in l for l in lignes)
+    assert lignes and all("cAdvisor" in l and "process-exporter" not in l for l in lignes)
