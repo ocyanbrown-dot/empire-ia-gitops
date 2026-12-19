@@ -187,6 +187,25 @@
     state: directory
     mode: "0755"
 
+- name: Repère du dernier nouvel essai de Mitogen sur la tour (ansible_pull_tour_mitogen_reessai)
+  ansible.builtin.copy:
+    dest: "{{ ansible_pull_tour_mitogen_env }}.reessai"
+    mode: "0644"
+    content: "{{ ansible_pull_tour_mitogen_reessai }}\n"
+  register: ansible_pull_tour_mitogen_reessai_repere
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_mitogen | bool
+
+- name: Coupure de Mitogen levée une fois sur la tour (cause corrigée)  # noqa: no-handler
+  ansible.builtin.file:
+    path: "{{ ansible_pull_tour_mitogen_env }}.coupe"
+    state: absent
+  when:
+    - ansible_pull_tour_controleur | bool
+    - ansible_pull_tour_mitogen | bool
+    - ansible_pull_tour_mitogen_reessai_repere is changed
+
 - name: Coupure de Mitogen sur la tour (passage cassé sous Mitogen)
   ansible.builtin.stat:
     path: "{{ ansible_pull_tour_mitogen_env }}.coupe"

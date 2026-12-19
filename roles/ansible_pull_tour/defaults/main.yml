@@ -75,6 +75,11 @@ ansible_pull_tour_mitogen: true
 ansible_pull_tour_mitogen_version: "0.3.55"
 ansible_pull_tour_mitogen_dossier: "{{ ansible_facts.env.HOME }}/.local/share/empire-mitogen"
 ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gitops-tour-mitogen.env"
+# Nouvel essai de Mitogen sur la tour, une fois par valeur (comme gitops_mitogen_reessai du VPS) : une valeur nouvelle
+# lève la coupure (.coupe) et le passage suivant retourne sous Mitogen ; s'il casse encore, l'unité recoupe Mitogen.
+# 19/12 : coupé depuis le plantage du portable (Windows) sous Mitogen le 18/12 22:49 ET ; cause corrigée, les plays du
+# portable sont en stratégie normale (site.yml, tests/test_portable_sans_mitogen.py).
+ansible_pull_tour_mitogen_reessai: "2026-12-19 portable en strategie normale"
 # Battements Gatus joués par la tour sur le VPS quand elle est le contrôleur (même cadence que gitops_battements_frequence).
 ansible_pull_tour_battements_frequence: "*:0/20"
 # compte_modules.py du VPS (rôle ansible_pull), relancé après chaque passage de la tour contrôleur (issue #115).
