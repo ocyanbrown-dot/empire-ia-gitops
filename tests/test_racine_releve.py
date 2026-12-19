@@ -102,7 +102,8 @@ def test_extrait_rendu_sur_un_faux_journal(tmp_path):
     sortie = (tmp_path / "alloc" / "data" / "racine.txt").read_text(encoding="utf-8")
     assert "SECRET_DE_DIFF" not in sortie and "daemon.json" not in sortie
     assert "TASK [docker_data_root : Preuve]\nfatal: [tour]: FAILED!" in sortie
-    assert "Archive lue" not in sortie
+    essai = sortie.split("== essai à blanc", 1)[1].split("== application", 1)[0]
+    assert "Archive lue" not in essai  # l'extrait d'échecs ne garde que la tâche fautive
     assert re.search(r"(?m)^tour +: ok=40", sortie)
     assert "absent : %s/application.log" % journal in sortie
 
@@ -138,3 +139,14 @@ def test_erreurs_connues_nomment_le_job():
     assert [l for l in nomad.splitlines() if "raw_exec : aucune limite CPU dure" in l and "racine-releve" in l]
     racine = open(os.path.join(RACINE, "docs/erreurs_connues/gitops_racine.md"), encoding="utf-8").read()
     assert re.search(r"(?m)^\| 7 \|.*racine-releve.*tests/test_racine_releve\.py", racine)
+
+
+def test_releve_donne_la_fin_du_passage_et_les_arrets_memoire():
+    """19/12 13:52Z : l'essai à blanc s'arrête vers 90 s sans fatal ni bilan. Le relevé donne aussi l'historique des fins
+    de passage, les dernières lignes d'état de l'essai (jamais --diff), l'état de l'unité et les arrêts pour manque de
+    mémoire (noyau, systemd-oomd). Rouge sur main."""
+    job = open(JOB, encoding="utf-8").read()
+    assert 'tail -n 40 "$J/historique.log"' in job
+    assert "grep -E '^(TASK \\[|PLAY \\[|ok: \\[|changed: \\[|skipping: \\[|fatal: \\[|failed: \\[)' \"$J/essai.log\"" in job
+    assert "systemctl show empire-gitops-racine.service -p Result -p ExecMainStatus" in job
+    assert "journalctl -k --since -6h" in job and "journalctl -u systemd-oomd" in job
