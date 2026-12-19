@@ -22,3 +22,5 @@
 
 - Passage de la tour en code 2 (FOCUS point 3, issue #598) : canari-nomad refusé par Nomad, journaux par défaut
   (100 Mo) plus gros que son disque de 10 Mo. Bloc logs de 1 x 1 Mo, garde de classe nomad_journaux_disque.
+- Swap plein de la tour (FOCUS point 3, issue #593) : etat/oom_tour.txt liste aussi les processus qui tiennent le swap
+  (VmSwap), parce que la RSS des plus gros processus ne dit pas qui occupe les 8 Go.

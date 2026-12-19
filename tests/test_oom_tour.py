@@ -44,7 +44,8 @@ def test_oom_tour_ecrit_par_langfuse_tour():
     assert ecrit[0].get("delegate_to") == "vps"
     texte = lire("roles/langfuse_tour/tasks/main.yml")
     # Borne réelle et réglage de Node lus par Docker, compteur d'OOM du noyau lu dans le cgroup du conteneur.
-    for mot in ("HostConfig.Memory", "NODE_OPTIONS", "memory.events", "oom_kill", "MemAvailable"):
+    # VmSwap (19/12 18:55Z) : swap de 8 Go plein, RSS des plus gros processus loin du compte : qui tient le swap.
+    for mot in ("HostConfig.Memory", "NODE_OPTIONS", "memory.events", "oom_kill", "MemAvailable", "VmSwap"):
         assert mot in texte, mot
     # Journal du noyau illisible = dit tel quel, jamais « 0 OOM » par défaut (FOCUS [F-10]).
     assert "illisible" in texte

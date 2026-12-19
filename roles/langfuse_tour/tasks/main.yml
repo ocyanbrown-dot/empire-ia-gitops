@@ -241,6 +241,10 @@
         docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h -r | head -12
         echo "== processus (RSS)"
         ps -eo rss=,comm= --sort=-rss | head -12 | awk '{printf "%d Mio %s\n", $1 / 1024, $2}'
+        echo "== processus qui tiennent le swap (VmSwap de /proc/<pid>/status)"
+        for f in /proc/[0-9]*/status; do
+          awk '/^Name:/ {n = $2} /^VmSwap:/ {s = $2} END {if (s > 0) print s, n}' "$f" 2>/dev/null
+        done | sort -rn | head -12 | awk '{printf "%d Mio %s\n", $1 / 1024, $2}'
         echo "== mémoire et swap (/proc/meminfo, kio)"
         grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
         {% endraw %}
