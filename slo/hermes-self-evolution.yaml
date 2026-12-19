@@ -16,7 +16,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"self\-evolution\-passage"}))[{{.window}}:1m])
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"self-evolution-passage"}))[{{.window}}:1m])
     alerting:
       name: SloBudgetHermesSelfEvolutionTravail
       labels:
