@@ -95,3 +95,23 @@ def test_latence_lue_dans_le_prometheus_de_la_tour():
     t = taches[0]
     assert t["environment"]["PROM_URL"] == "http://{{ nomad_serveur_adresse }}:{{ prometheus_port | default(9095) }}"
     assert "curl -sS " in t["ansible.builtin.shell"]
+
+
+def test_latence_tour_portable_mesuree():
+    """Coordinateur 19/12 09:07Z : rouvrir les 3 serveurs avec une mesure de latence entre la tour et le portable. Seul
+    le VPS était sondé par icmp_maillage (lu le 19/12 09:01Z : une seule série, machine=vps)."""
+    conf = open(os.path.join(RACINE, "roles", "verite", "templates", "prometheus.yml.j2"), encoding="utf-8").read()
+    bloc = conf.split("job_name: icmp_maillage", 1)[1].split("job_name:", 1)[0]
+    assert "verite_portable_maillage" in bloc and "machine: portable" in bloc
+    defauts = yaml.safe_load(open(os.path.join(RACINE, "roles", "verite", "defaults", "main.yml"), encoding="utf-8"))
+    assert defauts["verite_portable_maillage"] == "100.64.0.3"
+
+
+def test_cpu_par_service_du_vps_lu_par_cadvisor():
+    """Preuve demandée avant le retrait de eau_cause.py (pièce maison, #19) : le CPU par unité systemd du VPS, unités
+    --user comprises, lu dans Prometheus (cAdvisor, règle service_systemd:cpu:coeurs) et écrit à côté du relevé
+    maison, pour les comparer."""
+    site = yaml.safe_load(open(os.path.join(RACINE, "site.yml"), encoding="utf-8"))
+    t = [t for p in site for t in (p.get("tasks") or []) if t.get("name", "").startswith("Serveur Nomad lu")][0]
+    assert 'service_systemd:cpu:coeurs{machine="vps"}' in t["environment"]["Q_SERVICES_VPS"]
+    assert "$Q_SERVICES_VPS" in t["ansible.builtin.shell"]
