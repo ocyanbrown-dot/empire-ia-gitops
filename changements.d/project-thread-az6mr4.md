@@ -29,3 +29,9 @@ Lecture de 05:13:57Z : 0 EN SERVICE, 10 RÉPOND, 202 DÉCIDÉ (191 sans preuve n
 garde_derive.txt étaient l'heure locale de la tour (strftime utc=true). Preuves Gatus de 34, 268 et 361 illisibles :
 séries de Gatus reçues par Prometheus lues dans garde_derive.txt avant de toucher ces preuves. Module 42 : sans mesure de
 Nomad, INSTALLÉ est illisible, plus 0.
+
+## 19/12 05:45Z : session charte, preuves Gatus lues dans le dernier résultat de chaque sonde (FOCUS point 4)
+
+Lecture de 05:35:40Z : Prometheus reçoit gatus_results_endpoint_success (127 séries) ; la sonde de Langfuse s'appelle
+langfuse-web. Les preuves de vie Gatus (20, 34, 74, 98, 268, 360, 361) lisent ce dernier résultat au lieu d'un compteur
+qui ne bouge pas en 10 min pour une sonde à battement (restic 26 h, garde kanban 2 h).

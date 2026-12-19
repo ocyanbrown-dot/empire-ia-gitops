@@ -12,8 +12,8 @@ tests:
         values: '1x200'
       - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
         values: '0x200'
-      - series: 'gatus_results_total{name="prefect-worker-tour",success="true"}'
-        values: '0+1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
       - series: 'up{job="prefect"}'
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
@@ -41,8 +41,8 @@ tests:
         values: '1x240'
       - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
         values: '1x179 0x60'
-      - series: 'gatus_results_total{name="prefect-worker-tour",success="true"}'
-        values: '0+1x240'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x240'
       - series: 'up{job="prefect"}'
         values: '1x240'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
@@ -84,8 +84,8 @@ tests:
         values: '1x200'
       - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
         values: '1x200'
-      - series: 'gatus_results_total{name="prefect-worker-tour",success="true"}'
-        values: '0+1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
       - series: 'up{job="prefect"}'
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
@@ -109,8 +109,8 @@ tests:
   # jamais plus haut par défaut.
   - interval: 30s
     input_series:
-      - series: 'gatus_results_total{name="prefect-worker-tour",success="true"}'
-        values: '0+1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
     promql_expr_test:
       - expr: empire:module:niveau{numero="20"}
         eval_time: 20m
@@ -153,8 +153,8 @@ tests:
         values: '1x200'
       - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="tour"}'
         values: '1x200'
-      - series: 'gatus_results_total{name="prefect-worker-tour",success="true"}'
-        values: '0+1x200'
+      - series: 'gatus_results_endpoint_success{name="prefect-worker-tour"}'
+        values: '1x200'
       - series: 'up{job="prefect"}'
         values: '1x200'
       - series: 'prefect_flow_runs_terminal_total{flow_name="canari",state_type="COMPLETED",work_queue_name="tour"}'
