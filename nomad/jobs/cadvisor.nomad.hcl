@@ -141,8 +141,12 @@ job "cadvisor" {
         }
       }
 
+      # Part du groupe docker (tour, VPS) : 400 MHz. Mesure du 19/12 17:58Z (etat/garde_derive.txt, PR 559) : à 100 MHz,
+      # cAdvisor tournait au plafond (VPS 108,7 MHz en moyenne, tour 145,5 MHz) et le noyau le freinait (1 553 s freinées
+      # en 1 h sur le VPS, 10 168 s sur la tour) ; la collecte dépassait ses 10 s (55 % réussies sur le VPS, 0 % sur la
+      # tour). Le portable (groupe binaire, 2 588 séries) passe à 99 % avec 100 MHz.
       resources {
-        cpu        = 100
+        cpu        = 400
         memory     = 128
         memory_max = 256
       }
