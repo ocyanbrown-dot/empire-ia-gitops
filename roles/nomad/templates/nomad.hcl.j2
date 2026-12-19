@@ -104,11 +104,18 @@ plugin "raw_exec" {
 # /dev/disk. Par défaut le pilote docker de Nomad refuse les deux (allow_privileged = false, volumes désactivés) :
 # allumés ici pour cela, docs/erreurs_connues/nomad.md (lignes C1 et C2). Seuls les jobs du dépôt (revus, barrières CI)
 # sont soumis à Nomad ; aucun autre job ne demande aujourd'hui l'un ou l'autre.
+# allowed_modes pid "host" : le job node-exporter (nomad/jobs/node-exporter.nomad.hcl) se lance avec --pid=host du
+# README officiel de prometheus/node_exporter (systèmes de fichiers et processus de la machine). Sans cette liste, le
+# pilote refuse la tâche : « cannot apply "pid_mode" configuration » (essai Nomad 2.1.1 du 19/12, nomad.md ligne C3).
+# Seuls "" (défaut) et "host" sont permis ; ipc, userns et uts restent au défaut du pilote.
 plugin "docker" {
   config {
     allow_privileged = true
     volumes {
       enabled = true
+    }
+    allowed_modes {
+      pid = ["", "host"]
     }
   }
 }

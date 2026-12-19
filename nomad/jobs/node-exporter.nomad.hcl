@@ -3,9 +3,14 @@
 # Le rôle node_exporter arrête l'unité du paquet Ubuntu (prometheus-node-exporter.service) seulement quand ce job sert
 # sur la machine (127.0.0.1:9100 répond), sinon il la relance : jamais deux node_exporter, jamais aucun.
 #
-# raw_exec : node_exporter lit /proc, /sys et les systèmes de fichiers de l'hôte ; le pilote docker de nos clients n'a
-# pas les montages de l'hôte (plugin docker sans « volumes { enabled = true } »). Binaire officiel de la release GitHub,
-# somme SHA-256 vérifiée par Nomad avant de le lancer (sha256sums.txt de la release, relu le 19/12).
+# Deux groupes, un seul job, comme cAdvisor : Nomad place chacun sur les clients qui le peuvent.
+# - groupe docker (tour, VPS : Docker y est installé) : image officielle prom/node-exporter, tenue à sa part de CPU par
+#   le pilote docker (cpu_hard_limit), ce que raw_exec ne fait pas ([F-25] point 6 ; décision de la coordination du
+#   19/12 09:21Z après la comparaison de #239). Options de lancement du README officiel : --net=host, --pid=host,
+#   / monté en lecture seule sur /host avec la propagation rslave, --path.rootfs=/host. Le client Docker de Nomad
+#   permet les montages (roles/nomad/templates/nomad.hcl.j2, plugin docker, volumes, avec sa raison).
+# - groupe binaire (portable_linux : Docker absent) : binaire officiel de la release GitHub, raw_exec en nobody, somme
+#   SHA-256 vérifiée par Nomad avant de le lancer (sha256sums.txt de la release, relu le 19/12).
 # Mêmes adresses que l'unité : 127.0.0.1:9100 et l'adresse du maillage de la machine (meta.maillage_ip), jamais l'IP
 # publique du VPS. Mêmes cibles pour Prometheus (job node de roles/verite).
 # En plus : collecteur systemd officiel (état de chaque unité), lu par l'alerte des services hors Nomad ([F-27]).
@@ -18,7 +23,18 @@ locals {
   node_exporter_version        = "1.13.1"
   node_exporter_sha256_version = "1.13.1"
   node_exporter_sha256         = "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
-  textfile                     = "/var/lib/prometheus/node-exporter"
+  # Image officielle publiée par le projet (Docker Hub prom/node-exporter, même image que quay.io/prometheus/node-exporter).
+  # Empreinte de l'index multi-architecture lue le 19/12 sur registry-1.docker.io (docker-content-digest).
+  # renovate: datasource=docker depName=prom/node-exporter
+  node_exporter_image = "v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe"
+  textfile            = "/var/lib/prometheus/node-exporter"
+
+  # Options communes aux deux groupes.
+  node_exporter_args = [
+    "--web.listen-address=127.0.0.1:${NOMAD_PORT_metrics}",
+    "--web.listen-address=${meta.maillage_ip}:${NOMAD_PORT_metrics}",
+    "--collector.systemd",
+  ]
 }
 
 job "node-exporter" {
@@ -26,18 +42,32 @@ job "node-exporter" {
   type        = "system"
   priority    = 70
 
-  group "node-exporter" {
-    # contrainte : matériel : binaire Linux ; le portable Windows a windows_exporter (lot B, rôle portable_windows).
-    constraint {
-      attribute = "${attr.kernel.name}"
-      value     = "linux"
-    }
+  # contrainte : matériel : binaire Linux ; le portable Windows a windows_exporter (lot B, rôle portable_windows).
+  constraint {
+    attribute = "${attr.kernel.name}"
+    value     = "linux"
+  }
 
-    # node_exporter n'écoute que sur le maillage et 127.0.0.1, jamais sur l'IP publique du VPS.
-    # contrainte : machine qui annonce son adresse du maillage (meta.maillage_ip), aucune en particulier
+  # node_exporter n'écoute que sur le maillage et 127.0.0.1, jamais sur l'IP publique du VPS.
+  # contrainte : machine qui annonce son adresse du maillage (meta.maillage_ip), aucune en particulier
+  constraint {
+    attribute = "${meta.maillage_ip}"
+    operator  = "is_set"
+  }
+
+  update {
+    max_parallel     = 1
+    health_check     = "task_states"
+    min_healthy_time = "15s"
+    healthy_deadline = "3m"
+    auto_revert      = true
+  }
+
+  group "docker" {
+    # contrainte : matériel : Docker installé et sain sur la machine (tour, VPS) ; sans lui, le groupe binaire
     constraint {
-      attribute = "${meta.maillage_ip}"
-      operator  = "is_set"
+      attribute = "${attr.driver.docker}"
+      value     = "1"
     }
 
     # Port réservé dans Nomad : aucune autre allocation ne le prend.
@@ -55,15 +85,84 @@ job "node-exporter" {
       tags     = ["verite", "prometheus"]
     }
 
-    update {
-      max_parallel     = 1
-      health_check     = "task_states"
-      min_healthy_time = "15s"
-      healthy_deadline = "3m"
-      auto_revert      = true
+    # Tant que l'unité du paquet tient le port, la tâche sort ; elle reprend dès que le rôle arrête l'unité.
+    restart {
+      attempts = 10
+      interval = "10m"
+      delay    = "15s"
+      mode     = "delay"
     }
 
-    # Tant que l'unité du paquet tient le port, la tâche sort ; elle reprend dès que le rôle arrête l'unité.
+    task "node-exporter" {
+      driver = "docker"
+
+      config {
+        # Plafond dur du pilote docker : node_exporter ne dépasse jamais sa part resources.cpu.
+        cpu_hard_limit = true
+        image          = "prom/node-exporter:${local.node_exporter_image}"
+        # README officiel : réseau et processus de la machine (mesures réseau et /proc de l'hôte). node_exporter
+        # écoute lui-même sur 127.0.0.1 et le maillage, aucune publication de port par Docker.
+        network_mode = "host"
+        pid_mode     = "host"  # permis par allowed_modes du plugin docker (roles/nomad, nomad.hcl.j2)
+        # README officiel : -v "/:/host:ro,rslave". rslave : un disque monté plus tard sur la machine se voit aussi.
+        mount {
+          type     = "bind"
+          source   = "/"
+          target   = "/host"
+          readonly = true
+          bind_options {
+            propagation = "rslave"
+          }
+        }
+        args = concat([
+          "--path.rootfs=/host",
+          "--collector.textfile.directory=/host${local.textfile}",
+          # Propriétés udev des disques (diskstats) : l'image n'a pas /run/udev, celui de la machine est sous /host.
+          "--path.udev.data=/host/run/udev/data",
+        ], local.node_exporter_args)
+      }
+
+      # Collecteur systemd : il parle au bus D-Bus de la machine, lu dans le montage /host (l'image n'a pas le sien).
+      env {
+        DBUS_SYSTEM_BUS_ADDRESS = "unix:path=/host/run/dbus/system_bus_socket"
+      }
+
+      # 100 MHz (comme cAdvisor) : avec la limite dure, 50 étirerait chaque collecte du collecteur systemd ; la part se
+      # règle ensuite sur la mesure (tache_nomad:cpu_mhz:pic_1j, alerte TacheNomadAuBoutDeSaPart).
+      resources {
+        cpu        = 100
+        memory     = 64
+        memory_max = 128
+      }
+
+      logs {
+        max_files     = 2
+        max_file_size = 5
+      }
+    }
+  }
+
+  group "binaire" {
+    # contrainte : matériel : Docker absent sur la machine (portable_linux, Ubuntu de WSL2) ; binaire officiel à la place
+    constraint {
+      attribute = "${attr.driver.docker}"
+      operator  = "is_not_set"
+    }
+
+    network {
+      port "metrics" {
+        static = 9100
+      }
+    }
+
+    service {
+      name     = "node-exporter"
+      provider = "nomad"
+      port     = "metrics"
+      address  = "${meta.maillage_ip}"
+      tags     = ["verite", "prometheus"]
+    }
+
     restart {
       attempts = 10
       interval = "10m"
@@ -84,10 +183,7 @@ job "node-exporter" {
 
       config {
         command = "local/node_exporter-${local.node_exporter_version}.linux-amd64/node_exporter"
-        args = ["--web.listen-address=127.0.0.1:${NOMAD_PORT_metrics}",
-                "--web.listen-address=${meta.maillage_ip}:${NOMAD_PORT_metrics}",
-                "--collector.textfile.directory=${local.textfile}",
-                "--collector.systemd"]
+        args    = concat(["--collector.textfile.directory=${local.textfile}"], local.node_exporter_args)
       }
 
       resources {
