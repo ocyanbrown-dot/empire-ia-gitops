@@ -1290,6 +1290,7 @@
     - bpftune
     - atop
     - node_exporter
+    - netdata
 
 - name: Aide resserré (VPS) avec preuve de couverture chemin par chemin
   hosts: vps
