@@ -116,22 +116,21 @@ def test_job_valide_pour_nomad():
 
 
 def test_premier_play_recopie_le_releve_dans_etat():
+    """19/12 12:00Z : l'API fs de Nomad répondait « state for allocation not found on client » (le client de la tour, au
+    disque au-dessus de 80 %, efface aussitôt les allocations finies). Le relevé est lu dans /var/lib/empire-ia de la
+    tour, comme les autres bilans root, et plus par /v1/client/fs/cat."""
     taches = _taches_premier_play()
-    lectures = [t for t in taches if "racine-releve" in str(t.get("ansible.builtin.uri", {}).get("url", ""))
-                or "alloc/data/racine.txt" in str(t.get("ansible.builtin.uri", {}).get("url", ""))]
-    assert len(lectures) == 2, "allocations du job puis fichier de la dernière, par l'API de Nomad"
-    assert 'JobID matches "^racine-releve/periodic-"' in lectures[0]["ansible.builtin.uri"]["url"]
-    assert "/v1/client/fs/cat/" in lectures[1]["ansible.builtin.uri"]["url"]
-    assert "'complete'" in str(lectures[1].get("vars"))
-    for t in lectures:
-        assert t.get("failed_when") is False and t.get("check_mode") is False, t["name"]
-        assert isinstance(t.get("timeout"), int) and 0 < t["timeout"] <= 300, t["name"]
-    copie = [t for t in taches if str(t.get("ansible.builtin.copy", {}).get("dest", "")).endswith("/etat/racine_releve_tour.txt")]
-    assert len(copie) == 1
-    c = copie[0]
-    assert c["ansible.builtin.copy"]["dest"].startswith("{{ dossier_empire }}")
-    assert "par le job Nomad racine-releve (allocation" in c["ansible.builtin.copy"]["content"]
-    assert c.get("failed_when") is False and c.get("ignore_errors") is True
+    assert not [t for t in taches if "alloc/data/racine.txt" in str(t.get("ansible.builtin.uri", {}).get("url", ""))]
+    lecture = [t for t in taches if "/var/lib/empire-ia/racine_releve_tour.txt" in str(t.get("loop", ""))]
+    assert len(lecture) == 1, "relevé lu avec les bilans de la tour (slurp)"
+    assert lecture[0].get("delegate_to") == "tour" and lecture[0].get("failed_when") is False
+    assert "'dest': 'racine_releve_tour.txt'" in str(lecture[0]["loop"])
+
+
+def test_job_ecrit_une_copie_hors_allocation():
+    job = open(JOB, encoding="utf-8").read()
+    assert 'install -m 0644 "$S" "$P/racine_releve_tour.txt.neuf"' in job
+    assert "P=/var/lib/empire-ia" in job
 
 
 def test_erreurs_connues_nomment_le_job():
