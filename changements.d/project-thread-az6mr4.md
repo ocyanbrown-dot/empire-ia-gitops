@@ -22,3 +22,10 @@ clin d'oeil » (issue #238, [R-24]).
 Le passage de la tour sur e2aa41c (PR 247) est sorti en code 2 à 04:59Z : promtool check config refusait prometheus.yml
 parce que regles/niveaux.yml, qu'il charge, était posé après lui dans la même boucle (« does not point to an existing
 file », reproduit avec promtool 3.17.0). Règles posées d'abord ; garde de classe fichiers_avant_validation (docs/CAPA.md).
+
+## 19/12 05:25Z : session charte, lecture des niveaux en UTC et cause des preuves Gatus illisibles (FOCUS point 4)
+
+Lecture de 05:13:57Z : 0 EN SERVICE, 10 RÉPOND, 202 DÉCIDÉ (191 sans preuve nommée). Les heures écrites « UTC » dans
+garde_derive.txt étaient l'heure locale de la tour (strftime utc=true). Preuves Gatus de 34, 268 et 361 illisibles :
+séries de Gatus reçues par Prometheus lues dans garde_derive.txt avant de toucher ces preuves. Module 42 : sans mesure de
+Nomad, INSTALLÉ est illisible, plus 0.
