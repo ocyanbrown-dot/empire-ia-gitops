@@ -1,0 +1,90 @@
+# 19/12 (Ocyan 16:01Z, swap plein de la tour : « tu vas réglé ça ») : un swap plein de pages froides ne sonne plus ; il
+# sonne quand les pages en reviennent (node-mixin officiel : plus de 500 défauts de page majeurs par seconde pendant
+# 15 min). Un processus tué faute de mémoire (oom_kill, cgroup d'un conteneur compris) sonne en ticket. Le swap
+# compressé (zram0, module 586) est lu par le collecteur swap de node_exporter.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # Tour comme le 19/12 11:00 ET : swap à 100 %, peu de pages relues (cold pages), next-server tué une fois.
+      - series: 'node_memory_SwapTotal_bytes{machine="tour"}'
+        values: '100x40'
+      - series: 'node_memory_SwapFree_bytes{machine="tour"}'
+        values: '0x40'
+      - series: 'node_vmstat_pgmajfault{machine="tour"}'
+        values: '0+600x40'
+      - series: 'node_vmstat_oom_kill{machine="tour"}'
+        values: '0x20 1x20'
+      - series: 'node_swap_size_bytes{machine="tour",device="/dev/zram0",swap_type="partition"}'
+        values: '4294967296x40'
+      - series: 'node_swap_used_bytes{machine="tour",device="/dev/zram0",swap_type="partition"}'
+        values: '1048576x40'
+      # VPS : swap à 95 %, pages froides (10 défauts majeurs par seconde) : rien ne sonne.
+      - series: 'node_memory_SwapTotal_bytes{machine="vps"}'
+        values: '100x40'
+      - series: 'node_memory_SwapFree_bytes{machine="vps"}'
+        values: '5x40'
+      - series: 'node_vmstat_pgmajfault{machine="vps"}'
+        values: '0+600x40'
+      - series: 'node_vmstat_oom_kill{machine="vps"}'
+        values: '0x40'
+      - series: 'node_vmstat_pswpin{machine="vps"}'
+        values: '0+60x40'
+      - series: 'node_pressure_memory_stalled_seconds_total{machine="vps"}'
+        values: '0+3x40'
+    promql_expr_test:
+      - expr: machine:defauts_page_majeurs:par_seconde{machine="tour"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:defauts_page_majeurs:par_seconde{machine="tour"}'
+            value: 10
+      - expr: machine:swap_entrees:pages_par_seconde
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:swap_entrees:pages_par_seconde{machine="vps"}'
+            value: 1
+      - expr: machine:pression_memoire_complete:pourcent
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:pression_memoire_complete:pourcent{machine="vps"}'
+            value: 5
+      - expr: machine:swap_zram:octets
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:swap_zram:octets{machine="tour"}'
+            value: 4294967296
+      - expr: machine:swap_zram_utilise:octets
+        eval_time: 10m
+        exp_samples:
+          - labels: 'machine:swap_zram_utilise:octets{machine="tour"}'
+            value: 1048576
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: SwapPresquePlein
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: TueFauteDeMemoire
+        exp_alerts:
+          - exp_labels: {machine: tour, severity: ticket, objectif: memoire}
+            exp_annotations:
+              summary: "tour : 1 processus tué(s) faute de mémoire dans la dernière heure (journal du noyau : oom-kill, constraint)."
+  - interval: 1m
+    input_series:
+      # Swap à 100 % ET 1 000 pages relues du disque par seconde : là, la machine rame pour de vrai.
+      - series: 'node_memory_SwapTotal_bytes{machine="tour"}'
+        values: '100x40'
+      - series: 'node_memory_SwapFree_bytes{machine="tour"}'
+        values: '0x40'
+      - series: 'node_vmstat_pgmajfault{machine="tour"}'
+        values: '0+60000x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SwapPresquePlein
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: SwapPresquePlein
+        exp_alerts:
+          - exp_labels: {machine: tour, severity: page, objectif: memoire}
+            exp_annotations:
+              summary: "tour : swap à 100 % et plus de 500 pages relues du disque par seconde depuis 15 min."

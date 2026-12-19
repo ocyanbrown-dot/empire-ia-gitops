@@ -1,0 +1,8 @@
+# Géré par empire-ia-gitops (rôle zram_generator), ne pas modifier ici : changer le dépôt.
+# Réglages de zram-generator.conf(5), lus après /etc/systemd/zram-generator.conf du paquet (ce fichier-ci gagne).
+# Un changement ici sert au prochain démarrage : le rôle ne redémarre jamais un zram déjà en service (il faudrait
+# retirer ce swap, « Cannot change disksize for initialized device », systemd/zram-generator#119).
+[{{ zram_generator_device }}]
+zram-size = {{ zram_generator_taille }}
+compression-algorithm = {{ zram_generator_compression }}
+swap-priority = {{ zram_generator_priorite }}

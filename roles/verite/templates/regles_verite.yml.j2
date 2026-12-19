@@ -37,6 +37,26 @@ groups:
           min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      # 19/12 (Ocyan 16:01Z, swap plein de la tour : « tu vas réglé ça ») : un swap plein n'est pas une panne en soi. Le
+      # noyau y laisse les pages froides tant que personne ne les relit, et Docker y envoie les pages de chaque conteneur
+      # borné par --memory sans --memory-swap (autant de swap que de mémoire, docs Docker « resource constraints »).
+      # La gêne réelle se mesure ailleurs : pages relues depuis le disque (défauts de page majeurs, /proc/vmstat) et
+      # temps où toutes les tâches attendent la mémoire (PSI « full », Documentation/accounting/psi.rst du noyau). Le
+      # node-mixin officiel de node_exporter n'a aucune alerte sur le swap : NodeMemoryHighUtilization (> 90 %) et
+      # NodeMemoryMajorPagesFaults (> 500 par seconde pendant 15 min). oom_kill compte aussi les tués d'un cgroup borné.
+      - record: machine:defauts_page_majeurs:par_seconde
+        expr: sum by (machine) (rate(node_vmstat_pgmajfault[5m]))
+      - record: machine:swap_entrees:pages_par_seconde
+        expr: sum by (machine) (rate(node_vmstat_pswpin[5m]))
+      - record: machine:pression_memoire_complete:pourcent
+        expr: 100 * max by (machine) (rate(node_pressure_memory_stalled_seconds_total[5m]))
+      - record: machine:tues_faute_de_memoire:1h
+        expr: sum by (machine) (increase(node_vmstat_oom_kill[1h]))
+      # Swap compressé en RAM (module 586 zram-generator) : taille et usage de /dev/zram0, collecteur swap de node_exporter.
+      - record: machine:swap_zram:octets
+        expr: sum by (machine) (node_swap_size_bytes{device="/dev/zram0"})
+      - record: machine:swap_zram_utilise:octets
+        expr: sum by (machine) (node_swap_used_bytes{device="/dev/zram0"})
       # cAdvisor (module 368, Ocyan 19/12 06:14Z « Je dis oui pour C Advisor », job Nomad cadvisor) : QUI tient le swap
       # et le CPU de chaque machine, par unité systemd (système et utilisateur : Hermes, LiteLLM, pièces maison), lu dans
       # les cgroups (--docker_only=false). « id » = chemin du cgroup, « service » = nom de l'unité. machine:swap:pourcent
@@ -67,11 +87,19 @@ groups:
         for: 10m
         labels: {severity: page, objectif: memoire}
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : mémoire à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % depuis 10 min."}
+      # Swap plein ET pages qui en reviennent (seuil du node-mixin officiel, 500 défauts de page majeurs par seconde) :
+      # avant le 19/12, « swap > 90 % » seul sonnait pour des pages froides (tour à 100 % avec 3,7 Gio de RAM libres).
       - alert: SwapPresquePlein
-        expr: machine:swap:pourcent > 90
-        for: 10m
+        expr: machine:swap:pourcent > 90 and on (machine) machine:defauts_page_majeurs:par_seconde > 500
+        for: 15m
         labels: {severity: page, objectif: memoire}
-        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : swap à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % depuis 10 min."}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : swap à {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % et plus de 500 pages relues du disque par seconde depuis 15 min."}
+      # Un processus tué faute de mémoire (noyau, toute la machine ou le cgroup borné d'un conteneur) : next-server (web de
+      # Langfuse) tué chaque heure sur la tour le 19/12 (05:32 à 08:35 ET, CONSTRAINT_MEMCG).
+      - alert: TueFauteDeMemoire
+        expr: machine:tues_faute_de_memoire:1h > 0
+        labels: {severity: ticket, objectif: memoire}
+        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} processus tué(s) faute de mémoire dans la dernière heure (journal du noyau : oom-kill, constraint)."}
       - alert: DisquePresquePlein
         expr: machine:disque_libre:pourcent < 10
         for: 15m

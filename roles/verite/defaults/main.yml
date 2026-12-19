@@ -59,7 +59,7 @@ verite_slo_alertes: [eau]
 verite_slo:
   [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor,
-   prometheus-mcp]
+   prometheus-mcp, zram]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
@@ -147,10 +147,17 @@ verite_objectifs_derive:
     seuil: 90
     unite: "%"
     groupe: memoire
-  - nom: "swap du VPS sous 90 %"
-    requete: 'machine:swap:pourcent{machine="vps"}'
-    seuil: 90
-    unite: "%"
+  # 19/12 (Ocyan 16:01Z, « tu vas réglé ça ») : le swap plein seul ne dit rien (pages froides, conteneurs bornés). Ce
+  # qui gêne : les pages relues du disque (node-mixin officiel : 500 par seconde) et les processus tués faute de mémoire.
+  - nom: "pages relues du disque du VPS sous 500 par seconde"
+    requete: 'machine:defauts_page_majeurs:par_seconde{machine="vps"}'
+    seuil: 500
+    unite: "/s"
+    groupe: memoire
+  - nom: "aucun processus tué faute de mémoire du VPS en 1 h"
+    requete: 'machine:tues_faute_de_memoire:1h{machine="vps"}'
+    seuil: 0
+    unite: ""
     groupe: memoire
   - nom: "disque du VPS occupé sous 90 %"
     requete: '100 - machine:disque_libre:pourcent{machine="vps"}'
@@ -162,10 +169,17 @@ verite_objectifs_derive:
     seuil: 90
     unite: "%"
     groupe: memoire
-  - nom: "swap de la tour sous 90 %"
-    requete: 'machine:swap:pourcent{machine="tour"}'
-    seuil: 90
-    unite: "%"
+  # 19/12 (Ocyan 16:01Z, « tu vas réglé ça ») : le swap plein seul ne dit rien (pages froides, conteneurs bornés). Ce
+  # qui gêne : les pages relues du disque (node-mixin officiel : 500 par seconde) et les processus tués faute de mémoire.
+  - nom: "pages relues du disque de la tour sous 500 par seconde"
+    requete: 'machine:defauts_page_majeurs:par_seconde{machine="tour"}'
+    seuil: 500
+    unite: "/s"
+    groupe: memoire
+  - nom: "aucun processus tué faute de mémoire de la tour en 1 h"
+    requete: 'machine:tues_faute_de_memoire:1h{machine="tour"}'
+    seuil: 0
+    unite: ""
     groupe: memoire
   - nom: "disque de la tour occupé sous 90 %"
     requete: '100 - machine:disque_libre:pourcent{machine="tour"}'

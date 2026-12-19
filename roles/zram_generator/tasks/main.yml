@@ -1,0 +1,215 @@
+---
+# 586 zram-generator : swap compressé en RAM devant le swap disque, sans redémarrage de la machine et sans jamais retirer
+# un swap en service (aucun swapoff : les pages déjà sur le disque y restent, rien n'est effacé). Joué par le passage
+# root (rôle gitops_racine, --tags root) : essai à blanc d'abord, où seuls les relevés sont faits.
+- name: "Swap compressé en RAM (contrainte matérielle : le swap de chaque machine Linux, vps et tour)"
+  when: inventory_hostname in zram_generator_hotes
+  become: true
+  block:
+    - name: Module zram livré avec le noyau qui tourne ? (lecture seule)
+      ansible.builtin.command:
+        argv: [modinfo, -n, zram]
+      register: zram_generator_modinfo
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Ubuntu range zram.ko dans linux-modules-extra (CONFIG_ZRAM=m, absent de linux-modules-6.8.0-155-generic, lu le
+    # 19/12). Même paquet que celui du noyau qui tourne, jamais un autre noyau : aucun redémarrage n'est demandé.
+    - name: Modules supplémentaires d'Ubuntu proposés pour ce noyau ? (lecture seule)
+      ansible.builtin.command:
+        argv: [apt-cache, policy, "linux-modules-extra-{{ ansible_facts['kernel'] }}"]
+      register: zram_generator_extra_policy
+      changed_when: false
+      check_mode: false
+      when: zram_generator_modinfo.rc != 0
+
+    - name: Modules supplémentaires d'Ubuntu pour ce noyau (zram y est)
+      ansible.builtin.apt:
+        name: "linux-modules-extra-{{ ansible_facts['kernel'] }}"
+        update_cache: true
+        cache_valid_time: 3600
+      register: reseau_zram_generator_1
+      until: reseau_zram_generator_1 is succeeded
+      retries: 5
+      delay: 15
+      when:
+        - zram_generator_modinfo.rc != 0
+        - "zram_generator_extra_policy.stdout | default('') is search('Candidate: (?!\\(none\\))\\S+')"
+
+    - name: Module zram relu après l'installation (lecture seule)
+      ansible.builtin.command:
+        argv: [modinfo, -n, zram]
+      register: zram_generator_modinfo2
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # zram-tools (zramswap.service) prend aussi /dev/zram0 : deux gestionnaires sur le même appareil, jamais.
+    - name: Un autre gestionnaire de zram est-il déjà en service ? (zram-tools, lecture seule)
+      ansible.builtin.command:
+        argv: [systemctl, is-active, zramswap.service]
+      register: zram_generator_zramtools
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Décision
+      ansible.builtin.set_fact:
+        zram_generator_raison: >-
+          {{ 'module zram absent du noyau ' ~ ansible_facts['kernel'] ~ ' (linux-modules-extra non proposé)'
+             if zram_generator_modinfo2.rc != 0
+             else ('zram-tools (zramswap.service) déjà en service sur /dev/zram0 : rien changé'
+                   if (zram_generator_zramtools.stdout | default('') | trim) == 'active' else '') }}
+
+    - name: Mise en place (seulement si le module existe et que personne d'autre ne tient zram)
+      when: zram_generator_raison | length == 0
+      block:
+        - name: Paquet officiel systemd-zram-generator (Ubuntu universe)
+          ansible.builtin.apt:
+            name: systemd-zram-generator
+            update_cache: true
+            cache_valid_time: 3600
+          register: reseau_zram_generator_2
+          until: reseau_zram_generator_2 is succeeded
+          retries: 5
+          delay: 15
+
+        - name: Dossier des réglages ajoutés (zram-generator.conf.d)
+          ansible.builtin.file:
+            path: "{{ zram_generator_dropin | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+          register: zram_generator_dossier
+
+        # Essai à blanc sur une machine neuve : le dossier n'existe pas encore et template refuserait d'écrire dedans.
+        - name: Réglages de zram0 (taille, zstd, priorité), fichier ordinaire
+          ansible.builtin.template:
+            src: zram-generator.conf.j2
+            dest: "{{ zram_generator_dropin }}"
+            owner: root
+            group: root
+            mode: "0644"
+          register: zram_generator_conf
+          when: not (ansible_check_mode and zram_generator_dossier is changed)
+
+        # systemd/zram-generator#77 et #221 : sans le module chargé, le démarrage attend un appareil qui ne vient pas.
+        - name: Modules zram et zstd chargés (et à chaque démarrage par /etc/modules-load.d du paquet)
+          community.general.modprobe:
+            name: "{{ item }}"
+            state: present
+          loop: [zram, zstd]
+
+        - name: Unité de swap générée par systemd ? (lecture seule)
+          ansible.builtin.command:
+            argv: [systemctl, show, -p, LoadState, --value, "dev-{{ zram_generator_device }}.swap"]
+          register: zram_generator_unite
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        # README officiel (« tl;dr ») : systemctl daemon-reload puis démarrer l'appareil, sans redémarrer la machine.
+        - name: Générateurs de systemd relus (nouvelle unité dev-zram0.swap)
+          ansible.builtin.systemd_service:
+            daemon_reload: true
+          when: (zram_generator_conf is changed or (zram_generator_unite.stdout | trim) != 'loaded') and not ansible_check_mode  # noqa: no-handler
+
+        # Démarré seulement, jamais redémarré ni arrêté (aucun swapoff, systemd/zram-generator#119 et #226).
+        - name: Swap zram en service (swapon par systemd)
+          ansible.builtin.systemd_service:
+            name: "dev-{{ zram_generator_device }}.swap"
+            state: started
+          when: not ansible_check_mode
+
+    - name: Preuve, relevés (lecture seule)
+      ansible.builtin.command:
+        argv: [sh, -c, "{{ item }}"]
+      loop:
+        - swapon --show=NAME,TYPE,SIZE,USED,PRIO --bytes
+        - zramctl --output NAME,ALGORITHM,DISKSIZE,DATA,COMPR,TOTAL --bytes 2>&1 || true
+        - grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo
+        - echo "vm.swappiness $(cat /proc/sys/vm/swappiness) ; zswap $(cat /sys/module/zswap/parameters/enabled 2>/dev/null || echo absent)"
+        - dpkg-query -W -f '${Package} ${Version}\n' systemd-zram-generator 2>&1 || true
+      register: zram_generator_releves
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Preuve, état lu
+      ansible.builtin.set_fact:
+        zram_generator_actif: "{{ ('/dev/' ~ zram_generator_device) in (zram_generator_releves.results[0].stdout | default('')) }}"
+
+    - name: Preuve, décision et réglages en clair
+      ansible.builtin.set_fact:
+        zram_generator_decision: >-
+          {{ ('ACTIF : /dev/' ~ zram_generator_device ~ ' en swap') if zram_generator_actif | bool
+             else ('PAS ACTIF : ' ~ (zram_generator_raison or 'swap zram absent de swapon')) }}
+        zram_generator_reglages: >-
+          zram-size = {{ zram_generator_taille }} ; compression-algorithm = {{ zram_generator_compression }} ;
+          swap-priority = {{ zram_generator_priorite }} ; vm.swappiness non changé
+
+    - name: Dossier public des preuves root (0755)
+      ansible.builtin.file:
+        path: "{{ zram_generator_preuve | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: not ansible_check_mode
+
+    # Heure et relevés changent à chaque passage : la preuve n'est pas un changement de la machine (changed_when false).
+    - name: Preuve écrite (etat/zram_<machine>.txt)
+      ansible.builtin.copy:
+        content: |
+          zram sur {{ inventory_hostname }}, passage root du {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} (rôle zram_generator, module 586)
+          décision : {{ zram_generator_decision }}
+          réglages : {{ zram_generator_reglages }}
+          aucun swapoff : le swap disque reste en service, ses pages y restent jusqu'à leur relecture
+          --- swapon
+          {{ zram_generator_releves.results[0].stdout | default('') }}
+          --- zramctl
+          {{ zram_generator_releves.results[1].stdout | default('') }}
+          --- mémoire (/proc/meminfo, kio)
+          {{ zram_generator_releves.results[2].stdout | default('') }}
+          --- noyau
+          {{ zram_generator_releves.results[3].stdout | default('') }} ; noyau {{ ansible_facts['kernel'] }}
+          --- paquet
+          {{ zram_generator_releves.results[4].stdout | default('') }}
+        dest: "{{ zram_generator_preuve }}"
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+      when: not ansible_check_mode
+
+    # VPS : ~/empire-ia est local, la preuve y est recopiée. Tour : montage sshfs que root ne voit pas, recopiée par le
+    # premier play de site.yml (lecture de /var/lib/empire-ia par godadmin).
+    - name: Dossier etat de ~/empire-ia visible par root ici ?
+      ansible.builtin.stat:
+        path: "{{ dossier_empire }}/etat"
+      register: zram_generator_etat
+      failed_when: false
+      check_mode: false
+
+    - name: Dossier etat lisible par root ici ? (faux sur la tour, montage sshfs de godadmin)
+      ansible.builtin.set_fact:
+        zram_generator_etat_lisible: "{{ (zram_generator_etat.stat | default({})).isdir | default(false) }}"
+
+    - name: Preuve recopiée dans etat (VPS)
+      ansible.builtin.copy:
+        src: "{{ zram_generator_preuve }}"
+        dest: "{{ dossier_empire }}/etat/zram_{{ inventory_hostname }}.txt"
+        remote_src: true
+        owner: "{{ utilisateur }}"
+        mode: "0644"
+      changed_when: false
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - zram_generator_etat_lisible | bool
+
+    - name: Constat pour le résumé du passage root
+      ansible.builtin.debug:
+        msg: "zram_generator={{ 'actif' if zram_generator_actif | bool else 'inactif' }}"

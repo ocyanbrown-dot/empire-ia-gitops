@@ -26,7 +26,13 @@ def test_memoire_swap_disque_et_alertes():
     objectifs = yaml.safe_load(lire("roles/verite/defaults/main.yml"))["verite_objectifs_derive"]
     requetes = " ".join(o["requete"] for o in objectifs)
     for m in ("vps", "tour", "portable"):
-        for s in ("machine:memoire:pourcent", "machine:swap:pourcent", "machine:disque_libre:pourcent"):
+        for s in ("machine:memoire:pourcent", "machine:disque_libre:pourcent"):
+            assert '%s{machine="%s"}' % (s, m) in requetes, (s, m)
+    # 19/12 (swap plein de la tour, « tu vas réglé ça ») : sur Linux, la gêne se lit dans les pages relues du disque et
+    # les processus tués (tests/test_swap_plein.py) ; le portable Windows garde son fichier d'échange.
+    assert 'machine:swap:pourcent{machine="portable"}' in requetes
+    for m in ("vps", "tour"):
+        for s in ("machine:defauts_page_majeurs:par_seconde", "machine:tues_faute_de_memoire:1h"):
             assert '%s{machine="%s"}' % (s, m) in requetes, (s, m)
 
 

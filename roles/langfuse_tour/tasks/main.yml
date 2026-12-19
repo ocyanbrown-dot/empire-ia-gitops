@@ -115,3 +115,98 @@
       retries: 24
       delay: 5
       when: not ansible_check_mode
+
+# 19/12 (Ocyan 16:01Z, swap plein de la tour : « tu vas réglé ça ») : web de Langfuse tué chaque heure dans sa borne
+# mémoire (next-server, CONSTRAINT_MEMCG). Surcouche du compose officiel (langfuse-memoire.yml), seul le web repart.
+- name: Fichiers du compose du web Langfuse (étiquettes officielles de Docker Compose)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --filter
+      - "label=com.docker.compose.service={{ langfuse_tour_service_web }}"
+      - --format
+      - "{{ '{{' }}.Label \"com.docker.compose.project\"{{ '}}' }}|{{ '{{' }}.Label \"com.docker.compose.project.config_files\"{{ '}}' }}"
+  register: langfuse_tour_web_fichiers_ps
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Projet et fichiers du web Langfuse
+  ansible.builtin.set_fact:
+    langfuse_tour_web_projet: "{{ (langfuse_tour_web_fichiers_ps.stdout_lines | first | default('|')).split('|') | first }}"
+    langfuse_tour_web_fichiers: >-
+      {{ ((langfuse_tour_web_fichiers_ps.stdout_lines | first | default('|')).split('|') | last).split(',')
+         | reject('equalto', '') | reject('search', langfuse_tour_surcouche_memoire) | list }}
+    langfuse_tour_web_surcouche_active: "{{ (langfuse_tour_web_fichiers_ps.stdout | default('')) is search(langfuse_tour_surcouche_memoire) }}"
+
+- name: Borne mémoire du web Langfuse (seulement si le web et son dossier sont trouvés)
+  when: langfuse_tour_web_projet | length > 0 and langfuse_tour_web_fichiers | length > 0 and langfuse_tour_dossier | length > 0
+  block:
+    - name: Surcouche mémoire du web (borne, sans swap, tas de Node)
+      ansible.builtin.template:
+        src: "{{ langfuse_tour_surcouche_memoire }}.j2"
+        dest: "{{ langfuse_tour_dossier }}/{{ langfuse_tour_surcouche_memoire }}"
+        mode: "0644"
+      register: langfuse_tour_memoire_conf
+
+    - name: Le web repart avec la surcouche (seul ce service)
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', '-p', langfuse_tour_web_projet]
+                  + (langfuse_tour_web_fichiers | map('regex_replace', '^', '--file=') | list)
+                  + ['--file=' ~ langfuse_tour_dossier ~ '/' ~ langfuse_tour_surcouche_memoire,
+                  'up', '-d', '--no-deps', langfuse_tour_service_web] }}"
+        chdir: "{{ langfuse_tour_dossier }}"
+      when: (langfuse_tour_memoire_conf is changed or not langfuse_tour_web_surcouche_active | bool) and not ansible_check_mode  # noqa: no-handler
+      changed_when: true
+      register: langfuse_tour_web_relance
+
+    # Point de santé officiel de Langfuse (/api/public/health), sur le port publié lu par la découverte.
+    - name: Le web Langfuse répond de nouveau
+      ansible.builtin.uri:
+        url: "{{ langfuse_web_url }}/api/public/health"
+      register: langfuse_tour_web_sante
+      until: langfuse_tour_web_sante.status == 200
+      retries: 24
+      delay: 5
+      when: langfuse_tour_web_relance is changed and langfuse_web_url | default('') | length > 0  # noqa: no-handler
+
+  rescue:
+    - name: Retour du web aux fichiers d'avant s'il ne repart pas
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', '-p', langfuse_tour_web_projet]
+                  + (langfuse_tour_web_fichiers | map('regex_replace', '^', '--file=') | list)
+                  + ['up', '-d', '--no-deps', langfuse_tour_service_web] }}"
+        chdir: "{{ langfuse_tour_dossier }}"
+      changed_when: true
+
+    - name: Échec signalé (web remis comme avant ; le passage continue)
+      ansible.builtin.debug:
+        msg: >-
+          Le web Langfuse n'a pas redémarré avec langfuse-memoire.yml ; fichiers d'avant remis.
+          Voir docker logs du service {{ langfuse_tour_service_web }}.
+
+# docker/compose#13898 : sur cgroup v2, memswap_limit a déjà été écrit dans docker inspect sans arriver au cgroup
+# (memory.swap.max). La borne réelle est lue dans le cgroup du conteneur, pas supposée.
+- name: Conteneur du web Langfuse en ce moment (étiquette officielle de Docker Compose)
+  ansible.builtin.command:
+    argv: [docker, ps, -q, --filter, "label=com.docker.compose.service={{ langfuse_tour_service_web }}"]
+  register: langfuse_tour_web_id
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Borne réelle du web Langfuse lue dans son cgroup (memory.max, memory.swap.max)
+  ansible.builtin.command:
+    argv: [docker, exec, "{{ langfuse_tour_web_id.stdout_lines | first }}", cat, /sys/fs/cgroup/memory.max, /sys/fs/cgroup/memory.swap.max]
+  register: langfuse_tour_web_cgroup
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: langfuse_tour_web_id.stdout_lines | default([]) | length > 0
+
+- name: Constat de la borne mémoire du web Langfuse
+  ansible.builtin.debug:
+    msg: >-
+      langfuse_web_memoire={{ ('cgroup ' ~ (langfuse_tour_web_cgroup.stdout_lines | default([]) | join(' swap ')))
+      if (langfuse_tour_web_projet | default('') | length > 0) else 'web_introuvable' }}
