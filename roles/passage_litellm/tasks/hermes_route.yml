@@ -12,28 +12,10 @@
   failed_when: false
   no_log: true
 
-# La passerelle de Hermes lit son .env à son démarrage : l'adresse du proxy n'est posée que quand la passerelle qui tourne
-# porte déjà l'en-tête du proxy dans son environnement (lu dans /proc, même compte, aucune valeur affichée). Sinon le
-# plugin enverrait au proxy des requêtes sans clé, refusées : Hermes resterait sans modèle jusqu'au redémarrage.
-- name: La passerelle de Hermes qui tourne porte-t-elle l'en-tête du proxy ?
-  ansible.builtin.shell: |
-    set -o pipefail
-    for p in $(pgrep -u "$(id -u)" -f 'hermes.*gateway' || true); do
-      tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -q '^ANTHROPIC_CUSTOM_HEADERS=x-litellm-api-key: ' && { echo oui; exit 0; }
-    done
-    echo non
-  args:
-    executable: /bin/bash
-  register: passage_litellm_hermes_entete_lue
-  changed_when: false
-  check_mode: false
-  when: passage_litellm_hermes_entete_vue is not defined
-
 - name: Route de Hermes voulue
   ansible.builtin.set_fact:
     passage_litellm_hermes_reglages: "{{ reglages }}"
     passage_litellm_hermes_entete: "{{ route and actuelle in ['', passage_litellm_url] }}"
-    passage_litellm_hermes_route: "{{ route and vue and actuelle in ['', passage_litellm_url] }}"
     passage_litellm_hermes_retrait: "{{ not route and actuelle == passage_litellm_url }}"
     passage_litellm_hermes_cfg: "{{ cfg }}"
   vars:
@@ -42,7 +24,6 @@
                   | default({})).settings | default({}) }}"
     actuelle: "{{ reglages.upstream_url | default('') }}"
     route: "{{ passage_litellm_router_hermes | bool and passage_litellm_pret | default(false) | bool }}"
-    vue: "{{ passage_litellm_hermes_entete_vue | default((passage_litellm_hermes_entete_lue.stdout | default('')) == 'oui') | bool }}"
 
 - name: En-tête du proxy dans le .env de Hermes, avant l'adresse (sinon le proxy refuserait la 1re requête)
   ansible.builtin.lineinfile:
@@ -53,6 +34,50 @@
     mode: "0600"
   no_log: true
   when: passage_litellm_hermes_entete | bool
+
+# Hermes charge son .env dans os.environ en Python, à son démarrage (directsdk_setup.scrub_hermes_internal_env) :
+# /proc/<pid>/environ ne le montre jamais (cause du 19/12 16:00 UTC : upstream_url jamais posé). Preuve retenue : la
+# passerelle qui tourne a démarré après la dernière écriture du .env. Sinon une seule relance en douceur, oui d'Ocyan du
+# 19/12 16:01 UTC : rechargement officiel de l'unité (ExecReload = SIGUSR1, Hermes finit ses tours en cours puis systemd
+# le relance). Jamais de restart ni de kill : une unité sans rechargement en douceur n'est pas touchée.
+- name: La passerelle de Hermes a-t-elle chargé l'en-tête du proxy ? (relance en douceur sinon)
+  ansible.builtin.shell: |
+    set -o pipefail
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    u='{{ passage_litellm_hermes_unite }}'; f='{{ passage_litellm_hermes_env }}'
+    charge() {
+      pid=$(systemctl --user show -p MainPID --value "$u" 2>/dev/null || true)
+      [ "${pid:-0}" -gt 0 ] 2>/dev/null || return 2
+      age=$(ps -o etimes= -p "$pid" | tr -d ' ')
+      [ -n "$age" ] || return 2
+      [ $(( $(date +%s) - age )) -ge "$(stat -c %Y "$f")" ]
+    }
+    charge; r=$?
+    [ "$r" -eq 0 ] && { echo oui; exit 0; }
+    [ "$r" -eq 2 ] && { echo absente; exit 0; }
+    systemctl --user show -p ExecReload --value "$u" | grep -q 'USR1' || { echo sans-rechargement-en-douceur; exit 0; }
+    systemctl --user reload "$u"
+    for _ in $(seq {{ passage_litellm_hermes_relance_essais }}); do
+      sleep {{ passage_litellm_hermes_relance_delai }}
+      if charge && [ "$(systemctl --user show -p ActiveState --value "$u")" = active ]; then echo relancee; exit 0; fi
+    done
+    echo relance-en-cours
+  args:
+    executable: /bin/bash
+  register: passage_litellm_hermes_charge
+  changed_when: passage_litellm_hermes_charge.stdout == 'relancee'
+  check_mode: false
+  when:
+    - passage_litellm_hermes_entete | bool
+    - passage_litellm_hermes_entete_vue is not defined
+
+- name: Route posée seulement quand la passerelle qui tourne porte l'en-tête
+  ansible.builtin.set_fact:
+    passage_litellm_hermes_route: "{{ passage_litellm_hermes_entete | bool and vue | bool }}"
+  vars:
+    vue: >-
+      {{ passage_litellm_hermes_entete_vue
+         | default((passage_litellm_hermes_charge.stdout | default('')) in ['oui', 'relancee']) }}
 
 - name: Réglage upstream_url du plugin, posé ou retiré
   ansible.builtin.copy:
@@ -85,3 +110,15 @@
     state: absent
   no_log: true
   when: passage_litellm_hermes_retrait | bool
+
+- name: Bilan de la route de Hermes, lisible de l'extérieur (etat/hermes_route.txt)
+  ansible.builtin.copy:
+    dest: "{{ passage_litellm_hermes_bilan }}"
+    mode: "0644"
+    content: |
+      # Route de Hermes vers le proxy LiteLLM, écrite par le rôle passage_litellm. Ne pas écrire à la main.
+      passage : {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}
+      proxy prêt : {{ passage_litellm_pret | default(false) | bool }}
+      passerelle : {{ passage_litellm_hermes_charge.stdout | default('non vérifiée') }}
+      route posée : {{ passage_litellm_hermes_route | bool }}
+  when: (passage_litellm_hermes_bilan | default("")) | length > 0
