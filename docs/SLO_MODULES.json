@@ -1813,7 +1813,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"headscale-sante\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par maillage-paires"
+     "sloth": [
+      [
+       "maillage",
+       "maillage-joignable"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -1828,18 +1833,18 @@
    "decision": "décidé",
    "cle_sonde": "tailscale",
    "type": "cadencé",
-   "objectif": "100 % des pings et des noms OUI entre le VPS, la tour et le portable, à chaque mesure.",
-   "sli_requete": "sonde à poser : maillage-tailscale : lit ~/empire-ia/etat/maillage.txt (rôle maillage_preuve) : âge (mtime) de moins de 75 min, et toutes les lignes « ping » et « nom » à OUI pour vps, tour et portable",
-   "slo_seuil": "100 % des pings et des noms à OUI, mesure de moins de 75 min",
-   "fenetre": "75 min glissantes (une mesure par passage)",
-   "verificateur": "Gatus, sonde externe maillage-tailscale (lit le fichier de preuve du maillage)",
+   "objectif": "99 % des pings du maillage réussis entre la tour, le VPS et le portable.",
+   "sli_requete": "probe_success{job=\"icmp_maillage\"} (blackbox_exporter, module icmp, de la tour vers 100.64.0.1 et 100.64.0.3), objectif de Sloth maillage/maillage-joignable",
+   "slo_seuil": "99 % des pings du maillage réussis",
+   "fenetre": "fenêtres de Sloth (5 min à 30 jours), remontée 1 h",
+   "verificateur": "blackbox_exporter (module icmp) lu par Prometheus de la tour, objectif de Sloth",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-maillage",
    "raison_d_etre": "Faire de chaque appareil un membre du maillage (registre ligne 38), pour que le VPS, la tour et le portable se joignent par leur nom.",
    "mission": "Le client Tailscale fait X = chaque appareil joint chaque autre appareil du maillage par ping et par son nom.",
-   "question_live": "La dernière mesure du maillage (moins de 75 min) montre-t-elle chaque appareil joignable par ping et par son nom ?",
+   "question_live": "Les pings de la tour vers le VPS et le portable par le maillage réussissent-ils en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "Headscale sur le VPS (serveur du maillage), clients Tailscale du VPS (100.64.0.1), de la tour (100.64.0.2) et du portable (100.64.0.3), MagicDNS, rôle maillage_preuve, Gatus",
    "sonde_canari": "",
@@ -1853,24 +1858,30 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"maillage-tailscale\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"})"
+     "promql": "count(max_over_time(probe_success{job=\"icmp_maillage\"}[1d]) == 1)",
+     "source": "count(probe_success{job=\"icmp_maillage\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"})"
+     "promql": "count(probe_success{job=\"icmp_maillage\"} == 1)",
+     "source": "count(probe_success{job=\"icmp_maillage\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"maillage-tailscale\"})"
+     "promql": "count(probe_success{job=\"icmp_maillage\"} == 1)",
+     "source": "count(probe_success{job=\"icmp_maillage\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par maillage-tailscale"
+     "sloth": [
+      [
+       "maillage",
+       "maillage-joignable"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
-    "remontee": "1h"
+    "remontee": "1h",
+    "copies": 2
    }
   },
   {

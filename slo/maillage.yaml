@@ -1,0 +1,29 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z.
+# Travail du maillage (fiches 37 Headscale et 38 Tailscale de docs/SLO_MODULES.json) : la tour joint le VPS et le
+# portable par leur adresse du maillage. Vérificateur indépendant : blackbox_exporter (module icmp), job icmp_maillage.
+version: prometheus/v1
+service: maillage
+labels:
+  proprietaire: ocyan
+slos:
+  - name: maillage-joignable
+    objective: 99.0
+    description: Part des pings réussis de la tour vers le VPS et le portable par le maillage Headscale et Tailscale.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(probe_success{job="icmp_maillage"}[{{.window}}])))
+          - (sum(sum_over_time(probe_success{job="icmp_maillage"}[{{.window}}])))
+        total_query: sum(count_over_time(probe_success{job="icmp_maillage"}[{{.window}}]))
+    alerting:
+      name: SloBudgetMaillageJoignable
+      labels:
+        objectif: maillage
+      annotations:
+        summary: 'SLO le maillage joint chaque machine : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
