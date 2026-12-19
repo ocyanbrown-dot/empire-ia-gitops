@@ -1,7 +1,9 @@
 ---
-# Graphiti sur la tour (décidé par Ocyan 17/12 18:18Z) : FalkorDB + serveur MCP officiel en conteneurs, preuve de travail
-# toutes les 6 h, sondes Gatus sur le VPS. Utilisateur seulement, aucun sudo. Les tâches « VPS » sont déléguées au VPS,
-# où tourne ansible-pull (connexion locale).
+# Graphiti sur la tour (décidé par Ocyan 17/12 18:18Z) : FalkorDB en conteneur (compose), serveur MCP officiel et preuve
+# de travail toutes les 6 h en jobs Nomad (19/12, Ocyan 02:32Z : « c'est mieux d'être lancé avec Nomad »), sondes Gatus
+# sur le VPS. Utilisateur seulement, aucun sudo. Les tâches « VPS » sont déléguées au VPS.
+# Ordre dans site.yml : ce play suit le play « Jobs Nomad », qui soumet nomad/jobs/graphiti*.nomad.hcl ; ce rôle pose
+# les variables Nomad des jobs, puis fait la bascule de l'ancien conteneur graphiti-mcp du compose vers le job graphiti.
 # molecule-notest : la machine neuve du CI n'a ni le maillage, ni le conteneur honcho-ollama, ni le tunnel GLM, ni le
 # VPS : ces tâches ne peuvent rien prouver là-bas. Les règles de la preuve sont essayées par ci/verifs.sh (--tester).
 
@@ -13,14 +15,13 @@
   check_mode: false
   tags: [molecule-notest]
 
-- name: Dossiers de Graphiti, de la configuration privée et des unités
+- name: Dossiers de Graphiti, de la configuration privée et des unités (masques des anciennes unités)
   ansible.builtin.file:
     path: "{{ item.d }}"
     state: directory
     mode: "{{ item.m }}"
   loop:
     - {d: "{{ graphiti_tour_dossier }}", m: "0755"}
-    - {d: "{{ graphiti_tour_preuve_dossier }}", m: "0755"}
     - {d: "{{ ansible_facts.env.HOME }}/.config/empire", m: "0700"}
     - {d: "{{ ansible_facts.env.HOME }}/.config/systemd/user", m: "0755"}
   loop_control:
@@ -103,26 +104,12 @@
   check_mode: false
   tags: [molecule-notest]
 
-# --- Configuration officielle et compose, puis les conteneurs ---
-- name: Configuration du serveur MCP de Graphiti (clés officielles de mcp_server/config/config.yaml)
-  ansible.builtin.template:
-    src: config.yaml.j2
-    dest: "{{ graphiti_tour_dossier }}/config.yaml"
-    mode: "0644"
-  register: graphiti_tour_conf
-
-- name: Compose de Graphiti (FalkorDB + serveur MCP, images figées par empreinte)
+# --- FalkorDB : seul service du compose (le serveur MCP est le job Nomad graphiti) ---
+- name: Compose de Graphiti (FalkorDB seul, image figée par empreinte)
   ansible.builtin.template:
     src: compose.yaml.j2
     dest: "{{ graphiti_tour_dossier }}/compose.yaml"
     mode: "0644"
-  register: graphiti_tour_compose_fichier
-
-- name: Script de la preuve (monté en lecture seule dans le conteneur du serveur)
-  ansible.builtin.copy:
-    src: preuve_graphiti.py
-    dest: "{{ graphiti_tour_preuve_dossier }}/preuve_graphiti.py"
-    mode: "0755"
 
 - name: Compose relu par Docker avant tout lancement (refusé = rien ne change)
   ansible.builtin.command:
@@ -132,25 +119,240 @@
   check_mode: false
   tags: [molecule-notest]
 
-- name: Conteneurs lancés (recréés seulement si le compose a changé ; attente de leur sonde de santé)
+# FalkorDB seul : l'ancien conteneur graphiti-mcp n'est pas touché ici (pas de --remove-orphans), il sert jusqu'à la
+# bascule. Le service falkordb est le même qu'avant (même image, même volume falkordb_donnees) : rien n'est recréé.
+- name: FalkorDB lancé (recréé seulement si son service a changé ; attente de sa sonde de santé)
   ansible.builtin.command:
     argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
-           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --quiet-pull, --remove-orphans, --wait, --wait-timeout, "300"]
+           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --quiet-pull, --wait, --wait-timeout, "300", falkordb]
   register: graphiti_tour_up
   changed_when: graphiti_tour_up.stderr is search('(Started|Recreated|Created|Pulled)')
   when: not ansible_check_mode
   tags: [molecule-notest]
 
-# Le serveur lit config.yaml au démarrage seulement (fichier monté) : redémarré quand la configuration change.
-- name: Serveur MCP redémarré pour relire sa configuration
-  ansible.builtin.command:
-    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
-           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --force-recreate, --no-deps, --wait, --wait-timeout, "300", mcp]
+# --- Jeton Gatus du battement de la preuve (avant les variables Nomad, qui le portent) ---
+- name: VPS, jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ graphiti_tour_vps_maison }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: graphiti_tour_jeton_vps
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ graphiti_tour_vps }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Jeton Gatus retenu (environnement d'ansible-pull, sinon celui lu sur le VPS)
+  ansible.builtin.set_fact:
+    graphiti_tour_jeton: "{{ graphiti_tour_gatus_jeton_env | default('', true) or graphiti_tour_jeton_vps.stdout | default('') }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Tour, jeton Gatus du battement de la preuve (0600, source de la variable Nomad de la preuve)
+  ansible.builtin.copy:
+    dest: "{{ graphiti_tour_gatus_env }}"
+    content: "GATUS_TOKEN={{ graphiti_tour_jeton }}\n"
+    mode: "0600"
+  when: graphiti_tour_jeton | length > 0
+  no_log: true
+  tags: [molecule-notest]
+
+# --- Variables Nomad des deux jobs : réglages et secrets, lus par leurs gabarits (jamais dans Git) ---
+# Le gabarit d'un job Nomad ne peut pas lire un fichier de l'hôte hors de son allocation (bac à sable des gabarits,
+# hashicorp/nomad #11902) ; l'ouvrir donnerait à tout job la lecture de tout fichier de la tour (l'agent Nomad tourne en
+# root). Le rôle lit donc les fichiers 0600 de la tour et les pose dans la variable Nomad du job, que seul ce job lit.
+- name: Mot de passe de FalkorDB lu dans le fichier 0600 de la tour (jamais affiché)
+  ansible.builtin.slurp:
+    src: "{{ graphiti_tour_env }}"
+  register: graphiti_tour_env_lu
+  failed_when: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Contenu voulu des variables Nomad nomad/jobs/graphiti et nomad/jobs/graphiti-preuve
+  ansible.builtin.set_fact:
+    graphiti_tour_vars:
+      - job: "{{ graphiti_tour_job }}"
+        items:
+          config_yaml: "{{ lookup('ansible.builtin.template', 'config.yaml.j2') }}"
+          FALKORDB_PASSWORD: >-
+            {{ (graphiti_tour_env_lu.content | default('') | b64decode)
+               | regex_findall('(?m)^FALKORDB_PASSWORD=(.*)$') | first | default('') | trim }}
+      - job: "{{ graphiti_tour_job_preuve }}"
+        items:
+          preuve_graphiti: "{{ lookup('ansible.builtin.file', 'preuve_graphiti.py') }}"
+          GATUS_TOKEN: "{{ graphiti_tour_jeton }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Variables Nomad actuelles des deux jobs (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/var/nomad/jobs/{{ item.job }}"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  loop: "{{ graphiti_tour_vars }}"
+  register: graphiti_tour_vars_lues
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+# Posée seulement si elle diffère (passage idempotent) et si aucun secret n'est vide : un gabarit qui ne trouve pas sa
+# variable bloque sa tâche (Nomad l'attend) au lieu de la lancer sans mot de passe ni jeton.
+- name: Variables Nomad des deux jobs posées si elles diffèrent (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/var/nomad/jobs/{{ item.item.job }}"
+    method: PUT
+    body_format: json
+    body:
+      Path: "nomad/jobs/{{ item.item.job }}"
+      Items: "{{ item.item['items'] }}"
+    status_code: 200
+    timeout: 15
+  loop: "{{ graphiti_tour_vars_lues.results }}"
   changed_when: true
   when:
     - not ansible_check_mode
-    - graphiti_tour_conf is changed  # noqa: no-handler (redémarrage suivi tout de suite de la sonde de santé)
-    - graphiti_tour_up is not changed
+    - item.item['items'].values() | select('equalto', '') | list | length == 0
+    - (item.json.Items | default({}) if item.status == 200 else {}) != item.item['items']
+  no_log: true
+  tags: [molecule-notest]
+
+# --- Bascule : le job Nomad graphiti remplace le conteneur graphiti-mcp du compose ---
+- name: Job Nomad graphiti lu (soumis par le play « Jobs Nomad », juste avant ce play)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/job/{{ graphiti_tour_job }}"
+    status_code: [200, 404]
+    timeout: 15
+  register: graphiti_tour_job_lu
+  check_mode: false
+  tags: [molecule-notest]
+
+# Sans le job, rien n'est touché (l'ancien conteneur continue de servir) et le rôle est en échec : il est rejoué au
+# passage suivant (taches/passage_debut.yml rejoue un rôle en échec) au lieu de rester sur le compose sans le dire.
+- name: Le job graphiti doit être inscrit dans Nomad
+  ansible.builtin.fail:
+    msg: >-
+      Job Nomad {{ graphiti_tour_job }} absent ({{ graphiti_tour_nomad }}) : le play « Jobs Nomad » ne l'a pas soumis.
+      L'ancien conteneur {{ graphiti_tour_ancien_mcp }} sert toujours ; rien n'a été arrêté.
+  when: not ansible_check_mode and graphiti_tour_job_lu.status != 200
+  tags: [molecule-notest]
+
+- name: Allocation du job graphiti placée par Nomad
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/job/{{ graphiti_tour_job }}/allocations"
+    return_content: true
+    timeout: 15
+  register: graphiti_tour_allocs
+  until: >-
+    graphiti_tour_allocs.status == 200 and
+    (graphiti_tour_allocs.json | selectattr('DesiredStatus', 'equalto', 'run')
+     | selectattr('ClientStatus', 'in', ['pending', 'running']) | list | length) > 0
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Allocation retenue
+  ansible.builtin.set_fact:
+    graphiti_tour_alloc: >-
+      {{ (graphiti_tour_allocs.json | selectattr('DesiredStatus', 'equalto', 'run')
+          | selectattr('ClientStatus', 'in', ['pending', 'running']) | map(attribute='ID') | list | first) }}
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Bascule du serveur MCP vers Nomad (l'ancien conteneur n'est retiré qu'une fois Nomad en service)
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+  block:
+    - name: Ancien conteneur graphiti-mcp du compose en marche ?
+      ansible.builtin.command:
+        argv: [docker, inspect, -f, "{{ '{{' }}.State.Running{{ '}}' }}", "{{ graphiti_tour_ancien_mcp }}"]
+      register: graphiti_tour_ancien
+      changed_when: false
+      failed_when: false
+
+    # Arrêté, pas supprimé : il revient tout de suite si Nomad ne sert pas (rescue ci-dessous). restart unless-stopped
+    # ne le relance pas après un arrêt demandé.
+    - name: Ancien conteneur arrêté (libère 100.64.0.2:8020 pour le job Nomad)
+      ansible.builtin.command:
+        argv: [docker, stop, -t, "30", "{{ graphiti_tour_ancien_mcp }}"]
+      register: graphiti_tour_ancien_arrete
+      changed_when: true
+      when: graphiti_tour_ancien.stdout | trim == 'true'
+
+    # Sans attendre le délai du bloc restart du job : l'allocation est relancée tout de suite (API officielle).
+    - name: Allocation Nomad relancée tout de suite
+      ansible.builtin.uri:
+        url: "{{ graphiti_tour_nomad }}/v1/client/allocation/{{ graphiti_tour_alloc }}/restart"
+        method: POST
+        body_format: json
+        body: {AllTasks: true}
+        timeout: 15
+      changed_when: true
+      failed_when: false
+      when: graphiti_tour_ancien_arrete is changed  # noqa: no-handler (dans la bascule, avant l'attente de /health)
+
+    - name: Le serveur MCP du job Nomad répond sur le maillage (sonde /health officielle)
+      ansible.builtin.uri:
+        url: "{{ graphiti_tour_url }}/health"
+        return_content: true
+        timeout: 10
+      register: graphiti_tour_sante_nomad
+      until: graphiti_tour_sante_nomad.status == 200 and (graphiti_tour_sante_nomad.json.status | default('')) == 'healthy'
+      retries: "{{ graphiti_tour_bascule_essais }}"
+      delay: 10
+
+    - name: Et c'est bien la tâche du job Nomad qui tourne
+      ansible.builtin.uri:
+        url: "{{ graphiti_tour_nomad }}/v1/allocation/{{ graphiti_tour_alloc }}"
+        return_content: true
+        timeout: 15
+      register: graphiti_tour_alloc_lue
+      until: >-
+        graphiti_tour_alloc_lue.status == 200 and graphiti_tour_alloc_lue.json.ClientStatus == 'running' and
+        (graphiti_tour_alloc_lue.json.TaskStates[graphiti_tour_job_tache].State | default('')) == 'running'
+      retries: 6
+      delay: 10
+
+    - name: L'ancien conteneur est toujours arrêté (Nomad seul sur le port)
+      ansible.builtin.command:
+        argv: [docker, inspect, -f, "{{ '{{' }}.State.Running{{ '}}' }}", "{{ graphiti_tour_ancien_mcp }}"]
+      register: graphiti_tour_ancien_relu
+      changed_when: false
+      failed_when: graphiti_tour_ancien_relu.stdout | trim == 'true'
+
+  rescue:
+    - name: Bascule ratée, l'ancien conteneur reprend le service (il n'a aucune donnée)
+      ansible.builtin.command:
+        argv: [docker, start, "{{ graphiti_tour_ancien_mcp }}"]
+      changed_when: true
+      failed_when: false
+      when: graphiti_tour_ancien_arrete | default({}) is changed  # noqa: no-handler (retour immédiat, avant l'échec)
+
+    - name: Bascule ratée, raison donnée au bilan (la cause est relevée par le play, etat/graphiti_cause.txt)
+      ansible.builtin.fail:
+        msg: >-
+          Le job Nomad {{ graphiti_tour_job }} (allocation {{ graphiti_tour_alloc | default('?') }}) ne sert pas
+          {{ graphiti_tour_url }}/health : ancien conteneur {{ 'redémarré' if graphiti_tour_ancien_arrete | default({}) is changed
+          else 'laissé tel quel' }}. Voir nomad alloc status {{ graphiti_tour_alloc | default('') }}.
+
+# Nomad sert : l'ancien conteneur (arrêté) est retiré du projet compose, qui ne contient plus que FalkorDB.
+# Le volume falkordb_donnees n'est jamais touché (ni « down », ni « -v »).
+- name: Ancien conteneur graphiti-mcp retiré du compose (orphelin), FalkorDB inchangé
+  ansible.builtin.command:
+    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
+           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --remove-orphans, --wait, --wait-timeout, "300"]
+  register: graphiti_tour_orphelin
+  changed_when: graphiti_tour_orphelin.stderr is search('(Removed|Started|Recreated|Created)')
+  when: not ansible_check_mode
   tags: [molecule-notest]
 
 - name: Le serveur MCP répond sur le maillage (sonde /health officielle)
@@ -202,63 +404,65 @@
   when: graphiti_tour_conf_gatus is changed and not ansible_check_mode
   tags: [molecule-notest]
 
-- name: VPS, jeton Gatus lu là où les lots le trouvent (jamais affiché)
-  ansible.builtin.shell: |
-    set -o pipefail
-    for f in {{ graphiti_tour_vps_maison }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
-      [ -f "$f" ] || continue
-      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
-      [ -n "$v" ] && { echo "$v"; exit 0; }
-    done
-    exit 0
-  args:
-    executable: /bin/bash
-  register: graphiti_tour_jeton_vps
-  changed_when: false
-  check_mode: false
-  delegate_to: "{{ graphiti_tour_vps }}"
-  no_log: true
-  tags: [molecule-notest]
-
-- name: Tour, jeton Gatus du battement de la preuve (0600)
-  ansible.builtin.copy:
-    dest: "{{ graphiti_tour_gatus_env }}"
-    content: "GATUS_TOKEN={{ graphiti_tour_gatus_jeton_env | default('', true) or graphiti_tour_jeton_vps.stdout | default('') }}\n"
-    mode: "0600"
-  when: (graphiti_tour_gatus_jeton_env | default('', true) or graphiti_tour_jeton_vps.stdout | default('')) | length > 0
-  no_log: true
-  tags: [molecule-notest]
-
-# --- Preuve de travail toutes les 6 h ---
-- name: Unités de la preuve (service + minuterie)
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
-    mode: "0664"
-  loop: [graphiti-preuve.service, graphiti-preuve.timer]
-  register: graphiti_tour_unites
-
-- name: Minuterie de la preuve active
+# --- Ancienne preuve systemd : arrêtée, désactivée et masquée (la preuve est le job Nomad graphiti-preuve) ---
+# Atteint seulement quand la bascule a réussi (un échec plus haut arrête le rôle). Même modèle que l'ancien worker
+# Prefect (rôle prefect_worker) : arrêtée, désactivée, fichier retiré, masquée (lien vers /dev/null), pour qu'aucun
+# redémarrage ni passage ne la relance. L'ancienne sortie preuve.txt reste sur le disque.
+- name: Ancienne preuve systemd arrêtée et désactivée (la preuve tourne en job Nomad)
   ansible.builtin.systemd_service:
-    name: graphiti-preuve.timer
+    name: "{{ item }}"
     scope: user
-    enabled: true
-    state: started
-    daemon_reload: "{{ graphiti_tour_unites.changed }}"
+    enabled: false
+    state: stopped
+  loop: "{{ graphiti_tour_anciennes_unites }}"
+  failed_when: false
+  tags: [molecule-notest]
+
+- name: Fichiers des anciennes unités de la preuve lus (fichier ou masque)
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
+  loop: "{{ graphiti_tour_anciennes_unites }}"
+  register: graphiti_tour_anciennes
+
+- name: Fichiers des anciennes unités retirés pour laisser place au masque
+  ansible.builtin.file:
+    path: "{{ item.stat.path }}"
+    state: absent
+  loop: "{{ graphiti_tour_anciennes.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists and item.stat.isreg
+
+- name: Anciennes unités de la preuve masquées (plus aucun démarrage possible)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    masked: true
+    daemon_reload: true
+  loop: "{{ graphiti_tour_anciennes_unites }}"
   when: not ansible_check_mode
   tags: [molecule-notest]
 
-- name: Une preuve a-t-elle déjà été relevée ?
-  ansible.builtin.stat:
-    path: "{{ graphiti_tour_preuve_sortie }}"
-  register: graphiti_tour_preuve_vue
+# --- Première preuve par Nomad tout de suite (sans attendre l'heure du job périodique) ---
+- name: Exécutions du job graphiti-preuve déjà lancées par Nomad
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/jobs?prefix={{ graphiti_tour_job_preuve }}/periodic-"
+    return_content: true
+    timeout: 15
+  register: graphiti_tour_preuves
+  check_mode: false
+  failed_when: false
+  tags: [molecule-notest]
 
-# Première installation : la preuve part tout de suite (en tâche de fond) au lieu d'attendre la minuterie.
-- name: Première preuve lancée tout de suite
-  ansible.builtin.systemd_service:
-    name: graphiti-preuve.service
-    scope: user
-    state: started
-    no_block: true
-  when: not ansible_check_mode and not graphiti_tour_preuve_vue.stat.exists
+- name: Première preuve lancée tout de suite (API officielle periodic/force)
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/job/{{ graphiti_tour_job_preuve }}/periodic/force"
+    method: POST
+    timeout: 15
+  changed_when: true
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - graphiti_tour_preuves.status | default(0) == 200
+    - graphiti_tour_preuves.json | default([1]) | length == 0
   tags: [molecule-notest]

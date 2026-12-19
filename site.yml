@@ -599,79 +599,6 @@
       when: "'restic_sauvegarde' not in passage_saute | default([])"
       tags: [restic]
 
-# Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
-# Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
-# Play à part, rôle dans block/rescue (ADR 0014) : ce play n'a qu'un hôte, la tour. Sans rescue, son échec faisait tomber
-# tous les hôtes du play, et Ansible arrête alors tout le playbook (« NO MORE HOSTS LEFT ») : le 17/12 à 19:39 ET, FalkorDB
-# malade a empêché le play du passage obligé (VPS) de s'appliquer. L'échec est maintenant noté pour le bilan final.
-- name: Tour, Graphiti (FalkorDB + serveur MCP officiel, preuve toutes les 6 h)
-  hosts: tour
-  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
-  tags: [graphiti]
-  pre_tasks:
-    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
-      ansible.builtin.import_tasks: taches/passage_debut.yml
-  post_tasks:
-    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
-      ansible.builtin.import_tasks: taches/passage_fin.yml
-  tasks:
-    - name: Module graphiti_tour
-      when: "'graphiti_tour' not in passage_saute | default([])"
-      block:
-        - name: Rôle graphiti_tour
-          ansible.builtin.import_role:
-            name: graphiti_tour
-      rescue:
-        - name: Échec de graphiti_tour noté (le bilan final le dit), les plays suivants sont quand même joués
-          ansible.builtin.set_fact:
-            modules_en_echec: "{{ (modules_en_echec | default([])) + ['graphiti_tour'] }}"
-        # Cause lue sur la tour (état Docker, journal de la sonde de santé, fin du journal de FalkorDB), écrite sur le VPS
-        # où le connecteur la lit : sans elle, « unhealthy » ne dit pas pourquoi. Lignes qui pourraient porter un secret retirées.
-        - name: Cause de l'échec de Graphiti relevée sur la tour
-          ansible.builtin.shell: |
-            set -o pipefail
-            echo "Graphiti en échec sur la tour (relevé $(date -u '+%Y-%m-%d %H:%M:%SZ'), passage ansible-pull)"
-            for c in graphiti-falkordb graphiti-mcp; do
-              echo "== $c"
-              docker inspect "$c" 2>&1 | python3 -c "$LIRE" || true
-              echo "-- fin du journal du conteneur :"
-              docker logs --tail 40 "$c" 2>&1 | grep -viE "$CACHE" || true
-            done
-          args:
-            executable: /bin/bash
-          environment:
-            CACHE: 'bearer|authorization|sk-|secret|password|passwd|requirepass|token'
-            LIRE: |
-              import json, re, sys
-              try:
-                  d = json.load(sys.stdin)[0]
-              except Exception:
-                  print("conteneur absent ou illisible")
-                  sys.exit(0)
-              s = d.get("State", {})
-              h = s.get("Health") or {}
-              print("image", d.get("Config", {}).get("Image"), "; état", s.get("Status"), "; santé", h.get("Status"),
-                    "; code", s.get("ExitCode"), "; tué faute de mémoire", s.get("OOMKilled"),
-                    "; redémarrages", d.get("RestartCount"), "; démarré", s.get("StartedAt"), "; erreur", s.get("Error"))
-              print("-- journal de la sonde de santé :")
-              cache = re.compile(r"bearer|authorization|sk-|secret|password|passwd|requirepass|token", re.I)
-              for e in (h.get("Log") or [])[-5:]:
-                  sortie = " ".join(l for l in str(e.get("Output", "")).splitlines() if not cache.search(l))
-                  print(e.get("End"), "code", e.get("ExitCode"), ":", sortie[:300])
-          register: graphiti_cause
-          changed_when: false
-          failed_when: false
-          tags: [molecule-notest]
-        - name: Cause de l'échec de Graphiti écrite dans etat/graphiti_cause.txt (VPS)
-          ansible.builtin.copy:
-            content: "{{ graphiti_cause.stdout | default('relevé impossible') }}\n"
-            dest: "{{ dossier_empire }}/etat/graphiti_cause.txt"
-            mode: "0644"
-          delegate_to: vps
-          failed_when: false
-          when: not ansible_check_mode
-          tags: [molecule-notest]
-
 # Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
 # Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
 # servi par le cache, sans modèle) et point 6 (Langfuse EN SERVICE). Après le play de la tour : il lit les clés et l'adresse
@@ -1132,6 +1059,84 @@
              ~ ' ; ne servent pas, anciennes unités relancées, réessai au passage suivant : '
              ~ (jobs_a_basculer | difference(jobs_qui_servent) | join(', ') or 'aucun') }}
       when: not ansible_check_mode
+
+# Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
+# Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
+# Play à part, rôle dans block/rescue (ADR 0014) : ce play n'a qu'un hôte, la tour. Sans rescue, son échec faisait tomber
+# tous les hôtes du play, et Ansible arrête alors tout le playbook (« NO MORE HOSTS LEFT ») : le 17/12 à 19:39 ET, FalkorDB
+# malade a empêché le play du passage obligé (VPS) de s'appliquer. L'échec est maintenant noté pour le bilan final.
+# 19/12 (Ocyan 02:32Z, « c'est mieux d'être lancé avec Nomad ») : le serveur MCP et la preuve sont les jobs Nomad graphiti
+# et graphiti-preuve. Ce play vient APRÈS le play « Jobs Nomad » : le rôle fait la bascule de l'ancien conteneur
+# graphiti-mcp vers le job dans le même passage que sa soumission (un passage ne rejoue que les rôles que le commit touche).
+- name: Tour, Graphiti (FalkorDB, serveur MCP et preuve en jobs Nomad)
+  hosts: tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [graphiti]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  tasks:
+    - name: Module graphiti_tour
+      when: "'graphiti_tour' not in passage_saute | default([])"
+      block:
+        - name: Rôle graphiti_tour
+          ansible.builtin.import_role:
+            name: graphiti_tour
+      rescue:
+        - name: Échec de graphiti_tour noté (le bilan final le dit), les plays suivants sont quand même joués
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['graphiti_tour'] }}"
+        # Cause lue sur la tour (état Docker, journal de la sonde de santé, fin du journal de FalkorDB), écrite sur le VPS
+        # où le connecteur la lit : sans elle, « unhealthy » ne dit pas pourquoi. Lignes qui pourraient porter un secret retirées.
+        - name: Cause de l'échec de Graphiti relevée sur la tour
+          ansible.builtin.shell: |
+            set -o pipefail
+            echo "Graphiti en échec sur la tour (relevé $(date -u '+%Y-%m-%d %H:%M:%SZ'), passage ansible-pull)"
+            for c in graphiti-falkordb graphiti-mcp $(docker ps -aq --filter label=com.hashicorp.nomad.job_name=graphiti); do
+              echo "== $c"
+              docker inspect "$c" 2>&1 | python3 -c "$LIRE" || true
+              echo "-- fin du journal du conteneur :"
+              docker logs --tail 40 "$c" 2>&1 | grep -viE "$CACHE" || true
+            done
+            echo "== job Nomad graphiti (nomad job status)"
+            nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 graphiti 2>&1 | tail -n 25 || true
+          args:
+            executable: /bin/bash
+          environment:
+            CACHE: 'bearer|authorization|sk-|secret|password|passwd|requirepass|token'
+            LIRE: |
+              import json, re, sys
+              try:
+                  d = json.load(sys.stdin)[0]
+              except Exception:
+                  print("conteneur absent ou illisible")
+                  sys.exit(0)
+              s = d.get("State", {})
+              h = s.get("Health") or {}
+              print("image", d.get("Config", {}).get("Image"), "; état", s.get("Status"), "; santé", h.get("Status"),
+                    "; code", s.get("ExitCode"), "; tué faute de mémoire", s.get("OOMKilled"),
+                    "; redémarrages", d.get("RestartCount"), "; démarré", s.get("StartedAt"), "; erreur", s.get("Error"))
+              print("-- journal de la sonde de santé :")
+              cache = re.compile(r"bearer|authorization|sk-|secret|password|passwd|requirepass|token", re.I)
+              for e in (h.get("Log") or [])[-5:]:
+                  sortie = " ".join(l for l in str(e.get("Output", "")).splitlines() if not cache.search(l))
+                  print(e.get("End"), "code", e.get("ExitCode"), ":", sortie[:300])
+          register: graphiti_cause
+          changed_when: false
+          failed_when: false
+          tags: [molecule-notest]
+        - name: Cause de l'échec de Graphiti écrite dans etat/graphiti_cause.txt (VPS)
+          ansible.builtin.copy:
+            content: "{{ graphiti_cause.stdout | default('relevé impossible') }}\n"
+            dest: "{{ dossier_empire }}/etat/graphiti_cause.txt"
+            mode: "0644"
+          delegate_to: vps
+          failed_when: false
+          when: not ansible_check_mode
+          tags: [molecule-notest]
 
 - name: Garde et mesure du noyau (Falco, bpftune, atop, node_exporter)
   # Lot 9b, sudo une fois. Falco = alerte en direct sur les écritures système ; bpftune = réglage réseau

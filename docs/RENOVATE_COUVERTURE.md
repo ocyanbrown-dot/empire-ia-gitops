@@ -60,6 +60,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | ghcr.io/backstage/backstage | nomad/jobs/backstage.nomad.hcl (locals, backstage_image) | docker | tour (job Nomad) | oui | regex, étiquette@empreinte (2e motif du gestionnaire des jobs Nomad, 19/12) ; image plus publiée depuis 1.55.2 (backstage #37229), docs/erreurs_connues/backstage.md ligne 1 |
 | postgres (Backstage) | nomad/jobs/backstage.nomad.hcl (locals, postgres_image) | docker | tour (job Nomad) | oui | regex, étiquette@empreinte ; image qui garde des données : montée approuvée à la main (tableau de Renovate) |
 | zepai/knowledge-graph-mcp | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_mcp) | docker | tour | oui | regex, étiquette@empreinte |
+| zepai/knowledge-graph-mcp | nomad/jobs/graphiti.nomad.hcl et graphiti-preuve.nomad.hcl (local graphiti_image_mcp, même valeur dans les deux) | docker | tour (jobs Nomad, 19/12) | oui | regex des jobs Nomad, étiquette@empreinte |
 | falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |
 | ghcr.io/berriai/litellm | roles/passage_litellm/defaults/main.yml (passage_litellm_image) | docker | VPS | oui | regex, étiquette@empreinte |
 | redis | roles/passage_litellm/defaults/main.yml (passage_litellm_image_redis) | docker | VPS | oui | regex ; image qui garde des données : montée approuvée à la main |

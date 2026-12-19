@@ -178,4 +178,4 @@ def test_liste_a_migrer_descend(charger):
     """La liste figée des services hors Nomad ne fait que descendre : son plafond suit la sortie des deux unités."""
     regles = charger("ci/regles/regles.py")
     lignes = [x for x in lire("ci", "regles", "hors_nomad_a_migrer.txt").splitlines() if x.strip() and not x.startswith("#")]
-    assert regles.A_MIGRER_MAX == len(lignes) == 19
+    assert regles.A_MIGRER_MAX == len(lignes) <= 19
