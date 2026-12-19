@@ -58,7 +58,9 @@
   ansible.builtin.copy:
     dest: "{{ passage_litellm_hermes_config }}"
     # Combinaisons non récursives à chaque niveau : un retrait doit vraiment enlever la clé (combine récursif la garde).
-    content: "{{ cfg | combine({'plugins': plugins | combine({'entries': entries | combine({nom: entree | combine({'settings': voulus})})})}) | to_nice_yaml(indent=2, sort_keys=False) }}"
+    content: >-
+      {{ cfg | combine({'plugins': plugins | combine({'entries': entries | combine({nom: entree
+         | combine({'settings': voulus})})})}) | to_nice_yaml(indent=2, sort_keys=False) }}
     mode: "0600"
     backup: true
   vars:
