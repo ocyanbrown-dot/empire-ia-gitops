@@ -45,9 +45,11 @@
       # [R-18] Bilan de la minuterie root de la tour (rôle nomad, serveur Nomad) ajouté ici et pas dans group_vars :
       # changer group_vars ferait rejouer tous les plays root.
       # Stockage de Docker de la tour (rôle docker_data_root, passage root) : sa preuve recopiée de la même façon.
+      # 19/12 : root écrit ces deux fichiers dans /var/lib/empire-ia (0755, fichiers 0644), jamais dans ~/empire-ia de la
+      # tour (montage sshfs de godadmin que root ne peut ni lire ni écrire) : lus là par godadmin, sans sudo.
       loop: >-
-        {{ gitops_controleur_bilans_tour + [{'src': '~/empire-ia/etat/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'},
-                                            {'src': '~/empire-ia/etat/docker_data_root.txt', 'dest': 'docker_data_root.txt'}] }}
+        {{ gitops_controleur_bilans_tour + [{'src': '/var/lib/empire-ia/resume_gitops_racine_tour.txt', 'dest': 'resume_gitops_racine_tour.txt'},
+                                            {'src': '/var/lib/empire-ia/docker_data_root.txt', 'dest': 'docker_data_root.txt'}] }}
       loop_control: {label: "{{ item.dest }}"}
       register: gitops_controleur_bilans
       delegate_to: tour

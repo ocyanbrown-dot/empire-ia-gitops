@@ -7,6 +7,10 @@ gitops_racine_branche: valide
 gitops_racine_clone: /var/lib/empire-ia-gitops
 gitops_racine_venv: /opt/empire-ansible
 gitops_racine_journal: /var/log/empire-gitops-racine
+# Résumé du dernier passage lisible par tous (dossier 0755, fichier 0644, à root) : le journal ci-dessus est à root
+# (0750) et ~/empire-ia de la tour est un montage sshfs de godadmin que root ne peut pas écrire (19/12, racine-tour
+# rouge « essai » sans cause lisible). Recopié sur le VPS par le premier play de site.yml (etat/resume_gitops_racine_tour.txt).
+gitops_racine_public: /var/lib/empire-ia
 # Décalée de 15 min sur la minuterie utilisateur (*:0/30) : jamais les deux en même temps.
 # 17/12 14:52 (« dès que le output sort on envoie le prochain ») : le script ne fait qu'un git fetch quand rien n'a bougé
 # (« rien de neuf ») ; il regarde donc chaque minute et applique tout de suite un nouveau commit vert.

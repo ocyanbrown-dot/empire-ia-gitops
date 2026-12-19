@@ -30,4 +30,6 @@ docker_data_root_attente_delai: 10
 # Agent Nomad de la tour (serveur et client : le rôle ne joue que sur la tour, son propre agent).
 docker_data_root_nomad: "http://{{ nomad_serveur_adresse | default('100.64.0.2') }}:4646"
 # Preuve lisible par godadmin, recopiée sur le VPS par le premier play de site.yml (etat/docker_data_root.txt).
-docker_data_root_preuve: "{{ dossier_empire }}/etat/docker_data_root.txt"
+# 19/12 : écrite par root dans /var/lib/empire-ia (0755, fichier 0644), jamais dans ~/empire-ia : sur la tour c'est un
+# montage sshfs de godadmin que root ne peut pas lire (stat en « Permission denied », passage root en échec).
+docker_data_root_preuve: /var/lib/empire-ia/docker_data_root.txt

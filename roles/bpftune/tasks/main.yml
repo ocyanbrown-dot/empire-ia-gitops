@@ -1,10 +1,13 @@
 ---
 # 330 bpftune (oracle/bpftune ★1 902 relevé le 16/12, GPL-2.0) : Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT ».
 # Paquet officiel d'Ubuntu (universe) quand cette version d'Ubuntu l'a. Sinon rien n'est bricolé : le lot le dit.
+# Lecture seule, jouée aussi par l'essai à blanc du passage root (check_mode: false) : sans elle, l'essai ne voyait
+# jamais le paquet (sortie vide) et prenait toujours la voie de l'archive (19/12, racine-tour rouge « essai »).
 - name: Bpftune proposé par les dépôts de cette version d'Ubuntu ?
   ansible.builtin.command: apt-cache policy bpftune
   register: bpftune_policy
   changed_when: false
+  check_mode: false
   become: true
 
 - name: Version candidate
@@ -37,12 +40,25 @@
   when: bpftune_candidat == '(none)'
 
 # Ubuntu sans paquet (VPS, 24.04) : build officiel de oracle/bpftune rangé sur la machine (issue #121), empreinte figée.
+# L'archive est rangée dans ~/empire-ia de godadmin. Sur la tour, ~/empire-ia est un montage sshfs de godadmin que root
+# ne peut pas lire : stat échouait en « Permission denied » et arrêtait tout le passage root, essai à blanc compris
+# (19/12, racine-tour rouge « essai »). Une archive illisible pour root = rien d'installé ici, dit dans le résumé.
 - name: Archive du build officiel de bpftune (empreinte sha256)
   ansible.builtin.stat:
     path: "{{ bpftune_archive }}"
     checksum_algorithm: sha256
   register: bpftune_archive_stat
+  failed_when: false
   when: bpftune_candidat == '(none)'
+
+- name: Archive lisible par root sur cette machine ?
+  ansible.builtin.set_fact:
+    bpftune_archive_lisible: "{{ bpftune_candidat == '(none)' and bpftune_archive_stat.stat is defined }}"
+
+- name: Archive illisible par root ici (dossier de godadmin monté par sshfs), rien d'installé
+  ansible.builtin.debug:
+    msg: "bpftune_archive_illisible={{ inventory_hostname }}"
+  when: bpftune_candidat == '(none)' and not bpftune_archive_lisible | bool
 
 - name: Empreinte de l'archive écrite (etat/bpftune_archive.txt), lue avant de la figer
   ansible.builtin.copy:
@@ -56,6 +72,7 @@
   become: true
   when:
     - bpftune_candidat == '(none)'
+    - bpftune_archive_lisible | bool
     - not ansible_check_mode
 
 - name: Bpftune installé depuis le build officiel (empreinte figée vérifiée)
@@ -70,6 +87,7 @@
   register: bpftune_archive_installe
   when:
     - bpftune_candidat == '(none)'
+    - bpftune_archive_lisible | bool
     - bpftune_archive_sha256 | length == 64
     - bpftune_archive_stat.stat.checksum | default('') == bpftune_archive_sha256
 

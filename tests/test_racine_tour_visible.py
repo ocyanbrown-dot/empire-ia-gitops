@@ -14,7 +14,7 @@ def test_bilan_racine_tour_recopie():
     lecture = [t for t in taches if t.get("name", "").startswith("Bilan, délais et CPU du passage précédent lus")]
     assert lecture, "tâche de lecture des bilans de la tour absente"
     boucle = str(lecture[0].get("loop"))
-    assert "resume_gitops_racine_tour.txt" in boucle and "empire-ia/etat/resume_gitops_racine_tour.txt" in boucle
+    assert "resume_gitops_racine_tour.txt" in boucle and "/var/lib/empire-ia/resume_gitops_racine_tour.txt" in boucle
 
 
 def test_minuterie_root_de_la_tour_lue_par_systemd():

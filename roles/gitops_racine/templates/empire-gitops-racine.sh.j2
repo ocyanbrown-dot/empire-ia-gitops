@@ -13,10 +13,25 @@ V={{ gitops_racine_venv }}
 J={{ gitops_racine_journal }}
 mkdir -p "$J"
 R="$J/dernier.txt"
+# 19/12 (racine-tour rouge « essai » sans cause lisible) : $J est à root (0750) et, sur la tour, ~/empire-ia est un
+# montage sshfs de godadmin que root ne peut pas écrire. Le résumé est donc aussi écrit, ligne par ligne, dans un
+# fichier lisible par tous hors de la maison de godadmin ; le premier play de site.yml le recopie sur le VPS.
+# Il ne contient que les lignes du résumé (bilans, tâches en échec et leurs 300 premiers caractères), jamais un secret.
+PUB="{{ gitops_racine_public }}/resume_gitops_racine_$H.txt"
 exec 9>/run/lock/empire-gitops-racine.lock
 if ! flock -n 9; then echo "$(date -u +%FT%TZ) passage déjà en cours, rien fait" >> "$J/historique.log"; exit 0; fi
 : > "$R"
-r() { echo "$*" >> "$R"; }
+install -d -o root -g root -m 0755 "{{ gitops_racine_public }}" && install -o root -g root -m 0644 /dev/null "$PUB" || PUB=/dev/null
+r() { echo "$*" >> "$R"; echo "$*" >> "$PUB"; }
+# Lignes d'un journal d'Ansible vers le résumé : les 5 premières lignes fatal/FAILED/ERROR (sans les « FAILED -
+# RETRYING »), 300 caractères ; pour les 3 premières tâches en échec, leur « TASK [...] » juste au-dessus.
+extrait() {
+  awk '/^TASK \[/ { t = $0; sub(/ \**$/, "", t); vu = 0 }
+       /fatal:|FAILED|ERROR/ && !/FAILED - RETRYING/ {
+         if (!vu && t != "") { if (f < 3 && n < 5) print substr(t, 1, 300); f++; vu = 1 }
+         if (n < 5) print substr($0, 1, 300); n++
+       }' "$1" | while IFS= read -r l; do r "$l"; done
+}
 alerte() {
   if [ -z "${EMPIRE_GATUS_TOKEN:-}" ]; then r "jeton Gatus absent : alerte non envoyée"; return 0; fi
   curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $EMPIRE_GATUS_TOKEN" \
@@ -26,6 +41,8 @@ fin() {
   r "fin $(date -u +%FT%TZ) : $1"
   cat "$R" >> "$J/historique.log"
 {% if dossier_empire is defined %}
+  # VPS : ~/empire-ia est local, la copie dans etat reste. Tour : montage sshfs que root ne voit pas (-d faux) : le
+  # résumé y arrive par $PUB, recopié par le premier play de site.yml.
   if [ -d "{{ dossier_empire }}/etat" ]; then install -o {{ utilisateur }} -m 0644 "$R" "{{ dossier_empire }}/etat/resume_gitops_racine_$H.txt"; fi
 {% endif %}
 }
@@ -141,16 +158,17 @@ bilan() { grep -E "^$H +: " "$1" | tr -s ' '; }
 A --check --diff "${SAUTE[@]}" > "$J/essai.log" 2>&1
 if ! propre "$J/essai.log"; then
   r "essai à blanc : $(bilan "$J/essai.log")"
-  grep -E "fatal:|FAILED|ERROR" "$J/essai.log" | head -5 | cut -c1-300 >> "$R"
+  extrait "$J/essai.log"
   echec "essai à blanc pas propre" essai
 fi
 r "essai à blanc : $(bilan "$J/essai.log")"
 A "${SAUTE[@]}" > "$J/application.log" 2>&1
 r "application : $(bilan "$J/application.log")"
 # Constats publiés par les rôles (messages « nom=valeur » des tâches debug, ex. bpftune_absent=noble) : écrits au résumé.
-grep -oE '"msg": "[a-z_]+=[^"]{0,120}"' "$J/application.log" | sort -u | sed 's/^"msg": "/constat : /; s/"$//' >> "$R"
+grep -oE '"msg": "[a-z_]+=[^"]{0,120}"' "$J/application.log" | sort -u | sed 's/^"msg": "/constat : /; s/"$//' \
+  | while IFS= read -r l; do r "$l"; done
 if ! propre "$J/application.log"; then
-  grep -E "fatal:|FAILED|ERROR" "$J/application.log" | head -5 | cut -c1-300 >> "$R"
+  extrait "$J/application.log"
   echec "application en échec" application
 fi
 echo "$N" > "$J/dernier_applique"
