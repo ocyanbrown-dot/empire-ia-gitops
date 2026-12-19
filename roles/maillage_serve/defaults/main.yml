@@ -10,3 +10,5 @@ maillage_serve_ports:
     - {nom: prefect, port: 4200}
     - {nom: alertmanager, port: 9093}
     - {nom: langfuse, port: 3000}
+    # Backstage (job Nomad backstage, 19/12) : écoute 127.0.0.1:7007 sur la machine du volume de sa base (la tour).
+    - {nom: backstage, port: 7007}
