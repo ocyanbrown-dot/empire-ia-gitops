@@ -129,3 +129,35 @@
     from_ip: "{{ item }}"
   loop: [100.64.0.0/10, 10.77.0.0/24]
   when: ufw_present.stat.exists
+
+# portable1 (Intel 4965AGN) : console inondée le 19/12 de « BUG_ON idx doesn't match seq control » et « Received BA when
+# not expected » (2528 lignes en 30 min). Défaut connu du microcode dans l'agrégation 802.11n ; réglage officiel du
+# pilote 11n_disable=1 (modinfo -p iwl4965), posé seulement là où le module est chargé. docs/erreurs_connues/alimentation_portable.md.
+- name: Carte Wi-Fi Intel 4965 (pilote iwl4965) chargée ?
+  ansible.builtin.stat:
+    path: /sys/module/iwl4965
+  register: alim_iwl4965
+
+- name: Pilote iwl4965 sans agrégation 802.11n (réglage officiel 11n_disable)
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/iwl4965.conf
+    content: |
+      # Posé par Ansible (rôle alimentation_portable) : défaut de microcode de l'agrégation 802.11n de la 4965AGN
+      # (BUG_ON idx doesn't match seq control, Received BA when not expected).
+      options iwl4965 11n_disable=1
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Recharger iwl4965
+  when: alim_iwl4965.stat.exists
+
+- name: Réglage de iwl4965 appliqué tout de suite (rechargement du module)
+  ansible.builtin.meta: flush_handlers
+
+- name: Réglage 11n_disable relu dans le noyau
+  ansible.builtin.slurp:
+    src: /sys/module/iwl4965/parameters/11n_disable
+  register: alim_iwl4965_lu
+  failed_when: alim_iwl4965_lu.content | b64decode | trim != "1"
+  when: alim_iwl4965.stat.exists
