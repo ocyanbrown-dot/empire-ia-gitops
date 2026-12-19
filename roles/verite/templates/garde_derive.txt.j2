@@ -92,7 +92,7 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   set illis = {} %}
 {%   for r in (lus.illisibles.json | default({})).get('data', {}).get('result', []) %}{% set _ = illis.update({r.metric.numero: r.value[1]}) %}{% endfor %}
 {%   for r in (lus.compte.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.niveau') %}
-  {{ noms[r.metric.niveau] }} : {{ r.value[1] }} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int) }} UTC)
+  {{ noms[r.metric.niveau] }} : {{ r.value[1] }} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
 {%   endfor %}
 {%   for r in (lus.non_nommees.json | default({})).get('data', {}).get('result', []) %}
   modules décidés sans preuve nommée (DÉCIDÉ au plus) : {{ r.value[1] }}
@@ -100,7 +100,13 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.cout.json | default({})).get('data', {}).get('result', []) %}
   coût du calcul : {{ '%.4f' | format(r.value[1] | float) }} s par évaluation de 30 s
 {%   endfor %}
+{%   for r in (lus.gatus.json | default({})).get('data', {}).get('result', []) %}
+  séries de Gatus lues par Prometheus pour la sonde {{ r.metric.name }} : {{ r.value[1] }}
+{%   endfor %}
+{%   for r in (lus.gatus_jauge.json | default({})).get('data', {}).get('result', []) %}
+  séries gatus_results_endpoint_success (dernier résultat de chaque sonde) : {{ r.value[1] }}
+{%   endfor %}
 {%   for r in (lus.niveaux.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
-  {{ r.metric.numero }} {{ r.metric.module }} : {{ noms[r.value[1]] }}{% if r.metric.numero in illis %}, preuve de {{ noms[illis[r.metric.numero]] }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int) }} UTC)
+  {{ r.metric.numero }} {{ r.metric.module }} : {{ noms[r.value[1]] }}{% if r.metric.numero in illis %}, preuve de {{ noms[illis[r.metric.numero]] }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
 {%   endfor %}
 {% endif %}

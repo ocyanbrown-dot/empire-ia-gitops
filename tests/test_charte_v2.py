@@ -54,3 +54,10 @@ def test_module_retire_sort_du_calcul(charger, tmp_path):
     _, rendu = regles.rendre_niveaux(str(copie))
     numeros = {r["labels"].get("numero") for g in rendu["groups"] for r in g["rules"] if "labels" in r}
     assert "20" not in numeros
+
+
+def test_heures_des_niveaux_en_utc():
+    """19/12 05:13Z : garde_derive.txt disait « 00:13:57 UTC » (heure locale de la tour) ; l'heure dite UTC l'est."""
+    t = open(RACINE + "/roles/verite/templates/garde_derive.txt.j2", encoding="utf-8").read()
+    bloc = t[t.index("Niveaux des modules (charte v2"):]
+    assert "strftime(r.value[0] | int)" not in bloc and bloc.count("utc=true") >= 2

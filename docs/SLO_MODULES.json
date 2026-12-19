@@ -1214,7 +1214,7 @@
     "copies": 3,
     "installe": {
      "promql": "count(up{job=\"nomad\"})",
-     "source": "max(up{job=\"prometheus\"} == 1)"
+     "source": "count(up{job=\"nomad\"})"
     },
     "demarre": {
      "promql": "count(up{job=\"nomad\"} == 1)",
