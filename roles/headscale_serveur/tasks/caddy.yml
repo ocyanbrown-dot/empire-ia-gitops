@@ -1,0 +1,52 @@
+---
+# Porte publique de Headscale (19/12, oui d'Ocyan ; docs/PLAN_MAILLAGE_PORTABLES.md étape C). Paquet officiel de Caddy
+# (dépôt apt de caddyserver), Caddyfile validé par Caddy avant de remplacer l'ancien, DNAT lié à caddy.service.
+- name: Dépôt apt officiel de Caddy
+  ansible.builtin.deb822_repository:
+    name: caddy-stable
+    types: [deb]
+    uris: "{{ caddy_depot }}/deb/debian"
+    suites: [any-version]
+    components: [main]
+    signed_by: "{{ caddy_depot }}/gpg.key"
+    install_python_debian: true
+  become: true
+  register: caddy_depot_pose
+
+- name: Caddy installé, version figée
+  ansible.builtin.apt:
+    name: "caddy={{ caddy_version }}"
+    update_cache: "{{ caddy_depot_pose is changed }}"
+  become: true
+  register: caddy_paquet
+  until: caddy_paquet is succeeded
+  retries: 5
+  delay: 15
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+- name: DNAT du 443 public lié à caddy.service (complément systemd)
+  ansible.builtin.template:
+    src: caddy-porte.conf.j2
+    dest: /etc/systemd/system/caddy.service.d/porte.conf
+    mode: "0644"
+  become: true
+  register: caddy_porte
+
+- name: Caddyfile de la porte publique (validé par Caddy)
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  become: true
+  register: caddy_conf
+  when: not (ansible_check_mode and caddy_depot_pose is changed)
+
+- name: Caddy actif
+  ansible.builtin.systemd_service:
+    name: caddy
+    enabled: true
+    daemon_reload: "{{ caddy_porte is changed }}"
+    state: "{{ 'restarted' if (caddy_porte is changed or caddy_conf is changed) else 'started' }}"
+  become: true
+  when: not ansible_check_mode or caddy_paquet is not skipped

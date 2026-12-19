@@ -62,9 +62,10 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    Ordre : socle (fondateurs en tête, [F-30]), puis modules de la chaîne Reel, puis le reste du registre ; tout ce qui
    n'attend pas une étape antérieure avance en parallèle ([R-21], docs/FOCUS.md [F-17]). Une pièce maison n'est
    arrêtée qu'une fois son module officiel prouvé EN SERVICE.
-12. [R-12] **Plafonds de CPU de l'eau : VPS 55 % max, tour et portables 85 % max.**
+12. [R-12] **Plafonds de CPU de l'eau : VPS 55 % max, tour et portable Windows 85 % max, portables Ubuntu 90 % max.**
    Ocyan 18/12 19:23Z : « La charge du CPU de la tour peut monter à 85. Puis la charge du CPU du PC portable peut
-   également monter à 85. » Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Toutes les
+   également monter à 85. » Ocyan 19/12 16:37Z : « okay donc on monte la limite permise a 55% pour le vps ». Ocyan
+   19/12 20:40Z, pour les portables Ubuntu : « leur plafond CPU est de 90 %, aucune limite du VPS ne s'y applique ». Toutes les
    CPU de chaque machine confondues ; 55 % reste sous les 60 % où Hostinger vide les crédits CPU du VPS ; un portable
    calcule sur secteur seulement. La limite du VPS ne s'applique jamais à la tour. Détail et tests : docs/FOCUS.md
    [F-18], [F-31].
@@ -120,7 +121,7 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    par défault? et assigner comme orchestrateur de la charge de travail? »
    1. Tout nouveau service ou travail de module se déploie comme job Nomad, sans machine imposée : Nomad le place
       (algorithme spread, imposé à chaque passage par le rôle nomad) dans la place libre sous les plafonds, réservés
-      dans chaque client Nomad (plafonds de [R-12] : VPS 55 %, tour et portables 85 %, sur secteur seulement).
+      dans chaque client Nomad (plafonds de [R-12] : VPS 55 %, tour et portable Windows 85 %, portables Ubuntu 90 %, sur secteur seulement).
    2. Un service lancé hors Nomad (unité systemd ou Docker direct posée par un rôle) est refusé par la CI, sauf le socle
       ou une pièce maison qui attend son remplaçant ([R-23]), écrit avec sa raison dans
       ci/regles/hors_nomad_exceptions.txt. Les services d'avant la règle sont dans ci/regles/hors_nomad_a_migrer.txt,

@@ -357,7 +357,7 @@
           - >-
             import json,sys; d=json.load(open(sys.argv[1]));
             assert 'machines' not in d and d['prometheus_api'].endswith(':9095') and d['machines_attendues']==['vps','tour','portable'], d;
-            assert d['vps_max_pct']==55 and d['plafonds_pct']=={'vps':55,'tour':85,'portable':85}, d;
+            assert d['vps_max_pct']==55 and d['plafonds_pct']=={'vps':55,'tour':85,'portable':85,'portables_ubuntu':90}, d;
             print('ok')
           - "{{ ansible_facts.env.HOME }}/.config/empire-ia/eau.json"
       changed_when: false

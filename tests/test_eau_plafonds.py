@@ -48,7 +48,7 @@ def test_conf_du_role_porte_les_plafonds():
     with open(os.path.join(RACINE, "roles/eau/defaults/main.yml"), encoding="utf-8") as f:
         import yaml
         d = yaml.safe_load(f)
-    assert d["eau_plafonds_pct"] == {"vps": 55, "tour": 85, "portable": 85}  # [F-18]
+    assert d["eau_plafonds_pct"] == {"vps": 55, "tour": 85, "portable": 85, "portables_ubuntu": 90}  # [F-18]
     with open(os.path.join(RACINE, "roles/eau/templates/eau.json.j2"), encoding="utf-8") as f:
         assert "eau_plafonds_pct" in f.read()
 

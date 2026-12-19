@@ -62,3 +62,11 @@
   loop_control: {label: "{{ item.given_name | default(item.name) }}"}
   when: ip in headscale_noms and item.given_name | default('') != headscale_noms[ip]
   changed_when: true
+
+# 19/12 (docs/PLAN_MAILLAGE_PORTABLES.md, étapes C et D) : porte publique hs.n4yc0.digital pour les appareils hors du
+# WireGuard, et clé d'inscription valable pour eux.
+- name: Porte publique de Headscale (Caddy)
+  ansible.builtin.include_tasks: caddy.yml
+
+- name: Clé d'inscription des portables
+  ansible.builtin.include_tasks: cle.yml

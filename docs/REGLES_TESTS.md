@@ -57,7 +57,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |
 | F-15 | `sonde:journal-prive-charge` | exécution | journal privé de Hermes : hermes_config relit empire-ia-journal à chaque battement et l'écrit dans SOUL.md ; la sonde n'est verte que si SOUL.md porte le dernier commit lu (issue #171) |
-| F-18 | `plafonds_eau` | statique | plafonds VPS 55 %, tour et portables 85 % : les mots d'Ocyan du 18/12 19:23Z (tour, portables) et du 19/12 16:37Z (VPS) sont cités dans FOCUS.md et RAPPELS.md, et roles/eau les porte (eau_plafonds_pct : vps 55, tour 85, portable 85) |
+| F-18 | `plafonds_eau` | statique | plafonds VPS 55 %, tour et portable Windows 85 %, portables Ubuntu 90 % : les mots d'Ocyan du 18/12 19:23Z (tour, portables) et du 19/12 16:37Z (VPS) sont cités dans FOCUS.md et RAPPELS.md, et roles/eau les porte (eau_plafonds_pct : vps 55, tour 85, portable 85) |
 | F-30 | `socle_d_abord` | statique | FOCUS.md garde les mots d'Ocyan du 19/12 19:05Z (socle fondateur avant les modules de production), [F-17] met le socle en tête et le plan de production dit qu'il vient après |
 | F-31 | `tour_sans_limite_vps` | statique | FOCUS.md garde les mots d'Ocyan du 19/12 18:37Z ; sur la tour, le passage root n'a pas de CPUQuota (Nice 0, IO best-effort) et le passage utilisateur tourne à Nice 0, poids CPU 100 |
 | F-32 | `conftest:policy/docs` | statique | aucun ancien plafond du VPS (« VPS sous 25 % », « VPS sous 30 % », « écart sous 30 points », « $30 max ») écrit hors des mots d'Ocyan entre « » dans docs/*.md, CLAUDE.md et AGENTS.md |
@@ -92,7 +92,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | R-08 | `parallele_systeme` | statique | remplacé par [R-21] : même test que [R-21] (tout ce qui est prêt en parallèle) |
 | R-09 | `charte_v2` | statique | fait le 19/12 : compte_modules.py retiré, les niveaux sont calculés par Prometheus (même test que [R-24]) |
 | R-10 | `eau_nomad_prefect` | statique | un job Nomad qui lance un worker Prefect n'impose pas de machine (ni contrainte de nom ou d'appareil, ni groupe à part) ; la règle est écrite dans FOCUS.md et RAPPELS.md, avec le « parfait » d'Ocyan du 18/12 21:51Z |
-| R-12 | `plafonds_eau` | statique | même règle que F-18 (VPS 55 %, tour et portables 85 %) |
+| R-12 | `plafonds_eau` | statique | même règle que F-18 (VPS 55 %, tour et portable Windows 85 %, portables Ubuntu 90 %) |
 | R-13 | `fondateurs_d_abord` | statique | même règle que F-19 |
 | R-11 | `mise_en_service_complete` | statique | la consigne du 18/12 18:54Z est citée dans FOCUS.md ([F-17], qui remplace [F-12]) et RAPPELS.md |
 | R-14 | `motif:roles/hermes_config/tasks/main.yml:Skills de Matt Pocock (mattpocock/skills)` | exécution | Hermes reçoit les skills de Matt Pocock à chaque passage du rôle hermes_config ; les sessions les ont dans .claude/skills |

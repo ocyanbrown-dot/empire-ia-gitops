@@ -766,6 +766,27 @@
 #   roles:
 #     - artis3n.tailscale.machine
 
+# 19/12 (docs/PLAN_MAILLAGE_PORTABLES.md) : les portables Ubuntu, hors du WireGuard, s'inscrivent par la porte publique
+# (maillage_url_public, group_vars/portables_ubuntu.yml) avec le rôle officiel artis3n.tailscale.machine. Le play
+# commenté ci-dessus reste commenté : vps et tour sont déjà inscrits par 10.77.0.1:8080. Clé lue sur le VPS (slurp
+# délégué), jamais écrite sur le contrôleur. Pannes connues : docs/erreurs_connues/headscale_serveur.md lignes 12 à 16.
+- name: Tailscale sur les portables Ubuntu (inscription par hs.n4yc0.digital)
+  hosts: portables_ubuntu
+  gather_subset: [min]
+  tags: [root, maillage]
+  become: true
+  pre_tasks:
+    - name: Clé d'inscription Headscale lue sur le VPS
+      ansible.builtin.slurp:
+        src: "{{ maillage_cle_fichier }}"
+      delegate_to: vps
+      become: false
+      run_once: true
+      register: maillage_cle_lue
+      no_log: true
+  roles:
+    - artis3n.tailscale.machine
+
 - name: Répartition du travail (Nomad)
   hosts: nomad_serveurs:nomad_clients
   # min + network : un portable Ubuntu est aussi client Nomad ; ses faits gardés en cache 30 min doivent déjà contenir

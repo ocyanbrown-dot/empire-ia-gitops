@@ -32,6 +32,7 @@ Un job ne peut pas porter ce qui fait tourner Nomad ou l'installe.
 | ssh / sshd | toutes | accès d'Ansible (contrôleur de la tour) et d'Ocyan, y compris quand Nomad est en panne |
 | dockerd, containerd | VPS, tour | pilote docker de Nomad : l'agent en dépend |
 | tailscaled, headscale | toutes ; headscale sur le VPS | maillage par lequel les clients parlent au serveur Nomad (100.64.0.0/10) : un job qui le porterait couperait Nomad de lui-même |
+| caddy (porte publique de Headscale, 19/12) | VPS | les portables Ubuntu, hors du WireGuard, entrent dans le maillage par elle (hs.n4yc0.digital) ; un job Nomad ne peut pas porter l'entrée dans Nomad |
 | agent Nomad (nomad.service, tâche planifiée EmpireIA-Nomad) | toutes | Nomad lui-même |
 | ansible-pull (empire-gitops*, empire-gitops-tour*, empire-gitops-racine*) | toutes | pose et met à jour l'agent Nomad et ses réglages ; doit marcher quand Nomad est arrêté |
 

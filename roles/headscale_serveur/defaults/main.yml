@@ -17,3 +17,24 @@ headscale_noms:
   100.64.0.1: vps
   100.64.0.2: tour
   100.64.0.3: portable
+# Identifiant numérique de l'utilisateur « empire » de Headscale (lu le 19/12 : headscale preauthkeys list) ; --user ne
+# prend que l'identifiant depuis 0.26 (juanfont/headscale#2602).
+headscale_utilisateur_id: 1
+# Durée de la clé d'inscription des portables : réutilisable, sans tag, expirée seule (juanfont/headscale#3371, #3370).
+headscale_cle_duree: 24h
+
+# Porte publique de Headscale (19/12, oui d'Ocyan au 443 public ; forme « Caddy 8443 + DNAT » choisie par Ocyan) :
+# Traefik tient *:80 et *:443 du VPS, donc Caddy écoute sur l'adresse publique, port caddy_https_port, et le 443 qui
+# arrive par eth0 lui est renvoyé par une règle DNAT posée et retirée avec caddy.service. Traefik et ses routes (wg0)
+# restent intacts. Pannes connues : docs/erreurs_connues/headscale_serveur.md lignes 2 à 9.
+# renovate: datasource=github-releases depName=caddyserver/caddy extractVersion=^v(?<version>.+)$
+caddy_version: "2.11.9"
+caddy_depot: https://dl.cloudsmith.io/public/caddy/stable
+caddy_nom: "{{ maillage_nom_public }}"
+caddy_adresse_publique: 2.25.133.145
+caddy_interface_publique: eth0
+caddy_https_port: 8443
+# Aucun site HTTP ni défi HTTP-01 : ce port n'est jamais demandé au public (80 jeté sur eth0, tenu par Traefik).
+caddy_http_port: 8780
+# Headscale (listen_addr lu le 19/12) : la porte publique et le WireGuard mènent au même serveur.
+caddy_amont: 10.77.0.1:8080

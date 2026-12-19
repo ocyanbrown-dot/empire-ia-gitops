@@ -113,6 +113,27 @@
   become: true
   when: nomad_classe == 'portable'
 
+# 19/12 (docs/erreurs_connues/headscale_serveur.md, voisines hashicorp/nomad#8169 et #20562) : bind_addr lit l'adresse de
+# tailscale0 ; un portable qui démarre avant tailscaled n'a pas encore cette interface. Ordre natif de systemd ; l'unité
+# officielle de HashiCorp relance Nomad en cas d'échec.
+- name: Portable Linux, Nomad démarre après tailscaled (ordre natif systemd)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nomad.service.d/maillage.conf
+    content: |
+      [Unit]
+      After=tailscaled.service
+      Wants=tailscaled.service
+    mode: "0644"
+  become: true
+  register: nomad_ordre_maillage
+  when: nomad_classe == 'portable'
+
+- name: Portable Linux, systemd relit les compléments de nomad.service
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  become: true
+  when: nomad_ordre_maillage is changed
+
 - name: Portable Linux, arrêt et relance au branchement (règle udev native)
   ansible.builtin.copy:
     dest: /etc/udev/rules.d/99-empire-nomad-secteur.rules

@@ -44,7 +44,7 @@ mesurée par prometheus/node_exporter ★14 053). Une ressource payante passe ap
 
 **L'eau = Nomad** ([R-10]) : un seul pool Prefect `eau`, dont les workers sont des jobs Nomad sans machine imposée ;
 Prefect donne chaque exécution au worker libre, Nomad place les workers et tient lui-même les plafonds de [F-18]
-(VPS 55 % max, tour et portables 85 % max) par la réserve de chaque client. Mesure unique ([F-26]) : la série
+(VPS 55 % max, tour et portable Windows 85 % max, portables Ubuntu 90 % max) par la réserve de chaque client. Mesure unique ([F-26]) : la série
 `machine:cpu_travail:pourcent` de Prometheus, lue par `etat/eau.txt`, l'objectif Sloth `slo/eau.yaml` et la charte.
 
 | Ressource | Comment elle entre dans la réserve | Sait faire |

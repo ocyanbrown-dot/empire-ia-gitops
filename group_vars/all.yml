@@ -5,6 +5,11 @@ dossier_empire: "/home/{{ utilisateur }}/empire-ia"
 # Maillage privé (réseau entre tous les appareils, peu importe où ils sont)
 maillage_url: "http://10.77.0.1:8080"   # Headscale 0.29.8 déjà en service (lu le 15/12, etat/maillage.json)
 maillage_domaine: maillage.empire
+# Porte publique de Headscale (19/12, oui d'Ocyan : Caddy public sur le 443 du VPS) : seuls les appareils hors du
+# WireGuard (portables Ubuntu) s'inscrivent par elle ; server_url et les appareils déjà inscrits gardent maillage_url
+# (docs/erreurs_connues/headscale_serveur.md ligne 4).
+maillage_nom_public: hs.n4yc0.digital
+maillage_url_public: "https://{{ maillage_nom_public }}"
 # Clé d'inscription Headscale (pre-auth key) : fichier sur le VPS seulement, jamais dans Git, droits 600.
 maillage_cle_fichier: "/home/{{ utilisateur }}/.config/empire-ia/headscale_preauth.key"
 # Adresse, sujet et accès de ntfy : fichier sur le VPS seulement, jamais dans Git, lu sur le VPS (slurp), jamais par lookup

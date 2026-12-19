@@ -1,5 +1,15 @@
 ---
-# Portables Ubuntu du père d'Ocyan (à venir) : classe Nomad « portable ». Le rôle nomad y pose le réglage natif de
-# systemd « secteur seulement » (ConditionACPower sur nomad.service, règle udev au branchement et au débranchement), qui
-# remplace le script maison nomad-alimentation retiré le 19/12. Ocyan 18/12 19:23Z : le portable calcule sur secteur.
+# Portables Ubuntu Server 26.04 (empire-ia-portable1, 2, 3 ; 19/12, docs/PLAN_MAILLAGE_PORTABLES.md), poussés depuis la tour.
+ansible_user: godadmin
+# Classe Nomad « portable » : le rôle nomad y pose le réglage natif de systemd « secteur seulement » (ConditionACPower sur
+# nomad.service, règle udev au branchement et au débranchement). Ocyan 18/12 19:23Z : le portable calcule sur secteur.
 nomad_classe: portable
+# Pool default (choix d'Ocyan le 19/12) : aucun job de nomad/jobs ne vise le pool « portable » ; dans ce pool, les
+# portables ne recevraient aucun travail. Ils n'ont rien d'autre à faire.
+nomad_pool: default
+# Plafond CPU 90 % (Ocyan 19/12 : « leur plafond CPU est de 90 %, aucune limite du VPS ne s'y applique »), lu dans
+# eau_plafonds_pct.portables_ubuntu (seule source, [F-26]) par la réserve du client Nomad.
+nomad_machine: portables_ubuntu
+# Inscription par la porte publique (hors du WireGuard). Tous les flags à chaque passage, jamais l'authkey ni les tags
+# (artis3n#30, README ; docs/erreurs_connues/headscale_serveur.md ligne 14).
+tailscale_args: "--login-server={{ maillage_url_public }} --hostname={{ maillage_nom | default(inventory_hostname) }}"

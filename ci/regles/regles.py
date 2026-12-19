@@ -423,7 +423,8 @@ def t_mise_en_service_complete(racine):
 
 PHRASE_F18 = "La charge du CPU de la tour peut monter à 85"
 PHRASE_F29 = "on monte la limite permise a 55% pour le vps"
-PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85}  # VPS à 55 % depuis le 19/12 16:37Z ([F-18])
+PHRASE_PORTABLES_UBUNTU = "leur plafond CPU est de 90 %"
+PLAFONDS_F18 = {"vps": 55, "tour": 85, "portable": 85, "portables_ubuntu": 90}  # VPS 55 % le 19/12 16:37Z, portables Ubuntu 90 % le 19/12 20:40Z
 
 
 def t_plafonds_eau(racine):
@@ -431,7 +432,7 @@ def t_plafonds_eau(racine):
     consignes sont citées dans FOCUS.md et RAPPELS.md, et le rôle eau porte exactement ces plafonds (eau_plafonds_pct)."""
     fautes = []
     for doc in ("docs/FOCUS.md", "docs/RAPPELS.md"):
-        for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z")):
+        for phrase, quand in ((PHRASE_F18, "18/12 19:23Z"), (PHRASE_F29, "19/12 16:37Z"), (PHRASE_PORTABLES_UBUNTU, "19/12 20:40Z")):
             if phrase not in lire(racine, doc).replace("\n  ", " ").replace("\n   ", " "):
                 fautes.append("%s ne cite pas les plafonds d'Ocyan du %s (« %s »)" % (doc, quand, phrase))
     try:
@@ -735,7 +736,9 @@ RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles re
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
 # (ce qui fait tourner Nomad lui-même) et les pièces maison en attente de leur remplaçant (citée par son issue).
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
-RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+# caddy.service (19/12) : porte publique de Headscale, par laquelle les portables Ubuntu rejoignent le maillage dont
+# Nomad dépend (docs/NOMAD_PARTOUT.md, A).
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")

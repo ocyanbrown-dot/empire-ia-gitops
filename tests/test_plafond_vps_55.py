@@ -16,7 +16,7 @@ def _lire(chemin):
 
 def test_source_unique_a_55():
     d = yaml.safe_load(_lire("roles/eau/defaults/main.yml"))
-    assert d["eau_plafonds_pct"] == {"vps": 55, "tour": 85, "portable": 85}
+    assert d["eau_plafonds_pct"] == {"vps": 55, "tour": 85, "portable": 85, "portables_ubuntu": 90}
 
 
 def test_mots_d_ocyan_dans_focus_et_rappels():
