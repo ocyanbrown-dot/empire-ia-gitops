@@ -72,6 +72,11 @@ nomad_unites_remplacees:
 # joint par le maillage. Lu par graphiti_tour (tour) et par hermes_config (VPS, qui le donne à Hermes).
 graphiti_hote: "100.64.0.2"
 graphiti_port: 8020
+# Serveur MCP du projet Prometheus (prometheus/prometheus-mcp, fiche 585, oui d'Ocyan 19/12 16:01Z) : job Nomad
+# prometheus-mcp sur la tour, à côté de Prometheus, joint par le maillage. Lu par hermes_config (Hermes du VPS) et
+# gatus_preuves (sonde prometheus-mcp).
+prometheus_mcp_hote: "100.64.0.2"
+prometheus_mcp_port: 8021
 # Bout tour du tunnel glm-vers-tour (host_vars/vps.yml) : agentgateway du VPS (127.0.0.1:5798) vu de la tour.
 graphiti_glm_port_tour: 25798
 # Bout tour du tunnel ntfy-vers-tour (host_vars/vps.yml) : ntfy du VPS vu de la tour. Le canari ntfy et Alertmanager de la

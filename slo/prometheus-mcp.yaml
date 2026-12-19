@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, fiche 585 (serveur MCP du projet Prometheus).
+version: prometheus/v1
+service: prometheus-mcp
+labels:
+  proprietaire: ocyan
+slos:
+  - name: prometheus-mcp-outils-reussis
+    objective: 99.0
+    description: Part des appels d'outils MCP (questions de Hermes sur les mesures) que le serveur a servis sans échec,
+      comptés par Prometheus sur la mesure du serveur.
+    sli:
+      events:
+        # Le compteur d'échecs n'existe qu'après le premier échec : « or vector(0) » donne 0 échec avant. Une fenêtre
+        # sans appel n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        error_query: >-
+          (sum(increase(prom_mcp_tool_calls_failed_total{job="prometheus-mcp"}[{{.window}}])) or vector(0))
+        total_query: >-
+          sum(increase(prom_mcp_tool_call_duration_seconds_count{job="prometheus-mcp"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetPrometheusMcpOutilsReussis
+      labels:
+        objectif: prometheus-mcp
+      annotations:
+        summary: 'SLO serveur MCP Prometheus : trop d''appels d''outils en échec, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

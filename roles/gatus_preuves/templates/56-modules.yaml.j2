@@ -31,6 +31,14 @@ endpoints:
 {% for service in gatus_modules_services_nomad %}
       - "[BODY] == pat(*\"ServiceName\":\"{{ service }}\"*)"
 {% endfor %}
+  # Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp, tour) : sa propre mesure
+  # prom_mcp_server_ready vaut 1 quand le transport MCP est monté. Prouve RÉPOND ; le travail se lit dans l'objectif de
+  # Sloth slo/prometheus-mcp.yaml (appels d'outils réussis).
+  - name: prometheus-mcp
+    group: modules
+    url: "{{ gatus_modules_prometheus_mcp_url }}/metrics"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY] == pat(*prom_mcp_server_ready 1*)"]
 {% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
   # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
   # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.
