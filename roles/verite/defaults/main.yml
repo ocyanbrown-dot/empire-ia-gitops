@@ -236,7 +236,7 @@ verite_niveaux_requetes:
   # Règle 11 (Ocyan 19/12 06:14Z) : ce qui retient chaque module sous EN SERVICE, lu et jamais supposé.
   preuves_fausses: 'empire:preuve:ok == 0'
   budgets: 'slo:period_error_budget_remaining:ratio'
-  envois_rates: 'sum by (receiver, integration) (increase(alertmanager_notifications_failed_total[6h]))'
+  envois_rates: 'sum by (receiver_name, integration, reason) (increase(alertmanager_notifications_failed_total[6h])) > 0'
   appels_github: 'sum by (api, status) (increase(github_api_requests_total[6h]))'
 
 # Squelette (Ocyan 17/12 13:20) : route webhook « alertes » de Hermes, sur l'adresse du maillage du VPS (comme

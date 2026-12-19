@@ -114,7 +114,7 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
   budget d'erreur restant de {{ r.metric.sloth_service }}/{{ r.metric.sloth_slo }} : {{ '%.1f' | format((r.value[1] | float) * 100) }} %
 {%   endfor %}
 {%   for r in (lus.envois_rates.json | default({})).get('data', {}).get('result', []) %}
-  envois ratés par Alertmanager en 6 h, récepteur {{ r.metric.receiver | default('?') }} ({{ r.metric.integration | default('?') }}) : {{ '%.0f' | format(r.value[1] | float) }}
+  envois ratés par Alertmanager en 6 h, récepteur {{ r.metric.receiver_name | default('?') }} ({{ r.metric.integration | default('?') }}, {{ r.metric.reason | default('?') }}) : {{ '%.0f' | format(r.value[1] | float) }}
 {%   endfor %}
 {%   for r in (lus.appels_github.json | default({})).get('data', {}).get('result', []) %}
   appels à GitHub d'alertmanager-to-github en 6 h, {{ r.metric.api | default('?') }} statut {{ r.metric.status | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
