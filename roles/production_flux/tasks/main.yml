@@ -7,12 +7,24 @@
     state: directory
     mode: "0755"
 
-- name: Flux « reel » et son déployeur, même fichier sur chaque machine
+- name: Flux « reel », même fichier sur chaque machine
   ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ production_flux_dossier }}/{{ item }}"
+    src: flux_reel.py
+    dest: "{{ production_flux_dossier }}/flux_reel.py"
     mode: "0755"
-  loop: [flux_reel.py, deployer_flux.py]
+
+# Ocyan 19/12 17:56Z (zéro maison) : déployeur maison deployer_flux.py retiré (historique Git) ; prefect.yaml le remplace.
+- name: Copie de deployer_flux.py retirée de la machine
+  ansible.builtin.file:
+    path: "{{ production_flux_dossier }}/deployer_flux.py"
+    state: absent
+
+- name: Déploiements de la chaîne Reel au format officiel de Prefect (prefect.yaml)
+  ansible.builtin.template:
+    src: prefect.yaml.j2
+    dest: "{{ production_flux_dossier }}/prefect.yaml"
+    mode: "0644"
+  register: production_flux_prefect_yaml
 
 - name: Python de Prefect (celui du worker), lu sur la machine
   ansible.builtin.shell: |
@@ -33,15 +45,14 @@
   failed_when: production_flux_essai.rc != 0 or 'FLUX_OK' not in production_flux_essai.stdout
   when: not ansible_check_mode
 
-- name: Déploiement de l'étape sur la file de cette machine dans le pool « eau » (et la file commune depuis la tour)
+- name: Déploiements posés par la commande officielle (prefect deploy --all ; horaire du Reel compris sur le VPS)
   ansible.builtin.command:
-    argv: "{{ [production_flux_python.stdout, 'deployer_flux.py', '--pool', prefect_pool, '--file', prefect_file, '--dossier', production_flux_dossier]
-              + (['--commune', prefect_file_commune] if prefect_file == 'tour' else []) }}"
+    argv: ["{{ production_flux_prefect }}", --no-prompt, deploy, --all, --prefect-file, prefect.yaml]
     chdir: "{{ production_flux_dossier }}"
   environment:
     PREFECT_API_URL: "{{ production_flux_api }}"
   register: production_flux_deploi
-  changed_when: "'DEPLOI etape/' in production_flux_deploi.stdout"
+  changed_when: production_flux_prefect_yaml.changed
   when: production_flux_deployer | bool and not ansible_check_mode
 
 - name: Partie VPS (flux lancé par Hermes, contrôle des visages, appels répétés, sondes, plan)
@@ -128,7 +139,7 @@
         src: "hermes/{{ item }}"
         dest: "{{ ansible_facts.env.HOME }}/.hermes/scripts/{{ item }}"
         mode: "0755"
-      loop: [chaine_reel_lancer.sh, chaine_reel_rouges.sh, squelette_compte.sh]
+      loop: [chaine_reel_rouges.sh, squelette_compte.sh]
       when: production_flux_hermes | bool
 
     - name: Tâches cron d'Hermes déjà là ?
@@ -143,24 +154,13 @@
       check_mode: false
       when: production_flux_hermes | bool
 
-    - name: Hermes lance la chaîne chaque jour (script sans modèle)
-      ansible.builtin.command:
-        argv:
-          - "{{ production_flux_hermes_bin }}"
-          - cron
-          - create
-          - "{{ production_flux_heure }}"
-          - --name
-          - chaine-reel-lancer
-          - --script
-          - chaine_reel_lancer.sh
-          - --no-agent
-          - --timezone
-          - America/Toronto
-          - --deliver
-          - local
-      changed_when: true
-      when: production_flux_hermes | bool and not ansible_check_mode and 'chaine-reel-lancer' not in production_flux_cron.stdout.split()
+    # Ocyan 19/12 17:56Z : la chaîne Reel part chaque jour par l'horaire de son déploiement Prefect (prefect.yaml) ; la
+    # tâche chaine-reel-lancer de Hermes et son script sont retirés (production_flux_retirees, historique Git).
+    - name: Script chaine_reel_lancer.sh retiré de Hermes
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.hermes/scripts/chaine_reel_lancer.sh"
+        state: absent
+      when: production_flux_hermes | bool
 
     - name: Hermes compte chaque heure les appels de modèle et la part en code (script sans modèle, etat/squelette.txt)
       ansible.builtin.command:

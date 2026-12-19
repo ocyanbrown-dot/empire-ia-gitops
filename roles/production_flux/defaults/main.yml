@@ -24,7 +24,9 @@ production_flux_pauses: [heartbeat-ame, approfondissement]
 # Oui d'Ocyan 19/12 16:01Z (« je dis oui aux deux ») : tâches maison déjà en pause, retirées de Hermes (hermes cron
 # remove, commande officielle) ; leur travail est fait par la sonde Gatus charte-chargee, Conftest en CI et le kanban
 # de Hermes (issue #19). Leur définition reste dans l'historique Git de ce rôle.
-production_flux_retirees: [audit-doctrine-integrite, strangler-executeur]
+# Ocyan 19/12 17:56Z (zéro maison, chaîne Reel comprise) : chaine-reel-lancer remplacée par l'horaire du déploiement
+# Prefect « reel/quotidien » (templates/prefect.yaml.j2).
+production_flux_retirees: [audit-doctrine-integrite, strangler-executeur, chaine-reel-lancer]
 # Oui d'Ocyan 19/12 16:01Z (« je dis oui a tout ») : outil d'un jour du 13/11 (copie une commande JSON en gardant un
 # Reel), rangé dans l'archive du savoir, plus appelé par rien. Retiré ; l'historique de ~/empire-ia le garde.
 production_flux_fichiers_retires: ["sources/or/ai-ugc/Grace Blair Studio/daily-packs/faire-un-reel.py"]

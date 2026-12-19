@@ -60,7 +60,6 @@
   loop:
     - {src: prefect_worker/files/canari_prefect.py, dest: canari\canari_prefect.py}
     - {src: production_flux/files/flux_reel.py, dest: flux\flux_reel.py}
-    - {src: production_flux/files/deployer_flux.py, dest: flux\deployer_flux.py}
   loop_control: {label: "{{ item.dest }}"}
 
 # Eau (coordination 18/12 17:19Z) : vrai travail récurrent du portable, la recherche de secrets par TruffleHog dans
@@ -122,6 +121,36 @@
 
 # Même code que le worker de la tour : déploiement sur la file de cette machine. Serveur injoignable : rien de déployé,
 # la sonde Gatus prefect-worker-portable reste rouge et le passage suivant réessaie.
+# Ocyan 19/12 17:56Z (zéro maison) : le déployeur maison deployer_flux.py est retiré ; l'étape est déclarée dans
+# prefect.yaml (même gabarit que le rôle production_flux) et posée par « prefect deploy --all ». Chemin en barres
+# obliques : YAML lit les barres inverses comme des échappements, Python accepte les deux sous Windows.
+- name: Déployeur maison retiré du portable (historique Git)
+  ansible.windows.win_file:
+    path: "{{ prefect_portable_dossier }}\\flux\\deployer_flux.py"
+    state: absent
+
+- name: Étape de la file portable au format officiel de Prefect (prefect.yaml)
+  ansible.windows.win_template:
+    src: "{{ role_path }}/../production_flux/templates/prefect.yaml.j2"
+    dest: "{{ prefect_portable_dossier }}\\flux\\prefect.yaml"
+  vars:
+    production_flux_dossier: >-
+      {{ (prefect_portable_dossier ~ '/flux') | replace('\\', '/') }}
+    prefect_pool: "{{ prefect_portable_pool }}"
+    prefect_file: "{{ prefect_portable_file }}"
+    prefect_file_commune: commun
+    production_flux_heure: "30 5 * * *"
+
+- name: Étape posée par la commande officielle (prefect deploy --all)
+  ansible.windows.win_command:
+    argv: ["{{ prefect_portable_env }}\\outils\\prefect\\Scripts\\prefect.exe", --no-prompt, deploy, --all,
+           --prefect-file, prefect.yaml]
+    chdir: "{{ prefect_portable_dossier }}\\flux"
+  environment:
+    PREFECT_API_URL: "{{ prefect_portable_api_url }}"
+  changed_when: false
+  when: portable_prefect_serveur.status_code | default(0) == 200
+
 - name: Déploiement du canari et de l'étape sur la file portable
   ansible.windows.win_command:
     argv: "{{ [prefect_portable_env ~ '\\outils\\prefect\\Scripts\\python.exe'] + item.argv }}"
@@ -131,8 +160,6 @@
   loop:
     - {dossier: canari, argv: [canari_prefect.py, --deployer, --pool, "{{ prefect_portable_pool }}", --file,
                                "{{ prefect_portable_file }}", --dossier, "{{ prefect_portable_dossier }}\\canari"]}
-    - {dossier: flux, argv: [deployer_flux.py, --pool, "{{ prefect_portable_pool }}", --file, "{{ prefect_portable_file }}",
-                             --dossier, "{{ prefect_portable_dossier }}\\flux"]}
   loop_control: {label: "{{ item.argv[0] }}"}
   register: portable_prefect_deploi
   changed_when: false
