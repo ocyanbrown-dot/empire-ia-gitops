@@ -88,17 +88,19 @@
         echo "--- job prefect-worker"
         nomad job status -address=http://{{ nomad_serveur_adresse }}:4646 prefect-worker 2>&1
         # Ocyan 19/12 04:39Z (un serveur Nomad par appareil) : Nomad demande moins de 10 ms entre serveurs ; latence du
-        # maillage tour vers VPS lue dans Prometheus (blackbox icmp), en secondes, avant d'activer les serveurs.
+        # maillage tour vers VPS lue dans Prometheus (blackbox icmp), en secondes, lue avant toute activation des serveurs.
         echo "--- serveurs Nomad (nomad server members)"
         nomad server members -address=http://{{ nomad_serveur_adresse }}:4646 2>&1
         echo "--- latence du maillage tour -> VPS, secondes (Prometheus, blackbox icmp : dernière, p50 et p99 sur 1 h)"
-        for q in 'probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}' \
-                 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])' \
-                 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'; do
+        for q in "$Q_RTT" "$Q_RTT_P50" "$Q_RTT_P99"; do
           echo "$q"
-          curl -s --max-time 10 --get "http://127.0.0.1:{{ prometheus_port | default(9095) }}/api/v1/query" \
-            --data-urlencode "query=$q" 2>&1 | head -c 400; echo
+          curl -s --max-time 10 --get "$PROM_URL/api/v1/query" --data-urlencode "query=$q" 2>&1 | head -c 400; echo
         done
+      environment:
+        PROM_URL: "http://127.0.0.1:{{ prometheus_port | default(9095) }}"
+        Q_RTT: 'probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}'
+        Q_RTT_P50: 'quantile_over_time(0.5, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
+        Q_RTT_P99: 'quantile_over_time(0.99, probe_icmp_duration_seconds{job="icmp_maillage",phase="rtt"}[1h])'
       register: gitops_controleur_nomad_serveur
       timeout: 60
       changed_when: false
