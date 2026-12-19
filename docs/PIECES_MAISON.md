@@ -177,6 +177,9 @@ RÉPOND ou TROU) vient du motif du tableau ci-dessus, jamais de cette liste.
 | ~/empire-ia/porte/tests/sentinelle_porte.sh | vps | garde de la porte 5799 toutes les 5 min (2,5 % du VPS) | porte-sentinelle.timer, porte-sentinelle.service | Ocyan 18/12 « Oui aux deux » ; remplacée par Gatus 55-porte.yaml et Falco (coffre, sorties directes) |
 | fichier d'unité ~/.config/systemd/user/prefect-worker-claude-tache.service | vps | 2e worker Prefect, hors dépôt et hors Nomad (pool claude-tache, issue #217) ; arrêté par la PR #269 | prefect-worker-claude-tache.service | oui écrit d'Ocyan 19/12 07:04Z ; remplacé par le job Nomad prefect-worker |
 | ligne `"9": "l09-trace-phoenix"` de ~/empire-ia/vole/lot-1-10/pointer.sh | vps | vérification de Phoenix, retiré le 16/12 (registre 62) | aucune (unité lot-1-10-pointer déjà retirée) | oui écrit d'Ocyan 19/12 07:04Z ; Langfuse remplace Phoenix |
+| ~/.local/libexec/empire-ia/eau_cause.py (dépôt : roles/eau_top/files/eau_cause.py) | vps, tour | CPU par groupe d'unités systemd sur 30 min, pointes de 5 min (etat/eau_cause_*.txt, etat/eau_pointes_*.txt) | aucune (la minuterie empire-eau-cause garde la lecture du swap) | oui écrit d'Ocyan 19/12 16:01Z (« Donc oui ») ; remplacé par cAdvisor, règle service_systemd:cpu:coeurs (#19) |
+| tâches cron de Hermes `audit-doctrine-integrite` et `strangler-executeur` (en pause depuis le 17/12) | vps | contrôle de la doctrine ; retrait et remplacement des pièces maison | aucune (hermes cron remove) | oui écrit d'Ocyan 19/12 16:01Z (« je dis oui aux deux ») ; remplacées par la sonde Gatus charte-chargee, Conftest en CI et le kanban de Hermes |
+| ~/empire-ia/sources/or/ai-ugc/Grace Blair Studio/daily-packs/faire-un-reel.py | vps | outil d'un jour du 13/11 (copie une commande JSON en gardant un Reel) | aucune | oui écrit d'Ocyan 19/12 16:01Z (« je dis oui a tout ») ; plus appelé, aucun remplaçant nécessaire |
 
 Ce que porte-sentinelle faisait et qui n'a pas encore de remplaçant officiel posé (TROU) : la recherche des valeurs
 des clés dans ~360 000 fichiers (son point R1 b). Remplaçant prévu : gitleaks ou TruffleHog une fois par jour, Nice 19.
@@ -202,11 +205,11 @@ pas repointé vers les sondes Gatus de la porte.
   e13a8006 de ~/empire-ia, archive 8e5182ef) ; la tâche échouait à chaque passage (« Script not found »). Son travail
   (vérifier que la doctrine déployée est intègre) est fait par des modules officiels : Conftest en CI
   (ci/verifs.sh, à chaque commit) et la sonde Gatus charte-chargee. Le registre (ligne 140) propose aussi
-  `ansible-pull --check`. Réglage : `production_flux_pauses`.
+  `ansible-pull --check`. RETIRÉE le 19/12 (oui d'Ocyan 16:01Z) : `production_flux_retirees`.
 - `strangler-executeur` (tâche cron de Hermes avec modèle, toutes les 4 h) : en pause le 17/12. Il retire ou remplace
   les pièces maison (migration_strangler.md), le même travail que le lot zéro maison et la session Pièces ; deux
   exécuteurs ne travaillent jamais sur la même chose. Dernier travail réel : 17/12 12:05, 1 fichier retiré
-  (verif_modele_wow.py). Registre ligne 143 : « retirer », proposé par Claude. Réglage : `production_flux_pauses`.
+  (verif_modele_wow.py). Registre ligne 143 : « retirer ». RETIRÉE le 19/12 (oui d'Ocyan 16:01Z) : `production_flux_retirees`.
 - Crochets de Hermes `~/.hermes/agent-hooks/` (jev_pre_llm.py, jev_routes.py, garde_main.py, contexte_distille.py) :
   pièces maison encore actives que l'inventaire zéro maison n'a pas vues (`amorcage/pieces_maison.py` ne lit pas ce
   dossier). Remplaçants au registre : Honcho (mémoire de Hermes), skills de Hermes (routes), Guardrails AI (ligne 335).

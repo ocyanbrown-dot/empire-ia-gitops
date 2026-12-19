@@ -1,9 +1,11 @@
 # Géré par Ansible (empire-ia-gitops, rôle eau_top). Ne pas modifier à la main : modifier le dépôt.
 [Unit]
-Description=L'eau : qui consomme le CPU de {{ inventory_hostname }} sur 30 min (comptabilité CPU de systemd)
+Description=L'eau : qui tient le swap de {{ inventory_hostname }} (lecture seule)
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 %h/.local/libexec/empire-ia/eau_cause.py --machine {{ inventory_hostname }}
+# eau_cause.py (CPU par unité systemd sur 30 min) retiré le 19/12 sur le oui d'Ocyan (« Donc oui ») : cAdvisor le
+# remplace (règle service_systemd:cpu:coeurs de Prometheus, issue #19). Seule la lecture du swap reste, ci-dessous.
+ExecStart=/bin/true
 Nice=19
 CPUWeight=20
 TimeoutStartSec=90

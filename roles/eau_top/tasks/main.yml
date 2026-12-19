@@ -21,10 +21,11 @@
   delegate_to: vps
   changed_when: false
 
-# 17/12 (fil de l'eau) : un instantané ps ne dit pas qui pèse sur 30 minutes. systemd compte déjà le CPU de chaque unité
-# (cgroups) et écrit au journal ce qu'a consommé chaque unité terminée : eau_cause.py en fait la somme par groupe
-# d'unités sur 30 min -> etat/eau_cause_<machine>.txt. C'est la mesure qui dit quoi déplacer.
-- name: Dossiers du relevé de la cause
+# eau_cause.py (pièce maison : CPU par groupe d'unités systemd sur 30 min -> etat/eau_cause_<machine>.txt) retiré le 19/12
+# sur le oui d'Ocyan (« règle moi ça. Et en autant que ya pas de homemade et que du officiel [...] Donc oui ») : cAdvisor
+# (job Nomad cadvisor, module 368) mesure la même chose, lue par la règle service_systemd:cpu:coeurs de Prometheus
+# (issue #19). Le script et ses relevés figés sont retirés des machines ; l'historique Git garde le code.
+- name: Dossiers du relevé du swap
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -35,11 +36,17 @@
     - "{{ ansible_facts.env.HOME }}/empire-ia/etat"
   check_mode: false
 
-- name: Script de la cause (comptabilité CPU de systemd, par unité)
-  ansible.builtin.copy:
-    src: eau_cause.py
-    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py"
-    mode: "0755"
+- name: Script eau_cause.py retiré de la machine (remplacé par cAdvisor)
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py"
+    state: absent
+
+- name: Relevés figés de eau_cause.py retirés (un indicateur figé est périmé)
+  ansible.builtin.file:
+    path: "{{ dossier_empire }}/etat/{{ item }}_{{ inventory_hostname }}.txt"
+    state: absent
+  loop: [eau_cause, eau_pointes]
+  delegate_to: vps
 
 # Sur chaque machine (VPS 19/12 04:46Z ; tour 19/12 06:13Z : swap à 99,9 %, etat/swap_tour.txt figé depuis le 18/12), en
 # lecture seule, toutes les 5 min par la minuterie eau-cause.
@@ -49,15 +56,7 @@
     dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/swap_cause.py"
     mode: "0755"
 
-- name: Essai du script de la cause sans systemd
-  ansible.builtin.command:
-    argv: [/usr/bin/python3, "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/eau_cause.py", --tester]
-  register: eau_cause_essai
-  changed_when: false
-  failed_when: eau_cause_essai.rc != 0 or 'CAUSE_OK' not in eau_cause_essai.stdout
-  when: not ansible_check_mode
-
-- name: Unités du relevé de la cause (toutes les 5 minutes, Nice 19)
+- name: Unités du relevé du swap (toutes les 5 minutes, Nice 19)
   ansible.builtin.template:
     src: "eau-cause.{{ item }}.j2"
     dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/empire-eau-cause.{{ item }}"
@@ -65,7 +64,7 @@
   loop: [service, timer]
   register: eau_cause_unites
 
-- name: Minuterie du relevé de la cause active
+- name: Minuterie du relevé du swap active
   ansible.builtin.systemd_service:
     name: empire-eau-cause.timer
     scope: user
@@ -74,24 +73,8 @@
     daemon_reload: "{{ eau_cause_unites.changed }}"
   when: not (ansible_check_mode and eau_cause_unites.changed)
 
-- name: Cause relevée sur la tour (lue pour être recopiée sur le VPS)
-  ansible.builtin.slurp:
-    src: "{{ ansible_facts.env.HOME }}/empire-ia/etat/eau_cause_{{ inventory_hostname }}.txt"
-  register: eau_cause_tour
-  failed_when: false
-  when: inventory_hostname != 'vps'
-
-- name: Cause de la tour recopiée sur le VPS (etat/eau_cause_tour.txt)
-  ansible.builtin.copy:
-    content: "{{ eau_cause_tour.content | b64decode }}"
-    dest: "{{ dossier_empire }}/etat/eau_cause_{{ inventory_hostname }}.txt"
-    mode: "0644"
-  delegate_to: vps
-  changed_when: false
-  when: inventory_hostname != 'vps' and (eau_cause_tour.content | default('')) | length > 0
-
 # Swap de la tour : la minuterie le pousse sur le VPS toutes les 5 min (clé du contrôleur) ; recopié aussi à chaque
-# passage, comme la cause du CPU, pour qu'il arrive même sans cette clé.
+# passage, pour qu'il arrive même sans cette clé.
 - name: Swap relevé sur la tour (lu pour être recopié sur le VPS)
   ansible.builtin.slurp:
     src: "{{ ansible_facts.env.HOME }}/empire-ia/etat/swap_{{ inventory_hostname }}.txt"
