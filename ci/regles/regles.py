@@ -762,6 +762,42 @@ def t_hors_nomad_exception(racine):
 
 
 SOURCE_PLAFONDS = "roles/eau/defaults/main.yml"
+def _taches_a_plat(taches):
+    """Tâches d'un fichier de tâches Ansible, blocs, rescue et always déroulés."""
+    for t in taches or []:
+        if not isinstance(t, dict):
+            continue
+        yield t
+        for cle in ("block", "rescue", "always"):
+            yield from _taches_a_plat(t.get(cle))
+
+
+def t_masque_unite_posee(racine):
+    """[R-20] CAPA du 19/12 07:44Z : systemd masque une unité par un lien vers /dev/null dans /etc/systemd/system ; une
+    unité que le rôle pose lui-même dans /etc/systemd/system ne peut pas être masquée (« File ... already exists ») et
+    le passage root échoue. Une unité posée par un rôle se désactive (enabled: false) et s'arrête, jamais masked."""
+    fautes = []
+    for f in sorted(glob.glob(os.path.join(racine, "roles", "*", "tasks", "*.yml"))):
+        try:
+            taches = list(_taches_a_plat(yaml.safe_load(open(f, encoding="utf-8"))))
+        except yaml.YAMLError:
+            continue
+        posees = set()
+        for t in taches:
+            for mod in ("ansible.builtin.template", "ansible.builtin.copy", "template", "copy"):
+                dest = str((t.get(mod) or {}).get("dest", "")) if isinstance(t.get(mod), dict) else ""
+                if dest.startswith("/etc/systemd/system/") and dest.count("/") == 4:
+                    posees.add(dest.rsplit("/", 1)[1])
+        for t in taches:
+            for mod in ("ansible.builtin.systemd_service", "ansible.builtin.systemd", "systemd_service", "systemd"):
+                m = t.get(mod)
+                if isinstance(m, dict) and m.get("masked") is True and str(m.get("name", "")) in posees:
+                    fautes.append("%s : « %s » masque %s, que le rôle pose dans /etc/systemd/system (systemd refuse : "
+                                  "désactiver et arrêter, jamais masquer) [R-20]"
+                                  % (os.path.relpath(f, racine), t.get("name", "?"), m.get("name")))
+    return fautes
+
+
 def t_nomad_serveurs_impair(racine):
     """Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : un seul cluster Nomad. Doc officielle (Consensus
     Protocol) : 2 serveurs ne tolèrent aucune panne et demandent les deux pour le quorum, pire qu'un seul ; 4 n'en
@@ -1219,6 +1255,7 @@ TESTS = {
     "hors_nomad_exception": t_hors_nomad_exception,
     "nomad_reglages": t_nomad_reglages,
     "nomad_serveurs_impair": t_nomad_serveurs_impair,
+    "masque_unite_posee": t_masque_unite_posee,
     "portable_pause": t_portable_pause,
     "nomad_reserve": t_nomad_reserve,
     "preuve_chevauche": t_preuve_chevauche,
@@ -1283,6 +1320,14 @@ def fiche_sans_comparaison(r):
     open(p, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1))
 
 
+def unite_posee_masquee(r):
+    d = os.path.join(r, "roles", "essai_masque", "tasks")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "main.yml"), "w", encoding="utf-8").write(
+        "- name: Unité\n  ansible.builtin.template:\n    src: x.service.j2\n    dest: /etc/systemd/system/x.service\n"
+        "- name: Masquée\n  ansible.builtin.systemd_service:\n    name: x.service\n    masked: true\n")
+
+
 FIXTURES_PY = [
     ("meilleur_du_marche", "fiche nouvelle sans comparaison du marché", fiche_sans_comparaison),
     ("meilleur_du_marche", "mots d'Ocyan de [R-25] retirés",
@@ -1317,6 +1362,7 @@ FIXTURES_PY = [
      remplacer("docs/RAPPELS.md", "EN SERVICE de base base base", "plus tard")),
     ("hors_nomad_exception", "nouveau service systemd posé hors Nomad sans exception",
      ajouter_fichier("roles/role_hors_nomad/templates/travail.service.j2", "[Service]\n")),
+    ("masque_unite_posee", "rôle qui masque l'unité qu'il pose dans /etc/systemd/system", unite_posee_masquee),
     ("nomad_serveurs_impair", "deux serveurs Nomad (aucune panne tolérée)",
      remplacer("inventory/hosts.yml", "    nomad_serveurs:\n      hosts:\n        tour:\n",
                "    nomad_serveurs:\n      hosts:\n        tour:\n        vps:\n")),

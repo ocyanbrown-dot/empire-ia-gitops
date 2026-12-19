@@ -72,9 +72,10 @@ def test_role_bascule_seulement_si_le_job_sert():
     noms = [x["name"] for x in taches()]
     garde = p["Falcosidekick actif et lancé au démarrage (le job Nomad n'existe pas encore)"]
     assert "not fsk_job_present" in garde["when"]
-    masque = p["Unité falcosidekick désactivée et masquée (le job Nomad est la seule source)"]
-    assert masque["ansible.builtin.systemd_service"]["masked"] is True
-    assert "(fsk_job_sert.status | default(0)) == 200" in masque["when"]
+    arret = p["Unité falcosidekick désactivée et arrêtée (le job Nomad est la seule source)"]
+    assert arret["ansible.builtin.systemd_service"]["enabled"] is False
+    assert "masked" not in arret["ansible.builtin.systemd_service"]
+    assert "(fsk_job_sert.status | default(0)) == 200" in arret["when"]
     reprise = p["Le job falcosidekick ne sert pas ici, l'unité reprend (réessai au passage suivant)"]
     assert reprise["ansible.builtin.systemd_service"]["state"] == "started"
     assert "(fsk_job_sert.status | default(0)) != 200" in reprise["when"]
