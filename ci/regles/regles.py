@@ -1101,6 +1101,52 @@ def t_charte_v2(racine):
             fautes.append("règle 8 : niveau %s sans sa preuve ou son exemple" % nom)
     if "les valeurs EN SERVICE ne doivent pas être écrite par personne" not in re.sub(r"\s+", " ", lire(racine, "docs/RAPPELS.md")):
         fautes.append("docs/RAPPELS.md : règle [R-24] (mots d'Ocyan du 19/12 03:51Z) absente")
+    return fautes + pousse_en_service(racine, fiches, regles, charte)
+
+
+def rendre_alertmanager(racine):
+    """alertmanager.yml rendu comme Ansible le rend, avec ntfy et Hermes branchés (toutes les routes présentes)."""
+    import jinja2
+    gabarit = lire(racine, "roles/verite/templates/alertmanager.yml.j2")
+    return yaml.safe_load(jinja2.Environment(trim_blocks=True).from_string(gabarit).render(
+        verite_ntfy={"url": "http://n", "topic": "t", "user": "", "mdp": ""}, verite_ntfy_tour="http://n",
+        verite_hermes_webhook_jeton="j", verite_hermes_webhook_url="http://h", verite_issues_port=9096,
+        verite_issues_depot="o/r"))
+
+
+def pousse_en_service(racine, fiches, regles, charte):
+    """Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
+    un module ») : tout module décidé sous EN SERVICE a son issue, ouverte et fermée par Alertmanager, sans personne."""
+    fautes = []
+    if "EN SERVICE est le seul niveau où l'on arrête de pousser un module" not in charte:
+        fautes.append("règle 11 : docs/CHARTE_STATUTS.md ne dit pas qu'EN SERVICE est le seul arrêt")
+    alerte = [r for r in regles if r.get("alert") == "ModuleSousEnService"]
+    if not alerte or "empire:module:niveau < 5" not in alerte[0]["expr"] or "group_left(session)" not in alerte[0]["expr"]:
+        fautes.append("règle 11 : alerte ModuleSousEnService (niveau < 5, avec sa session) absente")
+    decides = {str(m["numero"]) for m in fiches if m["decision"] == "décidé" and "retire" not in m}
+    sessions = {r["labels"]["numero"] for r in regles if r.get("record") == "empire:module:session"}
+    if sessions != decides:
+        fautes.append("règle 11 : %d modules décidés, %d sessions de poussée" % (len(decides), len(sessions)))
+    try:
+        am = rendre_alertmanager(racine)
+    except Exception as e:  # gabarit illisible : faute, pas plantage
+        return fautes + ["règle 11 : alertmanager.yml.j2 illisible (%s)" % e]
+    routes = am.get("route", {}).get("routes") or []
+    i = next((k for k, r in enumerate(routes) if r.get("matchers") == ['alertname="ModuleSousEnService"']), None)
+    # Avant toute route générale (Hermes pour toute alerte, ntfy) et sans continue : ces quelque 200 alertes ne
+    # partent que vers les issues.
+    generale = next((k for k, r in enumerate(routes) if not any("ModuleSousEnService" in m or "SondeGatusRouge" in m
+                                                               or "Watchdog\"" in m and "!=" not in m
+                                                               for m in r.get("matchers", []))), len(routes))
+    if i is None or i > generale or routes[i].get("receiver") != "issues-github" or routes[i].get("continue") \
+            or routes[i].get("group_by") != ["numero"]:
+        fautes.append("règle 11 : Alertmanager ne donne pas ModuleSousEnService, groupée par numéro, sans continue et "
+                      "avant les routes générales, au récepteur issues-github")
+    recepteurs = {r["name"]: r for r in am.get("receivers", [])}
+    web = (recepteurs.get("issues-github") or {}).get("webhook_configs") or [{}]
+    if "/v1/webhook?owner=" not in web[0].get("url", "") or not web[0].get("send_resolved"):
+        fautes.append("règle 11 : récepteur issues-github sans webhook alertmanager-to-github ou sans send_resolved "
+                      "(l'issue ne se fermerait pas à EN SERVICE)")
     return fautes
 
 def t_fichiers_avant_validation(racine):
@@ -1204,6 +1250,17 @@ FIXTURES_PY = [
                'gatus_results_endpoint_success{name=~\\"prefect-worker.*\\"}')),
     ("charte_v2", "niveau RÉPOND sans son exemple",
      remplacer("docs/CHARTE_STATUTS.md", "   Exemple : Prometheus répond", "   Prometheus répond")),
+    ("charte_v2", "règle 11 : issue jamais fermée à EN SERVICE",
+     remplacer("roles/verite/templates/alertmanager.yml.j2",
+               "/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}\"\n        send_resolved: true",
+               "/v1/webhook?owner={{ verite_issues_depot.split('/')[0] }}&repo={{ verite_issues_depot.split('/')[1] }}\"\n        send_resolved: false")),
+    ("charte_v2", "règle 11 : ModuleSousEnService part aussi sur ntfy et Hermes",
+     remplacer("roles/verite/templates/alertmanager.yml.j2", "      receiver: issues-github\n      group_by: [numero]",
+               "      receiver: issues-github\n      continue: true\n      group_by: [numero]")),
+    ("charte_v2", "règle 11 : la route générale de Hermes passe avant ModuleSousEnService",
+     remplacer("roles/verite/templates/alertmanager.yml.j2", "    - matchers: ['alertname=\"ModuleSousEnService\"']",
+               "    - matchers: ['alertname!=\"Watchdog\"']\n      receiver: ntfy\n      continue: true\n"
+               "    - matchers: ['alertname=\"ModuleSousEnService\"']")),
     ("porte_llm_unique", "décision 3 remise en question dans le plan",
      remplacer("docs/PLAN_MISE_EN_SERVICE.md", "La porte LLM unique : DÉCIDÉ, agentgateway devant, LiteLLM derrière",
                "La porte LLM unique : à trancher")),
