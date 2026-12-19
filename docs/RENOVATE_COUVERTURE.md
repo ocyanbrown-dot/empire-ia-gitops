@@ -1,0 +1,96 @@
+# Couverture de Renovate : chaque module installé par ce dépôt a sa version figée là où Renovate la voit
+
+Décision d'Ocyan (issue #21) : sans version figée et déclarée, aucun outil ne peut dire qu'un correctif officiel existe.
+Ce tableau liste chaque module que les rôles et les jobs Nomad de ce dépôt installent, où sa version est écrite, et si
+Renovate la voit. Il est gardé à jour par tests/test_renovate_couverture.py (chaque module que Renovate voit doit être
+nommé ici ; chaque point d'installation des rôles doit avoir une version vue, ou une exception écrite avec sa raison).
+
+Mis à jour le 19/12 (UTC).
+
+## Compte
+
+| | avant (main du 19/12) | après cette PR |
+|---|---|---|
+| modules installés par les rôles et les jobs Nomad (hors paquets apt) | 47 | 47 |
+| vus par Renovate et montables | **34** | **46** |
+| pas vus | 13 | 1 (falcosidekick) |
+
+Avant : 24 valeurs annotées « # renovate: » trouvées par les motifs de renovate.json, dont 3 que Renovate ne pouvait pas
+monter correctement (HolmesGPT, statsd-exporter, exporteur de Prefect, voir plus bas), plus 13 dépendances lues par les
+gestionnaires intégrés de Renovate (9 paquets pip de requirements-racine.txt, 4 collections de requirements.yml).
+Les actions GitHub des workflows (gestionnaire github-actions) ne sont pas comptées : elles ne sont pas installées sur
+les machines.
+
+## Modules installés par les rôles et les jobs Nomad
+
+« Gestionnaire » : regex = motif customManagers de renovate.json (ligne « # renovate: » juste au-dessus de la valeur) ;
+pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
+
+| module | où la version est écrite | datasource | machines | vu par Renovate | pourquoi |
+|---|---|---|---|---|---|
+| prometheus/prometheus | roles/verite/defaults/main.yml (prometheus_version) | github-releases | tour | oui | regex |
+| prometheus/alertmanager | roles/verite/defaults/main.yml (alertmanager_version) | github-releases | tour | oui | regex |
+| prometheus/blackbox_exporter | roles/verite/defaults/main.yml (blackbox_version) | github-releases | tour | oui | regex |
+| slok/sloth | roles/verite/defaults/main.yml (sloth_version) | github-releases | tour | oui | regex |
+| github/github-mcp-server | roles/coordination_github/defaults/main.yml (github_mcp_version) | github-releases | VPS | oui | regex |
+| onllm-dev/onWatch | roles/onwatch/defaults/main.yml (onwatch_version) | github-releases | VPS | oui | regex |
+| jqlang/jq | roles/hermes_config/defaults/main.yml (jq_version) | github-releases | VPS | oui | regex |
+| rea-agents | roles/hermes_config/defaults/main.yml (hermes_rea_version) | npm | VPS | oui | regex ; le paquet est posé par amorcage/lot8b.sh, le rôle ne fait que le lancer |
+| juanfont/headscale | roles/headscale_serveur/defaults/main.yml (headscale_version) | github-releases | VPS | oui | regex ; l'installation passe par un .deb posé à la main (headscale_deb), pas par cette variable |
+| prefect (PyPI) | roles/prefect_worker/defaults/main.yml (prefect_version) | pypi | tour | oui | regex |
+| uv (PyPI) | roles/prefect_worker/defaults/main.yml (uv_version) | pypi | tour | oui | regex |
+| scrapling | roles/outils_utilisateur/defaults/main.yml (scrapling_version) | pypi | tour | oui | regex |
+| trufflesecurity/trufflehog | roles/outils_utilisateur/defaults/main.yml (trufflehog_version) | github-releases | VPS, tour | oui (**avant : non**) | version écrite dans l'adresse d'une liste ; passée dans une variable annotée, somme liée par trufflehog_sha256_version |
+| benbjohnson/litestream | roles/outils_utilisateur/defaults/main.yml (litestream_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
+| restic/restic | roles/outils_utilisateur/defaults/main.yml (restic_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
+| mitogen (VPS) | roles/ansible_pull/defaults/main.yml (gitops_mitogen_version) | pypi | VPS | oui (**avant : non**) | variable sans ligne « # renovate: » |
+| mitogen (tour) | roles/ansible_pull_tour/defaults/main.yml (ansible_pull_tour_mitogen_version) | pypi | tour | oui (**avant : non**) | variable sans ligne « # renovate: » |
+| @musistudio/claude-code-router | roles/claude_code_router/defaults/main.yml (ccr_version) | npm | VPS (rôle éteint) | oui (**avant : non**) | aucune version (npm prenait la dernière) ; figée à 3.1.6 |
+| hashicorp/nomad (Windows) | roles/portable_windows/defaults/main.yml (nomad_version_windows) | github-releases | portable | oui | regex ; attention : win_unzip garde l'ancien nomad.exe (creates), docs/erreurs_connues/portable_windows.md ligne 3 |
+| prometheus-community/windows_exporter | roles/portable_windows/defaults/main.yml (windows_exporter_version) | github-releases | portable | oui | regex |
+| astral-sh/uv (Windows) | roles/portable_windows/defaults/main.yml (uv_version_portable) | github-releases | portable | oui | regex |
+| prefect (Windows) | roles/portable_windows/defaults/main.yml (prefect_version_portable) | pypi | portable | oui | regex |
+| trufflesecurity/trufflehog (Windows) | roles/portable_windows/defaults/main.yml (trufflehog_version_portable) | github-releases | portable | oui | regex ; somme liée par trufflehog_portable_sha256_version |
+| git-for-windows/git (MinGit) | roles/portable_windows/defaults/main.yml (mingit_version_portable) | github-releases | portable | oui | regex ; somme liée par mingit_portable_sha256_version |
+| tailscale/tailscale (Windows) | roles/portable_windows/defaults/main.yml (tailscale_version_windows) | github-releases | portable | oui (**avant : non**) | « latest » ; figée à 1.106.6 (installée seulement si Tailscale manque) |
+| hashicorp/nomad-autoscaler | nomad/jobs/autoscaler.nomad.hcl (locals, autoscaler_version) | github-releases | tour (job Nomad) | oui (**avant : non**) | version écrite dans l'adresse de l'artefact ; somme liée par autoscaler_sha256_version |
+| zepai/knowledge-graph-mcp | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_mcp) | docker | tour | oui | regex, étiquette@empreinte |
+| falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |
+| ghcr.io/berriai/litellm | roles/passage_litellm/defaults/main.yml (passage_litellm_image) | docker | VPS | oui | regex, étiquette@empreinte |
+| redis | roles/passage_litellm/defaults/main.yml (passage_litellm_image_redis) | docker | VPS | oui | regex ; image qui garde des données : montée approuvée à la main |
+| robustadev/holmes | roles/holmes_garde/defaults/main.yml (holmes_garde_version) | docker | VPS | oui (**avant : non**) | la valeur lue commençait par le nom de l'image (« robustadev/holmes:0.49.0 ») : Renovate ne pouvait pas la monter |
+| prom/statsd-exporter | roles/langfuse_tour/defaults/main.yml (langfuse_tour_statsd_version) | docker | tour | oui (**avant : non**) | empreinte dans une variable à part : Renovate aurait monté l'étiquette et gardé l'ancienne empreinte (donc l'ancienne image) |
+| prefecthq/prometheus-prefect-exporter | roles/prefect_serveur/defaults/main.yml (prefect_exporteur_version) | docker | tour | oui (**avant : non**) | même cause, même correction |
+| ansible-core, cffi, cryptography, jinja2, markupsafe, packaging, pycparser, pyyaml, resolvelib (9) | roles/gitops_racine/files/requirements-racine.txt | pypi | VPS, tour (root) | oui | pip_requirements ; fichier produit par uv pip compile avec empreintes |
+| artis3n.tailscale, ansible.windows, community.windows, community.general (4) | requirements.yml | galaxy-collection | contrôleurs | oui | ansible-galaxy |
+| falcosecurity/falcosidekick | roles/falco/defaults/main.yml (falcosidekick_url_archive, vide) | github-releases | VPS, tour | **non** | l'adresse est passée par amorcage/lot9b.sh, qui lit la dernière 2.x chez GitHub au lancement ; à faire, voir plus bas |
+
+## À faire
+
+| module | où | pourquoi pas dans cette PR |
+|---|---|---|
+| falcosecurity/falcosidekick | roles/falco | la liste des versions et le nom des archives sont sur GitHub, injoignable depuis la session qui a écrit cette PR (le proxy Go n'a aucune étiquette de version de falcosidekick). À figer à la version qui tourne, lue sur la machine (« falcosidekick --version »), avec falcosidekick_version annotée et les deux adresses construites à partir d'elle |
+| agentgateway/agentgateway | amorcage/lot4.sh (V=v1.8.1, somme en dur) | posé par un script d'amorçage, pas par un rôle ; à ramener dans un rôle (bascule_glm le suppose posé) avec une variable annotée |
+| honcho-ai | amorcage/etape5.sh (2.11.0) | même cause |
+| ansible-core du venv utilisateur | amorcage/etape6.sh (V=2.21.7) | même cause ; la version de root est déjà suivie (requirements-racine.txt) |
+| gitleaks | binaire ~/.local/bin/gitleaks attendu par masque_connecteur et etat_runtime | posé hors des rôles, aucune version figée sur les machines (molecule/default/vars/main.yml fige gitleaks_version 8.30.1 pour les essais seulement, hors des motifs de renovate.json) |
+| Python des outils uv du portable | roles/portable_windows/tasks/prefect.yml (--python 3.12) | version mineure seulement ; elle suit le Python du VPS (renovate.json, règle python) |
+
+## Paquets apt (hors périmètre)
+
+Installés depuis le dépôt de leur éditeur ou d'Ubuntu, sans version figée : falco, nomad (Linux, dépôt HashiCorp),
+osquery, prometheus-node-exporter, atop, bpftune, etckeeper, git, python3-venv, curl, openssh-server. Ils suivent les
+mises à jour d'apt ; Renovate ne les voit pas. Figer l'un d'eux passerait par une ligne « paquet=version » annotée,
+décision à prendre module par module.
+
+## Règles posées par cette PR (tests/test_renovate_couverture.py)
+
+1. Chaque tâche qui installe de l'extérieur (get_url, win_get_url, win_package, npm, pip, « tool install ») dépend d'une
+   variable que Renovate voit, sauf les exceptions écrites dans le test avec leur raison.
+2. Aucune adresse de version (GitHub, HashiCorp, Tailscale) ne contient « latest » ni une version écrite en dur.
+3. Un artefact Nomad prend sa version dans un « locals » annoté.
+4. Une image Docker se lance par « nom:{{ variable }} », la variable valant « étiquette@sha256:… » ; jamais d'empreinte
+   dans une variable à part, jamais le nom de l'image dans la valeur lue par Renovate.
+5. Une somme SHA-256 écrite en dur a sa variable <outil>_sha256_version, égale à la version figée : une PR de Renovate
+   qui monte la version sans relire la somme officielle reste rouge.
+6. Ce tableau nomme chaque module que Renovate voit.

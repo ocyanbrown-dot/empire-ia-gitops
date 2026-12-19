@@ -26,6 +26,7 @@ gitops_rapide_ecart_min: 8
 # lu par les unités). Un passage qui sort autrement qu'en 0, 2 ou 75 coupe Mitogen (fichier renommé en .coupe) ;
 # il ne revient qu'en retirant ce .coupe. 0.3.49 et plus : compatible ansible-core 2.21 (notes de version).
 gitops_mitogen: true
+# renovate: datasource=pypi depName=mitogen
 gitops_mitogen_version: "0.3.55"
 gitops_mitogen_env: "/home/{{ utilisateur }}/.config/empire/gitops-mitogen.env"
 # Nouvel essai de Mitogen après une cause corrigée : changer cette valeur lève la coupure (.coupe) une seule fois, puis le

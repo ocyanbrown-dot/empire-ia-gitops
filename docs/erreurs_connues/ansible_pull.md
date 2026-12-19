@@ -1,0 +1,19 @@
+# Erreurs connues : rôle ansible_pull (Mitogen, mitogen-hq/mitogen, dans le venv d'ansible-core du VPS)
+
+Base d'erreurs connues, [R-15]. Écrite le 18/12 au soir (19/12 UTC, issue #21) quand gitops_mitogen_version a reçu sa
+ligne « # renovate: ». Aucune version n'a changé dans cette PR (0.3.55, dernière sur PyPI, publiée le 17/11).
+
+- Version figée : roles/ansible_pull/defaults/main.yml (gitops_mitogen_version)
+- Lu le : 18/12 21:40 ET, par : session Renovate (Claude)
+- Sources lues : PyPI (liste des versions de mitogen) ; commentaire du rôle (0.3.49 et plus : ansible-core 2.21). Titres
+  seulement pour les issues : GitHub n'est pas joignable depuis la session qui a écrit ce fichier.
+
+| # | panne connue | cause | versions touchées | nous touche ? (oui ou non, pourquoi) | gravité | probabilité | difficulté à la voir venir | réglage posé avant l'installation | test rouge qui la détecte | source |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Une version de Mitogen ne connaît pas la version d'ansible-core | Mitogen suit chaque ansible-core par une liste de versions permises | toute montée de l'un sans l'autre | oui : ansible-core 2.21.7 figé | 4 | 3 | 2 | canari avant activation ; un passage qui sort autrement qu'en 0, 2 ou 75 coupe Mitogen (.coupe) | canari du rôle | notes de version de Mitogen (titres seulement) |
+| 2 | VPS et tour sur deux versions de Mitogen | deux variables (gitops_mitogen_version, ansible_pull_tour_mitogen_version) | toute PR qui n'en monte qu'une | oui | 2 | 2 | 2 | les deux sont annotées pour Renovate (même depName, même PR groupée) | à écrire | notre installation |
+
+Pannes rencontrées après l'installation (la base reste vivante) :
+
+| date | panne | cause trouvée | ajoutée au rôle et au test |
+|---|---|---|---|

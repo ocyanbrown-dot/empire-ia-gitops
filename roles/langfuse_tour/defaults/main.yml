@@ -36,7 +36,9 @@ langfuse_tour_service_worker: langfuse-worker
 langfuse_tour_service_web: langfuse-web
 langfuse_tour_surcouche_metriques: langfuse-metriques.yml
 langfuse_tour_statsd_correspondances: statsd-correspondances.yml
+# Étiquette et empreinte dans la même valeur (« étiquette@sha256:… », 19/12, issue #21) : avant, l'empreinte était une
+# variable à part que Renovate ne voyait pas ; une PR aurait monté l'étiquette en laissant l'ancienne empreinte, et Docker
+# aurait gardé l'ancienne image sans le dire (l'empreinte gagne sur l'étiquette).
 # renovate: datasource=docker depName=prom/statsd-exporter
-langfuse_tour_statsd_version: "v0.31.0"
-langfuse_tour_statsd_empreinte: "sha256:1d5d341c4eb7abdd3445a3f85c3d498402b676ad29b4cf0421f5d280943871ab"
+langfuse_tour_statsd_version: "v0.31.0@sha256:1d5d341c4eb7abdd3445a3f85c3d498402b676ad29b4cf0421f5d280943871ab"
 langfuse_tour_statsd_port: 9102

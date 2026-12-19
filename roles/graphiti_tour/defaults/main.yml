@@ -13,11 +13,13 @@ graphiti_tour_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti.env"
 # l'étiquette ET l'empreinte ensemble (renovate.json, motif « étiquette@sha256 »).
 # renovate: datasource=docker depName=zepai/knowledge-graph-mcp
 graphiti_tour_image_mcp: "1.1.5-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597"
-# renovate: datasource=docker depName=falkordb/falkordb
 # Retour à v4.24.1 (18/12, cause relevée par etat/graphiti_cause.txt) : le volume falkordb_donnees contient des écritures
 # de graphe au format d'effets 2, écrites par v4.24.1. FalkorDB 6.2.1 (Valkey comme Redis) ne lit que le format 3 et
 # s'arrête au chargement (« effects buffer is version 2, this build reads 3 », 23 redémarrages). Passer en 6.x demande
 # d'abord une migration du volume, jamais une suppression. Renovate peut proposer la montée, sans fusion automatique.
+# La ligne « # renovate: » reste juste au-dessus de la valeur (19/12, issue #21) : avec ce commentaire entre les deux,
+# Renovate ne voyait pas FalkorDB du tout.
+# renovate: datasource=docker depName=falkordb/falkordb
 graphiti_tour_image_falkordb: "v4.24.1@sha256:09eb92b7de471eb83ead7781d1499fde5671115117c88ff20037af45b10654d4"
 
 # Le serveur MCP écoute sur l'adresse de la tour dans le maillage seulement (Hermes le joint depuis le VPS).
