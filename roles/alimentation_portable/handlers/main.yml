@@ -11,3 +11,17 @@
     name: NetworkManager
     state: reloaded
   failed_when: false
+# iwl4965 rechargé pour lire 11n_disable : le lien Wi-Fi (et le maillage qui passe par lui) tombe quelques secondes ;
+# la commande part détachée, puis on attend que l'hôte réponde de nouveau (netplan-wpa relance wpa_supplicant).
+- name: Recharger iwl4965
+  ansible.builtin.shell: sleep 2; /usr/sbin/modprobe -r iwl4965 && /usr/sbin/modprobe iwl4965
+  become: true
+  async: 120
+  poll: 0
+  changed_when: true
+  listen: Recharger iwl4965
+- name: Attendre le retour du Wi-Fi après iwl4965
+  ansible.builtin.wait_for_connection:
+    delay: 15
+    timeout: 300
+  listen: Recharger iwl4965

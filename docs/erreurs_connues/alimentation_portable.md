@@ -14,3 +14,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 2026-12-19 23:22Z | portable1 : console du noyau inondée par iwl4965 (« BUG_ON idx doesn't match seq control », « Received BA when not expected »), 2528 lignes en 30 min | défaut connu du microcode de la 4965AGN dans l'agrégation 802.11n (accusés par blocs) ; message du gestionnaire d'état d'émission d'iwlegacy, rapports amont depuis 2009 (bugzilla.redhat.com 521931, lkml 2010) | /etc/modprobe.d/iwl4965.conf « options iwl4965 11n_disable=1 » seulement si /sys/module/iwl4965 existe, module rechargé, réglage relu dans /sys ; tests/test_portable_iwl4965.py |
