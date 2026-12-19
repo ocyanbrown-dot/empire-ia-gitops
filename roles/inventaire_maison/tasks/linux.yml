@@ -7,6 +7,23 @@
     file_type: file
   register: inventaire_maison_trouve
 
+- name: Scripts maison sous vole/ (deux niveaux, dépôts officiels copiés et venvs écartés plus bas)
+  ansible.builtin.find:
+    paths: "{{ inventaire_maison_racines_vole | map('regex_replace', '^', '~/') | list }}"
+    patterns: "{{ inventaire_maison_extensions }}"
+    recurse: true
+    depth: "{{ inventaire_maison_vole_profondeur }}"
+    file_type: file
+  register: inventaire_maison_vole
+
+- name: Scripts maison posés hors du compte (/opt/porte)
+  ansible.builtin.find:
+    paths: "{{ inventaire_maison_racines_systeme }}"
+    patterns: "{{ inventaire_maison_extensions }}"
+    recurse: true
+    file_type: file
+  register: inventaire_maison_systeme
+
 - name: Scripts à nous dans ~/.local/bin (sans extension, ils nomment empire)
   ansible.builtin.find:
     paths: ["~/.local/bin"]
@@ -45,7 +62,10 @@
     inventaire_maison_releve:
       windows: false
       home: "{{ ansible_facts['user_dir'] }}"
-      fichiers: "{{ (inventaire_maison_trouve.files + inventaire_maison_bin.files) | map(attribute='path') | list }}"
+      fichiers: "{{ ((inventaire_maison_trouve.files + inventaire_maison_bin.files + inventaire_maison_systeme.files)
+                     | map(attribute='path') | list)
+                    + (inventaire_maison_vole.files | map(attribute='path')
+                       | reject('search', inventaire_maison_vole_ecartes | join('|')) | list) }}"
       unites: "{{ inventaire_maison_unites.results | map(attribute='stdout') | map('default', '') | join('\n\n') }}"
       cron: "{{ inventaire_maison_cron.stdout | default('') }}"
       hermes: "{{ inventaire_maison_hermes.results | selectattr('content', 'defined') | map(attribute='content')

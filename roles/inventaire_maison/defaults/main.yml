@@ -9,6 +9,22 @@ inventaire_maison_racines_linux:
   - .local/libexec/empire-ia
   - .hermes/scripts
   - .hermes/agent-hooks
+# Chantier zéro maison (Ocyan 19/12 05:57Z, issue #19) : vole/ et /opt/porte n'étaient pas lus, alors que
+# vole/routeur_semantique.py, vole/lot-*/pointer.sh, vole/mcp-duet/generer_masque.py et /opt/porte/porte_proxy.py
+# tournent (relevé du 19/12, etat/swap_vps.txt et etat/eau_cause_vps.txt). vole/ garde aussi des dépôts officiels copiés
+# (« propriétaire__dépôt ») et des venvs : ils sont écartés, et la recherche s'arrête à deux niveaux (CPU du VPS).
+inventaire_maison_racines_vole:
+  - empire-ia/vole
+inventaire_maison_vole_profondeur: 2
+inventaire_maison_vole_ecartes:
+  - '/vole/[^/]+__[^/]+/'
+  - '/_venvs/'
+  - '/\.venv[^/]*/'
+  - '/__pycache__/'
+  - '/node_modules/'
+# Dossiers hors du compte (chemins absolus) où une pièce maison est posée et lancée.
+inventaire_maison_racines_systeme:
+  - /opt/porte
 inventaire_maison_extensions: ["*.py", "*.sh", "*.mjs", "*.js", "*.ps1", "*.bash"]
 inventaire_maison_racines_windows: ['C:\empire-ia']
 inventaire_maison_extensions_windows: ["*.py", "*.ps1", "*.js", "*.mjs", "*.sh", "*.bat", "*.cmd"]
