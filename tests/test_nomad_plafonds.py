@@ -218,10 +218,12 @@ def test_prometheus_lit_les_agents_nomad():
     defauts = charger_yaml("roles/verite/defaults/main.yml")
     rendu = yaml.safe_load(env.from_string(bloc).render(
         verite_machines=defauts["verite_machines"], verite_machines_windows=defauts["verite_machines_windows"],
-        verite_nomad_port=defauts["verite_nomad_port"]))[0]
+        verite_nomad_port=defauts["verite_nomad_port"],
+        verite_nomad_agents_ports_propres={"portable_linux": "100.64.0.3:4656"}))[0]
     assert rendu["metrics_path"] == "/v1/metrics" and rendu["params"] == {"format": ["prometheus"]}
     cibles = {c["labels"]["machine"]: c["targets"][0] for c in rendu["static_configs"]}
-    assert cibles == {"vps": "100.64.0.1:4646", "tour": "100.64.0.2:4646", "portable": "100.64.0.3:4646"}
+    assert cibles == {"vps": "100.64.0.1:4646", "tour": "100.64.0.2:4646", "portable": "100.64.0.3:4646",
+                      "portable_linux": "100.64.0.3:4656"}
     for g in ("roles/nomad/templates/nomad.hcl.j2", "roles/portable_windows/templates/nomad.hcl.j2"):
         t = lire(g)
         assert "publish_allocation_metrics = true" in t and "prometheus_metrics         = true" in t, g
