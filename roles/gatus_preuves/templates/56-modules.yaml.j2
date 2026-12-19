@@ -1,0 +1,43 @@
+# Géré par GitOps (rôle gatus_preuves). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Lot 1 des sondes réelles (19/12) : chaque sonde porte le nom que la fiche du module cite dans docs/SLO_MODULES.json,
+# et lit le travail quand le service le montre. Tri du 19/12 : seuls ces 8 modules sur 138 sans sonde ont une surface
+# qu'une sonde Gatus mesure sans code maison.
+endpoints:
+  # Module 3, Honcho 3.8.0 sur la tour (adresse WireGuard) : /health ne prouve que RÉPOND.
+  - name: honcho
+    group: modules
+    url: "{{ gatus_modules_honcho_url }}/health"
+    interval: 5m
+    conditions: ["[STATUS] == 200"]
+  # Module 21, tunnel autossh prefect-vers-tour : 127.0.0.1:4200 du VPS n'est que le tunnel ; « true » vient du
+  # serveur Prefect de la tour, donc le tunnel porte vraiment.
+  - name: tunnel-prefect-vps
+    group: modules
+    url: "http://127.0.0.1:4200/api/health"
+    interval: 1m
+    conditions: ["[STATUS] == 200", "[BODY] == true"]
+  # Module 39, réseau WireGuard de secours : la tour répond sur son adresse WireGuard.
+  - name: wireguard-secours
+    group: modules
+    url: "tcp://{{ gatus_modules_wireguard_tour }}:22"
+    interval: 5m
+    conditions: ["[CONNECTED] == true"]
+  # Module 115, découverte de services native de Nomad : seules les allocations en cours enregistrent un service.
+  - name: nomad-services
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/services"
+    interval: 5m
+    conditions:
+{% for service in gatus_modules_services_nomad %}
+      - "[BODY] == pat(*\"ServiceName\":\"{{ service }}\"*)"
+{% endfor %}
+{% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
+  # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
+  # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.
+  # API publique sans jeton : 60 appels par heure, 4 sondes toutes les 15 min = 16.
+  - name: {{ nom }}
+    group: modules
+    url: "https://api.github.com/repos/{{ gatus_modules_depot }}/actions/workflows/barrieres.yml/runs?branch=main&status=completed&per_page=1"
+    interval: 15m
+    conditions: ["[STATUS] == 200", "[BODY].total_count > 0", "[BODY].workflow_runs[0].conclusion == success"]
+{% endfor %}

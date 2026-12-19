@@ -1,3 +1,11 @@
+## Lot 1 des sondes réelles des modules (FOCUS point 6, issue #238)
+
+Le tri des 138 modules qui nommaient une sonde Gatus jamais posée : 8 peuvent être mesurés par une sonde officielle Gatus
+sans code maison. Nouveau fichier 56-modules.yaml (rôle gatus_preuves) : honcho, tunnel-prefect-vps, wireguard-secours,
+nomad-services, et canari-conftest, molecule-barriere, ansible-lint-barriere, barriere-lychee (dernière passe finie du
+workflow Barrières sur main). Les 130 autres n'ont pas de surface réseau, ne sont pas déployés ou sont des pièces maison.
+Test rouge puis vert : tests/test_sondes_modules_lot1.py.
+
 ## 19/12 09:00Z : session charte, garde_derive.txt dit ce qui retient chaque module (FOCUS point 4, point 6)
 
 Règle 11 de la charte (Ocyan 19/12 06:14Z) : pousser un module jusqu'à EN SERVICE commence par lire ce qui le retient.
