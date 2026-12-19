@@ -7,7 +7,9 @@ Ce que la preuve lit, chacun à sa source :
      elles celles servies par le cache (métadonnée cache_hit posée par LiteLLM) = appels de modèle évités ;
   3. Redis (conteneur du cache) : succès et échecs de lecture depuis son démarrage.
 Vert (battement Gatus) seulement si le proxy répond ET au moins un appel passé par lui est tracé dans Langfuse dans la
-fenêtre. Sinon le battement part rouge avec la raison. Le relevé est écrit dans etat/passage_oblige.txt.
+fenêtre. Ocyan 19/12 00:57 ET (« Oui pour LiteLLM », preuve jugée sur le vrai trafic seulement, aucun appel témoin
+payé) : aucune génération du tout dans Langfuse dans la fenêtre = rien à juger, ILLISIBLE, jamais rouge ; des générations
+sans aucune passée par le proxy = rouge (appels qui contournent le proxy). Le relevé est écrit dans etat/passage_oblige.txt.
 
 Usage :
   preuve_passage.py --proxy URL --langfuse URL --redis-conteneur NOM --sortie FICHIER --gatus URL --cle CLE
@@ -54,12 +56,18 @@ def compter(observations):
     return len(vus), sum(1 for o in vus if servie_par_cache(o))
 
 
-def juger(proxy_ok, appels):
+def juger(proxy_ok, appels, total=None):
+    """-> (état, raison) ; état True (vert), False (rouge) ou "ILLISIBLE" (aucun trafic de modèle, rien à juger).
+    total = toutes les générations tracées dans Langfuse dans la fenêtre (None = inconnu, ancien jugement)."""
     if not proxy_ok:
         return False, "le proxy LiteLLM ne répond pas"
-    if appels < 1:
-        return False, "aucun appel passé par le proxy tracé dans Langfuse dans l'heure"
-    return True, "%d appels passés par le proxy tracés dans Langfuse dans l'heure" % appels
+    if appels >= 1:
+        return True, "%d appels passés par le proxy tracés dans Langfuse dans l'heure" % appels
+    if total == 0:
+        return "ILLISIBLE", "aucun appel de modèle tracé dans Langfuse dans l'heure : rien à juger (pas d'appel témoin)"
+    if total:
+        return False, "%d appels de modèle tracés dans l'heure, aucun passé par le proxy" % total
+    return False, "aucun appel passé par le proxy tracé dans Langfuse dans l'heure"
 
 
 def langfuse_generations(base, depuis):
@@ -109,6 +117,7 @@ def tester():
     assert juger(False, 9)[0] is False
     assert juger(True, 0)[0] is False
     assert juger(True, 3) == (True, "3 appels passés par le proxy tracés dans Langfuse dans l'heure")
+    assert juger(True, 0, 0)[0] == "ILLISIBLE" and juger(True, 0, 5)[0] is False and juger(False, 0, 0)[0] is False
     print("PREUVE_PASSAGE_OK")
     return 0
 
@@ -138,10 +147,13 @@ def main():
     except Exception:  # noqa: BLE001
         cache_ok = False
     appels = servis = 0
+    total = None
     langfuse = "lu"
     try:
         depuis = (maintenant - dt.timedelta(hours=FENETRE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        appels, servis = compter(langfuse_generations(a.langfuse, depuis))
+        generations = langfuse_generations(a.langfuse, depuis)
+        total = len(generations)
+        appels, servis = compter(generations)
     except Exception as x:  # noqa: BLE001
         langfuse = "illisible (%s)" % (str(x)[:80] if isinstance(x, RuntimeError) else type(x).__name__)
     try:
@@ -149,8 +161,8 @@ def main():
         redis = "%d lectures servies, %d manquées depuis le démarrage de Redis" % (hits, misses)
     except Exception as x:  # noqa: BLE001
         redis = "illisible (%s)" % type(x).__name__
-    vert, raison = juger(proxy_ok, appels)
-    envoi = pousser(a.gatus, a.cle, vert, raison)
+    vert, raison = juger(proxy_ok, appels, total)
+    envoi = pousser(a.gatus, a.cle, vert is not False, raison)
     lignes += [
         "# Passage obligé (proxy LiteLLM), relevé du %s. Généré par preuve_passage.py, ne pas écrire à la main." % heure,
         "proxy LiteLLM (%s) : %s" % (a.proxy, "répond" if proxy_ok else "NE RÉPOND PAS"),
@@ -158,7 +170,8 @@ def main():
         "Langfuse (%s) : %s" % (a.langfuse, langfuse),
         "appels passés par le proxy, tracés dans Langfuse (dernière heure) : %d" % appels,
         "dont servis par le cache, appels de modèle évités (dernière heure) : %d" % servis,
-        "verdict de la preuve : %s (%s, %s)" % ("VERT" if vert else "ROUGE", raison, heure),
+        "toutes les générations tracées dans Langfuse (dernière heure) : %s" % ("illisible" if total is None else total),
+        "verdict de la preuve : %s (%s, %s)" % ({True: "VERT", False: "ROUGE"}.get(vert, vert), raison, heure),
         "battement Gatus %s : %s" % (a.cle, envoi),
     ]
     texte = "\n".join(lignes) + "\n"
