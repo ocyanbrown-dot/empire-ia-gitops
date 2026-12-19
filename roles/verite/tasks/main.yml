@@ -124,6 +124,22 @@
     verite_ntfy_tour: >-
       {{ (verite_ntfy_valeurs.NTFY_LOCAL | default('', true) or 'http://ntfy') | urlsplit('scheme') }}://127.0.0.1:{{ ntfy_port_tour }}
 
+# Squelette : secret de la route webhook « alertes » de Hermes, posé sur le VPS par le rôle hermes_config. Absent (rôle
+# pas encore passé) : aucun récepteur hermes, et les alertes SondeGatusRouge ne partent nulle part (alertmanager.yml).
+- name: Secret de la route webhook de Hermes (lu sur le VPS, jamais dans Git)
+  ansible.builtin.slurp:
+    src: "{{ verite_hermes_webhook_fichier }}"
+  delegate_to: vps
+  register: verite_hermes_webhook_lu
+  failed_when: false
+  no_log: true
+
+- name: Jeton de la route webhook de Hermes pour Alertmanager
+  ansible.builtin.set_fact:
+    verite_hermes_webhook_jeton: >-
+      {{ ((verite_hermes_webhook_lu.content | default('') | b64decode).strip().split('=', 1) + [''])[1] }}
+  no_log: true
+
 - name: Configurations (Prometheus, règles, Alertmanager, blackbox)
   ansible.builtin.template:
     src: "{{ item.src }}"

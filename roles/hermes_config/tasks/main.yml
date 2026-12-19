@@ -148,6 +148,31 @@
         tâches auxiliaires : {{ hermes_auxiliaire | length }} sur {{ hermes_auxiliaire_par_voie[modele_actif].provider }}
         / {{ hermes_auxiliaire_par_voie[modele_actif].model }}
 
+# Squelette : secret de la route webhook « alertes » (défauts, platforms.webhook). Généré une fois, jamais réécrit ni
+# montré ; ~/.hermes/.env le donne à Hermes (${HERMES_WEBHOOK_ALERTES}), le rôle verite le lit pour Alertmanager.
+- name: Secret de la route webhook des alertes (0600, généré une fois)
+  ansible.builtin.copy:
+    dest: "{{ hermes_webhook_jeton_fichier }}"
+    content: "HERMES_WEBHOOK_ALERTES={{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}\n"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Secret de la route webhook lu (jamais affiché)
+  ansible.builtin.slurp:
+    src: "{{ hermes_webhook_jeton_fichier }}"
+  register: hermes_webhook_jeton_lu
+  no_log: true
+
+- name: Secret de la route webhook dans ~/.hermes/.env (lu par la passerelle avant config.yaml)
+  ansible.builtin.lineinfile:
+    path: "{{ hermes_env_fichier }}"
+    regexp: '^HERMES_WEBHOOK_ALERTES='
+    line: "{{ (hermes_webhook_jeton_lu.content | b64decode).strip() }}"
+    create: true
+    mode: "0600"
+  no_log: true
+
 - name: Écrire config.yaml si le modèle diffère (copie de sauvegarde gardée)
   ansible.builtin.copy:
     dest: "{{ hermes_config_fichier }}"

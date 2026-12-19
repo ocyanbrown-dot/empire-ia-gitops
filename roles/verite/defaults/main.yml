@@ -228,3 +228,8 @@ verite_niveaux_requetes:
   # 19/12 05:13Z : preuves Gatus de 34, 268 et 361 illisibles ; séries réellement reçues lues, cause jamais supposée.
   gatus: 'count by (name) (gatus_results_total{name=~"langfuse.*|sauvegarde-restic|garde-final-kanban|preuve-renovate-tableau|ntfy"})'
   gatus_jauge: 'count(gatus_results_endpoint_success)'
+
+# Squelette (Ocyan 17/12 13:20) : route webhook « alertes » de Hermes, sur l'adresse du maillage du VPS (comme
+# node_exporter). Secret écrit sur le VPS par le rôle hermes_config.
+verite_hermes_webhook_url: "http://{{ verite_vps_maillage }}:8644/webhooks/alertes"
+verite_hermes_webhook_fichier: "/home/{{ utilisateur | default('godadmin') }}/.config/empire/hermes_webhook_alertes.env"
