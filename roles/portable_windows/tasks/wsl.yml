@@ -134,7 +134,7 @@
     "{{ portable_wsl_exe }}" --distribution {{ portable_wsl_distro }} --user root --exec bash -c
     "test -x /usr/bin/nomad && test -e /etc/systemd/system/empire-gitops-racine.timer && exit 0;
     set -e; A=/opt/empire-amorce; D=/var/lib/empire-ia-gitops-amorce;
-    apt-get update -q; apt-get install -y -q python3-venv git;
+    apt-get update -q; apt-get install -y -q python3-venv git python3-debian;
     test -x $A/bin/ansible-playbook || python3 -m venv $A;
     $A/bin/pip install -q ansible-core=={{ portable_wsl_ansible_core }};
     rm -rf $D; git clone -q -b valide {{ portable_wsl_depot }} $D; cd $D;

@@ -42,3 +42,8 @@ FOCUS point 3 (l'eau). Relevé du 19/12 06:29Z : la minuterie gitops_racine d'Ub
 n'est pas installé. Son passage commence par un essai à blanc, qui ne peut pas réussir sur un Ubuntu vierge ; la tour
 et le VPS ont eu leur première application à la main. L'amorçage applique maintenant les rôles root une fois pour de
 vrai, tant que nomad manque, et le relevé recopie historique.log (docs/erreurs_connues/wsl.md, ligne 15).
+
+## Portable hybride : python3-debian posé avant la première application root d'Ubuntu (issue #237)
+
+FOCUS point 3 (l'eau). Passage de la tour du 19/12 06:54Z : la première application root d'Ubuntu s'arrête au dépôt apt
+de HashiCorp, « python3-debian is not installed » (ansible.builtin.deb822_repository). L'amorçage le pose avec git.
