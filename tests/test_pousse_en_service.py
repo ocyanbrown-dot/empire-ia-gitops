@@ -159,5 +159,5 @@ def test_garde_derive_dit_pourquoi_alertmanager_rate_ses_envois():
     texte = env.from_string(bloc).render(
         verite_am_allocs={"status": 200, "json": [{"ID": "abc", "ClientStatus": "running"}]},
         verite_am_journal={"status": 200, "content": journal})
-    assert "erreurs d'envoi dans le journal d'Alertmanager, récepteur ntfy : 2 × unexpected status code 413" in texte
+    assert "erreurs d'envoi dans le journal d'Alertmanager, récepteur ntfy : 2 × unexpected status code 413 (code ntfy 41301)" in texte
     assert "sujet-secret" not in texte and "127.0.0.1" not in texte

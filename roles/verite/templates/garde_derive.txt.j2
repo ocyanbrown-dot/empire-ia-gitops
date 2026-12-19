@@ -89,7 +89,8 @@ Envois d'Alertmanager, lus dans son journal (API de Nomad, adresses masquées) :
 {%   for ligne in (verite_am_journal.content | default('')).splitlines() if 'msg="Notify' in ligne and 'receiver=' in ligne and 'err="' in ligne %}
 {%     set e = ligne.split('err="', 1)[1] %}
 {%     if e.startswith('Post ') %}{% set e = e.split('": ', 1)[1] if '": ' in e else 'Post' %}{% endif %}
-{%     set _ = cles.append(ligne.split('receiver=', 1)[1].split(' ')[0] ~ '|' ~ e.split(':')[0].rstrip('"')) %}
+{%     set code = (' (code ntfy ' ~ e.split('code\\":', 1)[1].split(',')[0].split('}')[0] ~ ')') if 'code\\":' in e else '' %}
+{%     set _ = cles.append(ligne.split('receiver=', 1)[1].split(' ')[0] ~ '|' ~ e.split(':')[0].rstrip('"') ~ code) %}
 {%   endfor %}
 {%   for cle in cles | unique %}
   erreurs d'envoi dans le journal d'Alertmanager, récepteur {{ cle.split('|')[0] }} : {{ cles | select('equalto', cle) | list | length }} × {{ cle.split('|')[1] }}
