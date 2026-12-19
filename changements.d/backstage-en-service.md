@@ -7,7 +7,7 @@
   127.0.0.1:5000/empire-ia/backstage:<commit de backstage/app>@<empreinte> ; empreinte relue au registre AVANT le plan
   (site.yml, NOMAD_VAR_image_empreinte). Entité fiche-canari (fiche sans mission ni description, spec.type canari).
   backend.auth.dangerouslyDisableDefaultAuthPolicy : Gatus lit l'API sans jeton, même exposition que l'invité déjà
-  ouvert (maillage privé, un seul utilisateur).
+  ouvert (maillage privé, un seul utilisateur). Décidé par Ocyan 19/12 23:53Z : « je dis oui ».
 - Sondes Gatus (roles/verite/templates/57-verite.yaml.j2) : backstage-pret (RÉPOND), backstage-catalogue (le travail :
   totalItems des composants de type module = nombre de fiches), backstage-canari (entite_description en échec sur
   fiche-canari), backstage-temoin (même contrôle en succès sur module-110).

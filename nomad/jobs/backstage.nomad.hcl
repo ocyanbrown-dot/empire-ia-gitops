@@ -223,7 +223,7 @@ backend:
     # Sondes Gatus du VPS (backstage-catalogue, backstage-canari, backstage-temoin) : lecture de l'API du catalogue et
     # de Tech Insights sans jeton. Même exposition que l'invité ci-dessous : un seul utilisateur, maillage privé
     # seulement (127.0.0.1 servi par tailscale serve). Réglage officiel de backend-defaults (doc « Service to service
-    # auth », dangerouslyDisableDefaultAuthPolicy).
+    # auth », dangerouslyDisableDefaultAuthPolicy). Décidé par Ocyan 19/12 23:53Z : « je dis oui » (issue #624).
     dangerouslyDisableDefaultAuthPolicy: true
 auth:
   providers:
