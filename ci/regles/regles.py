@@ -265,6 +265,68 @@ def t_charte_vue_par_tous(racine):
     return fautes
 
 
+# Charte, niveau 5 condition b (règle du 19/12 03:19Z, après la preuve slo-prometheus restée verte alors que le portable
+# n'avait aucune mesure de CPU) : une preuve vérifie le travail, pas seulement la réponse.
+PHRASE_PREUVE_TRAVAIL = "Une preuve vérifie le travail, pas seulement la réponse"
+PREUVES_REPONSE_SEULE = "ci/regles/preuves_reponse_seule.txt"
+PREUVES_REPONSE_SEULE_MAX = 3  # liste figée le 19/12 : elle ne peut que descendre
+# Définition testable d'une preuve « réponse seule » : la sli_requete de la fiche (docs/SLO_MODULES.json) nomme au moins
+# un signal de vie (RE_SIGNAL_VIE : métrique up, connexion ouverte *_connected, adresse de santé /health, /-/ready,
+# /-/healthy, /readyz, /livez, « is-active », « HTTP 200 », [STATUS] == 200, « vivant », « vie », « répond ») et aucun
+# signal de travail (RE_SIGNAL_TRAVAIL : canari, témoin, compte, nombre, part des, compteur _total, increase(, « seulement
+# si », relevé, écart, ratio, journal, essai, lecture d'une API, seuil « plus de » ou « moins de », contenu rendu ou
+# contenu attendu, PONG, bout en bout, appel réel).
+RE_SIGNAL_VIE = re.compile(r"\bup\b|_connected\b|/health\w*|/-/ready|/-/healthy|/readyz|/livez|\bis-active\b|\bHTTP 200\b"
+                           r"|\[STATUS\] == 200|\bvivant\b|\bvie\b|répond(?! active)")
+RE_SIGNAL_TRAVAIL = re.compile(r"(?i)canari|témoin|compte|nombre|part des|_total|increase\(|seulement si|relevé|écart|ratio"
+                               r"|journal|essai|lit l'API|plus de \d|moins de \d|rend |contient|PONG|bout en bout"
+                               r"|appel réel|vrai appel")
+
+
+def preuves_reponse_seule(racine):
+    """Fiches dont la preuve ne vérifie que la réponse du module : « <numéro> <cle_sonde> »."""
+    try:
+        modules = json.loads(lire(racine, "docs/SLO_MODULES.json")).get("modules", [])
+    except ValueError:
+        return set()
+    return {"%s %s" % (m.get("numero"), m.get("cle_sonde") or "-") for m in modules
+            if RE_SIGNAL_VIE.search(m.get("sli_requete", "")) and not RE_SIGNAL_TRAVAIL.search(m.get("sli_requete", ""))}
+
+
+def t_preuve_travail(racine):
+    """Charte, niveau 5 condition b : une preuve qui vérifie seulement que le module répond (statut 200, up, ready,
+    health) prouve RÉPOND, jamais EN SERVICE. La charte porte la phrase ; les fiches dont la preuve ne vérifie que la
+    réponse sont dans la liste figée, qui ne peut que descendre ; Prometheus a un 2e objectif qui vérifie son travail
+    (part des machines du système mesurées) ; la sonde Gatus slo-<service> juge le pire objectif du service."""
+    fautes = []
+    charte = re.sub(r"\s+", " ", lire(racine, "docs/CHARTE_STATUTS.md"))
+    i, j = charte.find("b. "), charte.find("c. ")
+    if PHRASE_PREUVE_TRAVAIL not in charte[i:j] or "prouve RÉPOND, jamais EN SERVICE" not in charte[i:j]:
+        fautes.append("docs/CHARTE_STATUTS.md niveau 5 condition b : « %s » absente" % PHRASE_PREUVE_TRAVAIL)
+    if not os.path.isfile(os.path.join(racine, PREUVES_REPONSE_SEULE)):
+        return fautes + ["%s absent" % PREUVES_REPONSE_SEULE]
+    figees = set(lignes_liste(racine, PREUVES_REPONSE_SEULE))
+    if len(figees) > PREUVES_REPONSE_SEULE_MAX:
+        fautes.append("%s : %d preuves qui ne vérifient que la réponse, plus que les %d figées le 19/12"
+                      % (PREUVES_REPONSE_SEULE, len(figees), PREUVES_REPONSE_SEULE_MAX))
+    vues = preuves_reponse_seule(racine)
+    for f in sorted(vues - figees):
+        fautes.append("docs/SLO_MODULES.json fiche %s : sa preuve ne vérifie que la réponse (statut 200, up, ready, "
+                      "health) ; elle prouve RÉPOND, jamais EN SERVICE : mesurer le travail" % f)
+    for f in sorted(figees - vues):
+        fautes.append("%s : « %s » vérifie maintenant le travail, la retirer de la liste" % (PREUVES_REPONSE_SEULE, f))
+    slo = yaml.safe_load(lire(racine, "slo/prometheus.yaml") or "{}") or {}
+    if not any("machine:plafond_cpu:pourcent unless on(machine) machine:cpu_travail:pourcent" in str(o.get("sli"))
+               for o in slo.get("slos", [])):
+        fautes.append("slo/prometheus.yaml : objectif « mesure des machines » absent (part des machines de "
+                      "machine:plafond_cpu:pourcent qui ont machine:cpu_travail:pourcent)")
+    gatus = lire(racine, "roles/verite/templates/57-verite.yaml.j2")
+    k = gatus.find("- name: slo-{{ s }}\n")
+    if k < 0 or "query={{ ('min(1 - (slo:sli_error" not in gatus[k:k + 400]:
+        fautes.append("roles/verite/templates/57-verite.yaml.j2 : la sonde slo-<service> ne juge pas le pire objectif (min)")
+    return fautes
+
+
 def t_eau_nomad_prefect(racine):
     """[R-10] l'eau = Nomad (répartition de charge) ; Prefect = orchestration. Depuis [R-18] (Ocyan 18/12 21:51Z,
     « parfait »), les workers Prefect tournent comme jobs Nomad, mais sans machine imposée : aucun job de nomad/jobs qui
@@ -948,6 +1010,7 @@ TESTS = {
     "pieces_depot_listees": t_pieces_depot_listees,
     "retraits_suivis": t_retraits_suivis,
     "charte_vue_par_tous": t_charte_vue_par_tous,
+    "preuve_travail": t_preuve_travail,
 }
 
 
@@ -1049,6 +1112,15 @@ FIXTURES_PY = [
                "modules_retires_fichiers_utilisateur: [piece-oubliee.service, evolution-traits.timer,")),
     ("charte_vue_par_tous", "CLAUDE.md ne charge plus les rappels",
      remplacer("CLAUDE.md", "@docs/RAPPELS.md\n", "")),
+    ("preuve_travail", "phrase « une preuve vérifie le travail » retirée de la charte",
+     remplacer("docs/CHARTE_STATUTS.md", PHRASE_PREUVE_TRAVAIL, "Une preuve suffit")),
+    ("preuve_travail", "nouvelle fiche dont la preuve ne vérifie que la réponse",
+     remplacer("docs/SLO_MODULES.json", '"sli_requete": "prefect_flow_runs_terminal_total : flux hors CRASHED sur tous les '
+               'flux terminés (prometheus-prefect-exporter)"', '"sli_requete": "HTTP 200 sur /api/health du serveur Prefect"')),
+    ("preuve_travail", "objectif « mesure des machines » de Prometheus retiré",
+     remplacer("slo/prometheus.yaml", "count(machine:plafond_cpu:pourcent unless", "count(machine:autre:pourcent unless")),
+    ("preuve_travail", "sonde slo-<service> qui ne lit que le premier objectif",
+     remplacer("roles/verite/templates/57-verite.yaml.j2", "query={{ ('min(1 - (slo:sli_error", "query={{ ('(1 - (slo:sli_error")),
 ]
 
 # (nom, politique, fichier d'entrée, modification, message attendu dans la sortie de Conftest)

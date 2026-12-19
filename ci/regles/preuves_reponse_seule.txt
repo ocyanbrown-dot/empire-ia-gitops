@@ -1,0 +1,8 @@
+# Charte, niveau 5 condition b (19/12 03:19Z) : « Une preuve vérifie le travail, pas seulement la réponse ».
+# Fiches de docs/SLO_MODULES.json dont la preuve ne vérifie que la réponse du module (statut 200, up, ready, health) :
+# elles prouvent RÉPOND, jamais EN SERVICE. Définition : ci/regles/regles.py, RE_SIGNAL_VIE et RE_SIGNAL_TRAVAIL.
+# Liste figée le 19/12 (test preuve_travail, PREUVES_REPONSE_SEULE_MAX) : elle ne peut que descendre. Une fiche dont la
+# preuve mesure enfin le travail sort de la liste ; aucune nouvelle fiche n'y entre.
+21 autossh
+332 node-exporter
+362 prefect-exporter

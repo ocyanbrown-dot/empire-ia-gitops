@@ -27,7 +27,10 @@ Sans fiche complète, un module ne peut pas dépasser RÉPOND.
 4. RÉPOND : sa sonde de santé est verte. Il est vivant. Ça ne veut PAS dire qu'il travaille.
 5. EN SERVICE : les 4 conditions sont vraies au moment où on lit :
    a. sa fiche est complète, raison d'être et mission claires ;
-   b. un vérificateur indépendant mesure son RÉSULTAT (Gatus ou Prometheus de l'extérieur) ;
+   b. un vérificateur indépendant mesure son RÉSULTAT (Gatus ou Prometheus de l'extérieur).
+      Une preuve vérifie le travail, pas seulement la réponse : une preuve qui vérifie seulement que le module
+      répond (statut 200, up, ready, health) prouve RÉPOND, jamais EN SERVICE (règle du 19/12 03:19Z : la preuve
+      slo-prometheus restait verte alors que le portable n'avait aucune mesure de CPU) ;
    c. le résultat atteint son objectif chiffré dans la fenêtre en cours ;
    d. garde, secours, événementiel : le canari a été traité de bout en bout dans la fenêtre.
    Réponse à la question live : OUI.

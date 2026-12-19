@@ -1,0 +1,74 @@
+# Charte, niveau 5 condition b (19/12 03:19Z) : « Une preuve vérifie le travail, pas seulement la réponse ». Règles
+# générées par `sloth generate` depuis slo/prometheus.yaml dans /tmp/regles_sloth (ci/verifs.sh promtool).
+# Le portable sans mesure de CPU (cas du 19/12) : l'objectif « mesure des machines » est à 1/3 d'erreur et la sonde
+# Gatus slo-prometheus (pire objectif du service, min) lit 0, alors que la collecte des cibles est à 100 %.
+# Les trois machines mesurées : erreur 0 et la sonde lit 1.
+rule_files: [/tmp/regles_verite.yml, /tmp/regles_sloth/prometheus.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",machine="vps"}'
+        values: '1x40'
+      - series: 'up{job="node",machine="tour"}'
+        values: '1x40'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'
+        values: '0+54x40'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
+        values: '0+6x40'
+      - series: 'node_cpu_seconds_total{machine="tour",mode="idle"}'
+        values: '0+30x40'
+      - series: 'node_cpu_seconds_total{machine="tour",mode="user"}'
+        values: '0+30x40'
+    promql_expr_test:
+      - expr: round(slo:sli_error:ratio_rate5m{sloth_slo="prometheus-mesure-des-machines"}, 0.001)
+        eval_time: 20m
+        exp_samples:
+          - labels: '{proprietaire="ocyan",sloth_id="prometheus-prometheus-mesure-des-machines",sloth_service="prometheus",sloth_slo="prometheus-mesure-des-machines",sloth_window="5m"}'
+            value: 0.333
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="prometheus-collecte"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="prometheus-prometheus-collecte",sloth_service="prometheus",sloth_slo="prometheus-collecte",sloth_window="5m"}'
+            value: 0
+      # Requête de la sonde Gatus slo-prometheus (roles/verite/templates/57-verite.yaml.j2) : le pire des deux objectifs.
+      - expr: >-
+          min(1 - (slo:sli_error:ratio_rate5m{sloth_service="prometheus"} > bool on(sloth_id)
+          (1 - slo:objective:ratio{sloth_service="prometheus"})))
+        eval_time: 20m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",machine="vps"}'
+        values: '1x40'
+      - series: 'up{job="node",machine="tour"}'
+        values: '1x40'
+      - series: 'up{job="windows",machine="portable"}'
+        values: '1x40'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="idle"}'
+        values: '0+54x40'
+      - series: 'node_cpu_seconds_total{machine="vps",mode="user"}'
+        values: '0+6x40'
+      - series: 'node_cpu_seconds_total{machine="tour",mode="idle"}'
+        values: '0+30x40'
+      - series: 'node_cpu_seconds_total{machine="tour",mode="user"}'
+        values: '0+30x40'
+      - series: 'windows_cpu_time_total{machine="portable",mode="idle"}'
+        values: '0+40x40'
+      - series: 'windows_cpu_time_total{machine="portable",mode="user"}'
+        values: '0+20x40'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="prometheus-mesure-des-machines"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="prometheus-prometheus-mesure-des-machines",sloth_service="prometheus",sloth_slo="prometheus-mesure-des-machines",sloth_window="5m"}'
+            value: 0
+      - expr: >-
+          min(1 - (slo:sli_error:ratio_rate5m{sloth_service="prometheus"} > bool on(sloth_id)
+          (1 - slo:objective:ratio{sloth_service="prometheus"})))
+        eval_time: 20m
+        exp_samples:
+          - labels: '{}'
+            value: 1
