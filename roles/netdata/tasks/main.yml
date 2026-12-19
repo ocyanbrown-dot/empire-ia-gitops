@@ -54,3 +54,173 @@
     owner: "{{ utilisateur }}"
     mode: "0640"
   become: true
+
+# Lot B (Ocyan 19/12 03:38Z, [F-27]) : Netdata enfant devient le job Nomad netdata (nomad/jobs/netdata.nomad.hcl), image
+# officielle tenue par cpu_hard_limit. L'unité de la machine sert tant que le job ne sert pas ici ; elle est désactivée
+# et arrêtée (jamais masquée, docs/CAPA.md) seulement quand le tableau de bord local du conteneur répond.
+- name: Clé d'API et parent lus dans stream.conf (enfant seulement)
+  ansible.builtin.shell: |
+    set -o pipefail
+    awk -F'=' '
+      /^\s*\[/ { s = $0; gsub(/[][ \t]/, "", s); next }
+      s == "stream" { k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); v = substr($0, index($0, "=") + 1); gsub(/^[ \t]+|[ \t]+$/, "", v);
+                      if (k == "enabled") e = v; if (k == "destination") d = v; if (k == "api key") c = v }
+      END { print e; print d; print c }' /etc/netdata/stream.conf
+  args:
+    executable: /bin/bash
+  register: nd_stream
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+  when: netdata_etc.stat.exists
+  become: true
+
+- name: Netdata de cette machine est-il un enfant qui pousse vers un parent ?
+  ansible.builtin.set_fact:
+    nd_enfant: >-
+      {{ netdata_etc.stat.exists and (nd_stream.stdout_lines | default([])) | length == 3
+         and nd_stream.stdout_lines[0] == 'yes' and nd_stream.stdout_lines[1] | length > 0
+         and nd_stream.stdout_lines[2] | length > 0 }}
+  no_log: true
+
+- name: Meta netdata=enfant posée sur le client Nomad de cette machine
+  ansible.builtin.shell: |
+    set -o pipefail
+    a="http://{{ nomad_serveur_adresse }}:4646"
+    id=$(nomad node status -address="$a" -quiet -filter 'Name == "{{ inventory_hostname }}"')
+    [ -n "$id" ] || { echo "absent"; exit 0; }
+    if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
+    d=json.load(sys.stdin).get("Dynamic") or {}
+    sys.exit(0 if d.get("netdata")=="enfant" else 1)'
+    then echo deja; exit 0; fi
+    nomad node meta apply -address="$a" -node-id "$id" netdata=enfant && echo pose
+  args:
+    executable: /bin/bash
+  register: nd_meta
+  changed_when: "'pose' in nd_meta.stdout"
+  failed_when: false
+  timeout: 60
+  when:
+    - not ansible_check_mode
+    - nd_enfant | bool
+  tags: [molecule-notest]
+
+# Chaque machine n'écrit que ses clés (cle_<machine>, destination_<machine>), avec ?cas= : comme falcosidekick.
+- name: Variable Nomad actuelle du job netdata (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/netdata"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: nd_var_lue
+  check_mode: false
+  failed_when: false
+  no_log: true
+  when: nd_enfant | bool
+  tags: [molecule-notest]
+
+- name: Contenu voulu de la variable Nomad du job netdata (clé et parent de cette machine)
+  ansible.builtin.set_fact:
+    nd_items_avant: "{{ nd_var_lue.json.Items | default({}) if (nd_var_lue.status | default(0)) == 200 else {} }}"
+    nd_items: >-
+      {{ (nd_var_lue.json.Items | default({}) if (nd_var_lue.status | default(0)) == 200 else {})
+         | combine({'cle_' ~ inventory_hostname: nd_stream.stdout_lines[2],
+                    'destination_' ~ inventory_hostname: nd_stream.stdout_lines[1]}) }}
+    nd_cas: "{{ nd_var_lue.json.ModifyIndex | default(0) if (nd_var_lue.status | default(0)) == 200 else 0 }}"
+  no_log: true
+  when: nd_enfant | bool
+  tags: [molecule-notest]
+
+- name: Variable Nomad du job netdata posée si elle diffère (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/netdata?cas={{ nd_cas }}"
+    method: PUT
+    body_format: json
+    body:
+      Path: nomad/jobs/netdata
+      Items: "{{ nd_items }}"
+    status_code: [200, 409]
+    timeout: 15
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - nd_enfant | bool
+    - nd_items != nd_items_avant
+  tags: [molecule-notest]
+
+# Même identité auprès du parent : l'identifiant de l'unité recopié une fois dans le dossier du conteneur (201 = netdata
+# de l'image officielle).
+- name: Dossiers de données du conteneur Netdata
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "201"
+    group: "201"
+    mode: "0750"
+  loop: [/var/lib/netdata-nomad, /var/lib/netdata-nomad/registry]
+  become: true
+  when: nd_enfant | bool
+
+- name: Identifiant de la machine auprès du parent recopié une fois
+  ansible.builtin.copy:
+    src: /var/lib/netdata/registry/netdata.public.unique.id
+    dest: /var/lib/netdata-nomad/registry/netdata.public.unique.id
+    remote_src: true
+    force: false
+    owner: "201"
+    group: "201"
+    mode: "0640"
+  become: true
+  failed_when: false
+  when: nd_enfant | bool
+
+- name: Job Nomad netdata lu sur le serveur
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/netdata"
+    status_code: [200, 404]
+    timeout: 15
+  register: nd_job
+  check_mode: false
+  failed_when: false
+  when: nd_enfant | bool
+  tags: [molecule-notest]
+
+# L'unité de la machine a web mode = none : rien d'autre que le conteneur ne répond sur 127.0.0.1:19999.
+- name: Le job netdata sert sur cette machine (tableau de bord local du conteneur)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:19999/api/v1/info"
+    timeout: 10
+  register: nd_job_sert
+  until: (nd_job_sert.status | default(0)) == 200
+  retries: 20
+  delay: 6
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - nd_enfant | bool
+    - (nd_job.status | default(0)) == 200
+
+- name: Unité netdata désactivée et arrêtée (le job Nomad est la seule source)
+  ansible.builtin.systemd_service:
+    name: netdata.service
+    enabled: false
+    state: stopped
+  become: true
+  when:
+    - not ansible_check_mode
+    - nd_enfant | bool
+    - (nd_job_sert.status | default(0)) == 200
+
+- name: Le job netdata ne sert pas ici, l'unité reprend (réessai au passage suivant)
+  ansible.builtin.systemd_service:
+    name: netdata.service
+    enabled: true
+    state: started
+  become: true
+  when:
+    - not ansible_check_mode
+    - nd_enfant | bool
+    - (nd_job_sert.status | default(0)) != 200
