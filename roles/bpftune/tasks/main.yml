@@ -35,3 +35,57 @@
   ansible.builtin.debug:
     msg: "bpftune_absent={{ ansible_facts['distribution_release'] }}"
   when: bpftune_candidat == '(none)'
+
+# Ubuntu sans paquet (VPS, 24.04) : build officiel de oracle/bpftune rangé sur la machine (issue #121), empreinte figée.
+- name: Archive du build officiel de bpftune (empreinte sha256)
+  ansible.builtin.stat:
+    path: "{{ bpftune_archive }}"
+    checksum_algorithm: sha256
+  register: bpftune_archive_stat
+  when: bpftune_candidat == '(none)'
+
+- name: Empreinte de l'archive écrite (etat/bpftune_archive.txt), lue avant de la figer
+  ansible.builtin.copy:
+    dest: "{{ bpftune_archive_preuve }}"
+    owner: "{{ utilisateur }}"
+    mode: "0644"
+    content: |
+      bpftune (archive {{ bpftune_archive | basename }}) sur {{ inventory_hostname }}, lu {{ now(utc=true).strftime('%Y-%m-%d %H:%M:%S') }} UTC
+      sha256 {{ bpftune_archive_stat.stat.checksum | default('archive absente') }}
+      figée dans le dépôt : {{ bpftune_archive_sha256 or 'pas encore' }}
+  become: true
+  when:
+    - bpftune_candidat == '(none)'
+    - not ansible_check_mode
+
+- name: Bpftune installé depuis le build officiel (empreinte figée vérifiée)
+  ansible.builtin.unarchive:
+    src: "{{ bpftune_archive }}"
+    dest: /
+    remote_src: true
+    creates: /usr/sbin/bpftune
+  become: true
+  register: bpftune_archive_installe
+  when:
+    - bpftune_candidat == '(none)'
+    - bpftune_archive_sha256 | length == 64
+    - bpftune_archive_stat.stat.checksum | default('') == bpftune_archive_sha256
+
+- name: Bibliothèque de bpftune connue du système (ldconfig)  # noqa: no-handler
+  ansible.builtin.command: ldconfig
+  become: true
+  changed_when: true
+  when: bpftune_archive_installe is changed
+
+- name: Bpftune du build officiel actif et lancé au démarrage
+  ansible.builtin.systemd_service:
+    name: bpftune.service
+    enabled: true
+    state: started
+    daemon_reload: "{{ bpftune_archive_installe is changed }}"
+  become: true
+  when:
+    - bpftune_candidat == '(none)'
+    - bpftune_archive_sha256 | length == 64
+    - bpftune_archive_stat.stat.checksum | default('') == bpftune_archive_sha256
+    - not ansible_check_mode
