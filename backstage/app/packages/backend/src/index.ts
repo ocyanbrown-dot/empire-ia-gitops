@@ -69,5 +69,15 @@ backend.add(import('@backstage/plugin-signals-backend'));
 // mcp actions plugin
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 
-backend.add(import('@internal/backstage-plugin-tech-insights-backend-module-fiche-empire'));
+// tech insights plugin (Empire IA, module 227) : backend, vérificateur json-rules-engine (jsonfc) et le module des faits
+// de la fiche de la charte (plugins/tech-insights-backend-module-fiche-empire)
+// See https://github.com/backstage/community-plugins/tree/main/workspaces/tech-insights
+backend.add(import('@backstage-community/plugin-tech-insights-backend'));
+backend.add(
+  import('@backstage-community/plugin-tech-insights-backend-module-jsonfc'),
+);
+backend.add(
+  import('@internal/backstage-plugin-tech-insights-backend-module-fiche-empire'),
+);
+
 backend.start();

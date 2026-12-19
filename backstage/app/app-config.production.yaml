@@ -11,7 +11,10 @@ backend:
   baseUrl: http://localhost:7007
   # The listener can also be expressed as a single <host>:<port> string. In this case we bind to
   # all interfaces, the most permissive setting. The right value depends on your specific deployment.
-  listen: ':7007'
+  # Empire IA : forme objet (host, port), celle de app-config.yaml, que le job Nomad backstage complète
+  # (host 127.0.0.1) ; la forme chaîne et la forme objet ne se fusionnent pas (« Invalid type in config »).
+  listen:
+    port: 7007
 
   # config options: https://node-postgres.com/apis/client
   database:

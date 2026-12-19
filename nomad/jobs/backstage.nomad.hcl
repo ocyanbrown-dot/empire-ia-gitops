@@ -5,8 +5,11 @@
 # Première étape (PR de ce fichier) : le catalogue sert la fiche de chaque module de docs/SLO_MODULES.json (raison
 # d'être, mission, question live et les 13 champs de la charte en annotations empire-ia/*), sur l'adresse du maillage de
 # la tour, http://100.64.0.2:7007 (tailscale serve, rôle maillage_serve). Tech Insights (227) et le plugin Prometheus de
-# Roadie (393) demandent une image construite avec ces plugins : étape suivante, listée dans
-# changements.d/backstage-nomad.md.
+# Roadie (393) demandent une image construite avec ces plugins : étape 2 (changements.d/backstage-etape2.md), application
+# backstage/app construite par le job batch backstage-image et poussée au registre local (job registre-images). Ce job
+# reste sur l'image officielle tant que l'image construite n'est pas prouvée ; il y passe, figée « commit@sha256 », dans
+# un changement suivant (empreinte relue dans ~/empire-ia/etat/backstage_image.txt). Le catalogue porte déjà ce que les
+# deux plugins lisent : les 13 champs (empire-ia/*) et la série OUI/NON (prometheus.io/rule).
 #
 # Image : ghcr.io/backstage/backstage, la seule image publiée par le projet Backstage lui-même. C'est exactement
 # « npx @backstage/create-app » construit avec le Dockerfile officiel (workflow deploy_docker-image.yml du dépôt

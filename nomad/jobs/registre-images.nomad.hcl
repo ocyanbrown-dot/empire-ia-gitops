@@ -14,7 +14,7 @@
 
 locals {
   # renovate: datasource=docker depName=registry
-  registre_image = "3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e"
+  registre_image = "3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a"
 }
 
 job "registre-images" {
