@@ -1251,7 +1251,8 @@
 - name: Réconciliation root (minuterie systemd de root, essai à blanc puis application de la branche valide)
   # 16/12 : remplace le mot de passe sudo à chaque lot. Installée une fois avec sudo (lot 9b4), elle se tient
   # ensuite à jour elle-même : ce play fait partie de ce qu'elle applique.
-  hosts: vps:tour
+  # portable_wsl (issue #237) : Ubuntu dans WSL2 s'applique lui-même, comme la tour et le VPS.
+  hosts: vps:tour:portable_wsl
   gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
   tags: [root, gitops_racine]
   roles:

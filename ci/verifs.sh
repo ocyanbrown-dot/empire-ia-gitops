@@ -172,6 +172,11 @@ promtool() {
   python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
     > /tmp/regles_verite.yml
   "$d/promtool" check rules /tmp/regles_verite.yml
+  # Charte v2 (issue #238) : règles des niveaux rendues depuis les fiches (comme Ansible : trim_blocks), vérifiées, puis
+  # testées avec les autres (outils/tests_prometheus/niveaux.yml : modules 20 et 290, illisible, remontée, descente).
+  python3 -c "import json,jinja2,sys;sys.stdout.write(jinja2.Environment(trim_blocks=True).from_string(open('roles/verite/templates/regles_niveaux.yml.j2').read()).render(verite_fiches=json.load(open('docs/SLO_MODULES.json'))['modules']))" \
+    > /tmp/regles_niveaux.yml
+  "$d/promtool" check rules /tmp/regles_niveaux.yml
   # Sloth natif (oui d'Ocyan 18/12 18:13Z) : objectifs validés, compilés avec leurs alertes page et ticket, règles
   # vérifiées par promtool et alertes de l'eau testées (outils/tests_prometheus/sloth_eau.yml).
   local sv sb

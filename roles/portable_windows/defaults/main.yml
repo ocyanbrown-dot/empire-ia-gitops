@@ -69,3 +69,27 @@ portable_outils: 'C:\empire-ia\outils'
 portable_plafond_cpu: 85
 portable_pause_delai: 15m
 portable_nomad_adresse: http://100.64.0.3:4646
+
+# WSL2 (issue #237, Ocyan 19/12 03:46Z « JE DIS OUI! ») : Ubuntu dans WSL2, futur client Nomad Linux du portable.
+# wsl.exe de Program Files : celui de System32 refuse la session SSH (session 0), microsoft/WSL#9231.
+portable_wsl_exe: 'C:\Program Files\WSL\wsl.exe'
+portable_wsl_distro: Ubuntu-24.04
+portable_wsl_profil: 'C:\Users\{{ ansible_user }}'
+# Portable : 4 cœurs, 8 fils, 31,7 Go (etat/portable_wsl.txt). 7 fils à Ubuntu, un toujours libre pour Windows ; la
+# mémoire laisse près de 12 Go à Windows. Le plafond de 85 % est tenu en plus par la réservation de Nomad dans Ubuntu.
+portable_wsl_processeurs: 7
+portable_wsl_memoire: 20GB
+portable_wsl_swap: 4GB
+portable_wsl_etat: "/home/{{ utilisateur }}/empire-ia/etat/portable_wsl_etat.txt"
+# Ports d'Ubuntu ouverts au maillage dans le pare-feu Hyper-V : Nomad (http et plage dynamique, host_vars/portable_linux.yml)
+# et node_exporter (job system de Nomad, docs/NOMAD_PARTOUT.md section B).
+portable_wsl_ports_entrants:
+  - {nom: nomad-http, ports: "4656"}
+  - {nom: nomad-dynamiques, ports: "33000-34999"}
+  - {nom: node-exporter, ports: "9100"}
+# Amorçage d'Ubuntu (une fois) : même ansible-core que gitops_racine (roles/gitops_racine/files/requirements-racine.txt).
+# renovate: datasource=pypi depName=ansible-core
+portable_wsl_ansible_core: "2.21.7"
+portable_wsl_depot: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
+# Adresse du client Nomad d'Ubuntu (même valeur que host_vars/portable_linux.yml, nomad_adresse_locale).
+portable_wsl_nomad_adresse: "http://100.64.0.3:4656"

@@ -1,0 +1,13 @@
+# [R-23] / [F-27] (Ocyan 19/12 03:38Z) : services officiels qui étaient des exceptions hors Nomad jusqu'au 19/12 et qui
+# deviennent des jobs Nomad (plan et raisons : docs/NOMAD_PARTOUT.md). Liste figée : elle ne peut que descendre
+# (RECLASSES_MAX dans ci/regles/regles.py). Un service passé en job sort de cette liste dans la même PR.
+# Format : chemin | lot (B agent par machine, C Hermes, D reste officiel) | job Nomad cible.
+roles/node_exporter/tasks/main.yml:prometheus-node-exporter.service | B | job system node-exporter (tour, VPS, client Linux du portable)
+roles/falco/templates/falcosidekick.service.j2 | B | job system falco (falco et falcosidekick, privilégié)
+roles/falco/tasks/main.yml:falcosidekick.service | B | même unité que falcosidekick.service.j2
+roles/aide_resserre/tasks/main.yml:dailyaidecheck.service | B | job sysbatch aide-verif (chaque machine, chaque jour)
+roles/restic_sauvegarde/templates/restic-sauvegarde.service.j2 | D | job sysbatch restic-sauvegarde (périodique, chaque machine)
+roles/restic_sauvegarde/templates/restic-sauvegarde.timer.j2 | D | même job (bloc periodic de Nomad au lieu de la minuterie)
+roles/tunnels_autossh/templates/tunnel.service.j2 | D | job service tunnel, ou retrait si le maillage Tailscale suffit
+roles/ansible_pull/templates/empire-voie-hermes.service.j2 | C | job service hermes, contraint au VPS (# vps : cerveau de Hermes)
+roles/passage_litellm/templates/compose.yaml.j2 | C | job service porte-litellm à côté de Hermes, contraint au VPS

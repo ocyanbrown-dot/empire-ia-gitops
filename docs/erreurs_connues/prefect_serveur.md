@@ -16,3 +16,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 | supprimer un pool encore utilisé (exécutions ou worker rattachés) | précaution avant la suppression des pools « tour » et « vps » demandée par Ocyan | suppression seulement avec 0 exécution et 0 worker lus juste avant, sinon gardé et noté ; tests/test_prefect_pools_retires.py |

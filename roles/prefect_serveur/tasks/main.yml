@@ -112,3 +112,73 @@
   retries: 24
   delay: 5
   when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+
+# Anciens pools vides (prefect_pools_retires) : chaque pool est relu juste avant (existe ? exécutions ? workers ?) et
+# supprimé par l'API officielle de Prefect (DELETE /work_pools/{nom}) seulement avec 0 exécution et 0 worker.
+- name: Tour - anciens pools Prefect lus avant suppression
+  ansible.builtin.uri:
+    url: "{{ prefect_serveur_api }}/work_pools/{{ item }}"
+    status_code: [200, 404]
+  loop: "{{ prefect_pools_retires }}"
+  register: prefect_pools_lus
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+
+- name: Tour - exécutions encore rattachées à chaque ancien pool
+  ansible.builtin.uri:
+    url: "{{ prefect_serveur_api }}/flow_runs/count"
+    method: POST
+    body_format: json
+    body: {work_pools: {name: {any_: ["{{ item }}"]}}}
+  loop: "{{ prefect_pools_retires }}"
+  register: prefect_pools_executions
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+
+- name: Tour - workers encore inscrits dans chaque ancien pool
+  ansible.builtin.uri:
+    url: "{{ prefect_serveur_api }}/work_pools/{{ item.item }}/workers/filter"
+    method: POST
+    body_format: json
+    body: {}
+  loop: "{{ prefect_pools_lus.results | default([]) }}"
+  loop_control: {label: "{{ item.item }}"}
+  register: prefect_pools_workers
+  when:
+    - inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+    - item.status | default(0) == 200
+
+- name: Tour - ancien pool vide supprimé (0 exécution, 0 worker)
+  ansible.builtin.uri:
+    url: "{{ prefect_serveur_api }}/work_pools/{{ item }}"
+    method: DELETE
+    status_code: [204, 404]
+  loop: "{{ prefect_pools_retires }}"
+  loop_control: {index_var: i}
+  register: prefect_pools_supprimes
+  changed_when: prefect_pools_supprimes.status == 204
+  when:
+    - inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+    - prefect_pools_lus.results[i].status | default(0) == 200
+    - prefect_pools_executions.results[i].json | default(1) | int == 0
+    - prefect_pools_workers.results[i].json | default([1]) | length == 0
+
+- name: Tour - preuve des anciens pools (etat/prefect_pools_retires.txt)
+  ansible.builtin.copy:
+    dest: "{{ prefect_pools_retires_preuve }}"
+    mode: "0644"
+    content: |
+      Anciens pools Prefect (rôle prefect_serveur), lu dans {{ prefect_serveur_api }} le {{ now(utc=true).strftime('%Y-%m-%d %H:%M:%S') }} UTC
+      {% for p in prefect_pools_retires %}
+      {% set i = loop.index0 %}
+      {% set lu = prefect_pools_lus.results[i].status | default(0) %}
+      {% set sup = prefect_pools_supprimes.results[i].status | default(0) %}
+      {% set nb = prefect_pools_executions.results[i].json | default('?') %}
+      {% set wk = prefect_pools_workers.results[i].json | default([]) | length %}
+      {% if lu == 404 %}
+      - {{ p }} : absent (déjà supprimé)
+      {% elif sup == 204 %}
+      - {{ p }} : supprimé (0 exécution, 0 worker)
+      {% else %}
+      - {{ p }} : gardé, {{ nb }} exécution(s), {{ wk }} worker(s)
+      {% endif %}
+      {% endfor %}
+  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
