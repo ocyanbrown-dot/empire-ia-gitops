@@ -52,8 +52,8 @@ r "   minuterie root tour : $(ssh -o BatchMode=yes -o ConnectTimeout=10 tour 'ec
 
 r ""
 r "=== 5. VRAI COMPTE (définition d'Ocyan du 17/12 : EN SERVICE = SLO tenu, mesuré par un vérificateur indépendant) ==="
-/usr/bin/python3 ~/.local/libexec/empire-ia/compte_modules.py 2>&1 | tail -3 | sed 's/^/   /' | tee -a "$S"
-sed -n '1,3p' "$E/vrai_compte.txt" 2>/dev/null | cut -c1-200 | sed 's/^/   /' | tee -a "$S"
+# Niveaux des modules : lus dans Prometheus par garde_derive.txt (compte_modules.py retiré le 19/12).
+grep -A6 '^Niveaux des modules' "$E/garde_derive.txt" 2>/dev/null | cut -c1-200 | sed 's/^/   /' | tee -a "$S"
 sed -n '1,8p' "$E/eau.txt" 2>/dev/null | sed 's/^/   eau : /' | tee -a "$S"
 
 r ""

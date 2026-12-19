@@ -1,2 +1,2 @@
-- etat/vrai_compte.txt recopie les niveaux de Prometheus (empire:module:niveau, 30 s) au lieu de les calculer : fin des
-  deux chiffres pour la même mesure (18 EN SERVICE dans le fichier, 14 dans Prometheus le 19/12). FOCUS point 4, [R-22].
+- compte_modules.py (compteur maison de la charte v1) retiré : les niveaux se lisent dans Prometheus seulement
+  (empire:module:niveau, 30 s) ; suivi_pieces.py y lit le niveau du remplaçant. Fin des deux chiffres (18 contre 14). FOCUS point 4 et 5, [R-22].

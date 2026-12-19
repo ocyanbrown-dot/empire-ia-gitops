@@ -4,10 +4,12 @@
 Ocyan 17/12 15:41 UTC (docs/RAPPELS.md) : « il faudra éventuellement regarder chaque module homemade qui a été supprimé
 pour voir si un module l'a bel et bien remplacé ou non ». Et 15:22 : « bien remplacer pour ne pas juste supprimer sans suite ».
 
-Colle seulement. Lit à chaque passage d'ansible-pull (appelé par compte_modules.py) :
+Colle seulement. Lancé après chaque passage d'ansible-pull (gitops_compte, rôle ansible_pull). Lit :
   - etat/pieces_maison.md : l'inventaire du lot zéro maison (une ligne par pièce, son statut avant retrait) ;
   - docs/PIECES_MAISON.md du clone : motif de la pièce -> module officiel -> sonde Gatus du remplaçant ;
-  - Gatus et etat/slo_modules.json : le niveau du remplaçant selon la charte (fonction niveau() de compte_modules.py).
+  - Gatus (sonde du remplaçant) et etat/slo_modules.json (sa fiche) ; son niveau est LU dans Prometheus
+    (empire:module:niveau, recalculé toutes les 30 s, charte v2), jamais calculé ici. compte_modules.py, qui le
+    calculait, est retiré le 19/12 (Ocyan 17:47Z).
 Écrit etat/pieces_maison_suivi.md et pieces_maison_suivi.json. Règle : une pièce qui tournait (statut « active »)
 est REMPLACÉE seulement si son remplaçant est au niveau 5 EN SERVICE ; à 4 RÉPOND elle est « remplaçant RÉPOND,
 pas EN SERVICE » ; en dessous, ou sans remplaçant désigné, c'est un TROU.
@@ -19,10 +21,49 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.request
 
 HOME = os.path.expanduser("~")
 ETAT = os.path.join(HOME, "empire-ia", "etat")
 DOC = os.path.join(HOME, ".cache", "empire-ia-gitops", "docs", "PIECES_MAISON.md")
+GATUS = "http://127.0.0.1:8090/api/v1/endpoints/statuses?page=1&pageSize=1000"
+PROMETHEUS = os.environ.get("EMPIRE_PROMETHEUS", "http://100.64.0.2:9095")
+NOMS = {1: "1 DÉCIDÉ", 2: "2 INSTALLÉ", 3: "3 DÉMARRÉ", 4: "4 RÉPOND", 5: "5 EN SERVICE"}
+
+
+def _lire_prometheus(q):
+    url = "%s/api/v1/query?query=%s" % (PROMETHEUS, urllib.request.quote(q))
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return json.load(r)["data"]["result"]
+
+
+def niveaux_prometheus(lire=None):
+    """{numero: niveau 1 à 5} lu dans empire:module:niveau ; DÉGRADÉ lu dans empire:module:degrade. {} si illisible."""
+    lire = lire or _lire_prometheus
+    try:
+        out = {}
+        for r in lire("empire:module:niveau"):
+            out[str(r["metric"].get("numero"))] = int(float(r["value"][1]))
+        for r in lire("empire:module:degrade == 1"):
+            out[str(r["metric"].get("numero"))] = "DÉGRADÉ"
+        return out
+    except Exception:  # noqa: BLE001 (Prometheus illisible : aucun niveau inventé)
+        return {}
+
+
+def niveau_lu(niveaux):
+    """Fonction niveau(m, vert) pour suivre() : le niveau de Prometheus, ou ILLISIBLE (jamais calculé à côté)."""
+    def niveau(m, vert):
+        if m.get("decision") != "décidé":
+            return "0 hors échelle", m.get("decision", "?")
+        v = niveaux.get(str(m.get("numero")))
+        if v is None:
+            return "1 DÉCIDÉ", "niveau ILLISIBLE dans Prometheus (empire:module:niveau absent)"
+        if v == "DÉGRADÉ":
+            return "DÉGRADÉ", "lu dans Prometheus (empire:module:degrade)"
+        return NOMS.get(v, "1 DÉCIDÉ"), "lu dans Prometheus (empire:module:niveau)"
+    return niveau
 
 
 def lignes_tableau(texte):
@@ -146,8 +187,7 @@ def ecrire(sondes_vert, slo, niveau, quand):
 
 
 def tester():
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from compte_modules import niveau
+    niveau = niveau_lu({"1": 4})
     doc = "| motif | x | y | z |\n|---|---|---|---|\n| `*.bak*` | copie | aucun : l'historique git | - |\n" \
           "| `backup*` | sauvegarde | restic | restic |\n| `publier*` | publication | flux Prefect reel | flux-reel |\n" \
           "| `alarme*` | alarmes | Gatus + ntfy | gatus |\n| `evolution*` | auto | DSPy + GEPA (pas installés) | - |\n" \
@@ -170,5 +210,19 @@ def tester():
     return 0 if not ko else 3
 
 
+def releve():
+    """Après chaque passage : sondes de Gatus, fiches, niveaux lus dans Prometheus -> etat/pieces_maison_suivi.md."""
+    try:
+        with urllib.request.urlopen(GATUS, timeout=15) as r:
+            sondes = json.load(r)
+        vert = {(e.get("name") or e.get("key")): bool((e.get("results") or [{}])[-1].get("success")) for e in sondes}
+        slo = json.load(open(os.path.join(ETAT, "slo_modules.json"), encoding="utf-8"))
+    except Exception as x:  # noqa: BLE001
+        print("SUIVI impossible : %s" % x)
+        return 1
+    print(ecrire(vert, slo, niveau_lu(niveaux_prometheus()), time.strftime("%d/%m %H:%M")))
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(tester() if sys.argv[1:] == ["--tester"] else 0)
+    sys.exit(tester() if sys.argv[1:] == ["--tester"] else releve())

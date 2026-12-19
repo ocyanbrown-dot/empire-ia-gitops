@@ -9,7 +9,8 @@ import pytest
 from conftest import RACINE
 
 CAS = [
-    ("niveau_mesure_seulement", "docs/RAPPELS.md", "avec l'avertissement [R-09]", "tel quel"),
+    ("niveau_mesure_seulement", "docs/RAPPELS.md", "le chiffre se lit dans Prometheus (empire:module:niveau)",
+     "le chiffre se lit ailleurs"),
     ("cause_verifiee_seulement", "docs/RAPPELS.md", "Vérifier d'abord (skill", "Supposer (skill"),
     ("trou_au_plan", "docs/PLAN_MISE_EN_SERVICE.md", "## 12. Trous trouvés", "## 12. Autre chose"),
     ("trou_au_plan", "docs/RAPPELS.md", "selon [R-15]", "selon personne"),
