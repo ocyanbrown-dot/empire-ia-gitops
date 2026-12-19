@@ -88,6 +88,12 @@ def meminfo():
     return v["MemTotal"], v["MemAvailable"], v["SwapTotal"] - v["SwapFree"], v["SwapTotal"]
 
 
+def jours_par_defaut(aujourdhui=None):
+    """-> les 3 derniers journaux d'atop (AAAAMMJJ), du plus ancien au plus récent."""
+    d = aujourdhui or datetime.date.today()
+    return [(d - datetime.timedelta(days=n)).strftime("%Y%m%d") for n in (2, 1, 0)]
+
+
 def lance(argv):
     try:
         return subprocess.run(argv, capture_output=True, text=True, timeout=300, check=False).stdout
@@ -111,7 +117,7 @@ def rapport(jours, seuil):
                 plein = (jour, h, f)
     if plein:
         jour, h, f = plein
-        lignes.insert(0, f"Swap plein (>= {seuil:.0f} %) pour la 1re fois : {jour[6:]}/{jour[4:6]} à {h} (heure de la tour)")
+        lignes.insert(0, f"Swap plein (>= {seuil:.0f} %) pour la 1re fois : {jour[6:]}/{jour[4:6]} à {h} (heure de la machine)")
         debut = datetime.datetime.strptime(h, "%H:%M:%S") - datetime.timedelta(minutes=30)
         prm = lance(["atop", "-r", f, "-b", debut.strftime("%H:%M"), "-e", h[:5], "-P", "PRM"])
         lignes.append(f"  Plus gros processus dans les 30 min avant ({debut:%H:%M} à {h[:5]}), résident + swap :")
@@ -125,6 +131,7 @@ def rapport(jours, seuil):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--jours", nargs="+", default=[])
+    p.add_argument("--machine", default="la tour")
     p.add_argument("--seuil", type=float, default=90.0)
     p.add_argument("--marge", type=float, default=1.5)
     p.add_argument("--marqueur", default="/var/lib/empire-swap/vide")
@@ -133,8 +140,8 @@ def main():
     a = p.parse_args()
     if a.tester:
         return tester()
-    print(f"SWAP DE LA TOUR, relevé {datetime.datetime.now():%d/%m %H:%M:%S}")
-    print("\n".join(rapport(a.jours, a.seuil)))
+    print(f"SWAP DE {a.machine.upper()}, relevé {datetime.datetime.now():%d/%m %H:%M:%S}")
+    print("\n".join(rapport(a.jours or jours_par_defaut(), a.seuil)))
     print("  Qui tient le swap maintenant (VmSwap de /proc) :")
     for mo, pid, nom, cmd in swap_maintenant():
         print(f"    {mo / 1024:5.2f} Gio  {nom:<16} pid {pid:>8}  {cmd}")
@@ -176,6 +183,9 @@ def tester():
         return 1
     if mio("1.5G") != 1536 or mio("x") is not None:
         print("ÉCHEC unités")
+        return 1
+    if len(jours_par_defaut()) != 3:
+        print("ÉCHEC jours")
         return 1
     print("SWAP_OK")
     return 0
