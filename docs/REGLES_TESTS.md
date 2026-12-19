@@ -52,7 +52,7 @@ ci/verifs.sh ; `motif:chemin:texte` = le vérificateur d'exécution existe dans 
 | F-09 | `hermes_charge_focus_rappels` | statique | FOCUS.md puis RAPPELS.md écrits dans SOUL.md de Hermes, sonde charte-chargee comparée à ce texte |
 | F-09 | `sonde:charte-chargee` | exécution | la sonde Gatus charte-chargee existe |
 | F-10 | `motif:roles/bascule_glm/files/garde_ghost.py:quota Ghost hebdo épuisé` | exécution | un 429 de Ghost est lu « quota », jamais « panne » |
-| F-11 | `sans test` | sans test | aucun lot ne répare la chaîne Reel actuelle : c'est une priorité de travail, aucun fichier ne la dit |
+| F-11 | `sans test` | sans test | chaîne Reel : pièces maison remplacées comme ailleurs (corrigé 19/12 17:56Z) ; méthode de travail, aucun fichier ne la dit |
 | F-12 | `essai:roles/ansible_pull/files/roles_a_jouer.py` | exécution | le rôle touché seul est choisi par roles_a_jouer.py, dont l'essai passe en CI ; l'eau, Mitogen et le squelette ont leurs mesures dans etat/ |
 | F-13 | `motif:ci/verifs.sh:JAMAIS_TOUT_OK` | exécution | la CI refuse toute unité qui lance site.yml sans le passage rapide ni étiquettes |
 | F-14 | `motif:roles/hermes_config/defaults/main.yml:hermes_skills_pocock_dossier` | exécution | Hermes lit les skills de Matt Pocock par skills.external_dirs ; la cadence de improve-codebase-architecture est mesurée par la fiche 366 |

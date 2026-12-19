@@ -51,7 +51,7 @@ def test_minuteries_des_pointeurs_arretees():
 def test_battements_retires_sondes_http_et_production_gardees():
     d = lire("roles/gatus_preuves/defaults/main.yml")
     groupes = d["gatus_groupes_retires_par_fichier"]
-    assert groupes == {"lot-1-10.yaml": ["battements"], "lot-21-30.yaml": ["battements"]}
+    assert groupes == {"lot-1-10.yaml": ["battements"], "lot-21-30.yaml": ["battements"], "lot-41-50.yaml": ["battements"]}
     taches = lire("roles/gatus_preuves/tasks/main.yml")
     t = tache(taches, "Battements des pointeurs de lots retirés")
     env = jinja2.Environment()

@@ -270,7 +270,7 @@ un nouveau rôle n'entre pas sans son fichier `docs/erreurs_connues/<rôle>.md` 
 - **Modèles sur la tour** (honcho-ollama 195, embeddings de Honcho 120, Graphiti 364, vLLM Semantic Router 306) : la règle
   dit « aucun LLM sur le CPU de la tour ». Ce sont des modèles d'embeddings et de classement, pas des LLM de génération,
   mais la règle ne le dit pas : décision 11.
-- **Chaîne des Reels (3) :** [F-11] interdit de réparer la méthode actuelle. Le chemin est l'ordre en 14 points de
+- **Chaîne des Reels (3) :** [F-11] (corrigé le 19/12 17:56Z) : chaque pièce maison remplacée par son officiel. Le chemin est l'ordre en 14 points de
   `audit-production/inventaire_modules_production.md` (ce qui a vendu d'abord). Le premier Reel réel demande : une
   porte LLM qui répond (Claude par défaut, GLM par bascule), la génération Higgsfield ou RunPod avec le OK d'Ocyan par lot et son
   coût estimé avant (estimation officielle de Higgsfield), puis MediaPipe pour le texte hors des visages. Les modules
