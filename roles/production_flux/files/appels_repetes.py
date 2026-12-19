@@ -14,6 +14,7 @@ le cache Prefect INPUTS (mêmes entrées = même résultat, sans modèle) puis p
 """
 import base64
 import hashlib
+import http.client
 import json
 import os
 import subprocess
@@ -65,16 +66,22 @@ def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CL
         return [], "clés Langfuse absentes (%s)" % chemin_cles
     auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
     tout, curseur = [], None
-    for _ in range(PAGES_MAX):
+    for page in range(1, PAGES_MAX + 1):
         q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": champs, "limit": 1000}
         if curseur:
             q["cursor"] = curseur
-        try:
-            _, d = lire("%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q)), auth, 60)
-        except urllib.error.HTTPError as e:
-            return tout, "Langfuse HTTP %d sur /api/public/v2/observations" % e.code
-        except (OSError, ValueError) as e:
-            return tout, "Langfuse injoignable : %s" % type(e).__name__
+        url = "%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q))
+        d = None
+        for essai in (1, 2):  # 19/12 02:34 ET : « RemoteDisconnected » au milieu de la lecture ; un 2e essai, puis la page dite
+            try:
+                _, d = lire(url, auth, 60)
+                break
+            except urllib.error.HTTPError as e:
+                return tout, "Langfuse HTTP %d sur /api/public/v2/observations (page %d)" % (e.code, page)
+            except (OSError, ValueError, http.client.HTTPException) as e:
+                if essai == 2:
+                    return tout, "Langfuse injoignable : %s (page %d, %d générations lues avant)" % (
+                        type(e).__name__, page, len(tout))
         tout += d.get("data") or []
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:

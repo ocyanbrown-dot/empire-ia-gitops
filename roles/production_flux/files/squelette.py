@@ -138,6 +138,11 @@ def generations_par_jour(observations):
     return n
 
 
+def noms_langfuse(observations):
+    """Générations Langfuse par nom : dit qui remplit Langfuse (plugin de Hermes, proxy LiteLLM, autres)."""
+    return Counter(str(o.get("name") or "(sans nom)") for o in observations)
+
+
 def porte_appelants(lignes, jour):
     """Appels d'inférence de la porte du jour donné, par appelant (pour savoir d'où vient le compte du jour)."""
     n = Counter()
@@ -180,6 +185,7 @@ def rapport():
     rep_lf = appels_repetes.grouper(obs)
     rep_po = appels_repetes.porte(lignes, t0)
     qui = porte_appelants(lignes, jours[-1])
+    noms = noms_langfuse(obs)
     causes = [c for c in (c1, c2, c3, c4, c5) if c]
 
     for c in cr:
@@ -193,6 +199,7 @@ def rapport():
          "  jour        Hermes (dont cron)   porte   Langfuse"]
     for j in jours:
         t.append("  %s  %6d (%4d)        %6d   %6d" % (j, s_tout[j], s_cron[j], po[j], lf[j]))
+    t.append("  Langfuse sur 7 jours par nom : %s" % (", ".join("%s %d" % kv for kv in noms.most_common(8)) or "aucun"))
     t.append("  porte du %s par appelant : %s" % (jours[-1], ", ".join("%s %d" % kv for kv in qui.most_common()) or "aucun"))
     t += ["",
           "Tâches planifiées d'Hermes (%d actives), appels de modèle réels sur 7 jours (sessions cron de state.db) :" % len(cr)]
@@ -210,6 +217,10 @@ def rapport():
           % (len(code), "?" if caches is None else caches),
           "RESTE À TRANSFORMER : %d tâches Hermes qui ont appelé le modèle sur 7 jours + %d groupes d'appels répétés"
           % (len(reste), len(rep_lf) + len(rep_po))]
+    if rep_lf:
+        t += ["", "Les plus gros groupes de Langfuse (même nom, même modèle, même entrée) :"]
+        t += ["  Langfuse %5d fois  %s (%s) : %s" % (c["n"], c["nom"], c["modele"] or "?",
+                                                   c["extrait"][:90].replace("\n", " ")) for c in rep_lf[:8]]
     if rep_po:
         t += ["", "Les plus gros groupes de la porte (même corps envoyé plusieurs fois, appels d'inférence seulement) :"]
         t += ["  " + appels_repetes.ligne_groupe(c) for c in rep_po[:8]]

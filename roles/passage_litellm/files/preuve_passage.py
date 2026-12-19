@@ -65,6 +65,47 @@ def compter(observations):
     return len(vus), sum(1 for o in vus if servie_par_cache(o))
 
 
+def hermes(observations):
+    """-> (générations écrites par le plugin Langfuse officiel de Hermes, heure de début de la dernière). Le plugin pose
+    la métadonnée « service » = hermes-agent (ou OTEL_SERVICE_NAME) sur chaque observation (README du plugin)."""
+    vus = [o for o in observations if str(meta_de(o).get("service", "")).startswith("hermes")]
+    heures = sorted(str(o.get("startTime") or o.get("start_time") or "") for o in vus)
+    return len(vus), (heures[-1] if heures else None)
+
+
+def sessions_hermes_heure(chemin, depuis_s):
+    """Sessions de Hermes ouvertes depuis depuis_s (epoch), lues en lecture seule dans state.db ; None si illisible.
+    Une session = au moins un appel de modèle : c'est le nombre de tours qui auraient dû laisser une trace."""
+    import sqlite3
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % chemin, uri=True, timeout=10)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(sessions)")]
+        deb = next((x for x in ("started_at", "created_at", "start_time") if x in cols), None)
+        if not deb:
+            return None
+        n = 0
+        for (d,) in c.execute("SELECT %s FROM sessions" % deb):
+            try:
+                t = float(d) if isinstance(d, (int, float)) else dt.datetime.fromisoformat(str(d)[:19]).timestamp()
+            except (TypeError, ValueError):
+                continue
+            n += t >= depuis_s
+        return n
+    except Exception:  # noqa: BLE001 (illisible = inconnu, jamais vert)
+        return None
+
+
+def juger_hermes(generations, sessions):
+    """Fiche 126 : vert si le plugin a écrit au moins une génération dans l'heure ; ILLISIBLE si Hermes n'a ouvert
+    aucune session dans l'heure (rien à tracer) ; rouge sinon, sessions inconnues comprises."""
+    if generations >= 1:
+        return True, "%d générations de Hermes tracées dans Langfuse dans l'heure" % generations
+    if sessions == 0:
+        return "ILLISIBLE", "Hermes n'a ouvert aucune session dans l'heure : rien à tracer"
+    return False, "%s sessions de Hermes dans l'heure, aucune génération du plugin Langfuse" % (
+        "?" if sessions is None else sessions)
+
+
 def juger(proxy_ok, appels, total=None):
     """-> (état, raison) ; état True (vert), False (rouge) ou "ILLISIBLE" (aucun trafic de modèle, rien à juger).
     total = toutes les générations tracées dans Langfuse dans la fenêtre (None = inconnu, ancien jugement)."""
@@ -91,7 +132,7 @@ def langfuse_generations(base, depuis, jusqua=None):
     jusqua = jusqua or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     tout, curseur = [], None
     for _ in range(PAGES_MAX):
-        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": "core,basic,metadata",
+        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": "core,basic,time,metadata",
              "limit": 1000}
         if curseur:
             q["cursor"] = curseur
@@ -150,6 +191,8 @@ def main():
     p.add_argument("--sortie", default="")
     p.add_argument("--gatus", default="")
     p.add_argument("--cle", default="passage_passage-litellm-preuve")
+    p.add_argument("--cle-hermes", default="")
+    p.add_argument("--hermes-db", default=os.path.expanduser("~/.hermes/state.db"))
     p.add_argument("--tester", action="store_true")
     a = p.parse_args()
     if a.tester:
@@ -168,12 +211,14 @@ def main():
         cache_ok = False
     appels = servis = 0
     total = None
+    n_hermes, derniere_hermes = 0, None
     langfuse = "lu"
     try:
         depuis = (maintenant - dt.timedelta(hours=FENETRE_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
         generations = langfuse_generations(a.langfuse, depuis)
         total = len(generations)
         appels, servis = compter(generations)
+        n_hermes, derniere_hermes = hermes(generations)
     except Exception as x:  # noqa: BLE001
         langfuse = "illisible (%s)" % (str(x)[:80] if isinstance(x, RuntimeError) else type(x).__name__)
     try:
@@ -183,6 +228,12 @@ def main():
         redis = "illisible (%s)" % type(x).__name__
     vert, raison = juger(proxy_ok, appels, total)
     envoi = pousser(a.gatus, a.cle, vert is not False, raison)
+    sessions = sessions_hermes_heure(a.hermes_db, (maintenant - dt.timedelta(hours=FENETRE_H)).timestamp())
+    if total is None:
+        vert_h, raison_h = False, "Langfuse illisible : traces de Hermes inconnues"
+    else:
+        vert_h, raison_h = juger_hermes(n_hermes, sessions)
+    envoi_h = pousser(a.gatus, a.cle_hermes, vert_h is not False, raison_h) if a.cle_hermes else "sonde non demandée"
     lignes += [
         "# Passage obligé (proxy LiteLLM), relevé du %s. Généré par preuve_passage.py, ne pas écrire à la main." % heure,
         "proxy LiteLLM (%s) : %s" % (a.proxy, "répond" if proxy_ok else "NE RÉPOND PAS"),
@@ -193,6 +244,10 @@ def main():
         "toutes les générations tracées dans Langfuse (dernière heure) : %s" % ("illisible" if total is None else total),
         "verdict de la preuve : %s (%s, %s)" % ({True: "VERT", False: "ROUGE"}.get(vert, vert), raison, heure),
         "battement Gatus %s : %s" % (a.cle, envoi),
+        "générations de Hermes (plugin Langfuse officiel) dans l'heure : %d, dernière : %s ; sessions de Hermes dans "
+        "l'heure : %s" % (n_hermes, derniere_hermes or "aucune", "?" if sessions is None else sessions),
+        "verdict Hermes vers Langfuse : %s (%s)" % ({True: "VERT", False: "ROUGE"}.get(vert_h, vert_h), raison_h),
+        "battement Gatus %s : %s" % (a.cle_hermes or "(aucune)", envoi_h),
     ]
     texte = "\n".join(lignes) + "\n"
     if a.sortie:
