@@ -61,3 +61,13 @@ def test_config_du_portable_validee_par_nomad():
               for t in p.get("tasks") or []]
     portable = [t for t in taches if t.get("delegate_to") == "portable"]
     assert portable and "config validate" in str(portable[0].get("ansible.windows.win_shell"))
+
+
+def test_meta_des_noeuds_lue():
+    """19/12 00:35Z : le job prefect-worker a 0 allocation voulue dans son groupe linux (tour) ; ses contraintes lisent
+    meta.prefect_file. La meta de chaque nœud est lue (nomad node meta read) pour la cause vérifiée."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    taches = [t for p in plays if p.get("name") == "Contrôleur, début du passage lancé par la tour"
+              for t in p.get("tasks") or []]
+    serveur = [t for t in taches if t.get("name", "").startswith("Serveur Nomad lu")]
+    assert serveur and "nomad node meta read" in str(serveur[0].get("ansible.builtin.shell"))
