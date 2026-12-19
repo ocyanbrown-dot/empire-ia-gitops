@@ -7,3 +7,6 @@
 - FOCUS point 5 : pièce maison nomad-alimentation.sh retirée. Le secteur seulement des portables Ubuntu vient du
   réglage natif de systemd déjà posé par le rôle nomad (ConditionACPower, règle udev), pour la classe « portable »
   donnée au groupe portables_ubuntu (group_vars). Le script ne tournait nulle part (groupe vide).
+- FOCUS point 4 : SLO de 16 ansible-pull rouge, mesure de la cause d'abord. Le rappel officiel
+  ansible.posix.profile_tasks (collection ansible.posix 2.2.2) donne la durée de chaque tâche d'un passage, recopiée dans
+  etat/resume_gitops_tour.txt : un passage de la tour dure jusqu'à 1750 s sans dire où part le temps.

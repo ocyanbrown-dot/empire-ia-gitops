@@ -52,7 +52,7 @@ ExecStart=/bin/sh -c 'test "$$(git ls-remote "$$0" refs/heads/{{ ansible_pull_to
 {% endif %}
 # Bilan court, recopié par le VPS dans etat/resume_gitops_tour.txt : fin, code de sortie, chaque tâche qui changerait
 # (ou a échoué) précédée de son nom, et le récapitulatif d'Ansible. Rien d'écrit quand rien n'a tourné (sortie 75).
-ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] && exit 0; { echo "ansible-pull de la tour ({{ ansible_pull_tour_mode }}), fin $$(date -u +%%FT%%TZ), code de sortie $$EXIT_STATUS, Mitogen $$(if [ -f "$$2" ]; then echo actif; elif [ -f "$$2.coupe" ]; then echo coupé; else echo absent; fi)"; grep -E "^(TASK [[]|changed:|failed:|fatal:)" "$$0" | grep -B1 -E "^(changed|failed|fatal):"; grep -A2 "^PLAY RECAP" "$$0"; } > "$$1"' {{ ansible_pull_tour_journal }} {{ ansible_pull_tour_resume }} {{ ansible_pull_tour_mitogen_env }}
+ExecStopPost=-/bin/sh -c '[ "$$EXIT_STATUS" = 75 ] && exit 0; { echo "ansible-pull de la tour ({{ ansible_pull_tour_mode }}), fin $$(date -u +%%FT%%TZ), code de sortie $$EXIT_STATUS, Mitogen $$(if [ -f "$$2" ]; then echo actif; elif [ -f "$$2.coupe" ]; then echo coupé; else echo absent; fi)"; grep -E "^(TASK [[]|changed:|failed:|fatal:)" "$$0" | grep -B1 -E "^(changed|failed|fatal):"; grep -A2 "^PLAY RECAP" "$$0"; awk "/^TASKS RECAP/{f=1} f" "$$0" | head -34; } > "$$1"' {{ ansible_pull_tour_journal }} {{ ansible_pull_tour_resume }} {{ ansible_pull_tour_mitogen_env }}
 {% if ansible_pull_tour_controleur | bool %}
 # Bilan, délais et CPU de la tour recopiés sur le VPS à CHAQUE passage (tar dans une connexion ssh : par scp, le bilan
 # du VPS est resté à 11:19Z le 18/12 alors que le ssh de compte_modules juste après passait), et plus seulement quand le
