@@ -34,6 +34,23 @@
       Le budget de bascule_quota ne repose plus que sur garde_ghost.py (barrière 2, maison).
   when: bascule_glm_ag_fichiers.results | rejectattr('stat.exists') | list | length > 0
 
+- name: Config de production d'agentgateway lue (étape 1 de sa mise en dépôt, issue #49)
+  ansible.builtin.slurp:
+    src: "{{ bascule_glm_ag_config }}"
+  register: bascule_glm_ag_lue
+
+- name: Copie lisible au connecteur, secrets masqués (étape 2 la réécrit en modèle Jinja dans le dépôt)
+  ansible.builtin.copy:
+    dest: "{{ bascule_glm_ag_config_lue }}"
+    mode: "0644"
+    content: |
+      # Copie masquée de {{ bascule_glm_ag_config }} écrite par le rôle bascule_glm (issue #49). Ne pas écrire à la main.
+      {% set ns = namespace(t=(bascule_glm_ag_lue.content | b64decode)) %}
+      {% for m in bascule_glm_ag_masques %}{% set ns.t = ns.t | regex_replace(m[0], m[1]) %}{% endfor %}
+      {{ ns.t }}
+  diff: false
+  when: not ansible_check_mode
+
 - name: Preuve sur le vrai binaire (faux Ghost local) - bascule_quota refusé au-delà de son budget, la production passe
   ansible.builtin.command:
     argv:
