@@ -161,6 +161,81 @@
       when:
         - gitops_controleur == 'tour'
         - not ansible_check_mode
+    # 114 Trivy (nomad/jobs/trivy.nomad.hcl, sysbatch quotidien placé par Nomad) : chaque machine écrit son rapport JSON
+    # officiel dans alloc/data/trivy.json. Lu ici par l'API officielle de Nomad (allocations du job, puis
+    # /v1/client/fs/cat, que le serveur relaie au client qui a l'allocation), résumé en Jinja dans etat/trivy.txt : par
+    # machine, l'heure du scan, le nombre de failles CRITICAL et HIGH, les principales avec une version corrigée. Seules
+    # les allocations finies (complete) sont lues ; une plus récente en cours ou en échec est nommée en tête. Rien n'est
+    # réécrit quand Nomad n'a plus d'allocation finie (ramassées après quelques heures) : le dernier résumé reste, daté.
+    - name: Scans Trivy listés par Nomad (allocations du job périodique trivy)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/allocations?filter={{ 'JobID matches \"^trivy/periodic-\"' | urlencode }}"
+        return_content: true
+        timeout: 30
+      register: trivy_allocations
+      timeout: 60
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Rapport JSON de Trivy lu dans la dernière allocation de chaque machine (API fs de Nomad)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/client/fs/cat/{{ item.ID }}?path=alloc/data/trivy.json"
+        return_content: true
+        timeout: 60
+      loop: >-
+        {{ (trivy_allocations.json | default([]) if trivy_allocations.status | default(0) == 200 else [])
+           | selectattr('ClientStatus', 'equalto', 'complete')
+           | groupby('NodeName') | map('last') | map('sort', attribute='CreateIndex') | map('last') | list }}
+      loop_control: {label: "{{ item.NodeName }} {{ item.ID[:8] }} {{ item.ClientStatus }}"}
+      register: trivy_rapports
+      timeout: 90
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Failles connues par machine recopiées sur le VPS (etat/trivy.txt)
+      ansible.builtin.copy:
+        content: |
+          lu {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }} ; Trivy par Nomad (job trivy, sysbatch chaque jour à 04:15 America/Toronto)
+          Machines Linux seulement ; le portable (Windows) est écarté, raison dans nomad/jobs/trivy.nomad.hcl.
+          {% for n in trivy_allocations.json | default([]) | groupby('NodeName') | map('last') | map('sort', attribute='CreateIndex') | map('last') %}
+          {% if n.ClientStatus != 'complete' %}
+          Scan le plus récent de {{ n.NodeName }} pas fini : {{ n.ClientStatus }} (allocation {{ n.ID[:8] }}) ; ci-dessous, le dernier fini.
+          {% endif %}
+          {% endfor %}
+          {% for r in trivy_rapports.results %}
+          {% set brut = r.content | default('') | trim %}
+          {% set rapport = (brut | from_json) if (r.status | default(0) == 200 and brut[:1] == '{' and brut[-1:] == '}') else {} %}
+          {% set ns = namespace(v=[]) %}
+          {% for res in rapport.Results | default([]) %}
+          {% for v in res.Vulnerabilities | default([]) %}
+          {% set ns.v = ns.v + [v | combine({'Cible': res.Target | default('')})] %}
+          {% endfor %}
+          {% endfor %}
+          {% set corrigees = ns.v | selectattr('FixedVersion', 'defined') | selectattr('FixedVersion') | list %}
+
+          === {{ r.item.NodeName }} : scan {{ (rapport.CreatedAt | default('?') | string)[:19] }} (heure de la machine)
+          (allocation {{ r.item.ID[:8] }}, {{ r.item.ClientStatus }}, lecture HTTP {{ r.status | default('?') }})
+          {% if not rapport %}
+          aucun rapport lisible : {{ (r.msg | default('') | string)[:200] }}
+          {% else %}
+          {% set critiques = ns.v | selectattr('Severity', 'equalto', 'CRITICAL') | list | length %}
+          {% set hautes = ns.v | selectattr('Severity', 'equalto', 'HIGH') | list | length %}
+          CRITICAL {{ critiques }}, HIGH {{ hautes }} ({{ corrigees | length }} avec une version corrigée)
+          {% for v in (corrigees | sort(attribute='Severity') | unique(attribute='VulnerabilityID') | list)[:15] %}
+            {{ v.Severity }} {{ v.VulnerabilityID }} {{ v.PkgName }} {{ v.InstalledVersion }} -> {{ v.FixedVersion }} ({{ v.Cible }})
+          {% endfor %}
+          {% endif %}
+          {% endfor %}
+        dest: "/home/{{ utilisateur }}/empire-ia/etat/trivy.txt"
+        mode: "0644"
+      register: trivy_ecrit
+      failed_when: false
+      # Un rapport illisible ne doit jamais arrêter le passage (any_errors_fatal) : une erreur de modèle Jinja n'est pas
+      # vue par failed_when, ignore_errors la retient.
+      ignore_errors: true  # noqa: ignore-errors
+      when:
+        - not ansible_check_mode
+        - trivy_rapports.results | default([]) | length > 0
     # 19/12 : etat/garde_derive.txt (niveau de l'eau et des objectifs, lu dans Prometheus de la tour, vérificateur
     # indépendant) n'était écrit que quand le rôle verite rejouait ; l'objectif du jour [F-24] se lit dedans.
     - name: Niveaux de l'eau lus dans Prometheus à chaque passage (etat/garde_derive.txt, rôle verite)
