@@ -154,14 +154,162 @@
   register: sidekick_fichiers
   become: true
 
-- name: Falcosidekick actif et lancé au démarrage
-  when: sidekick_fichiers.results | map(attribute='stat.exists') | min
+# --- [F-27] lot B (docs/NOMAD_PARTOUT.md) : falcosidekick devient le job Nomad system falcosidekick ---
+# Le job (nomad/jobs/falcosidekick.nomad.hcl, soumis par le play « Jobs Nomad ») tourne là où meta.falco = "oui" : le
+# rôle la pose sur le client Nomad de chaque machine où il installe Falco (métadonnées dynamiques officielles de Nomad),
+# aucune machine n'est nommée dans le job. Le jeton Gatus et l'adresse de Gatus de chaque machine vont dans la variable
+# Nomad du job (API officielle /v1/var), lue par son gabarit ; jamais dans Git. L'unité falcosidekick.service reste
+# posée : elle sert tant que le job ne sert pas sur la machine, et reprend s'il cesse de servir.
+- name: Meta falco=oui posée sur le client Nomad de cette machine
+  ansible.builtin.shell: |
+    set -o pipefail
+    a="http://{{ nomad_serveur_adresse }}:4646"
+    id=$(nomad node status -address="$a" -quiet -filter 'Name == "{{ inventory_hostname }}"')
+    [ -n "$id" ] || { echo "absent"; exit 0; }
+    if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
+    d=json.load(sys.stdin).get("Dynamic") or {}
+    sys.exit(0 if d.get("falco")=="oui" else 1)'
+    then echo deja; exit 0; fi
+    nomad node meta apply -address="$a" -node-id "$id" falco=oui && echo pose
+  args:
+    executable: /bin/bash
+  register: fsk_meta
+  changed_when: "'pose' in fsk_meta.stdout"
+  failed_when: false
+  timeout: 60
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+# Chaque machine n'écrit que sa clé (gatus_<machine>) et le jeton, par-dessus ce que la variable contient déjà : le
+# passage root est limité à une machine (--limit), il ne voit pas les autres. Écriture avec ?cas= (index lu juste avant) :
+# deux machines qui écrivent en même temps ne s'effacent pas, la seconde reçoit 409 et réécrit au passage suivant.
+- name: Variable Nomad actuelle du job falcosidekick (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/falcosidekick"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: fsk_var_lue
+  check_mode: false
+  failed_when: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Contenu voulu de la variable Nomad du job falcosidekick (clé de cette machine et jeton)
+  ansible.builtin.set_fact:
+    fsk_items_avant: "{{ fsk_var_lue.json.Items | default({}) if (fsk_var_lue.status | default(0)) == 200 else {} }}"
+    fsk_items: >-
+      {{ (fsk_var_lue.json.Items | default({}) if (fsk_var_lue.status | default(0)) == 200 else {})
+         | combine({'gatus_' ~ inventory_hostname: falco_gatus_url, 'jeton': falco_gatus_jeton}) }}
+    fsk_cas: "{{ fsk_var_lue.json.ModifyIndex | default(0) if (fsk_var_lue.status | default(0)) == 200 else 0 }}"
+  no_log: true
+  tags: [molecule-notest]
+
+# Posée seulement si elle diffère et si le jeton n'est pas vide : sans variable, le gabarit du job attend (Nomad ne lance
+# pas falcosidekick sans jeton) et l'unité continue de servir.
+- name: Variable Nomad du job falcosidekick posée si elle diffère (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/falcosidekick?cas={{ fsk_cas }}"
+    method: PUT
+    body_format: json
+    body:
+      Path: nomad/jobs/falcosidekick
+      Items: "{{ fsk_items }}"
+    status_code: [200, 409]
+    timeout: 15
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - falco_gatus_jeton | length > 0
+    - fsk_items != fsk_items_avant
+  tags: [molecule-notest]
+
+- name: Job Nomad falcosidekick lu sur le serveur
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/falcosidekick"
+    status_code: [200, 404]
+    timeout: 15
+  register: fsk_job
+  check_mode: false
+  failed_when: false
+  tags: [molecule-notest]
+
+- name: Unité falcosidekick, état lu
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, falcosidekick.service]
+  register: fsk_unite_etat
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Le job Nomad falcosidekick existe-t-il ?
+  ansible.builtin.set_fact:
+    fsk_job_present: "{{ (fsk_job.status | default(0)) == 200 }}"
+    fsk_unite_masquee: "{{ (fsk_unite_etat.stdout | default('')) == 'masked' }}"
+  when: not ansible_check_mode
+
+- name: Falcosidekick actif et lancé au démarrage (le job Nomad n'existe pas encore)
   ansible.builtin.systemd_service:
     name: falcosidekick.service
     enabled: true
     daemon_reload: "{{ sidekick_unite.changed }}"
     state: "{{ 'restarted' if (sidekick_unite.changed or sidekick_config.changed or sidekick_archive.changed) else 'started' }}"
   become: true
+  when:
+    - not ansible_check_mode
+    - not fsk_job_present
+    - sidekick_fichiers.results | map(attribute='stat.exists') | min
+
+- name: Unité falcosidekick arrêtée, le job Nomad prend le port 2801
+  ansible.builtin.systemd_service:
+    name: falcosidekick.service
+    state: stopped
+  become: true
+  when:
+    - not ansible_check_mode
+    - fsk_job_present
+    - not fsk_unite_masquee
+
+- name: Le job falcosidekick sert sur cette machine (127.0.0.1:2801/healthz répond)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ falcosidekick_port }}/healthz"
+    timeout: 10
+  register: fsk_job_sert
+  until: (fsk_job_sert.status | default(0)) == 200
+  retries: 20
+  delay: 6
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - fsk_job_present
+
+- name: Unité falcosidekick désactivée et masquée (le job Nomad est la seule source)
+  ansible.builtin.systemd_service:
+    name: falcosidekick.service
+    enabled: false
+    masked: true
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - fsk_job_present
+    - (fsk_job_sert.status | default(0)) == 200
+
+- name: Le job falcosidekick ne sert pas ici, l'unité reprend (réessai au passage suivant)
+  ansible.builtin.systemd_service:
+    name: falcosidekick.service
+    masked: false
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - fsk_job_present
+    - (fsk_job_sert.status | default(0)) != 200
+    - sidekick_fichiers.results | map(attribute='stat.exists') | min
 
 # Bilan des alertes toutes les 5 min : la raison en clair dans Gatus, le détail dans etat/falco_bilan_<hôte>.txt,
 # et le vert remis quand plus rien n'arrive (falcosidekick ne fait que mettre le rouge).
