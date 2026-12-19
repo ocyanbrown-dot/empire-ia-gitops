@@ -37,6 +37,12 @@ groups:
           min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
           / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+      # Chantier zéro maison (issue #19) : CPU de chaque unité systemd en part de la capacité de sa machine (toutes les
+      # CPU), travail de la pièce maison eau_cause.py. Netdata compte 100 % pour un cœur : divisé par le nombre de cœurs.
+      - record: unite:cpu:pourcent_capacite
+        expr: >-
+          sum by (machine, service_name) (netdata_systemd_service_cpu_utilization_percentage_average)
+          / on (machine) group_left count by (machine) (node_cpu_seconds_total{mode="idle"})
       - alert: MemoirePresquePleine
         expr: machine:memoire:pourcent > 90
         for: 10m

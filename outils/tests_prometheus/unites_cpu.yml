@@ -1,0 +1,35 @@
+# Chantier zéro maison (issue #19) : CPU de chaque unité systemd en part de capacité, à la place d'eau_cause.py.
+# Règles du rôle verite (/tmp/regles_verite.yml), jouées par promtool dans la barrière 1.
+# Cas réel du relevé du 19/12 00:55 (etat/eau_cause_vps.txt) : empire-eau-cause.service à 2,69 % d'un VPS à 2 cœurs,
+# soit 5,38 % d'un cœur dans Netdata (user 4 + system 1,38).
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'netdata_systemd_service_cpu_utilization_percentage_average{machine="vps",service_name="empire-eau-cause",dimension="user"}'
+        values: '4x10'
+      - series: 'netdata_systemd_service_cpu_utilization_percentage_average{machine="vps",service_name="empire-eau-cause",dimension="system"}'
+        values: '1.38x10'
+      - series: 'netdata_systemd_service_cpu_utilization_percentage_average{machine="tour",service_name="netdata",dimension="user"}'
+        values: '13.2x10'
+      - series: 'node_cpu_seconds_total{machine="vps",cpu="0",mode="idle"}'
+        values: '0+30x10'
+      - series: 'node_cpu_seconds_total{machine="vps",cpu="1",mode="idle"}'
+        values: '0+30x10'
+      - series: 'node_cpu_seconds_total{machine="tour",cpu="0",mode="idle"}'
+        values: '0+30x10'
+      - series: 'node_cpu_seconds_total{machine="tour",cpu="1",mode="idle"}'
+        values: '0+30x10'
+      - series: 'node_cpu_seconds_total{machine="tour",cpu="2",mode="idle"}'
+        values: '0+30x10'
+      - series: 'node_cpu_seconds_total{machine="tour",cpu="3",mode="idle"}'
+        values: '0+30x10'
+    promql_expr_test:
+      - expr: unite:cpu:pourcent_capacite
+        eval_time: 5m
+        exp_samples:
+          - labels: 'unite:cpu:pourcent_capacite{machine="vps",service_name="empire-eau-cause"}'
+            value: 2.69
+          - labels: 'unite:cpu:pourcent_capacite{machine="tour",service_name="netdata"}'
+            value: 3.3

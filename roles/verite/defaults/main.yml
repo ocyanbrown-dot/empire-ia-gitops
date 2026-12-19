@@ -96,6 +96,13 @@ verite_prefect_api: "http://127.0.0.1:4200/api"
 verite_prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
 verite_automations_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-automations"
 verite_langfuse_statsd: "127.0.0.1:9102"
+# Chantier zéro maison (issue #19) : le CPU de chaque unité systemd (travail de la pièce maison eau_cause.py) est lu
+# dans Netdata, déjà en marche : parent de la tour, qui reçoit l'enfant du VPS en streaming. Nom d'hôte Netdata vers
+# l'étiquette machine de Prometheus.
+verite_netdata_parent: "10.77.0.5:19999"
+verite_netdata_hotes:
+  srv1928513: vps
+  empire-ia-tour: tour
 verite_langfuse_url: "http://127.0.0.1:3000"
 verite_opt: "{{ verite_dossier }}/opt"
 verite_prometheus_bin: "{{ verite_opt }}/prometheus-{{ prometheus_version }}.linux-amd64"

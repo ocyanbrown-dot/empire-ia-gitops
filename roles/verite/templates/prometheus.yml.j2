@@ -59,6 +59,19 @@ scrape_configs:
     static_configs: [{targets: ["{{ verite_langfuse_statsd }}"], labels: {machine: tour}}]
     relabel_configs:
       - {target_label: instance, replacement: statsd-exporter-langfuse}
+  # Chantier zéro maison (issue #19) : CPU de chaque unité systemd lu dans Netdata (plugin cgroups, contexte
+  # systemd.service.cpu.utilization, 100 % = 1 cœur), à la place de la pièce maison eau_cause.py. Un seul appel au
+  # parent de la tour pour toutes les machines ; seule la série du CPU des services est gardée.
+  - job_name: netdata
+    metrics_path: /api/v1/allmetrics
+    params: {format: [prometheus_all_hosts]}
+    scrape_interval: 60s
+    static_configs: [{targets: ["{{ verite_netdata_parent }}"]}]
+    metric_relabel_configs:
+      - {source_labels: [__name__], regex: netdata_systemd_service_cpu_utilization_percentage_average, action: keep}
+{% for hote, m in verite_netdata_hotes.items() %}
+      - {source_labels: [exported_instance], regex: "{{ hote }}", target_label: machine, replacement: "{{ m }}"}
+{% endfor %}
   - job_name: node
     static_configs:
 {% for m, cible in verite_machines.items() %}
