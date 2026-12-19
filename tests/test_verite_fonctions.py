@@ -42,9 +42,10 @@ def test_blackbox_icmp_vers_le_vps():
 
 
 def test_sloth_valide_et_interface():
+    # 19/12 : l'interface de Sloth (sloth server) est le job Nomad verite-sloth (tests/test_verite_nomad.py).
     taches = lire("tasks", "main.yml")
-    assert "validate" in taches and "loop: [prometheus, alertmanager, blackbox, sloth]" in taches
-    assert os.path.exists(os.path.join(ROLE, "templates", "verite-sloth.service.j2"))
+    assert "validate" in taches and "loop: [prometheus, alertmanager]" in taches
+    assert os.path.exists(os.path.join(RACINE, "nomad", "jobs", "verite-sloth.nomad.hcl"))
 
 
 def test_configurations_validees_avant_d_etre_posees():

@@ -20,6 +20,16 @@
     dest: "{{ passage_fichier }}"
     mode: "0600"
   delegate_to: localhost
+  # passage_a_rejouer (19/12, play « Jobs Nomad ») : un travail du play n'a pas abouti sans être une erreur (bascule
+  # d'une unité vers son job Nomad annulée, ancienne unité relancée) : le commit n'est pas noté, le play rejoue au
+  # passage suivant sans faire tomber le passage.
   when:
     - not ansible_check_mode
     - passage_commit.rc | default(1) == 0
+    - not (passage_a_rejouer | default(false))
+
+# Le drapeau ne vaut que pour ce play : les plays suivants sur le même hôte notent leur commit normalement.
+- name: Drapeau de reprise remis à zéro pour le play suivant
+  ansible.builtin.set_fact:
+    passage_a_rejouer: false
+  when: passage_a_rejouer | default(false)

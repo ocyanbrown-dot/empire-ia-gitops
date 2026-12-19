@@ -104,12 +104,13 @@
     },
     {
       "customType": "regex",
-      "description": "Versions figées dans les jobs Nomad, annotées « # renovate: » juste au-dessus d'une ligne « nom = \"version\" »",
+      "description": "Versions figées dans les jobs Nomad, annotées « # renovate: » juste au-dessus d'une ligne « nom = \"version\" » ou, pour une image Docker, « nom = \"étiquette@sha256:…\" » (Renovate monte les deux ensemble)",
       "managerFilePatterns": [
         "/^nomad/.+\\.nomad\\.hcl$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n\\s*[a-z_]+\\s*=\\s*\"(?<currentValue>[^\"@]+)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\n\\s*[a-z_]+\\s*=\\s*\"(?<currentValue>[^\"@]+)\"",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*[a-z_]+\\s*=\\s*\"(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
       ]
     }
   ],
