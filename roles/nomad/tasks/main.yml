@@ -122,3 +122,9 @@
     mode: "0644"
   become: true
   when: nomad_classe == 'portable'
+
+# Docker Engine où host_vars le demande (Ubuntu de WSL2 du portable, issue #237) : le pilote docker de Nomad le trouve
+# seul (empreinte relue par l'agent), sans redémarrage de Nomad.
+- name: Docker Engine pour le pilote docker de Nomad (nomad_docker)
+  ansible.builtin.include_tasks: docker.yml
+  when: nomad_docker | default(false) | bool

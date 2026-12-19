@@ -76,3 +76,11 @@ borne le disque d'Ubuntu à portable_wsl_disque_max_go (20 Gio) par la commande 
 le mode sparse (désactivé par Microsoft, microsoft/WSL#13075) ; le relevé dit la taille du disque, de ext4.vhdx, la
 présence de Docker Desktop et l'état de Docker. Pannes 16 à 20 de docs/erreurs_connues/wsl.md lues avant Docker.
 Test rouge puis vert : tests/test_portable_wsl_disque.py.
+
+## Portable WSL2 : Docker Engine dans Ubuntu, disque borné d'abord (issue #237)
+
+FOCUS point 3 (l'eau). Ocyan 19/12 16:01Z : « oh que oui. En autant que docker ne prennent pas toute la place de mon
+stockage de portable ». Le rôle nomad pose Docker Engine (dépôt apt officiel de Docker) où host_vars dit nomad_docker
+(portable_linux seulement), seulement quand le disque tient sous portable_wsl_disque_max_go, avec la rotation des
+journaux et le ménage du cache de construction de Docker (daemon.json) ; les images inutilisées sont retirées par Nomad.
+Sauté à l'essai à blanc tant que Docker manque (wsl.md ligne 21). Test rouge puis vert : tests/test_portable_wsl_docker.py.
