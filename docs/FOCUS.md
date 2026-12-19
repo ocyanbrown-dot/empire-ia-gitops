@@ -170,3 +170,6 @@ Règles de travail qui vont avec :
   citée). Les agents par machine sont des jobs system, Hermes un job contraint au VPS, le reste d'officiel des jobs
   avec une vraie limite de CPU. Inventaire, raisons et ordre : docs/NOMAD_PARTOUT.md. Remplace les quatre catégories
   d'exception de [R-18] point 2 ; test hors_nomad_exception (ci/regles/hors_nomad_reclasses.txt ne fait que descendre).
+- [F-28] Ocyan 19/12 07:04Z : « avant d'ajouter quoi que ce soit au registre, il faut s'assurer que ce soit le meilleur
+  de sa catégorie. » Une fiche nouvelle (numéro au-dessus de 583) sans comparaison du marché écrite est refusée par la
+  CI ; détail et format : docs/RAPPELS.md [R-25].
