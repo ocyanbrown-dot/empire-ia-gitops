@@ -1,8 +1,8 @@
 """[F-24] étape 2, sans contournement (Ocyan 19/12 01:37Z : « est-ce que les anciens vont toujours se réactiver? Si…
 je parle avec Hermès, est-ce que Hermès, il va bypass tout notre setup »). Le worker Prefect de chaque machine est le
 job Nomad prefect-worker, seule source. Les rôles ne déclarent plus d'ancien worker : unité systemd arrêtée, désactivée
-et masquée (tour-1, vps-1), tâche planifiée du portable désactivée et arrêtée, et Hermes ne peut pas les relancer
-(approvals.deny, règle officielle de Hermes)."""
+et masquée (tour-1, vps-1), tâche planifiée du portable désactivée et arrêtée. Aucun droit n'est retiré à Hermes
+(Ocyan 01:39Z : « le but, c'est pas d'empêcher Hermès d'agir ») : ce qu'il lance doit passer par la répartition."""
 import yaml
 
 from conftest import RACINE
@@ -27,9 +27,3 @@ def test_ancien_worker_du_portable_desactive():
     assert tache["community.windows.win_scheduled_task"]["enabled"] is False
     assert "/Run /TN EmpireIA-Prefect" not in open(RACINE + "/roles/portable_windows/tasks/prefect.yml").read()
 
-
-def test_hermes_ne_relance_pas_un_worker_hors_nomad():
-    d = yaml.safe_load(open(RACINE + "/roles/hermes_config/defaults/main.yml", encoding="utf-8"))
-    deny = " ".join(d["hermes_reglages"]["approvals"]["deny"])
-    for motif in ("prefect*worker*start", "prefect-worker", "EmpireIA-Prefect", "nomad*job*stop*prefect-worker"):
-        assert motif in deny, motif

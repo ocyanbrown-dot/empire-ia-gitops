@@ -157,13 +157,6 @@ hermes_reglages:
     deny:
       - "*claude*--cloud*"
       - "*claude-tache*lancer*"
-      # [F-24] (Ocyan 19/12 01:37Z, « est-ce que Hermès, il va bypass tout notre setup ») : le worker Prefect de chaque
-      # machine est le job Nomad prefect-worker. Hermes ne lance, ne démasque ni ne relance aucun worker hors de Nomad,
-      # et n'arrête pas le job. Ses autres commandes Prefect (lire, lancer un déploiement) restent permises.
-      - "*prefect*worker*start*"
-      - "*systemctl*prefect-worker*"
-      - "*EmpireIA-Prefect*"
-      - "*nomad*job*stop*prefect-worker*"
   # Coordinateur 17/12 20:12Z + Ocyan 18:18Z : la voie Claude de Hermes passe par le plugin officiel
   # NousResearch/hermes-official-plugins (claude-subscription-directsdk, réglage extra_usage, README section « Extra
   # usage ») : stop = une requête qui serait facturée en usage supplémentaire est refusée avant que Claude Code parte ;
