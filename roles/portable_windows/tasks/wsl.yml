@@ -113,7 +113,10 @@
       foreach ($p in $Regles) {
         $nom = "EmpireIA-WSL-$($p.nom)"
         $e = Get-NetFirewallHyperVRule -Name $nom -ErrorAction SilentlyContinue
-        if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and "$($e.RemoteAddresses)" -eq '100.64.0.0/10') { continue }
+        # Windows rend l'adresse en masque, pas en /10 (relevé du 19/12 06:10Z) : on compare le réseau seulement. Une
+        # seule adresse distante est jamais posée par cette tâche, celle du maillage.
+        $deja = "$($e.RemoteAddresses)" -like '100.64.0.0/*'
+        if ($e -and "$($e.LocalPorts)" -eq "$($p.ports)" -and $deja) { continue }
         if ($e) { Remove-NetFirewallHyperVRule -Name $nom }
         New-NetFirewallHyperVRule -Name $nom -DisplayName $nom -Direction Inbound -VMCreatorId $vm -Protocol TCP `
           -LocalPorts $p.ports -RemoteAddresses 100.64.0.0/10 | Out-Null
