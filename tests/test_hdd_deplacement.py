@@ -127,7 +127,10 @@ def test_dossier_du_disque_dur_par_le_passage_root():
     assert apt["ansible.builtin.apt"]["name"] == "rsync" and apt["retries"] >= 3
     dossier = [t for t in racine if (t.get("ansible.builtin.file") or {}).get("state") == "directory"][0]
     assert dossier["ansible.builtin.file"]["owner"] == "{{ utilisateur }}"
-    assert any("hdd_racine_montage" in c for c in dossier["when"]), "jamais créé sur le SSD sans /mnt/hdd monté"
+    # 19/12 (passage root) : la condition de montage est hdd_r_monte (findmnt de hdd_racine_montage, tour seulement).
+    assert dossier["when"] == "hdd_r_monte | bool", "jamais créé sur le SSD sans /mnt/hdd monté"
+    monte = [t for t in racine if "hdd_r_monte" in (t.get("ansible.builtin.set_fact") or {})][0]
+    assert "hdd_racine_montage.stdout" in monte["ansible.builtin.set_fact"]["hdd_r_monte"]
 
 
 def test_preuve_recopiee_sur_le_vps():

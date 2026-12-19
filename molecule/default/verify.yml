@@ -542,10 +542,37 @@
       changed_when: false
       failed_when: hdd_contenu.rc != 0 or 'venv ok' not in hdd_contenu.stdout
 
-    - name: Journal du déplacement, trois originaux retirés après une vérification conforme
+    # 19/12 (passage root) : sauvegarde-ssd, qui a un fichier de root, est fait par le passage root ; les deux autres
+    # par le passage utilisateur. Trois originaux retirés en tout, chacun écrit dans le journal de son passage.
+    - name: Journal du déplacement, deux originaux retirés par le passage utilisateur après une vérification conforme
       when: "'disque' in lots_essai"
       ansible.builtin.slurp:
         src: "{{ ansible_facts.env.HOME }}/.local/state/empire-ia/hdd_deplacement.txt"
       register: hdd_journal_essai
       failed_when: >-
-        (hdd_journal_essai.content | b64decode | regex_findall(': deplace ; .* vérification ok .* original retiré oui') | length) != 3
+        (hdd_journal_essai.content | b64decode | regex_findall(': deplace ; .* vérification ok .* original retiré oui') | length) != 2
+
+    - name: Journal du passage root, sauvegarde-ssd déplacé avec ses propriétaires, original retiré oui
+      when: "'disque' in lots_essai"
+      ansible.builtin.slurp:
+        src: /var/lib/empire-ia/hdd_deplacement_racine.txt
+      register: hdd_journal_racine_essai
+      failed_when: >-
+        (hdd_journal_racine_essai.content | b64decode
+         | regex_findall('sauvegarde-ssd : deplace ; .* vérification ok .* propriétaires gardés.* original retiré oui') | length) != 1
+
+    - name: Fichier de root copié avec son propriétaire, lien de l'ancien chemin au propriétaire des dossiers
+      when: "'disque' in lots_essai"
+      ansible.builtin.shell: |
+        set -eu
+        c="/tmp/hdd-essai-disque/depuis-ssd/sauvegarde-ssd/projects/Empire IA - Ghost"
+        [ "$(stat -c '%U %a' "$c")" = "root 600" ]
+        [ "$(sudo cat "$c")" = "fichier de root" ]
+        [ -L "$HOME/hdd-essai/sauvegarde-ssd" ]
+        [ "$(stat -c %U "$HOME/hdd-essai/sauvegarde-ssd")" = "$(id -un)" ]
+        echo racine ok
+      args:
+        executable: /bin/bash
+      register: hdd_racine_essai
+      changed_when: false
+      failed_when: hdd_racine_essai.rc != 0 or 'racine ok' not in hdd_racine_essai.stdout

@@ -127,6 +127,20 @@
         executable: /bin/bash
         creates: "{{ ansible_facts.env.HOME }}/hdd-essai/sauvegarde-ssd"
       check_mode: false
+    # 19/12 07:19Z (tour) : sauvegarde-ssd avait un fichier d'un autre compte, que le passage utilisateur ne peut ni
+    # copier avec son propriétaire ni retirer. Même cas ici : un fichier de root (0600) ; le passage root du rôle
+    # (racine_deplacer.yml) doit le déplacer avec son propriétaire. Posé une fois (force: false, même après le lien).
+    - name: Fichier de root dans la sauvegarde d'essai (comme « Empire IA - Ghost » sur la tour)
+      when: "'disque' in lots_essai"
+      ansible.builtin.copy:
+        dest: "{{ ansible_facts.env.HOME }}/hdd-essai/sauvegarde-ssd/projects/Empire IA - Ghost"
+        content: "fichier de root\n"
+        owner: root
+        group: root
+        mode: "0600"
+        force: false
+      become: true
+      check_mode: false
   roles:
     # 17/12 (CI plus rapide) : chaque rôle ne joue que si son lot est rejoué (lots.json ; tous sur main).
     # 17/12 : une unité retirée déjà absente ne doit plus arrêter le passage (reprise 09:37, mem0-memoire.service).
@@ -182,6 +196,7 @@
     - role: hdd_deplacement
       when: "'disque' in lots_essai"
       hdd_deplacement_maison: "{{ ansible_facts.env.HOME }}"
+      hdd_deplacement_hote: instance
       hdd_deplacement_racine: /tmp/hdd-essai-disque/depuis-ssd
       hdd_deplacement_exiger_montage: false
       hdd_deplacement_marge_go: 0
