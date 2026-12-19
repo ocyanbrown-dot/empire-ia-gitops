@@ -106,6 +106,19 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.gatus_jauge.json | default({})).get('data', {}).get('result', []) %}
   séries gatus_results_endpoint_success (dernier résultat de chaque sonde) : {{ r.value[1] }}
 {%   endfor %}
+{%   set etapes = {'2': 'INSTALLÉ', '3': 'DÉMARRÉ', '4': 'RÉPOND', '5t': 'travail (objectif de Sloth)', '5c': 'canari', '5': 'EN SERVICE'} %}
+{%   for r in (lus.preuves_fausses.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
+  preuve fausse (ce qui retient le module) : module {{ r.metric.numero }}, {{ etapes[r.metric.niveau] | default(r.metric.niveau) }}
+{%   endfor %}
+{%   for r in (lus.budgets.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.sloth_service') %}
+  budget d'erreur restant de {{ r.metric.sloth_service }}/{{ r.metric.sloth_slo }} : {{ '%.1f' | format((r.value[1] | float) * 100) }} %
+{%   endfor %}
+{%   for r in (lus.envois_rates.json | default({})).get('data', {}).get('result', []) %}
+  envois ratés par Alertmanager en 6 h, récepteur {{ r.metric.receiver | default('?') }} ({{ r.metric.integration | default('?') }}) : {{ '%.0f' | format(r.value[1] | float) }}
+{%   endfor %}
+{%   for r in (lus.appels_github.json | default({})).get('data', {}).get('result', []) %}
+  appels à GitHub d'alertmanager-to-github en 6 h, {{ r.metric.api | default('?') }} statut {{ r.metric.status | default('?') }} : {{ '%.0f' | format(r.value[1] | float) }}
+{%   endfor %}
 {%   for r in (lus.niveaux.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
   {{ r.metric.numero }} {{ r.metric.module }} : {{ noms[r.value[1]] }}{% if r.metric.numero in illis %}, preuve de {{ noms[illis[r.metric.numero]] }} ILLISIBLE{% endif %} ({{ '%Y-%m-%d %H:%M:%S' | strftime(r.value[0] | int, utc=true) }} UTC)
 {%   endfor %}

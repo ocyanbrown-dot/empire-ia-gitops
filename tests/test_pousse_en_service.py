@@ -65,3 +65,33 @@ def test_preuves_nommees_depuis_les_sondes_de_la_fiche():
         for nom in re.findall(r'gatus_results_endpoint_success\{name=\\"([^"\\]+)\\"\}', texte):
             nomme = " ".join(str(m.get(k, "")) for k in ("verificateur", "sonde_sante", "sonde_slo", "sonde_canari"))
             assert nom in nomme, "module %s : sonde %s absente de sa fiche (preuve par ressemblance)" % (m["numero"], nom)
+
+
+def test_garde_derive_dit_ce_qui_retient_chaque_module():
+    """Règle 11 : pousser un module, c'est d'abord lire ce qui le retient. Rouge sur main : 19/12 08:49Z, Alertmanager (358)
+    restait à RÉPOND sans que garde_derive.txt dise quelle preuve était fausse ni le budget d'erreur restant."""
+    import jinja2
+    d = yaml.safe_load(lire("roles/verite/defaults/main.yml"))["verite_niveaux_requetes"]
+    assert {"preuves_fausses", "budgets", "envois_rates", "appels_github"} <= set(d)
+    gabarit = lire("roles/verite/templates/garde_derive.txt.j2")
+    bloc = gabarit[gabarit.index("Niveaux des modules (charte v2"):]
+    bloc = bloc[:bloc.index("{% endif %}\n", bloc.index("sort(attribute='metric.numero')")) + len("{% endif %}\n")]
+
+    def res(cle, items):
+        return {"item": {"key": cle}, "status": 200, "json": {"data": {"result": items}}}
+    lus = {"results": [
+        res("niveaux", [{"metric": {"numero": "358", "module": "Alertmanager"}, "value": [1797000000, "4"]}]),
+        res("preuves_fausses", [{"metric": {"numero": "358", "niveau": "5t"}, "value": [1797000000, "0"]}]),
+        res("budgets", [{"metric": {"sloth_service": "alertmanager", "sloth_slo": "alertmanager-livraison"},
+                         "value": [1797000000, "-0.25"]}]),
+        res("envois_rates", [{"metric": {"receiver": "issues-github", "integration": "webhook"},
+                              "value": [1797000000, "42"]}]),
+        res("appels_github", [{"metric": {"api": "search", "status": "403"}, "value": [1797000000, "40"]}]),
+    ] + [res(c, []) for c in ("illisibles", "compte", "non_nommees", "cout", "gatus", "gatus_jauge")]}
+    env = jinja2.Environment(trim_blocks=True)
+    env.filters["strftime"] = lambda f, t, utc=True: "2026-12-19 08:49:31"
+    texte = env.from_string(bloc).render(verite_niveaux_lus=lus, verite_url_depuis_vps="http://p")
+    assert "preuve fausse (ce qui retient le module) : module 358, travail (objectif de Sloth)" in texte
+    assert "budget d'erreur restant de alertmanager/alertmanager-livraison : -25.0 %" in texte
+    assert "récepteur issues-github (webhook) : 42" in texte
+    assert "search statut 403 : 40" in texte
