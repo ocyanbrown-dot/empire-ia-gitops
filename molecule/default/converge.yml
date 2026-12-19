@@ -33,6 +33,12 @@
         dest: "/tmp/gitleaks_{{ gitleaks_version }}_linux_x64.tar.gz"
         checksum: "sha256:https://github.com/gitleaks/gitleaks/releases/download/v{{ gitleaks_version }}/gitleaks_{{ gitleaks_version }}_checksums.txt"
         mode: "0644"
+        timeout: 60
+      # 19/12 01:00Z : « handshake operation timed out » a rougi l'essai complet de main ; une panne d'un instant réessaie.
+      register: gitleaks_archive
+      until: gitleaks_archive is succeeded
+      retries: 5
+      delay: 15
       check_mode: false
     - name: Binaire gitleaks dans ~/.local/bin
       ansible.builtin.unarchive:
