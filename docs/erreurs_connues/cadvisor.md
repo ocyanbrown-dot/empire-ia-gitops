@@ -36,3 +36,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 17:58Z | collecte de cAdvisor en délai dépassé sur le VPS (55 % réussies) et la tour (0 %) | part Nomad de 100 MHz avec cpu_hard_limit : cAdvisor au plafond (108,7 et 145,5 MHz), freiné 1 553 s et 10 168 s par heure (garde_derive.txt, mesures nomad_client_allocs_cpu_*) | part du groupe docker portée à 400 MHz ; tests/test_cadvisor_part.py |
