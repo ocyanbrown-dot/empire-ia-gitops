@@ -24,3 +24,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 18:13Z | web Langfuse (next-server) tué par le noyau dans sa borne (CONSTRAINT_MEMCG) à 11:17, 11:26, 11:38 et 12:15 ET, Ocyan les voit à l'écran de la tour | borne de 900m sans réglage de Node (corrigée par la surcouche langfuse-memoire.yml, appliquée au passage fini à 12:42 ET) ; sans relevé lisible, personne ne voyait si la nouvelle borne tenait | etat/oom_tour.txt réécrit à chaque passage : docker inspect (HostConfig.Memory, NODE_OPTIONS), oom_kill de memory.events du conteneur, journal du noyau sur 3 h (ou « illisible »), plus gros consommateurs ; tests/test_oom_tour.py |

@@ -9,14 +9,14 @@
    "cle_sonde": "hermes",
    "type": "cadencé",
    "objectif": "99 % du temps : au moins 1 battement heartbeat-ame par 40 minutes et SOUL.md à jour à chaque passage d'ansible-pull.",
-   "sli_requete": "battement Gatus heartbeat-ame (poussé par la tâche cron de Hermes, rouge après 40 min sans passage) ET battement Gatus hermes-regles (rouge après 70 min si SOUL.md n'a pas les dernières règles du dépôt) ; part du temps où les deux sont verts.",
+   "sli_requete": "objectif Sloth hermes-agent-travail (slo/hermes-agent.yaml) : part du temps où la sonde de travail heartbeat-ame, hermes-regles est verte dans Gatus, lue par Prometheus ; battement Gatus heartbeat-ame (poussé par la tâche cron de Hermes, rouge après 40 min sans passage) ET battement Gatus hermes-regles (rouge après 70 min si SOUL.md n'a pas les dernières règles du dépôt) ; part du temps où les deux sont verts.",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu sur 5 minutes ; battements de 40 et 70 minutes",
    "verificateur": "Gatus, sondes externes heartbeat-ame et hermes-regles",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-hermes-agent",
    "raison_d_etre": "Avoir un seul agent qui pilote tout le système depuis le VPS (registre : « agent qui pilote tout » ; FOCUS point 1 : son cerveau reste sur le VPS).",
    "mission": "Hermes fait X = ses tâches cron tournent à l'heure et SOUL.md porte les dernières règles d'Ocyan du dépôt.",
    "question_live": "Hermes a-t-il pointé son battement heartbeat-ame dans les 40 dernières minutes, avec SOUL.md à jour ?",
@@ -45,7 +45,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"heartbeat-ame\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par heartbeat-ame, hermes-regles"
+     "sloth": [
+      [
+       "hermes-agent",
+       "hermes-agent-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -105,14 +110,14 @@
    "cle_sonde": "honcho",
    "type": "événementiel",
    "objectif": "Chaque heure, le message canari écrit au pair canari-honcho est rendu dans le contexte de sa session, en moins de 10 s.",
-   "sli_requete": "sonde à poser : honcho-canari : battement poussé seulement si un message daté est ajouté au pair canari-honcho par l'API Honcho (10.77.0.5:8000), puis si la lecture du contexte de cette session rend ce même texte ; la sonde existante l23-honcho-http garde la vie de l'API",
+   "sli_requete": "objectif Sloth honcho-travail (slo/honcho.yaml) : part du temps où la sonde de travail honcho, honcho-canari est verte dans Gatus, lue par Prometheus ; sonde à poser : honcho-canari : battement poussé seulement si un message daté est ajouté au pair canari-honcho par l'API Honcho (10.77.0.5:8000), puis si la lecture du contexte de cette session rend ce même texte ; la sonde existante l23-honcho-http garde la vie de l'API",
    "slo_seuil": ">= 1 canari relu par 70 min, 0 canari perdu",
    "fenetre": "70 min glissantes (battement Gatus ; canari chaque heure)",
    "verificateur": "Gatus, sonde externe honcho-canari (battement 70 min), avec l23-honcho-http pour la vie de l'API",
    "canari": "faux message daté « canari-honcho <heure> » écrit chaque heure au pair canari-honcho, dans une session à part vidée chaque jour",
    "sens_attendu": "hausse",
    "sonde_sante": "honcho",
-   "sonde_slo": "",
+   "sonde_slo": "slo-honcho",
    "raison_d_etre": "Mémoire long terme de Hermes : se souvenir de chaque personne et de chaque décision d'une session à l'autre.",
    "mission": "Honcho fait X = il garde chaque message des sessions de Hermes et rend le contexte d'un pair quand on le lui demande.",
    "question_live": "Le canari écrit dans Honcho dans la dernière heure a-t-il été relu dans le contexte rendu ?",
@@ -134,7 +139,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"honcho\"} or gatus_results_endpoint_success{name=\"honcho-canari\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par honcho, honcho-canari"
+     "sloth": [
+      [
+       "honcho",
+       "honcho-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"honcho-canari\"}[1h]) == 1))",
@@ -1496,14 +1506,14 @@
    "cle_sonde": "stackstorm",
    "type": "événementiel",
    "objectif": "100 % des exécutions déclenchées finies en succeeded, canari traité chaque heure.",
-   "sli_requete": "sonde à poser : canari-stackstorm : lit l'API StackStorm /api/v1/executions?action=<runbook canari>&limit=1 et vérifie status = succeeded avec une date de moins de 70 min ; plus le ratio succeeded sur total des exécutions de 24 h. La sonde existante st2-web dit seulement qu'il répond.",
+   "sli_requete": "objectif Sloth stackstorm-travail (slo/stackstorm.yaml) : part du temps où la sonde de travail canari-stackstorm est verte dans Gatus, lue par Prometheus ; sonde à poser : canari-stackstorm : lit l'API StackStorm /api/v1/executions?action=<runbook canari>&limit=1 et vérifie status = succeeded avec une date de moins de 70 min ; plus le ratio succeeded sur total des exécutions de 24 h. La sonde existante st2-web dit seulement qu'il répond.",
    "slo_seuil": "100 % succeeded ; 1 canari traité par 70 min",
    "fenetre": "24 h glissantes ; canari lu sur 70 min",
    "verificateur": "Gatus, sonde externe canari-stackstorm (lit l'API de StackStorm de l'extérieur)",
    "canari": "un faux événement par webhook StackStorm toutes les heures, qui lance une action sans effet (core.noop) ; l'exécution doit finir en succeeded",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-stackstorm",
    "raison_d_etre": "Lancer des runbooks officiels quand un événement arrive, au lieu de scripts maison (registre : « runbooks » ; Claude a proposé de le retirer, Ocyan a posé une question à 23:31).",
    "mission": "StackStorm fait X = chaque événement reçu lance son runbook et l'exécution finit en succeeded.",
    "question_live": "Le dernier canari envoyé à StackStorm a-t-il fini en succeeded dans la dernière heure ?",
@@ -1531,7 +1541,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-stackstorm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-stackstorm"
+     "sloth": [
+      [
+       "stackstorm",
+       "stackstorm-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-stackstorm\"}[1h]) == 1))",
@@ -2067,14 +2082,14 @@
    "cle_sonde": "hermes",
    "type": "événementiel",
    "objectif": "100 % des messages canari reçus dans une session en moins de 5 minutes, et 100 % des appels sans jeton refusés.",
-   "sli_requete": "sonde à poser : canari-hermes-api : toutes les heures, POST d'un message canari sur https://hermes-api.n4yc0.digital avec le jeton de service Access, puis lecture de /api/sessions qui doit le montrer ; sonde à poser : hermes-api-public : appel sans jeton toutes les 5 min, verte seulement si 401, 403 ou 302.",
+   "sli_requete": "objectif Sloth hermes-api-travail (slo/hermes-api.yaml) : part du temps où la sonde de travail canari-hermes-api, hermes-api-public est verte dans Gatus, lue par Prometheus ; sonde à poser : canari-hermes-api : toutes les heures, POST d'un message canari sur https://hermes-api.n4yc0.digital avec le jeton de service Access, puis lecture de /api/sessions qui doit le montrer ; sonde à poser : hermes-api-public : appel sans jeton toutes les 5 min, verte seulement si 401, 403 ou 302.",
    "slo_seuil": "1 canari reçu par heure, 0 appel sans jeton accepté",
    "fenetre": "24 h glissantes",
    "verificateur": "Gatus, sondes canari-hermes-api et hermes-api-public (à poser), par Internet, de l'extérieur",
    "canari": "message « canari-8642 » envoyé toutes les heures par la route publique avec le jeton de service, et un appel sans jeton toutes les 5 minutes qui doit être refusé",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-hermes-api",
    "raison_d_etre": "Donner à Claude un canal direct vers Hermes, sous cadenas Cloudflare Access (registre : « canal direct Claude vers Hermes ») ; aujourd'hui la section gateway.api_server n'a pas enabled: true.",
    "mission": "L'API de Hermes fait X = un message envoyé sur hermes-api.n4yc0.digital avec le jeton de service Access arrive dans une session visible dans /api/sessions.",
    "question_live": "Le dernier message canari envoyé par la route Access est-il arrivé dans /api/sessions dans l'heure, et un appel sans jeton est-il refusé ?",
@@ -2096,7 +2111,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-hermes-api\"} or gatus_results_endpoint_success{name=\"hermes-api-public\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-hermes-api, hermes-api-public"
+     "sloth": [
+      [
+       "hermes-api",
+       "hermes-api-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-hermes-api\"}[1h]) == 1))",
@@ -2304,14 +2324,14 @@
    "cle_sonde": "whatsapp",
    "type": "événementiel",
    "objectif": "Chaque message témoin reçoit une réponse en moins de 5 minutes, au moins une fois par 6 heures.",
-   "sli_requete": "sonde Gatus passerelle-whatsapp (vivant) ; plus sonde à poser : canari-whatsapp, battement poussé seulement si le message témoin a reçu sa réponse dans le journal de la passerelle",
+   "sli_requete": "objectif Sloth whatsapp-travail (slo/whatsapp.yaml) : part du temps où la sonde de travail canari-whatsapp est verte dans Gatus, lue par Prometheus ; sonde Gatus passerelle-whatsapp (vivant) ; plus sonde à poser : canari-whatsapp, battement poussé seulement si le message témoin a reçu sa réponse dans le journal de la passerelle",
    "slo_seuil": ">= 1 message témoin répondu par 6 h, réponse en < 5 min",
    "fenetre": "6 h glissantes",
    "verificateur": "Gatus, sonde externe canari-whatsapp, avec passerelle-whatsapp",
    "canari": "message témoin « canari » posé dans l'entrée de la passerelle toutes les 6 h ; Hermes doit y répondre",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-whatsapp",
    "raison_d_etre": "Donner à Ocyan un canal manuel pour écrire à Hermes depuis son téléphone (registre : canal manuel Ocyan vers Hermes) ; remplacement proposé par Claude, en attente d'Ocyan.",
    "mission": "La passerelle WhatsApp fait X = chaque message reçu sur WhatsApp arrive à Hermes et reçoit une réponse.",
    "question_live": "Le message témoin des 6 dernières heures a-t-il reçu sa réponse de Hermes ?",
@@ -2332,7 +2352,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-whatsapp\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-whatsapp"
+     "sloth": [
+      [
+       "whatsapp",
+       "whatsapp-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-whatsapp\"}[1h]) == 1))",
@@ -2447,15 +2472,15 @@
    "decision": "décidé",
    "cle_sonde": "litellm",
    "type": "garde",
-   "objectif": "0 appel répété payé au modèle sur 24 h, et le canari horaire servi par le cache.",
-   "sli_requete": "sonde à poser : litellm-cache-canari : battement poussé seulement si, sur deux envois identiques du canari au proxy, le 2e revient avec l'en-tête x-litellm-cache-key et sans nouvel appel compté chez agentgateway ; plus le nombre d'appels répétés de ~/empire-ia/etat/appels_repetes.json partis au modèle sur 24 h",
-   "slo_seuil": ">= 1 canari servi par le cache par 70 min ; 0 appel répété payé au modèle sur 24 h",
-   "fenetre": "70 min pour le canari ; 24 h glissantes pour les appels répétés",
-   "verificateur": "Gatus, sonde externe litellm-cache-canari (battement 70 min)",
-   "canari": "même petit appel « canari-cache » envoyé deux fois de suite chaque heure ; le 2e doit venir du cache",
+   "objectif": "Au moins 95 % des envois du canari-cache servis par le cache, et un canari servi par le cache dans la dernière heure.",
+   "sli_requete": "slo/litellm.yaml litellm-cache-sert : envois du canari-cache servis par le cache (litellm_cache_hits_metric_total{model=\"canari-cache\"}) sur tous ses envois (litellm_deployment_latency_per_output_token_count{model_group=\"canari-cache\"}), /metrics officiel du proxy lu par le Prometheus de la tour",
+   "slo_seuil": "0.95 des envois du canari servis par le cache (seul le 1er de chaque période de 24 h manque)",
+   "fenetre": "30 jours glissants, lu sur 1 h ; canari toutes les 10 min",
+   "verificateur": "Prometheus de la tour (job litellm, /metrics du proxy par le maillage), objectif Sloth litellm-cache-sert",
+   "canari": "job Nomad canari-cache-litellm : la même requête au modèle simulé canari-cache (mock_response, aucun appel au modèle) toutes les 10 min ; les envois après le 1er doivent sortir du cache",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-litellm",
    "raison_d_etre": "Bon modèle au bon prix (registre ligne 52) : un appel déjà vu ne doit plus coûter un appel de modèle, grâce au cache Redis, exact et de même sens.",
    "mission": "Le routeur LiteLLM fait X = un appel déjà vu (même texte ou même sens) est servi par le cache Redis sans appeler le modèle, et un appel neuf part au modèle le moins cher qui convient.",
    "question_live": "Le canari de la dernière heure a-t-il été servi par le cache, sans appel au modèle ?",
@@ -2464,23 +2489,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"})",
+     "source": "count(up{job=\"litellm\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})"
+     "promql": "count(up{job=\"litellm\"} == 1)",
+     "source": "count(up{job=\"litellm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-cache-canari"
+     "sloth": [
+      [
+       "litellm",
+       "litellm-cache-sert"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-canari\"})",
+     "promql": "count(sum(increase(litellm_cache_hits_metric_total{model=\"canari-cache\"}[1h])) > 0)",
+     "source": "count(up{job=\"litellm\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"
@@ -3142,14 +3172,14 @@
    "cle_sonde": "open",
    "type": "événementiel",
    "objectif": "100 % des messages canari répondus en moins de 60 secondes.",
-   "sli_requete": "sonde à poser : canari-open-webui : toutes les 6 h, POST /api/chat/completions d'Open WebUI avec une clé d'API de service et glm-5-3-flash-uncensored ; verte seulement si la réponse contient PONG en moins de 60 s.",
+   "sli_requete": "objectif Sloth open-webui-travail (slo/open-webui.yaml) : part du temps où la sonde de travail canari-open-webui est verte dans Gatus, lue par Prometheus ; sonde à poser : canari-open-webui : toutes les 6 h, POST /api/chat/completions d'Open WebUI avec une clé d'API de service et glm-5-3-flash-uncensored ; verte seulement si la réponse contient PONG en moins de 60 s.",
    "slo_seuil": "1 canari répondu par 6 h, 0 échec",
    "fenetre": "24 h glissantes",
    "verificateur": "Gatus, sonde canari-open-webui (à poser)",
    "canari": "message « Réponds uniquement par le mot PONG » toutes les 6 heures, par l'API d'Open WebUI",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-open-webui",
    "raison_d_etre": "Donner une interface de chat sur le VPS (registre : « interface de chat ») ; en pause par décision d'Ocyan du 8/12, retrait approuvé par Ocyan 23:31.",
    "mission": "Open WebUI fait X = un message envoyé par son API reçoit une réponse du modèle.",
    "question_live": "Le dernier message canari envoyé à Open WebUI a-t-il reçu une réponse PONG dans les 6 dernières heures ?",
@@ -3170,7 +3200,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-open-webui\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-open-webui"
+     "sloth": [
+      [
+       "open-webui",
+       "open-webui-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-open-webui\"}[1h]) == 1))",
@@ -5704,14 +5739,14 @@
    "cle_sonde": "garde",
    "type": "garde",
    "objectif": "100 % des réponses témoins périmées marquées, au moins une fois par heure.",
-   "sli_requete": "battement Gatus garde-cove (poussé à chaque vérification, au plus une fois par 10 min) ; plus sonde à poser : canari-garde-cove, qui compte dans le journal du plugin empire-garde-sortie les réponses témoins laissées passer",
+   "sli_requete": "objectif Sloth garde-cove-travail (slo/garde-cove.yaml) : part du temps où la sonde de travail garde-cove, canari-garde-cove est verte dans Gatus, lue par Prometheus ; battement Gatus garde-cove (poussé à chaque vérification, au plus une fois par 10 min) ; plus sonde à poser : canari-garde-cove, qui compte dans le journal du plugin empire-garde-sortie les réponses témoins laissées passer",
    "slo_seuil": ">= 1 témoin marqué par heure, 0 témoin laissé passer",
    "fenetre": "1 h glissante",
    "verificateur": "Gatus, sondes externes garde-cove et canari-garde-cove",
    "canari": "réponse témoin qui cite une jauge figée connue, passée au crochet transform_llm_output toutes les heures ; elle doit être marquée",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-garde-cove",
    "raison_d_etre": "Vérifier chaque réponse de Hermes avant qu'elle parte ; pièce maison à retirer (Ocyan 23:31), remplacée par Guardrails AI (ligne 335).",
    "mission": "La GARDE CoVe fait X = chaque réponse de Hermes à Ocyan qui répète un fait périmé est marquée avant de partir.",
    "question_live": "La réponse témoin de la dernière heure, avec un fait périmé, a-t-elle été marquée par la garde ?",
@@ -5733,7 +5768,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"garde-cove\"} or gatus_results_endpoint_success{name=\"canari-garde-cove\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par garde-cove, canari-garde-cove"
+     "sloth": [
+      [
+       "garde-cove",
+       "garde-cove-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-garde-cove\"}[1h]) == 1))",
@@ -6638,14 +6678,14 @@
    "cle_sonde": "agentgateway",
    "type": "cadencé",
    "objectif": "99 % des appels GLM avec réponse 200, et 0 appel vers un modèle autre que le flash.",
-   "sli_requete": "sondes Gatus l41-agentgateway-http (/healthz/ready) et transaction-glm (un vrai appel GLM flash par 127.0.0.1:5798, réponse 200) ; sonde à poser : agentgateway-modele-flash : compte dans les journaux d'agentgateway les appels vers un modèle autre que glm-5-3-flash-uncensored",
+   "sli_requete": "slo/agentgateway.yaml agentgateway-appels-glm : résultats de la sonde Gatus transaction-glm (vrai appel GLM flash par 127.0.0.1:5798) en succès sur tous ses résultats (gatus_results_total) ; plus les sondes l41-agentgateway-http et agentgateway-modele-flash",
    "slo_seuil": ">= 99 % de réponses 200 ; 0 appel hors flash",
    "fenetre": "24 h glissantes, lu sur 5 minutes",
    "verificateur": "Gatus, sondes externes l41-agentgateway-http, transaction-glm et agentgateway-modele-flash",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "agentgateway",
-   "sonde_slo": "",
+   "sonde_slo": "slo-agentgateway",
    "raison_d_etre": "Faire passer les appels LLM et agents par une seule passerelle : une cible active par nom, bascule par une ligne Git, aucun repli (Ocyan 16/12 00:04 « on fait tout ce soir ») ; il remplace les pièces maison bascule_*, glm_* et pupitre_glm*.",
    "mission": "agentgateway fait X = chaque appel GLM passe vers glm-5-3-flash-uncensored et reçoit une réponse 200, sans repli.",
    "question_live": "Les appels passés par agentgateway dans la dernière heure ont-ils reçu une réponse 200 du modèle flash, sans aucun autre modèle ?",
@@ -6667,7 +6707,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par agentgateway, l41-agentgateway-http, transaction-glm, agentgateway-modele-flash"
+     "sloth": [
+      [
+       "agentgateway",
+       "agentgateway-appels-glm"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -7515,14 +7560,14 @@
    "cle_sonde": "hermes",
    "type": "cadencé",
    "objectif": "Au moins un passage fini par semaine, sans baisse de score.",
-   "sli_requete": "sonde à poser : self-evolution-passage, battement poussé à la fin d'un passage si le rapport donne un score après >= score avant",
+   "sli_requete": "objectif Sloth hermes-self-evolution-travail (slo/hermes-self-evolution.yaml) : part du temps où la sonde de travail self-evolution-passage est verte dans Gatus, lue par Prometheus ; sonde à poser : self-evolution-passage, battement poussé à la fin d'un passage si le rapport donne un score après >= score avant",
    "slo_seuil": ">= 1 passage fini par 7 jours",
    "fenetre": "7 jours glissants",
    "verificateur": "Gatus, sonde externe self-evolution-passage (battement 8 jours)",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-hermes-self-evolution",
    "raison_d_etre": "Faire que Hermes améliore ses propres compétences (registre).",
    "mission": "Hermes self-evolution fait X = chaque semaine, au moins une compétence est réévaluée et, si son score monte, mise à jour par commit.",
    "question_live": "Un passage d'évolution a-t-il fini dans les 7 derniers jours avec un score qui ne baisse pas ?",
@@ -7543,7 +7588,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"self-evolution-passage\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par self-evolution-passage"
+     "sloth": [
+      [
+       "hermes-self-evolution",
+       "hermes-self-evolution-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -9268,14 +9318,14 @@
    "cle_sonde": "agent",
    "type": "garde",
    "objectif": "0 rôle sans compétence valide.",
-   "sli_requete": "sonde à poser : skills-par-role, qui compte les rôles d'agent sans SKILL.md valide (nom et description présents) dans les compétences de Hermes",
+   "sli_requete": "objectif Sloth agent-skills-travail (slo/agent-skills.yaml) : part du temps où la sonde de travail skills-par-role est verte dans Gatus, lue par Prometheus ; sonde à poser : skills-par-role, qui compte les rôles d'agent sans SKILL.md valide (nom et description présents) dans les compétences de Hermes",
    "slo_seuil": "0 violation",
    "fenetre": "1 h glissante",
    "verificateur": "Gatus, sonde externe skills-par-role (battement 70 min)",
    "canari": "compétence témoin sans description posée dans un dossier d'essai une fois par jour ; la vérification doit la compter comme violation",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-agent-skills",
    "raison_d_etre": "Donner à chaque agent ses règles écrites, ses exemples gagnants et l'obligation de relire ses sources avant d'agir (Ocyan 16/12 00:52 : « OK met a jour la liste si pas fait »).",
    "mission": "La règle Agent Skills garantit X = chaque rôle d'agent a une compétence SKILL.md valide, chargée par Hermes.",
    "question_live": "Y a-t-il en ce moment 0 rôle d'agent sans compétence SKILL.md valide ?",
@@ -9296,7 +9346,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"skills-par-role\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par skills-par-role"
+     "sloth": [
+      [
+       "agent-skills",
+       "agent-skills-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -9729,14 +9784,14 @@
    "cle_sonde": "litestream",
    "type": "cadencé",
    "objectif": "Retard de réplication sous 10 secondes 99 % du temps, et 1 restauration d'essai réussie par jour pour chaque base.",
-   "sli_requete": "sonde à poser : litestream-restauration : chaque jour, litestream restore de chaque base dans un dossier à part, puis vérification que la dernière ligne écrite dans la base vive y est ; âge de la dernière synchronisation lu sur /metrics de Litestream par le Prometheus de la tour.",
+   "sli_requete": "objectif Sloth litestream-travail (slo/litestream.yaml) : part du temps où la sonde de travail litestream-restauration est verte dans Gatus, lue par Prometheus ; sonde à poser : litestream-restauration : chaque jour, litestream restore de chaque base dans un dossier à part, puis vérification que la dernière ligne écrite dans la base vive y est ; âge de la dernière synchronisation lu sur /metrics de Litestream par le Prometheus de la tour.",
    "slo_seuil": ">= 1 restauration vérifiée par 26 h et retard < 10 s 99 % du temps",
    "fenetre": "26 h glissantes ; retard lu sur 5 minutes",
    "verificateur": "Gatus, sonde litestream-restauration (à poser), et le Prometheus de la tour lu par Gatus",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-litestream",
    "raison_d_etre": "Copier chaque écriture des bases SQLite (ottoo.db, base d'agentgateway) à la seconde, pour zéro perte (registre ; Ocyan 16/12 01:25 « OK je veux tout »).",
    "mission": "Litestream fait X = chaque écriture de ottoo.db et de la base d'agentgateway est dans sa réplique en quelques secondes, et la réplique se restaure.",
    "question_live": "La dernière restauration d'essai a-t-elle réussi dans les 26 dernières heures, avec une réplique de moins de 10 secondes de retard ?",
@@ -9765,7 +9820,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"litestream-restauration\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litestream-restauration"
+     "sloth": [
+      [
+       "litestream",
+       "litestream-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -9781,14 +9841,14 @@
    "cle_sonde": "nats",
    "type": "garde",
    "objectif": "0 message canari perdu après arrêt brutal.",
-   "sli_requete": "sonde à poser : canari-nats-sync ; battement poussé seulement si le message canari accusé avant l'arrêt brutal est relu après le redémarrage ; lit aussi /varz (port de supervision) pour l'option d'écriture à chaque message ; la sonde l37-gestes-nats existante dit seulement qu'il répond",
+   "sli_requete": "objectif Sloth nats-jetstream-travail (slo/nats-jetstream.yaml) : part du temps où la sonde de travail canari-nats-sync est verte dans Gatus, lue par Prometheus ; sonde à poser : canari-nats-sync ; battement poussé seulement si le message canari accusé avant l'arrêt brutal est relu après le redémarrage ; lit aussi /varz (port de supervision) pour l'option d'écriture à chaque message ; la sonde l37-gestes-nats existante dit seulement qu'il répond",
    "slo_seuil": "0 perte ; >= 1 canari réussi par 26 h",
    "fenetre": "26 h glissantes (battement Gatus)",
    "verificateur": "Gatus, sonde externe canari-nats-sync",
    "canari": "serveur NATS de test avec la même configuration, tué net (kill -9) juste après l'accusé d'un message canari, une fois par jour",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nats-jetstream",
    "raison_d_etre": "Zéro perte : un message accepté par NATS est sur le disque avant la réponse, une panne de courant n'en perd aucun (Ocyan 16/12 01:25 « OK je veux tout »).",
    "mission": "NATS JetStream sync always fait X = un message accusé reçu survit à un arrêt brutal du serveur.",
    "question_live": "Le dernier canari d'arrêt brutal (moins de 26 h) a-t-il relu le message accusé ?",
@@ -9809,7 +9869,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-nats-sync\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-nats-sync"
+     "sloth": [
+      [
+       "nats-jetstream",
+       "nats-jetstream-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nats-sync\"}[1h]) == 1))",
@@ -10011,14 +10076,14 @@
    "cle_sonde": "trufflehog",
    "type": "garde",
    "objectif": "Un passage fini par jour sur chaque machine, avec le témoin trouvé et 0 fichier à secret dans l'index.",
-   "sli_requete": "sonde à poser : trufflehog-passage, battement poussé par machine si TruffleHog finit à 0, trouve le témoin, et si l'index ne contient aucun fichier noté",
+   "sli_requete": "objectif Sloth trufflehog-travail (slo/trufflehog.yaml) : part du temps où la sonde de travail trufflehog-passage est verte dans Gatus, lue par Prometheus ; sonde à poser : trufflehog-passage, battement poussé par machine si TruffleHog finit à 0, trouve le témoin, et si l'index ne contient aucun fichier noté",
    "slo_seuil": ">= 1 passage par 26 h sur chaque machine, 0 fichier à secret dans l'index",
    "fenetre": "26 h glissantes",
    "verificateur": "Gatus, sonde externe trufflehog-passage (battement 26 h par machine)",
    "canari": "faux jeton témoin, inactif, posé dans un fichier d'essai chaque jour ; TruffleHog doit le trouver",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-trufflehog",
    "raison_d_etre": "Trouver et vérifier les secrets sur tout le disque, pour qu'aucun fichier qui en contient n'entre dans l'index (Ocyan 16/12 01:25 : « OUI », lot 6).",
    "mission": "TruffleHog fait X = chaque jour, les disques du VPS, de la tour et du portable sont lus, et chaque fichier avec un secret est noté et sorti de l'index.",
    "question_live": "Le passage des 26 dernières heures a-t-il trouvé le faux jeton témoin sur chaque machine, et l'a-t-il gardé hors de l'index ?",
@@ -10046,7 +10111,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par trufflehog-passage"
+     "sloth": [
+      [
+       "trufflehog",
+       "trufflehog-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -10754,14 +10824,14 @@
    "cle_sonde": "hermes",
    "type": "secours",
    "objectif": "100 % des sessions finies exportées en moins de 2 h, sans aucun secret dans l'export.",
-   "sli_requete": "sonde à poser : sessions-exportees : écart entre le nombre de sessions finies dans ~/.hermes/state.db (lecture seule) et le nombre de fichiers jsonl exportés dans le dossier lu par le connecteur ; vert si l'écart des sessions de plus de 2 h est 0.",
+   "sli_requete": "objectif Sloth hermes-sessions-export-travail (slo/hermes-sessions-export.yaml) : part du temps où la sonde de travail sessions-exportees est verte dans Gatus, lue par Prometheus ; sonde à poser : sessions-exportees : écart entre le nombre de sessions finies dans ~/.hermes/state.db (lecture seule) et le nombre de fichiers jsonl exportés dans le dossier lu par le connecteur ; vert si l'écart des sessions de plus de 2 h est 0.",
    "slo_seuil": "écart 0",
    "fenetre": "24 h glissantes",
    "verificateur": "Gatus, sonde sessions-exportees (à poser)",
    "canari": "faux secret canari placé dans une session d'essai une fois par jour : l'export avec --redact ne doit jamais le montrer",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-hermes-sessions-export",
    "raison_d_etre": "Sortir chaque session de Hermes en texte lisible par le connecteur, sans SQL (proposé par Claude 16/12 16:30 comme secours de Datasette ; besoin dit par Ocyan 16:11 et 16:25).",
    "mission": "hermes sessions export fait X = chaque session finie de Hermes est écrite en jsonl expurgé (--redact) dans un dossier lu par le connecteur.",
    "question_live": "En ce moment, chaque session de Hermes finie depuis plus de 2 h est-elle exportée ?",
@@ -10782,7 +10852,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"sessions-exportees\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par sessions-exportees"
+     "sloth": [
+      [
+       "hermes-sessions-export",
+       "hermes-sessions-export-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -11789,14 +11864,14 @@
    "cle_sonde": "onwatch",
    "type": "cadencé",
    "objectif": "à tout moment, un relevé Z.ai de moins de 2 min, et /api/menubar/summary qui répond 200.",
-   "sli_requete": "battement Gatus preuve-onwatch-releve (pointé par preuves.sh seulement si onwatch.db a un relevé Z.ai récent) et sonde Gatus onwatch-quota-glm (HTTP 200 sur http://127.0.0.1:9211/api/menubar/summary chaque minute).",
+   "sli_requete": "objectif Sloth onwatch-travail (slo/onwatch.yaml) : part du temps où la sonde de travail preuve-onwatch-releve, onwatch-quota-glm est verte dans Gatus, lue par Prometheus ; battement Gatus preuve-onwatch-releve (pointé par preuves.sh seulement si onwatch.db a un relevé Z.ai récent) et sonde Gatus onwatch-quota-glm (HTTP 200 sur http://127.0.0.1:9211/api/menubar/summary chaque minute).",
    "slo_seuil": "relevé < 2 min ; 99 % des lectures en 200",
    "fenetre": "15 min glissantes (battement Gatus) ; 24 h pour le taux de 200",
    "verificateur": "Gatus, sondes externes preuve-onwatch-releve et onwatch-quota-glm",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-onwatch",
    "raison_d_etre": "Lire le quota GLM chez Z.ai à la source, à la seconde près (Ocyan 16/12 18:40 « pour n'importe quel quota il doit être LIVE » ; décidé 16/12 18:53 « GÉNIAL JE VEUX TOUT »).",
    "mission": "onWatch fait X = un relevé du quota GLM chez Z.ai daté de moins de 2 min est dans sa base et lisible sur 127.0.0.1:9211.",
    "question_live": "onWatch a-t-il un relevé Z.ai de moins de 2 minutes en ce moment ?",
@@ -11825,7 +11900,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"preuve-onwatch-releve\"} or gatus_results_endpoint_success{name=\"onwatch-quota-glm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par preuve-onwatch-releve, onwatch-quota-glm"
+     "sloth": [
+      [
+       "onwatch",
+       "onwatch-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -11943,15 +12023,15 @@
    "decision": "décidé",
    "cle_sonde": "prefect",
    "type": "événementiel",
-   "objectif": "99 % des exécutions muscle-* répétées servies en Cached, et le canari Cached à chaque passage.",
-   "sli_requete": "API Prefect de la tour : POST /api/task_runs/count, nom like muscle-, état Cached, sur 7 jours, sur les exécutions muscle-* répétées ; lu par squelette.py dans etat/squelette.json (champs cache_prefect et muscles), battement Gatus squelette ; sonde à poser : canari-cache-prefect.",
-   "slo_seuil": ">= 0.99 des répétitions en Cached ; canari Cached à chaque passage",
-   "fenetre": "7 jours glissants ; canari toutes les 6 h",
-   "verificateur": "Gatus, battement squelette et sonde canari-cache-prefect (à poser), qui lisent l'API Prefect de la tour",
-   "canari": "tâche muscle-canari lancée deux fois de suite avec les mêmes entrées, toutes les 6 heures : la 2e doit finir en Cached",
+   "objectif": "Au moins 95 % des canari-cache finis en COMPLETED (2e exécution identique servie par le cache), et un canari-cache réussi dans la dernière heure.",
+   "sli_requete": "slo/prefect-cache.yaml prefect-cache-sert : flux canari-cache finis en COMPLETED (2e tâche muscle-canari identique sortie en Cached) sur tous les canari-cache finis, prefect_flow_runs_terminal_total de l'exporteur officiel PrefectHQ/prometheus-prefect-exporter",
+   "slo_seuil": "0.95 des canari-cache finis en COMPLETED",
+   "fenetre": "30 jours glissants, lu sur 1 h ; canari toutes les 30 min",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect), objectif Sloth prefect-cache-sert",
+   "canari": "flux canari-cache (canari_prefect.py, file de la tour, toutes les 30 min) : la tâche muscle-canari lancée deux fois avec la même entrée ; la 2e doit finir en Cached, sinon le flux échoue",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-prefect-cache",
    "raison_d_etre": "Que le deuxième appel identique ne rappelle pas le modèle mais relise le résultat (registre ; Ocyan 16/12 18:53 UTC « GÉNIAL JE VEUX TOUT »).",
    "mission": "Le cache Prefect fait X = chaque tâche muscle-* relancée avec les mêmes entrées finit en état Cached, sans appel de modèle.",
    "question_live": "Le dernier canari lancé deux fois avec les mêmes entrées a-t-il fini en Cached au 2e passage ?",
@@ -11960,23 +12040,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(max(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"}))",
+     "source": "count(up{job=\"prefect\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-cache-prefect"
+     "sloth": [
+      [
+       "prefect-cache",
+       "prefect-cache-sert"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})",
+     "promql": "count(sum(increase(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\",state_type=\"COMPLETED\"}[1h])) > 0)",
+     "source": "count(up{job=\"prefect\"} == 1)",
      "copies": 1
     },
     "remontee": "1h"
@@ -12472,14 +12557,14 @@
    "cle_sonde": "hermes",
    "type": "événementiel",
    "objectif": "La Webapp répond 99 % du temps, et le message canari reçoit sa réponse en moins de 2 min.",
-   "sli_requete": "sonde à poser : hermes-webapp : page de la Webapp sur la passerelle Hermes du VPS, réponse 200 ; sonde à poser : canari-hermes-app : un message témoin envoyé par l'API de la passerelle reçoit une réponse",
+   "sli_requete": "objectif Sloth hermes-webapp-travail (slo/hermes-webapp.yaml) : part du temps où la sonde de travail hermes-webapp, canari-hermes-app est verte dans Gatus, lue par Prometheus ; sonde à poser : hermes-webapp : page de la Webapp sur la passerelle Hermes du VPS, réponse 200 ; sonde à poser : canari-hermes-app : un message témoin envoyé par l'API de la passerelle reçoit une réponse",
    "slo_seuil": ">= 99 % de réponses 200 ; canari répondu en moins de 2 min",
    "fenetre": "24 h glissantes",
    "verificateur": "Gatus, sondes externes hermes-webapp et canari-hermes-app",
    "canari": "une fois par jour, un message témoin court envoyé à la passerelle Hermes comme par l'app",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-hermes-webapp",
    "raison_d_etre": "Avoir une seule app pour parler à Hermes, par écrit ou à la voix, sur le portable et l'iPhone (Ocyan 16/12 19:59 « vas y!. tu as mon OK »).",
    "mission": "Hermes Desktop et la Webapp font X = un message envoyé depuis l'app reçoit une réponse, et le panneau de droite affiche l'écran d'état.",
    "question_live": "La Webapp de Hermes répond-elle en ce moment, et le dernier message canari a-t-il reçu sa réponse dans la journée ?",
@@ -12501,7 +12586,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"hermes-webapp\"} or gatus_results_endpoint_success{name=\"canari-hermes-app\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par hermes-webapp, canari-hermes-app"
+     "sloth": [
+      [
+       "hermes-webapp",
+       "hermes-webapp-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-hermes-app\"}[1h]) == 1))",

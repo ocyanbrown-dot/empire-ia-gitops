@@ -33,3 +33,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 12:51 ET | /dev/zram0 en lzo-rle sur la tour alors que le réglage dit zstd (etat/zram_tour.txt) ; swap disque et zram pleins | l'appareil existait déjà quand le fichier de réglage a été posé : « started » ne le refait pas. Essai du 19/12 (PR 594) : swapoff puis relance de systemd-zram-setup@zram0 échoue dans Molecule (« control process exited with error code »), le swap zram ne revient pas et le passage suivant échoue | rien changé : la bascule attend une méthode qui passe Molecule (ou le prochain redémarrage de la tour, qui prend zstd) |

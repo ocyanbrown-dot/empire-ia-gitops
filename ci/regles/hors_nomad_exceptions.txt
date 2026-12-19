@@ -14,6 +14,7 @@ roles/ansible_pull_tour/templates/empire-gitops-tour.timer.j2 | socle | déclenc
 roles/gitops_racine/templates/empire-gitops-racine.service.j2 | socle | applique les rôles root, dont nomad, sur cette machine
 roles/gitops_racine/templates/empire-gitops-racine.timer.j2 | socle | déclenche les rôles root sur cette machine
 roles/nomad/tasks/main.yml:nomad.service | socle | l'agent Nomad lui-même tourne sur chaque machine
+roles/nomad/tasks/docker.yml:docker.service | socle | Docker Engine, pilote docker de l'agent Nomad ([F-27] : Docker est du socle) ; complément racine-partagee.conf sur WSL2
 roles/ansible_pull/templates/empire-battements.service.j2 | maison | battements d'ansible-pull ; remplacés par les sondes externes de Gatus (#153, #19)
 roles/ansible_pull/templates/empire-battements.timer.j2 | maison | battements d'ansible-pull ; remplacés par les sondes externes de Gatus (#153, #19)
 roles/ansible_pull_tour/templates/empire-battements-tour.service.j2 | maison | battements de la tour ; remplacés par les sondes externes de Gatus (#153, #19)

@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 169.
+# Le travail d'agentgateway se mesure sur de vrais appels : la sonde Gatus transaction-glm fait un vrai appel GLM flash
+# par 127.0.0.1:5798 et vérifie la réponse 200. Tant que le quota de la semaine Ghost est épuisé (429), l'objectif est
+# raté : agentgateway est alors DÉGRADÉ, jamais EN SERVICE (charte, hors échelle).
+version: prometheus/v1
+service: agentgateway
+labels:
+  proprietaire: ocyan
+slos:
+  - name: agentgateway-appels-glm
+    objective: 99.0
+    description: Part des vrais appels GLM flash de la sonde transaction-glm qui reçoivent une réponse 200 par agentgateway.
+    sli:
+      events:
+        error_query: >-
+          sum(increase(gatus_results_total{name="transaction-glm",success="false"}[{{.window}}])) or vector(0)
+        total_query: >-
+          sum(increase(gatus_results_total{name="transaction-glm"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetAgentgatewayAppelsGlm
+      labels:
+        objectif: agentgateway
+      annotations:
+        summary: 'SLO agentgateway fait passer les appels GLM flash : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

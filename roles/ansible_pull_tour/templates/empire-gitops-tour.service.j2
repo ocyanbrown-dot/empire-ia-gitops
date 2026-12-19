@@ -9,7 +9,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-Nice=19
+Nice={{ ansible_pull_tour_nice }}
 CPUWeight={{ ansible_pull_tour_cpu_poids }}
 Environment=ANSIBLE_COLLECTIONS_PATH={{ ansible_pull_tour_collections }}
 Environment=ANSIBLE_LOG_PATH=%h/.cache/empire-gitops-tour.ansible.log

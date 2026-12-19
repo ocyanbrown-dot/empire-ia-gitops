@@ -7,6 +7,8 @@ maillage_serve_ports:
   vps:
     # Gatus du VPS : aussi lu en 100.64.0.1:8090 par le flux bertopic-groupes de tout worker (19/12 08:53Z).
     - {nom: gatus, port: 8090}
+    # Proxy LiteLLM : son /metrics (cache servi, module 52) lu par le Prometheus de la tour, maillage privé seulement.
+    - {nom: litellm, port: 4000}
   tour:
     - {nom: prefect, port: 4200}
     - {nom: alertmanager, port: 9093}

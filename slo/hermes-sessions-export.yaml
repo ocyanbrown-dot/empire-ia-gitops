@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 295 (hermes sessions export (export officiel des sessions)).
+# Ocyan 19/12 18:04Z (« Répare!!! [...] Je veux du concret MAINTENANT ») : preuve de niveau 5 du travail.
+# Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche (sessions-exportees)
+# vérifie le résultat ; erreur = part du temps où la pire de ces sondes est rouge. Sonde absente = aucune série =
+# objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: hermes-sessions-export
+labels:
+  proprietaire: ocyan
+slos:
+  - name: hermes-sessions-export-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 295 est vérifié vert par Gatus (sessions-exportees).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"sessions-exportees"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetHermesSessionsExportTravail
+      labels:
+        objectif: hermes-sessions-export
+      annotations:
+        summary: 'SLO hermes-sessions-export : le travail du module 295 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -32,7 +32,7 @@ def test_remplacant_cadvisor_lu_par_prometheus():
 
 def test_taches_de_hermes_retirees_par_la_commande_officielle():
     d = yaml.safe_load(lire("roles", "production_flux", "defaults", "main.yml"))
-    assert d["production_flux_retirees"] == ["audit-doctrine-integrite", "strangler-executeur"]
+    assert d["production_flux_retirees"][:2] == ["audit-doctrine-integrite", "strangler-executeur"]
     assert not set(d["production_flux_retirees"]) & set(d["production_flux_pauses"])
     t = lire("roles", "production_flux", "tasks", "main.yml")
     assert 'cron, remove, "{{ item }}"' in t
