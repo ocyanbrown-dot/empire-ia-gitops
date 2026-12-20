@@ -863,16 +863,18 @@
         [ -n "$id" ] || { echo "absent"; exit 0; }
         if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
         d=json.load(sys.stdin).get("Dynamic") or {}
-        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip", "prefect_conteneur"), sys.argv[1:5]))
+        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip", "prefect_conteneur", "sessions_claude"), sys.argv[1:6]))
         sys.exit(0 if all(d.get(k, "")==x for k, x in v.items() if x) else 1)' \
           "{{ hostvars[item].prefect_file | default('') }}" "{{ hostvars[item].prefect_limite | default('') }}" \
-          "{{ hostvars[item].maillage_ip | default('') }}" "{{ hostvars[item].prefect_conteneur | default('') }}"
+          "{{ hostvars[item].maillage_ip | default('') }}" "{{ hostvars[item].prefect_conteneur | default('') }}" \
+          "{{ hostvars[item].sessions_claude | default('') }}"
         then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
           {{ ('prefect_file=' ~ hostvars[item].prefect_file ~ ' prefect_limite=' ~ hostvars[item].prefect_limite)
              if hostvars[item].prefect_file is defined else '' }} \
           {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} \
-          {{ ('prefect_conteneur=' ~ hostvars[item].prefect_conteneur) if hostvars[item].prefect_conteneur is defined else '' }} && echo pose
+          {{ ('prefect_conteneur=' ~ hostvars[item].prefect_conteneur) if hostvars[item].prefect_conteneur is defined else '' }} \
+          {{ ('sessions_claude=' ~ hostvars[item].sessions_claude) if hostvars[item].sessions_claude is defined else '' }} && echo pose
       args:
         executable: /bin/bash
       loop: "{{ (groups['nomad_clients'] + ['portable']) | select('in', hostvars) | list }}"
@@ -1025,6 +1027,60 @@
         - volumes_hotes.status | default(0) == 200
         - "'registre-images' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
 
+    # OpenBao (issue #643, route naturelle pièce 2) : stockage raft sur un volume hôte (nomad/volumes/openbao-donnees),
+    # même règle : créé seulement s'il manque, jamais supprimé (les secrets doivent survivre à un redémarrage).
+    - name: Volume du stockage d'OpenBao créé (seulement s'il est absent)
+      ansible.builtin.command:
+        argv: [nomad, volume, create, "-detach", "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/nomad/volumes/openbao-donnees.volume.hcl') }}"
+      delegate_to: localhost
+      register: volume_openbao
+      changed_when: volume_openbao.rc == 0
+      failed_when: false
+      timeout: 120
+      when:
+        - not ansible_check_mode
+        - volumes_hotes.status | default(0) == 200
+        - "'openbao-donnees' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
+
+    # Clé de scellement statique d'OpenBao (seal "static", 32 octets en hexadécimal, 64 caractères sans fin de ligne) :
+    # tirée une seule fois (copie 0600 du contrôleur, force: false), rangée dans la variable Nomad nomad/jobs/openbao
+    # avec cas=0 (jamais écrasée : une autre clé rendrait le stockage illisible). Seul le job openbao la lit.
+    - name: Clé de scellement d'OpenBao (fichier 0600 du contrôleur, tirée une fois)
+      ansible.builtin.copy:
+        dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/openbao_scellement"
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=64, chars=['0123456789abcdef']) }}"
+        mode: "0600"
+        force: false
+      delegate_to: localhost
+      failed_when: false
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Clé de scellement d'OpenBao rangée dans les variables de Nomad (seulement si elle n'y est pas)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/openbao?cas=0"
+        method: PUT
+        body_format: json
+        body:
+          Namespace: default
+          Path: nomad/jobs/openbao
+          Items:
+            cle_scellement: "{{ openbao_cle }}"
+        status_code: [200, 409]
+        timeout: 30
+      vars:
+        openbao_cle: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.config/empire/openbao_scellement',
+                         errors='ignore') | default('', true) | trim }}"
+      delegate_to: localhost
+      register: openbao_cle_nomad
+      changed_when: openbao_cle_nomad.status | default(0) == 200
+      failed_when: false
+      no_log: true
+      when:
+        - not ansible_check_mode
+        - openbao_cle | length == 64
+
     # Route naturelle (issue #635, Ocyan 20/12 00:42Z « comme de l'eau qui s'en va retrouver une rivière ») : adresses de
     # la passerelle dans la variable Nomad partagée nomad/jobs, que toute tâche lit (bloc template de chaque job). Une
     # seule source ; écrite seulement si elle diffère. Sans elle, les jobs démarrent quand même (nomadVarExists).
@@ -1048,6 +1104,10 @@
       timeout: 60
       when: not ansible_check_mode
 
+    # Fiches 55 et 108 : variable Nomad du job gatus-fonctions (script, plan des sondes, jeton Gatus) avant son plan.
+    - name: Variable Nomad du job gatus-fonctions (taches/gatus_fonctions.yml)
+      ansible.builtin.import_tasks: taches/gatus_fonctions.yml
+
     # 18/12 18:55 ET : le chemin du job est celui du clone du contrôleur (la tour) ; sur le VPS il n'existe pas. Le job
     # est lu sur le contrôleur et passé par l'entrée standard (« - »), quel que soit le contrôleur.
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
@@ -1058,7 +1118,12 @@
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
-      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
+      # nomad_jobs_seuls (liste de noms de fichiers, vide = tous) : poussée limitée à un module, sans resoumettre les jobs
+      # des autres modules (20/12 : leurs jobs en service portent des réglages posés par d'autres sessions).
+      loop: >-
+        {{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort
+           | select('regex', '/(' ~ ((nomad_jobs_seuls | default([], true)) | map('regex_escape') | join('|') or '[^/]+') ~ ')$')
+           | list }}
       register: plan_nomad
       changed_when: false
       failed_when: plan_nomad.rc not in [0, 1]
@@ -1277,6 +1342,19 @@
              ~ ' ; ne servent pas, anciennes unités relancées, réessai au passage suivant : '
              ~ (jobs_a_basculer | difference(jobs_qui_servent) | join(', ') or 'aucun') }}
       when: not ansible_check_mode
+
+# Répartiteur Nomad des sessions, route dorée (issue #661, Ocyan 20/12 1:20 AM ET, consentement NFS 1:54 AM ET) : après le
+# play « Jobs Nomad » (session-commande, capteur, canari soumis). Tour : route-nomad, hook PreToolUse dans les réglages de
+# chaque session, variables Nomad, serveur NFSv4 de /home/godadmin vers le maillage. Clients (repartiteur_clients) :
+# montage NFSv4, puis méta fichiers_sessions quand les fichiers sont vus. Jamais le VPS. Un client éteint ou sans adresse
+# du maillage (portable4) ne bloque rien. sudo des portables : Ocyan tape son mot de passe à l'invite de -K.
+- name: Répartiteur Nomad des sessions (route dorée, fichiers partagés en NFSv4 par le maillage)
+  hosts: "tour:repartiteur_clients:!vps"
+  gather_facts: false
+  ignore_unreachable: true
+  tags: [repartiteur]
+  roles:
+    - repartiteur
 
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
 # Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).

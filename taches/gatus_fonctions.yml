@@ -1,0 +1,68 @@
+---
+# Variable Nomad du job gatus-fonctions (fiches 55 et 108) : script, plan compact des sondes des fiches décidées, jeton
+# Gatus du battement témoin. Le gabarit d'un job Nomad ne lit aucun fichier de l'hôte (hashicorp/nomad #11902) : tout
+# passe par sa variable, que seul ce job lit. Importé par le play « Jobs Nomad » (VPS) avant le plan des jobs.
+- name: Gatus fonctions, jeton Gatus lu sur le VPS là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: gatus_fonctions_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [gatus_fonctions]
+
+- name: Gatus fonctions, plan des sondes des fiches décidées (docs/SLO_MODULES.json du commit appliqué)
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/roles/verite/files/gatus_fonctions.py", extraire,
+           "{{ playbook_dir }}/docs/SLO_MODULES.json"]
+  delegate_to: localhost
+  register: gatus_fonctions_plan
+  changed_when: false
+  check_mode: false
+  tags: [gatus_fonctions]
+
+- name: Gatus fonctions, variable Nomad actuelle (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/gatus-fonctions"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: gatus_fonctions_var
+  failed_when: false
+  no_log: true
+  tags: [gatus_fonctions]
+
+- name: Gatus fonctions, variable Nomad posée seulement si elle a changé
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/gatus-fonctions"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/gatus-fonctions
+      Items: "{{ gatus_fonctions_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    gatus_fonctions_items:
+      script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/gatus_fonctions.py') }}"
+      plan_sondes: "{{ gatus_fonctions_plan.stdout }}"
+      GATUS_TOKEN: "{{ gatus_fonctions_jeton.stdout | default('') }}"
+  delegate_to: localhost
+  register: gatus_fonctions_pose
+  changed_when: true
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - gatus_fonctions_jeton.stdout | default('') | length > 0
+    - (gatus_fonctions_var.json | default({}, true)).Items | default({}) != gatus_fonctions_items
+  tags: [gatus_fonctions]

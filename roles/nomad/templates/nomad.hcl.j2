@@ -19,6 +19,12 @@ bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
 {% endif %}
 
 {% if inventory_hostname in groups['nomad_serveurs'] %}
+# Seuil autopilot qui suit raft_multiplier (200 ms par défaut, fois le multiplicateur ; mesuré 20/12 : 240 à 370 ms
+# entre serveurs). Lu au premier démarrage du cluster ; un cluster existant se règle par nomad operator autopilot set-config.
+autopilot {
+  last_contact_threshold = "{{ 200 * (nomad_raft_multiplier | int) }}ms"
+}
+
 server {
   enabled          = true
   bootstrap_expect = {{ groups['nomad_serveurs'] | length }}
@@ -68,9 +74,10 @@ client {
 {% endif %}
 
   reserved {
-    # [R-18] plafond CPU de la machine : puissance mesurée par Nomad x (100 - plafond) %
+    # [R-18] plafond de la machine sur le trio CPU, mémoire, disque : mesure de Nomad x (100 - plafond) %
     cpu    = {{ nomad_cpu_reserve_mesuree | default(nomad_cpu_reserve) }}
-    memory = {{ nomad_memoire_reserve }}
+    memory = {{ nomad_memoire_reserve_mesuree | default(nomad_memoire_reserve) }}
+    disk   = {{ nomad_disque_reserve_mesuree | default(nomad_disque_reserve | default(0)) }}
   }
 
   meta {
@@ -79,12 +86,42 @@ client {
     # métadonnées dynamiques posées par le play « Jobs Nomad » de site.yml depuis host_vars (19/12).
   }
 
+{% if (sessions_claude | default('')) == 'oui' %}
+  # Registre 5 (job claude-rc, pilote exec, chroot) : une machine qui accueille l'hôte Remote Control lui prête le
+  # dossier de godadmin (dépôt, ~/.claude, ~/relais, ~/.ssh) et /opt (Ansible), aux mêmes chemins que sur l'hôte. Posé
+  # seulement là où meta.sessions_claude=oui (même variable de host_vars), c'est-à-dire là où le job peut aller.
+  host_volume "godadmin" {
+    path      = "/home/godadmin"
+    read_only = false
+  }
+  host_volume "opt" {
+    path      = "/opt"
+    read_only = false
+  }
+
+{% endif %}
   # Avant un arrêt de l'appareil (redémarrage, portable débranché), Nomad déplace d'abord son travail ailleurs.
   drain_on_shutdown {
     deadline           = "2m"
     force              = true
     ignore_system_jobs = false
   }
+}
+
+# OpenBao (issue #643, route naturelle pièce 2) : intégration native de Nomad avec OpenBao (API de Vault). Le serveur
+# signe pour chaque tâche qui porte un bloc vault une identité de charge d'audience « openbao » ; le client s'en sert pour
+# se connecter à la méthode jwt-nomad d'OpenBao (rôle par défaut nomad-taches) et rendre les gabarits « with secret ».
+# Aucun jeton de Nomad dans OpenBao, aucun jeton d'OpenBao dans Nomad. Essai de compatibilité : job canari-openbao-nomad (soumis après application de ce bloc).
+vault {
+  enabled               = true
+  address               = "http://{{ nomad_openbao_adresse | default('100.64.0.2:8200') }}"
+  jwt_auth_backend_path = "jwt-nomad"
+{% if inventory_hostname in groups['nomad_serveurs'] %}
+  default_identity {
+    aud = ["openbao"]
+    ttl = "1h"
+  }
+{% endif %}
 }
 
 # Mesures de chaque appareil et de chaque travail : c'est ce que lit le Nomad Autoscaler (nomad-apm)

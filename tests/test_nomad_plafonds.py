@@ -181,7 +181,8 @@ def test_conteneurs_tenus_a_leur_part():
     vus = 0
     for f, texte in _jobs().items():
         for nom, pilote, corps in _taches(texte):
-            assert re.search(r"(?ms)^\s*resources\s*\{[^}]*^\s*cpu\s*=\s*\d+", corps), (f, nom)
+            # Part en MHz (cpu), ou cœurs réservés (cores : cpuset, limite dure du pilote exec, registre 5).
+            assert re.search(r"(?ms)^\s*resources\s*\{[^}]*^\s*(cpu|cores)\s*=\s*\d+", corps), (f, nom)
             if pilote == "docker":
                 vus += 1
                 assert re.search(r"(?m)^\s*cpu_hard_limit\s*=\s*true\s*$", corps), "%s : tâche %s sans cpu_hard_limit" % (f, nom)
@@ -332,3 +333,66 @@ def test_racine_rejoue_le_role_qui_lit_le_fichier():
         shutil.rmtree(d, ignore_errors=True)
     lignes = r.stdout.split()
     assert lignes[0] == "roles/nomad" and SOURCE in lignes, r.stdout
+
+
+def test_reserve_memoire_et_disque_meme_marge_que_le_cpu():
+    """Ocyan 19/12 10:16 PM ET, puis « le trio CPU, mémoire ET stockage » : chaque client réserve aussi (100 - plafond) %
+    de la mémoire et du disque que Nomad mesure (NodeResources, Mio), VPS 45 %, tour et EliteBook 15 %, portables 10 %."""
+    ap = _ansible_playbook()
+    mem, disque = 15432, 118554
+    d = tempfile.mkdtemp()
+    try:
+        with open(os.path.join(d, "p.yml"), "w", encoding="utf-8") as f:
+            yaml.safe_dump([{
+                "hosts": "all", "gather_facts": False,
+                "vars_files": [os.path.join(RACINE, "roles/nomad/defaults/main.yml"),
+                               os.path.join(RACINE, "roles/portable_windows/defaults/main.yml")],
+                "tasks": [{"ansible.builtin.debug": {"msg": "R|{{ inventory_hostname }}|{{ nomad_plafond_machine }}|"
+                                                            "{{ nomad_memoire_reserve_calculee }}|"
+                                                            "{{ nomad_disque_reserve_calculee }}|"
+                                                            "{{ portable_memoire_reserve_calculee }}|"
+                                                            "{{ portable_disque_reserve_calculee }}"}}],
+            }], f, allow_unicode=True)
+        with open(os.path.join(d, "inv"), "w", encoding="utf-8") as f:
+            f.write("vps nomad_classe=leger\ntour nomad_classe=calcul\nportable nomad_classe=portable\n"
+                    "portable_linux nomad_classe=calcul nomad_machine=portable\n")
+        env = dict(os.environ, ANSIBLE_LOCAL_TEMP=d, ANSIBLE_NOCOLOR="1", ANSIBLE_CONFIG=os.path.join(d, "aucun.cfg"))
+        r = subprocess.run([ap, "-i", os.path.join(d, "inv"), "-c", "local", os.path.join(d, "p.yml"),
+                            "-e", "role_path=" + os.path.join(RACINE, "roles/nomad"),
+                            "-e", "nomad_memoire_totale_mesure=%d" % mem, "-e", "nomad_disque_total_mesure=%d" % disque,
+                            "-e", "portable_memoire_totale_mesure=%d" % mem,
+                            "-e", "portable_disque_total_mesure=%d" % disque],
+                           capture_output=True, text=True, env=env, timeout=120, cwd=d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    s = {m.group(1): tuple(int(x) for x in m.groups()[1:])
+         for m in re.finditer(r'"R\|([a-z0-9_]+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)"', r.stdout)}
+    marge = {"vps": 45, "tour": 15, "portable_linux": 15}
+    for h, pct in marge.items():
+        assert 100 - s[h][0] == pct, (h, s[h])
+        assert s[h][1] == -(-mem * pct // 100) and s[h][2] == -(-disque * pct // 100), (h, s[h])
+    # EliteBook, client Windows (rôle portable_windows) : 15 %.
+    assert s["portable"][3] == -(-mem * 15 // 100) and s["portable"][4] == -(-disque * 15 // 100)
+    # Portables Ubuntu 1 à 3 : 10 % (plafond 90 de la seule source).
+    assert 100 - PLAFONDS["portables_ubuntu"] == 10
+
+
+def test_reserve_du_trio_dans_chaque_client():
+    """Le bloc reserved de chaque gabarit de client porte cpu, memory et disk mesurés, lus dans l'empreinte de Nomad."""
+    for g, pre in (("roles/nomad/templates/nomad.hcl.j2", "nomad"),
+                   ("roles/portable_windows/templates/nomad.hcl.j2", "portable")):
+        bloc = re.search(r"(?ms)^\s*reserved\s*\{(.*?)^\s*\}", lire(g)).group(1)
+        for cle, var in (("cpu", "cpu_reserve_mesuree"), ("memory", "memoire_reserve_mesuree"),
+                         ("disk", "disque_reserve_mesuree")):
+            assert re.search(r"(?m)^\s*%s\s*=\s*\{\{\s*%s_%s" % (cle, pre, var), bloc), (g, cle)
+    for t in ("roles/nomad/tasks/main.yml", "roles/portable_windows/tasks/main.yml"):
+        texte = lire(t)
+        assert "NodeResources" in texte and "MemoryMB" in texte and "DiskMB" in texte, t
+
+
+def test_disque_dit_placement_seulement():
+    """ephemeral_disk et reserved.disk ne servent qu'au placement (doc officielle « does not enforce this limit », mesure
+    du 19/12) : c'est écrit, pour que personne ne les prenne pour un plafond dur."""
+    erreurs = lire("docs/erreurs_connues/nomad.md")
+    assert any(l.startswith("| ") and "ephemeral_disk" in l and "placement" in l for l in erreurs.splitlines())

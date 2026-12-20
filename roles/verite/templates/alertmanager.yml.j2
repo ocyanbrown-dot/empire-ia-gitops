@@ -27,6 +27,13 @@ route:
       group_wait: 1m
       group_interval: 10m
       repeat_interval: 24h
+    # Relayeur des sessions de la tour (job Nomad relayeur, issue #670) : chaque relais et chaque arrêt part sur ntfy
+    # pour Ocyan, jamais à Hermes (aucun appel de modèle pour un simple avis, squelette [F-02]).
+    - matchers: ['alertname="RelaisSession"']
+      receiver: ntfy
+      group_by: [alertname, module]
+      group_wait: 10s
+      repeat_interval: 24h
 {% if verite_hermes_webhook_jeton | default('') | length > 0 %}
     # Toute autre alerte (sauf Watchdog) : à Hermes pour la cause, ET encore à ntfy pour Ocyan (continue). Un seul
     # groupe (verificateur, étiquette externe de Prometheus sur chaque alerte) : un réveil de Hermes pour l'ensemble, pas

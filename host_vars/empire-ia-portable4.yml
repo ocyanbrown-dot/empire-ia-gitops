@@ -1,0 +1,7 @@
+---
+# Portable 4 (Ubuntu, wifi zonesanstress, réseau local 192.168.0.165). Inscrit dans Headscale le 20/12 vers 3:00 PM ET
+# par hs.n4yc0.digital (lu : tailscale ip -4 = 100.64.0.7) ; dans maillage, portables_ubuntu, nomad_clients et
+# repartiteur_clients, joint par le maillage comme portable1 à 3.
+ansible_user: godadmin
+ansible_host: 100.64.0.7
+maillage_ip: 100.64.0.7

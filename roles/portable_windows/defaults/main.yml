@@ -84,6 +84,19 @@ portable_plafond_cpu: "{{ (lookup('ansible.builtin.file', role_path ~ '/../eau/d
 # Réservation CPU du client Nomad du portable (MHz) : puissance mesurée par Nomad (cpu.totalcompute) x (100 - plafond) %.
 portable_cpu_reserve_calculee: >-
   {{ ((portable_cpu_total_mesure | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
+# Même marge sur la mémoire et le disque (Ocyan 19/12 10:16 PM ET, trio CPU, mémoire, stockage) : mesures de Nomad
+# (NodeResources.Memory.MemoryMB, NodeResources.Disk.DiskMB, en Mio) x (100 - plafond) %. Disque : placement seulement.
+portable_memoire_reserve_calculee: >-
+  {{ ((portable_memoire_totale_mesure | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
+# Disque (Ocyan 20/12 12:55 AM ET, « je dis oui ») : Nomad mesure ici la TAILLE de C: (487 181 Mio), pas son espace libre
+# (122 602 Mio à 12:54 AM ET) ; il croyait avoir de la place que C: n'a pas. Comme pour le client WSL (rôle nomad), Nomad
+# n'alloue au plus que le plafond (85 %) de l'espace LIBRE de C: (Get-PSDrive, relu à chaque passage), le reste est réservé.
+# Sans lecture de C:, le calcul ordinaire sur la taille s'applique.
+portable_disque_reserve_calculee: >-
+  {{ [0, (portable_disque_total_mesure | int)
+         - ((portable_c_libre_mio | default(0) | int) * (portable_plafond_cpu | int) / 100) | round(0, 'floor') | int] | max
+     if (portable_c_libre_mio | default(0) | int) > 0
+     else ((portable_disque_total_mesure | int) * (100 - (portable_plafond_cpu | int)) / 100) | round(0, 'ceil') | int }}
 # Pause sur batterie (Ocyan 18/12 21:51Z) : délai pour que le travail en cours finisse.
 portable_pause_delai: 15m
 portable_nomad_adresse: http://100.64.0.3:4646

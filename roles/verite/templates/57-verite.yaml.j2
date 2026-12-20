@@ -82,10 +82,34 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY] == pat(*\"result\":{{ attendu }}*)"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
+# Fiche 108, sondes fonctionnelles (conditions sur le corps) : couverture-sondes-corps = le compte des fiches décidées
+# sans sonde au corps ni battement (job Nomad gatus-fonctions) ne remonte pas au-dessus de son plus bas du jour
+# (cliquet, oui d'Ocyan 20/12) ; temoin-corps-faux = une réponse 200 au mauvais corps (vector(0) là où 1 est attendu),
+# que Gatus doit noter rouge à chaque passage ; temoin-corps-bon = la même condition sur le bon corps, verte, sans quoi
+# une condition [BODY] toujours fausse ferait passer le témoin à tort. Pas d'alerte sur les témoins : la panne est voulue.
+  - name: couverture-sondes-corps
+    group: verite
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('max(empire_sondes_corps_manquantes) <= bool min(min_over_time(empire_sondes_corps_manquantes[1d]))') | urlencode }}"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
+    alerts: [{type: custom, failure-threshold: 2}]
+{% for nom, valeur in [('temoin-corps-faux', '0'), ('temoin-corps-bon', '1')] %}
+  - name: {{ nom }}
+    group: verite
+    url: "{{ verite_url_depuis_vps }}/api/v1/query?query={{ ('vector(' ~ valeur ~ ')') | urlencode }}"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
+{% endfor %}
 # Canari du contrôle de fraîcheur de la jauge quota (module 26, garde) : une jauge figée injectée. Ce battement n'est
 # jamais poussé ; Gatus doit le marquer périmé toutes les 5 min (« no update received »). Prometheus compte ces
 # résultats (canari-jauge-quota). Pas d'alerte : la panne est voulue.
 external-endpoints:
+  # Fiche 55, battements : témoin de 10 min poussé une fois sur deux par le job Nomad gatus-fonctions (minutes 0, 20 et
+  # 40) ; Gatus doit le marquer rouge à chaque manque (« no update received »). Pas d'alerte : le manque est voulu.
+  - name: canari-battement-manque
+    group: verite
+    token: "${GATUS_TOKEN}"
+    heartbeat: {interval: 10m}
   - name: canari-jauge-figee
     group: verite
     token: "${GATUS_TOKEN}"

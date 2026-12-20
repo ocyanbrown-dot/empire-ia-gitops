@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), fiche 55 de docs/SLO_MODULES.json
+# (battements Gatus, dead man's switch). Le témoin canari-battement-manque (heartbeat de 10 min) est poussé une fois sur
+# deux par le job Nomad gatus-fonctions : un manque toutes les 20 min, que Gatus doit marquer rouge. Un pas de 30 s est
+# bon quand Gatus a noté au moins un manque du témoin dans les 30 dernières minutes (un manque attendu toutes les
+# 20 min, plus 10 min de marge) : un battement manqué resté vert brûle le budget.
+version: prometheus/v1
+service: battements
+labels:
+  proprietaire: ocyan
+slos:
+  - name: battements-temoin
+    objective: 99.0
+    description: Part du temps où le dernier battement témoin manqué a été vu rouge par Gatus dans les 30 dernières minutes.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) -
+          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque",success="false"}[30m]))
+          > 0)[{{.window}}:30s])) or on() vector(0))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetBattementsTemoin
+      labels:
+        objectif: battements
+      annotations:
+        summary: 'SLO battements Gatus : un battement manqué n''est pas vu rouge à temps, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

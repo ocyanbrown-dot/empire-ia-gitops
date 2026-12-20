@@ -56,6 +56,12 @@ scrape_configs:
   # litellm_cache_hits_metric et litellm_cache_misses_metric prouvent que le cache sert (slo/litellm.yaml).
   - job_name: litellm
     static_configs: [{targets: ["{{ verite_litellm_metriques }}"], labels: {machine: vps}}]
+  # OpenBao (fiche 277, job Nomad openbao sur la tour, issue #643) : /v1/sys/metrics au format Prometheus, lecture sans
+  # jeton permise par le listener (unauthenticated_metrics_access) ; vault_core_unsealed prouve le descellement.
+  - job_name: openbao
+    metrics_path: /v1/sys/metrics
+    params: {format: [prometheus]}
+    static_configs: [{targets: ["{{ verite_openbao_metriques }}"], labels: {machine: tour}}]
   # Prefect : l'exporteur officiel PrefectHQ/prometheus-prefect-exporter est un job Nomad sans machine imposée (Ocyan
   # 20/12 00:23Z « tout sur Nomad, c'est tout ») ; il est lu par nomad-services ci-dessus (service « prefect »), donc
   # toujours sous job="prefect", où que Nomad le place.
