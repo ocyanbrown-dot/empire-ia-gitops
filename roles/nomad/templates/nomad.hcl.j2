@@ -19,6 +19,12 @@ bind_addr = {% raw %}"{{ GetInterfaceIP \"tailscale0\" }}"{% endraw %}
 {% endif %}
 
 {% if inventory_hostname in groups['nomad_serveurs'] %}
+# Seuil autopilot qui suit raft_multiplier (200 ms par défaut, fois le multiplicateur ; mesuré 20/12 : 240 à 370 ms
+# entre serveurs). Lu au premier démarrage du cluster ; un cluster existant se règle par nomad operator autopilot set-config.
+autopilot {
+  last_contact_threshold = "{{ 200 * (nomad_raft_multiplier | int) }}ms"
+}
+
 server {
   enabled          = true
   bootstrap_expect = {{ groups['nomad_serveurs'] | length }}
