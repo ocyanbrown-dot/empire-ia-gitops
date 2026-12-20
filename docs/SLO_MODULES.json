@@ -10175,25 +10175,25 @@
   {
    "numero": 277,
    "module": "OpenBao (coffre des secrets)",
-   "depot": "openbao/openbao (★8.8k lu le 30/10, MPL-2.0, v2.7.1 du 01/10/2026, non revérifié aujourd'hui)",
+   "depot": "openbao/openbao (★9731 lu le 20/12/2026, MPL-2.0, v2.7.4 du 17/12/2026)",
    "decision": "décidé",
    "cle_sonde": "openbao",
    "type": "garde",
-   "objectif": "100 % des lectures canari justes et 100 % des lectures sans jeton refusées.",
-   "sli_requete": "sonde à poser : openbao-canari : GET /v1/sys/health (200 = descellé et actif), puis lecture du secret factice secret/canari avec un jeton de lecture seule (doit rendre la valeur) et sans jeton (doit rendre 403).",
-   "slo_seuil": "1 canari réussi par heure, 0 lecture sans jeton acceptée",
-   "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sonde openbao-canari (à poser), par le maillage",
-   "canari": "lecture du secret factice secret/canari avec et sans jeton, toutes les heures",
+   "objectif": "100 % des exécutions du canari-openbao rendent le secret canari par l'identité de charge du job, sans jeton ni clé posés à la main.",
+   "sli_requete": "nomad_nomad_job_summary_failed et _complete avec parent_id=\"canari-openbao\" (chef de Nomad, Prometheus de la tour) ; objectif de Sloth openbao-secret-rendu (slo/openbao.yaml).",
+   "slo_seuil": "99 % des exécutions du canari réussies, au moins 1 par heure",
+   "fenetre": "30 jours (budget), 1 h et 6 h (brûlure)",
+   "verificateur": "Prometheus de la tour (mesures du chef de Nomad et /v1/sys/metrics d'OpenBao), jamais OpenBao lui-même",
+   "canari": "job périodique canari-openbao (toutes les heures, :23 heure de Toronto) : OpenBao Agent, auto-auth JWT avec l'identité de charge Nomad « openbao », gabarit qui rend secret/canari",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Garder les secrets trouvés dans un coffre ; l'index ne garde que « quel secret, où » (registre ; Ocyan 16/12 01:25 « OUI »).",
-   "mission": "OpenBao fait X = il est descellé, rend chaque secret à un jeton autorisé et refuse les autres.",
-   "question_live": "OpenBao est-il descellé, et a-t-il rendu le secret canari et refusé l'appel sans jeton dans la dernière heure ?",
+   "mission": "OpenBao fait X = il est descellé seul, garde les clés des fournisseurs et rend chaque secret au job dont l'identité de charge Nomad est acceptée par son rôle.",
+   "question_live": "OpenBao est-il descellé, et l'OpenBao Agent du canari a-t-il rendu le secret canari avec la seule identité Nomad dans la dernière heure ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, stockage d'OpenBao, clés de descellement, maillage Headscale, Gatus",
-   "sonde_canari": "",
+   "depend_de": "Nomad (job openbao, volume openbao-donnees, variable nomad/jobs/openbao, clé publique /.well-known/jwks.json), tour, maillage Headscale, Prometheus",
+   "sonde_canari": "nomad:canari-openbao",
    "osquery": {
     "machines": [
      "vps",
@@ -10204,23 +10204,26 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"openbao-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "nomad": "openbao"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"openbao-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "nomad": "openbao"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"openbao-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "promql": "count(vault_core_unsealed{job=\"openbao\"} == 1)",
+     "source": "count(up{job=\"openbao\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par openbao-canari"
+     "sloth": [
+      [
+       "openbao",
+       "openbao-secret-rendu"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"openbao-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})",
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-openbao\"}[70m]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)",
      "copies": 1
     },
     "remontee": "1h"
