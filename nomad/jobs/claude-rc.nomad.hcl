@@ -276,7 +276,9 @@ job "claude-rc" {
         done
         install -m 0600 "$NOMAD_SECRETS_DIR/credentials.json" "$C/.credentials.json"
         [ -e "$C/.claude.json" ] || { [ -e "$HOME/.claude.json" ] && install -m 0600 "$HOME/.claude.json" "$C/.claude.json"; } || true
-        D="$HOME/sessions"
+        # Chemin réel : Claude suit les liens, et la confiance enregistrée sous ~/sessions ne vaut pas pour la cible
+        # (20/12 03:07, ~/sessions devenu lien vers ~/travail/sessions : « Workspace not trusted », job mort).
+        D="$(readlink -f "$HOME/sessions")"
         install -d -m 0755 "$D"
         # Le dossier personnel ne garde jamais la confiance (« trust lasts for this run only »), et sans terminal la
         # question ne peut être posée (« Workspace not trusted ») : d'où ~/sessions, dont la confiance est enregistrée
