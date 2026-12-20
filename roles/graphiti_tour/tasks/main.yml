@@ -1,19 +1,11 @@
 ---
-# Graphiti sur la tour (décidé par Ocyan 17/12 18:18Z) : FalkorDB en conteneur (compose), serveur MCP officiel et preuve
-# de travail toutes les 6 h en jobs Nomad (19/12, Ocyan 02:32Z : « c'est mieux d'être lancé avec Nomad »), sondes Gatus
+# Graphiti sur la tour (décidé par Ocyan 17/12 18:18Z) : base FalkorDB et serveur MCP officiel (job Nomad graphiti, 20/12)
+# et preuve de travail toutes les 6 h (job Nomad graphiti-preuve) (19/12, Ocyan 02:32Z : « c'est mieux d'être lancé avec Nomad »), sondes Gatus
 # sur le VPS. Utilisateur seulement, aucun sudo. Les tâches « VPS » sont déléguées au VPS.
 # Ordre dans site.yml : ce play suit le play « Jobs Nomad », qui soumet nomad/jobs/graphiti*.nomad.hcl ; ce rôle pose
 # les variables Nomad des jobs, puis fait la bascule de l'ancien conteneur graphiti-mcp du compose vers le job graphiti.
 # molecule-notest : la machine neuve du CI n'a ni le maillage, ni le conteneur honcho-ollama, ni le tunnel GLM, ni le
 # VPS : ces tâches ne peuvent rien prouver là-bas. Les règles de la preuve sont essayées par ci/verifs.sh (--tester).
-
-- name: Docker et son greffon compose répondent (déjà en service sur la tour pour Honcho et Langfuse)
-  ansible.builtin.command:
-    argv: [docker, compose, version, --short]
-  register: graphiti_tour_compose
-  changed_when: false
-  check_mode: false
-  tags: [molecule-notest]
 
 - name: Dossiers de Graphiti, de la configuration privée et des unités (masques des anciennes unités)
   ansible.builtin.file:
@@ -102,32 +94,6 @@
     port: "{{ graphiti_glm_port_tour }}"
     timeout: 20
   check_mode: false
-  tags: [molecule-notest]
-
-# --- FalkorDB : seul service du compose (le serveur MCP est le job Nomad graphiti) ---
-- name: Compose de Graphiti (FalkorDB seul, image figée par empreinte)
-  ansible.builtin.template:
-    src: compose.yaml.j2
-    dest: "{{ graphiti_tour_dossier }}/compose.yaml"
-    mode: "0644"
-
-- name: Compose relu par Docker avant tout lancement (refusé = rien ne change)
-  ansible.builtin.command:
-    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
-           -f, "{{ graphiti_tour_dossier }}/compose.yaml", config, --quiet]
-  changed_when: false
-  check_mode: false
-  tags: [molecule-notest]
-
-# FalkorDB seul : l'ancien conteneur graphiti-mcp n'est pas touché ici (pas de --remove-orphans), il sert jusqu'à la
-# bascule. Le service falkordb est le même qu'avant (même image, même volume falkordb_donnees) : rien n'est recréé.
-- name: FalkorDB lancé (recréé seulement si son service a changé ; attente de sa sonde de santé)
-  ansible.builtin.command:
-    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
-           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --quiet-pull, --wait, --wait-timeout, "300", falkordb]
-  register: graphiti_tour_up
-  changed_when: graphiti_tour_up.stderr is search('(Started|Recreated|Created|Pulled)')
-  when: not ansible_check_mode
   tags: [molecule-notest]
 
 # --- Jeton Gatus du battement de la preuve (avant les variables Nomad, qui le portent) ---
@@ -344,16 +310,123 @@
           {{ graphiti_tour_url }}/health : ancien conteneur {{ 'redémarré' if graphiti_tour_ancien_arrete | default({}) is changed
           else 'laissé tel quel' }}. Voir nomad alloc status {{ graphiti_tour_alloc | default('') }}.
 
-# Nomad sert : l'ancien conteneur (arrêté) est retiré du projet compose, qui ne contient plus que FalkorDB.
-# Le volume falkordb_donnees n'est jamais touché (ni « down », ni « -v »).
-- name: Ancien conteneur graphiti-mcp retiré du compose (orphelin), FalkorDB inchangé
-  ansible.builtin.command:
-    argv: [docker, compose, -p, "{{ graphiti_tour_projet }}", --env-file, "{{ graphiti_tour_env }}",
-           -f, "{{ graphiti_tour_dossier }}/compose.yaml", up, -d, --remove-orphans, --wait, --wait-timeout, "300"]
-  register: graphiti_tour_orphelin
-  changed_when: graphiti_tour_orphelin.stderr is search('(Removed|Started|Recreated|Created)')
+# --- Bascule de la base : le groupe falkordb du job graphiti remplace le conteneur graphiti-falkordb du compose ---
+# Ocyan 20/12 00:23Z : « Convertis [...] filecalldb [FalkorDB] [...] en job nomade ». Un seul redis-server à la fois sur
+# le volume graphiti_falkordb_donnees : l'ancien conteneur est arrêté (instantané et AOF fermés), puis l'allocation
+# Nomad relancée tout de suite ; elle ouvre le même volume. Échec : l'ancien conteneur est redémarré sur ses données.
+- name: Allocation du groupe falkordb placée par Nomad
+  ansible.builtin.uri:
+    url: "{{ graphiti_tour_nomad }}/v1/job/{{ graphiti_tour_job }}/allocations"
+    return_content: true
+    timeout: 15
+  register: graphiti_tour_allocs_base
+  until: >-
+    graphiti_tour_allocs_base.status == 200 and
+    (graphiti_tour_allocs_base.json | selectattr('TaskGroup', 'equalto', graphiti_tour_groupe_base)
+     | selectattr('DesiredStatus', 'equalto', 'run') | list | length) > 0
+  retries: 12
+  delay: 5
   when: not ansible_check_mode
   tags: [molecule-notest]
+
+- name: Allocation de la base retenue
+  ansible.builtin.set_fact:
+    graphiti_tour_alloc_base: >-
+      {{ (graphiti_tour_allocs_base.json | selectattr('TaskGroup', 'equalto', graphiti_tour_groupe_base)
+          | selectattr('DesiredStatus', 'equalto', 'run') | map(attribute='ID') | list | first) }}
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Bascule de FalkorDB vers Nomad (l'ancien conteneur n'est retiré qu'une fois Nomad en service)
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+  block:
+    - name: Ancien conteneur graphiti-falkordb du compose en marche ?
+      ansible.builtin.command:
+        argv: [docker, inspect, -f, "{{ '{{' }}.State.Running{{ '}}' }}", "{{ graphiti_tour_ancienne_base }}"]
+      register: graphiti_tour_base_ancienne
+      changed_when: false
+      failed_when: false
+
+    # Arrêt propre (60 s) : redis-server écrit son instantané et ferme son journal avant de rendre le volume.
+    - name: Ancien conteneur de la base arrêté (libère 127.0.0.1:16379 et le volume pour le job Nomad)
+      ansible.builtin.command:
+        argv: [docker, stop, -t, "60", "{{ graphiti_tour_ancienne_base }}"]
+      register: graphiti_tour_base_arretee
+      changed_when: true
+      when: graphiti_tour_base_ancienne.stdout | trim == 'true'
+
+    - name: Allocation de la base relancée tout de suite
+      ansible.builtin.uri:
+        url: "{{ graphiti_tour_nomad }}/v1/client/allocation/{{ graphiti_tour_alloc_base }}/restart"
+        method: POST
+        body_format: json
+        body: {AllTasks: true}
+        timeout: 15
+      changed_when: true
+      failed_when: false
+      when: graphiti_tour_base_arretee is changed  # noqa: no-handler (dans la bascule, avant l'attente)
+
+    - name: La tâche falkordb du job Nomad tourne
+      ansible.builtin.uri:
+        url: "{{ graphiti_tour_nomad }}/v1/allocation/{{ graphiti_tour_alloc_base }}"
+        return_content: true
+        timeout: 15
+      register: graphiti_tour_base_lue
+      until: >-
+        graphiti_tour_base_lue.status == 200 and graphiti_tour_base_lue.json.ClientStatus == 'running' and
+        (graphiti_tour_base_lue.json.TaskStates[graphiti_tour_groupe_base].State | default('')) == 'running'
+      retries: "{{ graphiti_tour_bascule_essais }}"
+      delay: 10
+
+    # Réponse lue, pas seulement le port : PING rend PONG avec le mot de passe, sur l'adresse que lit le serveur MCP.
+    - name: La base du job Nomad répond PONG sur 127.0.0.1:16379
+      ansible.builtin.command:
+        argv: [docker, exec, "falkordb-{{ graphiti_tour_alloc_base }}", sh, -c,
+               'redis-cli -p {{ graphiti_tour_falkordb_port }} -a "$FALKORDB_PASSWORD" --no-auth-warning ping']
+      register: graphiti_tour_base_ping
+      until: graphiti_tour_base_ping.stdout | trim == 'PONG'
+      retries: 12
+      delay: 5
+      changed_when: false
+
+    - name: L'ancien conteneur de la base est toujours arrêté (Nomad seul sur le volume)
+      ansible.builtin.command:
+        argv: [docker, inspect, -f, "{{ '{{' }}.State.Running{{ '}}' }}", "{{ graphiti_tour_ancienne_base }}"]
+      register: graphiti_tour_base_relue
+      changed_when: false
+      failed_when: graphiti_tour_base_relue.stdout | trim == 'true'
+
+  rescue:
+    - name: Bascule de la base ratée, l'ancien conteneur reprend sur ses données
+      ansible.builtin.command:
+        argv: [docker, start, "{{ graphiti_tour_ancienne_base }}"]
+      changed_when: true
+      failed_when: false
+      when: graphiti_tour_base_arretee | default({}) is changed  # noqa: no-handler (retour immédiat, avant l'échec)
+
+    - name: Bascule de la base ratée, raison donnée au bilan
+      ansible.builtin.fail:
+        msg: >-
+          La tâche falkordb du job Nomad {{ graphiti_tour_job }} (allocation {{ graphiti_tour_alloc_base | default('?') }})
+          ne répond pas PONG : ancien conteneur {{ 'redémarré' if graphiti_tour_base_arretee | default({}) is changed
+          else 'laissé tel quel' }}. Voir nomad alloc status {{ graphiti_tour_alloc_base | default('') }}.
+
+# Nomad sert : l'ancien conteneur arrêté et le fichier compose sont retirés (plus rien ne peut relancer une 2e base sur
+# le volume). Le volume graphiti_falkordb_donnees n'est jamais touché (ni « down », ni « -v », ni « volume rm »).
+- name: Ancien conteneur graphiti-falkordb retiré (arrêté), volume gardé
+  ansible.builtin.command:
+    argv: [docker, rm, "{{ graphiti_tour_ancienne_base }}"]
+  register: graphiti_tour_base_retiree
+  changed_when: graphiti_tour_base_retiree.rc == 0
+  failed_when: false
+  when: not ansible_check_mode
+  tags: [molecule-notest]
+
+- name: Ancien fichier compose de Graphiti retiré (la base est le groupe falkordb du job graphiti)
+  ansible.builtin.file:
+    path: "{{ graphiti_tour_dossier }}/compose.yaml"
+    state: absent
 
 - name: Le serveur MCP répond sur le maillage (sonde /health officielle)
   ansible.builtin.uri:

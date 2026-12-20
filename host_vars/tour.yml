@@ -4,6 +4,9 @@
 ansible_connection: "{{ 'local' if gitops_controleur == 'tour' else 'ssh' }}"
 prefect_pool: eau
 prefect_file: tour
+# Registre 5 : machine qui donne à une session Claude ce que la tour donne (git, ssh, Ansible, godadmin) ;
+# meta lue par la contrainte du job claude-rc (Remote Control, sans machine imposée).
+sessions_claude: oui
 prefect_nom_worker: tour-1
 derive_depots:
   - "{{ ansible_facts.env.HOME }}/.config/systemd/user"

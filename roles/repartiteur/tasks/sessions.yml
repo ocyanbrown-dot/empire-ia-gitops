@@ -1,0 +1,58 @@
+---
+- name: Dossier ~/.local/bin
+  ansible.builtin.file:
+    path: "{{ repartiteur_bin | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Route-nomad (hook et lanceur) en ~/.local/bin
+  ansible.builtin.copy:
+    src: route_nomad.py
+    dest: "{{ repartiteur_bin }}"
+    mode: "0755"
+
+# Hook officiel PreToolUse (matcher Bash) : il rend updatedInput, ne refuse et n'autorise rien. Fusionné dans les
+# réglages existants (permissions et autres hooks gardés), écrit seulement s'il manque.
+- name: Hook PreToolUse de la route dorée dans les réglages de chaque session
+  ansible.builtin.script:
+    cmd: "poser_hook.py {{ item | quote }} {{ (repartiteur_bin ~ ' hook') | quote }}"
+    executable: python3
+  loop: "{{ repartiteur_reglages }}"
+  register: repartiteur_hook
+  changed_when: "'CHANGE' in repartiteur_hook.stdout"
+
+# Code des jobs repartiteur-capteur et canari-repartiteur : variables Nomad (nomadVar), jamais recopiées dans un job.
+- name: Variables Nomad du capteur et du canari (écrites seulement si elles diffèrent)
+  ansible.builtin.shell: |
+    set -o pipefail
+    a={{ repartiteur_nomad | quote }}
+    actuel=$(timeout 20 nomad var get -address="$a" -out json {{ item.chemin }} 2>/dev/null | python3 -c 'import json,sys
+    print(json.load(sys.stdin)["Items"].get(sys.argv[1], ""), end="")' {{ item.cle }} || true)
+    if [ "$actuel" = "$(cat {{ (role_path ~ '/files/' ~ item.fichier) | quote }})" ]; then echo deja; exit 0; fi
+    timeout 20 nomad var put -address="$a" -force {{ item.chemin }} {{ item.cle }}=@{{ (role_path ~ '/files/' ~ item.fichier) | quote }} >/dev/null && echo pose
+  args:
+    executable: /bin/bash
+  loop:
+    - {chemin: nomad/jobs/repartiteur-capteur, cle: script, fichier: capteur_hors_nomad.py}
+    - {chemin: nomad/jobs/canari-repartiteur, cle: route, fichier: route_nomad.py}
+  loop_control: {label: "{{ item.chemin }}"}
+  register: repartiteur_vars
+  changed_when: "'pose' in repartiteur_vars.stdout"
+  delegate_to: localhost
+  timeout: 60
+  when: not ansible_check_mode and repartiteur_nomad_actif | bool
+
+- name: Méta Nomad fichiers_sessions de la machine d'origine (elle voit ses propres fichiers)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  when: repartiteur_nomad_actif | bool
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"  # nom du nœud Nomad = nom d'inventaire (lu le 20/12)
+    repartiteur_meta_valeur: "{{ repartiteur_origine }}"
+
+- name: Méta Nomad outils_sessions=oui de la machine d'origine (ses outils sont ceux des sessions)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"
+    repartiteur_meta_cle: outils_sessions
+    repartiteur_meta_valeur: "oui"
+  when: repartiteur_nomad_actif | bool

@@ -11,23 +11,15 @@ graphiti_tour_projet: graphiti   # nom du projet Docker Compose (conteneur graph
 # Mot de passe de FalkorDB : généré une fois sur la tour, fichier 0600, jamais dans Git.
 graphiti_tour_env: "{{ ansible_facts.env.HOME }}/.config/empire/graphiti.env"
 
-# Images officielles figées par empreinte (index multi-architecture lu sur Docker Hub le 17/12). Renovate fait monter
-# l'étiquette ET l'empreinte ensemble (renovate.json, motif « étiquette@sha256 »). L'image du serveur MCP est figée
-# dans les deux jobs Nomad (local graphiti_image_mcp), plus ici.
-# Retour à v4.24.1 (18/12, cause relevée par etat/graphiti_cause.txt) : le volume falkordb_donnees contient des écritures
-# de graphe au format d'effets 2, écrites par v4.24.1. FalkorDB 6.2.1 (Valkey comme Redis) ne lit que le format 3 et
-# s'arrête au chargement (« effects buffer is version 2, this build reads 3 », 23 redémarrages). Passer en 6.x demande
-# d'abord une migration du volume, jamais une suppression. Renovate peut proposer la montée, sans fusion automatique.
-# La ligne « # renovate: » reste juste au-dessus de la valeur (19/12, issue #21) : avec ce commentaire entre les deux,
-# Renovate ne voyait pas FalkorDB du tout.
-# renovate: datasource=docker depName=falkordb/falkordb
-graphiti_tour_image_falkordb: "v4.24.1@sha256:09eb92b7de471eb83ead7781d1499fde5671115117c88ff20037af45b10654d4"
+# Images officielles figées par empreinte, Renovate fait monter l'étiquette ET l'empreinte ensemble : serveur MCP et
+# base FalkorDB dans nomad/jobs/graphiti.nomad.hcl (locals), plus ici depuis le passage de la base en job Nomad (20/12).
 
 # Le serveur MCP écoute sur l'adresse de la tour dans le maillage seulement (Hermes le joint depuis le VPS).
 # graphiti_hote et graphiti_port viennent de group_vars/all.yml (partagés avec hermes_config).
 graphiti_tour_ecoute: "{{ graphiti_hote }}"
 graphiti_tour_url: "http://{{ graphiti_tour_ecoute }}:{{ graphiti_port }}"
-# FalkorDB et son navigateur (fonction officielle de l'image, gardée allumée) : bouclage de la tour seulement.
+# FalkorDB (bouclage de la tour, redis-server --bind 127.0.0.1) et son navigateur (fonction officielle de l'image,
+# gardée allumée) : mêmes ports dans le groupe falkordb du job graphiti.
 graphiti_tour_falkordb_port: 16379
 graphiti_tour_navigateur_port: 13000   # 3000 est déjà pris par Langfuse sur la tour
 # Groupe par défaut quand Hermes n'en donne pas (chaque groupe est un graphe à part dans FalkorDB).
@@ -56,13 +48,11 @@ graphiti_tour_nomad: "http://{{ nomad_serveur_adresse }}:4646"
 graphiti_tour_job: graphiti
 graphiti_tour_job_tache: graphiti-mcp
 graphiti_tour_job_preuve: graphiti-preuve
+graphiti_tour_groupe_base: falkordb   # groupe et tâche de la base dans le job graphiti (20/12)
+graphiti_tour_ancienne_base: "{{ graphiti_tour_projet }}-falkordb"   # conteneur du compose remplacé par le groupe falkordb
 graphiti_tour_ancien_mcp: "{{ graphiti_tour_projet }}-mcp"   # conteneur du compose remplacé par le job graphiti
 graphiti_tour_anciennes_unites: [graphiti-preuve.timer, graphiti-preuve.service]   # remplacées par graphiti-preuve
 graphiti_tour_bascule_essais: 30   # 30 x 10 s pour que Nomad serve /health une fois l'ancien conteneur arrêté
-
-# Part de la tour (eau) : le conteneur de FalkorDB borné (le job Nomad borne le serveur MCP).
-graphiti_tour_cpus: "1.0"
-graphiti_tour_memoire: 1g
 
 # Preuve de travail (charte, niveau 5) : un épisode d'essai écrit puis remplacé, relu avec sa date de validité. Job
 # Nomad périodique graphiti-preuve (heure et arguments dans le job ; tests/test_graphiti_nomad.py vérifie qu'ils

@@ -2,8 +2,10 @@
 # Ubuntu-24.04 dans WSL2 sur le portable d'Ocyan (issue #237, Ocyan 19/12 03:46Z « JE DIS OUI! »). Réseau miroir :
 # Ubuntu voit l'adresse du maillage de Windows (100.64.0.3) ; Tailscale reste sur Windows seulement.
 # Appliqué par lui-même, en root local (rôle gitops_racine, même modèle qu'ansible-pull sur la tour et le VPS, qui
-# ajoute -e ansible_connection=local). Aucun contrôleur ne le joint par SSH : le port 22 de 100.64.0.3 est celui de Windows.
+# ajoute -e ansible_connection=local). Le contrôleur de la tour le joint aussi par SSH sur le port 2222 (Ocyan 20/12 :
+# « il doit être inclu comme les autres ») ; le port 22 de 100.64.0.3 reste celui de Windows.
 ansible_host: 100.64.0.3
+ansible_port: 2222
 maillage_ip: 100.64.0.3
 # Dépôt public depuis le 18/12 : lu en HTTPS, aucune clé de déploiement ne quitte le VPS.
 gitops_racine_url: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
