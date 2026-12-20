@@ -31,6 +31,9 @@ EXCEPTIONS = {
     "correspond":
         "versions dans roles/gitops_racine/files/requirements-racine.txt, lu par le gestionnaire pip_requirements "
         "intégré à Renovate",
+    "repartiteur : Ansible-core dans /opt/empire-ansible (empreintes vérifiées)":
+        "copie du même roles/gitops_racine/files/requirements-racine.txt (tâche précédente du rôle), lu par le "
+        "gestionnaire pip_requirements intégré à Renovate",
 }
 
 TELECHARGEMENTS = re.compile(r"https://[^\s\"']*(/releases/download/|releases\.hashicorp\.com/|pkgs\.tailscale\.com/)")

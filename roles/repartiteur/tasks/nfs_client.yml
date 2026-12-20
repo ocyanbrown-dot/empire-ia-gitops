@@ -1,0 +1,70 @@
+---
+- name: Client sans adresse du maillage (portable4 en route) sauté, rien de bloqué
+  ansible.builtin.meta: end_host
+  when: maillage_ip is not defined
+
+- name: Outils des commandes de session
+  ansible.builtin.import_tasks: outils.yml
+
+- name: Paquet officiel du client NFS (nfs-common)
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+    cache_valid_time: 86400
+  become: true
+
+# Montage automatique de systemd (x-systemd.automount) : monté au premier accès, remonté seul après une coupure.
+- name: Montage NFSv4 des dossiers de la tour, par le maillage
+  ansible.posix.mount:
+    path: "{{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/{{ item.nom }}"
+    src: "{{ hostvars['tour']['maillage_ip'] }}:{{ item.source }}"
+    fstype: nfs4
+    opts: "rw,hard,noatime,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=20"
+    state: mounted
+  loop: "{{ repartiteur_exports }}"
+  loop_control: {label: "{{ item.nom }}"}
+  become: true
+
+# Ocyan 20/12 2:45 AM ET : l'ancien montage de tout /home/godadmin de la tour est retiré (démonté, ligne de fstab ôtée).
+- name: Ancien montage de tout le dossier de la tour retiré (seul ~/travail est partagé)
+  ansible.posix.mount:
+    path: "{{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/maison"
+    state: absent
+  become: true
+
+- name: Dossier ~/travail local (le job y pose celui de la tour)
+  ansible.builtin.file:
+    path: "{{ repartiteur_travail }}"
+    state: directory
+    mode: "0750"
+  become: true
+  become_user: godadmin
+
+- name: Mêmes chemins que sur la tour (liens vers ~/travail ; un chemin local déjà pris est laissé)
+  ansible.builtin.shell: |
+    src=/home/godadmin/{{ item }}; dst={{ repartiteur_travail }}/{{ item | basename }}
+    [ "$(readlink "$src")" = "$dst" ] && { echo deja; exit 0; }
+    [ -e "$src" ] || [ -L "$src" ] && { echo "pris : $src" >&2; exit 0; }
+    mkdir -p "$(dirname "$src")" && ln -s "$dst" "$src" && echo pose
+  args:
+    executable: /bin/bash
+  loop: "{{ repartiteur_travail_deplaces }}"
+  register: repartiteur_liens
+  changed_when: "'pose' in repartiteur_liens.stdout"
+  become: true
+  become_user: godadmin
+
+- name: Les fichiers de la tour sont-ils vus ? (lecture réelle, en godadmin)
+  ansible.builtin.command: timeout 20 test -r {{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/travail/sessions/.
+  register: repartiteur_vu
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Méta Nomad fichiers_sessions du client (seulement quand les fichiers sont vus)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"  # nom du nœud Nomad = nom d'inventaire (lu le 20/12)
+    repartiteur_meta_valeur: "{{ repartiteur_origine }}"
+  when: repartiteur_vu.rc == 0

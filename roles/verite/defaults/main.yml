@@ -67,12 +67,12 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # Services dont Gatus lit en direct les alertes de brûlure en feu (sonde slo-<service>-alertes, preuve de niveau 5).
 verite_slo_alertes: [eau]
 verite_slo:
-  [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
+  [eau, claude-rc, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor,
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
-   bertopic-groupes]
+   bertopic-groupes, battements, sondes-corps, repartiteur]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
@@ -86,6 +86,16 @@ verite_canaris_gatus:
   # Module 26 : la jauge figée injectée (battement canari-jauge-figee) a été marquée périmée dans l'heure.
   - nom: canari-jauge-quota
     requete: 'sum(increase(gatus_results_total{name="canari-jauge-figee",success="false"}[1h])) > 0'
+  # Fiche 55 : le battement témoin poussé une fois sur deux a été vu vert (poussé) ET rouge (manqué) dans l'heure.
+  - nom: canari-battements
+    requete: >-
+      sum(increase(gatus_results_total{name="canari-battement-manque",success="false"}[1h])) > 0
+      and on() sum(increase(gatus_results_total{name="canari-battement-manque",success="true"}[1h])) > 0
+  # Fiche 108 : le témoin au mauvais corps a été noté rouge ET le témoin au bon corps vert dans l'heure.
+  - nom: canari-sondes-corps
+    requete: >-
+      sum(increase(gatus_results_total{name="temoin-corps-faux",success="false"}[1h])) > 0
+      and on() sum(increase(gatus_results_total{name="temoin-corps-bon",success="true"}[1h])) > 0
   # Module 348 : le dernier échec voulu du flux témoin (toutes les heures) est arrivé sur ntfy dans les 65 dernières min.
   - nom: canari-prefect-automation
     requete: 'max_over_time(probe_success{job="canari-prefect-automation"}[10m]) == 1'

@@ -39,7 +39,10 @@ def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
     assert sondes["group_by"] == ["alertname"] and sondes["repeat_interval"] == "24h"
     # Règle 11 de la charte : les issues des modules sous EN SERVICE passent avant la route générale de Hermes.
     assert routes[1]["matchers"] == ['alertname="ModuleSousEnService"'] and not routes[1].get("continue")
-    autres = routes[2]
+    # Relayeur (issue #670) : ses avis vont sur ntfy seulement, avant la route générale de Hermes.
+    assert routes[2]["matchers"] == ['alertname="RelaisSession"'] and routes[2]["receiver"] == "ntfy"
+    assert not routes[2].get("continue")
+    autres = routes[3]
     assert autres["matchers"] == ['alertname!="Watchdog"'] and autres["receiver"] == "hermes"
     assert autres["continue"] is True and autres["repeat_interval"] == "24h"
     # Un seul groupe pour toutes ces alertes : un réveil de Hermes, pas un par alerte (19/12 06:27Z, 11 groupes = 11

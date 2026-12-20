@@ -16,7 +16,15 @@ on:
   # fusion_auto.yml la fusionne seule quand elles sont vertes, puis relance ce workflow sur main (workflow_dispatch).
   pull_request:
     branches: [main]
+  # Ocyan 20/12 17:45Z (issue #668) : « chaque module fait sa propre vérification et c'est tout. Aucune grosse
+  # vérification, sauf à la fin d'un gros chapitre. » Lancé à la main, « complet » coché (par défaut) = tout le dépôt ;
+  # la relance de fusion_auto.yml passe complet=false (seulement ce que la fusion a changé).
   workflow_dispatch:
+    inputs:
+      complet:
+        description: "Grosse vérification de tout le dépôt (fin de chapitre)"
+        type: boolean
+        default: true
 # Une seule passe à la fois, mais jamais annulée : avant, chaque push annulait la passe en cours (4 commits de suite
 # annulés le 17/12 entre 14:50 et 15:04, « valide » bloquée 30 min). GitHub ne garde qu'une passe en attente : la plus récente.
 # Les PR ont chacune leur file (une passe plus récente remplace la précédente sur la même branche).
@@ -93,12 +101,83 @@ jobs:
           done
           [ "$ko" = 0 ] && echo "Fragments : $frags"
           exit "$ko"
+  # Ocyan 20/12 17:45Z (issue #668) : ce job ne joue que les vérifications des fichiers et rôles changés (diff contre la
+  # base). Tout le dépôt seulement en fin de chapitre : workflow_dispatch avec « complet », ou PR étiquetée « chapitre »
+  # (étiquette relue par l'API à chaque passage : l'ajouter, puis nouveau commit ou « Re-run »). Le nom du job ne change
+  # pas : c'est la vérification exigée par la protection de main. Mesure du 20/12 (passe 50657586290) : promtool 7 min 42 s.
   lint:
     name: 1. ansible-lint et syntaxe
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read  # étiquette « chapitre »
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # PR : le commit de fusion et son 1er parent (la base) ; main : le commit et son parent
+      - name: Fichiers touchés (diff contre la base), ou tout en fin de chapitre
+        id: touche
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          AVANT: ${{ github.event.before }}
+          COMPLET_DEMANDE: ${{ inputs.complet }}
+        run: |
+          set -euo pipefail
+          complet=false
+          case "$EVENEMENT" in
+            workflow_dispatch) [ "$COMPLET_DEMANDE" = true ] && complet=true ;;
+            pull_request)
+              grep -qx chapitre <<<"$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[].name')" && complet=true ;;
+          esac
+          : > /tmp/touches.txt
+          base=""
+          if [ "$complet" = false ]; then
+            if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+              { git fetch --no-tags --depth=1 origin "$AVANT" && git diff --name-only "$AVANT" HEAD > /tmp/touches.txt \
+                && base="$AVANT"; } || complet=true
+            else
+              { git diff --name-only HEAD^1 HEAD > /tmp/touches.txt && base=$(git rev-parse HEAD^1); } || complet=true
+            fi
+          fi
+          echo "complet=$complet" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          { echo "Grosse vérification : $complet"; echo; echo '```'; cat /tmp/touches.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Vérifications à jouer (seulement celles des fichiers touchés)
+        id: jouer
+        shell: bash
+        env:
+          TOUCHES: /tmp/touches.txt
+          COMPLET: ${{ steps.touche.outputs.complet }}
+        run: |
+          set -euo pipefail
+          sortie() { echo "$1=$2" >> "$GITHUB_OUTPUT"; echo "- $1 : $2" >> "$GITHUB_STEP_SUMMARY"; }
+          # Changer la barrière elle-même, la config d'ansible-lint ou les collections touche tout : tout est rejoué.
+          if [ "$COMPLET" = true ] || grep -qxE '\.github/workflows/barrieres\.yml|\.ansible-lint|requirements\.yml|ansible\.cfg' "$TOUCHES"; then
+            for v in ansible syntaxe promtool budget liens; do sortie "$v" true; done
+            sortie lint tout; sortie cibles ""; sortie roles_liens "*"
+            exit 0
+          fi
+          a() { if grep -qE "$1" "$TOUCHES"; then echo true; else echo false; fi; }
+          sortie ansible "$(a '^(roles/|site\.yml$|inventory/|group_vars/|host_vars/|molecule/)')"
+          # [R-28] (Ocyan 20/12 18:39Z) : la syntaxe du playbook entier seulement quand le playbook ou l'inventaire
+          # change ; un rôle touché se vérifie lui-même par ansible-lint sur ce rôle.
+          sortie syntaxe "$(a '^(site\.yml$|inventory/|group_vars/|host_vars/)')"
+          sortie promtool "$(a '^(roles/verite/|slo/|docs/SLO_MODULES\.json$|outils/tests_prometheus/|ci/verifs\.sh$)')"
+          sortie budget "$(a '^(roles/bascule_glm/|ci/verifs\.sh$)')"
+          sortie liens "$(a '^(roles/[^/]+/(tasks|defaults)/|group_vars/|host_vars/|outils/liens_roles\.py$)')"
+          # Seulement les liens des rôles touchés (tous si group_vars, host_vars ou l'outil changent).
+          sortie roles_liens "$(python3 ci/a_verifier.py roles 'roles/*/tasks/*' 'roles/*/defaults/*' -- 'group_vars/*' 'host_vars/*' outils/liens_roles.py)"
+          # Un rôle touché = tout le rôle ; un autre fichier Ansible = ce fichier. Un fichier supprimé n'est pas une cible.
+          cibles=$({ grep -oE '^roles/[^/]+' "$TOUCHES" || true
+                     grep -E '^(site\.yml|(inventory|group_vars|host_vars|molecule)/.+\.ya?ml)$' "$TOUCHES" | grep -vx 'inventory/verdicts\.yml' || true
+                   } | sort -u | while read -r c; do if [ -e "$c" ]; then echo "$c"; fi; done | tr '\n' ' ')
+          cibles="${cibles% }"
+          if [ -n "$cibles" ]; then sortie lint cibles; else sortie lint rien; fi
+          sortie cibles "$cibles"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"  # Python d'Ubuntu 24.04, comme le VPS
@@ -117,19 +196,35 @@ jobs:
       - name: Dossier du journal d'Ansible (ansible.cfg y écrit)
         run: mkdir -p ~/empire-ia/etat
       - name: Syntaxe du playbook
+        if: steps.jouer.outputs.syntaxe == 'true'
         run: ansible-playbook --syntax-check site.yml
       # Les vérifications vivent dans ci/verifs.sh : en ajouter une là ne change pas ce fichier, donc « valide » avance
       # seule (GitHub refuse au jeton du CI tout commit qui modifie .github/workflows, voir le job 3).
+      # [R-28] (Ocyan 20/12 18:39Z) : ci/verifs.sh ne vérifie que les fichiers changés (ci/a_verifier.py) ; tout en fin
+      # de chapitre (COMPLET) ou quand la barrière elle-même change.
       - name: Charte des statuts (Conftest) ; fiche SLO incomplète, statut écrit à la main, apt sans cache = rouge
+        env:
+          TOUCHES: /tmp/touches.txt
+          COMPLET: ${{ steps.touche.outputs.complet }}
+          BASE: ${{ steps.touche.outputs.base }}
         run: bash ci/verifs.sh conftest
       - name: Preuve du budget bascule_quota (agentgateway officiel, même version et même somme que le lot 4 du VPS)
+        if: steps.jouer.outputs.budget == 'true'
         run: bash ci/verifs.sh budget_bascule
       - name: Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine
+        if: steps.jouer.outputs.promtool == 'true'
+        env:
+          TOUCHES: /tmp/touches.txt
+          COMPLET: ${{ steps.touche.outputs.complet }}
         run: bash ci/verifs.sh promtool
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
+        if: steps.jouer.outputs.liens == 'true'
         shell: bash
+        env:
+          LIENS_ROLES: ${{ steps.jouer.outputs.roles_liens }}
         run: python3 outils/liens_roles.py | tee /tmp/liens.txt
       - name: Aucun lien mort (lycheeverse/lychee, ★4 210) ; un 404 comme celui d'onWatch au lot 9b2 rend GitHub rouge
+        if: steps.jouer.outputs.liens == 'true'
         uses: lycheeverse/lychee-action@v2
         with:
           args: --no-progress --max-retries 4 --retry-wait-time 10 --timeout 60 /tmp/liens.txt
@@ -143,7 +238,10 @@ jobs:
           [ -s /tmp/lychee.md ] || exit 0
           python3 -c "import sys;t=open('/tmp/lychee.md').read()[-3800:];print('::error title=lien mort::'+t.replace('%','%25').replace('\n','%0A'))"
       - name: Chaque dépôt apt des rôles vérifié par apt lui-même sur Ubuntu 24.04, et chaque paquet présent
+        if: steps.jouer.outputs.liens == 'true'
         shell: bash
+        env:
+          LIENS_ROLES: ${{ steps.jouer.outputs.roles_liens }}
         run: |
           set -euo pipefail
           python3 outils/liens_roles.py --apt | tee /tmp/depots.tsv
@@ -164,40 +262,68 @@ jobs:
               echo "$nom : $p $v disponible"
             done
           done < /tmp/depots.tsv
-      - name: ansible-lint (profil production)
+      - name: ansible-lint (profil production), sur les rôles et fichiers touchés, ou tout en fin de chapitre
+        if: steps.jouer.outputs.lint != 'rien'
         shell: bash
+        env:
+          LINT: ${{ steps.jouer.outputs.lint }}
+          CIBLES: ${{ steps.jouer.outputs.cibles }}
         run: |
           set -o pipefail
-          ansible-lint --profile production -f pep8 2>&1 | tee /tmp/lint.log
+          if [ "$LINT" = tout ]; then set --; else read -ra c <<<"$CIBLES"; set -- "${c[@]}"; fi
+          ansible-lint --profile production -f pep8 "$@" 2>&1 | tee /tmp/lint.log
       - name: En cas d'échec, les défauts deviennent des annotations
         if: failure()
         shell: bash
         run: |
           tail -60 /tmp/lint.log 2>/dev/null | while IFS= read -r l; do echo "::error title=ansible-lint::$l"; done
 
-  # 17/12 (Ocyan 18:40Z « comment l'avancement pour être encore optimisé ? ») : une PR ne rejoue que les lots de rôles
-  # qu'elle touche (molecule/default/lots.json), chacun sur son runner, en même temps. Un push sur main rejoue TOUJOURS
-  # tout en un seul passage, comme avant : la branche valide n'avance que sur l'essai complet (sévérité inchangée).
+  # 17/12 (Ocyan 18:40Z « comment l'avancement pour être encore optimisé ? ») : seuls les lots de rôles touchés
+  # (molecule/default/lots.json) sont rejoués, chacun sur son runner, en même temps. [R-28] (Ocyan 20/12 18:39Z, « le
+  # module se revérifie lui-même une seule fois et c'est terminé ») : la PR comme le push sur main ; tous les lots
+  # seulement en fin de chapitre (lancement manuel « complet » ou PR étiquetée « chapitre »).
   lots:
     name: 2a. Lots de Molecule à rejouer
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read  # étiquette « chapitre »
     outputs:
       matrice: ${{ steps.lots.outputs.matrice }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2  # le commit de fusion d'une PR et son 1er parent (main) : la différence exacte avec main
-      - name: Lots touchés (PR) ou essai complet (main)
+      - name: Lots touchés, ou tous en fin de chapitre
         id: lots
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          AVANT: ${{ github.event.before }}
+          COMPLET_DEMANDE: ${{ inputs.complet }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            git diff --name-only HEAD^1 HEAD | tee /tmp/changes.txt
-            m=$(bash ci/molecule_lots.sh fichiers < /tmp/changes.txt)
-          else
+          tous=false
+          case "$EVENEMENT" in
+            workflow_dispatch) [ "$COMPLET_DEMANDE" = true ] && tous=true ;;
+            pull_request)
+              grep -qx chapitre <<<"$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[].name')" && tous=true ;;
+          esac
+          if [ "$tous" = false ]; then
+            if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+              { git fetch --no-tags --depth=1 origin "$AVANT" && git diff --name-only "$AVANT" HEAD > /tmp/changes.txt; } || tous=true
+            else
+              git diff --name-only HEAD^1 HEAD > /tmp/changes.txt || tous=true
+            fi
+          fi
+          if [ "$tous" = true ]; then
             m=$(bash ci/molecule_lots.sh tous)
+          else
+            cat /tmp/changes.txt
+            m=$(bash ci/molecule_lots.sh fichiers < /tmp/changes.txt)
           fi
           echo "matrice=$m" >> "$GITHUB_OUTPUT"
           echo "Lots de Molecule rejoués : $m" >> "$GITHUB_STEP_SUMMARY"
@@ -280,8 +406,11 @@ jobs:
   valide:
     name: 3. La branche valide avance
     needs: [lint, molecule]
-    # Seulement pour main : une PR ne fait jamais avancer valide.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Seulement pour main : une PR ne fait jamais avancer valide. [R-28] : un commit qui ne touche aucun rôle testé ne
+    # rejoue aucun lot de Molecule (job sauté) ; valide avance quand même si le lint est vert et aucun lot n'a échoué.
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.lint.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.molecule.result)
     runs-on: ubuntu-26.04
     permissions:
       contents: write

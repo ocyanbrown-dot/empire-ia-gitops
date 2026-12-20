@@ -1,0 +1,15 @@
+---
+# Trois parties, selon la machine : les sessions (route-nomad, hook, variables Nomad), le serveur NFS (la tour), les
+# clients NFS (portables). Chaque partie se termine par la méta Nomad fichiers_sessions, posée seulement quand les
+# fichiers de la machine d'origine sont vraiment vus : c'est elle qui rend la machine éligible au job session-commande.
+- name: Sessions Claude Code de cette machine (route-nomad, hook PreToolUse, variables Nomad)
+  ansible.builtin.import_tasks: sessions.yml
+  when: repartiteur_sessions | bool
+
+- name: Serveur NFSv4 du dossier des sessions (maillage seulement)
+  ansible.builtin.import_tasks: nfs_serveur.yml
+  when: repartiteur_serveur_nfs | bool
+
+- name: Client NFSv4 (montage du dossier de la tour)
+  ansible.builtin.import_tasks: nfs_client.yml
+  when: repartiteur_client_nfs | bool

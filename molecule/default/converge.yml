@@ -162,6 +162,16 @@
     # Coordination par GitHub Issues : github-mcp-server téléchargé et vérifié par son fichier de sommes ; sans jeton.
     - role: coordination_github
       when: "'outils' in lots_essai"
+    # Répartiteur des sessions (module 589) : partie « sessions » jouée pour de vrai (route-nomad, hook fusionné dans
+    # des réglages neufs) ; ni Nomad ni NFS sur le runner.
+    - role: repartiteur
+      when: "'outils' in lots_essai"
+      repartiteur_sessions: true
+      repartiteur_serveur_nfs: false
+      repartiteur_client_nfs: false
+      repartiteur_nomad_actif: false
+      repartiteur_bin: /tmp/repartiteur/bin/route-nomad
+      repartiteur_reglages: [/tmp/repartiteur/claude/settings.json]
     - role: falco
       when: "'noyau' in lots_essai"
     # Stockage de Docker (19/12) : le runner n'est pas la tour ; le rôle ne doit rien y toucher (contrainte matérielle).

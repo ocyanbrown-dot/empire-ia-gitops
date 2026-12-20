@@ -48,5 +48,5 @@ jobs:
             exit 1
           fi
           echo "PR #$pr fusionnée ($(jq -r .sha /tmp/fusion.json))."
-          gh api -X POST "repos/$R/actions/workflows/barrieres.yml/dispatches" -f ref=main
+          gh api -X POST "repos/$R/actions/workflows/barrieres.yml/dispatches" -f ref=main -f 'inputs[complet]=false'
           echo "Barrières relancées sur main : valide avancera si elles sont vertes."
