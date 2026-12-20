@@ -7,8 +7,8 @@
   l'hôte) : scellement statique (clé tirée une fois par le play « Jobs Nomad », variable Nomad `nomad/jobs/openbao`,
   cas=0), auto-initialisation HCL (KV v2, méthode `jwt-nomad` sur la clé publique de Nomad, politiques, rôles
   nomad-taches, passerelle, depot-cles, administration), audit déclaratif, mesures Prometheus.
-- Canari `canari-openbao` (OpenBao Agent, auto-auth JWT avec l'identité de charge du job, gabarit) ; essai de
-  compatibilité `canari-openbao-nomad` (bloc vault natif de Nomad, bloc `vault` ajouté au rôle nomad).
+- Canari `canari-openbao` (OpenBao Agent, auto-auth JWT avec l'identité de charge du job, gabarit) ; bloc `vault`
+  natif ajouté au rôle nomad ; son essai `canari-openbao-nomad` suit dans une PR de suite (plan refusé avant).
 - Fiche 277 : preuve Nomad + Sloth `slo/openbao.yaml` ; pannes connues : docs/erreurs_connues/openbao.md (13 lignes,
   issues openbao#4202, #4431, #4484, #4690, GH-2908 ; hashicorp/nomad#28774, #28843).
 - Test : tests/test_openbao.py (8 tests rouges sur main, verts sur la branche).

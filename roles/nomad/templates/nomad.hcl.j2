@@ -90,7 +90,7 @@ client {
 # OpenBao (issue #643, route naturelle pièce 2) : intégration native de Nomad avec OpenBao (API de Vault). Le serveur
 # signe pour chaque tâche qui porte un bloc vault une identité de charge d'audience « openbao » ; le client s'en sert pour
 # se connecter à la méthode jwt-nomad d'OpenBao (rôle par défaut nomad-taches) et rendre les gabarits « with secret ».
-# Aucun jeton de Nomad dans OpenBao, aucun jeton d'OpenBao dans Nomad. Essai de compatibilité : job canari-openbao-nomad.
+# Aucun jeton de Nomad dans OpenBao, aucun jeton d'OpenBao dans Nomad. Essai de compatibilité : job canari-openbao-nomad (soumis après application de ce bloc).
 vault {
   enabled               = true
   address               = "http://{{ nomad_openbao_adresse | default('100.64.0.2:8200') }}"

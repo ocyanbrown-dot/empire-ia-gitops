@@ -80,7 +80,6 @@ def test_canari_agent_avec_identite_de_charge():
 def test_bloc_vault_natif_de_nomad():
     gabarit = _lire("roles/nomad/templates/nomad.hcl.j2")
     assert 'jwt_auth_backend_path = "jwt-nomad"' in gabarit and 'aud = ["openbao"]' in gabarit
-    assert "vault {}" in _lire("nomad/jobs/canari-openbao-nomad.nomad.hcl")
 
 
 def test_fiche_277_preuve_et_objectif_sloth():
