@@ -45,4 +45,4 @@ def test_portable_linux_annonce_file_et_conteneur():
     assert hv["prefect_file"] == "portable" and hv["prefect_limite"] == 2 and hv["prefect_conteneur"] == "oui"
     site = lire("site.yml")
     assert "prefect_conteneur=' ~ hostvars[item].prefect_conteneur" in site
-    assert '"prefect_conteneur"), sys.argv[1:5]' in site
+    assert '"prefect_conteneur", "sessions_claude"), sys.argv[1:6]' in site

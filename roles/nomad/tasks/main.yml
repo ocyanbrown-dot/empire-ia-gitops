@@ -35,7 +35,7 @@
     shell: /usr/sbin/nologin
   become: true
 
-# [R-18] Plafond CPU : la part réservée = puissance mesurée par Nomad x (100 - plafond) %. Premier passage (agent pas
+# [R-18] Plafond CPU, mémoire et disque : la part réservée = mesure de Nomad x (100 - plafond) %. Premier passage (agent pas
 # encore lancé) : la réservation fixe de group_vars sert, le passage suivant la remplace par la mesure.
 - name: Puissance CPU mesurée par Nomad sur cette machine (empreinte cpu.totalcompute)
   ansible.builtin.command: nomad node status -self -json
@@ -46,13 +46,18 @@
   failed_when: false
   check_mode: false
 
-- name: Réservation CPU selon le plafond de la machine
+- name: Réservation CPU, mémoire et disque selon le plafond de la machine
   ansible.builtin.set_fact:
     nomad_cpu_reserve_mesuree: "{{ nomad_cpu_reserve_calculee if (nomad_cpu_total_mesure | int) > 0 else nomad_cpu_reserve }}"
+    nomad_memoire_reserve_mesuree: >-
+      {{ nomad_memoire_reserve_calculee if (nomad_memoire_totale_mesure | int) > 0 else nomad_memoire_reserve }}
+    nomad_disque_reserve_mesuree: >-
+      {{ nomad_disque_reserve_calculee if (nomad_disque_total_mesure | int) > 0 else nomad_disque_reserve }}
   vars:
-    nomad_cpu_total_mesure: >-
-      {{ ((nomad_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
-         if nomad_empreinte.rc == 0 else 0 }}
+    nomad_noeud: "{{ (nomad_empreinte.stdout | from_json) if nomad_empreinte.rc == 0 else {} }}"
+    nomad_cpu_total_mesure: "{{ (nomad_noeud.Attributes | default({}))['cpu.totalcompute'] | default(0) }}"
+    nomad_memoire_totale_mesure: "{{ ((nomad_noeud.NodeResources | default({})).Memory | default({})).MemoryMB | default(0) }}"
+    nomad_disque_total_mesure: "{{ ((nomad_noeud.NodeResources | default({})).Disk | default({})).DiskMB | default(0) }}"
 
 - name: Config Nomad
   ansible.builtin.template:

@@ -75,7 +75,7 @@ Grafana n'est pas au registre (l'affichage passe par Backstage et son plugin Pro
 | 2 | Mémoire native Hermes (MEMORY.md, USER.md, session_search) | NousResearch/hermes-agent | mémoire entre sessions | VPS | EN SERVICE (ligne du 15/12, 2 548 caractères) | 20:23 | à mesurer | aucune | s.o. |
 | 3 | Honcho | plastic-labs/honcho | mémoire long terme de Hermes | VPS 10.77.0.5:8000 | EN SERVICE (HTTP 200) | 20:23 | à mesurer | aucune | s.o. |
 | 4 | adr-tools | npryce/adr-tools | registre des décisions (ADR 0001 à 0004) | VPS | EN SERVICE | 20:23 | à mesurer | aucune | s.o. |
-| 5 | Claude Code + Remote Control (claude-rc.service, tmux, linger) | anthropics/claude-code | pont de Claude vers le VPS | VPS | EN SERVICE | 01:15 | à mesurer | aucune | s.o. |
+| 5 | Claude Code + Remote Control (job Nomad claude-rc, sans machine imposée, jeton dans Nomad) | anthropics/claude-code | hôte unique des sessions Claude et pont avec Hermes | Nomad | EN SERVICE | 01:15 | à mesurer | aucune | s.o. |
 | 6 | Serveur MCP filesystem « Cloudfare MPC » (mcp-duet, fastmcp) | modelcontextprotocol/servers | lecture seule du VPS pour Claude | VPS 127.0.0.1:8765 | ROUGE (sonde mcp-natif sans battement depuis 2 h ; certaines lectures renvoient 500) | 21:15 lu | à mesurer | aucune | s.o. |
 | 7 | Cloudflare Tunnel + Access (Managed OAuth, One-time PIN, WAF) | cloudflare/cloudflared | expose le connecteur sous cadenas | VPS | EN SERVICE | 05:33 | à mesurer | aucune | s.o. |
 | 8 | Terraform + fournisseur Cloudflare | hashicorp/terraform, cloudflare/terraform-provider-cloudflare | Cloudflare en code (12 ressources importées) | VPS | EN SERVICE | 05:59 | à mesurer | aucune | s.o. |

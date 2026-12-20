@@ -863,16 +863,18 @@
         [ -n "$id" ] || { echo "absent"; exit 0; }
         if nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
         d=json.load(sys.stdin).get("Dynamic") or {}
-        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip", "prefect_conteneur"), sys.argv[1:5]))
+        v=dict(zip(("prefect_file", "prefect_limite", "maillage_ip", "prefect_conteneur", "sessions_claude"), sys.argv[1:6]))
         sys.exit(0 if all(d.get(k, "")==x for k, x in v.items() if x) else 1)' \
           "{{ hostvars[item].prefect_file | default('') }}" "{{ hostvars[item].prefect_limite | default('') }}" \
-          "{{ hostvars[item].maillage_ip | default('') }}" "{{ hostvars[item].prefect_conteneur | default('') }}"
+          "{{ hostvars[item].maillage_ip | default('') }}" "{{ hostvars[item].prefect_conteneur | default('') }}" \
+          "{{ hostvars[item].sessions_claude | default('') }}"
         then echo deja; exit 0; fi
         nomad node meta apply -address="$a" -node-id "$id" \
           {{ ('prefect_file=' ~ hostvars[item].prefect_file ~ ' prefect_limite=' ~ hostvars[item].prefect_limite)
              if hostvars[item].prefect_file is defined else '' }} \
           {{ ('maillage_ip=' ~ hostvars[item].maillage_ip) if hostvars[item].maillage_ip is defined else '' }} \
-          {{ ('prefect_conteneur=' ~ hostvars[item].prefect_conteneur) if hostvars[item].prefect_conteneur is defined else '' }} && echo pose
+          {{ ('prefect_conteneur=' ~ hostvars[item].prefect_conteneur) if hostvars[item].prefect_conteneur is defined else '' }} \
+          {{ ('sessions_claude=' ~ hostvars[item].sessions_claude) if hostvars[item].sessions_claude is defined else '' }} && echo pose
       args:
         executable: /bin/bash
       loop: "{{ (groups['nomad_clients'] + ['portable']) | select('in', hostvars) | list }}"
