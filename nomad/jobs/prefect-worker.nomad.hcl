@@ -140,9 +140,14 @@ job "prefect-worker" {
                 "--name", "${meta.prefect_file}-nomad", "--type", "process", "--limit", "${meta.prefect_limite}"]
       }
 
+      # Les flux de type process tournent dans le cgroup de cette tâche (raw_exec) : sa limite mémoire est aussi la leur.
+      # 20/12 02:13Z, flux bertopic-groupes (registre 584) tué par le noyau à 300 Mo (« Memory cgroup out of memory »,
+      # oom_memcg=…prefect.scope, Crashed SIGKILL). La réserve reste 300 (placement inchangé) ; memory_max, plafond dur
+      # (surcharge mémoire de l'ordonnanceur de Nomad, activée, comme le groupe conteneur), laisse un flux monter à 3 Go.
       resources {
-        cpu    = 100
-        memory = 300
+        cpu        = 100
+        memory     = 300
+        memory_max = 3072
       }
 
       # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité
