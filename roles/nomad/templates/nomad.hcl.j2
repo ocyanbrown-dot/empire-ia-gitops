@@ -28,6 +28,10 @@ server {
   # Délais de Raft (1 = défaut de Nomad, 10 au plus) : à relever seulement sur une mesure (latence du maillage, CPU du
   # VPS bridé), docs/erreurs_connues/nomad.md.
   raft_multiplier  = {{ nomad_raft_multiplier }}
+  # Route naturelle (issue #635) : émetteur des jetons d'identité de charge (claim iss, le même sur chaque serveur) ;
+  # ouvre aussi la découverte OIDC (/.well-known/openid-configuration). La passerelle vérifie le jeton de chaque job
+  # avec la clé publique de Nomad (/.well-known/jwks.json) au lieu d'une clé par programme.
+  oidc_issuer      = "http://{{ nomad_serveur_adresse | default('100.64.0.2') }}:4646"
 {% set autres = groups['nomad_serveurs'] | reject('equalto', inventory_hostname) | map('extract', hostvars, 'maillage_ip') | list %}
 {% if autres %}
   server_join {

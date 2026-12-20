@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z : alertes
+# page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, fiche 588 (route naturelle : identité
+# de charge Nomad et variables standard des SDK, issue #635 ; Ocyan 20/12 00:42Z « Il faut juste que ça se fasse
+# naturellement »).
+# Mesures publiées par le chef de Nomad (nomad/leader.go, v2.1.1) pour chaque exécution du job périodique canari-route,
+# lues par le Prometheus de la tour (job nomad, vérificateur indépendant). Une exécution = une série exported_job ; le
+# maximum sur la fenêtre compte chaque exécution une fois (max by exported_job : un seul serveur publie, sans doublon).
+version: prometheus/v1
+service: route-naturelle
+labels:
+  proprietaire: ocyan
+slos:
+  - name: route-naturelle-jeton-et-variables
+    objective: 99.0
+    description: >-
+      Part des exécutions du canari-route où un job a reçu d'office son jeton signé par Nomad (signature, émetteur et
+      audience vérifiés avec la clé publique de Nomad) et les variables standard des SDK qui pointent vers la passerelle.
+    sli:
+      events:
+        # Une fenêtre sans exécution n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        error_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-route"}[{{.window}}]))) or vector(0))
+        total_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id="canari-route"}[{{.window}}])))
+          + (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-route"}[{{.window}}]))) or vector(0))) > 0
+    alerting:
+      name: SloBudgetRouteNaturelle
+      labels:
+        objectif: route-naturelle
+      annotations:
+        summary: 'SLO route naturelle : des jobs ne reçoivent plus leur jeton signé ou les variables de la passerelle, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

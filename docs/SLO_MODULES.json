@@ -19594,6 +19594,79 @@
     "raison": "Remotion : de loin le plus suivi et le seul publié chaque semaine (dernier poussage le 19/12/2026) ; Motion Canvas n'a plus de release depuis 12/2024. Limite lue dans LICENSE.md : gratuit pour une personne ou une entreprise de 3 employés au plus, licence d'entreprise au-delà.",
     "lu_le": "20/12/2026 00:58Z, API GitHub (gh api repos/<dépôt> et releases/latest)"
    }
+  },
+  {
+   "numero": 588,
+   "module": "Nomad workload identity + template (route naturelle : jeton signé et variables standard des SDK dans chaque job)",
+   "depot": "hashicorp/nomad (★17 178 lu le 20/12/2026, v2.1.1) : fonctionnalités identity (identité de charge nommée « passerelle »), template (nomadVar, env) et oidc_issuer ; canari vérifié par smallstep/cli (★4 394, v0.31.1, image smallstep/step-cli figée par empreinte)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 20/12 00:39Z et 00:42Z : « on veut même pas de refus 401… pas de programme non autorisé… pas de refus 403. Il faut juste que ça se fasse naturellement. Comme de l'eau qui s'en va retrouver une rivière… il faut pas que ça rentre dans des murs » (chantier ROUTE NATURELLE, pièce 1)",
+   "cle_sonde": "route-naturelle",
+   "type": "garde",
+   "objectif": "99 % des exécutions du canari-route : le job reçoit d'office son jeton signé par Nomad (signature, émetteur, audience vérifiés) et OPENAI_BASE_URL, ANTHROPIC_BASE_URL, OPENAI_API_KEY et ANTHROPIC_AUTH_TOKEN qui pointent vers la passerelle.",
+   "sli_requete": "objectif Sloth route-naturelle-jeton-et-variables (slo/route-naturelle.yaml) : exécutions finies sur exécutions finies ou en échec du job périodique canari-route (nomad_nomad_job_summary_complete et _failed, parent_id=\"canari-route\", publiés par le chef de Nomad, lus par Prometheus)",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth), fenêtres courtes de 1 h et 6 h ; une exécution par heure",
+   "verificateur": "Prometheus de la tour (job nomad, mesures du chef de Nomad) et Sloth (alertes page et ticket) ; la signature est vérifiée par l'outil officiel step (smallstep/cli), jamais par le job vérifié",
+   "canari": "toutes les heures (minute 17, heure de Toronto), le job périodique canari-route (nomad/jobs/canari-route.nomad.hcl) reçoit comme tout job le bloc identity et le gabarit des variables, vérifie la signature de son jeton avec la clé publique de Nomad (/.well-known/jwks.json), l'émetteur et l'audience empire-passerelle, puis la présence des variables ; compté par nomad_nomad_job_summary_complete{parent_id=\"canari-route\"}",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-route-naturelle",
+   "sonde_canari": "",
+   "raison_d_etre": "Qu'aucun programme n'ait de clé ni ne reçoive de refus : chaque job reçoit d'office son identité signée et les variables standard que les SDK officiels lisent nativement, et tombe dans la passerelle sans le savoir (Ocyan 20/12 00:42Z, route naturelle).",
+   "mission": "Ce module fait X = chaque tâche de chaque job Nomad reçoit son jeton signé par Nomad (identité « passerelle ») et les variables OPENAI_BASE_URL, ANTHROPIC_BASE_URL, OPENAI_API_KEY et ANTHROPIC_AUTH_TOKEN qui pointent vers la passerelle.",
+   "question_live": "Le dernier canari-route a-t-il reçu un jeton signé par Nomad, vérifié, et les variables de la passerelle, dans les 70 dernières minutes ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (serveurs avec oidc_issuer, clients Docker), variable Nomad nomad/jobs (play « Jobs Nomad »), passerelle agentgateway du VPS par le maillage (100.64.0.1:5798), Prometheus de la tour, Sloth",
+   "session": "modules",
+   "preuve": {
+    "installe": {
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-route\"}[1d]))",
+     "source": "count(nomad_nomad_job_summary_complete)"
+    },
+    "demarre": {
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-route\"}[70m]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)"
+    },
+    "repond": {
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-route\"}[70m]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "route-naturelle",
+       "route-naturelle-jeton-et-variables"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-route\"}[70m]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "identité signée par charge de travail (au lieu d'une clé par programme), donnée d'office à chaque job de l'ordonnanceur",
+    "concurrents": [
+     {
+      "module": "SPIRE (SPIFFE)",
+      "depot": "spiffe/spire",
+      "etoiles": "2 676 (lu le 20/12/2026)",
+      "version": "v1.16.1",
+      "note": "norme SPIFFE, très complète, mais un serveur et un agent de plus sur chaque machine ; Nomad signe déjà ses propres identités"
+     },
+     {
+      "module": "Clés par programme dans agentgateway (llm.policies.apiKey)",
+      "depot": "agentgateway/agentgateway",
+      "etoiles": "lu dans la fiche 169",
+      "version": "v1.8.1",
+      "note": "une clé à poser dans chaque programme, oubliée = refus 401 : le mur qu'Ocyan refuse (20/12 00:42Z)"
+     }
+    ],
+    "raison": "La fonctionnalité native de l'ordonnanceur déjà en service (Nomad 2.1.1) : aucun module de plus, chaque job reçoit son jeton RS256 signé par les serveurs Nomad, publié sur /.well-known/jwks.json que agentgateway (jwtAuth) sait lire ; le gabarit officiel de Nomad (template, nomadVar) donne les variables standard que les SDK OpenAI et Anthropic lisent nativement."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",
