@@ -41,7 +41,8 @@ def test_quatre_sondes_externes_de_backstage():
     cat = sondes["backstage-catalogue"]
     q = urllib.parse.parse_qs(urllib.parse.urlparse(cat["url"]).query)
     assert q["filter"] == ["kind=component,spec.type=module"] and q["limit"] == ["1"]
-    nombre = len(defauts["verite_fiches"])
+    # Une entité par numéro (module-<numéro>) : deux fiches au même numéro (367 le 20/12) font une seule entité.
+    nombre = len({m["numero"] for m in defauts["verite_fiches"]})
     assert "[BODY].totalItems == %d" % nombre in cat["conditions"] and nombre > 500
     for nom, entite, attendu in (("backstage-canari", "fiche-canari", "false"), ("backstage-temoin", "module-110", "true")):
         s = sondes[nom]

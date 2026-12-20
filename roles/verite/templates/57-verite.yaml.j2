@@ -54,7 +54,8 @@ endpoints:
 {% endfor %}
 # Backstage (module 110, garde) : preuves lues de l'extérieur sur l'adresse du maillage de la tour (tailscale serve).
 # backstage-pret = RÉPOND (sonde de vie officielle) ; backstage-catalogue = le TRAVAIL : le catalogue sert en ce moment
-# une entité par fiche de docs/SLO_MODULES.json ({{ verite_fiches | length }} au commit de ce passage), objectif de Sloth
+# une entité par numéro de fiche de docs/SLO_MODULES.json ({{ verite_fiches | map(attribute='numero') | unique | list | length }} au commit de ce passage ;
+# deux fiches au même numéro font une seule entité module-<numéro>), objectif de Sloth
 # slo/backstage.yaml ; backstage-canari = la fiche canari incomplète (fiche-canari, sans description) est marquée en
 # échec par le contrôle entite_description de Tech Insights ; backstage-temoin = le même contrôle passe sur la fiche
 # complète de Backstage (module-110), sans quoi un contrôle toujours faux ferait passer le canari à tort.
@@ -68,7 +69,7 @@ endpoints:
     group: backstage
     url: "{{ verite_backstage_url }}/api/catalog/entities/by-query?filter=kind%3Dcomponent%2Cspec.type%3Dmodule&limit=1"
     interval: 5m
-    conditions: ["[STATUS] == 200", "[BODY].totalItems == {{ verite_fiches | length }}"]
+    conditions: ["[STATUS] == 200", "[BODY].totalItems == {{ verite_fiches | map(attribute='numero') | unique | list | length }}"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% for nom, entite, attendu in [('backstage-canari', 'fiche-canari', 'false'), ('backstage-temoin', 'module-110', 'true')] %}
   - name: {{ nom }}
