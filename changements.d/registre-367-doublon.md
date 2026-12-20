@@ -1,4 +1,4 @@
-## 20/12 01:10Z : session modules, numéro 367 en double au registre (FOCUS point 6)
+## 20/12 01:05Z : session modules, numéro 367 en double au registre (FOCUS point 6)
 
 - Ocyan 20/12 00:51Z : « il faut arranger les deux ». Remotion (18/12) et LVM cache (19/12) portaient le 367 ; le
   catalogue de Backstage n'en gardait qu'une entité module-367 (586 pour 587 fiches, panne connue 35 de Backstage).
