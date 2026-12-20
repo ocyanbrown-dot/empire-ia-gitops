@@ -257,10 +257,10 @@ def test_play_jobs_nomad_prepare_et_relit_l_empreinte_sans_pouvoir_echouer():
 
 def test_catalogue_sur_l_image_construite_figee_par_son_empreinte():
     """Bascule faite (module 110 en service, 19/12) : le job backstage tourne sur 127.0.0.1:5000/empire-ia/backstage au
-    commit de backstage/app, figée par l'empreinte relue au registre avant le plan (NOMAD_VAR_image_empreinte)."""
+    commit de backstage/app, figée par l'empreinte relue au registre avant le plan (NOMAD_VAR_image) ; sans nouvelle image, il garde celle qu'il sert (panne connue 39)."""
     job = _lire(JOB_BACKSTAGE)
     assert "ghcr.io/backstage/backstage:" not in job.split("locals {", 1)[1]
-    assert '"127.0.0.1:5000/empire-ia/backstage:${var.app_commit}@${var.image_empreinte}"' in job
+    assert 'backstage_image = var.image != "" ? var.image : "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}"' in job
     assert "image        = local.backstage_image" in job
     erreurs = _lire(RACINE + "/docs/erreurs_connues/backstage.md")
     assert len(re.findall(r"(?m)^\|\s*\d+\s*\|\s*[^|\s]", erreurs)) >= 30

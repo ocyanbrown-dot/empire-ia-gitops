@@ -902,7 +902,7 @@
     # Backstage étape 2 : empreinte de l'image construite par backstage-image, lue au registre local (API officielle
     # « Docker Registry HTTP API V2 », HEAD /v2/<nom>/manifests/<étiquette>, en-tête Docker-Content-Digest) sur le
     # contrôleur (la tour, où le registre écoute en 127.0.0.1:5000), lue AVANT le plan : le job backstage tourne sur
-    # cette image, figée « commit@sha256 » (NOMAD_VAR_image_empreinte), puis elle est écrite sur le VPS. Absente
+    # cette image, figée « commit@sha256 » (NOMAD_VAR_image), puis elle est écrite sur le VPS. Absente
     # (construction en cours ou en échec, registre arrêté) : empreinte vide, le job reste sur l'étiquette du commit et
     # attend l'image ; le fichier le dit, le passage continue.
     - name: Empreinte de l'image de Backstage construite (registre local de la tour)
@@ -918,6 +918,31 @@
       delegate_to: localhost
       register: backstage_image_empreinte
       failed_when: false
+      when: not ansible_check_mode
+
+    # Panne connue 39 (20/12) : un commit de backstage/app change l'étiquette ; tant que backstage-image n'a pas poussé
+    # la nouvelle image (une dizaine de minutes), le job garde l'image qu'il sert déjà, lue dans l'API de Nomad, au lieu
+    # de partir sur une étiquette absente du registre (Backstage arrêté, sondes rouges, budget d'erreur entamé).
+    - name: Image servie en ce moment par le job backstage (API de Nomad)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/job/backstage"
+        status_code: [200, 404]
+        timeout: 10
+      register: backstage_job_courant
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Image du job backstage (la nouvelle si elle est au registre, sinon celle qu'il sert déjà)
+      ansible.builtin.set_fact:
+        backstage_image: >-
+          {%- set courante = ((backstage_job_courant.json | default({}, true)).TaskGroups | default([], true)
+                              | map(attribute='Tasks') | flatten | selectattr('Name', 'equalto', 'backstage')
+                              | map(attribute='Config') | map(attribute='image') | list + [''])[0] -%}
+          {%- if backstage_image_empreinte.docker_content_digest | default('', true) -%}
+          127.0.0.1:5000/empire-ia/backstage:{{ app_commit.stdout | default('', true) | trim }}@{{ backstage_image_empreinte.docker_content_digest }}
+          {%- elif courante is match('127\\.0\\.0\\.1:5000/empire-ia/backstage:.+@sha256:[0-9a-f]{64}$') -%}
+          {{ courante }}
+          {%- endif -%}
       when: not ansible_check_mode
 
     # Mot de passe de PostgreSQL de Backstage : généré une fois sur le contrôleur (0600, jamais réécrit), rangé une fois
@@ -1041,7 +1066,7 @@
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
-        NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
+        NOMAD_VAR_image: "{{ backstage_image | default('', true) }}"
       loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
       register: plan_nomad
       changed_when: false
@@ -1110,7 +1135,7 @@
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
-        NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
+        NOMAD_VAR_image: "{{ backstage_image | default('', true) }}"
       loop: "{{ plan_nomad.results | default([]) }}"
       loop_control:
         label: "{{ item.item | default('') | basename }}"

@@ -59,7 +59,7 @@ def test_canari_au_catalogue_sans_description_et_api_lisible_sans_jeton():
 
 def test_job_sur_l_image_construite_empreinte_lue_avant_le_plan():
     job = lire("nomad/jobs/backstage.nomad.hcl")
-    assert 'variable "image_empreinte"' in job and 'variable "app_commit"' in job
+    assert 'variable "image"' in job and 'variable "app_commit"' in job
     assert "image        = local.backstage_image" in job
     plays = yaml.safe_load(lire("site.yml"))
     taches = [t for p in plays for t in p.get("tasks", []) if "Jobs Nomad" in p.get("name", "")]
@@ -68,7 +68,12 @@ def test_job_sur_l_image_construite_empreinte_lue_avant_le_plan():
     plan = next(i for i, n in enumerate(noms) if n.startswith("Plan"))
     assert lecture < plan
     for i in (plan, next(i for i, n in enumerate(noms) if n.startswith("Job soumis"))):
-        assert "docker_content_digest" in taches[i]["environment"]["NOMAD_VAR_image_empreinte"]
+        assert "backstage_image" in taches[i]["environment"]["NOMAD_VAR_image"]
+    # Panne connue 39 : sans nouvelle image au registre, le job garde celle qu'il sert (lue dans l'API de Nomad).
+    choix = [t for t in taches if t.get("name", "").startswith("Image du job backstage (la nouvelle")][0]
+    expr = choix["ansible.builtin.set_fact"]["backstage_image"]
+    assert "docker_content_digest" in expr and "backstage_job_courant" in expr and "@sha256:[0-9a-f]{64}$" in expr
+    assert noms.index("Image servie en ce moment par le job backstage (API de Nomad)") < noms.index(choix["name"]) < plan
 
 
 def test_objectif_de_sloth_du_catalogue():
