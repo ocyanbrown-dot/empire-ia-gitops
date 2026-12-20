@@ -204,6 +204,11 @@ job "claude-rc" {
         # Nom des sessions dans claude.ai : la machine où Nomad a placé l'hôte.
         CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX = "nomad-${node.unique.name}"
         ANSIBLE_COLLECTIONS_PATH                  = "/opt/empire-ansible/collections"
+        # Dossier de connexion propre au job (Ocyan 20/12 12:17 AM ET, « Envoie-lui ») : le 19/12 à 11:41-11:43 PM, le
+        # job et l'ancien hôte tmux partageaient ~/.claude/.credentials.json ; le rafraîchissement de l'un a déconnecté
+        # l'autre puis le job. Ici seuls .credentials.json, .claude.json et sessions/ sont à lui ; le reste (projets,
+        # mémoire, réglages, skills) pointe vers ~/.claude par lien, posé par lancer.sh.
+        CLAUDE_CONFIG_DIR = "/home/godadmin/.claude-rc"
       }
 
       # Jeton des sessions (fichier .credentials.json de la connexion claude.ai), rendu 0600 à godadmin.
@@ -259,14 +264,24 @@ job "claude-rc" {
         B="$HOME/.cache/claude-rc/claude-${local.claude_version}"
         install -d -m 0700 "$HOME/.cache/claude-rc"
         cmp -s "$NOMAD_TASK_DIR/claude" "$B" || install -m 0700 "$NOMAD_TASK_DIR/claude" "$B"
-        install -d -m 0700 "$HOME/.claude"
-        install -m 0600 "$NOMAD_SECRETS_DIR/credentials.json" "$HOME/.claude/.credentials.json"
+        # Dossier de connexion du job (CLAUDE_CONFIG_DIR) : jeton, .claude.json et sessions/ à lui seul ; chaque autre
+        # entrée de ~/.claude y est un lien (même mémoire, mêmes projets, mêmes réglages qu'avant).
+        C="$CLAUDE_CONFIG_DIR"
+        install -d -m 0700 "$HOME/.claude" "$C"
+        for e in "$HOME/.claude"/* "$HOME/.claude"/.[!.]*; do
+          n=$(basename "$e")
+          case "$n" in .credentials.json|.credentials.json.*|.claude.json|.claude.json.*|sessions|'*'|'.[!.]*') continue ;; esac
+          [ -e "$C/$n" ] && [ ! -L "$C/$n" ] && continue
+          ln -sfn "$e" "$C/$n"
+        done
+        install -m 0600 "$NOMAD_SECRETS_DIR/credentials.json" "$C/.credentials.json"
+        [ -e "$C/.claude.json" ] || { [ -e "$HOME/.claude.json" ] && install -m 0600 "$HOME/.claude.json" "$C/.claude.json"; } || true
         D="$HOME/sessions"
         install -d -m 0755 "$D"
         # Le dossier personnel ne garde jamais la confiance (« trust lasts for this run only »), et sans terminal la
         # question ne peut être posée (« Workspace not trusted ») : d'où ~/sessions, dont la confiance est enregistrée
         # dans ~/.claude.json, avec la confirmation unique de Remote Control (remoteDialogSeen).
-        python3 - "$HOME/.claude.json" "$D" <<'PY'
+        python3 - "$C/.claude.json" "$D" <<'PY'
         import json, os, sys
         f, d = sys.argv[1], sys.argv[2]
         c = json.load(open(f)) if os.path.exists(f) else {}
@@ -349,6 +364,8 @@ job "claude-rc" {
 
       env {
         HOME = "/home/godadmin"
+        # Même dossier de connexion que la tâche claude-rc (jamais ~/.claude, partagé avec le reste de la machine).
+        CLAUDE_CONFIG_DIR = "/home/godadmin/.claude-rc"
       }
 
       template {
@@ -359,7 +376,7 @@ job "claude-rc" {
         #!/bin/bash
         set -u
         export NOMAD_ADDR="unix://$NOMAD_SECRETS_DIR/api.sock"
-        f="$HOME/.claude/.credentials.json"
+        f="$CLAUDE_CONFIG_DIR/.credentials.json"
         while true; do
           if [ -s "$f" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))["claudeAiOauth"]' "$f" 2>/dev/null; then
             actuel=$(nomad var get -item=credentials nomad/jobs/claude-rc 2>/dev/null || true)
@@ -430,6 +447,8 @@ job "claude-rc" {
       env {
         HOME    = "/home/godadmin"
         MACHINE = "${node.unique.name}"
+        # Sessions de l'hôte lues dans son dossier de connexion (tâche claude-rc), pas dans ~/.claude.
+        CLAUDE_CONFIG_DIR = "/home/godadmin/.claude-rc"
       }
 
       template {
@@ -445,7 +464,7 @@ job "claude-rc" {
         # le canari ne relance l'hôte que si ce nombre vaut 0.
         occupees() { python3 -c 'import glob,json,os
         n=0
-        for f in glob.glob(os.path.expanduser("~/.claude/sessions/*.json")):
+        for f in glob.glob(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", os.path.expanduser("~/.claude")), "sessions", "*.json")):
             try: d=json.load(open(f))
             except Exception: continue
             if d.get("cwd")==os.path.expanduser("~/sessions") and d.get("bridgeSessionId") and d.get("status")!="idle" and os.path.exists("/proc/%s" % d.get("pid")): n+=1

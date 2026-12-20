@@ -31,6 +31,14 @@ nomad_disque_reserve_calculee: >-
   {{ ((nomad_disque_total_mesure | int) * (100 - (nomad_plafond_machine | int)) / 100) | round(0, 'ceil') | int }}
 # Réserve disque de repli (premier passage, agent pas encore lancé) : aucune ; le passage suivant pose la mesure.
 nomad_disque_reserve: 0
+# Client dans WSL2 (nomad_wsl, portable d'Ocyan) : Nomad y mesure le disque virtuel de WSL (environ 1 To, taille par
+# défaut), pas le vrai C: de Windows qui le porte (36,2 Go libres sur 475,7 Go le 20/12 à 12:16 AM ET). Ocyan 20/12
+# 12:17 AM ET (« Envoie-lui ») : la réserve est calculée sur le vrai C:, pour que Nomad ne puisse jamais le remplir.
+# Nomad n'y alloue au plus que le plafond (85 %) de l'espace LIBRE de C: (df de /mnt/c, en Mio, relu à chaque passage) ;
+# le reste de son disque virtuel est réservé. Sans /mnt/c lisible, le calcul ordinaire ci-dessus s'applique.
+nomad_disque_reserve_wsl_calculee: >-
+  {{ [0, (nomad_disque_total_mesure | int)
+         - ((nomad_c_libre_mio | int) * (nomad_plafond_machine | int) / 100) | round(0, 'floor') | int] | max }}
 # Adresse du maillage tirée de l'inventaire (maillage_ip, host_vars), jamais d'un fait recueilli : le 19/12, le passage
 # root de la tour lisait l'API sur 127.0.0.1:4646 (fait tailscale0 absent), où Nomad n'écoute plus depuis qu'il écoute
 # sur le maillage seul ; « Configuration de l'ordonnanceur lue » échouait et l'essai à blanc n'appliquait rien depuis le
