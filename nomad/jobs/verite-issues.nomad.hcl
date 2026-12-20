@@ -136,6 +136,32 @@ job "verite-issues" {
         max_files     = 2
         max_file_size = 5
       }
+
+      # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité
+      # de charge « passerelle ») et les variables standard des SDK officiels, qui pointent vers la passerelle (variable
+      # Nomad nomad/jobs, posée par le play « Jobs Nomad »). Le programme tombe dans la passerelle sans le savoir.
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
     }
   }
 }
