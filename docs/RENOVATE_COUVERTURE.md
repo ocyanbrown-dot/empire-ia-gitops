@@ -88,7 +88,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | robustadev/holmes | roles/holmes_garde/defaults/main.yml (holmes_garde_version) | docker | VPS | oui (**avant : non**) | la valeur lue commençait par le nom de l'image (« robustadev/holmes:0.49.0 ») : Renovate ne pouvait pas la monter |
 | prom/statsd-exporter | roles/langfuse_tour/defaults/main.yml (langfuse_tour_statsd_version) | docker | tour | oui (**avant : non**) | empreinte dans une variable à part : Renovate aurait monté l'étiquette et gardé l'ancienne empreinte (donc l'ancienne image) |
 | prefecthq/prometheus-prefect-exporter | roles/prefect_serveur/defaults/main.yml (prefect_exporteur_version) | docker | tour | oui (**avant : non**) | même cause, même correction |
-| ansible-core, cffi, cryptography, jinja2, markupsafe, packaging, pycparser, pyyaml, resolvelib (9) | roles/gitops_racine/files/requirements-racine.txt | pypi | VPS, tour (root) | oui | pip_requirements ; fichier produit par uv pip compile avec empreintes |
+| ansible-core, cffi, cryptography, jinja2, markupsafe, packaging, pycparser, pyyaml, resolvelib (9) | roles/gitops_racine/files/requirements-racine.txt | pypi | VPS, tour (root) ; nœuds des commandes de session (rôle repartiteur, même fichier) | oui | pip_requirements ; fichier produit par uv pip compile avec empreintes |
 | artis3n.tailscale, ansible.windows, community.windows, community.general (4) | requirements.yml | galaxy-collection | contrôleurs | oui | ansible-galaxy |
 | falcosecurity/falcosidekick | roles/falco/defaults/main.yml (falcosidekick_url_archive, vide) | github-releases | VPS, tour | **non** | l'adresse est passée par amorcage/lot9b.sh, qui lit la dernière 2.x chez GitHub au lancement ; à faire, voir plus bas |
 

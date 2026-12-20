@@ -69,12 +69,12 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # Services dont Gatus lit en direct les alertes de brûlure en feu (sonde slo-<service>-alertes, preuve de niveau 5).
 verite_slo_alertes: [eau]
 verite_slo:
-  [eau, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
+  [eau, claude-rc, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor,
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
-   bertopic-groupes, battements, sondes-corps, openbao]
+   bertopic-groupes, battements, sondes-corps, openbao, repartiteur]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
