@@ -13805,31 +13805,6 @@
    }
   },
   {
-   "numero": 367,
-   "module": "Remotion",
-   "depot": "remotion-dev/remotion",
-   "decision": "approuvé, fiche à écrire",
-   "cle_sonde": "remotion",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
-   "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "à définir (rôle proposé : Vidéo par code : brûler le texte copié de la virale (police, place, timing) et les cartes texte des Reels.)",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
-   "sonde_canari": "",
-   "decide_par": "16/12 16:47Z : « il faut juste que TOUT soit mis en service comme tout le monde. PAR CONTRE, vérifie qu'ils sont bien les module officiel les plus qualifié du marché qui répond à mon besoin. Si NON. change pour le/les meilleures. »",
-   "source_audit": "audit Claude Duet du 18/12/2026 : audit-modules/mise_en_service_modules_enfouis.md et modules_enfouis_sessions.md (canal principal, 16/12 16:47Z à 17:13Z)"
-  },
-  {
    "numero": 368,
    "module": "Douyin_TikTok_Download_API (avec son serveur MCP)",
    "depot": "Evil0ctal/Douyin_TikTok_Download_API",
@@ -19563,6 +19538,56 @@
      }
     ],
     "raison": "zram-generator est le générateur officiel du projet systemd (Fedora l'emploie par défaut, paquet Debian et Ubuntu), le plus suivi (★828) et réglé par un simple fichier : unité systemd native, démarrée sans redémarrage. zram-tools et zram-swap sont des scripts shell peu suivis ; zram-config n'a pas de paquet Ubuntu. zswap ne fait que compresser devant le swap disque : chaque page y garde sa place sur le disque, il n'ajoute aucune capacité à un swap déjà plein. Écartés aussi : un swapfile plus grand (SSD de la tour à 96 % le 19/12 01:03 ET ; sur le disque dur /mnt/hdd chaque page relue coûte un accès disque lent) et vm.swappiness (la doc du noyau sysctl/vm.rst en fait un rapport de coût d'E/S, pas une capacité). Lu le 19/12."
+   }
+  },
+  {
+   "numero": 587,
+   "module": "Remotion",
+   "depot": "remotion-dev/remotion",
+   "decision": "approuvé, fiche à écrire",
+   "cle_sonde": "remotion",
+   "type": "à définir",
+   "objectif": "à définir",
+   "sli_requete": "à définir",
+   "slo_seuil": "à définir",
+   "fenetre": "à définir",
+   "verificateur": "à définir",
+   "canari": "à définir",
+   "sens_attendu": "à définir",
+   "sonde_sante": "",
+   "sonde_slo": "",
+   "raison_d_etre": "à définir (rôle proposé : Vidéo par code : brûler le texte copié de la virale (police, place, timing) et les cartes texte des Reels.)",
+   "mission": "à définir",
+   "question_live": "à définir",
+   "proprietaire": "à définir",
+   "depend_de": "à définir",
+   "sonde_canari": "",
+   "decide_par": "16/12 16:47Z : « il faut juste que TOUT soit mis en service comme tout le monde. PAR CONTRE, vérifie qu'ils sont bien les module officiel les plus qualifié du marché qui répond à mon besoin. Si NON. change pour le/les meilleures. »",
+   "source_audit": "audit Claude Duet du 18/12/2026 : audit-modules/mise_en_service_modules_enfouis.md et modules_enfouis_sessions.md (canal principal, 16/12 16:47Z à 17:13Z)",
+   "comparaison_marche": {
+    "categorie": "vidéo générée par du code (montage programmatique de vidéos à partir de composants)",
+    "concurrents": [
+     {
+      "module": "Remotion",
+      "depot": "remotion-dev/remotion",
+      "etoiles": "80 406",
+      "version": "v4.0.550 (14/12/2026)"
+     },
+     {
+      "module": "Motion Canvas",
+      "depot": "motion-canvas/motion-canvas",
+      "etoiles": "21 406",
+      "version": "v3.17.2 (14/12/2024)"
+     },
+     {
+      "module": "Revideo",
+      "depot": "redotvideo/revideo",
+      "etoiles": "4 290",
+      "version": "v0.11.0 (étiquette, aucune release publiée)"
+     }
+    ],
+    "raison": "Remotion : de loin le plus suivi et le seul publié chaque semaine (dernier poussage le 19/12/2026) ; Motion Canvas n'a plus de release depuis 12/2024. Limite lue dans LICENSE.md : gratuit pour une personne ou une entreprise de 3 employés au plus, licence d'entreprise au-delà.",
+    "lu_le": "20/12/2026 01:05Z, API GitHub (gh api repos/<dépôt> et releases/latest)"
    }
   }
  ],
