@@ -10187,7 +10187,7 @@
    "canari": "job périodique canari-openbao (toutes les heures, :23 heure de Toronto) : OpenBao Agent, auto-auth JWT avec l'identité de charge Nomad « openbao », gabarit qui rend secret/canari",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-openbao",
    "raison_d_etre": "Garder les secrets trouvés dans un coffre ; l'index ne garde que « quel secret, où » (registre ; Ocyan 16/12 01:25 « OUI »).",
    "mission": "OpenBao fait X = il est descellé seul, garde les clés des fournisseurs et rend chaque secret au job dont l'identité de charge Nomad est acceptée par son rôle.",
    "question_live": "OpenBao est-il descellé, et l'OpenBao Agent du canari a-t-il rendu le secret canari avec la seule identité Nomad dans la dernière heure ?",
