@@ -82,6 +82,7 @@
   when: inventory_hostname in groups['nomad_serveurs']
 
 - name: Raft et Serf ouverts au maillage dans ufw (serveurs Nomad)
+  become: true
   community.general.ufw:
     rule: allow
     port: "{{ item.port }}"
