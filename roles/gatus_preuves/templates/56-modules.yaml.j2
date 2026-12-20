@@ -74,3 +74,9 @@ endpoints:
     interval: 15m
     conditions: ["[STATUS] == 200", "[BODY].total_count > 0", "[BODY].workflow_runs[0].conclusion == success"]
 {% endfor %}
+external-endpoints:
+  # Module 158, Conftest : battement du job Nomad canari-conftest (toutes les 6 h, heure de Toronto). success=true
+  # seulement si Conftest refuse les deux témoins fautifs de main (statut écrit à la main et fiche incomplète ; option
+  # éteinte sans décision d'Ocyan) avec le texte du refus lu ; sinon rouge tout de suite avec la raison. 7 h sans
+  # battement = rouge.
+  - {name: conftest-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}

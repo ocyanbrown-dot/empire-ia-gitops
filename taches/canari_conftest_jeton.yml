@@ -1,0 +1,52 @@
+---
+# Module 158 Conftest, canari de bout en bout (nomad/jobs/canari-conftest.nomad.hcl) : le jeton Gatus du battement
+# modules_conftest-temoin, lu sur le VPS là où les lots le trouvent (~/.config/empire/gatus.env, jamais dans Git, jamais
+# affiché), rangé dans la variable Nomad « nomad/jobs/canari-conftest » que seul ce job lit. Posé seulement s'il diffère.
+- name: Conftest, jeton Gatus du canari lu sur le VPS (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/gatus.env {{ ansible_facts.env.HOME }}/.config/empire/passage-gatus.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?(EMPIRE_)?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: canari_conftest_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Conftest, variable Nomad du canari lue
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-conftest"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: canari_conftest_var
+  check_mode: false
+  failed_when: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Conftest, variable Nomad du canari posée si elle diffère (jeton Gatus du battement)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-conftest"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/canari-conftest
+      Items: {GATUS_TOKEN: "{{ canari_conftest_jeton.stdout | trim }}"}
+    status_code: 200
+    timeout: 15
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - canari_conftest_jeton.stdout | default('') | trim | length > 0
+    - "(canari_conftest_var.json | default({})).Items | default({}) != {'GATUS_TOKEN': canari_conftest_jeton.stdout | trim}"
+  tags: [molecule-notest]

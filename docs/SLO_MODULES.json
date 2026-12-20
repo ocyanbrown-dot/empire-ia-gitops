@@ -6350,20 +6350,20 @@
    "cle_sonde": "conftest",
    "type": "garde",
    "objectif": "100 % des commits fautifs refusés, et le témoin refusé au moins une fois par jour.",
-   "sli_requete": "API GitHub Actions : résultat de l'étape « Charte des statuts (Conftest) » du job 1 ; plus sonde à poser : canari-conftest, battement poussé seulement si Conftest refuse le commit fautif témoin",
-   "slo_seuil": ">= 1 refus du témoin par 26 h, 0 commit fautif fusionné",
-   "fenetre": "26 h glissantes",
-   "verificateur": "Gatus, sonde externe canari-conftest (battement 26 h)",
-   "canari": "commit témoin avec un statut écrit à la main et une fiche incomplète, rejoué dans la CI une fois par jour ; il doit être refusé",
+   "sli_requete": "Gatus : battement conftest-temoin (job Nomad canari-conftest, vert seulement si Conftest refuse les témoins fautifs de main) et canari-conftest (corps de la dernière passe des Barrières sur main, étape « Charte des statuts (Conftest) » comprise) ; objectif de Sloth conftest-travail (slo/conftest.yaml).",
+   "slo_seuil": ">= 1 refus des témoins par 7 h, 0 commit fautif fusionné ; conftest-travail tenu à 99 %",
+   "fenetre": "7 h glissantes pour le témoin ; 30 jours pour le budget de Sloth",
+   "verificateur": "Gatus, battement externe conftest-temoin (7 h) et sonde canari-conftest (API GitHub Actions, corps lu)",
+   "canari": "toutes les 6 h, job Nomad périodique canari-conftest : l'image officielle de Conftest rejoue contre les règles de main une fiche avec un statut écrit à la main et une mission « à définir », et une option éteinte sans décision d'Ocyan ; battement conftest-temoin vert seulement si les deux sont refusées avec le texte du refus",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-conftest",
    "raison_d_etre": "Bloquer avant les machines tout composant absent du registre, tout statut écrit à la main et toute option éteinte sans décision (Ocyan 16/12 21:45 : « Je veux tout en service avec toutes les fonctionnalités en service »).",
-   "mission": "Conftest fait X = la CI refuse chaque commit qui viole une règle OPA du dépôt.",
+   "mission": "Conftest fait X = la CI refuse chaque commit qui viole une règle OPA du dépôt, dont toute option à OFF absente de la colonne « Options décidées OFF par Ocyan » (policy/options, decide_off.yaml).",
    "question_live": "Le commit fautif témoin des 26 dernières heures a-t-il été refusé par Conftest ?",
    "proprietaire": "Ocyan",
    "depend_de": "GitHub Actions, ci/verifs.sh, règles policy/ du dépôt, docs/SLO_MODULES.json, Gatus",
-   "sonde_canari": "",
+   "sonde_canari": "conftest-temoin",
    "osquery": {
     "machines": [
      "vps",
@@ -6385,11 +6385,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-conftest"
+     "sloth": [
+      [
+       "conftest",
+       "conftest-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-conftest\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"conftest-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"conftest-temoin\"})",
      "copies": 1
     },
     "remontee": "1h"

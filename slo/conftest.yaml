@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 158 (Conftest).
+# Charte, niveau 5 condition b : le travail, pas la réponse. conftest-temoin n'est vert que si Conftest a refusé les deux
+# témoins fautifs de main (job Nomad canari-conftest, toutes les 6 h) ; canari-conftest lit le corps de la dernière passe
+# des Barrières sur main (étape « Charte des statuts (Conftest) » comprise). Erreur = part du temps où la pire des deux
+# est rouge. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: conftest
+labels:
+  proprietaire: ocyan
+slos:
+  - name: conftest-travail
+    objective: 99.0
+    description: >-
+      Part du temps où Conftest refuse les témoins fautifs (conftest-temoin) et où la dernière passe des Barrières sur
+      main est verte (canari-conftest), vérifié par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"conftest-temoin|canari-conftest"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetConftestTravail
+      labels:
+        objectif: conftest
+      annotations:
+        summary: 'SLO conftest : les témoins fautifs ne sont plus refusés ou les Barrières de main sont rouges, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
