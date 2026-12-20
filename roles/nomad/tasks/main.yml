@@ -73,6 +73,28 @@
       {{ (nomad_c_df.stdout_lines | default([]))[-1] | default('0') | trim | int
          if (nomad_c_df.rc | default(1)) == 0 else 0 }}
 
+# 20/12 ([R-29]) : les portables Ubuntu deviennent serveurs. Raft (4647/tcp) et Serf (4648/tcp+udp) doivent passer
+# entre serveurs ; si ufw est installé, ils ne s'ouvrent qu'au maillage (Headscale 100.64.0.0/10), comme SSH.
+- name: Pare-feu ufw présent ? (serveurs Nomad)
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: nomad_ufw
+  when: inventory_hostname in groups['nomad_serveurs']
+
+- name: Raft et Serf ouverts au maillage dans ufw (serveurs Nomad)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    from_ip: 100.64.0.0/10
+  loop:
+    - {port: "4647", proto: tcp}
+    - {port: "4648", proto: tcp}
+    - {port: "4648", proto: udp}
+  when:
+    - inventory_hostname in groups['nomad_serveurs']
+    - nomad_ufw.stat.exists | default(false)
+
 - name: Config Nomad
   ansible.builtin.template:
     src: nomad.hcl.j2
