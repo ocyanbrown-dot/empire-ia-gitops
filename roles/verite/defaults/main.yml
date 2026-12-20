@@ -109,9 +109,8 @@ verite_sante_gatus:
     requete: 'max(up{job="prefect"}) == 1 and on() max(prefect_exporter_stream_connected) == 1'
   - nom: statsd-exporter-langfuse
     requete: 'max(up{job="langfuse"}) == 1'
-# Exporteurs lus par Prometheus (tour) : PrefectHQ/prometheus-prefect-exporter (rôle prefect_serveur) et
-# prometheus/statsd_exporter de Langfuse (rôle langfuse_tour).
-verite_prefect_exporteur: "127.0.0.1:9394"
+# Exporteur lu par Prometheus (tour) : prometheus/statsd_exporter de Langfuse (rôle langfuse_tour). L'exporteur de
+# Prefect est un job Nomad, trouvé par nomad-services (nomad/jobs/prometheus-prefect-exporter.nomad.hcl).
 # Module 348, Prefect Automations : enregistrées sur le serveur Prefect de la tour par le SDK officiel (tâches verite).
 verite_prefect_api: "http://127.0.0.1:4200/api"
 verite_prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"

@@ -56,12 +56,9 @@ scrape_configs:
   # litellm_cache_hits_metric et litellm_cache_misses_metric prouvent que le cache sert (slo/litellm.yaml).
   - job_name: litellm
     static_configs: [{targets: ["{{ verite_litellm_metriques }}"], labels: {machine: vps}}]
-  # Prefect (lot service 3) : exporteur officiel PrefectHQ/prometheus-prefect-exporter, un seul pour le serveur,
-  # étiquette instance stable (recommandation du projet).
-  - job_name: prefect
-    static_configs: [{targets: ["{{ verite_prefect_exporteur }}"], labels: {machine: tour}}]
-    relabel_configs:
-      - {target_label: instance, replacement: prometheus-prefect-exporter}
+  # Prefect : l'exporteur officiel PrefectHQ/prometheus-prefect-exporter est un job Nomad sans machine imposée (Ocyan
+  # 20/12 00:23Z « tout sur Nomad, c'est tout ») ; il est lu par nomad-services ci-dessus (service « prefect »), donc
+  # toujours sous job="prefect", où que Nomad le place.
   # Workers Prefect hors Nomad (19/12) : liste des workers en ligne du pool eau lue à l'API du serveur par blackbox
   # (module prefect_workers_nomad) ; l'exporteur officiel de Prefect ne publie aucune mesure des workers.
   - job_name: prefect-workers

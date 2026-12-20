@@ -163,7 +163,7 @@ def test_hors_du_vps_et_sans_sonde_nomad(charger):
 def test_liste_a_migrer_descend(charger):
     regles = charger("ci/regles/regles.py")
     lignes = [x for x in lire("ci", "regles", "hors_nomad_a_migrer.txt").splitlines() if x.strip() and not x.startswith("#")]
-    assert regles.A_MIGRER_MAX == len(lignes) == 15
+    assert regles.A_MIGRER_MAX == len(lignes) == 14  # 14 depuis l'exporteur de Prefect en job Nomad (20/12)
     assert regles.TESTS["hors_nomad_exception"](RACINE) == []
 
 
