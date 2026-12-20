@@ -1044,6 +1044,10 @@
       timeout: 60
       when: not ansible_check_mode
 
+    # Fiches 55 et 108 : variable Nomad du job gatus-fonctions (script, plan des sondes, jeton Gatus) avant son plan.
+    - name: Variable Nomad du job gatus-fonctions (taches/gatus_fonctions.yml)
+      ansible.builtin.import_tasks: taches/gatus_fonctions.yml
+
     # 18/12 18:55 ET : le chemin du job est celui du clone du contrôleur (la tour) ; sur le VPS il n'existe pas. Le job
     # est lu sur le contrôleur et passé par l'entrée standard (« - »), quel que soit le contrôleur.
     - name: Plan (0 = rien à changer, 1 = changement à appliquer)
@@ -1054,7 +1058,12 @@
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
-      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
+      # nomad_jobs_seuls (liste de noms de fichiers, vide = tous) : poussée limitée à un module, sans resoumettre les jobs
+      # des autres modules (20/12 : leurs jobs en service portent des réglages posés par d'autres sessions).
+      loop: >-
+        {{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort
+           | select('regex', '/(' ~ ((nomad_jobs_seuls | default([], true)) | map('regex_escape') | join('|') or '[^/]+') ~ ')$')
+           | list }}
       register: plan_nomad
       changed_when: false
       failed_when: plan_nomad.rc not in [0, 1]
