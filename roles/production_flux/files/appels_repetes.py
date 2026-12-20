@@ -9,6 +9,14 @@ Sources (modules officiels, rien d'inventé) :
 Un appel vu 2 fois ou plus = candidat. Le rapport dit quoi, combien, qui l'appelle ; la conversion en code se fait par
 le cache Prefect INPUTS (mêmes entrées = même résultat, sans modèle) puis par DSPy + GEPA une fois le juge vert.
 
+Lancement (registre 104, FOCUS point 2, Ocyan 19/12 02:34Z « tout ce qu'on lance [...] doit être lancé à partir de
+Nomad ») : flux Prefect « appels-repetes », toutes les 30 min, déposé sur la file « vps » du pool « eau » et pris par
+le worker du VPS, lui-même job Nomad (prefect-worker, groupe vps). Contrainte : données : porte/logs/porte.jsonl
+n'existe que sur le VPS. Déploiement au format officiel de Prefect (templates/prefect.yaml.j2, « prefect deploy
+--all » du rôle), code lu dans le dossier du flux posé par ce rôle. Chaque exécution finie est comptée par l'exporteur
+officiel de Prefect (prefect_flow_runs_terminal_total{flow_name="appels-repetes"}), lu par l'objectif Sloth
+appels-repetes (slo/appels-repetes.yaml) : une source illisible fait échouer le flux.
+
   appels_repetes.py            rapport -> ~/empire-ia/etat/appels_repetes.json et .txt ; sonde Gatus reel-appels-repetes
   appels_repetes.py --tester   essais sans réseau ; imprime REPETES_OK
 """
@@ -25,6 +33,11 @@ import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 
+try:
+    from prefect import flow
+except ImportError:  # --tester, et le passage Ansible hors de l'environnement de Prefect
+    flow = None
+
 HOME = os.path.expanduser("~")
 E = os.path.join(HOME, "empire-ia")
 SORTIE = os.path.join(E, "etat/appels_repetes")
@@ -34,6 +47,7 @@ JOURS = 7
 LANGFUSE = os.environ.get("LANGFUSE_VPS", "http://127.0.0.1:13100")  # Langfuse de la tour, tunnel langfuse-vers-vps
 CLES = os.path.join(HOME, ".config/empire/passage-langfuse.env")      # clés du projet, écrites par le rôle passage_litellm
 PAGES_MAX = 50
+NOM_FLUX = "appels-repetes"  # déploiement « appels-repetes » de templates/prefect.yaml.j2 (file vps, 30 min)
 
 
 def lire_json(url, entetes=None, delai=30):
@@ -191,7 +205,8 @@ def lire_porte():
     return out, None
 
 
-def rapport():
+def executer():
+    """-> (code, relevé). Lit Langfuse et la porte, écrit le rapport, pousse la sonde Gatus si son pointeur est là."""
     lf, cause_lf = langfuse()
     lignes, cause_p = lire_porte()
     po = porte(lignes, time.time())
@@ -213,7 +228,23 @@ def rapport():
     ok = not res["causes"]
     if os.path.exists(POINTEUR):
         subprocess.run([POINTEUR, "reel-appels-repetes", "true" if ok else "false"], capture_output=True, timeout=20)
-    return 0 if ok else 1
+    return (0 if ok else 1), res
+
+
+def rapport():
+    return executer()[0]
+
+
+if flow is not None:
+    @flow(name=NOM_FLUX, log_prints=True, retries=1, retry_delay_seconds=120, timeout_seconds=900)
+    def appels_repetes():
+        """Flux Prefect : une source illisible (Langfuse ou porte) fait échouer l'exécution, comptée par Sloth."""
+        _, res = executer()
+        if res["causes"]:
+            raise RuntimeError("; ".join(res["causes"]))
+        return {"langfuse": len(res["langfuse"]), "porte": len(res["porte"])}
+else:
+    appels_repetes = None
 
 
 def tester():

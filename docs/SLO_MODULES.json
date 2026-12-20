@@ -4056,36 +4056,41 @@
    "decision": "décidé",
    "cle_sonde": "d-tection",
    "type": "cadencé",
-   "objectif": "Chaque heure, un rapport neuf des appels répétés, lu dans Langfuse et dans la porte, sans erreur de lecture.",
-   "sli_requete": "sonde à poser : reel-appels-repetes (nom déjà prévu dans appels_repetes.py) : âge (mtime) de ~/empire-ia/etat/appels_repetes.json de moins de 70 min, et aucune cause d'échec écrite pour Langfuse ni pour porte/logs/porte.jsonl",
-   "slo_seuil": ">= 1 rapport neuf par 70 min, 0 source en échec",
-   "fenetre": "70 min glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe reel-appels-repetes (battement 70 min)",
+   "objectif": "Toutes les 30 min, un rapport neuf des appels répétés sur 7 jours, Langfuse et la porte lus sans erreur ; 95 % des exécutions finies en COMPLETED.",
+   "sli_requete": "prefect_flow_runs_terminal_total{flow_name=\"appels-repetes\"} : COMPLETED sur toutes les exécutions finies (exporteur officiel de Prefect, slo/appels-repetes.yaml)",
+   "slo_seuil": "0.95",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; une exécution toutes les 30 min, la fenêtre de 1 h en voit au moins une",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect), objectif Sloth appels-repetes-rapport, lu par Gatus slo-appels-repetes",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-appels-repetes",
    "raison_d_etre": "Repérer tout appel de modèle vu 2 fois (registre ligne 104), pour qu'il devienne du code (Ocyan 15/12 : « dès que un même appel arrive deux fois, il est automatiquement transformé en squelette »).",
    "mission": "La détection fait X = chaque appel vu 2 fois ou plus en 7 jours est listé dans etat/appels_repetes.json, avec qui l'appelle.",
-   "question_live": "Le rapport des appels répétés a-t-il moins de 70 min, avec Langfuse et la porte lus sans erreur ?",
+   "question_live": "Le flux appels-repetes a-t-il fini en COMPLETED dans la dernière heure, Langfuse et la porte lus sans erreur ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Langfuse de la tour (ClickHouse, conteneur langfuse-clickhouse-1), SSH du VPS vers la tour, journal de la porte porte/logs/porte.jsonl, compte du squelette lancé chaque heure, Gatus",
+   "depend_de": "Langfuse de la tour (API Observations v2, tunnel langfuse-vers-vps 127.0.0.1:13100), journal de la porte porte/logs/porte.jsonl du VPS, worker Prefect du VPS (job Nomad prefect-worker, groupe vps), exporteur de Prefect, Sloth",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"reel-appels-repetes\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"})"
+     "promql": "count(max(prefect_flow_runs_terminal_total{flow_name=\"appels-repetes\"}))",
+     "source": "count(up{job=\"prefect\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"})"
+     "nomad": "prefect-worker",
+     "groupe": "vps"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"reel-appels-repetes\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par reel-appels-repetes"
+     "sloth": [
+      [
+       "appels-repetes",
+       "appels-repetes-rapport"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

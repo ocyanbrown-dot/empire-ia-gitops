@@ -21,6 +21,19 @@ deployments:
     schedules:
       - cron: "{{ production_flux_heure }}"
         timezone: America/Toronto
+  # Registre 104 (FOCUS point 2, squelette) : rapport des appels de modèle répétés, toutes les 30 min, une exécution à
+  # la fois, pris par le worker du VPS (job Nomad prefect-worker, groupe vps). Contrainte : données : il lit
+  # porte/logs/porte.jsonl, posé sur le VPS seulement. Chaque exécution finie est comptée par l'exporteur de Prefect
+  # pour l'objectif Sloth appels-repetes (slo/appels-repetes.yaml) ; deux par heure, la fenêtre de 1 h en voit une.
+  - name: appels-repetes
+    entrypoint: appels_repetes.py:appels_repetes
+    concurrency_limit: 1
+    tags: [reprise]
+    work_pool:
+      name: "{{ prefect_pool }}"
+      work_queue_name: "{{ prefect_file }}"
+    schedules:
+      - interval: 1800
 {% endif %}
   # Étapes lourdes : un déploiement « etape » par file de cette machine (et la file commune depuis la tour).
 {% for file in [prefect_file] + ([prefect_file_commune] if prefect_file == 'tour' else []) %}
