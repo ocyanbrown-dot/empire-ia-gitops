@@ -979,6 +979,10 @@
         - not ansible_check_mode
         - backstage_mdp | length >= 20
 
+    # Module 158 Conftest : jeton Gatus du canari canari-conftest dans sa variable Nomad (taches/canari_conftest_jeton.yml).
+    - name: Conftest, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_conftest_jeton.yml
+
     # Volume hôte dynamique des données de PostgreSQL (nomad/volumes/backstage-postgres.volume.hcl) : créé seulement
     # s'il n'existe pas (une 2e création est refusée par Nomad, « 1 nodes had existing volume »). Jamais supprimé.
     - name: Volumes hôtes de Nomad (lecture)

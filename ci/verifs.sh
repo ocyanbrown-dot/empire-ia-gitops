@@ -32,6 +32,17 @@ PY
   if "$d/conftest" test --policy policy/registre "$d/fiche_fautive.json" >/dev/null 2>&1; then
     echo "::error title=fiche incomplète acceptée::policy/registre laisse passer un module décidé sans mission"; return 1
   fi
+  # Module 158 (Ocyan 16/12 21:45, 19/12 19:28 heure de Toronto « tout est activé sauf les fonctionnalités que j'ai
+  # vraiment dit qu'on gardait à off ») : option OFF absente de la colonne « Options décidées OFF par Ocyan » = rouge.
+  python3 outils/options_off.py --tester
+  python3 outils/options_off.py --verifier
+  python3 outils/options_off.py --cliquet
+  python3 outils/options_off.py --entree "$d/options.json"
+  "$d/conftest" test --policy policy/options "$d/options.json"
+  python3 outils/options_off.py --temoin "$d/options_temoin.json"
+  if "$d/conftest" test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
+    echo "::error title=option OFF non décidée acceptée::policy/options laisse passer une option éteinte sans décision d'Ocyan"; return 1
+  fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
   "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
   python3 roles/ansible_pull/files/suivi_pieces.py --tester
