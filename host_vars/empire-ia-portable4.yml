@@ -1,6 +1,7 @@
 ---
-# Portable 4 (Ubuntu, en cours d'installation sur le wifi zonesanstress_extender, 20/12). Seulement dans le groupe
-# repartiteur_clients pour l'instant : sans maillage_ip, le rôle repartiteur le saute (meta end_host) sans rien bloquer.
-# À son inscription dans Headscale : ansible_host et maillage_ip (100.64.x.y), puis l'ajouter à maillage, nomad_clients
-# et portables_ubuntu (un commit, comme portable1 à 3).
+# Portable 4 (Ubuntu, wifi zonesanstress, réseau local 192.168.0.165). Inscrit dans Headscale le 20/12 vers 3:00 PM ET
+# par hs.n4yc0.digital (lu : tailscale ip -4 = 100.64.0.7) ; dans maillage, portables_ubuntu, nomad_clients et
+# repartiteur_clients, joint par le maillage comme portable1 à 3.
 ansible_user: godadmin
+ansible_host: 100.64.0.7
+maillage_ip: 100.64.0.7
