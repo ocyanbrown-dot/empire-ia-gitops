@@ -1,0 +1,67 @@
+# Canari du répartiteur des sessions : toutes les 30 min, une fausse commande de session suit la route dorée de bout en
+# bout, comme une vraie : le hook PreToolUse (route-nomad hook) la réécrit, bash lance la réécriture, route-nomad lance la
+# confie à session-commande-<origine> (une allocation de plus), la sortie, le code de sortie (7) et le dossier final
+# reviennent. Résultat écrit pour node_exporter (empire_repartiteur_canari_ok, empire_repartiteur_canari_horodatage).
+# Code : roles/repartiteur/files/route_nomad.py, rangé par le rôle repartiteur dans la variable nomad/jobs/canari-repartiteur.
+job "canari-repartiteur" {
+  datacenters = ["empire"]
+  type        = "batch"
+
+  periodic {
+    crons            = ["17,47 * * * *"]
+    time_zone        = "America/Toronto"
+    prohibit_overlap = true
+  }
+
+  constraint {
+    attribute = "${meta.sessions_claude}"
+    value     = "oui"
+  }
+
+  group "canari" {
+    restart {
+      attempts = 1
+      delay    = "30s"
+      mode     = "fail"
+    }
+
+    task "canari" {
+      driver = "raw_exec"
+
+      template {
+        destination = "local/route-nomad"
+        perms       = "0755"
+        data        = <<-EOT
+        {{ with nomadVar "nomad/jobs/canari-repartiteur" }}{{ .route }}{{ end }}
+        EOT
+      }
+
+      config {
+        command = "/bin/bash"
+        args = ["-c", <<-EOT
+          set -u
+          f=/var/lib/prometheus/node-exporter/repartiteur_canari.prom
+          jeton="canari-$(date +%s)"
+          d=$(mktemp -d /tmp/canari-repartiteur.XXXX); chown godadmin:godadmin "$d"
+          entree=$(printf '{"tool_name":"Bash","tool_input":{"command":"cd /home/godadmin && echo %s && exit 7","description":"canari"}}' "$jeton")
+          reecrite=$(echo "$entree" | ROUTE_NOMAD_BIN=$NOMAD_TASK_DIR/route-nomad python3 -I $NOMAD_TASK_DIR/route-nomad hook \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin)["hookSpecificOutput"]["updatedInput"]["command"])')
+          sortie=$(cd "$d" && setpriv --reuid=godadmin --regid=godadmin --init-groups env HOME=/home/godadmin \
+            NOMAD_ADDR=http://${attr.unique.network.ip-address}:4646 bash -c "$reecrite; echo \"rc=\$? dossier=\$PWD\"" 2>&1)
+          echo "$sortie"
+          ok=0
+          case "$sortie" in *"$jeton"*"rc=7 dossier=/home/godadmin"*) ok=1 ;; esac
+          printf '# TYPE empire_repartiteur_canari_ok gauge\nempire_repartiteur_canari_ok %s\n# TYPE empire_repartiteur_canari_horodatage_secondes gauge\nempire_repartiteur_canari_horodatage_secondes %s\n' "$ok" "$(date +%s)" > "$f.tmp" && mv "$f.tmp" "$f"
+          rm -rf "$d"
+          [ "$ok" = 1 ]
+        EOT
+        ]
+      }
+
+      resources {
+        cpu    = 100
+        memory = 128
+      }
+    }
+  }
+}
