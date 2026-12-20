@@ -21,9 +21,10 @@ def _yaml(chemin):
     return yaml.safe_load(open(os.path.join(RACINE, chemin), encoding="utf-8"))
 
 
-def test_trois_serveurs_dans_l_inventaire():
+def test_serveurs_dans_l_inventaire():
+    # 20/12 ([R-29]) : 5 serveurs, l'EliteBook client seulement (tests/test_nomad_cinq_serveurs.py).
     serveurs = list(_yaml("inventory/hosts.yml")["all"]["children"]["nomad_serveurs"]["hosts"])
-    assert sorted(serveurs) == ["portable_linux", "tour", "vps"]
+    assert len(serveurs) == 5 and "portable_linux" not in serveurs
 
 
 def test_delais_de_raft_relaches_pour_le_vps():
