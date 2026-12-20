@@ -15,7 +15,8 @@ slos:
       events:
         error_query: >-
           (sum(count_over_time(vector(1)[{{.window}}:30s]))) -
-          (sum(count_over_time((max(empire_sondes_corps_manquantes) <= min(min_over_time(empire_sondes_corps_manquantes[1h])))[{{.window}}:30s])) or on() vector(0))
+          (sum(count_over_time((max(empire_sondes_corps_manquantes)
+          <= min(min_over_time(empire_sondes_corps_manquantes[1h])))[{{.window}}:30s])) or on() vector(0))
         total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
     alerting:
       name: SloBudgetSondesCorps
