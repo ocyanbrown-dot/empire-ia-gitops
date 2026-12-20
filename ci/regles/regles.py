@@ -730,7 +730,7 @@ def t_vps_epargne(racine):
 
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
-A_MIGRER_MAX = 14  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12), 14 depuis l'exporteur de Prefect (20/12) ; elle ne peut que descendre
+A_MIGRER_MAX = 13  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12), 14 depuis l'exporteur de Prefect (20/12), 13 depuis FalkorDB (20/12) ; elle ne peut que descendre
 HORS_NOMAD_RECLASSES = "ci/regles/hors_nomad_reclasses.txt"
 RECLASSES_MAX = 9  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; elle ne peut que descendre
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle

@@ -2,7 +2,7 @@
 c'est mieux d'être lancé avec Nomad. On veut pas loader encore une fois le VPS »).
 
 Le serveur MCP (job graphiti) et sa preuve de travail (job périodique graphiti-preuve) sont des jobs Nomad au pilote
-docker ; FalkorDB reste dans le compose de la tour avec son volume (docs/erreurs_connues/graphiti_tour.md, ligne 3).
+docker ; la base FalkorDB est le groupe falkordb du job graphiti depuis le 20/12 (tests/test_falkordb_nomad.py).
 Ce test garde : les deux jobs, l'image figée vue par Renovate, les contraintes avec leur raison, la même adresse et le
 même port pour chaque lecteur (Hermes, Gatus, maillage_preuve), aucun secret dans Git, la bascule faite par le rôle
 seulement une fois Nomad en service, et l'ancienne preuve systemd masquée."""
@@ -141,22 +141,11 @@ def test_config_montee_la_ou_le_serveur_la_lit_et_sonde_docker_coupee():
     assert re.search(r'(?s)service\s*\{.*?path\s*=\s*"/health"', job)
 
 
-def test_falkordb_reste_dans_le_compose_avec_son_volume():
-    compose = _lire(ROLE + "/templates/compose.yaml.j2")
-    assert "  falkordb:\n" in compose and "falkordb_donnees:/var/lib/falkordb/data" in compose
-    assert "\n  mcp:\n" not in compose, "le serveur MCP est le job Nomad graphiti"
-    assert "graphiti_tour_image_falkordb" in compose
-    # Jamais « down » ni « -v » sur le projet (le volume garde les données).
-    for t in _taches():
-        argv = json.dumps((t.get("ansible.builtin.command") or {}).get("argv", ""))
-        assert '"down"' not in argv and '"-v"' not in argv and '"--volumes"' not in argv
-
-
 def test_bascule_seulement_quand_nomad_sert_puis_ancienne_preuve_masquee():
     noms = _noms_taches()
     i_bascule = noms.index("Le serveur MCP du job Nomad répond sur le maillage (sonde /health officielle)")
     i_alloc = noms.index("Et c'est bien la tâche du job Nomad qui tourne")
-    i_orphelin = noms.index("Ancien conteneur graphiti-mcp retiré du compose (orphelin), FalkorDB inchangé")
+    i_orphelin = noms.index("Ancien conteneur graphiti-falkordb retiré (arrêté), volume gardé")
     i_masque = noms.index("Anciennes unités de la preuve masquées (plus aucun démarrage possible)")
     assert i_bascule < i_alloc < i_orphelin < i_masque
     taches = {t.get("name"): t for t in _taches()}
@@ -173,7 +162,6 @@ def test_bascule_seulement_quand_nomad_sert_puis_ancienne_preuve_masquee():
     # Les unités ne sont plus posées par le rôle et ont quitté la liste figée « à migrer ».
     a_migrer = _lire(RACINE + "/ci/regles/hors_nomad_a_migrer.txt")
     assert "graphiti-preuve.service" not in a_migrer and "graphiti-preuve.timer" not in a_migrer
-    assert "roles/graphiti_tour/templates/compose.yaml.j2" in a_migrer, "FalkorDB reste hors Nomad, écrit dans la liste"
     # La liste figée ne remonte jamais : son plafond descend avec elle.
     lignes = [l for l in a_migrer.splitlines() if l.strip() and not l.startswith("#")]
     assert re.search(r"(?m)^A_MIGRER_MAX = %d\b" % len(lignes), _lire(RACINE + "/ci/regles/regles.py"))

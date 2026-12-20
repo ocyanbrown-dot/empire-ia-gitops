@@ -3,11 +3,11 @@
 # service, la vraie mise en service… c'est mieux d'être lancé avec Nomad »). Pilote docker, image officielle
 # zepai/knowledge-graph-mcp figée par empreinte, même réglage que l'ancien service mcp du compose du rôle graphiti_tour.
 #
-# Ce qui reste hors Nomad, et pourquoi : la base FalkorDB (falkordb/falkordb v4.24.1) reste dans le compose « graphiti »
-# de la tour. Ses données sont dans le volume Docker graphiti_falkordb_donnees ; le pilote docker de Nomad ne monte un
-# volume Docker nommé (ou un chemin de l'hôte) que si le client l'autorise (plugin docker « volumes { enabled = true } »,
-# ou un host_volume), réglage du passage root qui redémarre l'unique serveur Nomad. La bascule de la base se fera dans un
-# changement à part (docs/erreurs_connues/graphiti_tour.md, ligne 3), sans jamais recréer le volume vide.
+# La base FalkorDB (falkordb/falkordb v4.24.1) est le groupe « falkordb » de ce job depuis le 20/12 (Ocyan 20/12 00:23Z :
+# « Quand je dis tout sur Nomad, c'est tout [...] Convertis [...] filecalldb [FalkorDB] [...] en job nomade »). Même
+# image, même volume Docker graphiti_falkordb_donnees (monté par le pilote docker, volumes permis sur les clients
+# depuis cAdvisor), même adresse 127.0.0.1:16379 : les données ne sont jamais recréées
+# (docs/erreurs_connues/graphiti_tour.md, lignes 3 et 12).
 #
 # Réglages lus par le rôle graphiti_tour et passés par la variable Nomad « nomad/jobs/graphiti » (API officielle
 # /v1/var, posée par le rôle avant chaque soumission) : config.yaml rendu par le rôle (clés officielles de
@@ -24,12 +24,147 @@
 locals {
   # renovate: datasource=docker depName=zepai/knowledge-graph-mcp
   graphiti_image_mcp = "1.1.5-standalone@sha256:2058a15ab170f2c1028e67971c810444b269bda26fd4b0e0fbdcbcb086e5d597"
+  # Retour à v4.24.1 (18/12, cause relevée par etat/graphiti_cause.txt) : le volume falkordb_donnees contient des écritures
+  # de graphe au format d'effets 2, écrites par v4.24.1. FalkorDB 6.2.1 (Valkey comme Redis) ne lit que le format 3 et
+  # s'arrête au chargement (« effects buffer is version 2, this build reads 3 », 23 redémarrages). Passer en 6.x demande
+  # d'abord une migration du volume, jamais une suppression. Renovate peut proposer la montée, sans fusion automatique.
+  # renovate: datasource=docker depName=falkordb/falkordb
+  graphiti_image_falkordb = "v4.24.1@sha256:09eb92b7de471eb83ead7781d1499fde5671115117c88ff20037af45b10654d4"
 }
 
 job "graphiti" {
   datacenters = ["empire"]
   type        = "service"
   priority    = 60
+
+  # Base FalkorDB de Graphiti : un seul serveur à la fois sur le volume (redis-server ouvre son port avant de lire ses
+  # données : tant que l'ancien conteneur du compose tient 127.0.0.1:16379, la tâche s'arrête sans toucher au volume,
+  # et le rôle graphiti_tour fait la bascule, voir l'en-tête).
+  group "falkordb" {
+    count = 1
+
+    # contrainte : données sur la tour seulement : volume Docker graphiti_falkordb_donnees de la tour (graphe de Hermes, jamais recréé vide)
+    constraint {
+      attribute = "${node.unique.name}"
+      value     = "tour"
+    }
+
+    # Ports fixes réservés dans Nomad, sur le bouclage seulement (redis-server --bind 127.0.0.1) : le serveur MCP du
+    # groupe mcp et la preuve lisent 127.0.0.1:16379 ; le navigateur officiel de l'image écoute sur 13000 (3000 est pris
+    # sur la tour).
+    network {
+      port "redis" {
+        static = 16379
+      }
+      port "navigateur" {
+        static = 13000
+      }
+    }
+
+    # Nomad (provider nomad) ne sonde qu'en tcp ou http : ouverture du port ici. La sonde qui lit la réponse est la
+    # preuve de bout en bout graphiti-preuve (écrit puis relit un fait dans la base, battement Gatus graphiti-preuve).
+    service {
+      name     = "graphiti-falkordb"
+      provider = "nomad"
+      port     = "redis"
+      address  = "127.0.0.1"
+
+      check {
+        type     = "tcp"
+        interval = "30s"
+        timeout  = "5s"
+
+        check_restart {
+          limit = 3
+          grace = "60s"
+        }
+      }
+    }
+
+    # Une seule copie sur le volume : l'ancienne allocation s'arrête avant la nouvelle.
+    update {
+      max_parallel      = 1
+      health_check      = "checks"
+      min_healthy_time  = "20s"
+      healthy_deadline  = "10m"
+      progress_deadline = "15m"
+      auto_revert       = true
+    }
+
+    restart {
+      attempts = 20
+      interval = "30m"
+      delay    = "20s"
+      mode     = "delay"
+    }
+
+    task "falkordb" {
+      driver = "docker"
+      # Arrêt propre : redis-server écrit son instantané et ferme son journal AOF avant de sortir.
+      kill_timeout = "60s"
+
+      config {
+        image          = "falkordb/falkordb:${local.graphiti_image_falkordb}"
+        cpu_hard_limit = true
+        network_mode   = "host"
+        # Volume Docker nommé du compose « graphiti » : mêmes données, jamais recréé.
+        volumes = ["graphiti_falkordb_donnees:/var/lib/falkordb/data"]
+      }
+
+      env {
+        BROWSER = "1"
+        PORT    = "13000"
+      }
+
+      # run.sh officiel de l'image : REDIS_ARGS passe à redis-server. Mot de passe exigé, journal AOF, bouclage seulement.
+      template {
+        data        = <<-EOT
+        {{ with nomadVar "nomad/jobs/graphiti" }}FALKORDB_PASSWORD={{ .FALKORDB_PASSWORD }}
+        REDIS_ARGS=--requirepass {{ .FALKORDB_PASSWORD }} --appendonly yes --bind 127.0.0.1 --port 16379{{ end }}
+        EOT
+        destination = "secrets/falkordb.env"
+        env         = true
+        change_mode = "restart"
+      }
+
+      # Même borne que l'ancien compose (1 CPU, 1 Go).
+      resources {
+        cpu        = 1000
+        memory     = 512
+        memory_max = 1024
+      }
+
+      logs {
+        max_files     = 3
+        max_file_size = 10
+      }
+
+      # Route naturelle (FOCUS point 3, issue #635) : jeton signé par Nomad et variables standard des SDK, comme
+      # chaque tâche (la base n'appelle aucun modèle ; le bloc est le même partout).
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
+    }
+  }
 
   group "mcp" {
     count = 1
