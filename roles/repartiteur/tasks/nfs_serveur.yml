@@ -105,10 +105,15 @@
   become: true
 
 # Relus quand ce que le noyau exporte diffère du fichier (pas un handler : les clients de ce même play montent ensuite).
-- name: Exports relus (exportfs -ra) quand le noyau n'exporte pas encore ~/travail
+# 20/12 : relus aussi quand un client manque au noyau (portable4 refusé : le fichier avait sa ligne, le noyau non).
+- name: Exports relus (exportfs -ra) quand le noyau n'exporte pas encore ~/travail à chaque client
   ansible.builtin.shell: |
     set -o pipefail
-    if exportfs -s | grep -q '^{{ repartiteur_travail }}[[:space:]]' && ! exportfs -s | grep -q '^/home/godadmin[[:space:]]'; then
+    manque=0
+    for ip in {{ repartiteur_clients_ip | join(' ') }}; do
+      exportfs -s | grep -q "${ip}(" || manque=1
+    done
+    if [ "$manque" = 0 ] && exportfs -s | grep -q '^{{ repartiteur_travail }}[[:space:]]' && ! exportfs -s | grep -q '^/home/godadmin[[:space:]]'; then
       echo deja
     else
       exportfs -ra && echo relu
