@@ -1,0 +1,29 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 5 (Remote Control de Claude Code, job Nomad claude-rc).
+# Travail : l'hôte est vu connecté (sonde au corps claude-rc-connecte, Gatus 108). Erreur = part du temps où la sonde
+# est rouge. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: claude-rc
+labels:
+  proprietaire: ocyan
+slos:
+  - name: claude-rc-connecte
+    objective: 99.0
+    description: >-
+      Part du temps où l'hôte Remote Control du job Nomad claude-rc est vu connecté par Gatus (claude-rc-connecte).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"claude-rc-connecte"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetClaudeRcConnecte
+      labels:
+        objectif: claude-rc
+      annotations:
+        summary: 'SLO claude-rc : l''hôte Remote Control n''est plus vu connecté, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

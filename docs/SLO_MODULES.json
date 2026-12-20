@@ -207,44 +207,50 @@
   },
   {
    "numero": 5,
-   "module": "Claude Code + Remote Control (claude-rc.service, tmux, linger)",
+   "module": "Claude Code + Remote Control (claude remote-control, job Nomad claude-rc, sans machine imposée)",
    "depot": "anthropics/claude-code",
    "decision": "décidé",
    "cle_sonde": "claude",
    "type": "événementiel",
-   "objectif": "Le service claude-rc est actif au moins 99 % du temps, et la session fermée exprès se rouvre en moins de 5 min.",
-   "sli_requete": "sonde à poser : claude-rc : battement Gatus poussé toutes les 5 min seulement si `systemctl --user is-active claude-rc.service` répond active et si la session tmux du service existe ; sonde à poser : canari-claude-rc : vert seulement si la session fermée par le canari est rouverte en moins de 5 min",
-   "slo_seuil": ">= 99 % des battements claude-rc reçus ; canari réparé en moins de 5 min, 1 fois par 26 h",
-   "fenetre": "7 jours glissants pour la présence ; 26 h pour le canari",
-   "verificateur": "Gatus, sondes externes claude-rc (battement 10 min) et canari-claude-rc (battement 26 h)",
-   "canari": "une fois par jour, la session tmux de claude-rc est fermée exprès ; le service doit la rouvrir en moins de 5 min, sans appel de modèle",
+   "objectif": "L'hôte Remote Control du job Nomad claude-rc est vu connecté au moins 99 % du temps, et se reconnecte en moins de 5 min après sa relance exprès.",
+   "sli_requete": "Gatus claude-rc-connecte : [BODY].Items.connecte == true dans la variable Nomad nomad/jobs/claude-rc/etat (dernière ligne d'état de l'hôte) ; canari canari-claude-rc : relance de la tâche puis reconnexion en moins de 5 min",
+   "slo_seuil": ">= 99 % du temps vu connecté ; canari réparé en moins de 5 min",
+   "fenetre": "30 jours glissants (probation : fenêtres de 1 h et 6 h de Sloth) ; 26 h pour le canari",
+   "verificateur": "Gatus (sonde au corps claude-rc-connecte), Prometheus (copies Nomad, relances du canari), Sloth",
+   "canari": "toutes les 6 h, si aucune session n'est au travail, le job canari-claude-rc relance la tâche claude-rc (nomad alloc restart) ; l'hôte doit se revoir Connected en moins de 5 min",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Donner à Claude un pont vers le VPS (registre : « pont de Claude vers le VPS »).",
-   "mission": "Claude Code RC fait X = une session Remote Control reste ouverte sur le VPS (claude-rc.service dans tmux, avec linger) et se rouvre seule si elle tombe.",
-   "question_live": "La session Remote Control du VPS est-elle ouverte en ce moment, et le dernier canari de fermeture a-t-il été réparé seul ?",
+   "sonde_sante": "claude-rc-connecte",
+   "sonde_slo": "slo-claude-rc",
+   "raison_d_etre": "Donner aux sessions de Claude (et au pont avec Hermes) un seul hôte Remote Control, placé par Nomad, jeton dans Nomad (Ocyan 19/12 9:35 PM ET « uniquement nomad l'aura »).",
+   "mission": "Claude Code RC fait X = un seul hôte Remote Control, placé par Nomad sur une machine qui a les outils d'une session (git, ssh, Ansible), reste connecté avec le jeton rangé dans Nomad.",
+   "question_live": "L'hôte Remote Control du job Nomad claude-rc est-il vu connecté en ce moment, et la dernière relance du canari s'est-elle reconnectée seule ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, abonnement claude.ai (Remote Control), tmux, systemd utilisateur avec linger, Gatus",
+   "depend_de": "Nomad (job claude-rc, variables, API des tâches), abonnement claude.ai (Remote Control), Gatus, Prometheus, Sloth",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"claude-rc\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "nomad": "claude-rc"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "nomad": "claude-rc",
+     "groupe": "rc"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par claude-rc"
+     "sloth": [
+      [
+       "claude-rc",
+       "claude-rc-connecte"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(sum(increase(nomad_client_allocs_restart{exported_job=\"claude-rc\",task=\"claude-rc\"}[26h])) > 0) and on() count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"} == 1)",
+     "source": "max(up{job=\"nomad\"} == 1)",
+     "copies": 1
     },
     "remontee": "1h"
    }

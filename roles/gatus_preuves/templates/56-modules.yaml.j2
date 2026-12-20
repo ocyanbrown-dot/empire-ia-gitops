@@ -31,6 +31,15 @@ endpoints:
 {% for service in gatus_modules_services_nomad %}
       - "[BODY] == pat(*\"ServiceName\":\"{{ service }}\"*)"
 {% endfor %}
+  # Module 5, Remote Control de Claude Code en job Nomad (claude-rc, sans machine imposée) : la tâche « etat » du job
+  # écrit dans la variable Nomad nomad/jobs/claude-rc/etat ce que l'hôte affiche ; connecte vaut true seulement si sa
+  # dernière ligne d'état est « Connected ». Lue à adresse fixe (API de Nomad), où que l'hôte soit placé. Le canari
+  # (job canari-claude-rc) relance l'hôte et attend cette même valeur.
+  - name: claude-rc-connecte
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/var/nomad/jobs/claude-rc/etat"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].Items.connecte == true", "[BODY].Items.etat == Connected"]
   # Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp, tour) : sa propre mesure
   # prom_mcp_server_ready vaut 1 quand le transport MCP est monté. Prouve RÉPOND ; le travail se lit dans l'objectif de
   # Sloth slo/prometheus-mcp.yaml (appels d'outils réussis).
