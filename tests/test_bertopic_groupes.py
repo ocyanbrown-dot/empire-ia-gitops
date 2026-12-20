@@ -179,7 +179,7 @@ def test_deploiement_sans_machine_depuis_git(charger):
     m = charger(FLUX)
     a = m.analyser(["--deployer-nomad", "--pool", "eau"])
     p = m.plan_nomad(a)
-    assert p["nom"] == "bertopic-groupes-nomad" and p["file"] == "nomad" and p["pool"] == "eau"
+    assert p["nom"] == "bertopic-groupes-nomad" and p["file"] == "tour" and p["pool"] == "eau"
     assert p["intervalle"] == 3600 and p["concurrence"] == 1 and p["etiquettes"] == ["reprise"]
     assert p["depot"] == "https://github.com/ocyanbrown-dot/empire-ia-gitops.git" and p["branche"] == "valide"
     assert p["entree"] == FLUX + ":bertopic_groupes"
@@ -205,7 +205,8 @@ def test_pose_par_le_role_prefect_worker():
     linux = dict(zip(linux[1::2], linux[2::2]))["linux"]
     assert 'nomadVarExists "nomad/jobs/prefect-worker/linux/prefect"' in linux
     assert "LANGFUSE_SECRET_KEY={{ .LANGFUSE_SECRET_KEY.Value }}" in linux
-    assert "python3 roles/prefect_worker/files/bertopic_groupes.py --tester" in _texte("ci/verifs.sh")
+    v = _texte("ci/verifs.sh")  # [R-28] : « essai CHEMIN » joue « CHEMIN --tester » quand ce script change
+    assert "essai roles/prefect_worker/files/bertopic_groupes.py" in v or "bertopic_groupes.py --tester" in v
     assert FLUX in _texte("ci/regles/pieces_depot.txt").splitlines()
 
 

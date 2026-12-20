@@ -61,6 +61,8 @@ maillage_ip: 100.64.0.1
 # Lot 9b : le VPS prend 1 tâche Prefect à la fois (Ocyan 16/12 18:53 UTC : VPS 1, tour 4, portables 2).
 prefect_pool: eau
 prefect_file: vps
+# Registre 5 : pas de sessions_claude ici : le VPS n'a ni dépôt GitOps ni ~/relais (lu le 19/12 10:10 PM ET), et son
+# plafond de 55 % garde Hermes ; le job claude-rc n'y est donc pas placé.
 prefect_nom_worker: vps-1
 prefect_limite: 1
 prefect_unite: prefect-worker-vps.service

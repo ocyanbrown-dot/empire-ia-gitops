@@ -1,0 +1,38 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z : alertes
+# page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, fiche 277 (OpenBao, coffre des
+# secrets ; chantier ROUTE NATURELLE pièce 2, issue #643 ; Ocyan 20/12 00:42Z « il faut pas que ça rentre dans des
+# murs »).
+# Mesures publiées par le chef de Nomad (nomad/leader.go, v2.1.1) pour chaque exécution du job périodique
+# canari-openbao (OpenBao Agent : identité de charge Nomad, secret canari rendu), lues par le Prometheus de la tour (job
+# nomad, vérificateur indépendant). Une exécution = une série exported_job ; le maximum sur la fenêtre compte chaque
+# exécution une fois.
+version: prometheus/v1
+service: openbao
+labels:
+  proprietaire: ocyan
+slos:
+  - name: openbao-secret-rendu
+    objective: 99.0
+    description: >-
+      Part des exécutions du canari-openbao où l'OpenBao Agent s'est connecté avec l'identité de charge du job (JWT signé
+      par Nomad) et a rendu le secret canari, sans jeton ni clé posés à la main.
+    sli:
+      events:
+        # Une fenêtre sans exécution n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        error_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-openbao"}[{{.window}}]))) or vector(0))
+        total_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id="canari-openbao"}[{{.window}}])))
+          + (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-openbao"}[{{.window}}]))) or vector(0))) > 0
+    alerting:
+      name: SloBudgetOpenbao
+      labels:
+        objectif: openbao
+      annotations:
+        summary: 'SLO OpenBao : des jobs ne lisent plus leur secret par leur identité Nomad, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

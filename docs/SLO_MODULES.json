@@ -207,44 +207,50 @@
   },
   {
    "numero": 5,
-   "module": "Claude Code + Remote Control (claude-rc.service, tmux, linger)",
+   "module": "Claude Code + Remote Control (claude remote-control, job Nomad claude-rc, sans machine imposée)",
    "depot": "anthropics/claude-code",
    "decision": "décidé",
    "cle_sonde": "claude",
    "type": "événementiel",
-   "objectif": "Le service claude-rc est actif au moins 99 % du temps, et la session fermée exprès se rouvre en moins de 5 min.",
-   "sli_requete": "sonde à poser : claude-rc : battement Gatus poussé toutes les 5 min seulement si `systemctl --user is-active claude-rc.service` répond active et si la session tmux du service existe ; sonde à poser : canari-claude-rc : vert seulement si la session fermée par le canari est rouverte en moins de 5 min",
-   "slo_seuil": ">= 99 % des battements claude-rc reçus ; canari réparé en moins de 5 min, 1 fois par 26 h",
-   "fenetre": "7 jours glissants pour la présence ; 26 h pour le canari",
-   "verificateur": "Gatus, sondes externes claude-rc (battement 10 min) et canari-claude-rc (battement 26 h)",
-   "canari": "une fois par jour, la session tmux de claude-rc est fermée exprès ; le service doit la rouvrir en moins de 5 min, sans appel de modèle",
+   "objectif": "L'hôte Remote Control du job Nomad claude-rc est vu connecté au moins 99 % du temps, et se reconnecte en moins de 5 min après sa relance exprès.",
+   "sli_requete": "Gatus claude-rc-connecte : [BODY].Items.connecte == true dans la variable Nomad nomad/jobs/claude-rc/etat (dernière ligne d'état de l'hôte) ; canari canari-claude-rc : relance de la tâche puis reconnexion en moins de 5 min",
+   "slo_seuil": ">= 99 % du temps vu connecté ; canari réparé en moins de 5 min",
+   "fenetre": "30 jours glissants (probation : fenêtres de 1 h et 6 h de Sloth) ; 26 h pour le canari",
+   "verificateur": "Gatus (sonde au corps claude-rc-connecte), Prometheus (copies Nomad, relances du canari), Sloth",
+   "canari": "toutes les 6 h, si aucune session n'est au travail, le job canari-claude-rc relance la tâche claude-rc (nomad alloc restart) ; l'hôte doit se revoir Connected en moins de 5 min",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Donner à Claude un pont vers le VPS (registre : « pont de Claude vers le VPS »).",
-   "mission": "Claude Code RC fait X = une session Remote Control reste ouverte sur le VPS (claude-rc.service dans tmux, avec linger) et se rouvre seule si elle tombe.",
-   "question_live": "La session Remote Control du VPS est-elle ouverte en ce moment, et le dernier canari de fermeture a-t-il été réparé seul ?",
+   "sonde_sante": "claude-rc-connecte",
+   "sonde_slo": "slo-claude-rc",
+   "raison_d_etre": "Donner aux sessions de Claude (et au pont avec Hermes) un seul hôte Remote Control, placé par Nomad, jeton dans Nomad (Ocyan 19/12 9:35 PM ET « uniquement nomad l'aura »).",
+   "mission": "Claude Code RC fait X = un seul hôte Remote Control, placé par Nomad sur une machine qui a les outils d'une session (git, ssh, Ansible), reste connecté avec le jeton rangé dans Nomad.",
+   "question_live": "L'hôte Remote Control du job Nomad claude-rc est-il vu connecté en ce moment, et la dernière relance du canari s'est-elle reconnectée seule ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, abonnement claude.ai (Remote Control), tmux, systemd utilisateur avec linger, Gatus",
+   "depend_de": "Nomad (job claude-rc, variables, API des tâches), abonnement claude.ai (Remote Control), Gatus, Prometheus, Sloth",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"claude-rc\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "nomad": "claude-rc"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "nomad": "claude-rc",
+     "groupe": "rc"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"claude-rc\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par claude-rc"
+     "sloth": [
+      [
+       "claude-rc",
+       "claude-rc-connecte"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(sum(increase(nomad_client_allocs_restart{exported_job=\"claude-rc\",task=\"claude-rc\"}[26h])) > 0) and on() count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"} == 1)",
+     "source": "max(up{job=\"nomad\"} == 1)",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -2680,40 +2686,44 @@
    "cle_sonde": "battements",
    "type": "garde",
    "objectif": "100 % des battements manqués deviennent rouges avant la fin de leur intervalle plus 1 minute, et le témoin est vu rouge chaque heure.",
-   "sli_requete": "sonde à poser : canari-battement-manque ; PromQL sur le Prometheus de la tour : increase(gatus_results_total{name=\"canari-battement-manque\",success=\"false\"}[1h]) > 0",
+   "sli_requete": "Prometheus de la tour : sum(increase(gatus_results_total{name=\"canari-battement-manque\",success=\"false\"}[30m])) > 0 sur chaque pas de 30 s (objectif Sloth slo/battements.yaml) ; le témoin canari-battement-manque (heartbeat de 10 min, 57-verite.yaml) est poussé aux minutes 0, 20 et 40 par le job Nomad gatus-fonctions",
    "slo_seuil": ">= 1 échec vu sur le témoin par heure, 0 battement manqué resté vert",
    "fenetre": "1 h glissante",
-   "verificateur": "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus canari-gatus",
-   "canari": "battement témoin de 10 min poussé une fois sur deux seulement ; Gatus doit le marquer rouge à chaque manque",
+   "verificateur": "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus slo-battements et canari-battements",
+   "canari": "battement témoin canari-battement-manque de 10 min poussé une fois sur deux par le job Nomad gatus-fonctions ; Gatus doit le marquer rouge à chaque manque, et vert à chaque poussée (sonde canari-battements)",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_sante": "canari-battement-manque",
+   "sonde_slo": "slo-battements",
    "raison_d_etre": "Savoir tout de suite quand une minuterie ne bat plus (Ocyan 16/12 20:36 : « ça m'énerve… qu'on me rapporte des heures ou des jours plus tard qu'un module… était mort »).",
    "mission": "Les battements Gatus font X = chaque minuterie qui ne bat plus à temps devient rouge et envoie une alerte.",
    "question_live": "Le battement témoin manqué de la dernière heure a-t-il été vu rouge par Gatus ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus du VPS (port 8090), jeton GATUS_TOKEN, Prometheus de la tour, tunnel gatus-vers-tour",
-   "sonde_canari": "",
+   "depend_de": "Gatus du VPS (port 8090), jeton GATUS_TOKEN, job Nomad gatus-fonctions (tour), tunnel gatus-vers-tour, Prometheus de la tour",
+   "sonde_canari": "canari-battements",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gatus\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gatus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[30m]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gatus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((min_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[30m]) == 0))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-gatus"
+     "sloth": [
+      [
+       "battements",
+       "battements-temoin"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gatus\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})",
-     "copies": 1
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-battements\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battements\"})"
     },
     "remontee": "1h"
    }
@@ -4218,21 +4228,21 @@
    "decision": "décidé",
    "cle_sonde": "sondes",
    "type": "garde",
-   "objectif": "100 % des modules du registre ont une sonde à condition sur le corps, et le témoin au mauvais corps est rouge à chaque passage.",
-   "sli_requete": "sonde à poser : couverture-sondes-corps, qui lit l'API de Gatus (VPS 127.0.0.1:8090/api/v1/endpoints/statuses) et la configuration, et compte les modules de docs/REGISTRE_MODULES.md sans sonde à condition [BODY] ou battement de résultat",
-   "slo_seuil": "0 module sans sonde fonctionnelle ; témoin rouge >= 1 fois par heure",
+   "objectif": "Le nombre de fiches décidées sans sonde Gatus au corps ni battement de résultat ne remonte jamais (cliquet, oui d'Ocyan du 20/12) et descend jusqu'à 0 ; le témoin au mauvais corps est rouge à chaque passage.",
+   "sli_requete": "Prometheus de la tour : max(empire_sondes_corps_manquantes) <= min(min_over_time(empire_sondes_corps_manquantes[1h])) sur chaque pas de 30 s (objectif Sloth slo/sondes-corps.yaml) ; empire_sondes_corps_manquantes publié par le job Nomad gatus-fonctions, qui lit l'API de Gatus (/api/v1/endpoints/statuses) et le plan des sondes des fiches décidées de docs/SLO_MODULES.json",
+   "slo_seuil": "99 % des pas sans recul de la couverture ; témoin rouge >= 1 fois par heure ; compte à ramener à 0",
    "fenetre": "1 h glissante",
-   "verificateur": "Gatus, sonde externe couverture-sondes-corps, avec le Prometheus de la tour qui lit les résultats du témoin",
-   "canari": "adresse témoin qui rend 200 avec un mauvais corps, sondée toutes les 5 min ; Gatus doit la noter rouge",
+   "verificateur": "Prometheus de la tour (lit /metrics du job gatus-fonctions et de Gatus), lu par Gatus couverture-sondes-corps, slo-sondes-corps et canari-sondes-corps",
+   "canari": "temoin-corps-faux : réponse 200 au mauvais corps (vector(0) là où 1 est attendu), sondée toutes les 5 min, que Gatus doit noter rouge ; temoin-corps-bon : même condition sur le bon corps, verte (sonde canari-sondes-corps)",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_sante": "couverture-sondes-corps",
+   "sonde_slo": "slo-sondes-corps",
    "raison_d_etre": "Qu'« en service » veuille dire « fait son travail » et pas juste « vivant » (registre, une sonde par module du registre).",
    "mission": "Les sondes fonctionnelles font X = chaque module du registre a une sonde Gatus qui teste le contenu de la réponse, pas seulement le code 200.",
    "question_live": "Tous les modules du registre ont-ils en ce moment une sonde qui lit le corps de la réponse, et le témoin au mauvais corps est-il rouge ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus du VPS, registre docs/REGISTRE_MODULES.md, ansible-pull qui pose les sondes",
-   "sonde_canari": "",
+   "depend_de": "Gatus du VPS, job Nomad gatus-fonctions (tour), tunnel gatus-vers-tour, Prometheus de la tour, docs/SLO_MODULES.json",
+   "sonde_canari": "canari-sondes-corps",
    "preuve": {
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"}[1d]) == 1))",
@@ -4247,10 +4257,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par couverture-sondes-corps"
+     "sloth": [
+      [
+       "sondes-corps",
+       "sondes-corps-cliquet"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-sondes-corps\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-sondes-corps\"})"
     },
     "remontee": "1h"
    }
@@ -6334,20 +6350,20 @@
    "cle_sonde": "conftest",
    "type": "garde",
    "objectif": "100 % des commits fautifs refusés, et le témoin refusé au moins une fois par jour.",
-   "sli_requete": "API GitHub Actions : résultat de l'étape « Charte des statuts (Conftest) » du job 1 ; plus sonde à poser : canari-conftest, battement poussé seulement si Conftest refuse le commit fautif témoin",
-   "slo_seuil": ">= 1 refus du témoin par 26 h, 0 commit fautif fusionné",
-   "fenetre": "26 h glissantes",
-   "verificateur": "Gatus, sonde externe canari-conftest (battement 26 h)",
-   "canari": "commit témoin avec un statut écrit à la main et une fiche incomplète, rejoué dans la CI une fois par jour ; il doit être refusé",
+   "sli_requete": "Gatus : battement conftest-temoin (job Nomad canari-conftest, vert seulement si Conftest refuse les témoins fautifs de main) et canari-conftest (corps de la dernière passe des Barrières sur main, étape « Charte des statuts (Conftest) » comprise) ; objectif de Sloth conftest-travail (slo/conftest.yaml).",
+   "slo_seuil": ">= 1 refus des témoins par 7 h, 0 commit fautif fusionné ; conftest-travail tenu à 99 %",
+   "fenetre": "7 h glissantes pour le témoin ; 30 jours pour le budget de Sloth",
+   "verificateur": "Gatus, battement externe conftest-temoin (7 h) et sonde canari-conftest (API GitHub Actions, corps lu)",
+   "canari": "toutes les 6 h, job Nomad périodique canari-conftest : l'image officielle de Conftest rejoue contre les règles de main une fiche avec un statut écrit à la main et une mission « à définir », et une option éteinte sans décision d'Ocyan ; battement conftest-temoin vert seulement si les deux sont refusées avec le texte du refus",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-conftest",
    "raison_d_etre": "Bloquer avant les machines tout composant absent du registre, tout statut écrit à la main et toute option éteinte sans décision (Ocyan 16/12 21:45 : « Je veux tout en service avec toutes les fonctionnalités en service »).",
-   "mission": "Conftest fait X = la CI refuse chaque commit qui viole une règle OPA du dépôt.",
+   "mission": "Conftest fait X = la CI refuse chaque commit qui viole une règle OPA du dépôt, dont toute option à OFF absente de la colonne « Options décidées OFF par Ocyan » (policy/options, decide_off.yaml).",
    "question_live": "Le commit fautif témoin des 26 dernières heures a-t-il été refusé par Conftest ?",
    "proprietaire": "Ocyan",
    "depend_de": "GitHub Actions, ci/verifs.sh, règles policy/ du dépôt, docs/SLO_MODULES.json, Gatus",
-   "sonde_canari": "",
+   "sonde_canari": "conftest-temoin",
    "osquery": {
     "machines": [
      "vps",
@@ -6369,11 +6385,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-conftest"
+     "sloth": [
+      [
+       "conftest",
+       "conftest-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-conftest\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"conftest-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"conftest-temoin\"})",
      "copies": 1
     },
     "remontee": "1h"
@@ -10165,25 +10186,25 @@
   {
    "numero": 277,
    "module": "OpenBao (coffre des secrets)",
-   "depot": "openbao/openbao (★8.8k lu le 30/10, MPL-2.0, v2.7.1 du 01/10/2026, non revérifié aujourd'hui)",
+   "depot": "openbao/openbao (★9731 lu le 20/12/2026, MPL-2.0, v2.7.4 du 17/12/2026)",
    "decision": "décidé",
    "cle_sonde": "openbao",
    "type": "garde",
-   "objectif": "100 % des lectures canari justes et 100 % des lectures sans jeton refusées.",
-   "sli_requete": "sonde à poser : openbao-canari : GET /v1/sys/health (200 = descellé et actif), puis lecture du secret factice secret/canari avec un jeton de lecture seule (doit rendre la valeur) et sans jeton (doit rendre 403).",
-   "slo_seuil": "1 canari réussi par heure, 0 lecture sans jeton acceptée",
-   "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sonde openbao-canari (à poser), par le maillage",
-   "canari": "lecture du secret factice secret/canari avec et sans jeton, toutes les heures",
+   "objectif": "100 % des exécutions du canari-openbao rendent le secret canari par l'identité de charge du job, sans jeton ni clé posés à la main.",
+   "sli_requete": "nomad_nomad_job_summary_failed et _complete avec parent_id=\"canari-openbao\" (chef de Nomad, Prometheus de la tour) ; objectif de Sloth openbao-secret-rendu (slo/openbao.yaml).",
+   "slo_seuil": "99 % des exécutions du canari réussies, au moins 1 par heure",
+   "fenetre": "30 jours (budget), 1 h et 6 h (brûlure)",
+   "verificateur": "Prometheus de la tour (mesures du chef de Nomad et /v1/sys/metrics d'OpenBao), jamais OpenBao lui-même",
+   "canari": "job périodique canari-openbao (toutes les heures, :23 heure de Toronto) : OpenBao Agent, auto-auth JWT avec l'identité de charge Nomad « openbao », gabarit qui rend secret/canari",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-openbao",
    "raison_d_etre": "Garder les secrets trouvés dans un coffre ; l'index ne garde que « quel secret, où » (registre ; Ocyan 16/12 01:25 « OUI »).",
-   "mission": "OpenBao fait X = il est descellé, rend chaque secret à un jeton autorisé et refuse les autres.",
-   "question_live": "OpenBao est-il descellé, et a-t-il rendu le secret canari et refusé l'appel sans jeton dans la dernière heure ?",
+   "mission": "OpenBao fait X = il est descellé seul, garde les clés des fournisseurs et rend chaque secret au job dont l'identité de charge Nomad est acceptée par son rôle.",
+   "question_live": "OpenBao est-il descellé, et l'OpenBao Agent du canari a-t-il rendu le secret canari avec la seule identité Nomad dans la dernière heure ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, stockage d'OpenBao, clés de descellement, maillage Headscale, Gatus",
-   "sonde_canari": "",
+   "depend_de": "Nomad (job openbao, volume openbao-donnees, variable nomad/jobs/openbao, clé publique /.well-known/jwks.json), tour, maillage Headscale, Prometheus",
+   "sonde_canari": "nomad:canari-openbao",
    "osquery": {
     "machines": [
      "vps",
@@ -10194,23 +10215,26 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"openbao-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "nomad": "openbao"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"openbao-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "nomad": "openbao"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"openbao-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})"
+     "promql": "count(vault_core_unsealed{job=\"openbao\"} == 1)",
+     "source": "count(up{job=\"openbao\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par openbao-canari"
+     "sloth": [
+      [
+       "openbao",
+       "openbao-secret-rendu"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"openbao-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"openbao-canari\"})",
+     "promql": "count(max_over_time(nomad_nomad_job_summary_complete{parent_id=\"canari-openbao\"}[70m]) > 0)",
+     "source": "count(nomad_nomad_job_summary_complete)",
      "copies": 1
     },
     "remontee": "1h"
@@ -19323,36 +19347,41 @@
    "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
    "cle_sonde": "bertopic",
    "type": "cadencé",
-   "objectif": "Chaque heure, les générations Langfuse des 7 derniers jours regroupées par sens, avec le compte de chaque groupe, sans aucun appel de modèle.",
-   "sli_requete": "sonde à poser : bertopic-groupes : âge (mtime) de etat/groupes_bertopic.json de moins de 70 min, et nombre de générations lues dans Langfuse égal à celui de squelette.json",
-   "slo_seuil": ">= 1 regroupement neuf par 70 min, 0 génération oubliée",
-   "fenetre": "70 min glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe bertopic-groupes (battement 70 min)",
+   "objectif": "Chaque heure, les générations Langfuse des 7 derniers jours regroupées par sens, avec le compte de chaque groupe, sans aucun appel de modèle ; 95 % des exécutions finies en COMPLETED.",
+   "sli_requete": "prefect_flow_runs_terminal_total{flow_name=\"bertopic-groupes\"} : COMPLETED sur toutes les exécutions finies (exporteur officiel de Prefect, slo/bertopic-groupes.yaml) ; une exécution finit COMPLETED seulement si toutes les générations lues sont regroupées",
+   "slo_seuil": "0.95",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; une exécution par heure",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect), objectif Sloth bertopic-groupes-regroupe, lu par Gatus slo-bertopic-groupes",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-bertopic-groupes",
    "sonde_canari": "",
    "raison_d_etre": "Trouver les appels qui reviennent même quand leur texte change un peu, pour qu'ils deviennent du code (Ocyan 19/12 07:14Z : « il va vraiment falloir que le squelette s'étende partout »).",
    "mission": "BERTopic fait X = il range chaque appel de modèle des 7 derniers jours dans un groupe de même sens et compte chaque groupe, sans appeler de modèle.",
-   "question_live": "Le regroupement des appels a-t-il moins de 70 min, avec toutes les générations de Langfuse lues ?",
+   "question_live": "Le flux bertopic-groupes a-t-il fini en COMPLETED dans la dernière heure, toutes les générations de Langfuse lues et regroupées ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local (nomic-embed-text de la tour), Prefect et Nomad, Gatus",
+   "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local nomic-embed-text (honcho-ollama de la tour), worker Prefect linux (job Nomad prefect-worker, groupe linux, BERTopic installé par le rôle prefect_worker), clés Langfuse et jeton Gatus (variable Nomad nomad/jobs/prefect-worker/linux/prefect), exporteur de Prefect, Sloth",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"bertopic-groupes\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "promql": "count(max(prefect_flow_runs_terminal_total{flow_name=\"bertopic-groupes\"}))",
+     "source": "count(up{job=\"prefect\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "nomad": "prefect-worker",
+     "groupe": "linux"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par bertopic-groupes"
+     "sloth": [
+      [
+       "bertopic-groupes",
+       "bertopic-groupes-regroupe"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -19666,6 +19695,79 @@
      }
     ],
     "raison": "La fonctionnalité native de l'ordonnanceur déjà en service (Nomad 2.1.1) : aucun module de plus, chaque job reçoit son jeton RS256 signé par les serveurs Nomad, publié sur /.well-known/jwks.json que agentgateway (jwtAuth) sait lire ; le gabarit officiel de Nomad (template, nomadVar) donne les variables standard que les SDK OpenAI et Anthropic lisent nativement."
+   }
+  },
+  {
+   "numero": 589,
+   "module": "Répartiteur Nomad des sessions, route dorée (chaque commande Bash d'une session Claude Code part en nomad job dispatch, fichiers partagés en NFSv4)",
+   "depot": "hashicorp/nomad (v2.1.1, job paramétré et API /v1/job/<id>/dispatch) ; hook PreToolUse officiel de Claude Code (updatedInput) ; NFSv4 du noyau Linux (nfs-kernel-server et nfs-common d'Ubuntu)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 20/12 1:20 AM ET : « que toutes les tâches soient gérer par [Nomad] … et que tous les appareils soient utilisée au même niveau » ; 1:30 AM ET : « the golden road » ; 1:54 AM ET (NFS sans le VPS) : « Ça marche alors j'accepte et je donne mon consentement »",
+   "cle_sonde": "repartiteur-route-doree",
+   "type": "événementiel",
+   "objectif": "99 % des commandes Bash des sessions Claude Code partent par Nomad (nomad job dispatch), les autres tournent sur place par la route de secours, sur 30 jours.",
+   "sli_requete": "objectif Sloth repartiteur-commandes-par-nomad (slo/repartiteur.yaml) : 1 - increase(empire_repartiteur_commandes_total{route=\"secours\"}) / increase(empire_repartiteur_commandes_total), compteurs de route-nomad publiés par le capteur repartiteur-capteur (node_exporter, textfile)",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
+   "verificateur": "Prometheus de la tour (node_exporter, textfile du job system repartiteur-capteur) et Sloth ; Gatus, sonde au corps repartiteur-route-doree (requête Prometheus : processus hors Nomad = 0, battement du capteur < 120 s, commandes par Nomad dans l'heure)",
+   "canari": "à 17 et 47 min (heure de Toronto), le job périodique canari-repartiteur fait passer une commande témoin par le hook puis par Nomad et vérifie sa sortie, son code (7) et son dossier final ; empire_repartiteur_canari_ok",
+   "sens_attendu": "hausse",
+   "sonde_sante": "repartiteur-route-doree",
+   "sonde_slo": "slo-repartiteur",
+   "sonde_canari": "",
+   "raison_d_etre": "Que le travail des sessions Claude Code soit placé par Nomad sur toutes les machines au même niveau, sans mur ni refus : la commande est réécrite, jamais bloquée, et tourne sur place si Nomad ne répond pas (Ocyan 20/12, « the golden road »).",
+   "mission": "Ce module fait X = chaque commande Bash d'une session Claude Code part en nomad job dispatch (job session-commande-<origine>) sur une machine qui voit les mêmes fichiers (NFSv4 de la tour, maillage Headscale seulement, jamais le VPS).",
+   "question_live": "Dans la dernière heure, des commandes des sessions sont-elles parties par Nomad, avec 0 processus de l'outil Bash hors Nomad et un capteur vivant (< 120 s) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (job paramétré session-commande, job system repartiteur-capteur, variables nomad/jobs/repartiteur-capteur et canari-repartiteur), rôle Ansible repartiteur (hook, NFSv4), maillage Headscale, node_exporter, Prometheus de la tour, Sloth, Gatus",
+   "session": "repartiteur-sessions",
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_repartiteur_capteur_horodatage_secondes)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "demarre": {
+     "promql": "count(time() - empire_repartiteur_capteur_horodatage_secondes < 120)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "repond": {
+     "promql": "count(sum(increase(empire_repartiteur_commandes_total{route=\"nomad\"}[1h])) > 0)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "repartiteur",
+       "repartiteur-commandes-par-nomad"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(max_over_time(empire_repartiteur_canari_ok[70m]) == 1)",
+     "source": "count(node_textfile_scrape_error)",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "répartition des commandes d'un agent de code sur plusieurs machines, sans refus",
+    "concurrents": [
+     {
+      "module": "JuiceFS / SeaweedFS / CephFS (fichiers partagés)",
+      "depot": "juicedata/juicefs, seaweedfs/seaweedfs, ceph/ceph",
+      "etoiles": "lu le 20/12/2026",
+      "version": "-",
+      "note": "métadonnées et démons de plus, trop lourds pour des portables de 2 à 3 Go de RAM"
+     },
+     {
+      "module": "Syncthing / Mutagen (synchronisation)",
+      "depot": "syncthing/syncthing, mutagen-io/mutagen",
+      "etoiles": "lu le 20/12/2026",
+      "version": "-",
+      "note": "copie à retardement : une commande placée ailleurs ne voit pas l'état non synchronisé"
+     }
+    ],
+    "raison": "Fonctionnalités natives déjà en service : job paramétré de Nomad (placement spread, réserve par machine) et hook officiel de Claude Code ; NFSv4 du noyau, rien à installer d'autre que les paquets d'Ubuntu."
    }
   }
  ],

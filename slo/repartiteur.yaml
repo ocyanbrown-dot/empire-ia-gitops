@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte : docs/SLO_MODULES.json,
+# module 589 répartiteur Nomad des sessions (route dorée, issue #661 ; Ocyan 20/12 1:20 AM ET).
+version: prometheus/v1
+service: repartiteur
+labels:
+  proprietaire: ocyan
+slos:
+  # Charte, niveau 5 condition b : le travail. Le travail du répartiteur, c'est que chaque commande des sessions parte
+  # par Nomad. Erreur = commande passée par la route de secours (sur place, Nomad injoignable) ; compteurs de route-nomad
+  # publiés par le job system repartiteur-capteur (node_exporter, textfile).
+  - name: repartiteur-commandes-par-nomad
+    objective: 99.0
+    description: >-
+      Part des commandes Bash des sessions Claude Code parties par nomad job dispatch ; erreur = commande lancée sur place
+      par la route de secours.
+    sli:
+      events:
+        error_query: sum(increase(empire_repartiteur_commandes_total{route="secours"}[{{.window}}]))
+        total_query: sum(increase(empire_repartiteur_commandes_total[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetRepartiteurCommandesParNomad
+      labels:
+        objectif: repartiteur
+      annotations:
+        summary: 'SLO répartiteur : trop de commandes des sessions tournent sur place au lieu de partir par Nomad.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

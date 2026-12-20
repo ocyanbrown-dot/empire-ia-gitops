@@ -57,7 +57,12 @@ DEPOT = fuites_depot.DEPOT
 BRANCHE = fuites_depot.BRANCHE
 NOM_FLUX = "bertopic-groupes"
 NOM_NOMAD = "bertopic-groupes-nomad"
-FILE_NOMAD = "nomad"
+# contrainte : logiciel : BERTopic et scikit-learn ne sont installés que dans le Python du worker Prefect du groupe
+# linux du job Nomad prefect-worker (rôle prefect_worker, « uv tool install --with bertopic », la tour aujourd'hui) ;
+# le worker Docker et le worker Windows de l'EliteBook, qui écoutent aussi la file « nomad », n'ont ni BERTopic ni les
+# clés Langfuse : du 19/12 20:51Z au 23:51Z chaque exécution y a échoué (« clés Langfuse absentes … EliteBook840G8 »,
+# panne connue 36 de docs/erreurs_connues/prefect_worker.md). File « tour » : celle du worker linux de la tour.
+FILE_NOMAD = "tour"
 ENTREE_DEPOT = "roles/prefect_worker/files/bertopic_groupes.py:bertopic_groupes"
 INTERVALLE_S = 3600
 ETIQUETTES = ["reprise"]
@@ -74,10 +79,14 @@ RELAIS = "relais tailscale serve du rôle maillage_serve"
 CLE_GATUS = "squelette_bertopic-groupes"   # groupe squelette, nom bertopic-groupes (rôle prefect_worker, 61-bertopic)
 MODELE_VECTEURS = "nomic-embed-text"
 PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-text pour le regroupement
-LOT = 32
-CARACTERES_MAX = 6000
+# 20/12 01:20Z, tour chargée (95 %) : un lot de 32 textes de 6 000 caractères dépassait 120 s sur Ollama (CPU) et
+# l'exécution échouait. Le début du message suffit à dire son sens ; lots plus petits, délai par lot plus long.
+LOT = 16
+CARACTERES_MAX = 2000
+DELAI_LOT_S = 300
 MIN_TEXTES = 4                             # en dessous, aucun regroupement possible (PCA et HDBSCAN)
 SORTIE = os.path.join(os.path.expanduser("~"), "empire-ia", "etat")
+CACHE_VECTEURS = "vecteurs_bertopic.jsonl"   # dans le dossier de sortie de la machine qui exécute (la tour)
 ESSAIS = 2
 DELAIS_S = [60, 300]
 
@@ -183,23 +192,71 @@ def adresse_ollama(env):
     return (env.get("EMPIRE_OLLAMA_URL") or OLLAMA).rstrip("/"), None
 
 
-def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS):
-    """-> (vecteurs alignés sur textes, cause). Chaque texte unique n'est envoyé qu'une fois."""
+def cle_vecteur(texte, modele=MODELE_VECTEURS):
+    """Empreinte de ce qui est envoyé à Ollama : même modèle, même préfixe, même début de texte = même vecteur."""
+    import hashlib
+    return hashlib.sha256(("%s\n%s%s" % (modele, PREFIXE, texte[:CARACTERES_MAX])).encode("utf-8")).hexdigest()
+
+
+def lire_cache(chemin):
+    """{empreinte: vecteur} du fichier JSONL (une ligne par vecteur, la dernière gagne) ; absent ou abîmé = vide."""
+    vus = {}
+    if not chemin:
+        return vus
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            for ligne in f:
+                try:
+                    d = json.loads(ligne)
+                    vus[d["k"]] = d["v"]
+                except (ValueError, KeyError, TypeError):
+                    continue  # ligne coupée par un arrêt en cours d'écriture
+    except OSError:
+        pass
+    return vus
+
+
+def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=None):
+    """-> (vecteurs alignés sur textes, cause). Chaque texte unique n'est envoyé qu'une fois, et jamais deux fois d'une
+    heure à l'autre (squelette, FOCUS point 2 : le même appel deux fois devient gratuit) : chaque vecteur reçu est
+    ajouté tout de suite au fichier cache (JSONL), une exécution coupée garde donc ce qu'elle a déjà calculé ; à la
+    fin, le fichier est réécrit avec les seuls textes de la fenêtre de 7 jours (taille bornée)."""
     poster = poster or poster_json
     uniques = list(dict.fromkeys(textes))
-    vus = {}
-    for i in range(0, len(uniques), lot):
-        part = uniques[i:i + lot]
-        try:
-            r = poster(url.rstrip("/") + "/api/embed",
-                       {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, 120)
-        except (OSError, ValueError, http.client.HTTPException) as e:
-            return None, "vecteurs %s injoignable sur %s depuis %s (%s, lot %d ; %s, port 11434 de la tour)" % (
-                modele, url, platform.node(), type(e).__name__, i // lot + 1, RELAIS)
-        emb = r.get("embeddings") or []
-        if len(emb) != len(part):
-            return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
-        vus.update(zip(part, emb))
+    gardes = lire_cache(cache)
+    cles = {t: cle_vecteur(t, modele) for t in uniques}
+    vus = {t: gardes[cles[t]] for t in uniques if cles[t] in gardes}
+    a_faire = [t for t in uniques if t not in vus]
+    ajout = None
+    if cache and a_faire:
+        os.makedirs(os.path.dirname(cache) or ".", exist_ok=True)
+        ajout = open(cache, "a", encoding="utf-8")
+    try:
+        for i in range(0, len(a_faire), lot):
+            part = a_faire[i:i + lot]
+            try:
+                r = poster(url.rstrip("/") + "/api/embed",
+                           {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, DELAI_LOT_S)
+            except (OSError, ValueError, http.client.HTTPException) as e:
+                return None, "vecteurs %s injoignable sur %s depuis %s (%s, lot %d sur %d, %d déjà en cache ; %s, port 11434 de la tour)" % (
+                    modele, url, platform.node(), type(e).__name__, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS)
+            emb = r.get("embeddings") or []
+            if len(emb) != len(part):
+                return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
+            vus.update(zip(part, emb))
+            if ajout:
+                for t, v in zip(part, emb):
+                    ajout.write(json.dumps({"k": cles[t], "v": v}) + "\n")
+                ajout.flush()
+    finally:
+        if ajout:
+            ajout.close()
+    if cache:
+        fd, provisoire = tempfile.mkstemp(dir=os.path.dirname(cache) or ".", prefix=".vecteurs")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            for t in uniques:
+                f.write(json.dumps({"k": cles[t], "v": vus[t]}) + "\n")
+        os.replace(provisoire, cache)
     return [vus[t] for t in textes], None
 
 
@@ -349,7 +406,8 @@ def executer(env, dossier=None, lire=None, poster=None, pousser=None, fabrique=N
         if cause:
             res["causes"].append(cause)
         else:
-            calc = etapes.get("vecteurs") or (lambda t, u: vecteurs(t, u, poster=poster))
+            calc = etapes.get("vecteurs") or (lambda t, u: vecteurs(t, u, poster=poster,
+                                                                     cache=os.path.join(dossier, CACHE_VECTEURS)))
             vecs, cause = calc(textes, url)
             if cause:
                 res["causes"].append(cause)
@@ -376,7 +434,7 @@ if flow is not None:
     @task(name="vecteurs-nomic", cache_policy=NO_CACHE, persist_result=False, retries=ESSAIS,
           retry_delay_seconds=DELAIS_S)
     def vecteurs_nomic(textes, url):
-        return vecteurs(textes, url)
+        return vecteurs(textes, url, cache=os.path.join(SORTIE, CACHE_VECTEURS))
 
     # Le regroupement est l'étape longue : persisté (json), il n'est pas refait par une exécution reprise.
     @task(name="regrouper-bertopic", cache_policy=INPUTS + TASK_SOURCE + RUN_ID, cache_expiration=timedelta(hours=2),
@@ -466,7 +524,7 @@ def tester():
                 or not os.path.isfile(os.path.join(d, "groupes_bertopic.json")):
             ko.append("bout-en-bout:%s" % res["causes"])
     p = plan_nomad(analyser(["--deployer-nomad", "--pool", "eau"]))
-    if p["file"] != "nomad" or p["variables"]["env"]["EMPIRE_GATUS_URL"] != GATUS:
+    if p["file"] != "tour" or p["variables"]["env"]["EMPIRE_GATUS_URL"] != GATUS:
         ko.append("plan")
     if adresse_ollama({}) != (OLLAMA, None):
         ko.append("ollama")

@@ -31,6 +31,22 @@ endpoints:
 {% for service in gatus_modules_services_nomad %}
       - "[BODY] == pat(*\"ServiceName\":\"{{ service }}\"*)"
 {% endfor %}
+  # Module 5, Remote Control de Claude Code en job Nomad (claude-rc, sans machine imposée) : la tâche « etat » du job
+  # écrit dans la variable Nomad nomad/jobs/claude-rc/etat ce que l'hôte affiche ; connecte vaut true seulement si sa
+  # dernière ligne d'état est « Connected ». Lue à adresse fixe (API de Nomad), où que l'hôte soit placé. Le canari
+  # (job canari-claude-rc) relance l'hôte et attend cette même valeur.
+  - name: claude-rc-connecte
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/var/nomad/jobs/claude-rc/etat"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].Items.connecte == true", "[BODY].Items.etat == Connected"]
+  # Relayeur des sessions de la tour (job Nomad relayeur, issue #670) : chaque passage écrit nomad/jobs/relayeur/etat ;
+  # ok vaut false si la dernière session relancée a fini sur une erreur ou une limite d'usage. Prouve RÉPOND.
+  - name: relayeur
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/var/nomad/jobs/relayeur/etat"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].Items.ok == true"]
   # Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp, tour) : sa propre mesure
   # prom_mcp_server_ready vaut 1 quand le transport MCP est monté. Prouve RÉPOND ; le travail se lit dans l'objectif de
   # Sloth slo/prometheus-mcp.yaml (appels d'outils réussis).
@@ -39,6 +55,15 @@ endpoints:
     url: "{{ gatus_modules_prometheus_mcp_url }}/metrics"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY] == pat(*prom_mcp_server_ready 1*)"]
+  # Module 589, répartiteur Nomad des sessions (route dorée, issue #661) : sonde au corps, lue dans Prometheus de la tour.
+  # 1 seulement si 0 processus de l'outil Bash des sessions tourne hors Nomad, si le capteur a battu il y a moins de
+  # 120 s et si des commandes sont vraiment parties par Nomad dans l'heure (le travail, pas la réponse).
+{% set repartiteur_q = '(max(empire_repartiteur_processus_hors_nomad) == bool 0) * (time() - max(empire_repartiteur_capteur_horodatage_secondes) < bool 120) * (sum(increase(empire_repartiteur_commandes_total{route="nomad"}[1h])) > bool 0)' %}
+  - name: repartiteur-route-doree
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query={{ repartiteur_q | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
 {% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
   # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
   # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.
@@ -49,3 +74,9 @@ endpoints:
     interval: 15m
     conditions: ["[STATUS] == 200", "[BODY].total_count > 0", "[BODY].workflow_runs[0].conclusion == success"]
 {% endfor %}
+external-endpoints:
+  # Module 158, Conftest : battement du job Nomad canari-conftest (toutes les 6 h, heure de Toronto). success=true
+  # seulement si Conftest refuse les deux témoins fautifs de main (statut écrit à la main et fiche incomplète ; option
+  # éteinte sans décision d'Ocyan) avec le texte du refus lu ; sinon rouge tout de suite avec la raison. 7 h sans
+  # battement = rouge.
+  - {name: conftest-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}

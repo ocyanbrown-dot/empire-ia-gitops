@@ -4,6 +4,8 @@
 # change un fichier de .github/workflows (permission « workflows » qu'aucun jeton d'Actions ne peut recevoir).
 # Une nouvelle vérification s'ajoute donc dans ce fichier : le workflow ne change pas, « valide » avance seule.
 # Usage : bash ci/verifs.sh conftest|budget_bascule|promtool
+# Chaque vérification ne joue que sur les fichiers changés (TOUCHES, COMPLET, BASE lus par ci/a_verifier.py ; Ocyan
+# 20/12 18:39Z, [R-28]). Sans TOUCHES (essai local), tout est vérifié, comme avant.
 set -euo pipefail
 
 CONFTEST_VERSION="0.71.0"        # open-policy-agent/conftest
@@ -13,47 +15,87 @@ AGENTGATEWAY_SHA256="69ed119d794b772eaeab84e7384043a8557c3b336c7a1988284ad682549
 
 d=$(mktemp -d)
 
+A="python3 ci/a_verifier.py"
+doit() { $A doit "$@"; }
+cibles() { $A cibles "$@"; }
+
+ct() {
+  # Conftest téléchargé une seule fois, au premier besoin (une PR qui ne touche aucune politique ne le télécharge pas).
+  if [ ! -x "$d/conftest" ]; then
+    local base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+    local f="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+    curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
+    curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
+    (cd "$d" && grep " $f$" checksums.txt | sha256sum -c -)
+    tar -xzf "$d/$f" -C "$d" conftest
+  fi
+  "$d/conftest" "$@"
+}
+
+essai() {
+  # Essai « --tester » d'un script, seulement si ce script a changé (chaque module se vérifie lui-même).
+  if doit "$1"; then python3 "$1" --tester; fi
+}
+
 conftest() {
+  # Ocyan 20/12 18:39Z ([R-28]) : « le module se revérifie lui-même une seule fois et c'est terminé ». Chaque
+  # vérification ne joue que sur les fichiers changés (ci/a_verifier.py) ; tout seulement en fin de chapitre.
+  local f
   # Charte des statuts (Conftest) : fiche SLO incomplète ou statut écrit à la main = rouge.
-  local base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
-  local f="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
-  curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
-  curl -sSfL --retry 4 -o "$d/checksums.txt" "$base/checksums.txt"
-  (cd "$d" && grep " $f$" checksums.txt | sha256sum -c -)
-  tar -xzf "$d/$f" -C "$d" conftest
-  "$d/conftest" test --policy policy/slo slo/*.yaml
-  "$d/conftest" test --policy policy/registre docs/SLO_MODULES.json
-  # Issue #45 : un module décidé sans fiche complète doit être refusé (échantillon fautif tiré du vrai registre).
-  python3 - "$d/fiche_fautive.json" <<'PY'
+  f=$(cibles 'slo/*.yaml' -- 'policy/slo/*')
+  if [ -n "$f" ]; then ct test --policy policy/slo $f; fi
+  if doit docs/SLO_MODULES.json 'policy/registre/*'; then
+    # Seulement les fiches nouvelles ou changées (toutes si la politique du registre change).
+    $A fiches "$d/fiches.json"
+    ct test --policy policy/registre "$d/fiches.json"
+  fi
+  if doit 'policy/registre/*'; then
+    # Issue #45 : un module décidé sans fiche complète doit être refusé (échantillon fautif tiré du vrai registre).
+    python3 - "$d/fiche_fautive.json" <<'PY'
 import json,sys
 m=[m for m in json.load(open("docs/SLO_MODULES.json",encoding="utf-8"))["modules"] if m["decision"]=="décidé"][0]
 json.dump({"modules":[dict(m,mission="à définir")]},open(sys.argv[1],"w",encoding="utf-8"),ensure_ascii=False)
 PY
-  if "$d/conftest" test --policy policy/registre "$d/fiche_fautive.json" >/dev/null 2>&1; then
-    echo "::error title=fiche incomplète acceptée::policy/registre laisse passer un module décidé sans mission"; return 1
+    if ct test --policy policy/registre "$d/fiche_fautive.json" >/dev/null 2>&1; then
+      echo "::error title=fiche incomplète acceptée::policy/registre laisse passer un module décidé sans mission"; return 1
+    fi
+  fi
+  # Module 158 (Ocyan 16/12 21:45, 19/12 19:28 heure de Toronto « tout est activé sauf les fonctionnalités que j'ai
+  # vraiment dit qu'on gardait à off ») : option OFF absente de la colonne « Options décidées OFF par Ocyan » = rouge.
+  python3 outils/options_off.py --tester
+  python3 outils/options_off.py --verifier
+  python3 outils/options_off.py --cliquet
+  python3 outils/options_off.py --entree "$d/options.json"
+  "$d/conftest" test --policy policy/options "$d/options.json"
+  python3 outils/options_off.py --temoin "$d/options_temoin.json"
+  if "$d/conftest" test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
+    echo "::error title=option OFF non décidée acceptée::policy/options laisse passer une option éteinte sans décision d'Ocyan"; return 1
   fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
-  "$d/conftest" test --policy policy/eau roles/*/tasks/*.yml site.yml
-  python3 roles/ansible_pull/files/suivi_pieces.py --tester
-  python3 roles/coordination_github/files/questions_ocyan.py --tester
-  python3 roles/coordination_github/files/appel_mcp.py --tester
-  python3 roles/ansible_pull/files/roles_a_jouer.py --tester
+  f=$(cibles 'roles/*/tasks/*.yml' site.yml -- 'policy/eau/*')
+  if [ -n "$f" ]; then ct test --policy policy/eau $f; fi
+  essai roles/ansible_pull/files/suivi_pieces.py
+  essai roles/coordination_github/files/questions_ocyan.py
+  essai roles/coordination_github/files/appel_mcp.py
+  essai roles/ansible_pull/files/roles_a_jouer.py
   # Ocyan 18/12 14:18Z « je veux des vraies preuves » ([F-16]) : une PR qui change du code apporte un test pytest
   # rouge sur main puis vert sur la tête (skills tdd et diagnosing-bugs). Canari d'abord : 6 PR fabriquées.
-  python3 ci/preuve_rouge_vert.py --tester
-  python3 ci/preuve_rouge_vert.py pr
-  python3 ci/unite_tour_essai.py
+  essai ci/preuve_rouge_vert.py
+  python3 ci/preuve_rouge_vert.py pr  # lit le diff de la PR elle-même
+  if doit ci/unite_tour_essai.py 'roles/ansible_pull_tour/*'; then python3 ci/unite_tour_essai.py; fi
   jamais_tout
   # 18/12 : code 2 de la tour, un essai lancé sur le VPS avec un chemin du contrôleur (role_path).
-  python3 ci/chemins_controleur.py --tester
-  python3 ci/chemins_controleur.py
-  python3 roles/production_flux/files/squelette.py --tester
-  python3 roles/production_flux/files/appels_repetes.py --tester
+  essai ci/chemins_controleur.py
+  f=$(cibles 'roles/*/tasks/*.yml' 'roles/*/handlers/*.yml' 'taches/*.yml' site.yml -- ci/chemins_controleur.py)
+  if [ -n "$f" ]; then python3 ci/chemins_controleur.py $f; fi
+  essai roles/production_flux/files/squelette.py
+  essai roles/production_flux/files/appels_repetes.py
   # Registre 584, BERTopic (FOCUS point 2) : regroupement des appels répétés sans LLM, essai sans réseau ni BERTopic.
-  python3 roles/prefect_worker/files/bertopic_groupes.py --tester
-  python3 roles/hermes_plugins/files/canari/canari_final_kanban.py --tester
-  python3 roles/passage_litellm/files/preuve_passage.py --tester
+  essai roles/prefect_worker/files/bertopic_groupes.py
+  essai roles/hermes_plugins/files/canari/canari_final_kanban.py
+  essai roles/passage_litellm/files/preuve_passage.py
   # RAPPELS 4 (Ocyan 17/12 18:53Z) : tant que le rappel est ouvert, le répartiteur kanban de Hermes reste à max_spawn 0.
+  if doit docs/RAPPELS.md roles/hermes_config/defaults/main.yml; then
   python3 - <<'PY'
 import re,sys
 r=open("docs/RAPPELS.md",encoding="utf-8").read()
@@ -69,8 +111,10 @@ if ouvert and not ("*claude*--cloud*" in deny and "*claude-tache*lancer*" in den
     sys.exit("FAUX RAPPELS 4 ouvert mais approvals.deny ne bloque pas claude --cloud et claude-tache lancer")
 print("PAUSE_KANBAN_OK" if ouvert else "PAUSE_KANBAN_LEVEE")
 PY
+  fi
   # Issue #35 (17/12) : gatus_pointer.sh (fichier du VPS, hors dépôt) poste sur battements_<nom>, sauf la chaîne des Reels.
   # Une sonde que le dépôt pointe par ce pointeur mais déclarée dans un autre group reste rouge à vie (404) : refusée ici.
+  if $A contient 'gatus_pointer|pointeur|POINTEUR|group: *[A-Za-z0-9_-]+, *token:'; then
   python3 - <<'PY'
 import glob,re,sys
 decl={}
@@ -91,43 +135,58 @@ faux=sorted("%s (group %s, %s)" % (n,decl[n][0],decl[n][1]) for n in pointes if 
 if faux: sys.exit("FAUX sondes pointées par gatus_pointer.sh hors du group battements : "+" ; ".join(faux))
 print("POINTEUR_GROUPES_OK %d sondes pointées" % len(pointes))
 PY
+  fi
   # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
-  # est refusée ; chaque test statique est joué ; chaque échantillon volontairement fautif doit être refusé.
-  "$d/conftest" test --policy policy/hermes_vps site.yml
+  # est refusée ; chaque test statique dont les fichiers ont changé est joué ; chaque échantillon volontairement fautif
+  # doit être refusé (quand une règle ou une politique change).
+  if doit site.yml 'policy/hermes_vps/*'; then ct test --policy policy/hermes_vps site.yml; fi
   # Plugins de Hermes (Ocyan 19/12 16:01Z) : catalogue officiel ou pièce maison citée par son issue ; un témoin avec un
   # plugin du palier community doit être refusé.
-  "$d/conftest" test --policy policy/hermes_plugins roles/hermes_config/defaults/main.yml
-  printf 'hermes_plugins_paliers_admis: [official, verified]\nhermes_plugins_actifs:\n  - {nom: temoin, origine: "catalog:community"}\n' > "$d/temoin_plugins.yml"
-  if "$d/conftest" test --policy policy/hermes_plugins "$d/temoin_plugins.yml" >/dev/null 2>&1; then
-    echo "::error title=échantillon fautif accepté::plugin community passe policy/hermes_plugins : la politique ne teste rien"; return 1
+  if doit roles/hermes_config/defaults/main.yml 'policy/hermes_plugins/*'; then
+    ct test --policy policy/hermes_plugins roles/hermes_config/defaults/main.yml
   fi
-  python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
-  "$d/conftest" test --policy policy/regles "$d/regles.json"
-  # Une seule version de chaque règle (Ocyan 19/12 19:10Z, [F-32]) : aucun ancien plafond du VPS dans les documents.
-  "$d/conftest" test --policy policy/docs "$d/regles.json"
+  if doit 'policy/hermes_plugins/*'; then
+    printf 'hermes_plugins_paliers_admis: [official, verified]\nhermes_plugins_actifs:\n  - {nom: temoin, origine: "catalog:community"}\n' > "$d/temoin_plugins.yml"
+    if ct test --policy policy/hermes_plugins "$d/temoin_plugins.yml" >/dev/null 2>&1; then
+      echo "::error title=échantillon fautif accepté::plugin community passe policy/hermes_plugins : la politique ne teste rien"; return 1
+    fi
+  fi
+  if doit 'docs/*' CLAUDE.md AGENTS.md 'ci/regles/*' 'policy/regles/*' 'policy/docs/*'; then
+    python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
+    ct test --policy policy/regles "$d/regles.json"
+    # Une seule version de chaque règle (Ocyan 19/12 19:10Z, [F-32]) : aucun ancien plafond du VPS dans les documents.
+    ct test --policy policy/docs "$d/regles.json"
+  fi
   python3 ci/regles/regles.py verifier
-  python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"
+  mkdir -p "$d/fautifs"
+  if doit 'ci/regles/*' 'policy/*'; then python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"; fi
   # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).
-  python3 roles/graphiti_tour/files/preuve_graphiti.py --tester
+  essai roles/graphiti_tour/files/preuve_graphiti.py
   # Maillage (Issue #37 point d) : aucune adresse publique d'un appareil dans la config, on joint par le nom du maillage.
-  python3 ci/maillage_adresses.py --sortie "$d/adresses.json" --fautif "$d/fautifs"
-  "$d/conftest" test --policy policy/maillage "$d/adresses.json"
+  f=$(cibles site.yml 'group_vars/*' 'host_vars/*' 'inventory/*' 'nomad/*' 'roles/*' -- ci/maillage_adresses.py 'policy/maillage/*')
+  if [ -n "$f" ]; then
+    python3 ci/maillage_adresses.py --sortie "$d/adresses.json" --fautif "$d/fautifs" $f
+    ct test --policy policy/maillage "$d/adresses.json"
+  fi
   local a
-  for a in "$d"/fautifs/*.attendu; do refuse "$a"; done
+  for a in "$d"/fautifs/*.attendu; do if [ -e "$a" ]; then refuse "$a"; fi; done
+  return 0
 }
 
 jamais_tout() {
   # Ocyan 18/12 07:53Z : « Plus de relecture de tous les modules. C'est terminé » (docs/RAPPELS.md [R-06]). Rouge si une
   # unité lance site.yml sans « -e gitops_passage=rapide » ni étiquettes (--tags), si « complet » revient comme passage, ou si roles_a_jouer.py
   # peut encore répondre TOUT.
-  local f l ko=0
-  for f in roles/*/templates/*.service.j2; do
+  # Seulement les fichiers changés ([R-28]) ; tous en fin de chapitre ou quand cette garde elle-même change.
+  local f l ko=0 g
+  for f in $(cibles 'roles/*/templates/*.service.j2' -- roles/ansible_pull/files/roles_a_jouer.py); do
     while IFS= read -r l; do
       case "$l" in *"site.yml"*) grep -qE -- "-e gitops_passage=rapide|--tags [a-z_]" <<<"$l" || {
         echo "::error title=relecture de tous les modules::$f lance site.yml sans -e gitops_passage=rapide ni --tags"; ko=1; } ;; esac
     done < <(grep -E -- "ansible-(pull|playbook) " "$f")
   done
-  if grep -rnE -- "gitops_passage=complet|P=complet|default\('complet'\)" roles site.yml taches; then
+  g=$(cibles 'roles/*' site.yml 'taches/*' -- roles/ansible_pull/files/roles_a_jouer.py)
+  if [ -n "$g" ] && grep -nE -- "gitops_passage=complet|P=complet|default\('complet'\)" $g; then
     echo "::error title=relecture de tous les modules::passage complet encore présent"; ko=1
   fi
   if grep -nE -- "return \[\"TOUT\"\]|print\(\"TOUT\"\)" roles/ansible_pull/files/roles_a_jouer.py; then
@@ -171,34 +230,46 @@ budget_bascule() {
 
 promtool() {
   # Règles d'alerte anti-glissement testées par promtool (outil officiel de Prometheus), avant toute machine.
+  # [R-28] (Ocyan 20/12 18:39Z) : seulement les règles dont la source a changé et les tests qui les lisent ou qui ont
+  # changé eux-mêmes (plan de ci/a_verifier.py) ; tout en fin de chapitre.
+  local P_VERITE P_NIVEAUX P_SLOTH P_TESTS
+  eval "$($A promtool)"
+  if [ "$P_VERITE$P_NIVEAUX" = 00 ] && [ -z "$P_SLOTH$P_TESTS" ]; then echo "PROMTOOL rien à vérifier"; return 0; fi
   local f="prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
   local base="https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}"
   curl -sSfL --retry 4 -o "$d/$f" "$base/$f"
   curl -sSfL --retry 4 -o "$d/sha256sums.txt" "$base/sha256sums.txt"
   (cd "$d" && grep " $f$" sha256sums.txt | sha256sum -c -)
   tar -xzf "$d/$f" -C "$d" --strip-components=1 "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
-  python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
-    > /tmp/regles_verite.yml
-  "$d/promtool" check rules /tmp/regles_verite.yml
-  # Charte v2 (issue #238) : règles des niveaux rendues depuis les fiches (comme Ansible : trim_blocks), vérifiées, puis
-  # testées avec les autres (outils/tests_prometheus/niveaux.yml : modules 20 et 290, illisible, remontée, descente).
-  python3 -c "import json,jinja2,sys;sys.stdout.write(jinja2.Environment(trim_blocks=True).from_string(open('roles/verite/templates/regles_niveaux.yml.j2').read()).render(verite_fiches=json.load(open('docs/SLO_MODULES.json'))['modules']))" \
-    > /tmp/regles_niveaux.yml
-  "$d/promtool" check rules /tmp/regles_niveaux.yml
-  # Sloth natif (oui d'Ocyan 18/12 18:13Z) : objectifs validés, compilés avec leurs alertes page et ticket, règles
-  # vérifiées par promtool et alertes de l'eau testées (outils/tests_prometheus/sloth_eau.yml).
-  local sv sb
-  sv=$(python3 -c "import yaml;print(yaml.safe_load(open('roles/verite/defaults/main.yml'))['sloth_version'])")
-  sb="https://github.com/slok/sloth/releases/download/${sv}"
-  curl -sSfL --retry 4 -o "$d/sloth-linux-amd64" "$sb/sloth-linux-amd64"
-  curl -sSfL --retry 4 -o "$d/sloth-checksums.txt" "$sb/checksums.txt"
-  (cd "$d" && grep " sloth-linux-amd64$" sloth-checksums.txt | sha256sum -c -)
-  chmod +x "$d/sloth-linux-amd64"
-  "$d/sloth-linux-amd64" validate --no-log -i slo -n '\.yaml$'
-  rm -rf /tmp/regles_sloth && mkdir -p /tmp/regles_sloth
-  "$d/sloth-linux-amd64" generate --no-log -i slo -n '\.yaml$' -o /tmp/regles_sloth
-  "$d/promtool" check rules /tmp/regles_sloth/*.yaml
-  "$d/promtool" test rules outils/tests_prometheus/*.yml
+  if [ "$P_VERITE" = 1 ]; then
+    python3 -c "import jinja2,sys;sys.stdout.write(jinja2.Template(open('roles/verite/templates/regles_verite.yml.j2').read()).render())" \
+      > /tmp/regles_verite.yml
+    "$d/promtool" check rules /tmp/regles_verite.yml
+  fi
+  if [ "$P_NIVEAUX" = 1 ]; then
+    # Charte v2 (issue #238) : règles des niveaux rendues depuis les fiches (comme Ansible : trim_blocks), vérifiées,
+    # puis testées (outils/tests_prometheus/niveaux.yml : modules 20 et 290, illisible, remontée, descente).
+    python3 -c "import json,jinja2,sys;sys.stdout.write(jinja2.Environment(trim_blocks=True).from_string(open('roles/verite/templates/regles_niveaux.yml.j2').read()).render(verite_fiches=json.load(open('docs/SLO_MODULES.json'))['modules']))" \
+      > /tmp/regles_niveaux.yml
+    "$d/promtool" check rules /tmp/regles_niveaux.yml
+  fi
+  if [ -n "$P_SLOTH" ]; then
+    # Sloth natif (oui d'Ocyan 18/12 18:13Z) : objectifs changés validés, compilés avec leurs alertes page et ticket,
+    # règles vérifiées par promtool.
+    local sv sb noms
+    sv=$(python3 -c "import yaml;print(yaml.safe_load(open('roles/verite/defaults/main.yml'))['sloth_version'])")
+    sb="https://github.com/slok/sloth/releases/download/${sv}"
+    curl -sSfL --retry 4 -o "$d/sloth-linux-amd64" "$sb/sloth-linux-amd64"
+    curl -sSfL --retry 4 -o "$d/sloth-checksums.txt" "$sb/checksums.txt"
+    (cd "$d" && grep " sloth-linux-amd64$" sloth-checksums.txt | sha256sum -c -)
+    chmod +x "$d/sloth-linux-amd64"
+    noms=$(for s in $P_SLOTH; do basename "$s" .yaml; done | sed 's/[.]/[.]/g' | paste -sd'|')
+    "$d/sloth-linux-amd64" validate --no-log -i slo -n "(^|/)($noms)\.yaml$"
+    rm -rf /tmp/regles_sloth && mkdir -p /tmp/regles_sloth
+    "$d/sloth-linux-amd64" generate --no-log -i slo -n "(^|/)($noms)\.yaml$" -o /tmp/regles_sloth
+    "$d/promtool" check rules /tmp/regles_sloth/*.yaml
+  fi
+  if [ -n "$P_TESTS" ]; then "$d/promtool" test rules $P_TESTS; fi
 }
 
 case "${1:-}" in
