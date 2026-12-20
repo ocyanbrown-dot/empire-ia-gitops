@@ -6,6 +6,11 @@
 # 2. couvercle fermé sur le secteur : le portable reste allumé (sinon il s'endort et Nomad le perd).
 # 19/12 21:30Z (portable1 neuf) : Ubuntu Server ne crée pas logind.conf.d ; copy ne crée pas le dossier parent (CAPA,
 # règle dossier_systemd_cree).
+- name: Fuseau d'Ocyan, le même sur tous les appareils (fuseau_systeme)
+  community.general.timezone:
+    name: "{{ fuseau_systeme }}"
+  become: true
+
 - name: Dossier des compléments de logind
   ansible.builtin.file:
     path: /etc/systemd/logind.conf.d

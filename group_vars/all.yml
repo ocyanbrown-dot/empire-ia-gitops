@@ -1,6 +1,10 @@
 ---
 utilisateur: godadmin
 dossier_empire: "/home/{{ utilisateur }}/empire-ia"
+# Fuseau de tous les appareils (Ocyan 19/12 19:53 ET : « tous les appareils du système soit sur le même fuseau que moi.
+# sinon ça porte à confusion »). VPS, tour, WSL2 et Windows de l'EliteBook l'avaient déjà le 20/12 00:55Z ; posé sur les
+# portables Ubuntu par alimentation_portable. Prometheus garde l'UTC en interne (format de ses séries), sans effet ici.
+fuseau_systeme: America/Toronto
 
 # Maillage privé (réseau entre tous les appareils, peu importe où ils sont)
 maillage_url: "http://10.77.0.1:8080"   # Headscale 0.29.8 déjà en service (lu le 15/12, etat/maillage.json)
