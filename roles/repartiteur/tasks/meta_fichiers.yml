@@ -1,0 +1,21 @@
+---
+# Métadonnée dynamique officielle de Nomad (nomad node meta apply), posée depuis le contrôleur seulement si elle diffère.
+- name: "Méta Nomad dynamique posée si elle diffère : {{ repartiteur_meta_cle | default('fichiers_sessions') }}"
+  ansible.builtin.shell: |
+    set -o pipefail
+    a={{ repartiteur_nomad | quote }}
+    c={{ repartiteur_meta_cle | default('fichiers_sessions') | quote }}
+    id=$(timeout 20 nomad node status -address="$a" -quiet -filter 'Name == "{{ repartiteur_meta_noeud }}"')
+    case "$id" in ""|No*) echo absent; exit 0 ;; esac  # « No nodes registered » quand le nom est inconnu
+    v=$(timeout 20 nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
+    print((json.load(sys.stdin).get("Dynamic") or {}).get(sys.argv[1], ""), end="")' "$c")
+    [ "$v" = {{ repartiteur_meta_valeur | quote }} ] && { echo deja; exit 0; }
+    timeout 20 nomad node meta apply -address="$a" -node-id "$id" "$c"={{ repartiteur_meta_valeur | quote }} && echo pose
+  args:
+    executable: /bin/bash
+  register: repartiteur_meta
+  changed_when: "'pose' in repartiteur_meta.stdout"
+  delegate_to: localhost
+  become: false
+  timeout: 90
+  when: not ansible_check_mode

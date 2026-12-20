@@ -1285,6 +1285,19 @@
              ~ (jobs_a_basculer | difference(jobs_qui_servent) | join(', ') or 'aucun') }}
       when: not ansible_check_mode
 
+# Répartiteur Nomad des sessions, route dorée (issue #661, Ocyan 20/12 1:20 AM ET, consentement NFS 1:54 AM ET) : après le
+# play « Jobs Nomad » (session-commande, capteur, canari soumis). Tour : route-nomad, hook PreToolUse dans les réglages de
+# chaque session, variables Nomad, serveur NFSv4 de /home/godadmin vers le maillage. Clients (repartiteur_clients) :
+# montage NFSv4, puis méta fichiers_sessions quand les fichiers sont vus. Jamais le VPS. Un client éteint ou sans adresse
+# du maillage (portable4) ne bloque rien. sudo des portables : Ocyan tape son mot de passe à l'invite de -K.
+- name: Répartiteur Nomad des sessions (route dorée, fichiers partagés en NFSv4 par le maillage)
+  hosts: "tour:repartiteur_clients:!vps"
+  gather_facts: false
+  ignore_unreachable: true
+  tags: [repartiteur]
+  roles:
+    - repartiteur
+
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
 # Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).
 # Play à part, rôle dans block/rescue (ADR 0014) : ce play n'a qu'un hôte, la tour. Sans rescue, son échec faisait tomber

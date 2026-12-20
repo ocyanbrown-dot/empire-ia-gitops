@@ -38,10 +38,10 @@
 # Sonde au corps (fiche 5, Gatus 108) : la tâche « etat » écrit dans la variable Nomad nomad/jobs/claude-rc/etat
 # connecte=true seulement si la dernière ligne d'état de Remote Control est « Connected ». Gatus lit [BODY].Items.connecte.
 locals {
-  # Version figée (même version que la tour au 19/12) ; somme de manifest.json de la release, plateforme linux-x64.
-  claude_version = "2.1.337"
-  claude_sha256_version = "2.1.337"
-  claude_sha256  = "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282"
+  # Version figée (2.1.353 le 20/12 : corrige le refus du mode auto après un hook qui réécrit l'appel, module 589) ; somme de manifest.json de la release, plateforme linux-x64.
+  claude_version = "2.1.353"
+  claude_sha256_version = "2.1.353"
+  claude_sha256  = "6c8bbf41f69362e84ab62bfc261cd6d191de8c8c004fe4c4a93774e4c08df399"
   claude_dist    = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases"
 }
 
@@ -237,8 +237,9 @@ job "claude-rc" {
 
         - Pont avec Hermes (rôle Claude Duet) : ses consignes sont dans ~/duet/CLAUDE.md du VPS. Sur le VPS
           (hostname srv1928513) : `cd ~/duet`. Ailleurs : `ssh vps`, puis `cd ~/duet`.
-        - Dépôt GitOps : ~/empire-ia-gitops (travailler dans un git worktree à soi). Push, issues et PR : par le VPS,
-          où gh est connecté.
+        - Dépôt GitOps : ~/empire-ia-gitops (travailler dans un git worktree à soi, créé dans ~/travail/wt-<module> :
+          seul ~/travail est vu des autres machines, une commande lancée ailleurs reste sur la tour). Push, issues et PR :
+          par le VPS, où gh est connecté (route-nomad garde ces commandes sur la tour).
         - Ansible : /opt/empire-ansible/bin, collections dans ANSIBLE_COLLECTIONS_PATH.
         - Notes entre sessions : ~/relais/. Heures données à Ocyan : heure de Toronto.
         EOT
@@ -301,6 +302,11 @@ job "claude-rc" {
         install -d "$HOME/.claude/projects/-home-godadmin/memory" "$HOME/.claude/projects/-home-godadmin-sessions"
         [ -e "$HOME/.claude/projects/-home-godadmin-sessions/memory" ] || ln -s ../-home-godadmin/memory "$HOME/.claude/projects/-home-godadmin-sessions/memory"
         install -m 0644 "$NOMAD_TASK_DIR/CLAUDE.md" "$D/CLAUDE.md"
+        # Répartiteur (#661) : le dossier temporaire des sessions vit dans ~/.cache/claude-tmp, vu aux mêmes chemins par
+        # chaque commande que Nomad place sur une autre machine (lien vers ~/travail/claude-tmp, seul ~/travail est en NFSv4,
+        # Ocyan 20/12 2:45 AM ET) ; /tmp/claude-<uid> du chroot y pointe.
+        install -d -m 0700 "$HOME/.cache/claude-tmp"
+        [ -e "/tmp/claude-$(id -u)" ] || ln -s "$HOME/.cache/claude-tmp" "/tmp/claude-$(id -u)"
         cd "$D"
         exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN "$B" remote-control \
           --permission-mode bypassPermissions --spawn same-dir --capacity 6

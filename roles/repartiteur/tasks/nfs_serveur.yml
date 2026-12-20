@@ -1,0 +1,120 @@
+---
+- name: Clients NFS autorisés (maillage_ip connue, jamais une machine interdite)
+  ansible.builtin.set_fact:
+    repartiteur_clients_ip: >-
+      {{ groups['repartiteur_clients'] | default([]) | reject('in', repartiteur_interdits)
+         | map('extract', hostvars) | selectattr('maillage_ip', 'defined') | map(attribute='maillage_ip')
+         | reject('equalto', hostvars['vps']['maillage_ip'] | default('')) | list }}
+
+- name: Paquet officiel du serveur NFS (nfs-kernel-server)
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+    state: present
+    cache_valid_time: 86400
+  become: true
+
+- name: Dossier de travail partagé (~/travail, le seul exporté)
+  ansible.builtin.file:
+    path: "{{ repartiteur_travail }}"
+    state: directory
+    mode: "0750"
+  become: true
+  become_user: godadmin
+
+# Déplacement dans le même système de fichiers (mv = renommage : les fichiers ouverts et les dossiers courants des
+# processus restent valides), puis lien à l'ancien chemin. Rien n'est supprimé : un chemin déjà lien est laissé, un nom
+# déjà pris dans ~/travail arrête le déplacement de cet élément (signalé, jamais écrasé).
+- name: Sessions, relais, dossier temporaire et clone GitOps déplacés dans ~/travail (lien à l'ancien chemin)
+  ansible.builtin.shell: |
+    set -eu
+    src=/home/godadmin/{{ item }}; dst={{ repartiteur_travail }}/{{ item | basename }}
+    if [ -L "$src" ]; then echo deja; exit 0; fi
+    if [ ! -e "$src" ]; then mkdir -p "$dst"; ln -s "$dst" "$src"; echo pose; exit 0; fi
+    if [ -e "$dst" ]; then echo "conflit : $dst existe déjà, $src laissé en place" >&2; exit 3; fi
+    mv "$src" "$dst" && ln -s "$dst" "$src" && echo pose
+  args:
+    executable: /bin/bash
+  loop: "{{ repartiteur_travail_deplaces }}"
+  register: repartiteur_deplaces
+  changed_when: "'pose' in repartiteur_deplaces.stdout"
+  failed_when: repartiteur_deplaces.rc not in [0]
+  become: true
+  become_user: godadmin
+
+# Claude Code nomme le dossier d'un projet d'après le chemin réel de la session : ~/sessions devient
+# ~/travail/sessions. Le nouveau nom pointe vers l'ancien dossier (historique, mémoire) : rien n'est perdu à la relance.
+- name: Projets Claude Code de ~/travail/sessions = ceux de ~/sessions (mémoire et historique gardés)
+  ansible.builtin.file:
+    src: "{{ item }}/projects/-home-godadmin-sessions"
+    dest: "{{ item }}/projects/{{ (repartiteur_travail ~ '/sessions') | replace('/', '-') }}"
+    state: link
+    force: false
+  loop: [/home/godadmin/.claude-rc, /home/godadmin/.claude]
+  failed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Dossier temporaire des sessions dans le dossier exporté
+  ansible.builtin.file:
+    path: "{{ repartiteur_travail }}/claude-tmp"
+    state: directory
+    mode: "0700"
+  become: true
+  become_user: godadmin
+
+- name: Dossier /etc/exports.d (lu par exportfs, absent du paquet)
+  ansible.builtin.file:
+    path: /etc/exports.d
+    state: directory
+    mode: "0755"
+  become: true
+
+# NFSv4, sec=sys, all_squash vers godadmin (uid 1000 partout, lu le 20/12) : root d'un client n'a que les droits de
+# godadmin (le job y fait son bind mount en root ; root_squash le changerait en nobody, bloqué par /home/godadmin 0750).
+# subtree_check : ~/travail est un sous-dossier du système de fichiers de /home ; sans lui, un client qui devine un
+# identifiant de fichier (file handle) atteint tout le système de fichiers, ~/.ssh compris (exports(5)).
+- name: Exports du dossier des sessions vers les clients du maillage
+  ansible.builtin.copy:
+    dest: /etc/exports.d/route-nomad.exports
+    mode: "0644"
+    content: |
+      # Géré par Ansible (rôle repartiteur, issue #661). Maillage Headscale seulement, jamais le VPS.
+      {% for e in repartiteur_exports %}
+      {{ e.source }} {% for ip in repartiteur_clients_ip %}{{ ip }}(rw,sync,subtree_check,sec=sys,all_squash,anonuid=1000,anongid=1000) {% endfor %}
+
+      {% endfor %}
+  become: true
+  register: repartiteur_exports_fichier
+
+- name: NFSv4 seulement (v3 et ses services annexes éteints)
+  community.general.ini_file:
+    path: /etc/nfs.conf
+    section: nfsd
+    option: "{{ item.o }}"
+    value: "{{ item.v }}"
+    mode: "0644"
+  loop: [{o: vers3, v: "n"}, {o: vers4, v: "y"}]
+  become: true
+  register: repartiteur_nfsconf
+
+- name: Serveur NFS allumé au démarrage
+  ansible.builtin.systemd_service:
+    name: nfs-server
+    enabled: true
+    state: "{{ 'restarted' if repartiteur_nfsconf is changed else 'started' }}"
+  become: true
+
+# Relus quand ce que le noyau exporte diffère du fichier (pas un handler : les clients de ce même play montent ensuite).
+- name: Exports relus (exportfs -ra) quand le noyau n'exporte pas encore ~/travail
+  ansible.builtin.shell: |
+    set -o pipefail
+    if exportfs -s | grep -q '^{{ repartiteur_travail }}[[:space:]]' && ! exportfs -s | grep -q '^/home/godadmin[[:space:]]'; then
+      echo deja
+    else
+      exportfs -ra && echo relu
+    fi
+  args:
+    executable: /bin/bash
+  register: repartiteur_exportfs
+  changed_when: "'relu' in repartiteur_exportfs.stdout"
+  become: true
