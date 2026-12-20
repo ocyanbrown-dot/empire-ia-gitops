@@ -19323,36 +19323,41 @@
    "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
    "cle_sonde": "bertopic",
    "type": "cadencé",
-   "objectif": "Chaque heure, les générations Langfuse des 7 derniers jours regroupées par sens, avec le compte de chaque groupe, sans aucun appel de modèle.",
-   "sli_requete": "sonde à poser : bertopic-groupes : âge (mtime) de etat/groupes_bertopic.json de moins de 70 min, et nombre de générations lues dans Langfuse égal à celui de squelette.json",
-   "slo_seuil": ">= 1 regroupement neuf par 70 min, 0 génération oubliée",
-   "fenetre": "70 min glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe bertopic-groupes (battement 70 min)",
+   "objectif": "Chaque heure, les générations Langfuse des 7 derniers jours regroupées par sens, avec le compte de chaque groupe, sans aucun appel de modèle ; 95 % des exécutions finies en COMPLETED.",
+   "sli_requete": "prefect_flow_runs_terminal_total{flow_name=\"bertopic-groupes\"} : COMPLETED sur toutes les exécutions finies (exporteur officiel de Prefect, slo/bertopic-groupes.yaml) ; une exécution finit COMPLETED seulement si toutes les générations lues sont regroupées",
+   "slo_seuil": "0.95",
+   "fenetre": "30 jours glissants, lu sur 5 minutes ; une exécution par heure",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect), objectif Sloth bertopic-groupes-regroupe, lu par Gatus slo-bertopic-groupes",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-bertopic-groupes",
    "sonde_canari": "",
    "raison_d_etre": "Trouver les appels qui reviennent même quand leur texte change un peu, pour qu'ils deviennent du code (Ocyan 19/12 07:14Z : « il va vraiment falloir que le squelette s'étende partout »).",
    "mission": "BERTopic fait X = il range chaque appel de modèle des 7 derniers jours dans un groupe de même sens et compte chaque groupe, sans appeler de modèle.",
-   "question_live": "Le regroupement des appels a-t-il moins de 70 min, avec toutes les générations de Langfuse lues ?",
+   "question_live": "Le flux bertopic-groupes a-t-il fini en COMPLETED dans la dernière heure, toutes les générations de Langfuse lues et regroupées ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local (nomic-embed-text de la tour), Prefect et Nomad, Gatus",
+   "depend_de": "Langfuse de la tour (API Observations v2), modèle d'embedding local nomic-embed-text (honcho-ollama de la tour), worker Prefect linux (job Nomad prefect-worker, groupe linux, BERTopic installé par le rôle prefect_worker), clés Langfuse et jeton Gatus (variable Nomad nomad/jobs/prefect-worker/linux/prefect), exporteur de Prefect, Sloth",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"bertopic-groupes\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "promql": "count(max(prefect_flow_runs_terminal_total{flow_name=\"bertopic-groupes\"}))",
+     "source": "count(up{job=\"prefect\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "nomad": "prefect-worker",
+     "groupe": "linux"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"bertopic-groupes\"})"
+     "promql": "count(up{job=\"prefect\"} == 1)",
+     "source": "count(up{job=\"prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par bertopic-groupes"
+     "sloth": [
+      [
+       "bertopic-groupes",
+       "bertopic-groupes-regroupe"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

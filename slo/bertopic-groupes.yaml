@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 584 (BERTopic, regroupement des appels répétés sans modèle, FOCUS point 2, squelette).
+# Le travail se mesure sur ce qu'il rend : le flux Prefect bertopic-groupes (déploiement bertopic-groupes-nomad du rôle
+# prefect_worker, toutes les heures, worker linux du job Nomad prefect-worker) finit COMPLETED seulement si toutes les
+# générations Langfuse des 7 jours sont lues, vectorisées par nomic-embed-text et regroupées par BERTopic, sans aucun
+# appel de LLM. Compté par l'exporteur officiel de Prefect. Objectif 95 %.
+version: prometheus/v1
+service: bertopic-groupes
+labels:
+  proprietaire: ocyan
+slos:
+  - name: bertopic-groupes-regroupe
+    objective: 95.0
+    description: >-
+      Part des flux bertopic-groupes finis en COMPLETED (Langfuse lu, vecteurs et regroupement faits), sur tous
+      les bertopic-groupes arrivés à un état final, comptés par l'exporteur officiel de Prefect.
+    sli:
+      events:
+        error_query: >-
+          clamp_min((sum(increase(prefect_flow_runs_terminal_total{flow_name="bertopic-groupes"}[{{.window}}])))
+          - (sum(increase(prefect_flow_runs_terminal_total{flow_name="bertopic-groupes",state_type="COMPLETED"}[{{.window}}])) or vector(0)), 0)
+        total_query: >-
+          sum(increase(prefect_flow_runs_terminal_total{flow_name="bertopic-groupes"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetBertopicGroupes
+      labels:
+        objectif: bertopic-groupes
+      annotations:
+        summary: 'SLO regroupement BERTopic des appels : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
