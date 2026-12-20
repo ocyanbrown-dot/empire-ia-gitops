@@ -8,7 +8,7 @@ import re
 from conftest import RACINE
 
 INSTANTANEES = ("up{", "gatus_results_endpoint_success{", "probe_success{")
-FENETRE = re.compile(r"(max|last)_over_time\(([a-z_]+\{[^}]*\})\[90s\]\)")
+FENETRE = re.compile(r"(max|last)_over_time\(([a-z_]+\{[^}]*\})\[(90s|6m)\]\)")
 
 
 def _fiches():
@@ -30,3 +30,13 @@ def test_une_collecte_ratee_ne_fait_pas_descendre_les_alertes():
                     if etape == "canari" and champ == "promql" and m == "probe_success{":
                         continue  # déjà lu sur 1 h (max_over_time[1h])
                     assert m not in reste, "fiche %s, %s.%s lit %s à l'instant : %s" % (n, etape, champ, m, expr)
+
+
+def test_canari_ntfy_lu_sur_plus_que_sa_cadence_de_collecte():
+    """Issue #627 (régression de #617) : le job canari-ntfy est collecté toutes les 5 min ; une source lue sur 90 s
+    n'existe que 90 s sur 5 min, la preuve 5c devient absente et ntfy reste sous EN SERVICE. Fenêtre > 5 min exigée."""
+    source = _fiches()[74]["preuve"]["canari"]["source"]
+    m = re.search(r'_over_time\(probe_success\{job="canari-ntfy"\}\[(\d+)([sm])\]\)', source)
+    assert m, source
+    secondes = int(m.group(1)) * (60 if m.group(2) == "m" else 1)
+    assert secondes > 300, "fenêtre de %d s pour une collecte de 5 min : %s" % (secondes, source)
