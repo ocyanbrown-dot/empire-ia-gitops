@@ -48,5 +48,5 @@
   when:
     - not ansible_check_mode
     - canari_conftest_jeton.stdout | default('') | trim | length > 0
-    - (canari_conftest_var.json | default({})).Items | default({}) != {'GATUS_TOKEN': canari_conftest_jeton.stdout | trim}
+    - "(canari_conftest_var.json | default({})).Items | default({}) != {'GATUS_TOKEN': canari_conftest_jeton.stdout | trim}"
   tags: [molecule-notest]
