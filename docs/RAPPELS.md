@@ -188,3 +188,26 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    de sa catégorie. » Toute nouvelle fiche de docs/SLO_MODULES.json (numéro au-dessus de 583) porte « comparaison_marche » :
    la catégorie, au moins deux concurrents officiels lus (dépôt, étoiles, dernière version) et la raison du choix.
    Sans cette comparaison, la CI refuse la fiche (test meilleur_du_marche).
+27. [R-27] **20/12, mode volume : le plus de modules possible en PROBATION EN SERVICE.**
+   Ocyan 20/12 14:47Z : « Aujourd'hui j'aimerais tout finir… rendre en probation en service bcq de chose. Peu importe
+   la manière. Enlever tous les temps d'attentes ». Plusieurs chantiers en parallèle plutôt qu'un après l'autre ; on
+   n'attend ni la CI ni la fenêtre d'une heure d'un module avant de lancer le suivant ([R-21], charte : PROBATION EN
+   SERVICE compte comme terminé).
+28. [R-28] **20/12, chaque module se vérifie lui-même ; la grosse vérification seulement en fin de chapitre.**
+   Ocyan 20/12 17:29Z : « si chaque module s'occupe de ses oignons, au final, tu n'as pas besoin d'avoir une grosse
+   vérification pour plein de modules » ; 17:45Z : « Maintenant, chaque module fait sa propre vérification et c'est
+   tout. Aucune grosse vérification, sauf à la fin d'un gros chapitre. » Le job « 1. ansible-lint et syntaxe » ne joue
+   que les vérifications des fichiers et rôles changés ; tout le dépôt seulement sur workflow_dispatch (« complet ») ou
+   sur une PR étiquetée « chapitre » (issue #668, test lint_par_module). Entre deux modules, les sondes Gatus en
+   direct attrapent les interactions.
+29. [R-29] **20/12, Nomad à 5 serveurs sur les machines toujours allumées.**
+   Ocyan 20/12 15:07Z : « Parfait. Rappelle toi en ». Serveurs Nomad : VPS, tour, portables 1 à 3 ; l'EliteBook reste
+   client seulement (il bouge ; il était leader quand la coupure de 3 h 18 a laissé la grappe sans leader).
+30. [R-30] **20/12, les données de chaque module qui en garde sont copiées en continu.**
+   Même décision (20/12 15:07Z) : Litestream (benbjohnson/litestream) pour SQLite, réplication officielle de Postgres
+   pour Langfuse et Prefect, pour qu'un module redémarre sur n'importe quelle machine sans rien perdre.
+31. [R-31] **20/12, chaque module s'installe depuis son paquet officiel, répété d'abord sur une copie jetable.**
+   Ocyan 20/12 14:51Z : « qu'est-ce qui fait qu'on n'a pas un installateur qui s'adapte… évite les erreurs? ». Chaque
+   module vient de son paquet officiel (image Docker, collection Ansible), est répété sur une copie jetable (Molecule)
+   avant les vraies machines, et les chemins et réglages partagés sont définis à un seul endroit : un dossier déplacé
+   met à jour tous ceux qui l'utilisent.
