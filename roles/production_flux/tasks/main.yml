@@ -13,6 +13,15 @@
     dest: "{{ production_flux_dossier }}/flux_reel.py"
     mode: "0755"
 
+# Registre 104 : le déploiement « appels-repetes » du prefect.yaml lit ce fichier ; il doit être posé avant
+# « prefect deploy --all » (sinon Prefect importe l'ancienne copie, sans flux : MissingFlowError, 20/12 00:55Z).
+- name: Rapport des appels répétés posé avant les déploiements (flux appels-repetes, VPS)
+  ansible.builtin.copy:
+    src: appels_repetes.py
+    dest: "{{ production_flux_dossier }}/appels_repetes.py"
+    mode: "0755"
+  when: prefect_file == 'vps'
+
 # Ocyan 19/12 17:56Z (zéro maison) : déployeur maison deployer_flux.py retiré (historique Git) ; prefect.yaml le remplace.
 - name: Copie de deployer_flux.py retirée de la machine
   ansible.builtin.file:

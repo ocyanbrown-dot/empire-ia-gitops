@@ -56,3 +56,13 @@ def test_fiche_104_nomme_ses_preuves_jusqu_au_travail():
         assert not str(m[champ]).startswith("sonde à poser"), champ
     verite = yaml.safe_load(open(os.path.join(RACINE, "roles/verite/defaults/main.yml"), encoding="utf-8"))
     assert "appels-repetes" in verite["verite_slo"]
+
+
+def test_script_pose_avant_prefect_deploy():
+    """20/12 00:55Z : prefect deploy --all importait l'ancienne copie (MissingFlowError) car la copie venait après."""
+    taches = yaml.safe_load(open(os.path.join(RACINE, "roles/production_flux/tasks/main.yml"), encoding="utf-8"))
+    noms = [t.get("name", "") for t in taches]
+    copie = next(i for i, t in enumerate(taches)
+                 if (t.get("ansible.builtin.copy") or {}).get("src") == "appels_repetes.py")
+    deploi = next(i for i, n in enumerate(noms) if "prefect deploy --all" in n)
+    assert copie < deploi
