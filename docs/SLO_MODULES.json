@@ -4303,39 +4303,44 @@
    "decision": "décidé",
    "cle_sonde": "backstage",
    "type": "garde",
-   "objectif": "100 % des modules du registre au catalogue, et la fiche canari incomplète refusée chaque jour.",
-   "sli_requete": "sonde à poser : backstage-catalogue ; compare le nombre d'entités de l'API /api/catalog/entities (kind=component) au nombre de lignes de docs/REGISTRE_MODULES.md, et lit le résultat Tech Insights de la fiche canari",
-   "slo_seuil": "écart 0 ; fiche canari en échec",
-   "fenetre": "24 h glissantes, lu toutes les 15 min",
-   "verificateur": "Gatus, sonde externe backstage-catalogue",
-   "canari": "une fiche canari sans mission ajoutée au catalogue une fois par jour : Tech Insights doit la marquer en échec",
+   "objectif": "100 % des fiches de docs/SLO_MODULES.json au catalogue, et la fiche canari incomplète marquée en échec par Tech Insights.",
+   "sli_requete": "Gatus backstage-catalogue : totalItems de /api/catalog/entities/by-query?filter=kind=component,spec.type=module comparé au nombre de fiches de docs/SLO_MODULES.json ; part des lectures réussies : gatus_results_endpoint_success{name=\"backstage-catalogue\"} (objectif Sloth backstage-catalogue, slo/backstage.yaml)",
+   "slo_seuil": "écart 0 sur 99 % des lectures ; fiche canari en échec et fiche témoin en succès au moins une fois par heure",
+   "fenetre": "30 jours de budget d'erreur (Sloth), lu toutes les 5 min ; canari et témoin toutes les 15 min, sur 1 h glissante",
+   "verificateur": "Gatus (VPS), sondes externes backstage-pret, backstage-catalogue, backstage-canari et backstage-temoin, lues par Prometheus de la tour",
+   "canari": "une fiche canari sans mission ni description (fiche-canari) toujours au catalogue : le contrôle entite_description de Tech Insights doit la marquer en échec, et passer sur la fiche témoin complète (module-110), lus toutes les 15 min",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_sante": "backstage-pret",
+   "sonde_slo": "slo-backstage",
    "raison_d_etre": "Réunir tous les modules (API, MCP, GraphQL, gRPC, AsyncAPI) dans un seul catalogue (registre), et bloquer EN SERVICE sans fiche complète (charte des statuts du 17/12).",
    "mission": "Backstage fait X = chaque module du registre est au catalogue, et Tech Insights refuse EN SERVICE à toute fiche incomplète.",
    "question_live": "Le catalogue contient-il en ce moment tous les modules du registre, et la fiche canari incomplète est-elle marquée en échec ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, Nomad (posé après lui), dépôt GitOps (fichiers catalog-info), Gatus",
-   "sonde_canari": "",
+   "depend_de": "tour, Nomad (jobs backstage, backstage-image, registre-images), dépôt GitOps (docs/SLO_MODULES.json, backstage/app), Gatus, maillage (tailscale serve)",
+   "sonde_canari": "backstage-canari backstage-temoin",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"backstage-catalogue\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"})"
+     "nomad": "backstage"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"})"
+     "nomad": "backstage"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"backstage-catalogue\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"backstage-pret\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"backstage-pret\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par backstage-catalogue"
+     "sloth": [
+      [
+       "backstage",
+       "backstage-catalogue"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"backstage-canari\"}[1h]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"backstage-temoin\"}[1h]) == 1))",
+     "source": "count(max_over_time(gatus_results_endpoint_success{name=\"backstage-canari\"}[1h]) or max_over_time(gatus_results_endpoint_success{name=\"backstage-temoin\"}[1h]))",
+     "copies": 2
     },
     "remontee": "1h"
    }

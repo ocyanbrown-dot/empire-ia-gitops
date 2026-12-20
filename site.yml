@@ -893,6 +893,27 @@
       failed_when: false
       timeout: 60
 
+    # Backstage étape 2 : empreinte de l'image construite par backstage-image, lue au registre local (API officielle
+    # « Docker Registry HTTP API V2 », HEAD /v2/<nom>/manifests/<étiquette>, en-tête Docker-Content-Digest) sur le
+    # contrôleur (la tour, où le registre écoute en 127.0.0.1:5000), lue AVANT le plan : le job backstage tourne sur
+    # cette image, figée « commit@sha256 » (NOMAD_VAR_image_empreinte), puis elle est écrite sur le VPS. Absente
+    # (construction en cours ou en échec, registre arrêté) : empreinte vide, le job reste sur l'étiquette du commit et
+    # attend l'image ; le fichier le dit, le passage continue.
+    - name: Empreinte de l'image de Backstage construite (registre local de la tour)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:5000/v2/empire-ia/backstage/manifests/{{ app_commit.stdout | default('', true) | trim or 'main' }}"
+        method: HEAD
+        headers:
+          Accept: >-
+            application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json,
+            application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json
+        status_code: [200, 404]
+        timeout: 10
+      delegate_to: localhost
+      register: backstage_image_empreinte
+      failed_when: false
+      when: not ansible_check_mode
+
     # Mot de passe de PostgreSQL de Backstage : généré une fois sur le contrôleur (0600, jamais réécrit), rangé une fois
     # dans les variables de Nomad (?cas=0 : créé seulement s'il n'existe pas, 409 sinon), lu par le job (nomadVar).
     # Jamais dans Git, jamais affiché (no_log).
@@ -991,6 +1012,7 @@
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
+        NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
       loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') | sort }}"
       register: plan_nomad
       changed_when: false
@@ -1059,6 +1081,7 @@
       environment:
         NOMAD_VAR_fiches_commit: "{{ fiches_commit.stdout | default('', true) | trim or 'main' }}"
         NOMAD_VAR_app_commit: "{{ app_commit.stdout | default('', true) | trim or 'main' }}"
+        NOMAD_VAR_image_empreinte: "{{ backstage_image_empreinte.docker_content_digest | default('', true) }}"
       loop: "{{ plan_nomad.results | default([]) }}"
       loop_control:
         label: "{{ item.item | default('') | basename }}"
@@ -1066,26 +1089,6 @@
         - not ansible_check_mode
         - item.rc is defined and item.rc == 1
       changed_when: true  # ne tourne que si « nomad job plan » a vu un changement (rc 1)
-
-    # Backstage étape 2 : empreinte de l'image construite par backstage-image, lue au registre local (API officielle
-    # « Docker Registry HTTP API V2 », HEAD /v2/<nom>/manifests/<étiquette>, en-tête Docker-Content-Digest) sur le
-    # contrôleur (la tour, où le registre écoute en 127.0.0.1:5000), puis écrite sur le VPS. C'est cette empreinte que
-    # le job backstage figera (« commit@sha256 ») dans un changement suivant. Absente (construction en cours ou en
-    # échec, registre arrêté) : le fichier le dit, rien d'autre ne change, le passage continue.
-    - name: Empreinte de l'image de Backstage construite (registre local de la tour)
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:5000/v2/empire-ia/backstage/manifests/{{ app_commit.stdout | default('', true) | trim or 'main' }}"
-        method: HEAD
-        headers:
-          Accept: >-
-            application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json,
-            application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json
-        status_code: [200, 404]
-        timeout: 10
-      delegate_to: localhost
-      register: backstage_image_empreinte
-      failed_when: false
-      when: not ansible_check_mode
 
     - name: Empreinte de l'image de Backstage écrite sur le VPS (etat/backstage_image.txt)
       ansible.builtin.copy:

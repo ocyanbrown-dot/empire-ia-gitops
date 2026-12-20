@@ -52,6 +52,36 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY].data.result[0].value[1] == 1"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
+# Backstage (module 110, garde) : preuves lues de l'extérieur sur l'adresse du maillage de la tour (tailscale serve).
+# backstage-pret = RÉPOND (sonde de vie officielle) ; backstage-catalogue = le TRAVAIL : le catalogue sert en ce moment
+# une entité par numéro de fiche de docs/SLO_MODULES.json ({{ verite_fiches | map(attribute='numero') | unique | list | length }} au commit de ce passage ;
+# deux fiches au même numéro font une seule entité module-<numéro>), objectif de Sloth
+# slo/backstage.yaml ; backstage-canari = la fiche canari incomplète (fiche-canari, sans description) est marquée en
+# échec par le contrôle entite_description de Tech Insights ; backstage-temoin = le même contrôle passe sur la fiche
+# complète de Backstage (module-110), sans quoi un contrôle toujours faux ferait passer le canari à tort.
+  - name: backstage-pret
+    group: backstage
+    url: "{{ verite_backstage_url }}/.backstage/health/v1/readiness"
+    interval: 2m
+    conditions: ["[STATUS] == 200"]
+    alerts: [{type: custom, failure-threshold: 2}]
+  - name: backstage-catalogue
+    group: backstage
+    url: "{{ verite_backstage_url }}/api/catalog/entities/by-query?filter=kind%3Dcomponent%2Cspec.type%3Dmodule&limit=1"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].totalItems == {{ verite_fiches | map(attribute='numero') | unique | list | length }}"]
+    alerts: [{type: custom, failure-threshold: 2}]
+{% for nom, entite, attendu in [('backstage-canari', 'fiche-canari', 'false'), ('backstage-temoin', 'module-110', 'true')] %}
+  - name: {{ nom }}
+    group: backstage
+    url: "{{ verite_backstage_url }}/api/tech-insights/checks/run/default/component/{{ entite }}"
+    method: POST
+    headers: {Content-Type: application/json}
+    body: '{"checks": ["entite_description"]}'
+    interval: 15m
+    conditions: ["[STATUS] == 200", "[BODY] == pat(*\"result\":{{ attendu }}*)"]
+    alerts: [{type: custom, failure-threshold: 2}]
+{% endfor %}
 # Canari du contrôle de fraîcheur de la jauge quota (module 26, garde) : une jauge figée injectée. Ce battement n'est
 # jamais poussé ; Gatus doit le marquer périmé toutes les 5 min (« no update received »). Prometheus compte ces
 # résultats (canari-jauge-quota). Pas d'alerte : la panne est voulue.

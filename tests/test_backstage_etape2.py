@@ -250,14 +250,17 @@ def test_play_jobs_nomad_prepare_et_relit_l_empreinte_sans_pouvoir_echouer():
     plan = next(i for i, n in enumerate(noms) if n.startswith("Plan"))
     soumis = next(i for i, n in enumerate(noms) if n.startswith("Job soumis"))
     assert noms.index(commit["name"]) < plan and noms.index(volume["name"]) < plan
-    assert noms.index(lecture["name"]) > soumis and noms.index(ecrit["name"]) > soumis
+    # Module 110 en service (19/12) : l'empreinte est relue AVANT le plan, le job backstage tourne sur cette image.
+    assert noms.index(lecture["name"]) < plan and noms.index(ecrit["name"]) > soumis
 
 
-def test_catalogue_reste_sur_l_image_officielle_tant_que_l_image_construite_n_est_pas_prouvee():
-    """Aucune coupure : la bascule du job backstage vers 127.0.0.1:5000/empire-ia/backstage se fait dans un changement
-    suivant, avec l'empreinte relue (etat/backstage_image.txt) ; ce test sera changé par cette bascule."""
+def test_catalogue_sur_l_image_construite_figee_par_son_empreinte():
+    """Bascule faite (module 110 en service, 19/12) : le job backstage tourne sur 127.0.0.1:5000/empire-ia/backstage au
+    commit de backstage/app, figée par l'empreinte relue au registre avant le plan (NOMAD_VAR_image_empreinte)."""
     job = _lire(JOB_BACKSTAGE)
-    assert '"ghcr.io/backstage/backstage:${local.backstage_image}"' in job
+    assert "ghcr.io/backstage/backstage:" not in job.split("locals {", 1)[1]
+    assert '"127.0.0.1:5000/empire-ia/backstage:${var.app_commit}@${var.image_empreinte}"' in job
+    assert "image        = local.backstage_image" in job
     erreurs = _lire(RACINE + "/docs/erreurs_connues/backstage.md")
     assert len(re.findall(r"(?m)^\|\s*\d+\s*\|\s*[^|\s]", erreurs)) >= 30
     assert len(re.findall(r"(?m)^\|\s*\d+\s*\|\s*[^|\s]", _lire(RACINE + "/docs/erreurs_connues/registre_images.md"))) >= 5

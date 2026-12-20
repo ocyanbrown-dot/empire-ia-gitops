@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, module 110, sonde slo-backstage.
+# Le travail de Backstage : son catalogue sert une entité par fiche de docs/SLO_MODULES.json, mesuré de l'extérieur par
+# la sonde Gatus backstage-catalogue (VPS, toutes les 5 min, roles/verite/templates/57-verite.yaml.j2).
+version: prometheus/v1
+service: backstage
+labels:
+  proprietaire: ocyan
+slos:
+  - name: backstage-catalogue
+    objective: 99.0
+    description: Part des lectures de Gatus où le catalogue de Backstage sert toutes les fiches des modules.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(gatus_results_endpoint_success{name="backstage-catalogue"}[{{.window}}])))
+          - (sum(sum_over_time(gatus_results_endpoint_success{name="backstage-catalogue"}[{{.window}}])))
+        total_query: sum(count_over_time(gatus_results_endpoint_success{name="backstage-catalogue"}[{{.window}}]))
+    alerting:
+      name: SloBudgetBackstageCatalogue
+      labels:
+        objectif: backstage
+      annotations:
+        summary: 'SLO Le catalogue de Backstage sert toutes les fiches : le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -61,7 +61,9 @@ def test_chaque_contrainte_a_sa_raison_et_le_vps_est_ecarte():
 
 def test_images_officielles_figees_avec_empreinte_et_vues_par_renovate():
     job = _lire(JOB)
-    attendues = {"backstage_image": "ghcr.io/backstage/backstage", "postgres_image": "postgres"}
+    # Backstage lui-même tourne sur l'image construite (backstage/app, figée « commit@sha256 », module 110 en service) :
+    # ses versions sont celles de backstage/app/package.json, vues par Renovate dans le gestionnaire npm.
+    attendues = {"postgres_image": "postgres"}
     cfg = json.loads(_lire(RACINE + "/renovate.json"))
     motifs = [re.compile(s.replace("(?<", "(?P<")) for m in cfg["customManagers"]
               if any(re.compile(p.strip("/")).search("nomad/jobs/backstage.nomad.hcl") for p in m["managerFilePatterns"])
