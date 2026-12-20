@@ -16,7 +16,10 @@ COMMENTAIRE = re.compile(r"(^|\s)#.*$|\{#.*?#\}")
 MOTIFS = ["site.yml", "group_vars/**/*", "host_vars/**/*", "inventory/**/*", "nomad/**/*", "roles/**/*"]
 
 
-def fichiers():
+def fichiers(choisis=None):
+    if choisis:  # [R-28] : seulement les fichiers changés que la barrière lui passe
+        yield from (f for f in choisis if os.path.isfile(f))
+        return
     vus = set()
     for m in MOTIFS:
         for f in glob.glob(m, recursive=True):
@@ -25,8 +28,8 @@ def fichiers():
                 yield f
 
 
-def adresses():
-    for f in sorted(fichiers()):
+def adresses(choisis=None):
+    for f in sorted(fichiers(choisis)):
         try:
             lignes = open(f, encoding="utf-8").read().splitlines()
         except (UnicodeDecodeError, OSError):
@@ -41,8 +44,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--sortie", required=True)
     p.add_argument("--fautif")
+    p.add_argument("fichiers", nargs="*")
     a = p.parse_args()
-    trouvees = list(adresses())
+    trouvees = list(adresses(a.fichiers))
     with open(a.sortie, "w", encoding="utf-8") as s:
         json.dump({"adresses": trouvees}, s, ensure_ascii=False, indent=1)
     print("ADRESSES %d adresses IPv4 lues dans la config" % len(trouvees))

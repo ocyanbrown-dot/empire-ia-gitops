@@ -6,7 +6,13 @@ pointait sur une version qui n'existait pas (404) et a bloqué 3 modules. Ce scr
 les variables ({{ onwatch_version }}, etc.) par les valeurs de defaults/ et host_vars/, et écrit un lien par ligne.
 lychee vérifie ensuite que chacun répond. Un lien qu'on ne peut pas résoudre fait échouer le script : rien n'est sauté.
 """
-import glob, re, sys, yaml, jinja2
+import glob, os, re, sys, yaml, jinja2
+
+# [R-28] (Ocyan 20/12 18:39Z) : LIENS_ROLES = rôles touchés par la PR (« * » ou absent = tous, fin de chapitre).
+# Les valeurs viennent toujours de tous les defaults ; seuls les liens des rôles touchés sont listés.
+_roles = (os.environ.get("LIENS_ROLES") or "*").split()
+def du_role(f):
+    return "*" in _roles or f.split("/")[1] in _roles
 
 valeurs = {}
 for f in sorted(glob.glob("roles/*/defaults/main.yml")) + ["group_vars/all.yml"] + sorted(glob.glob("host_vars/*.yml")):
@@ -22,7 +28,7 @@ def rendre(t, n=0, item=None):
 
 lien = re.compile(r"https://[^\s\"'<>]+")
 liens, inconnus = set(), []
-for f in sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/main.yml")):
+for f in filter(du_role, sorted(glob.glob("roles/*/tasks/*.yml") + glob.glob("roles/*/defaults/main.yml"))):
     for no, ligne in enumerate(open(f, encoding="utf-8"), 1):
         if ligne.lstrip().startswith("#") or "https://" not in ligne:
             continue
@@ -62,7 +68,7 @@ def aplatir(liste):
             yield t
 
 
-for f in sorted(glob.glob("roles/*/tasks/*.yml")):
+for f in filter(du_role, sorted(glob.glob("roles/*/tasks/*.yml"))):
     taches = list(aplatir(yaml.safe_load(open(f, encoding="utf-8"))))
     for i, t in enumerate(taches):
         r = t.get("ansible.builtin.deb822_repository") if isinstance(t, dict) else None
@@ -95,7 +101,7 @@ def chaines(v):
             yield from chaines(x)
 
 
-for f in sorted(glob.glob("roles/*/tasks/*.yml")):
+for f in filter(du_role, sorted(glob.glob("roles/*/tasks/*.yml"))):
     for t in aplatir(yaml.safe_load(open(f, encoding="utf-8"))):
         if not isinstance(t, dict) or not isinstance(t.get("loop"), str):
             continue
@@ -119,7 +125,7 @@ if "--apt" in sys.argv:
         print("\t".join([d["nom"], d["uri"], d["suite"], d["comp"], d["arch"], d["cle"], " ".join(d["paquets"])]))
     sys.exit(0)
 # Listes de téléchargements dans defaults/ (ex. outils_utilisateur : url + sha256 par outil)
-for f in sorted(glob.glob("roles/*/defaults/main.yml")):
+for f in filter(du_role, sorted(glob.glob("roles/*/defaults/main.yml"))):
     d = yaml.safe_load(open(f, encoding="utf-8")) or {}
     for v in d.values():
         if isinstance(v, list):

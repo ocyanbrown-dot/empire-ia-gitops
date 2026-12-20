@@ -46,8 +46,8 @@ def test_nom_du_job_inchange():
 
 def test_rien_d_ansible_rien_de_lourd(tmp_path):
     o = _jouer(tmp_path, ["docs/RAPPELS.md"])
-    assert o == {"ansible": "false", "promtool": "false", "budget": "false", "liens": "false", "lint": "rien",
-                 "cibles": ""}
+    assert o == {"ansible": "false", "syntaxe": "false", "promtool": "false", "budget": "false", "liens": "false",
+                 "roles_liens": "", "lint": "rien", "cibles": ""}
 
 
 def test_un_role_touche_seulement_ce_role(tmp_path):
@@ -55,6 +55,7 @@ def test_un_role_touche_seulement_ce_role(tmp_path):
     assert o["ansible"] == "true" and o["liens"] == "true"
     assert o["promtool"] == "false" and o["budget"] == "false"
     assert o["lint"] == "cibles" and o["cibles"] == "roles/nomad"
+    assert o["syntaxe"] == "false" and o["roles_liens"] == "nomad"
 
 
 def test_promtool_seulement_pour_ses_regles(tmp_path):

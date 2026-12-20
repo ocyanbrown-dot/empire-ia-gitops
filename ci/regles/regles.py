@@ -100,7 +100,9 @@ def resoudre(racine, l, verifs):
         return ok, "" if ok else "aucune sonde Gatus de ce nom dans roles/*/templates", "exécution"
     if t.startswith("essai:"):
         p = t.split(":", 1)[1]
-        ok = os.path.isfile(os.path.join(racine, p)) and ("%s --tester" % p) in verifs
+        # [R-28] : « essai CHEMIN » dans ci/verifs.sh joue « CHEMIN --tester » quand ce script change.
+        joue = ("%s --tester" % p) in verifs or re.search(r"^\s*essai %s$" % re.escape(p), verifs, re.M)
+        ok = os.path.isfile(os.path.join(racine, p)) and bool(joue)
         return ok, "" if ok else "script absent ou essai --tester pas joué par ci/verifs.sh", "exécution"
     if t.startswith("motif:"):
         _, p, texte = t.split(":", 2)
@@ -1824,9 +1826,79 @@ def fixtures(racine, sortie):
     return 1 if rate else 0
 
 
+def dependances(fn, vus=None):
+    """[R-28] (Ocyan 20/12 18:39Z) : chemins du dépôt qu'un test lit, tirés de son code et des fonctions qu'il appelle
+    (chaînes avec « / », noms de la racine, %s et {} lus comme *). Vide = le test joue toujours."""
+    import types
+    vus = set() if vus is None else vus
+    vus.add(fn)
+    chaines, noms = set(), set()
+
+    def parcourir(c):
+        for k in c.co_consts:
+            if isinstance(k, str):
+                chaines.add(k)
+            elif isinstance(k, types.CodeType):
+                parcourir(k)
+            elif isinstance(k, (tuple, frozenset)):
+                chaines.update(x for x in k if isinstance(x, str))
+        noms.update(c.co_names)
+
+    parcourir(fn.__code__)
+    for n in noms:
+        g = globals().get(n)
+        if isinstance(g, types.FunctionType) and g not in vus:
+            chaines |= dependances(g, vus)
+        elif isinstance(g, str):
+            chaines.add(g)
+        elif isinstance(g, (list, tuple)):
+            for x in g:
+                chaines.update(y for y in (x if isinstance(x, (list, tuple)) else [x]) if isinstance(y, str))
+    return chaines
+
+
+def _touche_test(fn, touches, racine):
+    import fnmatch
+    hauts = set(os.listdir(racine))
+    motifs = set()
+    for c in dependances(fn):
+        if not c or len(c) > 200 or any(x in c for x in " \n\t") or c.startswith(("http", "/")):
+            continue
+        if "/" in c or c in hauts:
+            motifs.add(re.sub(r"%[sd]|\{[^}]*\}", "*", c))
+    if not motifs:
+        return True
+    for f in touches:
+        for m in motifs:
+            if any(x in m for x in "*?["):
+                pre = m.split("*")[0].split("?")[0].split("[")[0]
+                if fnmatch.fnmatchcase(f, m) or ("/" in pre and f.startswith(pre)):
+                    return True
+            elif f == m or f.startswith(m.rstrip("/") + "/"):
+                return True
+    return False
+
+
+def touches_ci():
+    """Fichiers changés (TOUCHES, posé par la barrière 1), ou None = tout : COMPLET, ce fichier ou la barrière changés."""
+    t = os.environ.get("TOUCHES")
+    if not t:
+        return None
+    with open(t, encoding="utf-8") as h:
+        liste = [l.strip() for l in h if l.strip()]
+    soi = {"ci/regles/regles.py", "ci/verifs.sh", "ci/a_verifier.py", ".github/workflows/barrieres.yml"}
+    if os.environ.get("COMPLET") == "true" or soi & set(liste):
+        return None
+    return liste
+
+
 def verifier(racine):
     fautes = 0
+    touches = touches_ci()
     for nom, test in TESTS.items():
+        if touches is not None and not _touche_test(test, touches, racine):
+            print("%-28s sauté (aucun de ses fichiers n'a changé)" % nom)
+            continue
         f = test(racine)
         print("%-28s %s" % (nom, "OK" if not f else "ROUGE"))
         for x in f:
