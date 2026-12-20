@@ -6,3 +6,4 @@ decide_off:
   "584": "représentations par LLM (OpenAI, LiteLLM, Cohere, LangChain, LlamaCPP, TextGeneration) : règle d'Ocyan 17/12 13:20 « je veux plus d'appels »"
   "585": "quit (arrêterait Prometheus), snapshot, delete_series, clean_tombstones (API d'administration fermée par Ocyan le 18/12), list_stores (Thanos, sans objet)"
   "586": "vm.swappiness laissé à 60 : le swap disque reste derrière zram, le monter enverrait plus de pages au disque une fois zram plein"
+  "589": "aucune (toutes les fonctionnalités allumées)"
