@@ -9,10 +9,22 @@ repartiteur_reglages:
   - /home/godadmin/.claude/settings.json
   - /home/godadmin/.claude-rc/settings.json
 repartiteur_nomad: "http://{{ nomad_serveur_adresse }}:4646"
-# Dossier exporté par la tour, monté chez les clients en <racine>/<origine>/maison (le job session-commande y fait son
-# bind mount). Le dossier temporaire des sessions est dedans (~/.cache/claude-tmp, lien /tmp/claude-1000 de claude-rc).
+# Ocyan 20/12 2:45 AM ET : plus tout /home/godadmin, seulement un dossier de travail dédié (~/.ssh ne sort plus de la
+# tour). ~/travail est exporté, monté chez les clients en <racine>/<origine>/travail, et le job session-commande le pose
+# sur le ~/travail local. Ce qui y est déplacé garde son ancien chemin par un lien (tour et clients) : mêmes chemins
+# partout. Le dossier temporaire des sessions y est (~/.cache/claude-tmp, lien /tmp/claude-1000 de claude-rc).
+repartiteur_travail: /home/godadmin/travail
 repartiteur_exports:
-  - {source: /home/godadmin, nom: maison}
+  - {source: "{{ repartiteur_travail }}", nom: travail}
+# Déplacés dans ~/travail (chemin relatif à /home/godadmin ; le nom dans ~/travail est le dernier élément). Le clone
+# GitOps doit y être pour que ses worktrees y marchent (leur .git y pointe). Les autres worktrees restent sur place :
+# route-nomad garde sur la tour toute commande lancée hors de ~/travail. Nouveaux worktrees : ~/travail/wt-<module>.
+repartiteur_travail_deplaces:
+  - sessions
+  - relais
+  - .cache/claude-tmp
+  - empire-ia-gitops
+  - wt-repartiteur
 repartiteur_montage_racine: /srv/route-nomad
 # Clients NFS : groupe repartiteur_clients de l'inventaire, chacun par son maillage_ip (100.64.x.y). Un client sans
 # maillage_ip (portable4 en route) est sauté sans rien bloquer.

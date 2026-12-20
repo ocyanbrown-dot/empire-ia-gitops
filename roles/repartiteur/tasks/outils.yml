@@ -42,8 +42,8 @@
 
 - name: Les outils répondent-ils ? (en godadmin)
   ansible.builtin.shell: >-
-    git --version && ssh -V && python3 --version && nomad version
-    && {{ repartiteur_venv }}/bin/ansible-playbook --version
+    set -e; for o in git ssh python3 nomad {{ repartiteur_venv }}/bin/ansible-playbook; do command -v "$o" >/dev/null; done;
+    {{ repartiteur_venv }}/bin/ansible-playbook --version >/dev/null
   args:
     executable: /bin/bash
   register: repartiteur_outils

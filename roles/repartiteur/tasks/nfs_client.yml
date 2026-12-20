@@ -25,8 +25,37 @@
   loop_control: {label: "{{ item.nom }}"}
   become: true
 
+# Ocyan 20/12 2:45 AM ET : l'ancien montage de tout /home/godadmin de la tour est retiré (démonté, ligne de fstab ôtée).
+- name: Ancien montage de tout le dossier de la tour retiré (seul ~/travail est partagé)
+  ansible.posix.mount:
+    path: "{{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/maison"
+    state: absent
+  become: true
+
+- name: Dossier ~/travail local (le job y pose celui de la tour)
+  ansible.builtin.file:
+    path: "{{ repartiteur_travail }}"
+    state: directory
+    mode: "0750"
+  become: true
+  become_user: godadmin
+
+- name: Mêmes chemins que sur la tour (liens vers ~/travail ; un chemin local déjà pris est laissé)
+  ansible.builtin.shell: |
+    src=/home/godadmin/{{ item }}; dst={{ repartiteur_travail }}/{{ item | basename }}
+    [ "$(readlink "$src")" = "$dst" ] && { echo deja; exit 0; }
+    [ -e "$src" ] || [ -L "$src" ] && { echo "pris : $src" >&2; exit 0; }
+    mkdir -p "$(dirname "$src")" && ln -s "$dst" "$src" && echo pose
+  args:
+    executable: /bin/bash
+  loop: "{{ repartiteur_travail_deplaces }}"
+  register: repartiteur_liens
+  changed_when: "'pose' in repartiteur_liens.stdout"
+  become: true
+  become_user: godadmin
+
 - name: Les fichiers de la tour sont-ils vus ? (lecture réelle, en godadmin)
-  ansible.builtin.command: timeout 20 test -r {{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/maison/.
+  ansible.builtin.command: timeout 20 test -r {{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/travail/sessions/.
   register: repartiteur_vu
   changed_when: false
   failed_when: false

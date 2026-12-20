@@ -79,7 +79,7 @@ def test_play_et_hook_poses_par_le_role():
 
 def test_jobs_memes_fichiers_partout():
     job = _lire("nomad/jobs/session-commande.nomad.hcl")
-    assert 'operator  = "set_contains"' in job and "/srv/route-nomad/$o/maison" in job
+    assert 'operator  = "set_contains"' in job and "mount --bind /srv/route-nomad/$o/travail /home/godadmin/travail" in job
     assert "mount --bind /home/godadmin/.cache/claude-tmp /tmp/claude-1000" in job
     assert 'ln -s "$HOME/.cache/claude-tmp" "/tmp/claude-$(id -u)"' in _lire("nomad/jobs/claude-rc.nomad.hcl")
 
@@ -103,3 +103,40 @@ def test_outils_poses_et_contraints_verrou_par_depot():
     r = _module("route_nomad", "route_nomad.py")
     assert "flock -w 600 9" in r.script("true", "/tmp", {})
     assert 'claude_version = "2.1.353"' in _lire("nomad/jobs/claude-rc.nomad.hcl")
+
+
+def test_vps_et_hors_travail_restent_sur_l_origine():
+    """Ocyan 20/12 2:45 AM ET : pas d'accès au VPS depuis les portables ; hors de ~/travail, rien n'est partagé."""
+    r = _module("route_nomad", "route_nomad.py")
+    t = "/home/godadmin/travail"
+    for c in ("ssh vps 'cd ~/duet && ls'", "gh pr merge 662 --squash", "git push -u origin b", "git -C x fetch origin",
+              "rsync -a a vps:/tmp/", "scp f 10.77.0.1:/tmp", "cat ~/.ssh/config"):
+        assert r.job_pour(c, t, t) == r.JOB_ORIGINE, c
+    for c in ("pytest -q", "git status && git log -3", "git commit -m 'fix gh'", "echo high five"):
+        assert r.job_pour(c, t + "/sessions", t) == r.JOB, c
+    assert r.job_pour("ls", "/home/godadmin/wt-alertes", t) == r.JOB_ORIGINE
+    assert '"$HOME/travail/.verrous' in r.script("true", "/tmp", {})
+
+
+def test_variante_origine_ne_differe_que_par_id_et_contrainte():
+    general = _lire("nomad/jobs/session-commande.nomad.hcl")
+    origine = _lire("nomad/jobs/session-commande-origine.nomad.hcl")
+    bloc = """  # Ocyan 20/12 2:45 AM ET : les commandes qui parlent au VPS"""
+    assert bloc in origine and '"${attr.unique.hostname}"' in origine
+    corps = origine.split("\n", 3)[3]  # sans l'en-tête de 3 lignes
+    debut = corps.index(bloc)
+    fin = corps.index("  group \"commande\" {")
+    corps = (corps[:debut] + corps[fin:]).replace("${var.origine}-origine", "${var.origine}")
+    assert corps == general
+
+
+def test_seul_travail_exporte_et_ssh_jamais_partage():
+    d = yaml.safe_load(_lire("roles/repartiteur/defaults/main.yml"))
+    assert d["repartiteur_exports"] == [{"source": "{{ repartiteur_travail }}", "nom": "travail"}]
+    assert d["repartiteur_travail"] == "/home/godadmin/travail"
+    assert not any(".ssh" in x or x in ("", ".") for x in d["repartiteur_travail_deplaces"])
+    assert {"sessions", "empire-ia-gitops", ".cache/claude-tmp"} <= set(d["repartiteur_travail_deplaces"])
+    serveur = _lire("roles/repartiteur/tasks/nfs_serveur.yml")
+    assert "(rw,sync,subtree_check," in serveur and "no_subtree_check" not in serveur
+    client = _lire("roles/repartiteur/tasks/nfs_client.yml")
+    assert "/maison\"\n    state: absent" in client and "travail/sessions/." in client

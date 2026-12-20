@@ -16,3 +16,7 @@ FOCUS point 3 (l'eau : chaque machine porte la même part de sa capacité).
   le lanceur n'appelle que l'API de dispatch), capteur_hors_nomad.py (aucun exportateur officiel ne compte les processus
   d'une session hors du cgroup de Nomad) et poser_hook.py (aucun module Ansible officiel ne fusionne un tableau JSON ;
   remplacé dès qu'une collection officielle le fera). Remplaçant visé : un exécuteur distant natif de Claude Code.
+- 20/12 ~3 h ET (Ocyan 2:45 AM ET, « Oui ») : seul ~/travail est partagé (sessions, relais, dossier temporaire, clone
+  GitOps et worktrees qui y sont créés ; liens aux anciens chemins, rien de supprimé), subtree_check ; ~/.ssh ne sort
+  plus de la tour. Les commandes qui parlent au VPS (ssh vps, gh, git push/pull/fetch) et celles lancées hors de
+  ~/travail restent sur la tour (job session-commande-<origine>-origine). ansible-lint de la PR remis au vert.

@@ -17,6 +17,7 @@ import base64
 import gzip
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -29,6 +30,19 @@ import urllib.parse
 import urllib.request
 
 JOB = os.environ.get("ROUTE_NOMAD_JOB", "session-commande-" + socket.gethostname())
+# Job « origine seule » (même tâche, contrainte attr.unique.hostname) : Ocyan 20/12 2:45 AM ET, pas d'accès au VPS depuis
+# les portables, et seul ~/travail est partagé (~/.ssh ne sort plus de la tour).
+JOB_ORIGINE = os.environ.get("ROUTE_NOMAD_JOB_ORIGINE", JOB + "-origine")
+TRAVAIL = os.environ.get("ROUTE_NOMAD_TRAVAIL", os.path.expanduser("~/travail"))
+# Commandes qui parlent au VPS : ssh/scp/rsync/sftp/sshfs vers vps (alias ou adresses du VPS), gh, et git qui parle à un
+# dépôt distant (push, pull, fetch, clone, ls-remote). Mieux vaut garder sur la tour une commande de trop que d'en
+# envoyer une sur un portable qui ne peut pas joindre le VPS.
+VPS = re.compile(
+    r"(\b(ssh|scp|sftp|rsync|sshfs|mosh)\b[^\n]*(\bvps\b|10\.77\.0\.1\b|100\.64\.0\.1\b|srv1928513))"
+    r"|(\bvps:)"
+    r"|((^|[\s;&|(`$])gh\s)"
+    r"|(\bgit\b[^\n;&|]*\s(push|pull|fetch|clone|ls-remote|remote\s+update)\b)"
+    r"|(GIT_SSH|ssh-agent|ssh-add|~/\.ssh|/home/godadmin/\.ssh)")
 TACHE = "commande"
 # Adresses essayées dans l'ordre : variable, agent local, serveur de la tour (maillage).
 ADRESSES = [a for a in (os.environ.get("ROUTE_NOMAD_ADDR"), os.environ.get("NOMAD_ADDR"),
@@ -98,8 +112,9 @@ def script(commande, dossier, env):
                f"trap 'printf \"{FIN_DOSSIER}%s\\n\" \"$PWD\" >&2' EXIT",
                # Un seul écrivain par dépôt git (verrous de git sur NFS, Ocyan 20/12 2:33 AM ET) : verrou flock (NFSv4) par
                # dépôt, attendu au plus 10 min, puis la commande part quand même (jamais un mur).
-               'if __t=$(git rev-parse --show-toplevel 2>/dev/null); then mkdir -p "$HOME/.cache/route-nomad/verrous" '
-               '&& exec 9>"$HOME/.cache/route-nomad/verrous/$(printf %s "$__t" | md5sum | cut -c1-16).lock" '
+               # Verrous dans ~/travail/.verrous : le seul dossier vu par toutes les machines (Ocyan 20/12 2:45 AM ET).
+               'if __t=$(git rev-parse --show-toplevel 2>/dev/null); then mkdir -p "$HOME/travail/.verrous" '
+               '&& exec 9>"$HOME/travail/.verrous/$(printf %s "$(realpath "$__t")" | md5sum | cut -c1-16).lock" '
                '&& { flock -w 600 9 || echo "route-nomad : verrou du dépôt $__t non obtenu en 10 min" >&2; }; fi',
                f"eval {q(commande)}"]
     return "\n".join(lignes) + "\n"
@@ -211,9 +226,23 @@ def etat_alloc(alloc_json):
     return alloc_json.get("ClientStatus"), st.get("State"), code
 
 
+def dans_travail(dossier, travail=None):
+    travail = os.path.realpath(travail or TRAVAIL)
+    reel = os.path.realpath(dossier)
+    return reel == travail or reel.startswith(travail + os.sep)
+
+
+def job_pour(commande, dossier, travail=None):
+    """session-commande-<origine> si la commande peut aller partout, sinon la variante « origine seule »."""
+    if VPS.search(commande) or not dans_travail(dossier, travail):
+        return JOB_ORIGINE
+    return JOB
+
+
 def lance(commande, nomad=None):
     nomad = nomad or Nomad()
     dossier = os.getcwd()
+    job = job_pour(commande, dossier)
     texte = script(commande, dossier, environnement())
     donnees = charge(texte)
     if len(donnees) > CHARGE_MAX:
@@ -222,8 +251,8 @@ def lance(commande, nomad=None):
              "Meta": {"dossier": dossier,
                       "session": os.environ.get("CLAUDE_CODE_SESSION_ID", os.environ.get("CLAUDE_SESSION_ID", ""))[:64]}}
     try:
-        rep = nomad.appel("POST", f"/v1/job/{JOB}/dispatch", corps)
-    except Exception as e:  # Nomad absent, job absent : la commande passe quand même
+        rep = nomad.appel("POST", f"/v1/job/{job}/dispatch", corps)
+    except Exception as e:  # Nomad absent, job absent : la commande passe quand même, sur l'origine (jamais ailleurs)
         return sur_place(commande, e)
     enfant, evaluation = rep["DispatchedJobID"], rep.get("EvalID")
     compter("nomad")

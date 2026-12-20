@@ -9,7 +9,7 @@
 # Placement : algorithme spread de l'ordonnanceur (nomad operator scheduler, déjà « spread ») et réserve par machine
 # (reserved = 100 - plafond, rôle nomad) : deux commandes de suite peuvent tomber sur deux machines. Seules les machines
 # qui voient les fichiers de la machine d'origine sont éligibles : meta.fichiers_sessions liste ces origines (la machine
-# elle-même, ou un montage NFS de son /home/godadmin en /srv/route-nomad/<origine>/maison, rôle repartiteur).
+# elle-même, ou un montage NFS de son ~/travail en /srv/route-nomad/<origine>/travail, rôle repartiteur).
 # Un job par machine d'origine (la contrainte d'un job n'interpole pas la meta d'un dispatch, mesuré le 20/12) :
 # nomad job run -var origine=<hostname> session-commande.nomad.hcl donne session-commande-<hostname>.
 variable "origine" {
@@ -93,10 +93,12 @@ job "session-commande" {
           gunzip -c commande.sh.gz > commande.sh
           o="${var.origine}"
           lancer='exec setpriv --reuid=godadmin --regid=godadmin --init-groups env HOME=/home/godadmin USER=godadmin LOGNAME=godadmin /bin/bash '"$NOMAD_TASK_DIR"'/commande.sh'
-          # Ailleurs que sur l'origine : le dossier de godadmin de l'origine (NFSv4, rôle repartiteur). Partout : le dossier
-          # temporaire des sessions (~/.cache/claude-tmp, où pointe /tmp/claude-1000 du chroot de claude-rc) aux mêmes chemins.
+          # Ailleurs que sur l'origine : seulement le dossier de travail de l'origine (~/travail en NFSv4, rôle repartiteur ;
+          # Ocyan 20/12 2:45 AM ET : ~/.ssh ne sort plus de la tour), posé sur le ~/travail local ; les liens du dossier local
+          # (sessions, relais, .cache/claude-tmp, clone GitOps) y pointent. Partout : le dossier temporaire des sessions
+          # (~/.cache/claude-tmp, où pointe /tmp/claude-1000 du chroot de claude-rc) aux mêmes chemins.
           lier=""
-          [ "$o" = "$(hostname)" ] || lier="mount --bind /srv/route-nomad/$o/maison /home/godadmin &&"
+          [ "$o" = "$(hostname)" ] || lier="install -d -o godadmin -g godadmin /home/godadmin/travail && mount --bind /srv/route-nomad/$o/travail /home/godadmin/travail &&"
           exec unshare -m --propagation private /bin/sh -c "$lier mkdir -p /tmp/claude-1000 && { [ ! -d /home/godadmin/.cache/claude-tmp ] || mount --bind /home/godadmin/.cache/claude-tmp /tmp/claude-1000; } && $lancer"
         EOT
         ]

@@ -5,7 +5,7 @@
     state: directory
     mode: "0755"
 
-- name: route-nomad (hook et lanceur) en ~/.local/bin
+- name: Route-nomad (hook et lanceur) en ~/.local/bin
   ansible.builtin.copy:
     src: route_nomad.py
     dest: "{{ repartiteur_bin }}"

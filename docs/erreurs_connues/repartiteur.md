@@ -26,3 +26,17 @@ session-commande, repartiteur-capteur et canari-repartiteur (issue #661).
 | 10 | méta posée sur un nœud introuvable (« Invalid UUID ») | nom du nœud Nomad = nom d'inventaire, pas maillage_nom | toutes | oui | 2 | 3 | 2 | recherche par inventory_hostname ; « No nodes registered » = absent, pas d'échec | passage Ansible | mesuré le 20/12 |
 | 11 | client NFS figé quand la tour s'arrête | montage hard | toutes | oui, mais les sessions s'arrêtent avec la tour | 2 | 2 | 2 | x-systemd.automount, nofail, _netdev ; méta fichiers_sessions posée seulement quand une lecture réelle réussit | rôle (test -r avant la méta) | nfs(5) |
 | 12 | le VPS (exposé à Internet) verrait le dossier de la tour | export trop large | toutes | non : exports par adresse du maillage, VPS rejeté par nom et par adresse ; job tenu hors de la classe leger | 5 | 1 | 2 | repartiteur_interdits: [vps] | tests/test_repartiteur.py (jamais le VPS) | décision d'Ocyan 20/12 1:54 AM ET |
+
+## 20/12 ~3 h ET (session de reprise)
+
+- Correction de la ligne d'en-tête « mode auto » : la session claude-rc EST en mode auto ; le refus unique d'une commande
+  réécrite par le hook (#109300) la touche bien. Claude Code 2.1.353 l'annonce corrigé (changelog), à prouver après la
+  relance de claude-rc.
+- Méta outils_sessions absente de la tour quand session-commande a reçu sa contrainte : plus aucun nœud éligible.
+  Cause : le rôle n'avait pas été rejoué sur la tour après 7905efd. Ordre à tenir : rôle (méta) AVANT le job.
+- Le capteur (raw_exec, 64 Mo) ne peut pas porter ansible-playbook (tué par le noyau en 4 s) : ~/.cache/sur-tour.sh sert
+  aux lectures courtes seulement ; Ansible part par une commande de session placée sur la tour.
+- NFSv4 n'exclut pas un sous-dossier d'un export : tout /home/godadmin exporté = ~/.ssh lisible des portables. Remplacé
+  par ~/travail seul, avec subtree_check (sans lui, un identifiant de fichier deviné sort du sous-dossier, exports(5)).
+- Le VPS n'accepte la clé que depuis la tour (from= dans authorized_keys) : une commande « ssh vps » placée sur un
+  portable échoue. route-nomad envoie ces commandes au job session-commande-<origine>-origine (Ocyan 2:45 AM ET).
