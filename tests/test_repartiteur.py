@@ -92,3 +92,14 @@ def test_fiche_589_et_sonde_au_corps():
     assert "name: repartiteur-route-doree" in gatus and "empire_repartiteur_processus_hors_nomad) == bool 0" in gatus
     assert "FOCUS point 3" in _lire("changements.d/repartiteur-sessions.md")
     assert "| 589 |" in _lire("docs/REGISTRE_MODULES.md")
+
+
+def test_outils_poses_et_contraints_verrou_par_depot():
+    job = _lire("nomad/jobs/session-commande.nomad.hcl")
+    assert '"${meta.outils_sessions}"' in job
+    outils = _lire("roles/repartiteur/tasks/outils.yml")
+    assert "--require-hashes" in outils and "repartiteur_meta_cle: outils_sessions" in outils
+    assert "repartiteur_outils.rc == 0" in outils
+    r = _module("route_nomad", "route_nomad.py")
+    assert "flock -w 600 9" in r.script("true", "/tmp", {})
+    assert 'claude_version = "2.1.353"' in _lire("nomad/jobs/claude-rc.nomad.hcl")

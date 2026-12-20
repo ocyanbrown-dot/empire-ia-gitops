@@ -48,3 +48,11 @@
   vars:
     repartiteur_meta_noeud: "{{ inventory_hostname }}"  # nom du nœud Nomad = nom d'inventaire (lu le 20/12)
     repartiteur_meta_valeur: "{{ repartiteur_origine }}"
+
+- name: Méta Nomad outils_sessions=oui de la machine d'origine (ses outils sont ceux des sessions)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"
+    repartiteur_meta_cle: outils_sessions
+    repartiteur_meta_valeur: "oui"
+  when: repartiteur_nomad_actif | bool

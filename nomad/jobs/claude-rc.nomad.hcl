@@ -38,10 +38,10 @@
 # Sonde au corps (fiche 5, Gatus 108) : la tâche « etat » écrit dans la variable Nomad nomad/jobs/claude-rc/etat
 # connecte=true seulement si la dernière ligne d'état de Remote Control est « Connected ». Gatus lit [BODY].Items.connecte.
 locals {
-  # Version figée (même version que la tour au 19/12) ; somme de manifest.json de la release, plateforme linux-x64.
-  claude_version = "2.1.337"
-  claude_sha256_version = "2.1.337"
-  claude_sha256  = "e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282"
+  # Version figée (2.1.353 le 20/12 : corrige le refus du mode auto après un hook qui réécrit l'appel, module 589) ; somme de manifest.json de la release, plateforme linux-x64.
+  claude_version = "2.1.353"
+  claude_sha256_version = "2.1.353"
+  claude_sha256  = "6c8bbf41f69362e84ab62bfc261cd6d191de8c8c004fe4c4a93774e4c08df399"
   claude_dist    = "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases"
 }
 

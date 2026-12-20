@@ -3,6 +3,9 @@
   ansible.builtin.meta: end_host
   when: maillage_ip is not defined
 
+- name: Outils des commandes de session
+  ansible.builtin.import_tasks: outils.yml
+
 - name: Paquet officiel du client NFS (nfs-common)
   ansible.builtin.apt:
     name: nfs-common

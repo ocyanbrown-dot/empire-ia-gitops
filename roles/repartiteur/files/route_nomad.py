@@ -96,6 +96,11 @@ def script(commande, dossier, env):
     lignes += [f"cd {q(dossier)} || exit 1",
                # trap EXIT : le dossier final revient même si la commande fait « exit » (canari du 20/12)
                f"trap 'printf \"{FIN_DOSSIER}%s\\n\" \"$PWD\" >&2' EXIT",
+               # Un seul écrivain par dépôt git (verrous de git sur NFS, Ocyan 20/12 2:33 AM ET) : verrou flock (NFSv4) par
+               # dépôt, attendu au plus 10 min, puis la commande part quand même (jamais un mur).
+               'if __t=$(git rev-parse --show-toplevel 2>/dev/null); then mkdir -p "$HOME/.cache/route-nomad/verrous" '
+               '&& exec 9>"$HOME/.cache/route-nomad/verrous/$(printf %s "$__t" | md5sum | cut -c1-16).lock" '
+               '&& { flock -w 600 9 || echo "route-nomad : verrou du dépôt $__t non obtenu en 10 min" >&2; }; fi',
                f"eval {q(commande)}"]
     return "\n".join(lignes) + "\n"
 

@@ -22,3 +22,4 @@ repartiteur_sessions: "{{ (sessions_claude | default('')) == 'oui' }}"
 repartiteur_serveur_nfs: "{{ inventory_hostname == 'tour' }}"
 repartiteur_client_nfs: "{{ inventory_hostname in (groups['repartiteur_clients'] | default([])) }}"
 repartiteur_nomad_actif: true
+repartiteur_venv: /opt/empire-ansible

@@ -1,15 +1,15 @@
 ---
 # Métadonnée dynamique officielle de Nomad (nomad node meta apply), posée depuis le contrôleur seulement si elle diffère.
-- name: "fichiers_sessions={{ repartiteur_meta_valeur }} sur {{ repartiteur_meta_noeud }}"
+- name: "{{ repartiteur_meta_cle | default('fichiers_sessions') }}={{ repartiteur_meta_valeur }} sur {{ repartiteur_meta_noeud }}"
   ansible.builtin.shell: |
     set -o pipefail
     a={{ repartiteur_nomad | quote }}
     id=$(timeout 20 nomad node status -address="$a" -quiet -filter 'Name == "{{ repartiteur_meta_noeud }}"')
     case "$id" in ""|No*) echo absent; exit 0 ;; esac  # « No nodes registered » quand le nom est inconnu
     v=$(timeout 20 nomad node meta read -address="$a" -node-id "$id" -json | python3 -c 'import json,sys
-    print((json.load(sys.stdin).get("Dynamic") or {}).get("fichiers_sessions", ""), end="")')
+    print((json.load(sys.stdin).get("Dynamic") or {}).get(sys.argv[1], ""), end="")' {{ repartiteur_meta_cle | default('fichiers_sessions') }})
     [ "$v" = {{ repartiteur_meta_valeur | quote }} ] && { echo deja; exit 0; }
-    timeout 20 nomad node meta apply -address="$a" -node-id "$id" fichiers_sessions={{ repartiteur_meta_valeur | quote }} && echo pose
+    timeout 20 nomad node meta apply -address="$a" -node-id "$id" {{ repartiteur_meta_cle | default('fichiers_sessions') }}={{ repartiteur_meta_valeur | quote }} && echo pose
   args:
     executable: /bin/bash
   register: repartiteur_meta

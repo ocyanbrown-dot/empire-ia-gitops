@@ -53,6 +53,12 @@ job "session-commande" {
     value     = var.origine
   }
 
+  # contrainte : outils : git, ssh, python3, nomad et l'Ansible de la tour posés par le rôle repartiteur (méta outils_sessions).
+  constraint {
+    attribute = "${meta.outils_sessions}"
+    value     = "oui"
+  }
+
   group "commande" {
     # Une commande n'est jamais relancée d'elle-même : elle peut avoir des effets (git push, écriture). Son échec est
     # rendu à la session, comme sur place. L'autonomie est au placement (ordonnanceur) et chez les hôtes.

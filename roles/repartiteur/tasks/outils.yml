@@ -1,0 +1,61 @@
+---
+# Outils d'une commande de session (Ocyan 20/12 2:33 AM ET : pas de /opt partagé en NFS, les outils posés par Ansible sur
+# chaque nœud) : git, ssh, python3, et le même Ansible que la tour (venv /opt/empire-ansible, empreintes figées de
+# gitops_racine, collections de requirements.yml). La méta outils_sessions=oui n'est posée que si tout répond.
+- name: Paquets des commandes de session (git, ssh, venv Python)
+  ansible.builtin.apt:
+    name: [git, openssh-client, python3-venv, curl, rsync]
+    state: present
+    cache_valid_time: 86400
+  become: true
+
+- name: Liste figée d'ansible-core (empreintes sha256, la même que gitops_racine)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/roles/gitops_racine/files/requirements-racine.txt"
+    dest: "{{ repartiteur_venv }}-requirements.txt"
+    mode: "0644"
+  become: true
+
+- name: Ansible-core dans /opt/empire-ansible (empreintes vérifiées)
+  ansible.builtin.pip:
+    requirements: "{{ repartiteur_venv }}-requirements.txt"
+    virtualenv: "{{ repartiteur_venv }}"
+    virtualenv_command: python3 -m venv
+    extra_args: --require-hashes
+  become: true
+
+- name: Liste des collections du dépôt
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/requirements.yml"
+    dest: "{{ repartiteur_venv }}-collections.yml"
+    mode: "0644"
+  become: true
+
+- name: Collections Ansible du dépôt dans /opt/empire-ansible/collections
+  ansible.builtin.command: >-
+    {{ repartiteur_venv }}/bin/ansible-galaxy collection install -r {{ repartiteur_venv }}-collections.yml
+    -p {{ repartiteur_venv }}/collections
+  register: repartiteur_galaxy
+  changed_when: "'was installed successfully' in repartiteur_galaxy.stdout"
+  become: true
+  timeout: 600
+
+- name: Les outils répondent-ils ? (en godadmin)
+  ansible.builtin.shell: >-
+    git --version && ssh -V && python3 --version && nomad version
+    && {{ repartiteur_venv }}/bin/ansible-playbook --version
+  args:
+    executable: /bin/bash
+  register: repartiteur_outils
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Méta Nomad outils_sessions=oui (seulement quand les outils répondent)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"
+    repartiteur_meta_cle: outils_sessions
+    repartiteur_meta_valeur: "oui"
+  when: repartiteur_outils.rc == 0
