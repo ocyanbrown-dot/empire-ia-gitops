@@ -40,6 +40,13 @@ endpoints:
     url: "{{ maillage_nomad.tour }}/v1/var/nomad/jobs/claude-rc/etat"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY].Items.connecte == true", "[BODY].Items.etat == Connected"]
+  # Relayeur des sessions de la tour (job Nomad relayeur, issue #670) : chaque passage écrit nomad/jobs/relayeur/etat ;
+  # ok vaut false si la dernière session relancée a fini sur une erreur ou une limite d'usage. Prouve RÉPOND.
+  - name: relayeur
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/var/nomad/jobs/relayeur/etat"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].Items.ok == true"]
   # Module 585, serveur MCP du projet Prometheus (job Nomad prometheus-mcp, tour) : sa propre mesure
   # prom_mcp_server_ready vaut 1 quand le transport MCP est monté. Prouve RÉPOND ; le travail se lit dans l'objectif de
   # Sloth slo/prometheus-mcp.yaml (appels d'outils réussis).
