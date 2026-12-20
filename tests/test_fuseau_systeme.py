@@ -24,3 +24,13 @@ def test_jobs_periodiques_de_nomad_au_meme_fuseau():
         t = open(f, encoding="utf-8").read()
         if re.search(r"^\s*crons?\s*=", t, re.M):
             assert 'time_zone        = "America/Toronto"' in t or re.search(r'time_zone\s*=\s*"America/Toronto"', t), f
+
+
+def test_fuseau_pose_sur_le_vps():
+    """Ocyan 20/12 01:40Z : « je dis oui au fuseau dans les rôles du VPS » : un VPS réinstallé revient seul à son heure."""
+    plays = yaml.safe_load(open(RACINE + "/site.yml", encoding="utf-8"))
+    vus = [p for p in plays if p.get("hosts") == "vps"
+           and any((t.get("community.general.timezone") or {}).get("name") == "{{ fuseau_systeme }}"
+                   for t in p.get("tasks") or [])]
+    assert len(vus) == 1
+    assert "reglages_appareil" in vus[0]["tags"] and vus[0].get("become") is True
