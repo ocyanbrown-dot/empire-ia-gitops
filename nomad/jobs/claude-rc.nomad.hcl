@@ -4,7 +4,7 @@
 # aussi. uniquement nomad l'aura ». Seul autre hôte Remote Control permis : le PC Windows d'Ocyan (école, hors dépôt).
 #
 # Rien d'inventé : la commande officielle « claude remote-control » (code.claude.com/docs/en/remote-control), lancée
-# par le pilote raw_exec sous godadmin, avec le binaire officiel de la release (bucket de distribution d'Anthropic,
+# par le pilote exec (chroot, cgroups) sous godadmin, avec le binaire officiel de la release (bucket de distribution d'Anthropic,
 # somme SHA-256 du manifest.json de la version) apporté par le bloc artifact : aucun binaire de l'hôte n'est requis.
 #
 # Jeton : Remote Control n'accepte que la connexion claude.ai complète (fichier .credentials.json) ; ni
@@ -23,6 +23,17 @@
 # c'est-à-dire qui a ce que la tour donne à une session : compte godadmin, git, ssh vers les machines, Ansible
 # (/opt/empire-ansible). La tâche « outils » le vérifie avant le départ ; s'il manque un outil, l'allocation échoue et
 # Nomad la replace ailleurs. Push et PR : par le VPS (gh y est connecté), comme depuis la tour.
+#
+# Pilote exec avec limites dures (Ocyan 19/12 10:16 PM ET, « je dis oui pour les deux ») : raw_exec tenait déjà la
+# mémoire (memory.max) mais jamais le CPU (cpu.max max, docs/erreurs_connues/nomad.md ligne 22). exec n'a pas de
+# cpu_hard_limit (doc officielle : parts CPU seulement) ; la seule limite CPU dure qu'il donne est resources.cores, des
+# cœurs réservés à la tâche (cpuset) : mesuré le 19/12 sur la tour, cpuset.cpus.effective = 0 et nproc = 1 dans la tâche,
+# cpu.max restant « max ». Mémoire : memory sans memory_max, donc memory.max = memory (dur, OOM au-delà). Disque :
+# ephemeral_disk ne sert qu'au placement ; Nomad ne coupe jamais une tâche qui écrit plus (doc officielle « does not
+# enforce this limit », mesuré le 19/12 : 401 Mo écrits dans un ephemeral_disk de 150 Mo, tâche jamais tuée).
+# chroot : /home/godadmin et /opt viennent des volumes hôtes « godadmin » et « opt » du client (rôle nomad, posés là où
+# sessions_claude=oui). pid_mode host pour claude-rc et etat : les sessions notent leur pid de l'hôte et etat le lit dans
+# /proc (sessions occupées, que le canari respecte).
 #
 # Sonde au corps (fiche 5, Gatus 108) : la tâche « etat » écrit dans la variable Nomad nomad/jobs/claude-rc/etat
 # connecte=true seulement si la dernière ligne d'état de Remote Control est « Connected ». Gatus lit [BODY].Items.connecte.
@@ -82,14 +93,42 @@ job "claude-rc" {
       healthy_deadline = "5m"
     }
 
+    # Placement seulement (Nomad ne l'impose pas à l'exécution) : binaire de la release (environ 230 Mo), journaux des quatre
+    # tâches (10 x 10 Mo chacune au plus) et marge.
+    ephemeral_disk {
+      size = 1024
+    }
+
+    volume "godadmin" {
+      type      = "host"
+      source    = "godadmin"
+      read_only = false
+    }
+
+    volume "opt" {
+      type      = "host"
+      source    = "opt"
+      read_only = false
+    }
+
     # Avant le départ : la machine a-t-elle les outils d'une session ? Sinon échec, et Nomad replace ailleurs.
     task "outils" {
-      driver = "raw_exec"
+      driver = "exec"
       user   = "godadmin"
 
       lifecycle {
         hook    = "prestart"
         sidecar = false
+      }
+
+      volume_mount {
+        volume      = "godadmin"
+        destination = "/home/godadmin"
+      }
+
+      volume_mount {
+        volume      = "opt"
+        destination = "/opt"
       }
 
       env {
@@ -132,10 +171,20 @@ job "claude-rc" {
     }
 
     task "claude-rc" {
-      driver       = "raw_exec"
+      driver       = "exec"
       user         = "godadmin"
       kill_signal  = "SIGINT"
       kill_timeout = "30s"
+
+      volume_mount {
+        volume      = "godadmin"
+        destination = "/home/godadmin"
+      }
+
+      volume_mount {
+        volume      = "opt"
+        destination = "/opt"
+      }
 
       artifact {
         source      = "${local.claude_dist}/${local.claude_version}/linux-x64/claude"
@@ -198,6 +247,13 @@ job "claude-rc" {
         #!/bin/bash
         # Lancement de l'hôte Remote Control (dossier de travail ~/sessions, confiance et confirmation déjà données).
         set -eu
+        # exec lance la tâche en uid godadmin mais gid 0 (root), mesuré le 19/12 : « uid=1000(godadmin) gid=0(root)
+        # groups=0(root) ». Les sessions repartent en godadmin:godadmin avec ses groupes (initgroups de sudo), sans root.
+        if [ "$(id -g)" != "$(id -u)" ] || id -G | tr ' ' '\n' | grep -qx 0; then
+          # L'environnement de la tâche (NOMAD_*, identité, PATH) passe en arguments de env : sudo le remettrait à zéro.
+          mapfile -d '' VARS < <(env -0)
+          exec sudo -n -H -u godadmin -g godadmin -- /usr/bin/env "$${VARS[@]}" "$0" "$@"
+        fi
         test -s "$NOMAD_SECRETS_DIR/credentials.json" || { echo "jeton absent de la variable nomad/jobs/claude-rc"; exit 1; }
         # L'artifact appartient à l'agent (root) : copie exécutable de cette version dans le cache de godadmin.
         B="$HOME/.cache/claude-rc/claude-${local.claude_version}"
@@ -230,16 +286,19 @@ job "claude-rc" {
         install -m 0644 "$NOMAD_TASK_DIR/CLAUDE.md" "$D/CLAUDE.md"
         cd "$D"
         exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN "$B" remote-control \
-          --permission-mode bypassPermissions --spawn same-dir --capacity 32
+          --permission-mode bypassPermissions --spawn same-dir --capacity 6
         EOT
       }
 
       config {
-        command = "local/lancer.sh"
+        command  = "local/lancer.sh"
+        pid_mode = "host"
       }
 
+      # Limites dures : un cœur à elle (cpuset) et 2 Gio (memory.max, sans memory_max). L'hôte prend environ 300 Mo et
+      # chaque session environ 270 Mo : --capacity 6 dans lancer.sh (32 x 270 Mo dépassaient 2 Gio).
       resources {
-        cpu    = 1000
+        cores  = 1
         memory = 2048
       }
 
@@ -271,12 +330,17 @@ job "claude-rc" {
     # l'API des tâches de Nomad (socket de l'allocation, identité de charge par défaut) : la prochaine allocation, où
     # qu'elle soit, repart du jeton du jour.
     task "jeton" {
-      driver = "raw_exec"
+      driver = "exec"
       user   = "godadmin"
 
       lifecycle {
         hook    = "poststart"
         sidecar = true
+      }
+
+      volume_mount {
+        volume      = "godadmin"
+        destination = "/home/godadmin"
       }
 
       identity {
@@ -346,12 +410,17 @@ job "claude-rc" {
     # la variable Nomad nomad/jobs/claude-rc/etat (API des tâches, identité de charge). Gatus la lit à adresse fixe
     # (API de Nomad) quelle que soit la machine : [BODY].Items.connecte == true. À l'arrêt, connecte=false.
     task "etat" {
-      driver = "raw_exec"
+      driver = "exec"
       user   = "godadmin"
 
       lifecycle {
         hook    = "poststart"
         sidecar = true
+      }
+
+      volume_mount {
+        volume      = "godadmin"
+        destination = "/home/godadmin"
       }
 
       identity {
@@ -397,7 +466,8 @@ job "claude-rc" {
       }
 
       config {
-        command = "local/etat.sh"
+        command  = "local/etat.sh"
+        pid_mode = "host"
       }
 
       resources {

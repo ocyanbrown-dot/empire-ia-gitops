@@ -70,7 +70,7 @@
     dest: "{{ nomad_dossier }}\\bin"
     creates: "{{ nomad_dossier }}\\bin\\nomad.exe"
 
-# [R-18] Plafond CPU : puissance mesurée par Nomad (cpu.totalcompute) x (100 - plafond) %, réservée dans le client. Premier
+# [R-18] Plafond CPU, mémoire et disque : mesure de Nomad x (100 - plafond) %, réservée dans le client. Premier
 # passage (agent pas encore lancé) : aucune réservation, le passage suivant la pose.
 - name: Puissance CPU mesurée par Nomad sur le portable (empreinte cpu.totalcompute)
   ansible.windows.win_command: >-
@@ -80,13 +80,16 @@
   failed_when: false
   check_mode: false
 
-- name: Réservation CPU selon le plafond du portable
+- name: Réservation CPU, mémoire et disque selon le plafond du portable
   ansible.builtin.set_fact:
     portable_cpu_reserve_mesuree: "{{ portable_cpu_reserve_calculee }}"
+    portable_memoire_reserve_mesuree: "{{ portable_memoire_reserve_calculee }}"
+    portable_disque_reserve_mesuree: "{{ portable_disque_reserve_calculee }}"
   vars:
-    portable_cpu_total_mesure: >-
-      {{ ((portable_empreinte.stdout | from_json).Attributes | default({}))['cpu.totalcompute'] | default(0)
-         if portable_empreinte.rc == 0 else 0 }}
+    portable_noeud: "{{ (portable_empreinte.stdout | from_json) if portable_empreinte.rc == 0 else {} }}"
+    portable_cpu_total_mesure: "{{ (portable_noeud.Attributes | default({}))['cpu.totalcompute'] | default(0) }}"
+    portable_memoire_totale_mesure: "{{ ((portable_noeud.NodeResources | default({})).Memory | default({})).MemoryMB | default(0) }}"
+    portable_disque_total_mesure: "{{ ((portable_noeud.NodeResources | default({})).Disk | default({})).DiskMB | default(0) }}"
 
 - name: Config Nomad
   ansible.windows.win_template:

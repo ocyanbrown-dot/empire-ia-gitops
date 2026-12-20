@@ -27,3 +27,5 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 19/12 10:40 PM ET | passage en pilote exec : tâche claude-rc en échec trois fois (« NOMAD_SECRETS_DIR: unbound variable »), job arrêté environ 3 min | exec lance en gid 0 (root) ; le retour en godadmin:godadmin par sudo --preserve-env est refusé par le sudoers (« preserving the entire environment is not supported ») et l'environnement de la tâche était perdu | lancer.sh passe l'environnement en arguments de env (env -0) ; nomad.md lignes 28 et 29 ; tests/test_claude_rc_nomad.py::test_pilote_exec_limites_dures |
+| 19/12 10:43 PM ET | capacité de 32 sessions au-dessus de la mémoire de la tâche (2 Gio, memory.max dur sous exec) | environ 270 Mo par session et 300 Mo pour l'hôte | --capacity 6 ; mesuré : « Capacity: 1/6 », memory.current 547 Mio au départ |

@@ -81,3 +81,32 @@ def test_fiche_5_sonde_au_corps_et_job_nomad():
 
 def test_base_erreurs_connues():
     assert os.path.isfile(os.path.join(RACINE, "docs/erreurs_connues/claude_rc.md"))
+
+
+def test_pilote_exec_limites_dures():
+    """Ocyan 19/12 10:16 PM ET : claude-rc et son canari en pilote exec avec limites dures. exec n'a pas de
+    cpu_hard_limit ; sa limite CPU dure est resources.cores (cpuset, mesuré). Mémoire : memory.max = memory (sans
+    memory_max). Disque : ephemeral_disk, placement seulement. Capacité ramenée sous la mémoire (6 x 270 Mo + hôte)."""
+    canari = open(os.path.join(RACINE, "nomad/jobs/canari-claude-rc.nomad.hcl"), encoding="utf-8").read()
+    for texte in (_code(), "\n".join(l for l in canari.splitlines() if not l.lstrip().startswith("#"))):
+        assert "raw_exec" not in texte
+        assert re.search(r'(?m)^\s*driver\s*=\s*"exec"', texte)
+        assert re.search(r"(?m)^\s*cores\s*=\s*1\s*$", texte)
+        assert "memory_max" not in texte
+        assert re.search(r"(?ms)ephemeral_disk\s*\{\s*size\s*=\s*\d+", texte)
+    j = _code()
+    assert j.count('type      = "host"') == 2 and j.count("volume_mount") == 6
+    assert j.count('pid_mode = "host"') == 2
+    assert "--capacity 6" in j
+    # exec lance en gid 0 : retour en godadmin:godadmin avant tout fichier écrit.
+    assert "sudo -n -H -u godadmin -g godadmin" in j
+    erreurs = open(os.path.join(RACINE, "docs/erreurs_connues/nomad.md"), encoding="utf-8").read()
+    ligne = [l for l in erreurs.splitlines() if "raw_exec : aucune limite CPU dure" in l][0]
+    assert "claude-rc" not in ligne
+
+
+def test_volumes_hote_la_ou_les_sessions_vont():
+    g = open(os.path.join(RACINE, "roles/nomad/templates/nomad.hcl.j2"), encoding="utf-8").read()
+    bloc = g.split("sessions_claude | default('')) == 'oui' %}", 1)[1].split("{% endif %}", 1)[0]
+    assert 'host_volume "godadmin"' in bloc and 'path      = "/home/godadmin"' in bloc
+    assert 'host_volume "opt"' in bloc and 'path      = "/opt"' in bloc

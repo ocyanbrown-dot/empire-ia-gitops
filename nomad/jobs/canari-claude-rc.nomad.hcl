@@ -7,6 +7,10 @@
 # Mesure : la relance incrémente nomad_client_allocs_restart{exported_job="claude-rc"} (Prometheus de la tour) ; la
 # reconnexion se lit dans la sonde Gatus claude-rc-connecte. Échec (pas reconnecté en 5 min) : sortie 1, visible dans
 # l'état du job périodique.
+# Pilote exec avec limites dures (Ocyan 19/12 10:16 PM ET) : un cœur à lui (resources.cores, cpuset : seule limite CPU
+# dure du pilote exec, doc officielle et mesure du 19/12) et memory.max = memory (sans memory_max). ephemeral_disk : pour
+# le placement seulement, Nomad ne l'impose pas à l'exécution (doc officielle, mesure du 19/12). Il ne lit que l'API de
+# Nomad (socket de l'allocation, dans le chroot) : aucun volume hôte.
 
 job "canari-claude-rc" {
   datacenters = ["empire"]
@@ -26,13 +30,18 @@ job "canari-claude-rc" {
     value     = "leger"
   }
 
-  # contrainte : matériel : commande nomad de l'hôte (raw_exec Linux).
+  # contrainte : matériel : commande nomad de l'hôte (/usr/bin, copiée dans le chroot d'exec Linux).
   constraint {
     attribute = "${attr.kernel.name}"
     value     = "linux"
   }
 
   group "canari" {
+    # Placement seulement : journaux d'une tâche (10 x 10 Mo au plus) et marge.
+    ephemeral_disk {
+      size = 200
+    }
+
     restart {
       attempts = 0
       mode     = "fail"
@@ -44,7 +53,7 @@ job "canari-claude-rc" {
     }
 
     task "canari" {
-      driver = "raw_exec"
+      driver = "exec"
       user   = "nobody"
 
       identity {
@@ -80,8 +89,8 @@ job "canari-claude-rc" {
       }
 
       resources {
-        cpu    = 20
-        memory = 32
+        cores  = 1
+        memory = 128
       }
 
       identity {

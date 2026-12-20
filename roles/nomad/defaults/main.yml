@@ -20,6 +20,17 @@ nomad_plafond_machine: >-
 # (2 cœurs, 30 %) n'a pas de nombre entier de cœurs à réserver. nomad_cpu_total_mesure vient de l'empreinte (tâches).
 nomad_cpu_reserve_calculee: >-
   {{ ((nomad_cpu_total_mesure | int) * (100 - (nomad_plafond_machine | int)) / 100) | round(0, 'ceil') | int }}
+# Ocyan 19/12 10:16 PM ET (« je dis oui pour les deux », puis « le trio CPU, mémoire ET stockage ») : la même marge
+# (100 - plafond) % est réservée aussi sur la mémoire et le disque du client (VPS 45 %, tour et EliteBook 15 %,
+# portables 1 à 3 10 %). Mesures de Nomad lui-même (NodeResources, en Mio) : Memory.MemoryMB et Disk.DiskMB, ce dernier
+# étant la taille du volume de data_dir. Le disque ne sert qu'au placement : Nomad ne coupe jamais une tâche qui écrit plus
+# que son ephemeral_disk (doc officielle « does not enforce this limit », mesuré le 19/12, docs/erreurs_connues/nomad.md).
+nomad_memoire_reserve_calculee: >-
+  {{ ((nomad_memoire_totale_mesure | int) * (100 - (nomad_plafond_machine | int)) / 100) | round(0, 'ceil') | int }}
+nomad_disque_reserve_calculee: >-
+  {{ ((nomad_disque_total_mesure | int) * (100 - (nomad_plafond_machine | int)) / 100) | round(0, 'ceil') | int }}
+# Réserve disque de repli (premier passage, agent pas encore lancé) : aucune ; le passage suivant pose la mesure.
+nomad_disque_reserve: 0
 # Adresse du maillage tirée de l'inventaire (maillage_ip, host_vars), jamais d'un fait recueilli : le 19/12, le passage
 # root de la tour lisait l'API sur 127.0.0.1:4646 (fait tailscale0 absent), où Nomad n'écoute plus depuis qu'il écoute
 # sur le maillage seul ; « Configuration de l'ordonnanceur lue » échouait et l'essai à blanc n'appliquait rien depuis le
