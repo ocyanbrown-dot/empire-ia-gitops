@@ -36,6 +36,12 @@ NOM_CACHE = "canari-cache"
 ENTREE_CACHE = "canari_prefect.py:canari_cache"
 INTERVALLE_CACHE_S = 1800
 NOM_TACHE_CACHE = "muscle-canari"
+# File portable (19/12, Ocyan « je dis oui ») : le worker Docker du portable n'a aucun dossier de flux ; le canari de sa
+# file tire son code du dépôt (étape officielle git_clone), comme fuites-depot-nomad. Un chemin C:\ du portable Windows
+# faisait planter chaque exécution prise par ce worker (« No such file or directory: '/tmp/…prefect/C:\\…' »).
+DEPOT = "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
+BRANCHE = "valide"
+CHEMIN_DEPOT = "roles/prefect_worker/files/"
 
 try:
     from prefect import flow, task
@@ -84,14 +90,26 @@ def etiquettes(temoin):
     return [] if temoin else list(ETIQUETTES_CANARI)
 
 
-def deployer(pool, file, dossier, temoin=False, cache=False):
-    if flow is None:
-        raise SystemExit("Prefect introuvable dans ce Python")
+def source(dossier, depot):
+    """(source, entrée) du canari : le dépôt Git (branche valide) avec --depot, sinon le dossier local."""
+    if depot:
+        from prefect.runner.storage import GitRepository
+        return GitRepository(url=DEPOT, branch=BRANCHE), CHEMIN_DEPOT + ENTREE
     if not os.path.isfile(os.path.join(dossier, "canari_prefect.py")):
         raise SystemExit("canari_prefect.py absent de %s" % dossier)
+    return dossier, ENTREE
+
+
+def deployer(pool, file, dossier, temoin=False, cache=False, depot=False):
+    if flow is None:
+        raise SystemExit("Prefect introuvable dans ce Python")
     nom, entree, intervalle = (NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S) if temoin else \
         (NOM_CACHE, ENTREE_CACHE, INTERVALLE_CACHE_S) if cache else (NOM_FLUX, ENTREE, INTERVALLE_S)
-    f = flow.from_source(source=dossier, entrypoint=entree)
+    if depot and (temoin or cache):
+        raise SystemExit("--depot ne sert qu'au canari")
+    src, entree_depot = source(dossier, depot)
+    entree = entree_depot if depot else entree
+    f = flow.from_source(source=src, entrypoint=entree)
     ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file, interval=intervalle,
                      tags=etiquettes(temoin), print_next_steps=False, ignore_warnings=True)
     print("CANARI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (nom, nom, file, ident, pool, file, intervalle))
@@ -104,8 +122,12 @@ def analyser(argv):
     ap.add_argument("--cache", action="store_true")
     ap.add_argument("--pool", required=True)
     ap.add_argument("--file", required=True)
-    ap.add_argument("--dossier", required=True)
-    return ap.parse_args(argv)
+    ap.add_argument("--dossier")
+    ap.add_argument("--depot", action="store_true")
+    a = ap.parse_args(argv)
+    if not a.depot and not a.dossier:
+        ap.error("--dossier est demandé sans --depot")
+    return a
 
 
 def tester():
@@ -144,4 +166,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--tester"]:
         sys.exit(tester())
     args = analyser(sys.argv[1:])
-    deployer(args.pool, args.file, os.path.abspath(os.path.expanduser(args.dossier)), args.temoin, args.cache)
+    dossier = os.path.abspath(os.path.expanduser(args.dossier)) if args.dossier else None
+    deployer(args.pool, args.file, dossier, args.temoin, args.cache, args.depot)

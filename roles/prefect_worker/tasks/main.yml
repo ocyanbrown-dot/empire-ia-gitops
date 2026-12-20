@@ -264,6 +264,28 @@
     not ansible_check_mode and inventory_hostname == 'tour'
     and prefect_canari_serveur.status | default(0) == 200
 
+# Fin de la bascule du portable (19/12, Ocyan « je dis oui ») : la file portable n'est plus écoutée que par le worker
+# Docker de l'Ubuntu du portable (job prefect-worker, groupe conteneur), sans dossier de flux. Le canari (toutes les
+# 10 min) et le scan des secrets (toutes les heures) de cette file tirent leur code du dépôt (branche valide), mêmes
+# noms qu'avant (canari-portable, fuites-depot-portable) : ces déploiements remplacent ceux à chemins C:\ du portable
+# Windows, qui plantaient sur ce worker (« No such file or directory: '/tmp/…prefect/C:\\empire-ia\\prefect\\…' »).
+- name: Canari et scan des secrets de la file portable, code tiré du dépôt (la tour les déploie)
+  ansible.builtin.command:
+    argv: "{{ [prefect_canari_python.stdout] + item.argv }}"
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  loop:
+    - {argv: [canari_prefect.py, --deployer, --depot, --pool, "{{ prefect_pool }}", --file, portable], attendu: CANARI canari/}
+    - {argv: [fuites_depot.py, --deployer, --depot, --pool, "{{ prefect_pool }}", --file, portable], attendu: SECRETS_DEPLOI}
+  loop_control: {label: "{{ item.argv[0] }}"}
+  register: prefect_portable_depot
+  changed_when: false
+  failed_when: prefect_portable_depot.rc != 0 or item.attendu not in prefect_portable_depot.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200
+
 # Reprise (19/12, coordination 01:49Z) : stockage des résultats de Prefect lisible par toutes les machines, sur la tour.
 # Une exécution coupée par Nomad reprend sur n'importe quel worker après sa dernière tâche finie (cache officiel de
 # Prefect, bloc officiel RemoteFileSystem en sftp, roles/prefect_worker/files/fuites_depot.py). Rien sur le VPS ni

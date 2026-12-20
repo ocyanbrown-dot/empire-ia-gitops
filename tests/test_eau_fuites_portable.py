@@ -70,8 +70,8 @@ def test_portable_installe_trufflehog_et_mingit_officiels_et_deploie():
     url_git = jinja2.Template(d["mingit_portable_archive"]).render(**d)
     assert url_git.startswith("https://github.com/git-for-windows/git/releases/download/") and "MinGit" in url_git
     assert len(d["mingit_portable_sha256"]) == 64
-    taches = _yaml("roles/portable_windows/tasks/prefect.yml")
-    texte = json.dumps(taches)
-    assert "fuites_depot.py" in texte and "--trufflehog" in texte and "--git-dossier" in texte
-    deploi = [t for t in taches if "secrets" in t.get("name", "").lower() and "ansible.windows.win_command" in t]
-    assert deploi, "déploiement du flux fuites-depot sur le portable"
+    # Fin de la bascule (19/12) : le scan de la file portable est déployé par la tour, code tiré du dépôt
+    # (tests/test_portable_file_bascule.py) ; le portable Windows garde TruffleHog et MinGit pour fuites-depot-nomad.
+    taches = _yaml("roles/prefect_worker/tasks/main.yml")
+    assert any("fuites_depot.py" in json.dumps(t) and "--depot" in json.dumps(t) and "portable" in json.dumps(t)
+               for t in taches), "déploiement du flux fuites-depot sur la file portable"

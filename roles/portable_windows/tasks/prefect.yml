@@ -151,44 +151,9 @@
   changed_when: false
   when: portable_prefect_serveur.status_code | default(0) == 200
 
-- name: Déploiement du canari et de l'étape sur la file portable
-  ansible.windows.win_command:
-    argv: "{{ [prefect_portable_env ~ '\\outils\\prefect\\Scripts\\python.exe'] + item.argv }}"
-    chdir: "{{ prefect_portable_dossier }}\\{{ item.dossier }}"
-  environment:
-    PREFECT_API_URL: "{{ prefect_portable_api_url }}"
-  loop:
-    - {dossier: canari, argv: [canari_prefect.py, --deployer, --pool, "{{ prefect_portable_pool }}", --file,
-                               "{{ prefect_portable_file }}", --dossier, "{{ prefect_portable_dossier }}\\canari"]}
-  loop_control: {label: "{{ item.argv[0] }}"}
-  register: portable_prefect_deploi
-  changed_when: false
-  when: portable_prefect_serveur.status_code | default(0) == 200
-
-# Toutes les heures sur la file portable : seul le portable le prend (sur le secteur ; sur batterie, le passage attend).
-- name: Déploiement du flux des secrets sur la file portable (toutes les heures)
-  ansible.windows.win_command:
-    argv:
-      - "{{ prefect_portable_env }}\\outils\\prefect\\Scripts\\python.exe"
-      - fuites_depot.py
-      - --deployer
-      - --pool
-      - "{{ prefect_portable_pool }}"
-      - --file
-      - "{{ prefect_portable_file }}"
-      - --dossier
-      - "{{ prefect_portable_dossier }}\\secrets"
-      - --trufflehog
-      - "{{ portable_outils }}\\trufflehog\\trufflehog.exe"
-      - --git-dossier
-      - "{{ portable_outils }}\\mingit\\cmd"
-    chdir: "{{ prefect_portable_dossier }}\\secrets"
-  environment:
-    PREFECT_API_URL: "{{ prefect_portable_api_url }}"
-  register: portable_secrets_deploi
-  changed_when: false
-  failed_when: portable_secrets_deploi.rc != 0 or 'SECRETS_DEPLOI' not in portable_secrets_deploi.stdout
-  when: portable_prefect_serveur.status_code | default(0) == 200
+# Fin de la bascule (19/12, Ocyan « je dis oui ») : le canari et le scan des secrets de la file portable ne sont plus
+# déployés d'ici avec des chemins C:\ (le worker Docker de l'Ubuntu du portable, seul sur cette file, n'a pas ces
+# dossiers et chaque exécution plantait). La tour les déploie avec le code tiré du dépôt (rôle prefect_worker, --depot).
 
 # [F-24] étape 2, sans contournement (Ocyan 19/12 01:37Z) : le worker du portable est le job Nomad prefect-worker,
 # seule source. L'ancienne tâche planifiée reste désactivée (aucun déclencheur ne la lance) et arrêtée ; pas supprimée.
