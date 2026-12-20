@@ -1023,6 +1023,60 @@
         - volumes_hotes.status | default(0) == 200
         - "'registre-images' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
 
+    # OpenBao (issue #643, route naturelle pièce 2) : stockage raft sur un volume hôte (nomad/volumes/openbao-donnees),
+    # même règle : créé seulement s'il manque, jamais supprimé (les secrets doivent survivre à un redémarrage).
+    - name: Volume du stockage d'OpenBao créé (seulement s'il est absent)
+      ansible.builtin.command:
+        argv: [nomad, volume, create, "-detach", "-address=http://{{ nomad_serveur_adresse }}:4646", "-"]
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/nomad/volumes/openbao-donnees.volume.hcl') }}"
+      delegate_to: localhost
+      register: volume_openbao
+      changed_when: volume_openbao.rc == 0
+      failed_when: false
+      timeout: 120
+      when:
+        - not ansible_check_mode
+        - volumes_hotes.status | default(0) == 200
+        - "'openbao-donnees' not in (volumes_hotes.json | default([], true) | map(attribute='Name') | list)"
+
+    # Clé de scellement statique d'OpenBao (seal "static", 32 octets en hexadécimal, 64 caractères sans fin de ligne) :
+    # tirée une seule fois (copie 0600 du contrôleur, force: false), rangée dans la variable Nomad nomad/jobs/openbao
+    # avec cas=0 (jamais écrasée : une autre clé rendrait le stockage illisible). Seul le job openbao la lit.
+    - name: Clé de scellement d'OpenBao (fichier 0600 du contrôleur, tirée une fois)
+      ansible.builtin.copy:
+        dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/empire/openbao_scellement"
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=64, chars=['0123456789abcdef']) }}"
+        mode: "0600"
+        force: false
+      delegate_to: localhost
+      failed_when: false
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Clé de scellement d'OpenBao rangée dans les variables de Nomad (seulement si elle n'y est pas)
+      ansible.builtin.uri:
+        url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/openbao?cas=0"
+        method: PUT
+        body_format: json
+        body:
+          Namespace: default
+          Path: nomad/jobs/openbao
+          Items:
+            cle_scellement: "{{ openbao_cle }}"
+        status_code: [200, 409]
+        timeout: 30
+      vars:
+        openbao_cle: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') ~ '/.config/empire/openbao_scellement',
+                         errors='ignore') | default('', true) | trim }}"
+      delegate_to: localhost
+      register: openbao_cle_nomad
+      changed_when: openbao_cle_nomad.status | default(0) == 200
+      failed_when: false
+      no_log: true
+      when:
+        - not ansible_check_mode
+        - openbao_cle | length == 64
+
     # Route naturelle (issue #635, Ocyan 20/12 00:42Z « comme de l'eau qui s'en va retrouver une rivière ») : adresses de
     # la passerelle dans la variable Nomad partagée nomad/jobs, que toute tâche lit (bloc template de chaque job). Une
     # seule source ; écrite seulement si elle diffère. Sans elle, les jobs démarrent quand même (nomadVarExists).

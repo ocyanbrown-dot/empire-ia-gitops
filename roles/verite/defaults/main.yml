@@ -40,6 +40,8 @@ verite_canaris:
 verite_gatus_metriques: "127.0.0.1:18090"
 # /metrics du proxy LiteLLM du VPS, relayé sur le maillage privé (maillage_serve_ports, vps, litellm).
 verite_litellm_metriques: "100.64.0.1:4000"
+# OpenBao (job Nomad openbao, réseau de l'hôte de la tour, port fixe 8200) : ses mesures Prometheus.
+verite_openbao_metriques: "100.64.0.2:8200"
 # Port HTTP des agents Nomad (bind_addr sur le maillage, roles/nomad et roles/portable_windows), lu par le job nomad.
 verite_nomad_port: 4646
 # Agents Nomad sur un autre port que verite_nomad_port (19/12 19:10Z) : l'Ubuntu WSL2 du portable partage l'adresse
@@ -72,7 +74,7 @@ verite_slo:
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
-   bertopic-groupes, battements, sondes-corps, repartiteur]
+   bertopic-groupes, battements, sondes-corps, openbao, repartiteur]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"

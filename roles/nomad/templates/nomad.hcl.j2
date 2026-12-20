@@ -108,6 +108,22 @@ client {
   }
 }
 
+# OpenBao (issue #643, route naturelle pièce 2) : intégration native de Nomad avec OpenBao (API de Vault). Le serveur
+# signe pour chaque tâche qui porte un bloc vault une identité de charge d'audience « openbao » ; le client s'en sert pour
+# se connecter à la méthode jwt-nomad d'OpenBao (rôle par défaut nomad-taches) et rendre les gabarits « with secret ».
+# Aucun jeton de Nomad dans OpenBao, aucun jeton d'OpenBao dans Nomad. Essai de compatibilité : job canari-openbao-nomad (soumis après application de ce bloc).
+vault {
+  enabled               = true
+  address               = "http://{{ nomad_openbao_adresse | default('100.64.0.2:8200') }}"
+  jwt_auth_backend_path = "jwt-nomad"
+{% if inventory_hostname in groups['nomad_serveurs'] %}
+  default_identity {
+    aud = ["openbao"]
+    ttl = "1h"
+  }
+{% endif %}
+}
+
 # Mesures de chaque appareil et de chaque travail : c'est ce que lit le Nomad Autoscaler (nomad-apm)
 # pour décider d'ajouter ou d'enlever des copies, et ce que Prometheus peut lire.
 telemetry {
