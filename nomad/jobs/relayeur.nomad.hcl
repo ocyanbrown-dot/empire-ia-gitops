@@ -1,6 +1,7 @@
 # Relayeur des sessions de la tour (issue #670 ; Ocyan 20/12 2:51 AM ET « il faut que tu sois capable de relancer à
 # chaque fois »). Une session Claude Code de la tour qui arrive à son relais écrit ~/travail/relais/MODULE.md (lien
-# ~/relais) puis s'arrête. Toutes les 10 min, la nuit (18 h à 7 h, heure de Toronto), ce job relance une session sans
+# ~/relais) puis s'arrête. Toutes les 10 min, à toute heure (Ocyan 20/12 1:39 PM ET : fenêtre de nuit retirée), ce job
+# relance une session sans
 # écran depuis la note la plus ancienne qui attend : commande officielle « claude -p » en mode non interactif
 # (code.claude.com/docs/en/headless), --permission-mode auto, jamais --bare (les hooks du répartiteur, la mémoire et les
 # skills restent chargés). La session relancée relaie à son tour à 50 000 jetons (consigne ajoutée à la note).
@@ -8,18 +9,24 @@
 # Arrêts, tous ici :
 # 1. la note dit « Statut : TERMINÉ » : module laissé, un seul avis ;
 # 2. aucun nouveau commit (branches locales et distantes du dépôt GitOps) depuis le relais précédent du même module :
-#    module bloqué jusqu'à la nuit suivante ;
-# 3. erreur ou limite d'usage (code de sortie, is_error ou texte de limite dans la sortie JSON) : plus rien cette nuit ;
-# 4. au plus 6 relais par nuit ;
-# 5. arrêt à 7 h, heure de Toronto : hors de la fenêtre rien ne part, et une session en cours est coupée à 7 h ;
-# 6. une seule instance : prohibit_overlap du job périodique (la session tourne dans la tâche, donc aucun passage
+#    module bloqué jusqu'au jour suivant ;
+# 3. erreur ou limite d'usage (code de sortie, is_error ou texte de limite dans la sortie JSON) : plus rien ce jour-là ;
+# 4. au plus 6 relais par jour (jour de Toronto, remis à zéro à minuit) ;
+# 5. une seule instance : prohibit_overlap du job périodique (la session tourne dans la tâche, donc aucun passage
 #    suivant tant qu'elle travaille).
 # Chaque relais et chaque arrêt part sur ntfy par Alertmanager (API v2 /api/v2/alerts, 127.0.0.1:9093 de la tour) :
-# route vers ntfy déjà en place, sans accès ntfy dans ce job. État de la nuit dans la variable Nomad
+# route vers ntfy déjà en place, sans accès ntfy dans ce job. État du jour dans la variable Nomad
 # nomad/jobs/relayeur/etat (identité de charge par défaut, API des tâches), lue par la sonde Gatus « relayeur ».
 #
 # Pannes connues : docs/erreurs_connues/claude_rc.md (gid 0 sous exec, ANTHROPIC_BASE_URL et ANTHROPIC_AUTH_TOKEN qui
 # prennent le pas sur la connexion claude.ai).
+
+# Ocyan 20/12 1:49 PM ET (« oui » à Sonnet par défaut dans le Relayeur) : le modèle moins cher écrit le code, la limite
+# hebdomadaire s'use moins vite. Modifiable au lancement : nomad job run -var modele=opus relayeur.nomad.hcl
+variable "modele" {
+  type    = string
+  default = "sonnet"
+}
 
 job "relayeur" {
   datacenters = ["empire"]
@@ -27,7 +34,7 @@ job "relayeur" {
   priority    = 40
 
   periodic {
-    crons            = ["*/10 0-6,18-23 * * *"]
+    crons            = ["*/10 * * * *"]
     time_zone        = "America/Toronto"
     prohibit_overlap = true
   }
@@ -91,6 +98,7 @@ job "relayeur" {
         PATH                     = "/opt/empire-ansible/bin:/home/godadmin/.local/bin:/usr/local/bin:/usr/bin:/bin"
         ANSIBLE_COLLECTIONS_PATH = "/opt/empire-ansible/collections"
         DISABLE_AUTOUPDATER      = "1"
+        RELAYEUR_MODELE          = var.modele
       }
 
       template {
@@ -118,10 +126,9 @@ job "relayeur" {
         from zoneinfo import ZoneInfo
 
         TZ = ZoneInfo("America/Toronto")
-        DEBUT, FIN = 18, 7          # fenêtre de la nuit, heure de Toronto
-        MAX_NUIT = 6                # relais au plus par nuit
+        MAX_JOUR = 6                # relais au plus par jour (Toronto)
         CALME = 600                 # note inchangée depuis 10 min : la session s'est arrêtée
-        FRAICHE = 12 * 3600         # une note plus vieille n'est pas un arrêt de cette nuit
+        FRAICHE = 12 * 3600         # une note plus vieille n'est pas un arrêt récent
         VAR = "nomad/jobs/relayeur/etat"
         ALERTMANAGER = "http://127.0.0.1:9093/api/v2/alerts"
         TERMINE = re.compile(r"^\s*statut\s*:\s*termin", re.I | re.M)
@@ -138,41 +145,23 @@ job "relayeur" {
             return datetime.datetime.fromtimestamp(t, TZ)
 
 
-        def nuit_de(t):
-            d = heure(t)
-            if d.hour < FIN:
-                d -= datetime.timedelta(days=1)
-            return d.strftime("%Y-%m-%d")
-
-
-        def dans_la_fenetre(t):
-            h = heure(t).hour
-            return h >= DEBUT or h < FIN
-
-
-        def secondes_avant_fin(t):
-            d = heure(t)
-            fin = d.replace(hour=FIN, minute=0, second=0, microsecond=0)
-            if d.hour >= FIN:
-                fin += datetime.timedelta(days=1)
-            return max(int((fin - d).total_seconds()), 0)
+        def jour_de(t):
+            return heure(t).strftime("%Y-%m-%d")
 
 
         def decider(etat, notes, maintenant, signature):
             """Décision pure. notes : (module, chemin, mtime, texte). Rend (action, module, raison, etat)."""
             e = copy.deepcopy(etat or {})
             e.setdefault("modules", {})
-            nuit = nuit_de(maintenant)
-            if e.get("nuit") != nuit:
-                e.update(nuit=nuit, compte=0, arret="")
+            jour = jour_de(maintenant)
+            if e.get("jour") != jour:
+                e.update(jour=jour, compte=0, arret="")
                 for m in e["modules"].values():
                     m.pop("bloque", None)
-            if not dans_la_fenetre(maintenant):
-                return "rien", None, "hors de la fenêtre (18 h à 7 h, Toronto)", e
             if e.get("arret"):
-                return "rien", None, "arrêté pour la nuit : " + e["arret"], e
-            if int(e.get("compte", 0)) >= MAX_NUIT:
-                e["arret"] = "%d relais cette nuit" % MAX_NUIT
+                return "rien", None, "arrêté pour la journée : " + e["arret"], e
+            if int(e.get("compte", 0)) >= MAX_JOUR:
+                e["arret"] = "%d relais aujourd'hui" % MAX_JOUR
                 return "arret", None, e["arret"], e
             for module, chemin, mtime, texte in sorted(notes, key=lambda n: n[2]):
                 m = e["modules"].setdefault(module, {})
@@ -193,7 +182,7 @@ job "relayeur" {
 
 
         def juger(code, sortie):
-            """Rend la raison d'arrêt de la nuit après une session, ou "" si elle s'est bien finie."""
+            """Rend la raison d'arrêt du jour après une session, ou "" si elle s'est bien finie."""
             try:
                 d = json.loads(sortie)
             except ValueError:
@@ -242,7 +231,7 @@ job "relayeur" {
             with tempfile.NamedTemporaryFile("w", delete=False, suffix=".json") as f:
                 json.dump(e.get("modules", {}), f)
             subprocess.run(["nomad", "var", "put", "-force", VAR, "ok=%s" % ("true" if ok else "false"),
-                            "nuit=%s" % e.get("nuit", ""), "compte=%s" % e.get("compte", 0),
+                            "jour=%s" % e.get("jour", ""), "compte=%s" % e.get("compte", 0),
                             "arret=%s" % (e.get("arret") or "-"), "derniere=%s" % derniere,
                             "horodatage=%s" % heure(datetime.datetime.now().timestamp()).isoformat(),
                             "modules=@%s" % f.name], check=True, capture_output=True)
@@ -274,12 +263,10 @@ job "relayeur" {
             env.pop("ANTHROPIC_AUTH_TOKEN", None)
             dossier = os.path.realpath(os.path.expanduser("~/sessions"))
             os.makedirs(dossier, exist_ok=True)
-            try:
-                r = subprocess.run([claude, "-p", invite, "--permission-mode", "auto", "--output-format", "json"],
-                                   cwd=dossier, env=env, capture_output=True, text=True,
-                                   timeout=secondes_avant_fin(maintenant))
-            except subprocess.TimeoutExpired:
-                return "7 h atteint, session coupée"
+            modele = os.environ.get("RELAYEUR_MODELE") or "sonnet"
+            r = subprocess.run([claude, "-p", invite, "--model", modele, "--permission-mode", "auto",
+                                "--output-format", "json"],
+                               cwd=dossier, env=env, capture_output=True, text=True)
             print(r.stdout[-4000:], r.stderr[-2000:])
             return juger(r.returncode, r.stdout)
 
@@ -290,10 +277,10 @@ job "relayeur" {
             print(action, module, raison)
             ok = True
             if action == "arret":
-                alerter("Relayeur : arrêt (%s)" % (module or "nuit"), raison, module)
-                derniere = "arret %s : %s" % (module or "nuit", raison)
+                alerter("Relayeur : arrêt (%s)" % (module or "jour"), raison, module)
+                derniere = "arret %s : %s" % (module or "jour", raison)
             elif action == "relancer":
-                alerter("Relayeur : relais %d/%d (%s)" % (e["compte"], MAX_NUIT, module), "Session relancée depuis " + raison, module)
+                alerter("Relayeur : relais %d/%d (%s)" % (e["compte"], MAX_JOUR, module), "Session relancée depuis " + raison, module)
                 poser_etat(e, True, "relais %s en cours" % module)
                 fin = relancer(module, raison, maintenant)
                 if fin:

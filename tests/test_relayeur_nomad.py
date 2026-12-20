@@ -2,7 +2,7 @@
 chaque fois »). Job Nomad périodique qui relance « claude -p » depuis la note de relais d'une session arrêtée.
 
 Rouge sur main : aucun job relayeur, aucune sonde Gatus, aucune route d'alerte. Les tests de décision exécutent le
-script embarqué dans le job (fenêtre 18 h à 7 h de Toronto, 6 relais par nuit, module terminé, aucun nouveau commit,
+script embarqué dans le job (à toute heure, 6 relais par jour de Toronto, module terminé, aucun nouveau commit,
 erreur ou limite d'usage)."""
 import datetime
 import os
@@ -44,8 +44,12 @@ def test_job_periodique_unique_sur_la_tour():
 
 def test_commande_officielle_sans_bare():
     s = _script()
-    assert '"-p", invite, "--permission-mode", "auto"' in s
+    assert '"-p", invite, "--model", modele, "--permission-mode", "auto"' in s
     assert "--bare" not in s
+    # Ocyan 20/12 1:49 PM ET : Sonnet par défaut, variable de job modifiable.
+    assert 'os.environ.get("RELAYEUR_MODELE") or "sonnet"' in s
+    assert 'variable "modele"' in _job() and 'default = "sonnet"' in _job()
+    assert "RELAYEUR_MODELE          = var.modele" in _job()
     assert "50 000 jetons" in s
 
 
@@ -55,13 +59,13 @@ def test_script_sans_syntaxe_de_gabarit():
         assert interdit not in _script(), interdit
 
 
-def test_fenetre_de_nuit_et_arret_a_7h():
+def test_a_toute_heure_sans_fenetre():
+    # Ocyan 20/12 1:39 PM ET : la fenêtre de 18 h à 7 h est retirée, le relayeur relance à toute heure.
     r = _module()
-    assert r["dans_la_fenetre"](_t(20, 23)) and r["dans_la_fenetre"](_t(21, 6, 59))
-    assert not r["dans_la_fenetre"](_t(21, 7)) and not r["dans_la_fenetre"](_t(21, 13))
-    assert r["secondes_avant_fin"](_t(21, 6, 50)) == 600
-    a, _, _, _ = r["decider"]({}, [("m", "/n/m.md", _t(21, 6), "x")], _t(21, 8), "s1")
-    assert a == "rien"
+    assert '"*/10 * * * *"' in _job()
+    assert "dans_la_fenetre" not in r and "secondes_avant_fin" not in r
+    a, mod, _, _ = r["decider"]({}, [("m", "/n/m.md", _t(21, 12), "x")], _t(21, 13), "s1")
+    assert (a, mod) == ("relancer", "m")
 
 
 def test_relance_puis_arrets():
@@ -83,15 +87,15 @@ def test_relance_puis_arrets():
     assert r["decider"](e4, [fini], _t(20, 23, 55), "s4")[0] == "rien"
 
 
-def test_six_relais_par_nuit_puis_nouvelle_nuit():
+def test_six_relais_par_jour_puis_nouveau_jour():
     r = _module()
-    e = {"nuit": "2026-12-20", "compte": 6, "modules": {}}
-    note = ("x", "/n/x.md", _t(21, 2), "y")
-    a, _, raison, e = r["decider"](e, [note], _t(21, 2, 30), "s")
+    e = {"jour": "2026-12-21", "compte": 6, "modules": {}}
+    note = ("x", "/n/x.md", _t(21, 14), "y")
+    a, _, raison, e = r["decider"](e, [note], _t(21, 14, 30), "s")
     assert a == "arret" and "6 relais" in raison
-    assert r["decider"](e, [note], _t(21, 3), "s")[0] == "rien"
-    a, _, _, e = r["decider"](e, [("x", "/n/x.md", _t(21, 19), "y")], _t(21, 19, 30), "s")
-    assert a == "relancer" and e["compte"] == 1
+    assert r["decider"](e, [note], _t(21, 15), "s")[0] == "rien"
+    a, _, _, e = r["decider"](e, [("x", "/n/x.md", _t(22, 1), "y")], _t(22, 1, 30), "s")
+    assert a == "relancer" and e["compte"] == 1 and e["jour"] == "2026-12-22"
 
 
 def test_erreur_ou_limite_arrete_la_nuit():
@@ -99,7 +103,7 @@ def test_erreur_ou_limite_arrete_la_nuit():
     assert r["juger"](0, '{"result": "fini", "is_error": false}') == ""
     assert "limite" in r["juger"](1, '{"result": "Claude usage limit reached", "is_error": true}')
     assert "erreur" in r["juger"](1, "pas du json")
-    assert r["decider"]({"nuit": "2026-12-20", "compte": 1, "arret": "erreur", "modules": {}},
+    assert r["decider"]({"jour": "2026-12-20", "compte": 1, "arret": "erreur", "modules": {}},
                         [("x", "/n/x.md", _t(20, 22), "y")], _t(20, 22, 30), "s")[0] == "rien"
 
 

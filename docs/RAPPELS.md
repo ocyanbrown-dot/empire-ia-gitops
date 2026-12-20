@@ -193,13 +193,17 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    la manière. Enlever tous les temps d'attentes ». Plusieurs chantiers en parallèle plutôt qu'un après l'autre ; on
    n'attend ni la CI ni la fenêtre d'une heure d'un module avant de lancer le suivant ([R-21], charte : PROBATION EN
    SERVICE compte comme terminé).
-28. [R-28] **20/12, chaque module se vérifie lui-même ; la grosse vérification seulement en fin de chapitre.**
+28. [R-28] **20/12, chaque module se vérifie lui-même, une seule fois ; la grosse vérification seulement en fin de chapitre.**
    Ocyan 20/12 17:29Z : « si chaque module s'occupe de ses oignons, au final, tu n'as pas besoin d'avoir une grosse
    vérification pour plein de modules » ; 17:45Z : « Maintenant, chaque module fait sa propre vérification et c'est
-   tout. Aucune grosse vérification, sauf à la fin d'un gros chapitre. » Le job « 1. ansible-lint et syntaxe » ne joue
-   que les vérifications des fichiers et rôles changés ; tout le dépôt seulement sur workflow_dispatch (« complet ») ou
-   sur une PR étiquetée « chapitre » (issue #668, test lint_par_module). Entre deux modules, les sondes Gatus en
-   direct attrapent les interactions.
+   tout. Aucune grosse vérification, sauf à la fin d'un gros chapitre. » ; 18:39Z : « Je veux plus de module qui
+   revérifie l'intégralité à chaque fois. À partir de maintenant, le module se revérifie lui-même une seule fois et
+   c'est terminé. » Aucune vérification de la CI ne repasse sur tout le dépôt, ni sur une PR ni sur la fusion dans
+   main : Conftest seulement sur les fiches, objectifs et tâches changés, les tests de ci/regles/regles.py seulement
+   quand leurs fichiers changent, promtool seulement sur les règles changées et leurs tests, Molecule seulement sur le
+   lot du rôle touché, lychee seulement sur les liens des rôles touchés (ci/a_verifier.py). Tout le dépôt seulement
+   sur workflow_dispatch (« complet ») ou sur une PR étiquetée « chapitre » (issues #668 et suivante, tests
+   lint_par_module et verif_par_module). Entre deux modules, les sondes Gatus en direct attrapent les interactions.
 29. [R-29] **20/12, Nomad à 5 serveurs sur les machines toujours allumées.**
    Ocyan 20/12 15:07Z : « Parfait. Rappelle toi en ». Serveurs Nomad : VPS, tour, portables 1 à 3 ; l'EliteBook reste
    client seulement (il bouge ; il était leader quand la coupure de 3 h 18 a laissé la grappe sans leader).
