@@ -1,0 +1,99 @@
+# 362 prometheus-prefect-exporter (PrefectHQ/prometheus-prefect-exporter, Apache-2.0) en job Nomad, sans machine imposée.
+# Ocyan 20/12 00:23Z : « Quand je dis tout sur Nomad, c'est tout. Parce que sinon, il peut pas y avoir un équilibre entre
+# les machines. [...] Convertis [...] l'exporteur prefect en job nomade. » Remplace l'unité systemd utilisateur de la tour
+# (roles/prefect_serveur, retirée puis masquée par le rôle une fois ce job servi).
+#
+# Ce qu'il fait : il lit le serveur Prefect de la tour par le maillage (100.64.0.2:4200, servi à tout le cluster, comme
+# pour les ouvriers du pool eau) et publie prefect_flow_runs_terminal_total et les autres mesures de Prefect.
+# Lu par le job Prometheus « nomad-services » (service Nomad « prefect », étiquette prometheus) : la série garde
+# job="prefect", celle que lisent les preuves des fiches 19, 329, 348 et 362 et les objectifs de Sloth.
+# Aucune donnée gardée : Nomad le place où il y a de la place, sous les plafonds réservés par chaque client ([F-18]).
+# Pannes connues : docs/erreurs_connues/prefect_serveur.md.
+locals {
+  # renovate: datasource=docker depName=prefecthq/prometheus-prefect-exporter
+  prefect_exporteur_image = "5.3.0@sha256:465c3e1c6a38ec9a89206db875864cbbdac7780e295cd435fcfc2533f883d124"
+}
+
+job "prometheus-prefect-exporter" {
+  datacenters = ["empire"]
+  type        = "service"
+  priority    = 60
+
+  group "exporteur" {
+    count = 1
+
+    # contrainte : matériel : image Docker officielle, Docker installé et sain sur la machine
+    constraint {
+      attribute = "${attr.driver.docker}"
+      value     = "1"
+    }
+
+    # Prometheus de la tour lit le service à l'adresse du maillage de sa machine.
+    # contrainte : machine qui annonce son adresse du maillage (meta.maillage_ip), aucune en particulier
+    constraint {
+      attribute = "${meta.maillage_ip}"
+      operator  = "is_set"
+    }
+
+    # contrainte : plafond du VPS (55 %, [F-18]) : l'exporteur va sur la tour ou un portable, jamais sur la classe « leger »
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
+    network {
+      port "http" {}
+    }
+
+    service {
+      name     = "prefect"
+      provider = "nomad"
+      port     = "http"
+      address  = "${meta.maillage_ip}"
+      tags     = ["prometheus"]
+    }
+
+    update {
+      max_parallel     = 1
+      health_check     = "task_states"
+      min_healthy_time = "20s"
+      healthy_deadline = "5m"
+      auto_revert      = true
+    }
+
+    restart {
+      attempts = 10
+      interval = "10m"
+      delay    = "10s"
+      mode     = "delay"
+    }
+
+    task "exporteur" {
+      driver = "docker"
+
+      env {
+        PREFECT_API_URL = "http://100.64.0.2:4200/api"
+        METRICS_ADDR    = "${meta.maillage_ip}"
+        METRICS_PORT    = "${NOMAD_PORT_http}"
+      }
+
+      config {
+        cpu_hard_limit = true
+        image          = "prefecthq/prometheus-prefect-exporter:${local.prefect_exporteur_image}"
+        network_mode   = "host"
+      }
+
+      resources {
+        cpu        = 100
+        memory     = 128
+        memory_max = 256
+      }
+
+      logs {
+        max_files     = 2
+        max_file_size = 5
+      }
+    }
+  }
+}

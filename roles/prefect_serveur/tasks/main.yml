@@ -85,33 +85,69 @@
     daemon_reload: "{{ prefect_unite_vps.changed }}"
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
 
-# Lot service 3 (Ocyan 17/12 18:11 UTC « je dis oui a tout ») : l'exporteur officiel de Prefect, à côté du serveur.
-- name: Tour - unité de l'exporteur officiel de Prefect
-  ansible.builtin.template:
-    src: prometheus-prefect-exporter.service.j2
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prometheus-prefect-exporter.service"
-    mode: "0664"
-  register: prefect_unite_exporteur
-  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists
-
-- name: Tour - exporteur de Prefect actif
-  ansible.builtin.systemd_service:
-    name: prometheus-prefect-exporter.service
-    scope: user
-    enabled: true
-    state: "{{ 'restarted' if prefect_unite_exporteur.changed else 'started' }}"
-    daemon_reload: "{{ prefect_unite_exporteur.changed }}"
-  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
-
-- name: Tour - l'exporteur de Prefect publie ses métriques
+# Exporteur officiel de Prefect en job Nomad (Ocyan 20/12 00:23Z « tout sur Nomad, c'est tout ») : l'ancienne unité
+# systemd de la tour n'est arrêtée qu'une fois le job servi, ses mesures lues à l'adresse que Nomad publie. Sans job
+# servi, l'ancienne unité reste et continue de publier : aucun trou dans les mesures de Prefect.
+- name: Tour - exporteur de Prefect publié par Nomad (service « prefect »)
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ prefect_exporteur_port }}/metrics"
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/service/{{ prefect_exporteur_service }}"
+    return_content: true
+  register: prefect_exporteur_nomad
+  failed_when: false
+  check_mode: false
+  when: inventory_hostname == 'tour'
+
+- name: Tour - le job Nomad de l'exporteur publie les mesures de Prefect
+  ansible.builtin.uri:
+    url: "http://{{ prefect_exporteur_nomad.json[0].Address }}:{{ prefect_exporteur_nomad.json[0].Port }}/metrics"
     return_content: true
   register: prefect_exporteur_metriques
   until: prefect_exporteur_metriques.status == 200 and 'prefect_exporter_stream_connected' in prefect_exporteur_metriques.content
-  retries: 24
-  delay: 5
-  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+  # 900 s au moins avant de garder l'ancienne unité ([R-20], bascule_attente : le passage root ne rejoue un rôle inchangé
+  # que toutes les 6 h) ; l'exporteur se connecte au flux d'événements de Prefect en quelques secondes.
+  retries: 60
+  delay: 15
+  failed_when: false
+  check_mode: false
+  when:
+    - inventory_hostname == 'tour'
+    - prefect_exporteur_nomad.status | default(0) == 200
+    - prefect_exporteur_nomad.json | default([]) | length > 0
+
+- name: Tour - ancienne unité de l'exporteur arrêtée et désactivée (le job Nomad sert)
+  ansible.builtin.systemd_service:
+    name: "{{ prefect_exporteur_ancienne_unite }}"
+    scope: user
+    enabled: false
+    state: stopped
+  failed_when: false
+  register: prefect_exporteur_arret
+  when:
+    - inventory_hostname == 'tour' and not ansible_check_mode
+    - prefect_exporteur_metriques.status | default(0) == 200
+    - "'prefect_exporter_stream_connected' in (prefect_exporteur_metriques.content | default(''))"
+
+- name: Tour - fichier de l'ancienne unité de l'exporteur lu (fichier ou masque)
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_exporteur_ancienne_unite }}"
+  register: prefect_exporteur_fichier
+  when: prefect_exporteur_arret is not skipped and inventory_hostname == 'tour'
+
+- name: Tour - fichier de l'ancienne unité de l'exporteur retiré pour laisser place au masque (Git garde le gabarit)
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ prefect_exporteur_ancienne_unite }}"
+    state: absent
+  when:
+    - prefect_exporteur_arret is not skipped and inventory_hostname == 'tour'
+    - prefect_exporteur_fichier.stat.exists | default(false) and prefect_exporteur_fichier.stat.isreg | default(false)
+
+- name: Tour - ancienne unité de l'exporteur masquée (le job Nomad est la seule source)
+  ansible.builtin.systemd_service:
+    name: "{{ prefect_exporteur_ancienne_unite }}"
+    scope: user
+    masked: true
+    daemon_reload: true
+  when: prefect_exporteur_arret is not skipped and inventory_hostname == 'tour'
 
 # Anciens pools vides (prefect_pools_retires) : chaque pool est relu juste avant (existe ? exécutions ? workers ?) et
 # supprimé par l'API officielle de Prefect (DELETE /work_pools/{nom}) seulement avec 0 exécution et 0 worker.

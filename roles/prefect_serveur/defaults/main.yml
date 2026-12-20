@@ -5,13 +5,11 @@
 prefect_serveur_marqueur_tour: "{{ ansible_facts.env.HOME }}/.config/empire-ia/prefect_serveur_ici"
 prefect_serveur_marqueur_vps: "{{ ansible_facts.env.HOME }}/.config/empire-ia/prefect_sur_tour"
 prefect_serveur_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
-# Exporteur officiel de Prefect (PrefectHQ/prometheus-prefect-exporter, Ocyan 17/12 18:11 UTC « je dis oui a tout ») :
-# compte chaque fin d'exécution (flux du flux d'événements de Prefect) ; Prometheus de la tour le lit. Un seul exporteur
-# par serveur (README officiel). Image figée par son empreinte publiée sur Docker Hub.
-# Étiquette et empreinte dans la même valeur (19/12, issue #21) : Renovate monte les deux ensemble (renovate.json).
-# renovate: datasource=docker depName=prefecthq/prometheus-prefect-exporter
-prefect_exporteur_version: "5.3.0@sha256:465c3e1c6a38ec9a89206db875864cbbdac7780e295cd435fcfc2533f883d124"
-prefect_exporteur_port: 9394
+# Exporteur officiel de Prefect (PrefectHQ/prometheus-prefect-exporter) : job Nomad sans machine imposée
+# (nomad/jobs/prometheus-prefect-exporter.nomad.hcl, Ocyan 20/12 00:23Z « tout sur Nomad, c'est tout »). L'ancienne unité
+# systemd de la tour est retirée et masquée par ce rôle seulement une fois le job servi (service Nomad « prefect »).
+prefect_exporteur_service: prefect
+prefect_exporteur_ancienne_unite: prometheus-prefect-exporter.service
 # Ocyan 18/12 19:02Z « Je veux voir en live l'activité » : l'interface ouverte depuis le maillage (portable, téléphone)
 # appelle l'API à cette adresse. Sans elle, Prefect lui donnait 127.0.0.1, l'appareil lui-même (« Unable to connect »).
 # Réglage officiel de Prefect 3 : PREFECT_SERVER_UI_API_URL. Port relayé sur le maillage par le rôle maillage_serve.
