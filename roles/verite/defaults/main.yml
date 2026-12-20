@@ -58,7 +58,20 @@ verite_url_depuis_vps: "http://100.64.0.2:{{ prometheus_port }}"
 # Backstage (module 110) sur le maillage de la tour (job Nomad backstage, tailscale serve), lu par Gatus du VPS.
 verite_backstage_url: "http://100.64.0.2:7007"
 # Les 13 champs de la fiche de la charte, une métrique Scorecard chacun (backstage/app/app-config.yaml, scorecard).
-verite_backstage_fiche_metriques: [catalog.fiche_raison_d_etre, catalog.fiche_mission, catalog.fiche_question_live, catalog.fiche_type, catalog.fiche_objectif, catalog.fiche_sli_requete, catalog.fiche_slo_seuil, catalog.fiche_fenetre, catalog.fiche_verificateur, catalog.fiche_canari, catalog.fiche_sens_attendu, catalog.fiche_proprietaire, catalog.fiche_depend_de]
+verite_backstage_fiche_metriques:
+  - catalog.fiche_raison_d_etre
+  - catalog.fiche_mission
+  - catalog.fiche_question_live
+  - catalog.fiche_type
+  - catalog.fiche_objectif
+  - catalog.fiche_sli_requete
+  - catalog.fiche_slo_seuil
+  - catalog.fiche_fenetre
+  - catalog.fiche_verificateur
+  - catalog.fiche_canari
+  - catalog.fiche_sens_attendu
+  - catalog.fiche_proprietaire
+  - catalog.fiche_depend_de
 # ntfy : lu dans ~/.config/empire/ntfy.env du VPS (machine qui lance Ansible), jamais dans Git.
 verite_ntfy_env: "{{ ntfy_env_vps }}"
 # Alertes par message envoyé à ntfy (max_alerts d'Alertmanager) : le modèle « alertmanager » de ntfy écrit environ
