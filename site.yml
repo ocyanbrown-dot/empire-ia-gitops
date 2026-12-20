@@ -800,6 +800,18 @@
   roles:
     - nomad
 
+# Fuseau d'Ocyan sur le VPS (Ocyan 20/12 01:40Z : « je dis oui au fuseau dans les rôles du VPS ») : déjà America/Toronto le
+# 20/12 00:55Z, posé à la main ; ce play le garde pour un VPS réinstallé. Source unique fuseau_systeme (group_vars/all.yml).
+- name: VPS, fuseau d'Ocyan (fuseau_systeme)
+  hosts: vps
+  gather_facts: false
+  become: true
+  tags: [root, reglages_appareil]
+  tasks:
+    - name: Fuseau d'Ocyan, le même sur tous les appareils (fuseau_systeme)
+      community.general.timezone:
+        name: "{{ fuseau_systeme }}"
+
 # Portables Ubuntu du père d'Ocyan (16/12 : « au moins 5 », à venir) : clients Nomad de classe portable,
 # secteur ou batterie publié à Nomad chaque minute, couvercle fermé sans mise en veille sur le secteur.
 - name: Portables Ubuntu (secteur ou batterie, réglages de l'appareil)
