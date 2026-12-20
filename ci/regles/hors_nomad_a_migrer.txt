@@ -4,7 +4,6 @@ roles/coordination_github/templates/questions-ocyan.service.j2
 roles/coordination_github/templates/questions-ocyan.timer.j2
 roles/gatus_preuves/templates/preuves.service.j2
 roles/gatus_preuves/templates/preuves.timer.j2
-roles/graphiti_tour/templates/compose.yaml.j2
 roles/holmes_garde/templates/holmes-garde@.service.j2
 roles/models_dev/templates/models-dev.service.j2
 roles/models_dev/templates/models-dev.timer.j2
