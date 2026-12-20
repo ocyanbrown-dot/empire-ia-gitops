@@ -103,9 +103,10 @@ def test_aucun_module_maison_et_trou_de_la_fiche_ecrit():
     assert len(ligne) == 1, "ligne TROU de la fiche absente de docs/PIECES_MAISON.md"
     assert ligne[0].count(" | ") == 3, "la ligne doit garder les 4 colonnes lues par amorcage/pieces_maison.py"
     remplacant = ligne[0].split(" | ")[2]
-    assert remplacant.startswith("TROU")
+    # TROU comblé le 20/12 (issue #636) par le plugin Scorecard officiel et son module catalog.
+    assert not remplacant.startswith("TROU")
     for candidat in ("entityMetadataFactRetriever", "entityOwnershipFactRetriever", "techdocsFactRetriever", "jsonfc",
-                     "scorecard-backend-module-catalog"):
+                     "backstage-plugin-scorecard-backend 4.8.0", "scorecard-backend-module-catalog"):
         assert candidat in remplacant, candidat
     # Le motif passe avant « * » (le premier motif qui correspond gagne).
     assert doc.index("| `*fiche-empire*` |") < doc.index("| `*` |")

@@ -307,10 +307,11 @@ metadata:
 spec:
   owner: group:default/ocyan
 ---
-# Canari de Backstage (module 110, garde) : une fiche volontairement incomplète, sans raison d'être, sans mission et
-# sans description, toujours au catalogue. Le contrôle entite_description de Tech Insights doit la marquer en échec ;
-# la sonde Gatus backstage-canari le vérifie toutes les 15 min, et backstage-temoin vérifie que le même contrôle
-# passe sur la fiche complète de Backstage (module-110). spec.type canari : hors du compte des modules.
+# Canari de Backstage (module 110, garde) : une fiche volontairement incomplète, sans aucune annotation empire-ia/*
+# et sans description, toujours au catalogue. Les 13 métriques de la fiche de la charte (plugin Scorecard, module
+# catalog, backstage/app/app-config.yaml) doivent la marquer « missed » ; la sonde Gatus backstage-canari le vérifie
+# toutes les 15 min, et backstage-temoin vérifie qu'aucune ne l'est sur la fiche complète de Backstage (module-110).
+# spec.type canari : hors du compte des modules.
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:

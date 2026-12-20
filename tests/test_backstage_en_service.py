@@ -44,11 +44,9 @@ def test_quatre_sondes_externes_de_backstage():
     # Une entité par numéro (module-<numéro>) : deux fiches au même numéro (367 le 20/12) font une seule entité.
     nombre = len({m["numero"] for m in defauts["verite_fiches"]})
     assert "[BODY].totalItems == %d" % nombre in cat["conditions"] and nombre > 500
-    for nom, entite, attendu in (("backstage-canari", "fiche-canari", "false"), ("backstage-temoin", "module-110", "true")):
-        s = sondes[nom]
-        assert s["method"] == "POST" and s["url"].endswith("/api/tech-insights/checks/run/default/component/" + entite)
-        assert json.loads(s["body"]) == {"checks": ["entite_description"]}
-        assert '[BODY] == pat(*"result":%s*)' % attendu in s["conditions"]
+    # Canari et témoin : 13 champs de la fiche, plugin Scorecard (test_backstage_fiche_13_champs.py, issue #636).
+    for nom in ("backstage-canari", "backstage-temoin"):
+        assert "/api/scorecard/metrics/catalog/component/default/" in sondes[nom]["url"]
 
 
 def test_canari_au_catalogue_sans_description_et_api_lisible_sans_jeton():
@@ -57,9 +55,6 @@ def test_canari_au_catalogue_sans_description_et_api_lisible_sans_jeton():
     canari = canari[:canari.index("---")]
     assert "description" not in canari and "type: canari" in canari
     assert "dangerouslyDisableDefaultAuthPolicy: true" in job
-    # Le contrôle lu par le canari existe dans l'application construite.
-    app = yaml.safe_load(lire("backstage/app/app-config.yaml"))
-    assert "entite_description" in app["techInsights"]["factChecker"]["checks"]
 
 
 def test_job_sur_l_image_construite_empreinte_lue_avant_le_plan():

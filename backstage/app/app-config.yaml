@@ -339,3 +339,141 @@ techInsights:
 prometheus:
   proxyPath: /prometheus/api
   uiUrl: http://100.64.0.2:9095
+
+# Empire IA (issue #636) : la fiche obligatoire de la charte des statuts (docs/CHARTE_STATUTS.md du dépôt), ses 13
+# champs vérifiés un par un par le module catalog du plugin Scorecard (redhat-developer/rhdh-plugins), sur les annotations
+# empire-ia/<champ> posées par le job Nomad backstage. Un champ vide, absent ou « à définir » est « missed » ; la fiche
+# canari (fiche-canari, sans annotation) doit avoir ses 13 métriques « missed », la fiche témoin module-110 aucune.
+scorecard:
+  metricProviders:
+    catalog:
+      requiredAttributes:
+        # Calcul toutes les 15 min (une heure par défaut) : la sonde Gatus backstage-canari lit toutes les 15 min.
+        schedule:
+          frequency: { minutes: 15 }
+          timeout: { minutes: 5 }
+        options:
+          statusMapping:
+            exists: found
+            empty: missed
+            emptyString: missed
+            emptyArray: missed
+            missed: missed
+          metrics:
+            fiche_raison_d_etre:
+              title: "Fiche : Raison d'être"
+              description: "Annotation empire-ia/raison-d-etre remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/raison-d-etre
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_mission:
+              title: "Fiche : Mission"
+              description: "Annotation empire-ia/mission remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/mission
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_question_live:
+              title: "Fiche : Question live"
+              description: "Annotation empire-ia/question-live remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/question-live
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_type:
+              title: "Fiche : Type"
+              description: "Annotation empire-ia/type remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/type
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_objectif:
+              title: "Fiche : Objectif"
+              description: "Annotation empire-ia/objectif remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/objectif
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_sli_requete:
+              title: "Fiche : Requête du SLI"
+              description: "Annotation empire-ia/sli-requete remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/sli-requete
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_slo_seuil:
+              title: "Fiche : Seuil du SLO"
+              description: "Annotation empire-ia/slo-seuil remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/slo-seuil
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_fenetre:
+              title: "Fiche : Fenêtre"
+              description: "Annotation empire-ia/fenetre remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/fenetre
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_verificateur:
+              title: "Fiche : Vérificateur"
+              description: "Annotation empire-ia/verificateur remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/verificateur
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_canari:
+              title: "Fiche : Canari"
+              description: "Annotation empire-ia/canari remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/canari
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_sens_attendu:
+              title: "Fiche : Sens attendu"
+              description: "Annotation empire-ia/sens-attendu remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/sens-attendu
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_proprietaire:
+              title: "Fiche : Propriétaire"
+              description: "Annotation empire-ia/proprietaire remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/proprietaire
+              statusMapping:
+                values:
+                  "à définir": missed
+            fiche_depend_de:
+              title: "Fiche : Dépend de"
+              description: "Annotation empire-ia/depend-de remplie (charte des statuts, fiche obligatoire)."
+              filter:
+                kind: Component
+              field: metadata.annotations.empire-ia/depend-de
+              statusMapping:
+                values:
+                  "à définir": missed

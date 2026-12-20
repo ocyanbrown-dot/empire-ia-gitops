@@ -1532,7 +1532,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/backend-defaults@npm:^0.19.1":
+"@backstage/backend-defaults@npm:^0.19.0, @backstage/backend-defaults@npm:^0.19.1":
   version: 0.19.1
   resolution: "@backstage/backend-defaults@npm:0.19.1"
   dependencies:
@@ -9155,6 +9155,64 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-catalog@npm:0.4.0":
+  version: 0.4.0
+  resolution: "@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-catalog@npm:0.4.0"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-common": "npm:^4.8.0"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-node": "npm:^4.8.0"
+  checksum: 10c0/738ab88ba6258ce4413a1da1b62e69cd43599d9bf21f9cf87af22228b0694c4a93179a09818a45e4f4470e347bdec09432339cd528b13c8719144413a26e40bd
+  languageName: node
+  linkType: hard
+
+"@red-hat-developer-hub/backstage-plugin-scorecard-backend@npm:4.8.0":
+  version: 4.8.0
+  resolution: "@red-hat-developer-hub/backstage-plugin-scorecard-backend@npm:4.8.0"
+  dependencies:
+    "@backstage/backend-defaults": "npm:^0.19.0"
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-client": "npm:^1.16.4"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@backstage/errors": "npm:^1.4.0"
+    "@backstage/plugin-catalog-common": "npm:^1.2.2"
+    "@backstage/plugin-catalog-node": "npm:^3.0.0"
+    "@backstage/plugin-permission-common": "npm:^0.9.13"
+    "@backstage/plugin-permission-node": "npm:^0.11.6"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-common": "npm:^4.8.0"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-node": "npm:^4.8.0"
+    express: "npm:^4.17.1"
+    express-promise-router: "npm:^4.1.0"
+    knex: "npm:^3.1.0"
+    zod: "npm:^3.22.4"
+  checksum: 10c0/05046459a43cee781146732a3d44684a0781c60acafebbc3e966c3e80e354b4b3ae8b0b1b7e5f985be5b009c176224f70011d0d661867c7ac516b5bccd0a68fe
+  languageName: node
+  linkType: hard
+
+"@red-hat-developer-hub/backstage-plugin-scorecard-common@npm:^4.8.0":
+  version: 4.8.0
+  resolution: "@red-hat-developer-hub/backstage-plugin-scorecard-common@npm:4.8.0"
+  dependencies:
+    "@backstage/plugin-permission-common": "npm:^0.9.13"
+    "@backstage/types": "npm:^1.2.2"
+  checksum: 10c0/3172bb2324f4dea0692b88186e3dffdb1dacb4bdba34bd1980319174ac08cc56a9e2c47c2c5d3cdf9cad5c821b164e3f76f6c0cee0dcb08971261c1b4aafc865
+  languageName: node
+  linkType: hard
+
+"@red-hat-developer-hub/backstage-plugin-scorecard-node@npm:^4.8.0":
+  version: 4.8.0
+  resolution: "@red-hat-developer-hub/backstage-plugin-scorecard-node@npm:4.8.0"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.12.0"
+    "@backstage/catalog-model": "npm:^1.10.3"
+    "@backstage/errors": "npm:^1.4.0"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-common": "npm:^4.8.0"
+    zod: "npm:^3.22.4"
+  checksum: 10c0/17e8fc0cbdd7d0de86627e7ca17d0c960326f7e0b803a1549054edaf9cc15ae9388e6d53d5783f045dd05e5cdf7e10221920357e84b3aea68b0932e1591f2d15
+  languageName: node
+  linkType: hard
+
 "@redis/client@npm:^1.6.0":
   version: 1.6.1
   resolution: "@redis/client@npm:1.6.1"
@@ -14578,6 +14636,8 @@ __metadata:
     "@backstage/plugin-signals-backend": "npm:^0.3.22"
     "@backstage/plugin-techdocs-backend": "npm:^2.5.0"
     "@backstage/plugin-user-settings-backend": "npm:^0.4.10"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-backend": "npm:4.8.0"
+    "@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-catalog": "npm:0.4.0"
     app: "link:../app"
     better-sqlite3: "npm:^12.0.0"
     node-gyp: "npm:^10.0.0"
@@ -22935,7 +22995,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"knex@npm:3, knex@npm:^3.0.0":
+"knex@npm:3, knex@npm:^3.0.0, knex@npm:^3.1.0":
   version: 3.3.0
   resolution: "knex@npm:3.3.0"
   dependencies:
@@ -33054,6 +33114,13 @@ __metadata:
   peerDependencies:
     zod: ^3.25.0 || ^4.0.0
   checksum: 10c0/fc424e3de4c9759ddf6c9de3885650f1c8c8062f80e22ad0c532fe193a7c5058ca96fede21e6907b27399c3972e3554e7fbc7f54b8b7a53fec6d45be7b23cb56
+  languageName: node
+  linkType: hard
+
+"zod@npm:^3.22.4":
+  version: 3.25.76
+  resolution: "zod@npm:3.25.76"
+  checksum: 10c0/5718ec35e3c40b600316c5b4c5e4976f7fee68151bc8f8d90ec18a469be9571f072e1bbaace10f1e85cf8892ea12d90821b200e980ab46916a6166a4260a983c
   languageName: node
   linkType: hard
 
