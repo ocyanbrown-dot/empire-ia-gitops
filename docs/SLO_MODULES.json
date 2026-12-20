@@ -2680,40 +2680,44 @@
    "cle_sonde": "battements",
    "type": "garde",
    "objectif": "100 % des battements manqués deviennent rouges avant la fin de leur intervalle plus 1 minute, et le témoin est vu rouge chaque heure.",
-   "sli_requete": "sonde à poser : canari-battement-manque ; PromQL sur le Prometheus de la tour : increase(gatus_results_total{name=\"canari-battement-manque\",success=\"false\"}[1h]) > 0",
+   "sli_requete": "Prometheus de la tour : sum(increase(gatus_results_total{name=\"canari-battement-manque\",success=\"false\"}[30m])) > 0 sur chaque pas de 30 s (objectif Sloth slo/battements.yaml) ; le témoin canari-battement-manque (heartbeat de 10 min, 57-verite.yaml) est poussé aux minutes 0, 20 et 40 par le job Nomad gatus-fonctions",
    "slo_seuil": ">= 1 échec vu sur le témoin par heure, 0 battement manqué resté vert",
    "fenetre": "1 h glissante",
-   "verificateur": "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus canari-gatus",
-   "canari": "battement témoin de 10 min poussé une fois sur deux seulement ; Gatus doit le marquer rouge à chaque manque",
+   "verificateur": "Prometheus de la tour (lit /metrics de Gatus par le tunnel gatus-vers-tour), lu par Gatus slo-battements et canari-battements",
+   "canari": "battement témoin canari-battement-manque de 10 min poussé une fois sur deux par le job Nomad gatus-fonctions ; Gatus doit le marquer rouge à chaque manque, et vert à chaque poussée (sonde canari-battements)",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_sante": "canari-battement-manque",
+   "sonde_slo": "slo-battements",
    "raison_d_etre": "Savoir tout de suite quand une minuterie ne bat plus (Ocyan 16/12 20:36 : « ça m'énerve… qu'on me rapporte des heures ou des jours plus tard qu'un module… était mort »).",
    "mission": "Les battements Gatus font X = chaque minuterie qui ne bat plus à temps devient rouge et envoie une alerte.",
    "question_live": "Le battement témoin manqué de la dernière heure a-t-il été vu rouge par Gatus ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus du VPS (port 8090), jeton GATUS_TOKEN, Prometheus de la tour, tunnel gatus-vers-tour",
-   "sonde_canari": "",
+   "depend_de": "Gatus du VPS (port 8090), jeton GATUS_TOKEN, job Nomad gatus-fonctions (tour), tunnel gatus-vers-tour, Prometheus de la tour",
+   "sonde_canari": "canari-battements",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gatus\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gatus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[30m]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-gatus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})"
+     "promql": "count((min_over_time(gatus_results_endpoint_success{name=\"canari-battement-manque\"}[30m]) == 0))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battement-manque\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-gatus"
+     "sloth": [
+      [
+       "battements",
+       "battements-temoin"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-gatus\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-gatus\"})",
-     "copies": 1
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-battements\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-battements\"})"
     },
     "remontee": "1h"
    }
@@ -4218,21 +4222,21 @@
    "decision": "décidé",
    "cle_sonde": "sondes",
    "type": "garde",
-   "objectif": "100 % des modules du registre ont une sonde à condition sur le corps, et le témoin au mauvais corps est rouge à chaque passage.",
-   "sli_requete": "sonde à poser : couverture-sondes-corps, qui lit l'API de Gatus (VPS 127.0.0.1:8090/api/v1/endpoints/statuses) et la configuration, et compte les modules de docs/REGISTRE_MODULES.md sans sonde à condition [BODY] ou battement de résultat",
-   "slo_seuil": "0 module sans sonde fonctionnelle ; témoin rouge >= 1 fois par heure",
+   "objectif": "Le nombre de fiches décidées sans sonde Gatus au corps ni battement de résultat ne remonte jamais (cliquet, oui d'Ocyan du 20/12) et descend jusqu'à 0 ; le témoin au mauvais corps est rouge à chaque passage.",
+   "sli_requete": "Prometheus de la tour : max(empire_sondes_corps_manquantes) <= min(min_over_time(empire_sondes_corps_manquantes[1h])) sur chaque pas de 30 s (objectif Sloth slo/sondes-corps.yaml) ; empire_sondes_corps_manquantes publié par le job Nomad gatus-fonctions, qui lit l'API de Gatus (/api/v1/endpoints/statuses) et le plan des sondes des fiches décidées de docs/SLO_MODULES.json",
+   "slo_seuil": "99 % des pas sans recul de la couverture ; témoin rouge >= 1 fois par heure ; compte à ramener à 0",
    "fenetre": "1 h glissante",
-   "verificateur": "Gatus, sonde externe couverture-sondes-corps, avec le Prometheus de la tour qui lit les résultats du témoin",
-   "canari": "adresse témoin qui rend 200 avec un mauvais corps, sondée toutes les 5 min ; Gatus doit la noter rouge",
+   "verificateur": "Prometheus de la tour (lit /metrics du job gatus-fonctions et de Gatus), lu par Gatus couverture-sondes-corps, slo-sondes-corps et canari-sondes-corps",
+   "canari": "temoin-corps-faux : réponse 200 au mauvais corps (vector(0) là où 1 est attendu), sondée toutes les 5 min, que Gatus doit noter rouge ; temoin-corps-bon : même condition sur le bon corps, verte (sonde canari-sondes-corps)",
    "sens_attendu": "hausse",
-   "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_sante": "couverture-sondes-corps",
+   "sonde_slo": "slo-sondes-corps",
    "raison_d_etre": "Qu'« en service » veuille dire « fait son travail » et pas juste « vivant » (registre, une sonde par module du registre).",
    "mission": "Les sondes fonctionnelles font X = chaque module du registre a une sonde Gatus qui teste le contenu de la réponse, pas seulement le code 200.",
    "question_live": "Tous les modules du registre ont-ils en ce moment une sonde qui lit le corps de la réponse, et le témoin au mauvais corps est-il rouge ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus du VPS, registre docs/REGISTRE_MODULES.md, ansible-pull qui pose les sondes",
-   "sonde_canari": "",
+   "depend_de": "Gatus du VPS, job Nomad gatus-fonctions (tour), tunnel gatus-vers-tour, Prometheus de la tour, docs/SLO_MODULES.json",
+   "sonde_canari": "canari-sondes-corps",
    "preuve": {
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"}[1d]) == 1))",
@@ -4247,10 +4251,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"couverture-sondes-corps\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par couverture-sondes-corps"
+     "sloth": [
+      [
+       "sondes-corps",
+       "sondes-corps-cliquet"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-sondes-corps\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-sondes-corps\"})"
     },
     "remontee": "1h"
    }
