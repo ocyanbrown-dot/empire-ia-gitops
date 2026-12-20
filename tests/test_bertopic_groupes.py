@@ -179,7 +179,7 @@ def test_deploiement_sans_machine_depuis_git(charger):
     m = charger(FLUX)
     a = m.analyser(["--deployer-nomad", "--pool", "eau"])
     p = m.plan_nomad(a)
-    assert p["nom"] == "bertopic-groupes-nomad" and p["file"] == "nomad" and p["pool"] == "eau"
+    assert p["nom"] == "bertopic-groupes-nomad" and p["file"] == "tour" and p["pool"] == "eau"
     assert p["intervalle"] == 3600 and p["concurrence"] == 1 and p["etiquettes"] == ["reprise"]
     assert p["depot"] == "https://github.com/ocyanbrown-dot/empire-ia-gitops.git" and p["branche"] == "valide"
     assert p["entree"] == FLUX + ":bertopic_groupes"
