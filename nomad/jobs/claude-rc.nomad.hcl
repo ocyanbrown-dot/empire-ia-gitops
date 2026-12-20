@@ -299,6 +299,10 @@ job "claude-rc" {
         install -d "$HOME/.claude/projects/-home-godadmin/memory" "$HOME/.claude/projects/-home-godadmin-sessions"
         [ -e "$HOME/.claude/projects/-home-godadmin-sessions/memory" ] || ln -s ../-home-godadmin/memory "$HOME/.claude/projects/-home-godadmin-sessions/memory"
         install -m 0644 "$NOMAD_TASK_DIR/CLAUDE.md" "$D/CLAUDE.md"
+        # Répartiteur (#661) : le dossier temporaire des sessions vit dans ~/.cache/claude-tmp, vu aux mêmes chemins par
+        # chaque commande que Nomad place sur une autre machine (NFSv4 de /home/godadmin) ; /tmp/claude-<uid> du chroot y pointe.
+        install -d -m 0700 "$HOME/.cache/claude-tmp"
+        [ -e "/tmp/claude-$(id -u)" ] || ln -s "$HOME/.cache/claude-tmp" "/tmp/claude-$(id -u)"
         cd "$D"
         exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN "$B" remote-control \
           --permission-mode bypassPermissions --spawn same-dir --capacity 6

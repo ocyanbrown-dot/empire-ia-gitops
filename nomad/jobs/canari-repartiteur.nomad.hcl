@@ -13,6 +13,15 @@ job "canari-repartiteur" {
     prohibit_overlap = true
   }
 
+  # Le dossier des sessions n'est jamais partagé avec le VPS (Ocyan 20/12 1:54 AM ET).
+  # contrainte : plafond du VPS (55 %, [F-18]) : Hermes y garde sa place.
+  constraint {
+    attribute = "${node.class}"
+    operator  = "!="
+    value     = "leger"
+  }
+
+  # contrainte : origine : le canari passe par le hook et le job session-commande d'une machine des sessions.
   constraint {
     attribute = "${meta.sessions_claude}"
     value     = "oui"
@@ -61,6 +70,28 @@ job "canari-repartiteur" {
       resources {
         cpu    = 100
         memory = 128
+      }
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
       }
     }
   }

@@ -48,6 +48,15 @@ endpoints:
     url: "{{ gatus_modules_prometheus_mcp_url }}/metrics"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY] == pat(*prom_mcp_server_ready 1*)"]
+  # Module 589, répartiteur Nomad des sessions (route dorée, issue #661) : sonde au corps, lue dans Prometheus de la tour.
+  # 1 seulement si 0 processus de l'outil Bash des sessions tourne hors Nomad, si le capteur a battu il y a moins de
+  # 120 s et si des commandes sont vraiment parties par Nomad dans l'heure (le travail, pas la réponse).
+{% set repartiteur_q = '(max(empire_repartiteur_processus_hors_nomad) == bool 0) * (time() - max(empire_repartiteur_capteur_horodatage_secondes) < bool 120) * (sum(increase(empire_repartiteur_commandes_total{route="nomad"}[1h])) > bool 0)' %}
+  - name: repartiteur-route-doree
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query={{ repartiteur_q | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
 {% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
   # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
   # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.

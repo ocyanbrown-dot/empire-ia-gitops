@@ -1,0 +1,24 @@
+---
+# Répartiteur Nomad des sessions (route dorée, issue #661). Ocyan 20/12 1:54 AM ET : « Ça marche alors j'accepte et je
+# donne mon consentement » : le dossier de la tour est partagé en NFSv4 vers les portables, par le maillage Headscale
+# seulement, JAMAIS vers le VPS (exposé à Internet ; il reste un nœud Nomad normal pour les services).
+repartiteur_origine: empire-ia-tour          # hostname de la machine des sessions (job session-commande-<origine>)
+repartiteur_bin: /home/godadmin/.local/bin/route-nomad
+# Réglages lus par chaque session Claude Code de la machine (claude-rc : ~/.claude-rc/settings.json -> ~/.claude/).
+repartiteur_reglages:
+  - /home/godadmin/.claude/settings.json
+  - /home/godadmin/.claude-rc/settings.json
+repartiteur_nomad: "http://{{ nomad_serveur_adresse }}:4646"
+# Dossier exporté par la tour, monté chez les clients en <racine>/<origine>/maison (le job session-commande y fait son
+# bind mount). Le dossier temporaire des sessions est dedans (~/.cache/claude-tmp, lien /tmp/claude-1000 de claude-rc).
+repartiteur_exports:
+  - {source: /home/godadmin, nom: maison}
+repartiteur_montage_racine: /srv/route-nomad
+# Clients NFS : groupe repartiteur_clients de l'inventaire, chacun par son maillage_ip (100.64.x.y). Un client sans
+# maillage_ip (portable4 en route) est sauté sans rien bloquer.
+repartiteur_interdits: [vps]
+# Parties jouées (Molecule les force : le runner n'est ni la tour ni un client, et n'a pas de Nomad).
+repartiteur_sessions: "{{ (sessions_claude | default('')) == 'oui' }}"
+repartiteur_serveur_nfs: "{{ inventory_hostname == 'tour' }}"
+repartiteur_client_nfs: "{{ inventory_hostname in (groups['repartiteur_clients'] | default([])) }}"
+repartiteur_nomad_actif: true

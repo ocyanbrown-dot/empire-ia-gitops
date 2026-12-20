@@ -34,6 +34,9 @@ roles/production_flux/files/hermes/chaine_reel_rouges.sh
 roles/production_flux/files/hermes/squelette_compte.sh
 roles/production_flux/files/squelette.py
 roles/production_juge/files/juge_fiabilite.py
+roles/repartiteur/files/capteur_hors_nomad.py
+roles/repartiteur/files/poser_hook.py
+roles/repartiteur/files/route_nomad.py
 roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
 roles/verite/files/automations_prefect.py
 roles/verite/files/gatus_fonctions.py

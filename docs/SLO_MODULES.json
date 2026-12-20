@@ -19688,6 +19688,79 @@
     ],
     "raison": "La fonctionnalité native de l'ordonnanceur déjà en service (Nomad 2.1.1) : aucun module de plus, chaque job reçoit son jeton RS256 signé par les serveurs Nomad, publié sur /.well-known/jwks.json que agentgateway (jwtAuth) sait lire ; le gabarit officiel de Nomad (template, nomadVar) donne les variables standard que les SDK OpenAI et Anthropic lisent nativement."
    }
+  },
+  {
+   "numero": 589,
+   "module": "Répartiteur Nomad des sessions, route dorée (chaque commande Bash d'une session Claude Code part en nomad job dispatch, fichiers partagés en NFSv4)",
+   "depot": "hashicorp/nomad (v2.1.1, job paramétré et API /v1/job/<id>/dispatch) ; hook PreToolUse officiel de Claude Code (updatedInput) ; NFSv4 du noyau Linux (nfs-kernel-server et nfs-common d'Ubuntu)",
+   "decision": "décidé",
+   "decide_par": "Ocyan 20/12 1:20 AM ET : « que toutes les tâches soient gérer par [Nomad] … et que tous les appareils soient utilisée au même niveau » ; 1:30 AM ET : « the golden road » ; 1:54 AM ET (NFS sans le VPS) : « Ça marche alors j'accepte et je donne mon consentement »",
+   "cle_sonde": "repartiteur-route-doree",
+   "type": "événementiel",
+   "objectif": "99 % des commandes Bash des sessions Claude Code partent par Nomad (nomad job dispatch), les autres tournent sur place par la route de secours, sur 30 jours.",
+   "sli_requete": "objectif Sloth repartiteur-commandes-par-nomad (slo/repartiteur.yaml) : 1 - increase(empire_repartiteur_commandes_total{route=\"secours\"}) / increase(empire_repartiteur_commandes_total), compteurs de route-nomad publiés par le capteur repartiteur-capteur (node_exporter, textfile)",
+   "slo_seuil": "0.99",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
+   "verificateur": "Prometheus de la tour (node_exporter, textfile du job system repartiteur-capteur) et Sloth ; Gatus, sonde au corps repartiteur-route-doree (requête Prometheus : processus hors Nomad = 0, battement du capteur < 120 s, commandes par Nomad dans l'heure)",
+   "canari": "à 17 et 47 min (heure de Toronto), le job périodique canari-repartiteur fait passer une commande témoin par le hook puis par Nomad et vérifie sa sortie, son code (7) et son dossier final ; empire_repartiteur_canari_ok",
+   "sens_attendu": "hausse",
+   "sonde_sante": "repartiteur-route-doree",
+   "sonde_slo": "slo-repartiteur",
+   "sonde_canari": "",
+   "raison_d_etre": "Que le travail des sessions Claude Code soit placé par Nomad sur toutes les machines au même niveau, sans mur ni refus : la commande est réécrite, jamais bloquée, et tourne sur place si Nomad ne répond pas (Ocyan 20/12, « the golden road »).",
+   "mission": "Ce module fait X = chaque commande Bash d'une session Claude Code part en nomad job dispatch (job session-commande-<origine>) sur une machine qui voit les mêmes fichiers (NFSv4 de la tour, maillage Headscale seulement, jamais le VPS).",
+   "question_live": "Dans la dernière heure, des commandes des sessions sont-elles parties par Nomad, avec 0 processus de l'outil Bash hors Nomad et un capteur vivant (< 120 s) ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (job paramétré session-commande, job system repartiteur-capteur, variables nomad/jobs/repartiteur-capteur et canari-repartiteur), rôle Ansible repartiteur (hook, NFSv4), maillage Headscale, node_exporter, Prometheus de la tour, Sloth, Gatus",
+   "session": "repartiteur-sessions",
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_repartiteur_capteur_horodatage_secondes)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "demarre": {
+     "promql": "count(time() - empire_repartiteur_capteur_horodatage_secondes < 120)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "repond": {
+     "promql": "count(sum(increase(empire_repartiteur_commandes_total{route=\"nomad\"}[1h])) > 0)",
+     "source": "count(node_textfile_scrape_error)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "repartiteur",
+       "repartiteur-commandes-par-nomad"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(max_over_time(empire_repartiteur_canari_ok[70m]) == 1)",
+     "source": "count(node_textfile_scrape_error)",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "répartition des commandes d'un agent de code sur plusieurs machines, sans refus",
+    "concurrents": [
+     {
+      "module": "JuiceFS / SeaweedFS / CephFS (fichiers partagés)",
+      "depot": "juicedata/juicefs, seaweedfs/seaweedfs, ceph/ceph",
+      "etoiles": "lu le 20/12/2026",
+      "version": "-",
+      "note": "métadonnées et démons de plus, trop lourds pour des portables de 2 à 3 Go de RAM"
+     },
+     {
+      "module": "Syncthing / Mutagen (synchronisation)",
+      "depot": "syncthing/syncthing, mutagen-io/mutagen",
+      "etoiles": "lu le 20/12/2026",
+      "version": "-",
+      "note": "copie à retardement : une commande placée ailleurs ne voit pas l'état non synchronisé"
+     }
+    ],
+    "raison": "Fonctionnalités natives déjà en service : job paramétré de Nomad (placement spread, réserve par machine) et hook officiel de Claude Code ; NFSv4 du noyau, rien à installer d'autre que les paquets d'Ubuntu."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

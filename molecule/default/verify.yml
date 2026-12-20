@@ -671,3 +671,18 @@
         or 'Docker builder.gc : enabled true, defaultKeepStorage 5GB' not in (nt_inventaire.content | b64decode)
         or (nt_conteneurs.stdout | trim | length == 0
             and 'Docker réglages actifs : oui' not in (nt_inventaire.content | b64decode))
+
+    # Répartiteur des sessions (module 589) : le hook est dans les réglages et réécrit vraiment une commande.
+    - name: Hook PreToolUse de la route dorée posé (réglages relus)
+      when: "'outils' in lots_essai"
+      ansible.builtin.command: python3 -c "import json;d=json.load(open('/tmp/repartiteur/claude/settings.json'));h=d['hooks']['PreToolUse'][0];assert h['matcher']=='Bash' and h['hooks'][0]['command']=='/tmp/repartiteur/bin/route-nomad hook'"
+      changed_when: false
+
+    - name: route-nomad hook rend updatedInput (commande réécrite vers route-nomad lance)
+      when: "'outils' in lots_essai"
+      ansible.builtin.shell: >-
+        echo '{"tool_name":"Bash","tool_input":{"command":"echo vu","description":"essai"}}'
+        | ROUTE_NOMAD_BIN=/tmp/repartiteur/bin/route-nomad /tmp/repartiteur/bin/route-nomad hook
+      register: rep_hook
+      changed_when: false
+      failed_when: "'route-nomad lance' not in rep_hook.stdout or 'updatedInput' not in rep_hook.stdout"

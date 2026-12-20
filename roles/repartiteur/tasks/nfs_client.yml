@@ -1,0 +1,38 @@
+---
+- name: Client sans adresse du maillage (portable4 en route) sauté, rien de bloqué
+  ansible.builtin.meta: end_host
+  when: maillage_ip is not defined
+
+- name: Paquet officiel du client NFS (nfs-common)
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+    cache_valid_time: 86400
+  become: true
+
+# Montage automatique de systemd (x-systemd.automount) : monté au premier accès, remonté seul après une coupure.
+- name: Montage NFSv4 des dossiers de la tour, par le maillage
+  ansible.posix.mount:
+    path: "{{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/{{ item.nom }}"
+    src: "{{ hostvars['tour']['maillage_ip'] }}:{{ item.source }}"
+    fstype: nfs4
+    opts: "rw,hard,noatime,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=20"
+    state: mounted
+  loop: "{{ repartiteur_exports }}"
+  loop_control: {label: "{{ item.nom }}"}
+  become: true
+
+- name: Les fichiers de la tour sont-ils vus ? (lecture réelle, en godadmin)
+  ansible.builtin.command: timeout 20 test -r {{ repartiteur_montage_racine }}/{{ repartiteur_origine }}/maison/.
+  register: repartiteur_vu
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Méta Nomad fichiers_sessions du client (seulement quand les fichiers sont vus)
+  ansible.builtin.include_tasks: meta_fichiers.yml
+  vars:
+    repartiteur_meta_noeud: "{{ inventory_hostname }}"  # nom du nœud Nomad = nom d'inventaire (lu le 20/12)
+    repartiteur_meta_valeur: "{{ repartiteur_origine }}"
+  when: repartiteur_vu.rc == 0

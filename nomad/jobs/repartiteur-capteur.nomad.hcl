@@ -2,11 +2,14 @@
 # machine Linux, toutes les 15 s, pour le collecteur textfile de node_exporter. Une mesure, pas un mur : rien n'est tué.
 # Code : roles/repartiteur/files/capteur_hors_nomad.py, rangé par le rôle repartiteur dans la variable Nomad
 # nomad/jobs/repartiteur-capteur (clé script), que la tâche lit par son identité (comme le jeton de claude-rc).
+# vps : capteur de preuve (15 s, quelques ms de CPU) : une session Claude Code lancée à la main sur le VPS serait hors
+# Nomad, c'est là aussi qu'il faut la voir (critère 5 du module 589).
 job "repartiteur-capteur" {
   datacenters = ["empire"]
   type        = "system"
   priority    = 70
 
+  # contrainte : matériel : /proc et cgroups de Linux, dossier textfile de node_exporter.
   constraint {
     attribute = "${attr.kernel.name}"
     value     = "linux"
@@ -41,6 +44,28 @@ job "repartiteur-capteur" {
       resources {
         cpu    = 50
         memory = 64
+      }
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
       }
     }
   }

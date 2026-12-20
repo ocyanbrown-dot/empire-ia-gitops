@@ -9,7 +9,7 @@
 # Placement : algorithme spread de l'ordonnanceur (nomad operator scheduler, déjà « spread ») et réserve par machine
 # (reserved = 100 - plafond, rôle nomad) : deux commandes de suite peuvent tomber sur deux machines. Seules les machines
 # qui voient les fichiers de la machine d'origine sont éligibles : meta.fichiers_sessions liste ces origines (la machine
-# elle-même, ou un montage NFS en /srv/route-nomad/<origine>, rôle repartiteur).
+# elle-même, ou un montage NFS de son /home/godadmin en /srv/route-nomad/<origine>/maison, rôle repartiteur).
 # Un job par machine d'origine (la contrainte d'un job n'interpole pas la meta d'un dispatch, mesuré le 20/12) :
 # nomad job run -var origine=<hostname> session-commande.nomad.hcl donne session-commande-<hostname>.
 variable "origine" {
@@ -31,12 +31,22 @@ job "session-commande" {
     meta_optional = ["session"]
   }
 
-  # Le pilote est raw_exec : un chroot exec par commande coûte des secondes et 400 Mo (docs/erreurs_connues/nomad.md 27).
+  # Le dossier des sessions n'est jamais partagé avec le VPS (Ocyan 20/12 1:54 AM ET).
+  # contrainte : plafond du VPS (55 %, [F-18]) : Hermes y garde sa place.
+  constraint {
+    attribute = "${node.class}"
+    operator  = "!="
+    value     = "leger"
+  }
+
+  # Pilote raw_exec : un chroot exec par commande coûte des secondes et 400 Mo (docs/erreurs_connues/nomad.md 27).
+  # contrainte : matériel : bash, setpriv, unshare et mount de Linux.
   constraint {
     attribute = "${attr.kernel.name}"
     value     = "linux"
   }
 
+  # contrainte : fichiers : seule une machine qui voit les fichiers de l'origine (elle-même, ou son NFSv4, rôle repartiteur).
   constraint {
     attribute = "${meta.fichiers_sessions}"
     operator  = "set_contains"
@@ -77,11 +87,11 @@ job "session-commande" {
           gunzip -c commande.sh.gz > commande.sh
           o="${var.origine}"
           lancer='exec setpriv --reuid=godadmin --regid=godadmin --init-groups env HOME=/home/godadmin USER=godadmin LOGNAME=godadmin /bin/bash '"$NOMAD_TASK_DIR"'/commande.sh'
-          if [ "$o" != "$(hostname)" ]; then
-            m="/srv/route-nomad/$o"
-            exec unshare -m --propagation private /bin/sh -c "mount --bind $m/maison /home/godadmin && { [ ! -d $m/claude-tmp ] || { mkdir -p /tmp/claude-1000 && mount --bind $m/claude-tmp /tmp/claude-1000; }; } && $lancer"
-          fi
-          eval "$lancer"
+          # Ailleurs que sur l'origine : le dossier de godadmin de l'origine (NFSv4, rôle repartiteur). Partout : le dossier
+          # temporaire des sessions (~/.cache/claude-tmp, où pointe /tmp/claude-1000 du chroot de claude-rc) aux mêmes chemins.
+          lier=""
+          [ "$o" = "$(hostname)" ] || lier="mount --bind /srv/route-nomad/$o/maison /home/godadmin &&"
+          exec unshare -m --propagation private /bin/sh -c "$lier mkdir -p /tmp/claude-1000 && { [ ! -d /home/godadmin/.cache/claude-tmp ] || mount --bind /home/godadmin/.cache/claude-tmp /tmp/claude-1000; } && $lancer"
         EOT
         ]
       }
@@ -95,6 +105,28 @@ job "session-commande" {
         cpu        = 200
         memory     = 512
         memory_max = 4096
+      }
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
       }
     }
   }
