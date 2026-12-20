@@ -15,3 +15,8 @@ couverture-sondes-corps « à poser »).
 - slo/battements.yaml et slo/sondes-corps.yaml ; 108 en cliquet (oui d'Ocyan du 20/12 : le compte des fiches sans
   sonde au corps ne remonte jamais et descend jusqu'à 0, porté par la session de chaque module).
 - Pannes connues : docs/erreurs_connues/verite.md (lignes G1 à G7).
+- Pièce maison inscrite dans ci/regles/pieces_depot.txt (zéro maison, [F-05]) : roles/verite/files/gatus_fonctions.py.
+  Pourquoi : ni Gatus (TwiN/gatus) ni Sloth ni Prometheus ne savent dire quelles fiches du registre ont une sonde qui lit
+  le corps ; l'API de Gatus rend les conditions, rien ne les compare aux fiches. Remplaçant visé : un contrôle Tech
+  Insights de Backstage (fiche 110, déjà EN SERVICE) qui lirait la même API pour chaque entité module-<numéro>, et le
+  témoin poussé par l'image officielle curlimages/curl en job périodique ; la pièce est retirée quand ce contrôle sert.
