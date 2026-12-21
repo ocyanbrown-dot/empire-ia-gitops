@@ -174,7 +174,7 @@ Les étapes 2a à 2g suivent l'ordre du socle donné par Ocyan le 17/12 21:46, q
 18 des 30 modules de 2a à 2c passent par la porte LLM. Depuis le 18/12 21:21Z (Ocyan : tout sur Claude, bascule facile
 vers GLM), ils n'attendent plus la semaine Ghost dès que la voie Claude est prouvée ; cette voie (bascule 25, porte 169,
 claude-code-router 171) passe donc en tête de 2a. Tant qu'elle n'est pas prouvée, faire passer 2d à 2g avant 2a à 2c
-reste proposé, pas décidé : décision 12.
+suit [F-25] : ce qui n'attend pas une étape antérieure part tout de suite.
 
 ## 4. Étape 1 en détail
 
@@ -190,7 +190,7 @@ leur chaîne de mesure, puis Nomad et ansible-core (dépendances directes de Bac
 | 358, 359, 332 | Alertmanager, blackbox_exporter, node_exporter | 5 | chaque alerte arrive sur ntfy ; chaque canari a une vraie réponse ; chaque machine donne ses mesures | `slo-alertmanager`, `slo-blackbox`, `slo-node-exporter` | `releve_gatus_ntfy.sh` (alertes de Gatus par son fournisseur ntfy natif) |
 | 37 | Headscale | 4 | chaque paire de machines se joint par `tailscale ping` | sonde à poser `maillage-paires`, sur `etat/maillage.txt` de moins de 75 min | ruche-sentinelle, déjà retirée (PR 143) |
 | 38 | Tailscale | 3 | chaque appareil joint les autres par ping et par son nom | sondes à poser : santé, puis `maillage-tailscale` | aucune |
-| 21 | autossh prefect-vers-tour | 3 | sur le VPS, 127.0.0.1:4200 mène au serveur Prefect de la tour | sonde à poser `tunnel-prefect-vps` (200 et corps true chaque minute) | aucune ; retrait proposé dans `docs/A_TRANCHER.md` (décision 7) |
+| 21 | autossh prefect-vers-tour | 3 | sur le VPS, 127.0.0.1:4200 mène au serveur Prefect de la tour | sonde à poser `tunnel-prefect-vps` (200 et corps true chaque minute) | aucune ; retrait décidé le 15/12 (décision 7) |
 | 112 | osquery | 4 | ses requêtes listent ce qui tourne et toute pièce absente du registre est signalée | `preuve-osquery-vps`, `preuve-osquery-tour` + sonde à poser `osquery-canari` (fausse pièce maison posée chaque jour, à retrouver) | `suivi_pieces.py` et la marche de fichiers de l'inventaire maison : osquery devient le compteur A (section 6) |
 | 124 | Docker | 3 | chaque conteneur attendu tourne sur sa machine | sonde à poser `docker-conteneurs-attendus` (table osquery `docker_containers`) | aucune |
 | 42 | Nomad (l'eau, [R-10]) | 3 | la fiche : placement, découverte, relance ; preuve de l'eau par les alertes de brûlure Sloth en fenêtre courte ([R-08]) | sondes `nomad-leader-*`, `nomad-noeuds-prets` + SLO à poser | admission (45) et déport vers la tour (47), quand Nomad place le vrai travail |
@@ -267,10 +267,9 @@ un nouveau rôle n'entre pas sans son fichier `docs/erreurs_connues/<rôle>.md` 
   serveur toujours branché, un portable du père sous Ubuntu ; le portable d'Ocyan ne l'est pas. Ils attendent [R-02].
 - **Modules qui lancent des sessions Claude** (claude-tache 146, Claude Code + Remote Control 5, contrôle d'admission 45,
   délestage 316) : la pause du kanban ([R-04], `max_spawn: 0`) dure « jusqu'à tous les modules EN SERVICE ». Ils ne
-  peuvent pas se prouver pendant la pause : décision 10.
-- **Modèles sur la tour** (honcho-ollama 195, embeddings de Honcho 120, Graphiti 364, vLLM Semantic Router 306) : la règle
-  dit « aucun LLM sur le CPU de la tour ». Ce sont des modèles d'embeddings et de classement, pas des LLM de génération,
-  mais la règle ne le dit pas : décision 11.
+  peuvent pas se prouver pendant la pause, qu'Ocyan garde ([R-04]).
+- **Modèles locaux** (honcho-ollama 195, embeddings de Honcho 120, Graphiti 364, vLLM Semantic Router 306) : embeddings et
+  classement permis partout ; un LLM de génération seulement en job Nomad réparti (docs/DECISIONS.md [D-22], [D-23]).
 - **Chaîne des Reels (3) :** [F-11] (corrigé le 19/12 17:56Z) : chaque pièce maison remplacée par son officiel. Le chemin est l'ordre en 14 points de
   `audit-production/inventaire_modules_production.md` (ce qui a vendu d'abord). Le premier Reel réel demande : une
   porte LLM qui répond (Claude par défaut, GLM par bascule), la génération Higgsfield ou RunPod avec le OK d'Ocyan par lot et son
@@ -375,7 +374,7 @@ compteur A passe donc à osquery (étape 1), avec un canari qui pose chaque jour
 Elles sortent par leur remplaçant, dans l'étape de ce remplaçant : bascule GLM (25) et porte 5799 (27) par agentgateway
 et claude-code-router ; admission (45) et déport vers la tour (47) par Nomad et les limites du pool eau ; registre (48)
 par Backstage ; routeur sémantique (51) par vLLM Semantic Router (306) ; CAPA (54) par les issues GitHub ; 45 minuteries
-(76) une par une, avec le oui d'Ocyan ; jev (132) par NeMo Guardrails ou Guardrails AI ; routeur_modeles (133) par
+(76) sans être rallumées (docs/DECISIONS.md [D-25]) ; jev (132) par NeMo Guardrails ou Guardrails AI ; routeur_modeles (133) par
 claude-code-router et models.dev ; crochet_fond (134) et contradicteur (135) par les compétences de Hermes (258) et les
 jeux de tests Langfuse (260) ; pointer.sh (136), coeur-veille (137) et minuteurs battants (151) par les sondes externes
 natives de Gatus ; gate_heartbeat (138) par Alertmanager qui appelle l'API de Hermes ; heartbeat-ame (139) garde sa
@@ -488,7 +487,7 @@ DevLake), pas le CPU.
 ## 9. Décisions qui reviennent à Ocyan
 
 1. **« Un module à la fois » pendant la fenêtre de preuve : DÉCIDÉ, oui.** Ocyan 18/12 21:24Z : « OUI JE DIS OUI ».
-   Un seul module en travail ; dès que son travail est fini et qu'il est en train de se prouver, le suivant commence.
+   Le travail en parallèle est réglé par [F-25] depuis le 19/12.
    Si sa preuve échoue, il repasse en tête.
 2. **Ce qui compte comme « maison » : DÉCIDÉ, rien de maison pendant la construction.** Ocyan 18/12 21:34Z :
    « rien qu'on a créer nous même n'est valide. tout simplement parce que: they know better. notre système aura le
@@ -507,33 +506,23 @@ DevLake), pas le CPU.
    l'a déjà dit le 18/12 18:13Z : « Donc, j'ai dit oui à tout. » (Backstage sur la tour avec PostgreSQL, Tech Insights,
    le plugin Prometheus et toutes ses extensions ; colonne `decide_par` de `docs/SLO_MODULES.json`). Reste du travail
    de la session : écrire leurs 3 fiches. Le plugin Prometheus est celui de Roadie (section 6.5).
-5. **Les nouveaux modules officiels pour sortir le maison** (la prochaine à poser). Depuis [F-22], chacun ne se pose que
-   par ses réglages : NVIDIA NeMo Guardrails (rails en YAML et Colang ; Guardrails AI demande un `config.py` Python),
-   Airbyte source-instagram lancé par PyAirbyte depuis un flux Prefect d'enchaînement, Evidence (requêtes SQL
-   versionnées), ncabatoff/process-exporter, creativeprojects/resticprofile, dorny/paths-filter, GitHub Issue Forms,
-   PrefectHQ/terraform-provider-prefect, et Apache DevLake ou rien pour les délais DORA. Recommandation : oui à tous
-   sauf DevLake, trop lourd pour la RAM de la tour ; `delais.py` attend alors un exporter officiel, cherché d'abord dans
-   la carte des fonctionnalités de Prometheus et d'ansible ([R-17]).
+5. **Les nouveaux modules officiels pour sortir le maison : RÉGLÉ** par [F-22] et [R-25] : la session prend le meilleur module
+   officiel et le compare par écrit, sans le demander. Candidats lus : NVIDIA NeMo Guardrails (rails en YAML et Colang),
+   Airbyte source-instagram lancé par PyAirbyte, Evidence, ncabatoff/process-exporter, creativeprojects/resticprofile,
+   dorny/paths-filter, GitHub Issue Forms, PrefectHQ/terraform-provider-prefect ; Apache DevLake est trop lourd pour la RAM
+   de la tour.
 6. **Les étapes d'Ocyan, en une séance :** installer Ubuntu sur les portables du père ([R-02], dès que l'eau est stable :
    `slo-eau-alertes` était rouge à 15:37 ET) ; jeton de l'app Meta ; connexions OAuth de Postiz (Instagram,
    Facebook, TikTok), YouTube Analytics et Onyx (Gmail, Drive, GitHub, Slack) ; jeton Shopify ; connexion DSers ;
-   connexion Amazon Associates et identifiants de suivi ; compte healthchecks.io ; achat d'un onduleur USB (dépense) ;
-   oui ou non pour chacune des 45 minuteries en pause (76).
-7. **autossh (21) :** `docs/A_TRANCHER.md` propose de le retirer parce que le maillage relie déjà la tour. Recommandation :
-   le garder jusqu'à ce que Headscale et Tailscale soient EN SERVICE, puis trancher.
-8. **Les 72 propositions de `docs/A_TRANCHER.md`** (retraits et rejets proposés par Claude le 15/12) : toujours en attente.
-9. **Les 219 modules non décidés et les 61 approuvés sans fiche.** Recommandation : la session écrit les 61 fiches
-   (Ocyan les a déjà approuvés) ; les 219 lui sont présentés par lots d'une vingtaine, avec une recommandation par ligne.
-   9 bis. **Préparer les mesures par famille (levier L6)** pendant qu'un module est en travail : recommandation, oui
-   pour l'écriture des fiches, sondes et canaris dans le dépôt seulement, rien sur les machines.
-10. **La pause du kanban ([R-04]) et les modules qui lancent des sessions Claude** (5, 45, 146, 316) : la pause dure
-   jusqu'à « tous les modules EN SERVICE », donc ces modules ne peuvent jamais se prouver. Recommandation : lever la
-   pause pour un seul module à la fois, le temps de sa preuve, avec `max_spawn: 1`.
-11. **Modèles d'embeddings et de classement sur la tour** (120, 195, 306, 364) contre la règle « aucun LLM sur la tour ».
-   Recommandation : écrire que la règle vise les LLM de génération et que ces petits modèles restent sur la tour ;
-   sinon, les placer sur le portable sur secteur, ce qui les rend absents sur batterie.
-12. **L'ordre du socle :** prouver d'abord la voie Claude (bascule, porte, claude-code-router), puis revenir à l'ordre du
-   17/12 21:46. Tant qu'elle n'est pas prouvée, passer 2d à 2g avant le reste de 2a à 2c. Recommandation : oui.
+   connexion Amazon Associates et identifiants de suivi ; compte healthchecks.io ; achat d'un onduleur USB (dépense).
+7. **autossh (21) : DÉCIDÉ, retiré** (Ocyan 15/12, docs/DECISIONS.md [D-18]), une fois le maillage prouvé à sa place ([F-05]).
+8. **Les 72 propositions du 15/12 :** toutes tranchées (docs/DECISIONS.md).
+9. **Les 219 modules non décidés et les 61 approuvés sans fiche :** la session écrit les 61 fiches ; les modules non décidés
+   entrent par [R-25], sans être présentés un par un. 9 bis, les mesures préparées par famille : oui, travail en parallèle
+   ([F-25]).
+10. **La pause du kanban : DÉCIDÉ**, elle dure jusqu'à tous les modules EN SERVICE ([R-04]).
+11. **Modèles d'embeddings et de classement sur la tour : DÉCIDÉ, permis** (docs/DECISIONS.md [D-23]).
+12. **L'ordre du socle : DÉCIDÉ** ([F-17], [F-19], [F-30]) ; ce qui n'attend pas une étape antérieure part en parallèle ([F-25]).
 
 ## 10. Comment ce plan est suivi
 

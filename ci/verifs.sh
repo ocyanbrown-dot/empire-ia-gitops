@@ -235,7 +235,7 @@ refuse() {
   local a="$1" pol att f sortie
   pol=$(sed -n 1p "$a"); att=$(sed -n 2p "$a")
   f=$(find "$(dirname "$a")" -maxdepth 1 -name "$(basename "${a%.attendu}").*" ! -name '*.attendu')
-  if sortie=$("$d/conftest" test --policy "$pol" "$f" 2>&1); then
+  if sortie=$(ct test --policy "$pol" "$f" 2>&1); then
     echo "::error title=échantillon fautif accepté::$(basename "$f") passe $pol : la politique ne teste rien"; return 1
   fi
   if ! grep -qF -- "$att" <<<"$sortie"; then
