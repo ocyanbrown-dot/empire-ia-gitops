@@ -106,6 +106,19 @@ def _sortie_de(source):
     return None
 
 
+def _sloth_change():
+    """Vrai si sloth_version diffère entre la base (BASE, sinon HEAD^1) et la tête ; vrai aussi en cas de doute."""
+    base = os.environ.get("BASE") or "HEAD^1"
+    try:
+        avant = subprocess.run(["git", "show", "%s:%s" % (base, SLOTH_VERSION)], capture_output=True, text=True,
+                               check=True).stdout
+        with open(SLOTH_VERSION, encoding="utf-8") as h:
+            apres = h.read()
+        return (yaml.safe_load(avant) or {}).get("sloth_version") != (yaml.safe_load(apres) or {}).get("sloth_version")
+    except Exception:
+        return True
+
+
 def plan_promtool(t):
     tous_slo = sorted(glob.glob("slo/*.yaml"))
     tests = sorted(glob.glob(TESTS_PROM))
@@ -114,7 +127,10 @@ def plan_promtool(t):
     rendus = set()
     for f in t:
         if f == SLOTH_VERSION:
-            rendus |= {_sortie_de(s) for s in tous_slo}
+            # [R-28] incident 20/12 : ce fichier change souvent (listes de modules) ; tous les SLO ne sont rendus que
+            # si la valeur sloth_version elle-même change (8 min de promtool sur la PR 647 pour une liste de métriques).
+            if _sloth_change():
+                rendus |= {_sortie_de(s) for s in tous_slo}
         elif os.path.isfile(f) and _sortie_de(f):
             rendus.add(_sortie_de(f))
     choisis, a_rendre = [], set(rendus)
