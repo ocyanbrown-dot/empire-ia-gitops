@@ -8,3 +8,7 @@ Ocyan 21/12 : « je veux plus de relecture complète de rien » ; « la relectur
 - Options OFF, documents, group_vars et « Comportement inchangé » : seulement ce que les fichiers changés touchent.
 - Vu seulement en direct par les sondes ou en fin de chapitre : une politique durcie que d'anciens fichiers ne respectent pas, une version de Sloth, d'ansible-lint ou d'une collection qui casse un module non touché, un lien mort dans un rôle non touché, deux lots Molecule qui se gênent.
 - Aucune limite de temps ajoutée ni changée.
+
+## 21/12 21:00Z : intégration de R-28, fiches de Conftest et de Molecule à jour (FOCUS point 6)
+
+Les fiches 158 et 344 et le tableau des règles disent comment ces deux modules se vérifient depuis la PR 698. Première PR qui change des fiches après elle : sa durée sur GitHub est la mesure « après » de l'issue #697.
