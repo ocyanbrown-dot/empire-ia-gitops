@@ -2,10 +2,12 @@
 
 [R-32] Avant de poser une question à Ocyan, chercher ici. Si le sujet y est, appliquer la décision, sans la reposer.
 
-- Seuls ses mots font une décision ; une proposition de Claude n'en est pas une. La plus récente gagne et remplace l'ancienne
+- Ses mots font une décision ; un choix technique pris sous [D-37] est écrit à part, comme choix de session. La plus récente gagne et remplace l'ancienne
   ici le jour même ([F-32]).
-- Une décision écrite règle la question de conception. Elle ne remplace pas son oui au moment même pour : payer, effacer
-  des données, sudo, un compte ou une connexion à lui.
+- [D-37] 21/12 15:36, **approbation générale** : « Je donne une approbation maintenant. Pour tout. Et c'est terminé. Je dis oui pour que je me fasse plus demander aucune approbation. » (dit à voix haute). Le travail des modules, les réglages et les choix techniques sont décidés par la session, sans question, avec le choix le plus sûr quand il peut se défaire, puis écrits ici.
+- Limites de [D-37], toujours demandées au moment où l'étape arrive : payer, effacer pour de bon, publier ou envoyer en son nom,
+  installer sur son ordinateur personnel, tout ce qui demande son mot de passe ou sa connexion (sudo compris). Aucune ligne de
+  ce fichier ne vaut oui pour ces étapes.
 - « registre N » = lignes de docs/REGISTRE_MODULES.md réglées par la décision. La CI refuse qu'une de ces lignes soit encore
   écrite « en attente » (test `decision_deja_prise`). Les autres lignes : colonne « Décidé par » du
   registre. Ce qui attend vraiment sa réponse : docs/A_TRANCHER.md, et rien d'autre.
@@ -53,6 +55,14 @@
 - [D-33] 20/12 13:49, **consigne de A à B** : fichier, ligne et changement exacts, sans exploration. « au lieu de chercher dans le voisinage on sait où on s'en va ».
 - [D-34] 20/12 16:15, **quota Claude : on travaille jusqu'à la coupure**, sans pause à 98 %. « on arrête pas a 98% on travail jusqu'à ce qu'on puisse plus ».
 - [D-35] 19/12 19:54, **toutes les machines à l'heure de Toronto**. « tous les appareils du système soit sur le même fuseau que moi ».
+
+## Choix techniques pris par une session sous [D-37] (21/12)
+Pas ses mots : des choix qui peuvent se défaire, qu'il change d'une phrase.
+- [D-38] **Écartés** : Keep (Alertmanager regroupe déjà), exo (une copie du modèle par machine, en job Nomad, suffit : [D-22]), Build Your Own Radar (Tech Radar de Backstage), Voyager, ProactiveAgent et LatentMAS (code de recherche), registre MCP officiel (se consulte en ligne), REA Growth (socle d'abord, [F-30]), rote (BERTopic et le cache de Prefect), OpenEvolve (GEPA), Kingfisher (TruffleHog), tenacity et pybreaker (reprises de Prefect et de Nomad, rien de maison : [F-22]). (registre 33, 82, 156, 174, 182, 194, 196, 274, 282, 287, 292, 298, 299)
+- [D-39] **Pris** : la règle Semgrep « appel sans clé », Datasette en lecture seule sur une copie, UpSnap sur la tour, Vale pour le glossaire, sur les fichiers touchés seulement. Chacun entre par [R-25]. (registre 266, 294, 297)
+- [D-40] **Réparation automatique** ([D-37]) : ruff, ansible-lint et shellcheck d'abord, puis Aider, puis mini-swe-agent. OpenHands sort une fois ce remplacement prouvé. (registre 65, 253, 254, 255, 256, 257)
+- [D-41] ([D-37]) **aide** sort une fois Falco et osquery prouvés ; données gardées. (registre 46)
+- [D-42] **On ne change rien** ([D-37]) : WhatsApp de Hermes reste comme il est (l'API officielle demanderait un compte à lui) ; MeshCentral n'est pas installé (il demanderait un agent sur son ordinateur personnel). (registre 49, 296)
 
 ## Déjà tranché dans les fichiers de règles
 Ordre du travail : [F-17], [F-19], [F-30], en parallèle [F-25]. Plafonds de CPU : [F-18]. Pause des sessions lancées par Hermes :

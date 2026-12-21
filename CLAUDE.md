@@ -11,7 +11,8 @@ Puis les règles de production d'Ocyan :
 
 @docs/REGLES_PRODUCTION.md
 
-Avant toute question à Ocyan : chercher dans docs/DECISIONS.md. Ce qui y est tranché ne se redemande pas ([R-32]).
+Avant toute question à Ocyan : chercher dans docs/DECISIONS.md. Ce qui y est tranché ne se redemande pas, et un choix
+technique se décide sans question ([R-32], limites dans [D-37]).
 
 En bref : personne n'écrit un statut à la main ; « en service » se dit seulement au niveau 5 prouvé,
 au format « module : NIVEAU (chiffre mesuré, heure de la mesure) ».

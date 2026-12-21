@@ -516,7 +516,7 @@ DevLake), pas le CPU.
    Facebook, TikTok), YouTube Analytics et Onyx (Gmail, Drive, GitHub, Slack) ; jeton Shopify ; connexion DSers ;
    connexion Amazon Associates et identifiants de suivi ; compte healthchecks.io ; achat d'un onduleur USB (dépense).
 7. **autossh (21) : DÉCIDÉ, retiré** (Ocyan 15/12, docs/DECISIONS.md [D-18]), une fois le maillage prouvé à sa place ([F-05]).
-8. **Les 72 propositions du 15/12 :** 63 tranchées, 9 en attente dans `docs/A_TRANCHER.md`.
+8. **Les 72 propositions du 15/12 :** toutes tranchées (docs/DECISIONS.md).
 9. **Les 219 modules non décidés et les 61 approuvés sans fiche :** la session écrit les 61 fiches ; les modules non décidés
    entrent par [R-25], sans être présentés un par un. 9 bis, les mesures préparées par famille : oui, travail en parallèle
    ([F-25]).

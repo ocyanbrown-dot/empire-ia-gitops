@@ -33,9 +33,22 @@ def test_depot_sans_question_deja_tranchee(charger):
 
 def test_question_tranchee_remise_dans_a_trancher(charger, tmp_path):
     r = _copie(tmp_path)
-    _changer(r, "docs/A_TRANCHER.md", "(registre 33)", "(registre 33, 171)")
+    _changer(r, "docs/A_TRANCHER.md", "\nAucune.", "\n1. (registre 171) **claude-code-router** : oui ? Limite : connexion.")
     fautes = charger("ci/regles/regles.py").TESTS["decision_deja_prise"](r)
     assert any("171" in f and "D-01" in f for f in fautes)
+
+
+def test_choix_technique_jamais_demande(charger, tmp_path):
+    r = _copie(tmp_path)
+    _changer(r, "docs/A_TRANCHER.md", "\nAucune.", "\n1. **Vale ou un autre** : lequel ?")
+    assert any("aucune limite" in f for f in charger("ci/regles/regles.py").TESTS["decision_deja_prise"](r))
+
+
+def test_approbation_generale_et_ses_limites(charger):
+    texte = open(os.path.join(RACINE, "docs/DECISIONS.md"), encoding="utf-8").read()
+    assert "Je dis oui pour que je me fasse plus demander aucune approbation" in texte
+    for limite in ("payer", "effacer pour de bon", "publier ou envoyer en son nom", "ordinateur personnel", "mot de passe"):
+        assert limite in texte
 
 
 def test_question_tranchee_remise_en_attente_au_registre(charger, tmp_path):
@@ -50,8 +63,12 @@ def test_question_tranchee_remise_en_attente_au_registre(charger, tmp_path):
 
 def test_attente_du_registre_absente_de_a_trancher(charger, tmp_path):
     r = _copie(tmp_path)
-    _changer(r, "docs/A_TRANCHER.md", "(registre 33)", "(registre 82)")
-    assert any("registre 33" in f for f in charger("ci/regles/regles.py").TESTS["decision_deja_prise"](r))
+    p = os.path.join(r, "docs/REGISTRE_MODULES.md")
+    t = open(p, encoding="utf-8").read()
+    neuf = re.sub(r"(?m)^(\| 1 \|.*\| )[^|]*\|$", r"\1proposé par Claude, en attente d'Ocyan |", t)
+    assert neuf != t
+    open(p, "w", encoding="utf-8").write(neuf)
+    assert any("registre 1 est" in f for f in charger("ci/regles/regles.py").TESTS["decision_deja_prise"](r))
 
 
 def test_decision_sans_ses_mots_ou_non_chargee(charger, tmp_path):

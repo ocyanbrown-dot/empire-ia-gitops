@@ -1518,6 +1518,10 @@ RE_REGISTRE = re.compile(r"\(registre ((?:\d+(?:, )?)+)\)")
 RE_ATTENTE = re.compile(r"en attente d'Ocyan|a posé une question")
 
 
+RE_QUESTION = re.compile(r"^\d+\. ")
+RE_LIMITE = re.compile(r"Limite : (paiement|effacement définitif|publication|envoi en son nom|ordinateur personnel|connexion)\b")
+
+
 def _lignes_registre(l):
     return [int(n) for m in RE_REGISTRE.findall(l) for n in m.split(", ") if n]
 
@@ -1539,13 +1543,17 @@ def t_decision_deja_prise(racine):
         if m.group(1) in ids:
             fautes.append("docs/DECISIONS.md : identifiant %s repris" % m.group(1))
         ids.add(m.group(1))
-        if not re.search(r"« [^»]+ »", l) and not re.search(r"\[[FR]-\d{2}\]|REGLES_PRODUCTION", l):
+        if not re.search(r"« [^»]+ »", l) and not re.search(r"\[[FR]-\d{2}\]|\[D-37\]|REGLES_PRODUCTION", l):
             fautes.append("docs/DECISIONS.md %s : ni ses mots entre « », ni la règle qui les porte" % m.group(1))
         for n in _lignes_registre(l):
             if n in reglees:
                 fautes.append("docs/DECISIONS.md : registre %d réglé deux fois (%s et %s)" % (n, reglees[n], m.group(1)))
             reglees[n] = m.group(1)
-    a_trancher = {n for l in lire(racine, "docs/A_TRANCHER.md").splitlines() for n in _lignes_registre(l)}
+    a_trancher = {n for l in lire(racine, "docs/A_TRANCHER.md").splitlines()
+                  if RE_QUESTION.match(l) for n in _lignes_registre(l)}
+    for l in lire(racine, "docs/A_TRANCHER.md").splitlines():
+        if RE_QUESTION.match(l) and not RE_LIMITE.search(l):
+            fautes.append("docs/A_TRANCHER.md : « %s » ne nomme aucune limite de [D-37] : la session décide elle-même" % l[:60])
     attente = {int(l.split("|")[1]) for l in lire(racine, "docs/REGISTRE_MODULES.md").splitlines()
                if re.match(r"\| *\d+ *\|", l) and RE_ATTENTE.search(l.strip().strip("|").split("|")[-1])}
     for ou, numeros in (("docs/A_TRANCHER.md", a_trancher), ("docs/REGISTRE_MODULES.md, « Décidé par »", attente)):
@@ -1669,8 +1677,10 @@ def unite_posee_masquee(r):
 
 
 FIXTURES_PY = [
+    ("decision_deja_prise", "choix technique demandé à Ocyan",
+     remplacer("docs/A_TRANCHER.md", "\nAucune.", "\n1. **Vale ou un autre** : lequel ?")),
     ("decision_deja_prise", "question déjà tranchée remise à la liste d'attente",
-     remplacer("docs/A_TRANCHER.md", "(registre 33)", "(registre 33, 171)")),
+     remplacer("docs/A_TRANCHER.md", "\nAucune.", "\n1. (registre 171) **claude-code-router** : oui ou non ? Limite : connexion.")),
     ("meilleur_du_marche", "fiche nouvelle sans comparaison du marché", fiche_sans_comparaison),
     ("meilleur_du_marche", "mots d'Ocyan de [R-25] retirés",
      remplacer("docs/RAPPELS.md", "il faut s'assurer que ce soit le meilleur\n   de sa catégorie", "on verra")),
