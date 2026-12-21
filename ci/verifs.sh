@@ -66,9 +66,9 @@ PY
   python3 outils/options_off.py --verifier
   python3 outils/options_off.py --cliquet
   python3 outils/options_off.py --entree "$d/options.json"
-  "$d/conftest" test --policy policy/options "$d/options.json"
+  ct test --policy policy/options "$d/options.json"
   python3 outils/options_off.py --temoin "$d/options_temoin.json"
-  if "$d/conftest" test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
+  if ct test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
     echo "::error title=option OFF non décidée acceptée::policy/options laisse passer une option éteinte sans décision d'Ocyan"; return 1
   fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
@@ -202,7 +202,7 @@ refuse() {
   local a="$1" pol att f sortie
   pol=$(sed -n 1p "$a"); att=$(sed -n 2p "$a")
   f=$(find "$(dirname "$a")" -maxdepth 1 -name "$(basename "${a%.attendu}").*" ! -name '*.attendu')
-  if sortie=$("$d/conftest" test --policy "$pol" "$f" 2>&1); then
+  if sortie=$(ct test --policy "$pol" "$f" 2>&1); then
     echo "::error title=échantillon fautif accepté::$(basename "$f") passe $pol : la politique ne teste rien"; return 1
   fi
   if ! grep -qF -- "$att" <<<"$sortie"; then
