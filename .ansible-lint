@@ -8,3 +8,5 @@ exclude_paths:
   - .github/
   # Skills de Matt Pocock copiés tels quels par l'outil officiel vercel-labs/skills (issue #109) : pas des fichiers Ansible.
   - .claude/
+  # policy/ : données lues par Conftest (options OFF, cliquet), pas des fichiers Ansible ; une ligne y garde les mots d'Ocyan.
+  - policy/
