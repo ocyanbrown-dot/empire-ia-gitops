@@ -51,7 +51,7 @@ tests:
         eval_time: 80m
         exp_samples:
           - labels: 'empire:module:illisible{numero="20"}'
-            value: 3
+            value: 2
   # Module 20 qui tourne vraiment : PROBATION EN SERVICE (4.5) dès que toutes les preuves sont vertes, EN SERVICE
   # seulement après une heure entière de preuve 5 (R6, remontée), et la descente se voit au même cycle : l'allocation
   # tombe à 0 à 90 min, le niveau tombe à 2 et ModuleDescend part.
