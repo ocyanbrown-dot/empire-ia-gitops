@@ -17,6 +17,12 @@ from conftest import RACINE
 JOBS = sorted(glob.glob(os.path.join(RACINE, "nomad/jobs/*.nomad.hcl")))
 
 
+# La porte elle-même : LiteLLM lit ANTHROPIC_BASE_URL et ANTHROPIC_AUTH_TOKEN dans son environnement (common_utils.py,
+# v1.114.0). Avec ce bloc, chaque appel Claude repartirait vers la passerelle avec le jeton de Nomad au lieu d'aller à
+# Anthropic avec l'abonnement de l'appelant (docs/erreurs_connues/passage_litellm.md, ligne 18).
+PORTES = {"porte-litellm.nomad.hcl:porte-litellm"}
+
+
 def _taches(texte):
     """Corps de chaque bloc task "x" { ... } (accolades comptées, chaînes et heredocs ignorés grossièrement)."""
     corps = []
@@ -41,6 +47,9 @@ def test_chaque_tache_recoit_jeton_et_variables():
                   and "ANTHROPIC_BASE_URL={{ .anthropic_base_url }}" in corps
                   # Jamais de gabarit bloqué (hashicorp/nomad #28867) : la variable absente ne retient aucun job.
                   and 'nomadVarExists "nomad/jobs"' in corps)
+            if f"{os.path.basename(chemin)}:{nom}" in PORTES:
+                assert "ANTHROPIC_BASE_URL=" not in corps and "ANTHROPIC_AUTH_TOKEN=" not in corps, "la porte tournerait en rond"
+                continue
             if not ok:
                 manque.append(f"{os.path.basename(chemin)}:{nom}")
     assert JOBS and not manque, manque

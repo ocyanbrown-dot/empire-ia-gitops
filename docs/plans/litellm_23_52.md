@@ -17,7 +17,7 @@ socle de [F-17] (« LiteLLM porte + cache »). Ce plan ne porte aucun niveau : l
 | Niveau | Preuve lue par Prometheus (fiche, champ « preuve ») | Ce qui la fait tenir |
 |---|---|---|
 | 2 INSTALLÉ | `count(up{job="litellm"})` | cible `litellm` (100.64.0.1:4000, relais du maillage) dans prometheus.yml (rôle verite) |
-| 3 DÉMARRÉ | `count(up{job="litellm"} == 1)` | conteneur `passage-litellm` lancé (compose du rôle passage_litellm), /metrics servi sans clé |
+| 3 DÉMARRÉ | `count(up{job="litellm"} == 1)` | job Nomad `porte-litellm` lancé (nomad/jobs/porte-litellm.nomad.hcl), /metrics servi sans clé |
 | 4 RÉPOND | `count(up{job="litellm"} == 1)` | collecte réussie toutes les 15 s |
 | 5t travail (23) | objectif Sloth `litellm-passage-oblige` : budget > 0, aucune alerte page, `slo:sli_error:ratio_rate1h` présent | battement Gatus `passage-litellm-preuve` poussé toutes les 15 min (timer passage-preuve) |
 | 5t travail (52) | objectif Sloth `litellm-cache-sert` : mêmes conditions | envois du canari servis par le cache Redis |

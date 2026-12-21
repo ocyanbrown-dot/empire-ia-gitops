@@ -57,7 +57,7 @@ Hermes` (test `vps_epargne`).
 |---|---|---|
 | hermes-gateway.service (--user) | VPS 1,78 %, le plus gros du VPS | job service hermes |
 | empire-voie-hermes.service | VPS | dans le job hermes |
-| porte LiteLLM (compose de passage_litellm) | VPS | job service porte-litellm, contraint au VPS |
+| porte LiteLLM et son cache Redis (ancien compose de passage_litellm) | VPS | job service porte-litellm (nomad/jobs/porte-litellm.nomad.hcl), contraint au VPS ; ancien compose arrêté par le rôle à la bascule |
 | claude-rc.service (--user, VPS) et tmux claude-rc (tour) | VPS 0,15 % | job service claude-rc (nomad/jobs/claude-rc.nomad.hcl), sans machine imposée ; anciens hôtes fermés (Ocyan 19/12 9:35 PM ET « uniquement nomad l'aura ») |
 
 ## D. Le reste d'officiel : jobs avec CPU déclaré et vraie limite

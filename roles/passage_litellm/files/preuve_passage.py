@@ -12,7 +12,7 @@ payé) : aucune génération du tout dans Langfuse dans la fenêtre = rien à ju
 sans aucune passée par le proxy = rouge (appels qui contournent le proxy). Le relevé est écrit dans etat/passage_oblige.txt.
 
 Usage :
-  preuve_passage.py --proxy URL --langfuse URL --redis-conteneur NOM --sortie FICHIER --gatus URL --cle CLE
+  preuve_passage.py --proxy URL --langfuse URL --redis-tache NOM --sortie FICHIER --gatus URL --cle CLE
   preuve_passage.py --tester    essai sans réseau des règles de jugement ; imprime PREUVE_PASSAGE_OK
 Secrets par l'environnement : LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, REDIS_PASSWORD, GATUS_TOKEN.
 """
@@ -161,6 +161,16 @@ def langfuse_generations(base, depuis, jusqua=None):
     return tout
 
 
+def conteneur_redis(prefixe):
+    """Conteneur du cache : Nomad le nomme <tâche>-<allocation>, un nom neuf à chaque allocation."""
+    r = subprocess.run(["docker", "ps", "--filter", "name=^/?%s-" % prefixe, "--format", "{{.Names}}"],
+                       capture_output=True, text=True, timeout=20, check=False)
+    noms = r.stdout.split()
+    if not noms:
+        raise RuntimeError("aucun conteneur %s en marche" % prefixe)
+    return noms[0]
+
+
 def redis_stats(conteneur):
     env = dict(os.environ, REDISCLI_AUTH=os.environ.get("REDIS_PASSWORD", ""))
     r = subprocess.run(["docker", "exec", "-e", "REDISCLI_AUTH", conteneur, "redis-cli", "INFO", "stats"],
@@ -203,7 +213,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--proxy", default="http://127.0.0.1:4000")
     p.add_argument("--langfuse", default="http://127.0.0.1:13100")
-    p.add_argument("--redis-conteneur", default="passage-redis")
+    p.add_argument("--redis-tache", default="porte-redis")
     p.add_argument("--sortie", default="")
     p.add_argument("--gatus", default="")
     p.add_argument("--cle", default="passage_passage-litellm-preuve")
@@ -238,7 +248,7 @@ def main():
     except Exception as x:  # noqa: BLE001
         langfuse = "illisible (%s)" % (str(x)[:80] if isinstance(x, RuntimeError) else type(x).__name__)
     try:
-        hits, misses = redis_stats(a.redis_conteneur)
+        hits, misses = redis_stats(conteneur_redis(a.redis_tache))
         redis = "%d lectures servies, %d manquées depuis le démarrage de Redis" % (hits, misses)
     except Exception as x:  # noqa: BLE001
         redis = "illisible (%s)" % type(x).__name__

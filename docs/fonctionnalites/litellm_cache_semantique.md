@@ -6,7 +6,7 @@ déclarer un trou, on cherche ici si un module qu'on a déjà fait le travail.
 
 - Module : LiteLLM proxy, fonction cache (types `redis` et `redis-semantic`), dépôt BerriAI/litellm, ligne du registre 52
   (moteur sémantique RedisVL, dépôt redis/redis-vl-python : ligne 286)
-- Version figée : v1.114.0 (où elle est figée dans le dépôt : roles/passage_litellm/defaults/main.yml, image
+- Version figée : v1.114.0 (où elle est figée dans le dépôt : nomad/jobs/porte-litellm.nomad.hcl, image
   `ghcr.io/berriai/litellm` par empreinte ; Redis `redis:8.12-alpine` figé au même endroit). Dernière publiée sur PyPI
   le 19/12 : 1.114.2 (19/12 02:35 UTC) ; Renovate la proposera. Tout ce qui suit est lu dans le code de l'étiquette
   v1.114.0, sauf mention.

@@ -10,4 +10,3 @@ roles/restic_sauvegarde/templates/restic-sauvegarde.service.j2 | D | job sysbatc
 roles/restic_sauvegarde/templates/restic-sauvegarde.timer.j2 | D | même job (bloc periodic de Nomad au lieu de la minuterie)
 roles/tunnels_autossh/templates/tunnel.service.j2 | D | job service tunnel, ou retrait si le maillage Tailscale suffit
 roles/ansible_pull/templates/empire-voie-hermes.service.j2 | C | job service hermes, contraint au VPS (# vps : cerveau de Hermes)
-roles/passage_litellm/templates/compose.yaml.j2 | C | job service porte-litellm à côté de Hermes, contraint au VPS

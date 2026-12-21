@@ -84,8 +84,8 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | smallstep/step-cli | nomad/jobs/canari-route.nomad.hcl (image du canari de la route naturelle) | docker | tour ou portable (job Nomad périodique, 20/12) | oui | empreinte figée (issue #635) |
 | openbao/openbao | nomad/jobs/openbao.nomad.hcl, canari-openbao.nomad.hcl (coffre des secrets et ses canaris) | docker | tour (volume openbao-donnees) ; canaris tour ou portable (20/12) | oui | empreinte figée (issue #643) |
 | falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |
-| ghcr.io/berriai/litellm | roles/passage_litellm/defaults/main.yml (passage_litellm_image) | docker | VPS | oui | regex, étiquette@empreinte |
-| redis | roles/passage_litellm/defaults/main.yml (passage_litellm_image_redis) | docker | VPS | oui | regex ; image qui garde des données : montée approuvée à la main |
+| ghcr.io/berriai/litellm | nomad/jobs/porte-litellm.nomad.hcl (locals, litellm_image) | docker | VPS (job Nomad, 21/12) | oui | regex, étiquette@empreinte |
+| redis | nomad/jobs/porte-litellm.nomad.hcl (locals, redis_image) | docker | VPS (job Nomad, 21/12) | oui | regex ; image qui garde des données : montée approuvée à la main |
 | robustadev/holmes | roles/holmes_garde/defaults/main.yml (holmes_garde_version) | docker | VPS | oui (**avant : non**) | la valeur lue commençait par le nom de l'image (« robustadev/holmes:0.49.0 ») : Renovate ne pouvait pas la monter |
 | prom/statsd-exporter | roles/langfuse_tour/defaults/main.yml (langfuse_tour_statsd_version) | docker | tour | oui (**avant : non**) | empreinte dans une variable à part : Renovate aurait monté l'étiquette et gardé l'ancienne empreinte (donc l'ancienne image) |
 | prefecthq/prometheus-prefect-exporter | roles/prefect_serveur/defaults/main.yml (prefect_exporteur_version) | docker | tour | oui (**avant : non**) | même cause, même correction |
