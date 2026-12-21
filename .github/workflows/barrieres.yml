@@ -133,16 +133,14 @@ jobs:
             pull_request)
               grep -qx chapitre <<<"$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[].name')" && complet=true ;;
           esac
-          : > /tmp/touches.txt
-          base=""
-          if [ "$complet" = false ]; then
-            if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
-              { git fetch --no-tags --depth=1 origin "$AVANT" && git diff --name-only "$AVANT" HEAD > /tmp/touches.txt \
-                && base="$AVANT"; } || complet=true
-            else
-              { git diff --name-only HEAD^1 HEAD > /tmp/touches.txt && base=$(git rev-parse HEAD^1); } || complet=true
-            fi
+          # [R-28] (Ocyan 21/12, issue #697) : base illisible = rouge avec sa cause, jamais un repli sur tout le dépôt.
+          trap 'echo "::error title=R-28::liste des fichiers changés illisible (base ${base:-HEAD^1}) : relancer ce job"' ERR
+          base=$(git rev-parse HEAD^1)
+          if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+            base="$AVANT"
+            git fetch --no-tags --depth=1 origin "$base"
           fi
+          git diff --name-only "$base" HEAD > /tmp/touches.txt
           echo "complet=$complet" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           { echo "Grosse vérification : $complet"; echo; echo '```'; cat /tmp/touches.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -152,25 +150,33 @@ jobs:
         env:
           TOUCHES: /tmp/touches.txt
           COMPLET: ${{ steps.touche.outputs.complet }}
+          BASE: ${{ steps.touche.outputs.base }}
         run: |
           set -euo pipefail
           sortie() { echo "$1=$2" >> "$GITHUB_OUTPUT"; echo "- $1 : $2" >> "$GITHUB_STEP_SUMMARY"; }
-          # Changer la barrière elle-même, la config d'ansible-lint ou les collections touche tout : tout est rejoué.
-          if [ "$COMPLET" = true ] || grep -qxE '\.github/workflows/barrieres\.yml|\.ansible-lint|requirements\.yml|ansible\.cfg' "$TOUCHES"; then
-            for v in ansible syntaxe promtool budget liens; do sortie "$v" true; done
+          if [ "$COMPLET" = true ]; then
+            for v in ansible syntaxe promtool budget liens echantillons barriere; do sortie "$v" true; done
             sortie lint tout; sortie cibles ""; sortie roles_liens "*"
             exit 0
           fi
+          # [R-28] (Ocyan 21/12 « je veux plus de relecture complète de rien », issue #697) : la barrière, une politique, la
+          # config d'ansible-lint ou les collections changées se testent sur de petits échantillons fixes
+          # (ci/verifs.sh echantillons), jamais sur tout le dépôt.
+          barriere='^(ci/verifs\.sh|ci/a_verifier\.py|\.github/workflows/barrieres\.yml)$'
           a() { if grep -qE "$1" "$TOUCHES"; then echo true; else echo false; fi; }
           sortie ansible "$(a '^(roles/|site\.yml$|inventory/|group_vars/|host_vars/|molecule/)')"
           # [R-28] (Ocyan 20/12 18:39Z) : la syntaxe du playbook entier seulement quand le playbook ou l'inventaire
           # change ; un rôle touché se vérifie lui-même par ansible-lint sur ce rôle.
           sortie syntaxe "$(a '^(site\.yml$|inventory/|group_vars/|host_vars/)')"
-          sortie promtool "$(a '^(roles/verite/|slo/|docs/SLO_MODULES\.json$|outils/tests_prometheus/|ci/verifs\.sh$)')"
-          sortie budget "$(a '^(roles/bascule_glm/|ci/verifs\.sh$)')"
-          sortie liens "$(a '^(roles/[^/]+/(tasks|defaults)/|group_vars/|host_vars/|outils/liens_roles\.py$)')"
-          # Seulement les liens des rôles touchés (tous si group_vars, host_vars ou l'outil changent).
-          sortie roles_liens "$(python3 ci/a_verifier.py roles 'roles/*/tasks/*' 'roles/*/defaults/*' -- 'group_vars/*' 'host_vars/*' outils/liens_roles.py)"
+          sortie barriere "$(a "$barriere")"
+          sortie echantillons "$(a '^(policy/|ci/echantillons/|(\.ansible-lint|requirements\.yml|ansible\.cfg)$)|'"$barriere")"
+          sortie promtool "$(a '^(roles/verite/|slo/|docs/SLO_MODULES\.json$|outils/tests_prometheus/)|'"$barriere")"
+          sortie budget "$(a '^roles/bascule_glm/|'"$barriere")"
+          # Seulement les liens des rôles touchés, ou qui citent une variable partagée changée ; deux rôles témoins quand
+          # l'outil ou la barrière change.
+          roles_liens=$(python3 ci/a_verifier.py roles)
+          if [ -n "$roles_liens" ]; then sortie liens true; else sortie liens false; fi
+          sortie roles_liens "$roles_liens"
           # Un rôle touché = tout le rôle ; un autre fichier Ansible = ce fichier. Un fichier supprimé n'est pas une cible.
           cibles=$({ grep -oE '^roles/[^/]+' "$TOUCHES" || true
                      grep -E '^(site\.yml|taches/.+\.ya?ml|(inventory|group_vars|host_vars|molecule)/.+\.ya?ml)$' "$TOUCHES" | grep -vx 'inventory/verdicts\.yml' || true
@@ -198,10 +204,16 @@ jobs:
       - name: Syntaxe du playbook
         if: steps.jouer.outputs.syntaxe == 'true'
         run: ansible-playbook --syntax-check site.yml
+      - name: Vérificateur changé, essayé sur ses petits échantillons (un bon qui passe, un fautif refusé)
+        if: steps.jouer.outputs.echantillons == 'true'
+        env:
+          TOUCHES: /tmp/touches.txt
+          COMPLET: ${{ steps.touche.outputs.complet }}
+        run: bash ci/verifs.sh echantillons
       # Les vérifications vivent dans ci/verifs.sh : en ajouter une là ne change pas ce fichier, donc « valide » avance
       # seule (GitHub refuse au jeton du CI tout commit qui modifie .github/workflows, voir le job 3).
       # [R-28] (Ocyan 20/12 18:39Z) : ci/verifs.sh ne vérifie que les fichiers changés (ci/a_verifier.py) ; tout en fin
-      # de chapitre (COMPLET) ou quand la barrière elle-même change.
+      # de chapitre (COMPLET).
       - name: Charte des statuts (Conftest) ; fiche SLO incomplète, statut écrit à la main, apt sans cache = rouge
         env:
           TOUCHES: /tmp/touches.txt
@@ -216,6 +228,7 @@ jobs:
         env:
           TOUCHES: /tmp/touches.txt
           COMPLET: ${{ steps.touche.outputs.complet }}
+          BASE: ${{ steps.touche.outputs.base }}
         run: bash ci/verifs.sh promtool
       - name: Chaque lien que les rôles téléchargent, variables remplacées (outils/liens_roles.py)
         if: steps.jouer.outputs.liens == 'true'
@@ -231,6 +244,21 @@ jobs:
           fail: true
           format: detailed
           output: /tmp/lychee.md
+      - name: Lien mort témoin, lychee doit le voir (barrière changée)
+        id: lien_temoin
+        if: steps.jouer.outputs.barriere == 'true'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 0 --timeout 5 ci/echantillons/lien_mort.txt
+          fail: false
+          output: /tmp/lychee_temoin.md
+          jobSummary: false
+      - name: Lien mort témoin refusé
+        if: steps.jouer.outputs.barriere == 'true'
+        env:
+          CODE: ${{ steps.lien_temoin.outputs.exit_code }}
+        run: |
+          [ "$CODE" = 2 ] || { echo "::error title=échantillon fautif accepté::lychee rend « $CODE » sur un lien mort, attendu 2"; exit 1; }
       - name: En cas de lien mort, le détail devient une annotation
         if: failure()
         shell: bash
@@ -323,16 +351,18 @@ jobs:
             pull_request)
               grep -qx chapitre <<<"$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.labels[].name')" && tous=true ;;
           esac
-          if [ "$tous" = false ]; then
-            if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
-              { git fetch --no-tags --depth=1 origin "$AVANT" && git diff --name-only "$AVANT" HEAD > /tmp/changes.txt; } || tous=true
-            else
-              git diff --name-only HEAD^1 HEAD > /tmp/changes.txt || tous=true
-            fi
-          fi
           if [ "$tous" = true ]; then
             m=$(bash ci/molecule_lots.sh tous)
           else
+            # [R-28] (issue #697) : base illisible = rouge avec sa cause, jamais un repli sur tous les lots.
+            trap 'echo "::error title=R-28::lots touchés illisibles (base ${BASE:-HEAD^1}) : relancer ce job"' ERR
+            export BASE; BASE=$(git rev-parse HEAD^1)
+            if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+              BASE="$AVANT"
+              git fetch --no-tags --depth=1 origin "$BASE"
+            fi
+            git diff --name-only "$BASE" HEAD > /tmp/changes.txt
+            trap - ERR
             cat /tmp/changes.txt
             m=$(bash ci/molecule_lots.sh fichiers < /tmp/changes.txt)
           fi

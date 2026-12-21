@@ -5,8 +5,8 @@ Méthode des skills tdd et diagnosing-bugs de Matt Pocock (mattpocock/skills, .c
 code (scripts .py ou .sh des rôles, d'outils/ ou de ci/) apporte un test pytest sous tests/ qui ÉCHOUE sur la base
 (main avant la PR) et PASSE sur la tête. C'est la même preuve que FAIL_TO_PASS de SWE-bench. Sans elle, la PR est
 rouge et la fusion automatique ne la prend pas.
-Seule exception : une réécriture déclarée « Comportement inchangé » dans le corps de la PR ; alors tous les tests
-doivent passer sur la base ET sur la tête, et la PR ne compte pas comme preuve (le SLI de skills-pocock ne la compte pas).
+Seule exception : une réécriture déclarée « Comportement inchangé » dans le corps de la PR ; alors les tests qui citent
+les scripts changés ([R-28] : pas toute la suite, issue #697) doivent passer sur la base ET sur la tête, et la PR ne compte pas comme preuve (le SLI de skills-pocock ne la compte pas).
 
   preuve_rouge_vert.py pr        dans la CI d'une PR (job « 1. ansible-lint et syntaxe », ci/verifs.sh)
   preuve_rouge_vert.py --tester  canari : joue tests/test_preuve_rouge_vert.py (6 PR fabriquées, dont 3 à refuser)
@@ -48,6 +48,19 @@ def pytest(racine, cibles):
     return r.returncode, (r.stdout + r.stderr)[-1500:]
 
 
+def tests_qui_citent(depot, code):
+    """Tests existants qui nomment un des scripts changés."""
+    noms = {os.path.basename(f) for f in code}
+    out = []
+    for f in git(depot, "ls-files", "tests").splitlines():
+        if RE_TEST.match(f):
+            with open(os.path.join(depot, f), encoding="utf-8") as h:
+                texte = h.read()
+            if any(n in texte for n in noms):
+                out.append(f)
+    return out
+
+
 def evaluer(depot, base, tete, corps=""):
     lignes = git(depot, "diff", "--name-status", "--no-renames", base, tete).splitlines()
     presents = [l.split("\t", 1)[1] for l in lignes if not l.startswith("D")]
@@ -70,10 +83,15 @@ def evaluer(depot, base, tete, corps=""):
                                     "). Écris d'abord un test pytest tests/test_*.py qui échoue sur main, puis le "
                                     "correctif (skills tdd et diagnosing-bugs). Réécriture sans effet : écrire "
                                     "« Comportement inchangé » dans le corps de la PR.")
-                rb, sb = pytest(b, ["tests"])
-                rt, st = pytest(depot, ["tests"])
+                cites = tests_qui_citent(depot, code)
+                if not cites:
+                    return Resultat(True, False, "comportement inchangé déclaré, mais AUCUN test ne cite " +
+                                    ", ".join(code[:5]) + " : rien ne le vérifie ici")
+                rb, sb = pytest(b, cites)
+                rt, st = pytest(depot, cites)
                 if rb in (0, 5) and rt in (0, 5):
-                    return Resultat(True, False, "comportement inchangé déclaré : tests verts sur la base et la tête")
+                    return Resultat(True, False, "comportement inchangé déclaré : %d fichier(s) de tests qui citent ces "
+                                    "scripts, verts sur la base et la tête" % len(cites))
                 return Resultat(False, False, "comportement inchangé déclaré, mais les tests ne sont pas verts "
                                               f"partout (base {rb}, tête {rt}) :\n{sb}\n{st}")
             rb, sb = pytest(b, tests)

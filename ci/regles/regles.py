@@ -1880,14 +1880,13 @@ def _touche_test(fn, touches, racine):
 
 
 def touches_ci():
-    """Fichiers changés (TOUCHES, posé par la barrière 1), ou None = tout : COMPLET, ce fichier ou la barrière changés."""
+    """Fichiers changés (TOUCHES, posé par la barrière 1), ou None = tout : COMPLET (fin de chapitre)."""
     t = os.environ.get("TOUCHES")
     if not t:
         return None
     with open(t, encoding="utf-8") as h:
         liste = [l.strip() for l in h if l.strip()]
-    soi = {"ci/regles/regles.py", "ci/verifs.sh", "ci/a_verifier.py", ".github/workflows/barrieres.yml"}
-    if os.environ.get("COMPLET") == "true" or soi & set(liste):
+    if os.environ.get("COMPLET") == "true":
         return None
     return liste
 

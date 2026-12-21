@@ -8,9 +8,10 @@ lychee vérifie ensuite que chacun répond. Un lien qu'on ne peut pas résoudre 
 """
 import glob, os, re, sys, yaml, jinja2
 
-# [R-28] (Ocyan 20/12 18:39Z) : LIENS_ROLES = rôles touchés par la PR (« * » ou absent = tous, fin de chapitre).
+# [R-28] (Ocyan 20/12 18:39Z) : LIENS_ROLES = rôles touchés par la PR (« * » ou absent = tous, fin de chapitre ; vide =
+# aucun).
 # Les valeurs viennent toujours de tous les defaults ; seuls les liens des rôles touchés sont listés.
-_roles = (os.environ.get("LIENS_ROLES") or "*").split()
+_roles = os.environ.get("LIENS_ROLES", "*").split()
 def du_role(f):
     return "*" in _roles or f.split("/")[1] in _roles
 

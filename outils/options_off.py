@@ -138,10 +138,34 @@ def yaml_dette(cles):
     return "\n".join(lignes) + "\n"
 
 
-def entree():
+def a_la_base(chemin):
+    r = subprocess.run(["git", "-C", RACINE, "show", "%s:%s" % (os.environ.get("BASE") or "HEAD^1", chemin)],
+                       capture_output=True, text=True, check=True)
+    return r.stdout
+
+
+def entree(touches=None):
+    """Entrée de Conftest. touches = fichiers changés ([R-28]) : seulement leurs options, et celles dont la décision
+    d'Ocyan ou la ligne de dette a changé ; None = toutes (fin de chapitre)."""
     decide = colonne(lire(REGISTRE))
     dette = lire_dette(lire(DETTE)) if os.path.exists(os.path.join(RACINE, DETTE)) else []
-    return {"decide_off": decide, "options_off": cartes() + config(), "dette": dette}
+    options = cartes() + config()
+    if touches is not None:
+        avant = colonne(a_la_base(REGISTRE)) if REGISTRE in touches else decide
+        lignes = {n for n in set(avant) | set(decide) if avant.get(n) != decide.get(n)}
+        cles = set(dette) ^ set(lire_dette(a_la_base(DETTE))) if DETTE in touches else set()
+        options = [o for o in options if o["source"] in touches or o["ligne"] in lignes or o["cle"] in cles]
+        gardees = {o["cle"] for o in options} | cles
+        dette = [c for c in dette if c in gardees or c.split(":", 1)[0] in touches]
+    return {"decide_off": decide, "options_off": options, "dette": dette}
+
+
+def touches_ci():
+    t = os.environ.get("TOUCHES")
+    if not t or os.environ.get("COMPLET") == "true":
+        return None
+    with open(t, encoding="utf-8") as f:
+        return {l.strip() for l in f if l.strip()}
 
 
 def dette_main():
@@ -197,7 +221,7 @@ def main(a):
             sys.exit("FAUX %s ne reprend pas la colonne « %s » : python3 outils/options_off.py --ecrire" % (DECIDE, COLONNE))
         print("DECIDE_OFF_OK")
     elif a[0] == "--entree":
-        json.dump(entree(), open(a[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        json.dump(entree(touches_ci()), open(a[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     elif a[0] == "--temoin":
         json.dump({"decide_off": {"278": "mode anti-robot éteint"}, "dette": [],
                    "options_off": [{"cle": "temoin:option-eteinte", "ligne": "278", "option": "option-eteinte",

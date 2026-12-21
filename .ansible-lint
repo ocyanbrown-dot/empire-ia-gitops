@@ -10,3 +10,5 @@ exclude_paths:
   - .claude/
   # policy/ : données lues par Conftest (options OFF, cliquet), pas des fichiers Ansible ; une ligne y garde les mots d'Ocyan.
   - policy/
+  # Échantillons fixes de la barrière, dont un volontairement fautif ([R-28], issue #697) ; ci/verifs.sh les joue à part.
+  - ci/echantillons/

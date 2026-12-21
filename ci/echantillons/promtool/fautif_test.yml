@@ -1,0 +1,13 @@
+rule_files: [regles.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: echantillon
+        values: '2x5'
+    promql_expr_test:
+      - expr: echantillon:double
+        eval_time: 5m
+        exp_samples:
+          - labels: 'echantillon:double'
+            value: 5

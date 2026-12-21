@@ -3,9 +3,10 @@
 # Pourquoi ici et pas dans le workflow : GitHub refuse au jeton du CI de faire avancer « valide » sur un commit qui
 # change un fichier de .github/workflows (permission « workflows » qu'aucun jeton d'Actions ne peut recevoir).
 # Une nouvelle vérification s'ajoute donc dans ce fichier : le workflow ne change pas, « valide » avance seule.
-# Usage : bash ci/verifs.sh conftest|budget_bascule|promtool
+# Usage : bash ci/verifs.sh conftest|budget_bascule|promtool|echantillons
 # Chaque vérification ne joue que sur les fichiers changés (TOUCHES, COMPLET, BASE lus par ci/a_verifier.py ; Ocyan
-# 20/12 18:39Z, [R-28]). Sans TOUCHES (essai local), tout est vérifié, comme avant.
+# 20/12 18:39Z, [R-28]). Tout le dépôt seulement en fin de chapitre (COMPLET), ou sur un poste sans TOUCHES. Quand ce
+# fichier, une politique ou un outil change, il se teste sur ses petits échantillons fixes (issue #697).
 set -euo pipefail
 
 CONFTEST_VERSION="0.71.0"        # open-policy-agent/conftest
@@ -16,7 +17,19 @@ AGENTGATEWAY_SHA256="69ed119d794b772eaeab84e7384043a8557c3b336c7a1988284ad682549
 d=$(mktemp -d)
 
 A="python3 ci/a_verifier.py"
-doit() { $A doit "$@"; }
+# Les fichiers de la barrière elle-même : changés, ils jouent leurs échantillons.
+BARRIERE=(ci/verifs.sh ci/a_verifier.py .github/workflows/barrieres.yml)
+oui_non() {
+  # Code 0 = à jouer, 3 = rien à jouer. Tout autre code (panne de a_verifier.py) est rouge, jamais « rien à jouer ».
+  local rc=0
+  $A "$@" || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    3) return 1 ;;
+    *) echo "::error title=R-28::ci/a_verifier.py $1 en panne (code $rc)"; exit 1 ;;
+  esac
+}
+doit() { oui_non doit "$@"; }
 cibles() { $A cibles "$@"; }
 
 ct() {
@@ -42,10 +55,10 @@ conftest() {
   # vérification ne joue que sur les fichiers changés (ci/a_verifier.py) ; tout seulement en fin de chapitre.
   local f
   # Charte des statuts (Conftest) : fiche SLO incomplète ou statut écrit à la main = rouge.
-  f=$(cibles 'slo/*.yaml' -- 'policy/slo/*')
+  f=$(cibles 'slo/*.yaml')
   if [ -n "$f" ]; then ct test --policy policy/slo $f; fi
-  if doit docs/SLO_MODULES.json 'policy/registre/*'; then
-    # Seulement les fiches nouvelles ou changées (toutes si la politique du registre change).
+  if doit docs/SLO_MODULES.json; then
+    # Seulement les fiches nouvelles ou changées.
     $A fiches "$d/fiches.json"
     ct test --policy policy/registre "$d/fiches.json"
   fi
@@ -62,17 +75,22 @@ PY
   fi
   # Module 158 (Ocyan 16/12 21:45, 19/12 19:28 heure de Toronto « tout est activé sauf les fonctionnalités que j'ai
   # vraiment dit qu'on gardait à off ») : option OFF absente de la colonne « Options décidées OFF par Ocyan » = rouge.
-  python3 outils/options_off.py --tester
-  python3 outils/options_off.py --verifier
-  python3 outils/options_off.py --cliquet
-  python3 outils/options_off.py --entree "$d/options.json"
-  "$d/conftest" test --policy policy/options "$d/options.json"
-  python3 outils/options_off.py --temoin "$d/options_temoin.json"
-  if "$d/conftest" test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
-    echo "::error title=option OFF non décidée acceptée::policy/options laisse passer une option éteinte sans décision d'Ocyan"; return 1
+  # [R-28] : seulement les options des fichiers changés, ou dont la décision ou la dette a changé.
+  essai outils/options_off.py
+  if doit docs/REGISTRE_MODULES.md policy/options/decide_off.yaml; then python3 outils/options_off.py --verifier; fi
+  if doit policy/options/dette_off.yaml; then python3 outils/options_off.py --cliquet; fi
+  if doit docs/REGISTRE_MODULES.md 'docs/fonctionnalites/*' 'roles/*/defaults/*' 'group_vars/*' 'host_vars/*' 'policy/options/*'; then
+    python3 outils/options_off.py --entree "$d/options.json"
+    ct test --policy policy/options "$d/options.json"
+  fi
+  if doit outils/options_off.py 'policy/options/*' "${BARRIERE[@]}"; then
+    python3 outils/options_off.py --temoin "$d/options_temoin.json"
+    if ct test --policy policy/options "$d/options_temoin.json" >/dev/null 2>&1; then
+      echo "::error title=option OFF non décidée acceptée::policy/options laisse passer une option éteinte sans décision d'Ocyan"; return 1
+    fi
   fi
   # Anti-glissement (Ocyan 17/12 17:15) : ce qui a déjà fait glisser le passage est refusé avant la mise en place.
-  f=$(cibles 'roles/*/tasks/*.yml' site.yml -- 'policy/eau/*')
+  f=$(cibles 'roles/*/tasks/*.yml' site.yml)
   if [ -n "$f" ]; then ct test --policy policy/eau $f; fi
   essai roles/ansible_pull/files/suivi_pieces.py
   essai roles/coordination_github/files/questions_ocyan.py
@@ -86,7 +104,7 @@ PY
   jamais_tout
   # 18/12 : code 2 de la tour, un essai lancé sur le VPS avec un chemin du contrôleur (role_path).
   essai ci/chemins_controleur.py
-  f=$(cibles 'roles/*/tasks/*.yml' 'roles/*/handlers/*.yml' 'taches/*.yml' site.yml -- ci/chemins_controleur.py)
+  f=$(cibles 'roles/*/tasks/*.yml' 'roles/*/handlers/*.yml' 'taches/*.yml' site.yml)
   if [ -n "$f" ]; then python3 ci/chemins_controleur.py $f; fi
   essai roles/production_flux/files/squelette.py
   essai roles/production_flux/files/appels_repetes.py
@@ -114,9 +132,12 @@ PY
   fi
   # Issue #35 (17/12) : gatus_pointer.sh (fichier du VPS, hors dépôt) poste sur battements_<nom>, sauf la chaîne des Reels.
   # Une sonde que le dépôt pointe par ce pointeur mais déclarée dans un autre group reste rouge à vie (404) : refusée ici.
-  if $A contient 'gatus_pointer|pointeur|POINTEUR|group: *[A-Za-z0-9_-]+, *token:'; then
+  if oui_non contient 'gatus_pointer|pointeur|POINTEUR|group: *[A-Za-z0-9_-]+, *token:'; then
   python3 - <<'PY'
-import glob,re,sys
+import glob,os,re,sys
+t=os.environ.get("TOUCHES")
+# [R-28] : une faute compte si le fichier changé pointe la sonde ou la déclare ; None = fin de chapitre, tout compte.
+touches=None if not t or os.environ.get("COMPLET")=="true" else {l.strip() for l in open(t,encoding="utf-8")}
 decl={}
 for f in glob.glob("roles/*/templates/*.y*ml.j2")+glob.glob("roles/*/files/*.y*ml"):
     for n,g in re.findall(r"\{name: *([A-Za-z0-9_.-]+), *group: *([A-Za-z0-9_-]+), *token:", open(f,encoding="utf-8").read()):
@@ -129,7 +150,7 @@ for f in glob.glob("roles/*/tasks/*.yml")+glob.glob("roles/*/files/*")+glob.glob
     if "gatus_pointer" not in t and "pointeur" not in t.lower() and "POINTEUR" not in t: continue
     if f in sources: continue  # le gabarit qui déclare les sondes ne pointe rien
     if "/api/v1/endpoints/" in t: continue  # ce fichier poste lui-même sur groupe_nom (ex. garde_ghost.py)
-    pointes|={n for n in decl if re.search(r"[\"' :]%s[\"' ,}]" % re.escape(n), t)}
+    pointes|={n for n in decl if (touches is None or f in touches or decl[n][1] in touches) and re.search(r"[\"' :]%s[\"' ,}]" % re.escape(n), t)}
 # group chaine : routé par le pointeur (squelette, group chaine, vert le 17/12 20:56Z). Tout autre group = 404.
 faux=sorted("%s (group %s, %s)" % (n,decl[n][0],decl[n][1]) for n in pointes if decl[n][0] not in ("battements","chaine"))
 if faux: sys.exit("FAUX sondes pointées par gatus_pointer.sh hors du group battements : "+" ; ".join(faux))
@@ -139,10 +160,10 @@ PY
   # Chaque règle d'Ocyan a son test (docs/REGLES_TESTS.md, Ocyan 17/12 18:18Z) : une règle sans identifiant ou sans test
   # est refusée ; chaque test statique dont les fichiers ont changé est joué ; chaque échantillon volontairement fautif
   # doit être refusé (quand une règle ou une politique change).
-  if doit site.yml 'policy/hermes_vps/*'; then ct test --policy policy/hermes_vps site.yml; fi
+  if doit site.yml; then ct test --policy policy/hermes_vps site.yml; fi
   # Plugins de Hermes (Ocyan 19/12 16:01Z) : catalogue officiel ou pièce maison citée par son issue ; un témoin avec un
   # plugin du palier community doit être refusé.
-  if doit roles/hermes_config/defaults/main.yml 'policy/hermes_plugins/*'; then
+  if doit roles/hermes_config/defaults/main.yml; then
     ct test --policy policy/hermes_plugins roles/hermes_config/defaults/main.yml
   fi
   if doit 'policy/hermes_plugins/*'; then
@@ -155,37 +176,49 @@ PY
     python3 ci/regles/regles.py extraire --sortie "$d/regles.json"
     ct test --policy policy/regles "$d/regles.json"
     # Une seule version de chaque règle (Ocyan 19/12 19:10Z, [F-32]) : aucun ancien plafond du VPS dans les documents.
+    # [R-28] : seulement les documents changés.
+    $A documents "$d/regles.json"
     ct test --policy policy/docs "$d/regles.json"
   fi
   python3 ci/regles/regles.py verifier
   mkdir -p "$d/fautifs"
-  if doit 'ci/regles/*' 'policy/*'; then python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"; fi
+  if doit 'ci/regles/*' 'policy/*' "${BARRIERE[@]}"; then python3 ci/regles/regles.py fixtures --sortie "$d/fautifs"; fi
   # Graphiti (Ocyan 17/12 18:18Z) : règles de la preuve de travail (fait remplacé relu invalide à la bonne date).
   essai roles/graphiti_tour/files/preuve_graphiti.py
   # Maillage (Issue #37 point d) : aucune adresse publique d'un appareil dans la config, on joint par le nom du maillage.
-  f=$(cibles site.yml 'group_vars/*' 'host_vars/*' 'inventory/*' 'nomad/*' 'roles/*' -- ci/maillage_adresses.py 'policy/maillage/*')
+  f=$(cibles site.yml 'group_vars/*' 'host_vars/*' 'inventory/*' 'nomad/*' 'roles/*')
   if [ -n "$f" ]; then
-    python3 ci/maillage_adresses.py --sortie "$d/adresses.json" --fautif "$d/fautifs" $f
+    python3 ci/maillage_adresses.py --sortie "$d/adresses.json" $f
     ct test --policy policy/maillage "$d/adresses.json"
+  fi
+  if doit ci/maillage_adresses.py 'policy/maillage/*' "${BARRIERE[@]}"; then
+    python3 ci/maillage_adresses.py --sortie "$d/adresses_temoin.json" --fautif "$d/fautifs" ci/echantillons/maillage.yml
+    ct test --policy policy/maillage "$d/adresses_temoin.json"
   fi
   local a
   for a in "$d"/fautifs/*.attendu; do if [ -e "$a" ]; then refuse "$a"; fi; done
   return 0
 }
 
+unite_rapide() {
+  # Faux si l'unité lance site.yml sans le passage rapide ni étiquettes.
+  local l ko=0
+  while IFS= read -r l; do
+    case "$l" in *"site.yml"*) grep -qE -- "-e gitops_passage=rapide|--tags [a-z_]" <<<"$l" || ko=1 ;; esac
+  done < <(grep -E -- "ansible-(pull|playbook) " "$1")
+  return "$ko"
+}
+
 jamais_tout() {
   # Ocyan 18/12 07:53Z : « Plus de relecture de tous les modules. C'est terminé » (docs/RAPPELS.md [R-06]). Rouge si une
   # unité lance site.yml sans « -e gitops_passage=rapide » ni étiquettes (--tags), si « complet » revient comme passage, ou si roles_a_jouer.py
   # peut encore répondre TOUT.
-  # Seulement les fichiers changés ([R-28]) ; tous en fin de chapitre ou quand cette garde elle-même change.
-  local f l ko=0 g
-  for f in $(cibles 'roles/*/templates/*.service.j2' -- roles/ansible_pull/files/roles_a_jouer.py); do
-    while IFS= read -r l; do
-      case "$l" in *"site.yml"*) grep -qE -- "-e gitops_passage=rapide|--tags [a-z_]" <<<"$l" || {
-        echo "::error title=relecture de tous les modules::$f lance site.yml sans -e gitops_passage=rapide ni --tags"; ko=1; } ;; esac
-    done < <(grep -E -- "ansible-(pull|playbook) " "$f")
+  # Seulement les fichiers changés ([R-28]) ; tous en fin de chapitre.
+  local f ko=0 g
+  for f in $(cibles 'roles/*/templates/*.service.j2'); do
+    unite_rapide "$f" || { echo "::error title=relecture de tous les modules::$f lance site.yml sans -e gitops_passage=rapide ni --tags"; ko=1; }
   done
-  g=$(cibles 'roles/*' site.yml 'taches/*' -- roles/ansible_pull/files/roles_a_jouer.py)
+  g=$(cibles 'roles/*' site.yml 'taches/*')
   if [ -n "$g" ] && grep -nE -- "gitops_passage=complet|P=complet|default\('complet'\)" $g; then
     echo "::error title=relecture de tous les modules::passage complet encore présent"; ko=1
   fi
@@ -248,8 +281,10 @@ promtool() {
   fi
   if [ "$P_NIVEAUX" = 1 ]; then
     # Charte v2 (issue #238) : règles des niveaux rendues depuis les fiches (comme Ansible : trim_blocks), vérifiées,
-    # puis testées (outils/tests_prometheus/niveaux.yml : modules 20 et 290, illisible, remontée, descente).
-    python3 -c "import json,jinja2,sys;sys.stdout.write(jinja2.Environment(trim_blocks=True).from_string(open('roles/verite/templates/regles_niveaux.yml.j2').read()).render(verite_fiches=json.load(open('docs/SLO_MODULES.json'))['modules']))" \
+    # puis testées (outils/tests_prometheus/niveaux.yml : modules 20 et 290, illisible, remontée, descente). Seulement
+    # les fiches changées, et celles que ce test cite quand il joue ([R-28], issue #697).
+    $A fiches_niveaux "$d/fiches_niveaux.json"
+    python3 -c "import json,jinja2,sys;sys.stdout.write(jinja2.Environment(trim_blocks=True).from_string(open('roles/verite/templates/regles_niveaux.yml.j2').read()).render(verite_fiches=json.load(open(sys.argv[1]))['modules']))" "$d/fiches_niveaux.json" \
       > /tmp/regles_niveaux.yml
     "$d/promtool" check rules /tmp/regles_niveaux.yml
   fi
@@ -270,9 +305,59 @@ promtool() {
     "$d/promtool" check rules /tmp/regles_sloth/*.yaml
   fi
   if [ -n "$P_TESTS" ]; then "$d/promtool" test rules $P_TESTS; fi
+  if doit "${BARRIERE[@]}"; then
+    # promtool changé de version ou de façon d'être appelé : la bonne règle passe, l'attente fausse est refusée.
+    passe "promtool test rules" "$d/promtool" test rules ci/echantillons/promtool/bon_test.yml
+    casse "promtool test rules" "got:" "$d/promtool" test rules ci/echantillons/promtool/fautif_test.yml
+    casse "promtool check rules" "could not parse expression" "$d/promtool" check rules ci/echantillons/promtool/fautif_regles.yml
+  fi
+}
+
+passe() {
+  # passe NOM COMMANDE... : le bon échantillon doit être accepté.
+  local n="$1" s; shift
+  if s=$("$@" 2>&1); then echo "ACCEPTÉ  $n : bon échantillon"; return 0; fi
+  echo "::error title=bon échantillon refusé::$n"; echo "$s"; return 1
+}
+
+casse() {
+  # casse NOM TEXTE COMMANDE... : l'échantillon fautif doit être refusé, pour la raison attendue.
+  local n="$1" att="$2" s; shift 2
+  if s=$("$@" 2>&1); then echo "::error title=échantillon fautif accepté::$n ne vérifie rien"; return 1; fi
+  if ! grep -qF -- "$att" <<<"$s"; then
+    echo "::error title=échantillon fautif::$n refusé sans la raison attendue « $att »"; echo "$s"; return 1
+  fi
+  echo "ATTRAPÉ  $n : $att"
+}
+
+echantillons() {
+  # [R-28] (Ocyan 21/12 « je veux plus de relecture complète de rien », issue #697) : un vérificateur changé se teste
+  # sur de petits échantillons fixes, un bon qui passe et un fautif refusé, jamais sur tout le dépôt.
+  local p
+  # Politiques : tests unitaires officiels de Conftest (« conftest verify », fichiers *_test.rego).
+  for p in policy/*/; do
+    p="${p%/}"
+    if doit "$p/*" "${BARRIERE[@]}"; then ct verify --policy "$p"; fi
+  done
+  if doit "${BARRIERE[@]}"; then
+    passe "unité d'ansible-pull" unite_rapide ci/echantillons/unite_bon.service
+    if unite_rapide ci/echantillons/unite_fautif.service; then
+      echo "::error title=échantillon fautif accepté::une unité qui lance tout site.yml passe"; return 1
+    fi
+  fi
+  # ansible-lint et la syntaxe d'Ansible : config, collections ou version changées. Copiés hors du dépôt pour que
+  # la grosse vérification de fin de chapitre ne lise pas l'échantillon fautif.
+  if doit .ansible-lint requirements.yml ansible.cfg "${BARRIERE[@]}"; then
+    mkdir -p "$d/lint"
+    cp ci/echantillons/ansible/*.yml "$d/lint/"
+    passe "ansible-lint" ansible-lint --offline -c "$PWD/.ansible-lint" --project-dir "$d/lint" --profile production "$d/lint/bon.yml"
+    casse "ansible-lint" "risky-file-permissions" ansible-lint --offline -c "$PWD/.ansible-lint" --project-dir "$d/lint" --profile production "$d/lint/fautif.yml"
+    passe "syntaxe d'Ansible" ansible-playbook --syntax-check "$d/lint/bon.yml"
+    casse "syntaxe d'Ansible" "couldn't resolve module/action" ansible-playbook --syntax-check "$d/lint/syntaxe_fautive.yml"
+  fi
 }
 
 case "${1:-}" in
-  conftest|budget_bascule|promtool) "$1" ;;
-  *) echo "usage : $0 conftest|budget_bascule|promtool" >&2; exit 2 ;;
+  conftest|budget_bascule|promtool|echantillons) "$1" ;;
+  *) echo "usage : $0 conftest|budget_bascule|promtool|echantillons" >&2; exit 2 ;;
 esac

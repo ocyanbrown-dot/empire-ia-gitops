@@ -1,0 +1,7 @@
+---
+- name: Échantillon de syntaxe fautive
+  hosts: localhost
+  tasks:
+    - name: Module inventé
+      module_qui_n_existe_pas:
+        a: b
