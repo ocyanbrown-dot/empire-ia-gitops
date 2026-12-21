@@ -1,9 +1,8 @@
 """21/12 (issue #702) : 100 sondes Gatus rouges sur 241, dont 85 sans aucune donnée (64 battements muets, 21 requêtes
-vides). « Bris », « arrêté exprès » et « aucune mesure » se confondaient. Quatre défauts, chacun rouge sur main :
+vides). « Bris », « arrêté exprès » et « aucune mesure » se confondaient. Trois défauts, chacun rouge sur main :
 1. Prometheus ne lit pas le chef de Nomad (portable Ubuntu), seul à publier job_summary, autopilot et raft_peers ;
 2. une preuve Nomad vaut « fausse » dès qu'un agent répond, même quand la mesure du chef manque ;
-3. les sondes slo-* ne lisent que la fenêtre de 5 min, vide pour un travail qui passe toutes les 10 à 60 min ;
-4. le canari de Langfuse disparaît sans rien dire quand le rôle verite est joué seul.
+3. les sondes slo-* ne lisent que la fenêtre de 5 min, vide pour un travail qui passe toutes les 10 à 60 min.
 Le calcul des états est joué par promtool : outils/tests_prometheus/etat_sondes.yml et niveaux.yml."""
 import json
 import os
@@ -82,15 +81,3 @@ def test_chaque_arret_voulu_cite_sa_decision_et_tombe_apres_un_passage_vert():
     assert etats == {"verte", "temoin", "arret_voulu", "sans_mesure", "brisee"}
     alertes = {r["alert"]: r["expr"] for r in regles if "alert" in r}
     assert 'etat="brisee"' in alertes["SondeGatusRouge"] and 'etat="sans_mesure"' in alertes["SondeSansMesure"]
-
-
-def test_canari_langfuse_garde_ses_cles_quand_le_role_verite_est_joue_seul():
-    taches = yaml.safe_load(lire("roles/verite/tasks/main.yml"))
-    k = [i for i, t in enumerate(taches) if (t.get("ansible.builtin.include_role") or {}).get("name") == "langfuse_tour"]
-    assert k, "clés du canari Langfuse jamais lues par le rôle verite lui-même"
-    t = taches[k[0]]
-    assert t["ansible.builtin.include_role"]["tasks_from"] == "decouverte.yml"
-    assert t["ansible.builtin.include_role"]["apply"]["tags"] == ["verite"], "les tâches incluses suivraient sans étiquette"
-    assert t["when"] == "langfuse_canari_cles is not defined"
-    gabarits = [i for i, x in enumerate(taches) if "prometheus.yml" in str(x.get("loop", "")) + str(x.get("ansible.builtin.template", ""))]
-    assert gabarits and k[0] < gabarits[0]

@@ -7,5 +7,5 @@
   - Prometheus lit chaque agent Nomad de l'inventaire, donc le chef ; sans lui, la preuve est ILLISIBLE, plus fausse.
   - Sondes slo-* : la fenêtre la plus courte qui a une mesure (slo:sli_error:ratio_derniere_mesure), même série pour
     Backstage, et len(result) > 0 dit à part « aucune mesure ».
-  - Le rôle verite joué seul garde le canari de Langfuse (clés lues par langfuse_tour, lecture seule).
-  - Tests : tests/test_sondes_trois_etats.py (5 rouges sur main), outils/tests_prometheus/etat_sondes.yml, niveaux.yml.
+  - Canari de Langfuse absent de Prometheus depuis le 20/12 : cause non prouvée ; sa sonde dit maintenant sans_mesure.
+  - Tests : tests/test_sondes_trois_etats.py (4 rouges sur main), outils/tests_prometheus/etat_sondes.yml, niveaux.yml.
