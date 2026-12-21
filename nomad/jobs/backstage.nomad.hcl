@@ -34,10 +34,10 @@ variable "app_commit" {
   description = "Commit du dépôt qui a changé backstage/app en dernier : étiquette de l'image construite (posé par site.yml)."
 }
 
-variable "image_empreinte" {
+variable "image" {
   type        = string
   default     = ""
-  description = "Empreinte sha256 de l'image construite, relue au registre local par site.yml avant le plan ; vide = pas construite."
+  description = "Image figée « 127.0.0.1:5000/empire-ia/backstage:<commit>@sha256:… », choisie par site.yml : la nouvelle si elle est au registre, sinon celle que le job sert déjà ; vide = étiquette du commit seule."
 }
 
 variable "fiches_commit" {
@@ -51,9 +51,9 @@ locals {
   # est le commit de backstage/app, l'empreinte celle relue au registre local (job registre-images, 127.0.0.1:5000).
   # L'image officielle ghcr.io/backstage/backstage 1.55.2 ne démarrait plus avec ce job (panne connue 20 :
   # app-config.production.yaml de l'image écrit listen en chaîne, ce job en objet) et n'accepte aucun plugin.
-  # Empreinte vide (image pas encore construite) : l'étiquette seule, que Docker ne trouve pas ; le job attend, il ne
-  # sert jamais une autre image en silence.
-  backstage_image = var.image_empreinte != "" ? "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}@${var.image_empreinte}" : "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}"
+  # Nouvelle image pas encore construite : site.yml redonne l'image que le job sert déjà (panne connue 39) ; aucune
+  # image servie encore : l'étiquette seule, que Docker ne trouve pas, et le job attend.
+  backstage_image = var.image != "" ? var.image : "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}"
   # renovate: datasource=docker depName=postgres
   postgres_image = "18.7@sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f"
   # data_dir des clients (roles/nomad/templates/nomad.hcl.j2) : le gabarit des fiches lit l'artefact par son chemin sur
@@ -307,10 +307,11 @@ metadata:
 spec:
   owner: group:default/ocyan
 ---
-# Canari de Backstage (module 110, garde) : une fiche volontairement incomplète, sans raison d'être, sans mission et
-# sans description, toujours au catalogue. Le contrôle entite_description de Tech Insights doit la marquer en échec ;
-# la sonde Gatus backstage-canari le vérifie toutes les 15 min, et backstage-temoin vérifie que le même contrôle
-# passe sur la fiche complète de Backstage (module-110). spec.type canari : hors du compte des modules.
+# Canari de Backstage (module 110, garde) : une fiche volontairement incomplète, sans aucune annotation empire-ia/*
+# et sans description, toujours au catalogue. Les 13 métriques de la fiche de la charte (plugin Scorecard, module
+# catalog, backstage/app/app-config.yaml) doivent la marquer « missed » ; la sonde Gatus backstage-canari le vérifie
+# toutes les 15 min, et backstage-temoin vérifie qu'aucune ne l'est sur la fiche complète de Backstage (module-110).
+# spec.type canari : hors du compte des modules.
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:

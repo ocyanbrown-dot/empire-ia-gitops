@@ -70,12 +70,23 @@ backend.add(import('@backstage/plugin-signals-backend'));
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 
 // tech insights plugin (Empire IA, module 227) : backend (ses trois récupérateurs de faits intégrés) et vérificateur
-// json-rules-engine (jsonfc), paquets officiels seulement. Aucun module maison : la fiche de la charte (annotations
-// empire-ia/*) n'a pas de récupérateur officiel, TROU écrit dans docs/PIECES_MAISON.md du dépôt.
+// json-rules-engine (jsonfc), paquets officiels seulement. La fiche de la charte (annotations empire-ia/*) est vérifiée
+// par le plugin Scorecard ci-dessous (Tech Insights n'a aucun récupérateur officiel qui lise une annotation).
 // See https://github.com/backstage/community-plugins/tree/main/workspaces/tech-insights
 backend.add(import('@backstage-community/plugin-tech-insights-backend'));
 backend.add(
   import('@backstage-community/plugin-tech-insights-backend-module-jsonfc'),
+);
+
+// Scorecard (redhat-developer/rhdh-plugins, Empire IA, issue #636) : la fiche de la charte, ses 13 champs vérifiés un
+// par un en configuration (scorecard.metricProviders.catalog dans app-config.yaml) sur les annotations empire-ia/*.
+// Paquets officiels seulement ; remplace le TROU *fiche-empire* de docs/PIECES_MAISON.md.
+// See https://github.com/redhat-developer/rhdh-plugins/tree/main/workspaces/scorecard
+backend.add(import('@red-hat-developer-hub/backstage-plugin-scorecard-backend'));
+backend.add(
+  import(
+    '@red-hat-developer-hub/backstage-plugin-scorecard-backend-module-catalog'
+  ),
 );
 
 backend.start();

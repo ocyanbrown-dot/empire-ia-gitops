@@ -56,9 +56,10 @@ endpoints:
 # backstage-pret = RÉPOND (sonde de vie officielle) ; backstage-catalogue = le TRAVAIL : le catalogue sert en ce moment
 # une entité par numéro de fiche de docs/SLO_MODULES.json ({{ verite_fiches | map(attribute='numero') | unique | list | length }} au commit de ce passage ;
 # deux fiches au même numéro font une seule entité module-<numéro>), objectif de Sloth
-# slo/backstage.yaml ; backstage-canari = la fiche canari incomplète (fiche-canari, sans description) est marquée en
-# échec par le contrôle entite_description de Tech Insights ; backstage-temoin = le même contrôle passe sur la fiche
-# complète de Backstage (module-110), sans quoi un contrôle toujours faux ferait passer le canari à tort.
+# slo/backstage.yaml ; backstage-canari = la fiche canari incomplète (fiche-canari, sans aucune annotation empire-ia/*)
+# a au moins un des 13 champs de la charte « missed » dans le plugin Scorecard (module catalog, issue #636) ;
+# backstage-temoin = aucun des 13 n'est « missed » sur la fiche complète de Backstage (module-110), sans quoi une
+# métrique toujours fausse ferait passer le canari à tort.
   - name: backstage-pret
     group: backstage
     url: "{{ verite_backstage_url }}/.backstage/health/v1/readiness"
@@ -71,15 +72,12 @@ endpoints:
     interval: 5m
     conditions: ["[STATUS] == 200", "[BODY].totalItems == {{ verite_fiches | map(attribute='numero') | unique | list | length }}"]
     alerts: [{type: custom, failure-threshold: 2}]
-{% for nom, entite, attendu in [('backstage-canari', 'fiche-canari', 'false'), ('backstage-temoin', 'module-110', 'true')] %}
+{% for nom, entite, condition in [('backstage-canari', 'fiche-canari', '=='), ('backstage-temoin', 'module-110', '!=')] %}
   - name: {{ nom }}
     group: backstage
-    url: "{{ verite_backstage_url }}/api/tech-insights/checks/run/default/component/{{ entite }}"
-    method: POST
-    headers: {Content-Type: application/json}
-    body: '{"checks": ["entite_description"]}'
+    url: "{{ verite_backstage_url }}/api/scorecard/metrics/catalog/component/default/{{ entite }}?metricIds={{ verite_backstage_fiche_metriques | join(',') }}"
     interval: 15m
-    conditions: ["[STATUS] == 200", "[BODY] == pat(*\"result\":{{ attendu }}*)"]
+    conditions: ["[STATUS] == 200", "[BODY] == pat(*\"evaluation\":*)", "[BODY] {{ condition }} pat(*\"evaluation\":\"missed\"*)"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
 # Fiche 108, sondes fonctionnelles (conditions sur le corps) : couverture-sondes-corps = le compte des fiches décidées

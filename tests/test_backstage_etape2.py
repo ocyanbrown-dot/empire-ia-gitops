@@ -103,9 +103,10 @@ def test_aucun_module_maison_et_trou_de_la_fiche_ecrit():
     assert len(ligne) == 1, "ligne TROU de la fiche absente de docs/PIECES_MAISON.md"
     assert ligne[0].count(" | ") == 3, "la ligne doit garder les 4 colonnes lues par amorcage/pieces_maison.py"
     remplacant = ligne[0].split(" | ")[2]
-    assert remplacant.startswith("TROU")
+    # TROU comblé le 20/12 (issue #636) par le plugin Scorecard officiel et son module catalog.
+    assert not remplacant.startswith("TROU")
     for candidat in ("entityMetadataFactRetriever", "entityOwnershipFactRetriever", "techdocsFactRetriever", "jsonfc",
-                     "scorecard-backend-module-catalog"):
+                     "backstage-plugin-scorecard-backend 4.8.0", "scorecard-backend-module-catalog"):
         assert candidat in remplacant, candidat
     # Le motif passe avant « * » (le premier motif qui correspond gagne).
     assert doc.index("| `*fiche-empire*` |") < doc.index("| `*` |")
@@ -256,10 +257,10 @@ def test_play_jobs_nomad_prepare_et_relit_l_empreinte_sans_pouvoir_echouer():
 
 def test_catalogue_sur_l_image_construite_figee_par_son_empreinte():
     """Bascule faite (module 110 en service, 19/12) : le job backstage tourne sur 127.0.0.1:5000/empire-ia/backstage au
-    commit de backstage/app, figée par l'empreinte relue au registre avant le plan (NOMAD_VAR_image_empreinte)."""
+    commit de backstage/app, figée par l'empreinte relue au registre avant le plan (NOMAD_VAR_image) ; sans nouvelle image, il garde celle qu'il sert (panne connue 39)."""
     job = _lire(JOB_BACKSTAGE)
     assert "ghcr.io/backstage/backstage:" not in job.split("locals {", 1)[1]
-    assert '"127.0.0.1:5000/empire-ia/backstage:${var.app_commit}@${var.image_empreinte}"' in job
+    assert 'backstage_image = var.image != "" ? var.image : "127.0.0.1:5000/empire-ia/backstage:${var.app_commit}"' in job
     assert "image        = local.backstage_image" in job
     erreurs = _lire(RACINE + "/docs/erreurs_connues/backstage.md")
     assert len(re.findall(r"(?m)^\|\s*\d+\s*\|\s*[^|\s]", erreurs)) >= 30

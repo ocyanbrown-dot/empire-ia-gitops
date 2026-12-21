@@ -44,11 +44,9 @@ def test_quatre_sondes_externes_de_backstage():
     # Une entité par numéro (module-<numéro>) : deux fiches au même numéro (367 le 20/12) font une seule entité.
     nombre = len({m["numero"] for m in defauts["verite_fiches"]})
     assert "[BODY].totalItems == %d" % nombre in cat["conditions"] and nombre > 500
-    for nom, entite, attendu in (("backstage-canari", "fiche-canari", "false"), ("backstage-temoin", "module-110", "true")):
-        s = sondes[nom]
-        assert s["method"] == "POST" and s["url"].endswith("/api/tech-insights/checks/run/default/component/" + entite)
-        assert json.loads(s["body"]) == {"checks": ["entite_description"]}
-        assert '[BODY] == pat(*"result":%s*)' % attendu in s["conditions"]
+    # Canari et témoin : 13 champs de la fiche, plugin Scorecard (test_backstage_fiche_13_champs.py, issue #636).
+    for nom in ("backstage-canari", "backstage-temoin"):
+        assert "/api/scorecard/metrics/catalog/component/default/" in sondes[nom]["url"]
 
 
 def test_canari_au_catalogue_sans_description_et_api_lisible_sans_jeton():
@@ -57,14 +55,11 @@ def test_canari_au_catalogue_sans_description_et_api_lisible_sans_jeton():
     canari = canari[:canari.index("---")]
     assert "description" not in canari and "type: canari" in canari
     assert "dangerouslyDisableDefaultAuthPolicy: true" in job
-    # Le contrôle lu par le canari existe dans l'application construite.
-    app = yaml.safe_load(lire("backstage/app/app-config.yaml"))
-    assert "entite_description" in app["techInsights"]["factChecker"]["checks"]
 
 
 def test_job_sur_l_image_construite_empreinte_lue_avant_le_plan():
     job = lire("nomad/jobs/backstage.nomad.hcl")
-    assert 'variable "image_empreinte"' in job and 'variable "app_commit"' in job
+    assert 'variable "image"' in job and 'variable "app_commit"' in job
     assert "image        = local.backstage_image" in job
     plays = yaml.safe_load(lire("site.yml"))
     taches = [t for p in plays for t in p.get("tasks", []) if "Jobs Nomad" in p.get("name", "")]
@@ -73,7 +68,12 @@ def test_job_sur_l_image_construite_empreinte_lue_avant_le_plan():
     plan = next(i for i, n in enumerate(noms) if n.startswith("Plan"))
     assert lecture < plan
     for i in (plan, next(i for i, n in enumerate(noms) if n.startswith("Job soumis"))):
-        assert "docker_content_digest" in taches[i]["environment"]["NOMAD_VAR_image_empreinte"]
+        assert "backstage_image" in taches[i]["environment"]["NOMAD_VAR_image"]
+    # Panne connue 39 : sans nouvelle image au registre, le job garde celle qu'il sert (lue dans l'API de Nomad).
+    choix = [t for t in taches if t.get("name", "").startswith("Image du job backstage (la nouvelle")][0]
+    expr = choix["ansible.builtin.set_fact"]["backstage_image"]
+    assert "docker_content_digest" in expr and "backstage_job_courant" in expr and "@sha256:[0-9a-f]{64}$" in expr
+    assert noms.index("Image servie en ce moment par le job backstage (API de Nomad)") < noms.index(choix["name"]) < plan
 
 
 def test_objectif_de_sloth_du_catalogue():
