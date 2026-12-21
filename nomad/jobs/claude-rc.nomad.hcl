@@ -240,6 +240,8 @@ job "claude-rc" {
         - Dépôt GitOps : ~/empire-ia-gitops (travailler dans un git worktree à soi, créé dans ~/travail/wt-<module> :
           seul ~/travail est vu des autres machines, une commande lancée ailleurs reste sur la tour). Push, issues et PR :
           par le VPS, où gh est connecté (route-nomad garde ces commandes sur la tour).
+        - Avant toute question à Ocyan : lire ses décisions déjà prises, `git -C ~/empire-ia-gitops fetch -q origin main`
+          puis `git -C ~/empire-ia-gitops show origin/main:docs/DECISIONS.md`. Ce qui y est tranché ne se redemande pas.
         - Ansible : /opt/empire-ansible/bin, collections dans ANSIBLE_COLLECTIONS_PATH.
         - Notes entre sessions : ~/relais/. Heures données à Ocyan : heure de Toronto.
         EOT

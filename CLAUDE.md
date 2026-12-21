@@ -4,11 +4,14 @@ Avant toute chose, lire et appliquer la charte des statuts des modules, source u
 
 @docs/FOCUS.md
 @docs/RAPPELS.md
+@docs/DECISIONS.md
 @docs/CHARTE_STATUTS.md
 
 Puis les règles de production d'Ocyan :
 
 @docs/REGLES_PRODUCTION.md
+
+Avant toute question à Ocyan : chercher dans docs/DECISIONS.md. Ce qui y est tranché ne se redemande pas ([R-32]).
 
 En bref : personne n'écrit un statut à la main ; « en service » se dit seulement au niveau 5 prouvé,
 au format « module : NIVEAU (chiffre mesuré, heure de la mesure) ».

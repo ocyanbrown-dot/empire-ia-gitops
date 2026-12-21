@@ -7,7 +7,7 @@ Colle seulement, modules officiels :
     type GENERATION, pagination meta.cursor), comme appels_repetes.generations() du rôle production_flux ;
   - Ollama (conteneur honcho-ollama de la tour, relayé sur le maillage) : vecteurs du modèle d'embedding local nomic-embed-text, API officielle
     /api/embed, préfixe de tâche « clustering: » de la doc de nomic-embed-text. Un modèle d'embedding n'est pas un LLM :
-    il ne génère aucun texte (la règle « aucun LLM sur le CPU de la tour » vise les modèles de dialogue) ;
+    il ne génère aucun texte (les modèles d'embeddings sont permis partout, docs/DECISIONS.md [D-23]) ;
   - BERTopic : fit_transform(textes, embeddings=vecteurs précalculés), réduction PCA et regroupement HDBSCAN de
     scikit-learn (installation légère de la doc de BERTopic : ni sentence-transformers, ni torch, ni umap-learn, ni le
     paquet hdbscan), mots de chaque groupe par c-TF-IDF. Toute représentation par LLM (OpenAI, LiteLLM, Cohere,

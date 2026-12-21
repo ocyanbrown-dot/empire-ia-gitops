@@ -215,3 +215,9 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    module vient de son paquet officiel (image Docker, collection Ansible), est répété sur une copie jetable (Molecule)
    avant les vraies machines, et les chemins et réglages partagés sont définis à un seul endroit : un dossier déplacé
    met à jour tous ceux qui l'utilisent.
+32. [R-32] **21/12, une question déjà tranchée ne se repose jamais.**
+   Ocyan 21/12 20:23Z : « tu reviens sur des approbations que je t'ai déjà données auparavant » ; « Je veux plus avoir à
+   vivre tous les problèmes qu'on a vécus. » Ses décisions sont réunies dans docs/DECISIONS.md, une ligne chacune, lue avant
+   toute question. Une nouvelle réponse y entre le jour même, par PR, et sort de docs/A_TRANCHER.md. La CI refuse une
+   question en attente qui a déjà sa décision (test decision_deja_prise). Son oui au moment même reste demandé pour payer,
+   effacer des données, sudo, et ses comptes ou connexions.
