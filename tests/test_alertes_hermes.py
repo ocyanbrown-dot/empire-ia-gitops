@@ -34,7 +34,7 @@ def test_alertes_nouvelles_vont_a_hermes_sans_repetition():
     assert hermes["http_config"]["http_headers"]["X-Gitlab-Token"]["secrets"] == ["secret-essai"]
     routes = am["route"]["routes"]
     sondes = routes[0]
-    assert sondes["matchers"] == ['alertname="SondeGatusRouge"'] and sondes["receiver"] == "hermes"
+    assert sondes["matchers"] == ['alertname=~"SondeGatusRouge|SondeSansMesure"'] and sondes["receiver"] == "hermes"
     assert not sondes.get("continue")  # Gatus prévient déjà Ocyan sur ntfy pour ses sondes
     assert sondes["group_by"] == ["alertname"] and sondes["repeat_interval"] == "24h"
     # Règle 11 de la charte : les issues des modules sous EN SERVICE passent avant la route générale de Hermes.

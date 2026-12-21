@@ -77,11 +77,83 @@ groups:
       # Squelette (Ocyan 17/12 13:20 « je veux plus d'appels, c'est du code maintenant ») : Hermes ne relit plus les sondes
       # toutes les 30 min (heartbeat-ame, pièce maison #213). Une sonde Gatus rouge depuis 10 min devient cette alerte ;
       # Alertmanager la porte à la route webhook de Hermes seulement quand elle est nouvelle (alertmanager.yml).
+      # 21/12 (issue #702) : 100 sondes rouges sur 241, dont 85 sans aucune donnée. Un rouge a quatre causes, que Gatus
+      # seul ne distingue pas ; Prometheus donne à chaque sonde son état (empire:sonde:etat) et l'alerte de bris ne part
+      # que pour « brisee ». Aucune sonde n'est retirée ni rendue verte ici : elles restent rouges dans Gatus.
+      #   temoin       panne voulue (canari de Gatus) ;
+      #   arret_voulu  émetteur arrêté par une décision datée d'Ocyan, citée dans l'étiquette decision ;
+      #   sans_mesure  la mesure n'existe pas : ni bris ni marche prouvés (alerte SondeSansMesure) ;
+      #   brisee       tout le reste, dont un battement muet que rien n'explique (le silence compte comme un bris).
+      # Une déclaration (arrêt voulu, étape jamais branchée) tombe seule pendant 24 h après un passage vert : un module
+      # remis en marche puis tombé sonne comme un bris, sans toucher à cette liste.
+{% set arrets = [
+  ('17/12 14:01Z, plus aucune pièce maison', 'coeur-verdict|contrat-mcp-duet|derive-check|distillation|e2e-mcp-duet|langfuse-import|moteur-nuit|publier-approuves|repondeur-mots-cles|ventes-affiliation|intention-ocyan|regressions-ocyan|contradicteur|l09-trace-phoenix|l10-roles-crewai|l30-notif-ntfy|l32-contradicteur|l34-storm-angles|l35-graphrag-passe|l37-gestes-nats|l41-repli-litellm|l42-disque-conscience|l44-chrome-cdp|l49-proactivite|l50-routine-urgence|l51-rien-endormi'),
+  ('19/12 07:04Z, relevé remplacé par les alertes de Prometheus', 'heartbeat-ame|approfondissement'),
+  ('17/12 18:53Z, lancement de sessions par Hermes en pause [R-04]', 'ouvriers-claude-empire|l47-reprise-session|taches-lancees-jour'),
+  ('19/12 15:54 ET, ansible-pull arrêté jusqu\'à son job Nomad', 'racine-vps|racine-tour|derive-empire-ia|slo-ansible-pull')] %}
+{% for decision, noms in arrets %}
+      - record: empire:sonde:arret_voulu
+        expr: >-
+          (gatus_results_endpoint_success{name=~"{{ noms }}"} == 0)
+          unless on(key) (max_over_time(gatus_results_endpoint_success{name=~"{{ noms }}"}[1d]) == 1)
+        labels: {decision: "{{ decision }}"}
+{% endfor %}
+      # slo-hermes-agent lit la pire de heartbeat-ame (arrêtée) et hermes-regles : arrêt voulu tant que hermes-regles est verte.
+      - record: empire:sonde:arret_voulu
+        expr: >-
+          (gatus_results_endpoint_success{name="slo-hermes-agent"} == 0)
+          and on() (max(gatus_results_endpoint_success{name="hermes-regles"}) == 1)
+          and on() (max(empire:sonde:arret_voulu{name="heartbeat-ame"}) == 0)
+        labels: {decision: "19/12 07:04Z, cet objectif lit encore le battement arrêté heartbeat-ame"}
+      # Dernière mesure de chaque objectif de Sloth : la fenêtre la plus courte qui en a une. Lue par les sondes
+      # slo-<service> de Gatus (57-verite.yaml.j2) et par Backstage ; absente = objectif sans aucune mesure en 6 h.
+      - record: slo:sli_error:ratio_derniere_mesure
+        expr: >-
+          max without (sloth_window) (slo:sli_error:ratio_rate5m or on(sloth_id) slo:sli_error:ratio_rate30m
+          or on(sloth_id) slo:sli_error:ratio_rate1h or on(sloth_id) slo:sli_error:ratio_rate2h
+          or on(sloth_id) slo:sli_error:ratio_rate6h)
+      - record: empire:sonde:sans_mesure
+        expr: >-
+          (gatus_results_endpoint_success{group="verite",name=~"slo-.+",name!~".+-alertes"} == 0)
+          unless on(name) label_replace(count by (sloth_service) (slo:sli_error:ratio_derniere_mesure),
+          "name", "slo-$1", "sloth_service", "(.+)")
+        labels: {cause: "objectif sans mesure"}
+      - record: empire:sonde:sans_mesure
+        expr: (gatus_results_endpoint_success{name="canari-langfuse"} == 0) unless on() probe_success{job="canari-langfuse"}
+        labels: {cause: "canari jamais lancé"}
+      # Chaîne Reel : le flux reel/quotidien passe, mais ses étapes disent « appel pas encore branché » (21/12 5:40 ET).
+      - record: empire:sonde:sans_mesure
+        expr: >-
+          (gatus_results_endpoint_success{group="chaine",name=~"reel-.+"} == 0)
+          unless on(key) (max_over_time(gatus_results_endpoint_success{group="chaine",name=~"reel-.+"}[1d]) == 1)
+        labels: {cause: "étape jamais branchée"}
+      - record: empire:sonde:etat
+        expr: (gatus_results_endpoint_success == 1)
+        labels: {etat: verte}
+      - record: empire:sonde:etat
+        expr: 1 + (gatus_results_endpoint_success{name=~"preuve-canari|canari-jauge-figee|canari-battement-manque|temoin-corps-faux"} == 0)
+        labels: {etat: temoin}
+      - record: empire:sonde:etat
+        expr: 1 + max without (decision) (empire:sonde:arret_voulu)
+        labels: {etat: arret_voulu}
+      - record: empire:sonde:etat
+        expr: 1 + (max without (cause) (empire:sonde:sans_mesure) unless on(key) empire:sonde:arret_voulu)
+        labels: {etat: sans_mesure}
+      - record: empire:sonde:etat
+        expr: 1 + ((gatus_results_endpoint_success == 0) unless on(key) empire:sonde:etat{etat=~"temoin|arret_voulu|sans_mesure"})
+        labels: {etat: brisee}
+      - record: empire:sondes:par_etat
+        expr: count by (etat) (empire:sonde:etat)
       - alert: SondeGatusRouge
-        expr: gatus_results_endpoint_success == 0
+        expr: (gatus_results_endpoint_success == 0) and on(key) empire:sonde:etat{etat="brisee"}
         for: 10m
         labels: {severity: ticket, objectif: sondes}
         annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} rouge depuis 10 min."}
+      - alert: SondeSansMesure
+        expr: max without (cause) (empire:sonde:sans_mesure) and on(key) empire:sonde:etat{etat="sans_mesure"}
+        for: 10m
+        labels: {severity: ticket, objectif: sondes}
+        annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
       - alert: MemoirePresquePleine
         expr: machine:memoire:pourcent > 90
         for: 10m

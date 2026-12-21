@@ -90,7 +90,7 @@ def test_sonde_gatus_juge_le_pire_objectif():
         verite_canaris_gatus=[], verite_sante_gatus=[])
     sonde = [e for e in yaml.safe_load(rendu)["endpoints"] if e["name"] == "slo-prometheus"][0]
     requete = urllib.parse.parse_qs(urllib.parse.urlsplit(sonde["url"]).query)["query"][0]
-    assert requete == ('min(1 - (slo:sli_error:ratio_rate5m{sloth_service="prometheus"} > bool on(sloth_id) '
+    assert requete == ('min(1 - (slo:sli_error:ratio_derniere_mesure{sloth_service="prometheus"} > bool on(sloth_id) '
                        '(1 - slo:objective:ratio{sloth_service="prometheus"})))')
     assert "[BODY].data.result[0].value[1] == 1" in sonde["conditions"]
 

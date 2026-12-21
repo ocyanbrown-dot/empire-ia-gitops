@@ -28,13 +28,16 @@
     où SOURCE n'existe que si la mesure est lisible en ce moment. -#}
 {%- set requis = ['raison_d_etre', 'mission', 'question_live', 'type', 'objectif', 'sli_requete', 'slo_seuil', 'fenetre',
                   'verificateur', 'sens_attendu', 'proprietaire'] -%}
+{#- Source d'une preuve Nomad : seul le chef publie nomad_nomad_job_summary_*. Des agents lus sans le chef (up vaut 1) ne
+    prouvent pas qu'un job est absent : la preuve est ILLISIBLE (R3), le module garde son niveau. -#}
+{%- set chef_lu = '(count(nomad_nomad_job_summary_running) > 0)' -%}
 {%- macro preuve_expr(p, copies) -%}
 {%-   if p.nomad is defined -%}
 {%-     set sel = 'exported_job="' ~ p.nomad ~ '"' ~ ((',task_group="' ~ p.groupe ~ '"') if p.groupe is defined else '') -%}
 {%-     if p.etape == 'installe' -%}
-((count(nomad_nomad_job_summary_running{ {{- sel -}} }) >= bool 1) and on() max(up{job="nomad"} == 1)) or on() (0 * max(up{job="nomad"} == 1))
+((count(nomad_nomad_job_summary_running{ {{- sel -}} }) >= bool 1) and on() {{ chef_lu }}) or on() (0 * max(up{job="nomad"} == 1)) and on() {{ chef_lu }}
 {%-     else -%}
-((sum(max by (task_group) (nomad_nomad_job_summary_running{ {{- sel -}} })) >= bool {{ copies }}) and on() max(up{job="nomad"} == 1)) or on() (0 * max(up{job="nomad"} == 1))
+((sum(max by (task_group) (nomad_nomad_job_summary_running{ {{- sel -}} })) >= bool {{ copies }}) and on() {{ chef_lu }}) or on() (0 * max(up{job="nomad"} == 1)) and on() {{ chef_lu }}
 {%-     endif -%}
 {%-   elif p.sloth is defined -%}
 {%-     set ok = [] -%}{%- set lu = [] -%}

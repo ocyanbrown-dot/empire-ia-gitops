@@ -1,0 +1,70 @@
+# Trois états distincts pour une sonde Gatus rouge (21/12, 85 rouges sur 100 sans aucune donnée) : bris, arrêt voulu,
+# aucune mesure ; plus le témoin, rouge par construction. L'alerte de bris ne part que pour un bris.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # Vrai bris : valeur rouge lue, objectif mesuré.
+      - {series: 'gatus_results_endpoint_success{key="verite_slo-alertmanager",group="verite",name="slo-alertmanager"}', values: '0x30'}
+      - {series: 'slo:sli_error:ratio_rate5m{sloth_service="alertmanager",sloth_id="alertmanager-a",sloth_window="5m"}', values: '0.9x30'}
+      # Objectif mesuré seulement sur 1 h (travail rare) : une mesure existe, le rouge est un bris.
+      - {series: 'gatus_results_endpoint_success{key="verite_slo-bertopic-groupes",group="verite",name="slo-bertopic-groupes"}', values: '0x30'}
+      - {series: 'slo:sli_error:ratio_rate1h{sloth_service="bertopic-groupes",sloth_id="bertopic-a",sloth_window="1h"}', values: '1x30'}
+      # La fenêtre la plus courte qui a une mesure passe avant les longues.
+      - {series: 'slo:sli_error:ratio_rate6h{sloth_service="alertmanager",sloth_id="alertmanager-a",sloth_window="6h"}', values: '0.1x30'}
+      # Objectif sans aucune mesure, jamais construite.
+      - {series: 'gatus_results_endpoint_success{key="verite_slo-stackstorm",group="verite",name="slo-stackstorm"}', values: '0x30'}
+      # Battement muet que rien n'explique : le silence reste un bris.
+      - {series: 'gatus_results_endpoint_success{key="battements_clics-releve",group="battements",name="clics-releve"}', values: '0x30'}
+      # Émetteur arrêté par décision.
+      - {series: 'gatus_results_endpoint_success{key="battements_moteur-nuit",group="battements",name="moteur-nuit"}', values: '0x30'}
+      # Même déclaration, mais le module a repris (vert) puis est tombé à 10 min : bris, sans toucher à la liste.
+      - {series: 'gatus_results_endpoint_success{key="gitops_racine-vps",group="gitops",name="racine-vps"}', values: '1x9 0x20'}
+      - {series: 'gatus_results_endpoint_success{key="verite_temoin-corps-faux",group="verite",name="temoin-corps-faux"}', values: '0x30'}
+      - {series: 'gatus_results_endpoint_success{key="hermes_api",group="hermes",name="api"}', values: '1x30'}
+      - {series: 'gatus_results_endpoint_success{key="chaine_reel-01",group="chaine",name="reel-01"}', values: '0x30'}
+      - {series: 'gatus_results_endpoint_success{key="verite_canari-langfuse",group="verite",name="canari-langfuse"}', values: '0x30'}
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_derniere_mesure
+        eval_time: 25m
+        exp_samples:
+          - {labels: 'slo:sli_error:ratio_derniere_mesure{sloth_service="alertmanager",sloth_id="alertmanager-a"}', value: 0.9}
+          - {labels: 'slo:sli_error:ratio_derniere_mesure{sloth_service="bertopic-groupes",sloth_id="bertopic-a"}', value: 1}
+      - expr: empire:sondes:par_etat
+        eval_time: 25m
+        exp_samples:
+          - {labels: 'empire:sondes:par_etat{etat="verte"}', value: 1}
+          - {labels: 'empire:sondes:par_etat{etat="temoin"}', value: 1}
+          - {labels: 'empire:sondes:par_etat{etat="arret_voulu"}', value: 1}
+          - {labels: 'empire:sondes:par_etat{etat="sans_mesure"}', value: 3}
+          - {labels: 'empire:sondes:par_etat{etat="brisee"}', value: 4}
+      # Chaque sonde a un état et un seul.
+      - expr: count(count by (key) (empire:sonde:etat) != 1)
+        eval_time: 25m
+        exp_samples: []
+      - expr: count by (name, decision) (empire:sonde:arret_voulu)
+        eval_time: 25m
+        exp_samples:
+          - {labels: '{name="moteur-nuit",decision="17/12 14:01Z, plus aucune pièce maison"}', value: 1}
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: SondeGatusRouge
+        exp_alerts:
+          - exp_labels: {key: verite_slo-alertmanager, group: verite, name: slo-alertmanager, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus verite/slo-alertmanager rouge depuis 10 min."}
+          - exp_labels: {key: verite_slo-bertopic-groupes, group: verite, name: slo-bertopic-groupes, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus verite/slo-bertopic-groupes rouge depuis 10 min."}
+          - exp_labels: {key: battements_clics-releve, group: battements, name: clics-releve, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus battements/clics-releve rouge depuis 10 min."}
+          - exp_labels: {key: gitops_racine-vps, group: gitops, name: racine-vps, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus gitops/racine-vps rouge depuis 10 min."}
+      - eval_time: 25m
+        alertname: SondeSansMesure
+        exp_alerts:
+          - exp_labels: {key: verite_slo-stackstorm, group: verite, name: slo-stackstorm, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus verite/slo-stackstorm : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
+          - exp_labels: {key: chaine_reel-01, group: chaine, name: reel-01, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus chaine/reel-01 : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
+          - exp_labels: {key: verite_canari-langfuse, group: verite, name: canari-langfuse, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus verite/canari-langfuse : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}

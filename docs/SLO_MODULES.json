@@ -4597,11 +4597,11 @@
    "preuve": {
     "installe": {
      "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"})",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_nomad_job_summary_running)"
     },
     "demarre": {
      "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"} >= 1)",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_nomad_job_summary_running)"
     },
     "repond": {
      "promql": "count(up{job=\"nomad\"} == 1)",
@@ -8611,14 +8611,14 @@
    "preuve": {
     "installe": {
      "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"})",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_nomad_job_summary_running)"
     },
     "demarre": {
      "nomad": "autoscaler"
     },
     "repond": {
      "promql": "count(nomad_nomad_job_summary_running{exported_job=\"autoscaler\"} >= 1)",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_nomad_job_summary_running)"
     },
     "travail": {
      "sloth": [
@@ -8630,7 +8630,7 @@
     },
     "canari": {
      "promql": "count((max_over_time(max(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"})[7h:1m]) >= 2) and on() (max(nomad_nomad_job_summary_running{exported_job=\"canari-autoscaler\"}) == 1))",
-     "source": "max(up{job=\"nomad\"} == 1)",
+     "source": "count(nomad_nomad_job_summary_running)",
      "copies": 1
     },
     "remontee": "1h"
@@ -10680,15 +10680,15 @@
     "copies": 3,
     "installe": {
      "promql": "count(nomad_raft_peers)",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_raft_peers)"
     },
     "demarre": {
      "promql": "max(nomad_raft_peers)",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_raft_peers)"
     },
     "repond": {
      "promql": "max(nomad_raft_peers) * on() (count(nomad_raft_state_leader) > 0)",
-     "source": "max(up{job=\"nomad\"} == 1)"
+     "source": "count(nomad_raft_peers)"
     },
     "travail": {
      "sloth": [

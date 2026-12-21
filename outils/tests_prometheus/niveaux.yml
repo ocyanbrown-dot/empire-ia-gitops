@@ -33,6 +33,25 @@ tests:
         exp_samples:
           - labels: 'empire:module:illisible{numero="20"}'
             value: 0
+  # 21/12 : Prometheus lisait 4 agents Nomad mais pas le chef, seul à publier job_summary : 14 modules étaient notés
+  # DÉCIDÉ alors que leurs jobs tournaient. Chef plus lu à partir de 60 min : preuve ILLISIBLE, niveau gardé (R3).
+  - interval: 30s
+    input_series:
+      - series: 'up{job="nomad",machine="tour"}'
+        values: '1x200'
+      - series: 'nomad_nomad_job_summary_running{exported_job="prefect-worker",task_group="linux",machine="empire-ia-portable3"}'
+        values: '0x120 _x80'
+    promql_expr_test:
+      - expr: empire:module:niveau{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:niveau{numero="20",module="Prefect worker tour-1, pool « tour »"}'
+            value: 2
+      - expr: empire:module:illisible{numero="20"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'empire:module:illisible{numero="20"}'
+            value: 2
   # Module 20 qui tourne vraiment : PROBATION EN SERVICE (4.5) dès que toutes les preuves sont vertes, EN SERVICE
   # seulement après une heure entière de preuve 5 (R6, remontée), et la descente se voit au même cycle : l'allocation
   # tombe à 0 à 90 min, le niveau tombe à 2 et ModuleDescend part.
