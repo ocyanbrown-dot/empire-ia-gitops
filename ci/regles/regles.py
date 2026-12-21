@@ -1513,6 +1513,60 @@ def t_meilleur_du_marche(racine):
     return fautes
 
 
+RE_DECISION = re.compile(r"^- \[(D-\d{2})\] ")
+RE_REGISTRE = re.compile(r"\(registre ((?:\d+(?:, )?)+)\)")
+RE_ATTENTE = re.compile(r"en attente d'Ocyan|a posé une question")
+
+
+RE_QUESTION = re.compile(r"^\d+\. ")
+RE_LIMITE = re.compile(r"Limite : (paiement|effacement définitif|publication|envoi en son nom|ordinateur personnel|connexion)\b")
+
+
+def _lignes_registre(l):
+    return [int(n) for m in RE_REGISTRE.findall(l) for n in m.split(", ") if n]
+
+
+def t_decision_deja_prise(racine):
+    """[R-32] (Ocyan 21/12 15:23, heure de Toronto) : une question qu'il a déjà tranchée ne se repose pas. Chaque ligne du
+    registre réglée par docs/DECISIONS.md n'est plus « en attente » nulle part ; docs/A_TRANCHER.md et la colonne « Décidé
+    par » du registre listent les mêmes questions ; CLAUDE.md charge les décisions. Partiel : une question posée de vive
+    voix par une session n'est pas dans le dépôt, donc pas vue ici."""
+    fautes, reglees, ids = [], {}, set()
+    if "@docs/DECISIONS.md" not in lire(racine, "CLAUDE.md"):
+        fautes.append("CLAUDE.md ne charge plus @docs/DECISIONS.md : une session ne voit plus les décisions d'Ocyan")
+    if "[R-32]" not in lire(racine, "docs/RAPPELS.md"):
+        fautes.append("docs/RAPPELS.md n'a plus la règle [R-32]")
+    for l in lire(racine, "docs/DECISIONS.md").splitlines():
+        m = RE_DECISION.match(l)
+        if not m:
+            continue
+        if m.group(1) in ids:
+            fautes.append("docs/DECISIONS.md : identifiant %s repris" % m.group(1))
+        ids.add(m.group(1))
+        if not re.search(r"« [^»]+ »", l) and not re.search(r"\[[FR]-\d{2}\]|\[D-37\]|REGLES_PRODUCTION", l):
+            fautes.append("docs/DECISIONS.md %s : ni ses mots entre « », ni la règle qui les porte" % m.group(1))
+        for n in _lignes_registre(l):
+            if n in reglees:
+                fautes.append("docs/DECISIONS.md : registre %d réglé deux fois (%s et %s)" % (n, reglees[n], m.group(1)))
+            reglees[n] = m.group(1)
+    a_trancher = {n for l in lire(racine, "docs/A_TRANCHER.md").splitlines()
+                  if RE_QUESTION.match(l) for n in _lignes_registre(l)}
+    for l in lire(racine, "docs/A_TRANCHER.md").splitlines():
+        if RE_QUESTION.match(l) and not RE_LIMITE.search(l):
+            fautes.append("docs/A_TRANCHER.md : « %s » ne nomme aucune limite de [D-37] : la session décide elle-même" % l[:60])
+    attente = {int(l.split("|")[1]) for l in lire(racine, "docs/REGISTRE_MODULES.md").splitlines()
+               if re.match(r"\| *\d+ *\|", l) and RE_ATTENTE.search(l.strip().strip("|").split("|")[-1])}
+    for ou, numeros in (("docs/A_TRANCHER.md", a_trancher), ("docs/REGISTRE_MODULES.md, « Décidé par »", attente)):
+        for n in sorted(numeros & set(reglees)):
+            fautes.append("%s : registre %d attend Ocyan, mais il l'a déjà tranché (docs/DECISIONS.md [%s])"
+                          % (ou, n, reglees[n]))
+    for n in sorted(attente - a_trancher - set(reglees)):
+        fautes.append("registre %d est en attente d'Ocyan mais absent de docs/A_TRANCHER.md" % n)
+    for n in sorted(a_trancher - attente - set(reglees)):
+        fautes.append("docs/A_TRANCHER.md : registre %d n'est pas en attente dans « Décidé par »" % n)
+    return fautes
+
+
 TESTS = {
     "fichiers_avant_validation": t_fichiers_avant_validation,
     "charte_v2": t_charte_v2,
@@ -1561,6 +1615,7 @@ TESTS = {
     "charte_vue_par_tous": t_charte_vue_par_tous,
     "preuve_travail": t_preuve_travail,
     "meilleur_du_marche": t_meilleur_du_marche,
+    "decision_deja_prise": t_decision_deja_prise,
 }
 
 
@@ -1622,6 +1677,10 @@ def unite_posee_masquee(r):
 
 
 FIXTURES_PY = [
+    ("decision_deja_prise", "choix technique demandé à Ocyan",
+     remplacer("docs/A_TRANCHER.md", "\nAucune.", "\n1. **Vale ou un autre** : lequel ?")),
+    ("decision_deja_prise", "question déjà tranchée remise à la liste d'attente",
+     remplacer("docs/A_TRANCHER.md", "\nAucune.", "\n1. (registre 171) **claude-code-router** : oui ou non ? Limite : connexion.")),
     ("meilleur_du_marche", "fiche nouvelle sans comparaison du marché", fiche_sans_comparaison),
     ("meilleur_du_marche", "mots d'Ocyan de [R-25] retirés",
      remplacer("docs/RAPPELS.md", "il faut s'assurer que ce soit le meilleur\n   de sa catégorie", "on verra")),

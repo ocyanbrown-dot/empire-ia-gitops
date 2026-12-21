@@ -26,7 +26,8 @@ graphiti_tour_navigateur_port: 13000   # 3000 est déjà pris par Langfuse sur l
 graphiti_tour_groupe_defaut: empire
 
 # Extraction des faits : GLM flash SEULEMENT (jamais le gros modèle), par la passerelle agentgateway du VPS
-# (127.0.0.1:5798), jointe depuis la tour par le tunnel glm-vers-tour (host_vars/vps.yml). Aucun LLM sur le CPU de la tour.
+# (127.0.0.1:5798), jointe depuis la tour par le tunnel glm-vers-tour (host_vars/vps.yml). Un LLM local ne part
+# que de Nomad, réparti sur les appareils (docs/DECISIONS.md [D-22]).
 graphiti_tour_llm_modele: glm-5-3-flash-uncensored
 graphiti_tour_llm_url: "http://127.0.0.1:{{ graphiti_glm_port_tour }}/v1"
 # json_object : Graphiti met le schéma dans la consigne au lieu de compter sur json_schema côté fournisseur

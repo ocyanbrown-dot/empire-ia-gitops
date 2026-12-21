@@ -215,3 +215,11 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    module vient de son paquet officiel (image Docker, collection Ansible), est répété sur une copie jetable (Molecule)
    avant les vraies machines, et les chemins et réglages partagés sont définis à un seul endroit : un dossier déplacé
    met à jour tous ceux qui l'utilisent.
+32. [R-32] **21/12, plus aucune approbation demandée, une question tranchée ne se repose jamais.**
+   Ocyan 21/12 20:23Z : « tu reviens sur des approbations que je t'ai déjà données auparavant » ; 20:36Z : « Je donne une
+   approbation maintenant. Pour tout. Et c'est terminé. Je dis oui pour que je me fasse plus demander aucune approbation. »
+   La session décide le travail des modules, les réglages et les choix techniques, prend le plus sûr quand il peut se
+   défaire, et l'écrit dans docs/DECISIONS.md. Restent demandés au moment où l'étape arrive : payer, effacer pour de bon,
+   publier ou envoyer en son nom, installer sur son ordinateur personnel, tout ce qui demande son mot de passe ou sa
+   connexion. Son approbation ne couvre pas ces étapes. La CI refuse une question déjà tranchée, ou sans une de ces
+   limites, dans docs/A_TRANCHER.md (test decision_deja_prise).

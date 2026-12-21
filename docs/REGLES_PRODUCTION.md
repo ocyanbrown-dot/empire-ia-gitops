@@ -59,7 +59,8 @@ sens_attendu (hausse, baisse ou cible).
   (15/12) : GLM sert seulement au texte à l'écran, à ce que Claude refuse (crochet de refus), quand Ocyan le demande,
   et quand le quota Claude est plein ; rien d'autre ne bascule seul. « je ne veux pas qu'il y ait aucun fallback. je
   veux juste pour l'utiliser quand je veux » (15/12 03:06Z), « en cas de quota plein chez claude, on prend le quota de
-  glm » (15/12 03:22Z). Aucun LLM sur le CPU de la tour.
+  glm » (15/12 03:22Z). LLM local sur les processeurs : permis seulement en job Nomad réparti sur les appareils, sous les
+  plafonds de [F-18] ; jamais posé sur une seule machine (docs/DECISIONS.md [D-22], [D-23]).
 
 ### L'eau
 
