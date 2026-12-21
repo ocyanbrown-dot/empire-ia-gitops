@@ -41,12 +41,9 @@ def test_part_du_vps():
     assert sum(int(x) for x in re.findall(r"(?m)^\s*cpu\s*=\s*(\d+)", _lire(JOB))) <= 1400
 
 
-def test_plus_de_compose_et_play_apres_les_jobs():
+def test_plus_de_compose():
     assert not os.path.exists(os.path.join(ROLE, "templates/compose.yaml.j2"))
     assert "passage_litellm" not in _lire(os.path.join(RACINE, "ci/regles/hors_nomad_reclasses.txt"))
-    noms = [p.get("name", "") for p in yaml.safe_load(_lire(os.path.join(RACINE, "site.yml")))]
-    jobs = [i for i, n in enumerate(noms) if n.startswith("Jobs Nomad")][0]
-    assert noms.index("VPS, passage obligé (proxy LiteLLM, cache Redis, traces Langfuse)") > jobs
 
 
 def test_preuve_trouve_le_conteneur_de_nomad(charger, monkeypatch):
@@ -72,6 +69,16 @@ case "$1" in
   start) touch "$FAUX/ancien" ;;
 esac
 exit 0
+"""
+
+
+# plan : 1 (à soumettre) tant que le job n'est pas soumis, 0 ensuite.
+FAUX_NOMAD = r"""#!/bin/bash
+echo "nomad $*" >> "$FAUX/appels"
+case "$2" in
+  plan) grep -q '^job "porte-litellm"' || exit 255; [ -f "$FAUX/soumis" ] ;;
+  run) touch "$FAUX/soumis" ;;
+esac
 """
 
 
@@ -156,7 +163,7 @@ def machine(tmp_path):
     if not shutil.which("ansible-playbook"):
         pytest.skip("ansible-playbook absent")
     (tmp_path / "bin").mkdir()
-    for nom, texte in (("docker", FAUX_DOCKER), ("nomad", "#!/bin/bash\necho statut\n")):
+    for nom, texte in (("docker", FAUX_DOCKER), ("nomad", FAUX_NOMAD)):
         (tmp_path / "bin" / nom).write_text(texte)
         (tmp_path / "bin" / nom).chmod(0o755)
     faux = tmp_path / "faux"
@@ -172,10 +179,12 @@ def test_bascule_ancien_arrete_puis_nomad_sert(tmp_path, machine):
     assert monde.var["LITELLM_MASTER_KEY"] == "sk-essai" and monde.var["REDIS_PASSWORD"] == "mdp"
     assert "canari-cache" in monde.var["config_yaml"]
     appels = (machine / "appels").read_text()
+    assert -1 < appels.index("nomad job run") < appels.index("stop "), "job soumis avant l'arrêt de l'ancien compose"
     assert " rm" not in appels and "\nrm" not in appels, "l'ancien conteneur est gardé pour le retour"
     # Deuxième passage : rien n'est reposé, rien n'est arrêté.
     n = len(monde.ecrits)
     assert jouer(tmp_path, monde)["echec"] == "" and len(monde.ecrits) == n
+    assert (machine / "appels").read_text().count("nomad job run") == 1
     # Réglage changé : variable reposée.
     jouer(tmp_path, monde, config="b")
     assert len(monde.ecrits) == n + 1

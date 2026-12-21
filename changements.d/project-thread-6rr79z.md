@@ -4,4 +4,4 @@
 - Bascule par le rôle : ancien compose arrêté (gardé), variable Nomad posée, porte jugée prête par les mêmes trois essais
   qu'avant (santé, cache, passage direct jusqu'à Anthropic). Sinon l'ancien compose reprend seul, la cause est écrite dans
   etat/passage_oblige_echec.txt et les mêmes réglages ne sont jamais réessayés.
-- Le play « passage obligé » joue maintenant après « Jobs Nomad ». Services reclassés encore hors Nomad : 9 devient 8.
+- Le rôle soumet son job lui-même (nomad job plan puis run). Services reclassés encore hors Nomad : 9 devient 8.
