@@ -49,6 +49,13 @@ scrape_configs:
 {% for m, cible in verite_nomad_agents_ports_propres.items() %}
       - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
 {% endfor %}
+{# Tous les autres serveurs et clients de l'inventaire : seul le chef publie nomad_nomad_job_summary_*, autopilot et
+   raft_peers, et n'importe quel serveur peut le devenir (21/12 : chef sur un portable Ubuntu, non lu, 14 modules
+   notés DÉCIDÉ alors que leurs jobs tournaient). #}
+{% for m in ((groups | default({})).nomad_serveurs | default([]) + (groups | default({})).nomad_clients | default([])) | unique
+   if m not in verite_machines and m not in verite_nomad_agents_ports_propres %}
+      - {targets: ["{{ hostvars[m].maillage_ip }}:{{ hostvars[m].nomad_port_http | default(verite_nomad_port) }}"], labels: {machine: "{{ m }}"}}
+{% endfor %}
   # Gatus (VPS) : ses métriques arrivent par le tunnel gatus-vers-tour ; mesure de ce que Gatus produit (slo/gatus.yaml).
   - job_name: gatus
     static_configs: [{targets: ["{{ verite_gatus_metriques }}"], labels: {machine: vps}}]

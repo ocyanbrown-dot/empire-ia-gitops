@@ -127,6 +127,14 @@ Niveaux des modules (charte v2, calculés par Prometheus toutes les 30 s, lus da
 {%   for r in (lus.gatus_jauge.json | default({})).get('data', {}).get('result', []) %}
   séries gatus_results_endpoint_success (dernier résultat de chaque sonde) : {{ r.value[1] }}
 {%   endfor %}
+{%   for r in (lus.get('sondes_par_etat', {}).json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.etat') %}
+  sondes Gatus à l'état {{ r.metric.etat }} : {{ r.value[1] }}
+{%   endfor %}
+{%   for cle, titre in [('sondes_brisees', 'bris'), ('sondes_sans_mesure', 'aucune mesure')] %}
+{%     for r in (lus.get(cle, {}).json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.key') %}
+  sonde rouge, {{ titre }} : {{ r.metric.group }}/{{ r.metric.name }}
+{%     endfor %}
+{%   endfor %}
 {%   set etapes = {'2': 'INSTALLÉ', '3': 'DÉMARRÉ', '4': 'RÉPOND', '5t': 'travail (objectif de Sloth)', '5c': 'canari', '5': 'EN SERVICE', '4.5t': 'travail sur 1 h et 6 h (alertes page de Sloth)', '4.5': 'PROBATION EN SERVICE'} %}
 {%   for r in (lus.preuves_fausses.json | default({})).get('data', {}).get('result', []) | sort(attribute='metric.numero') %}
   preuve fausse (ce qui retient le module) : module {{ r.metric.numero }}, {{ etapes.get(r.metric.niveau, r.metric.niveau) }}

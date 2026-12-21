@@ -350,7 +350,7 @@ metadata:
     empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/sonde-slo: {{ with .sonde_slo }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
 {{- with .sonde_slo }}{{ $s := regexReplaceAll "^slo-" "" (printf "%v" .) }}
-    prometheus.io/rule: {{ printf "min(1 - (slo:sli_error:ratio_rate5m{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q})))" $s $s | toJSON }}
+    prometheus.io/rule: {{ printf "min(1 - (slo:sli_error:ratio_derniere_mesure{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q})))" $s $s | toJSON }}
     prometheus.io/alert: "all"
     prometheus.io/labels: {{ printf "sloth_service=%v" $s | toJSON }}
 {{- end }}

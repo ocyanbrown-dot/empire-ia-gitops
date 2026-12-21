@@ -1,4 +1,13 @@
 ---
+# 21/12 : le rôle joué seul (--tags verite) n'avait pas les clés du canari Langfuse, que langfuse_tour découvre ; les
+# gabarits omettaient alors sans rien dire la tâche canari-langfuse, et la sonde sonnait comme un bris. Lecture seule.
+- name: Clés du canari Langfuse lues ici si aucun autre rôle ne les a données (lecture seule)
+  ansible.builtin.include_role:
+    name: langfuse_tour
+    tasks_from: decouverte.yml
+    apply: {tags: [verite]}
+  when: langfuse_canari_cles is not defined
+
 - name: Dossiers de la vérité
   ansible.builtin.file:
     path: "{{ item }}"

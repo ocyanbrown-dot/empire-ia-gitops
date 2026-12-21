@@ -291,6 +291,10 @@ verite_niveaux_requetes:
   # 19/12 05:13Z : preuves Gatus de 34, 268 et 361 illisibles ; séries réellement reçues lues, cause jamais supposée.
   gatus: 'count by (name) (gatus_results_total{name=~"langfuse.*|sauvegarde-restic|garde-final-kanban|preuve-renovate-tableau|ntfy"})'
   gatus_jauge: 'count(gatus_results_endpoint_success)'
+  # Sondes Gatus par état (21/12) : un rouge n'est un bris que dans l'état « brisee ».
+  sondes_par_etat: 'empire:sondes:par_etat'
+  sondes_brisees: 'empire:sonde:etat{etat="brisee"}'
+  sondes_sans_mesure: 'empire:sonde:etat{etat="sans_mesure"}'
   # Règle 11 (Ocyan 19/12 06:14Z) : ce qui retient chaque module sous EN SERVICE, lu et jamais supposé.
   preuves_fausses: 'empire:preuve:ok == 0'
   budgets: 'slo:period_error_budget_remaining:ratio'

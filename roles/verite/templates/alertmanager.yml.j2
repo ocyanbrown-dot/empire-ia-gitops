@@ -11,7 +11,8 @@ route:
     # qu'une fois par 24 h ; send_resolved: false, une alerte qui se tait ne le réveille pas.
     # Sondes Gatus rouges : Hermes seul (Gatus prévient déjà Ocyan sur ntfy pour ses sondes), un seul groupe.
     # Sans jeton (Hermes pas encore branché), ces alertes ne partent nulle part : jamais un doublon de Gatus sur ntfy.
-    - matchers: ['alertname="SondeGatusRouge"']
+    # SondeSansMesure (21/12) : sonde rouge faute de mesure, ni bris ni marche prouvés ; même chemin, un texte à elle.
+    - matchers: ['alertname=~"SondeGatusRouge|SondeSansMesure"']
       receiver: {{ 'hermes' if verite_hermes_webhook_jeton | default('') | length > 0 else 'silence' }}
       group_by: [alertname]
       group_wait: 1m
