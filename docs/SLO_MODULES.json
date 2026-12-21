@@ -6362,7 +6362,7 @@
    "mission": "Conftest fait X = la CI refuse chaque commit qui viole une règle OPA du dépôt, dont toute option à OFF absente de la colonne « Options décidées OFF par Ocyan » (policy/options, decide_off.yaml).",
    "question_live": "Le commit fautif témoin des 26 dernières heures a-t-il été refusé par Conftest ?",
    "proprietaire": "Ocyan",
-   "depend_de": "GitHub Actions, ci/verifs.sh, règles policy/ du dépôt, docs/SLO_MODULES.json, Gatus",
+   "depend_de": "GitHub Actions, ci/verifs.sh, règles policy/ du dépôt et leurs échantillons (*_test.rego, joués par « conftest verify » quand une règle change), docs/SLO_MODULES.json, Gatus",
    "sonde_canari": "conftest-temoin",
    "osquery": {
     "machines": [
@@ -12779,7 +12779,7 @@
    "mission": "Molecule fait X = aucun commit n'arrive sur main sans que ses rôles aient passé, réappliqués sans changement, sur une machine neuve.",
    "question_live": "Zéro commit des 7 derniers jours est-il arrivé sur main sans Molecule vert, et la PR canari cassée a-t-elle été refusée ?",
    "proprietaire": "Ocyan",
-   "depend_de": "GitHub Actions, dépôt empire-ia-gitops, molecule/default, ci/molecule_lots.sh",
+   "depend_de": "GitHub Actions, dépôt empire-ia-gitops, molecule/default, ci/molecule_lots.sh (lots touchés ; lot témoin glm quand un fichier commun change ; tous en fin de chapitre)",
    "sonde_canari": "",
    "osquery": {
     "machines": [
