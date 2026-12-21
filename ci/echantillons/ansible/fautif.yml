@@ -1,0 +1,9 @@
+---
+- name: Échantillon fautif
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Fichier sans droits écrits
+      ansible.builtin.copy:
+        dest: /tmp/echantillon
+        content: essai

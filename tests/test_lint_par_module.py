@@ -33,7 +33,7 @@ def _jouer(tmp_path, fichiers, complet="false"):
     touches.write_text("".join(f + "\n" for f in fichiers), encoding="utf-8")
     sortie = tmp_path / "sortie.txt"
     sortie.write_text("", encoding="utf-8")
-    env = dict(os.environ, TOUCHES=str(touches), COMPLET=complet, GITHUB_OUTPUT=str(sortie),
+    env = dict(os.environ, TOUCHES=str(touches), COMPLET=complet, BASE="HEAD", GITHUB_OUTPUT=str(sortie),
                GITHUB_STEP_SUMMARY=os.devnull)
     subprocess.run(["bash", "-c", _etape("Vérifications à jouer")["run"]], cwd=RACINE, env=env, check=True)
     return dict(l.split("=", 1) for l in sortie.read_text(encoding="utf-8").splitlines())
@@ -47,7 +47,7 @@ def test_nom_du_job_inchange():
 def test_rien_d_ansible_rien_de_lourd(tmp_path):
     o = _jouer(tmp_path, ["docs/RAPPELS.md"])
     assert o == {"ansible": "false", "syntaxe": "false", "promtool": "false", "budget": "false", "liens": "false",
-                 "roles_liens": "", "lint": "rien", "cibles": ""}
+                 "roles_liens": "", "lint": "rien", "cibles": "", "echantillons": "false", "barriere": "false"}
 
 
 def test_un_role_touche_seulement_ce_role(tmp_path):
@@ -80,9 +80,13 @@ def test_grosse_verification_sur_demande(tmp_path):
     assert all(o[k] == "true" for k in ("ansible", "promtool", "budget", "liens"))
 
 
-def test_changer_la_barriere_rejoue_tout(tmp_path):
-    for f in (".github/workflows/barrieres.yml", ".ansible-lint", "requirements.yml", "ansible.cfg"):
-        assert _jouer(tmp_path, [f])["lint"] == "tout"
+def test_changer_la_barriere_ne_relit_pas_le_depot(tmp_path):
+    # Ocyan 21/12 (issue #697) : « je veux plus de relecture complète de rien ».
+    for f in (".github/workflows/barrieres.yml", ".ansible-lint", "requirements.yml", "ansible.cfg", "ci/verifs.sh",
+              "ci/a_verifier.py", "policy/slo/charte.rego", "outils/liens_roles.py"):
+        o = _jouer(tmp_path, [f])
+        assert o["lint"] == "rien" and o["syntaxe"] == "false" and "*" not in o["roles_liens"], f
+        assert o["echantillons"] == ("false" if f.startswith("outils/") else "true"), f
 
 
 def test_declencheurs_complets():

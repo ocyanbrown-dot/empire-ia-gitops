@@ -58,7 +58,7 @@ def test_conftest_refuse_le_temoin(charger, tmp_path):
 
 def test_regle_et_canari_branches():
     v = _lire("ci/verifs.sh")
-    assert '"$d/conftest" test --policy policy/options "$d/options.json"' in v
+    assert 'ct test --policy policy/options "$d/options.json"' in v
     assert "options_off.py --cliquet" in v and "options_off.py --verifier" in v
     job = _lire("nomad/jobs/canari-conftest.nomad.hcl")
     assert "openpolicyagent/conftest:" in job and "modules_conftest-temoin" in job

@@ -20,5 +20,6 @@ def test_liste_de_modules_ne_rend_aucun_slo(tmp_path):
     assert _plan(tmp_path, "HEAD")["P_SLOTH"] == "''"
 
 
-def test_doute_sur_la_base_rend_tout(tmp_path):
-    assert _plan(tmp_path, "base-introuvable")["P_SLOTH"] != "''"
+def test_doute_sur_la_base_rend_un_seul_temoin(tmp_path):
+    # 21/12 (issue #697) : version de Sloth changée ou doute = un objectif témoin et son test, plus jamais les 51.
+    assert _plan(tmp_path, "base-introuvable")["P_SLOTH"] == "'slo/eau.yaml'"

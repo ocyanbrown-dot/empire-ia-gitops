@@ -1,0 +1,5 @@
+groups:
+  - name: echantillon
+    rules:
+      - record: echantillon:double
+        expr: echantillon * (

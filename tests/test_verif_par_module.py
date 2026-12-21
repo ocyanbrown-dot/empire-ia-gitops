@@ -25,20 +25,16 @@ def _a(tmp_path, fichiers, *args, complet="false", base=""):
 
 
 def test_un_role_ne_declenche_ni_registre_ni_slo(tmp_path):
-    assert _a(tmp_path, ["roles/nomad/tasks/main.yml"], "doit", "docs/SLO_MODULES.json", "policy/registre/*").returncode == 1
-    assert _a(tmp_path, ["roles/nomad/tasks/main.yml"], "cibles", "slo/*.yaml", "--", "policy/slo/*").stdout.strip() == ""
-    o = _a(tmp_path, ["roles/nomad/tasks/main.yml"], "cibles", "roles/*/tasks/*.yml", "site.yml", "--", "policy/eau/*")
+    assert _a(tmp_path, ["roles/nomad/tasks/main.yml"], "doit", "docs/SLO_MODULES.json", "policy/registre/*").returncode == 3
+    assert _a(tmp_path, ["roles/nomad/tasks/main.yml"], "cibles", "slo/*.yaml").stdout.strip() == ""
+    o = _a(tmp_path, ["roles/nomad/tasks/main.yml"], "cibles", "roles/*/tasks/*.yml", "site.yml")
     assert o.stdout.split() == ["roles/nomad/tasks/main.yml"]
 
 
-def test_politique_changee_toutes_ses_cibles(tmp_path):
-    o = _a(tmp_path, ["policy/slo/x.rego"], "cibles", "slo/*.yaml", "--", "policy/slo/*").stdout.split()
-    assert len(o) > 20 and "slo/eau.yaml" in o
-
-
-def test_grosse_verification_et_barriere_rejouent_tout(tmp_path):
-    for fichiers, complet in ((["README.md"], "true"), (["ci/verifs.sh"], "false"), (["ci/a_verifier.py"], "false")):
-        assert _a(tmp_path, fichiers, "doit", "policy/registre/*", complet=complet).returncode == 0
+def test_grosse_verification_sur_demande_seulement(tmp_path):
+    # 21/12 (issue #697) : une politique ou la barrière changée ne rejoue plus tout, voir test_aucune_relecture_complete.py
+    assert _a(tmp_path, ["README.md"], "doit", "policy/registre/*", complet="true").returncode == 0
+    assert len(_a(tmp_path, ["README.md"], "cibles", "slo/*.yaml", complet="true").stdout.split()) > 20
 
 
 def test_seulement_les_fiches_changees(tmp_path):

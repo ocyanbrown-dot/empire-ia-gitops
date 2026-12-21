@@ -1,7 +1,7 @@
 """Molecule en parallèle sur main (Ocyan 19/12 02:27Z « plus vite les GitOps ça termine, le mieux c'est. Sans bâcler »,
 issue #219). Mesuré 19/12 02:03Z : Molecule 339 s sur 377 s de barrières, un seul passage « complet » sur main.
 Les lots de molecule/default/lots.json sont indépendants (les rôles qui se lisent l'un l'autre restent dans le même
-lot) : main rejoue TOUS les lots, chacun sur son runner, en même temps ; valide attend toujours tous les lots.
+lot) : la grosse vérification de fin de chapitre joue chaque lot sur son runner, en même temps.
 Aucun changement de .github/workflows : la matrice existe déjà, seul ci/molecule_lots.sh la remplit. Rouge sur main."""
 import json
 import subprocess
@@ -22,9 +22,10 @@ def test_main_rejoue_tous_les_lots_en_parallele():
     assert all("," not in x["lots"] for x in m)
 
 
-def test_fichier_commun_rejoue_aussi_chaque_lot_a_part():
-    m = lots("fichiers", entree="requirements.yml\n")
-    assert len(m) > 1 and all("," not in x["lots"] for x in m)
+def test_fichier_commun_joue_le_seul_lot_temoin():
+    # Ocyan 21/12 « je veux plus de relecture complète de rien » (issue #697) ; avant : les 7 lots.
+    for f in ("requirements.yml", "ansible.cfg", ".github/workflows/barrieres.yml", "ci/molecule_lots.sh"):
+        assert [x["nom"] for x in lots("fichiers", entree=f + "\n")] == ["glm"], f
 
 
 def test_chaque_role_cree_le_dossier_de_ses_unites():
