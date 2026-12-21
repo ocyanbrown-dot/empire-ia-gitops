@@ -677,52 +677,6 @@
       when: "'hdd_deplacement' not in passage_saute | default([])"
       tags: [hdd]
 
-# Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
-# Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
-# servi par le cache, sans modèle) et point 6 (Langfuse EN SERVICE). Après le play de la tour : il lit les clés et l'adresse
-# de Langfuse que le rôle langfuse_tour y a relevées. Un échec est noté pour le bilan final (ADR 0014) sans arrêter le passage,
-# et Claude Code reste alors sur sa route directe.
-- name: VPS, passage obligé (proxy LiteLLM, cache Redis, traces Langfuse)
-  hosts: vps
-  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
-  tags: [passage]
-  pre_tasks:
-    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
-      ansible.builtin.import_tasks: taches/passage_debut.yml
-    # Au passage rapide, le play de la tour est souvent sauté (rien de ses fichiers n'a changé) et ne donne pas les clés
-    # Langfuse : le proxy tracerait alors dans le vide. Lecture seule faite ici sur la tour, faits gardés sur le VPS.
-    - name: Faits du compose Langfuse lus sur la tour si le play de la tour ne les a pas donnés (lecture seule)
-      ansible.builtin.include_role:
-        name: langfuse_tour
-        tasks_from: decouverte.yml
-        apply:
-          delegate_to: tour
-      when: hostvars['tour'].langfuse_canari_cles is not defined
-  post_tasks:
-    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
-      ansible.builtin.import_tasks: taches/passage_fin.yml
-  tasks:
-    - name: Module passage_litellm
-      when: "'passage_litellm' not in passage_saute | default([])"
-      block:
-        - name: Rôle passage_litellm
-          ansible.builtin.import_role:
-            name: passage_litellm
-      rescue:
-        - name: Échec de passage_litellm noté (le bilan final le dit), les plays suivants sont quand même joués
-          ansible.builtin.set_fact:
-            modules_en_echec: "{{ (modules_en_echec | default([])) + ['passage_litellm'] }}"
-    - name: Module holmes_garde (HolmesGPT sur GLM flash par le proxy)
-      when: "'holmes_garde' not in passage_saute | default([])"
-      block:
-        - name: Rôle holmes_garde
-          ansible.builtin.import_role:
-            name: holmes_garde
-      rescue:
-        - name: Échec de holmes_garde noté (le bilan final le dit), les plays suivants sont quand même joués
-          ansible.builtin.set_fact:
-            modules_en_echec: "{{ (modules_en_echec | default([])) + ['holmes_garde'] }}"
-
 # Sondes Gatus de la vérité, posées sur le VPS APRÈS le play de la tour : Prometheus y tourne déjà quand Gatus
 # commence à l'interroger, il ne sonne donc pas pour un outil pas encore là. Si la tour est tombée, la sonde est rouge.
 - name: VPS, sondes Gatus de la vérité (Gatus lit Prometheus de la tour)
@@ -1380,6 +1334,53 @@
   tags: [repartiteur]
   roles:
     - repartiteur
+
+# Passage obligé (BerriAI/litellm, décidé par Ocyan 17/12 21:12 UTC, issue #49) : proxy LiteLLM du VPS devant chaque appel
+# Claude (abonnement en passage direct), cache exact Redis, rappel Langfuse vers la tour. Focus : point 2 (un appel déjà vu
+# servi par le cache, sans modèle) et point 6 (Langfuse EN SERVICE). Après le play de la tour : il lit les clés et l'adresse
+# de Langfuse que le rôle langfuse_tour y a relevées. Un échec est noté pour le bilan final (ADR 0014) sans arrêter le passage,
+# et Claude Code garde alors l'ancienne porte ou sa route directe. Ce play vient APRÈS le play « Jobs Nomad » (21/12) : le
+# rôle fait la bascule de l'ancien compose vers le job porte-litellm dans le même passage que sa soumission.
+- name: VPS, passage obligé (proxy LiteLLM, cache Redis, traces Langfuse)
+  hosts: vps
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [passage]
+  pre_tasks:
+    - name: Ce commit touche-t-il ce play ? (eau, taches/passage_debut.yml)
+      ansible.builtin.import_tasks: taches/passage_debut.yml
+    # Au passage rapide, le play de la tour est souvent sauté (rien de ses fichiers n'a changé) et ne donne pas les clés
+    # Langfuse : le proxy tracerait alors dans le vide. Lecture seule faite ici sur la tour, faits gardés sur le VPS.
+    - name: Faits du compose Langfuse lus sur la tour si le play de la tour ne les a pas donnés (lecture seule)
+      ansible.builtin.include_role:
+        name: langfuse_tour
+        tasks_from: decouverte.yml
+        apply:
+          delegate_to: tour
+      when: hostvars['tour'].langfuse_canari_cles is not defined
+  post_tasks:
+    - name: Ce play est appliqué à ce commit (eau, taches/passage_fin.yml)
+      ansible.builtin.import_tasks: taches/passage_fin.yml
+  tasks:
+    - name: Module passage_litellm
+      when: "'passage_litellm' not in passage_saute | default([])"
+      block:
+        - name: Rôle passage_litellm
+          ansible.builtin.import_role:
+            name: passage_litellm
+      rescue:
+        - name: Échec de passage_litellm noté (le bilan final le dit), les plays suivants sont quand même joués
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['passage_litellm'] }}"
+    - name: Module holmes_garde (HolmesGPT sur GLM flash par le proxy)
+      when: "'holmes_garde' not in passage_saute | default([])"
+      block:
+        - name: Rôle holmes_garde
+          ansible.builtin.import_role:
+            name: holmes_garde
+      rescue:
+        - name: Échec de holmes_garde noté (le bilan final le dit), les plays suivants sont quand même joués
+          ansible.builtin.set_fact:
+            modules_en_echec: "{{ (modules_en_echec | default([])) + ['holmes_garde'] }}"
 
 # Graphiti (getzep/graphiti, décidé par Ocyan 17/12 18:18Z) : mémoire temporelle des faits et des décisions, À CÔTÉ de
 # Honcho. Focus : point 6 (module livré avec sa preuve de niveau 5) et point 3 (le lourd sur la tour, le VPS épargné).

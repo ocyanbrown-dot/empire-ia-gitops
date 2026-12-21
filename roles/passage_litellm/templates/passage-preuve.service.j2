@@ -9,6 +9,6 @@ EnvironmentFile=-{{ passage_litellm_env_cle }}
 EnvironmentFile=-{{ passage_litellm_env_langfuse }}
 EnvironmentFile=-{{ passage_litellm_gatus_env }}
 # Les secrets passent par l'environnement, jamais en argument (ps les montrerait).
-ExecStart=/usr/bin/python3 -I {{ passage_litellm_dossier }}/preuve_passage.py --proxy {{ passage_litellm_url }} --langfuse {{ passage_litellm_langfuse_url }} --redis-conteneur {{ passage_litellm_projet }}-redis --sortie {{ passage_litellm_preuve }} --gatus {{ passage_litellm_gatus_url }} --cle {{ passage_litellm_gatus_groupe }}_{{ passage_litellm_gatus_preuve }} --cle-hermes {{ passage_litellm_gatus_groupe }}_{{ passage_litellm_gatus_hermes }}
+ExecStart=/usr/bin/python3 -I {{ passage_litellm_dossier }}/preuve_passage.py --proxy {{ passage_litellm_url }} --langfuse {{ passage_litellm_langfuse_url }} --redis-tache porte-redis --sortie {{ passage_litellm_preuve }} --gatus {{ passage_litellm_gatus_url }} --cle {{ passage_litellm_gatus_groupe }}_{{ passage_litellm_gatus_preuve }} --cle-hermes {{ passage_litellm_gatus_groupe }}_{{ passage_litellm_gatus_hermes }}
 TimeoutStartSec=120
 Nice=10

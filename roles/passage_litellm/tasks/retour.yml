@@ -1,0 +1,96 @@
+---
+# La porte n'est pas prête : la cause est écrite pour être lue sans accès à Docker, puis, si ce passage a arrêté l'ancien
+# compose, le job Nomad est arrêté et l'ancien compose reprend tel quel. Rien n'est supprimé, sauf la variable du job (ses
+# clés restent dans les fichiers 0600 du VPS) : sans elle, une nouvelle soumission du job ne dispute pas les ports.
+# Rien de secret dans le relevé : lignes à jeton enlevées.
+
+- name: Retour, cause relevée (job Nomad, état Docker, fin du journal de la porte)
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      echo "Porte LiteLLM pas prête (relevé $(TZ=America/Toronto date '+%Y-%m-%d %H:%M:%S ET'))"
+      echo "Raison : $RAISON"
+      nomad job status -address="$NOMAD" "$JOB" 2>&1 | tail -n 25 || true
+      for c in $(docker ps -aq --filter "name=^/?porte-(litellm|redis)-"); do
+        docker inspect "$c" --format "$ETAT" 2>&1 || true
+        docker logs --tail 60 "$c" 2>&1 | grep -viE 'bearer|authorization|sk-|secret|password|token' || true
+      done
+    } > "{{ passage_litellm_diagnostic }}"
+  args:
+    executable: /bin/bash
+  environment:
+    RAISON: "{{ passage_litellm_echec | default('inconnue', true) }}"
+    NOMAD: "{{ passage_litellm_nomad }}"
+    JOB: "{{ passage_litellm_job }}"
+    ETAT: >-
+      {% raw %}== {{.Name}} : {{.State.Status}}, tué faute de mémoire : {{.State.OOMKilled}}, code {{.State.ExitCode}},
+      démarré {{.State.StartedAt}}{% endraw %}
+  changed_when: true
+  failed_when: false
+
+- name: Retour à l'ancien compose (seulement si ce passage l'a arrêté)
+  when: passage_litellm_ancien_arrete is defined and passage_litellm_ancien_arrete is changed
+  block:
+    - name: Retour, bascule ratée notée (pas de nouvel essai avec les mêmes réglages)
+      ansible.builtin.copy:
+        dest: "{{ passage_litellm_bascule_ratee }}"
+        content: "{{ passage_litellm_empreinte }}\n"
+        mode: "0644"
+
+    - name: Retour, job Nomad arrêté (gardé dans Nomad, rien n'est purgé)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/job/{{ passage_litellm_job }}"
+        method: DELETE
+        status_code: [200, 404]
+        timeout: 15
+      changed_when: true
+      failed_when: false
+
+    - name: Retour, variable du job retirée (ses clés restent dans les fichiers du VPS)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/var/nomad/jobs/{{ passage_litellm_job }}"
+        method: DELETE
+        status_code: [200, 204, 404]
+        timeout: 15
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Retour, conteneurs du job Nomad partis (ports 4000 et 6390 libres)
+      ansible.builtin.command:
+        argv: [docker, ps, --quiet, --filter, "name=^/?porte-(litellm|redis)-"]
+      register: passage_litellm_restes
+      changed_when: false
+      until: passage_litellm_restes.stdout | length == 0
+      retries: 12
+      delay: "{{ passage_litellm_delai }}"
+      failed_when: false
+
+    - name: Retour, ancien compose redémarré (cache puis proxy)
+      ansible.builtin.command:
+        argv: [docker, start, "{{ passage_litellm_projet }}-redis", "{{ passage_litellm_projet }}-litellm"]
+      changed_when: true
+      failed_when: false
+
+- name: Retour, l'ancien compose est-il en marche ?
+  ansible.builtin.command:
+    argv: [docker, ps, --quiet, --filter, "name=^/?{{ passage_litellm_projet }}-litellm$"]
+  register: passage_litellm_ancien_relu
+  changed_when: false
+  failed_when: false
+
+- name: Retour, l'ancienne porte répond
+  ansible.builtin.uri:
+    url: "{{ passage_litellm_url }}/health/liveliness"
+    timeout: 10
+  register: passage_litellm_sante_ancien
+  until: passage_litellm_sante_ancien.status == 200
+  retries: 60
+  delay: "{{ passage_litellm_delai }}"
+  failed_when: false
+  when: passage_litellm_ancien_relu.stdout | default('') | length > 0
+
+# Claude Code et Hermes gardent leur route si l'ancienne porte sert ; sinon ils reviennent à leur route directe.
+- name: Retour, qui sert Claude Code après l'échec
+  ansible.builtin.set_fact:
+    passage_litellm_pret: "{{ passage_litellm_sante_ancien.status | default(0) == 200 }}"
