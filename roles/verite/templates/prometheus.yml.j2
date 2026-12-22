@@ -91,7 +91,9 @@ scrape_configs:
     static_configs: [{targets: ["{{ verite_langfuse_statsd }}"], labels: {machine: tour}}]
     relabel_configs:
       - {target_label: instance, replacement: statsd-exporter-langfuse}
+  # La tour répond en 6 à 10 s (collecteur systemd) : le délai par défaut de 10 s faisait des trous (issue 717).
   - job_name: node
+    scrape_timeout: 25s
     static_configs:
 {% for m, cible in verite_machines.items() %}
       - {targets: ["{{ cible }}"], labels: {machine: "{{ m }}"}}
