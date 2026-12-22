@@ -44,3 +44,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 21/12 | Le groupe falkordb du job Nomad démarre **vide** (0 nœud) et le MCP tombe en AuthenticationError ; la base reste vivante dans le vieux conteneur compose (volume jamais touché) | `volumes = ["graphiti_falkordb_donnees:/var/lib/falkordb/data"]` est pris par le pilote docker de Nomad pour un **bind de chemin relatif** (dossier vide de l'allocation), pas le volume Docker nommé ; `volumes.enabled` était déjà actif (la ligne #3 le soupçonnait à tort) | `mount { type = "volume" source = "graphiti_falkordb_donnees" target = "/var/lib/falkordb/data" }` dans nomad/jobs/graphiti.nomad.hcl (PR #707) ; tests/test_falkordb_nomad.py exige désormais ce `mount` (plus la ligne `volumes =`) |

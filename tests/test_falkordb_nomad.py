@@ -41,7 +41,11 @@ def _groupe(job, nom):
 
 def test_groupe_falkordb_meme_volume_meme_adresse():
     base = _groupe(_lire(JOB), "falkordb")
-    assert 'volumes = ["graphiti_falkordb_donnees:/var/lib/falkordb/data"]' in base, "même volume, jamais recréé"
+    assert re.search(
+        r'mount \{\s*type\s*=\s*"volume"\s*source\s*=\s*"graphiti_falkordb_donnees"\s*'
+        r'target\s*=\s*"/var/lib/falkordb/data"',
+        base,
+    ), "même volume nommé via mount { type = volume }, jamais recréé (bogue volumes= = bind relatif vide)"
     assert 'image          = "falkordb/falkordb:${local.graphiti_image_falkordb}"' in base
     assert re.search(r'port "redis" \{\s*static = 16379', base)
     assert "--bind 127.0.0.1 --port 16379" in base and "--requirepass" in base and "--appendonly yes" in base
