@@ -154,14 +154,18 @@
   become: true
   when: nomad_classe == 'portable'
 
-- name: Portable Linux, secteur seulement au démarrage (ConditionACPower, natif systemd)
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/nomad.service.d/secteur.conf
-    content: |
-      [Unit]
-      ConditionACPower=true
-    mode: "0644"
+# [R-29] (Ocyan 20/12 15:07Z) : portables 1 à 3 sont serveurs Nomad (votants Raft). ConditionACPower=true empêchait
+# l'agent de DÉMARRER sur batterie ; combiné à la règle udev d'arrêt (plus bas), un débranchement RETIRAIT un votant —
+# la coupure de 3 h 18 ET du 20/12 a laissé le cluster sans chef. On retire ce complément : le serveur reste allumé sur
+# batterie ; seuls les jobs sont vidés par drain (tâches ci-dessous), comme [R-18] le fait déjà sur le portable Windows.
+# Réversible : git revert recrée le fichier ; nomad.service tourne déjà, aucun redémarrage (ConditionACPower ne pèse qu'au
+# démarrage de l'unité, pas sur une unité en cours).
+- name: Portable Linux, retrait du ConditionACPower sur nomad.service (le serveur Raft reste sur batterie)
+  ansible.builtin.file:
+    path: /etc/systemd/system/nomad.service.d/secteur.conf
+    state: absent
   become: true
+  notify: Relire les compléments de nomad.service
   when: nomad_classe == 'portable'
 
 # 19/12 (docs/erreurs_connues/headscale_serveur.md, voisines hashicorp/nomad#8169 et #20562) : bind_addr lit l'adresse de
@@ -179,14 +183,66 @@
   notify: Relire les compléments de nomad.service
   when: nomad_classe == 'portable'
 
-- name: Portable Linux, arrêt et relance au branchement (règle udev native)
+# [R-18] Pause sur batterie, reprise au secteur, SANS tuer l'agent (Ocyan 18/12 21:51Z ; même motif que le portable
+# Windows, roles/portable_windows). Fonctions officielles open source de Nomad : « node drain -enable » = plus aucun
+# travail neuf, le batch en cours finit dans le délai, les services repartent ailleurs ; « node drain -disable » = le
+# nœud redevient éligible. L'API de Nomad n'écoute que sur le maillage (nomad_adresse_locale, jamais 127.0.0.1 :
+# docs/erreurs_connues/nomad.md), d'où -address. Dix essais d'une minute (sh, $$ = $ littéral échappé pour systemd) :
+# l'agent peut tarder à répondre au démarrage sur batterie. Réversible : state: absent au revert.
+- name: Portable Linux, services de drain Nomad au branchement et débranchement (natif systemd)
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.nom }}"
+    content: |
+      [Unit]
+      Description={{ item.desc }}
+      After=nomad.service network-online.target
+      Wants=network-online.target
+      ConditionACPower={{ item.secteur }}
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'for i in $$(seq 1 10); do /usr/bin/nomad {{ item.drain }} && exit 0; sleep 6; done; exit 1'
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  become: true
+  notify: Relire les compléments de nomad.service
+  loop:
+    - nom: empire-nomad-batterie.service
+      desc: Nomad vide ses jobs sur batterie (node drain -enable)
+      secteur: "false"
+      drain: "node drain -self -enable -deadline {{ nomad_pause_delai }} -detach -yes -address={{ nomad_adresse_locale }}"
+    - nom: empire-nomad-secteur.service
+      desc: Nomad redevient eligible sur secteur (node drain -disable)
+      secteur: "true"
+      drain: "node drain -self -disable -yes -address={{ nomad_adresse_locale }}"
+  loop_control:
+    label: "{{ item.nom }}"
+  when: nomad_classe == 'portable'
+
+# Activés au démarrage : WantedBy tire les deux à chaque boot, ConditionACPower n'en laisse tourner qu'un (l'état
+# courant), de sorte qu'un portable démarré sur batterie se draine de lui-même sans attendre un événement udev.
+- name: Portable Linux, services de drain actives au demarrage
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  become: true
+  loop:
+    - empire-nomad-batterie.service
+    - empire-nomad-secteur.service
+  when: nomad_classe == 'portable'
+
+- name: Portable Linux, regle udev qui declenche le drain au changement d'alimentation (remplace l'arret de l'agent)
   ansible.builtin.copy:
     dest: /etc/udev/rules.d/99-empire-nomad-secteur.rules
     content: |
-      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", RUN+="/bin/systemctl stop nomad"
-      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", RUN+="/bin/systemctl start nomad"
+      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", RUN+="/bin/systemctl --no-block start empire-nomad-batterie.service"
+      SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", RUN+="/bin/systemctl --no-block start empire-nomad-secteur.service"
     mode: "0644"
   become: true
+  notify: Recharger les regles udev
   when: nomad_classe == 'portable'
 
 # Docker Engine où host_vars le demande (Ubuntu de WSL2 du portable, issue #237) : le pilote docker de Nomad le trouve

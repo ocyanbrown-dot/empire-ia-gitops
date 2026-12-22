@@ -740,7 +740,10 @@ RECLASSES_MAX = 8  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles re
 CATEGORIES_HORS_NOMAD = ("socle", "maison")
 # caddy.service (19/12) : porte publique de Headscale, par laquelle les portables Ubuntu rejoignent le maillage dont
 # Nomad dépend (docs/NOMAD_PARTOUT.md, A).
-RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+# empire-nomad-batterie/-secteur (22/12, [R-18]/[R-29]) : sur les portables serveurs, vident le client Nomad au
+# débranchement (node drain) et le rendent éligible au secteur, sans arrêter l'agent (le votant Raft reste) ; pur Nomad
+# natif, remplacent l'ancien nomad-alimentation.sh maison. Un job Nomad ne peut pas se draîner lui-même : c'est du socle.
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-nomad-(batterie|secteur)\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
