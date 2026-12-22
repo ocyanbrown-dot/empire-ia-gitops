@@ -4,29 +4,12 @@
 # clés restent dans les fichiers 0600 du VPS) : sans elle, une nouvelle soumission du job ne dispute pas les ports.
 # Rien de secret dans le relevé : lignes à jeton enlevées.
 
-- name: Retour, cause relevée (job Nomad, état Docker, fin du journal de la porte)
-  ansible.builtin.shell: |
-    set -o pipefail
-    {
-      echo "Porte LiteLLM pas prête (relevé $(TZ=America/Toronto date '+%Y-%m-%d %H:%M:%S ET'))"
-      echo "Raison : $RAISON"
-      nomad job status -address="$NOMAD" "$JOB" 2>&1 | tail -n 25 || true
-      for c in $(docker ps -aq --filter "name=^/?porte-(litellm|redis)-"); do
-        docker inspect "$c" --format "$ETAT" 2>&1 || true
-        docker logs --tail 60 "$c" 2>&1 | grep -viE 'bearer|authorization|sk-|secret|password|token' || true
-      done
-    } > "{{ passage_litellm_diagnostic }}"
-  args:
-    executable: /bin/bash
-  environment:
-    RAISON: "{{ passage_litellm_echec | default('inconnue', true) }}"
-    NOMAD: "{{ passage_litellm_nomad }}"
-    JOB: "{{ passage_litellm_job }}"
-    ETAT: >-
-      {% raw %}== {{.Name}} : {{.State.Status}}, tué faute de mémoire : {{.State.OOMKilled}}, code {{.State.ExitCode}},
-      démarré {{.State.StartedAt}}{% endraw %}
-  changed_when: true
-  failed_when: false
+- name: Retour, cause relevée (déjà écrite quand c'est l'essai à blanc qui a raté)
+  ansible.builtin.include_tasks: cause.yml
+  vars:
+    passage_litellm_cause_job: "{{ passage_litellm_job }}"
+    passage_litellm_cause_raison: "{{ passage_litellm_echec | default('inconnue', true) }}"
+  when: passage_litellm_essai_rate is not defined
 
 - name: Retour à l'ancien compose (seulement si ce passage l'a arrêté)
   when: passage_litellm_ancien_arrete is defined and passage_litellm_ancien_arrete is changed

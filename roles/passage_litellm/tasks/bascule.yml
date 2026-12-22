@@ -70,6 +70,12 @@
     - passage_litellm_ancien.stdout | length > 0
     - (passage_litellm_ratee_lue.content | default('') | b64decode | trim) == passage_litellm_empreinte
 
+# Première bascule seulement (ancien compose en marche) : la copie d'essai et la porte de Nomad ne tiennent pas ensemble sous
+# le plafond du VPS ; ensuite, auto_revert de Nomad garde la version d'avant.
+- name: Porte, essai à blanc d'une copie à côté de l'ancien compose (raté = rien n'est coupé)
+  ansible.builtin.include_tasks: essai.yml
+  when: not ansible_check_mode and passage_litellm_ancien.stdout | length > 0
+
 - name: Porte, plan du job (0 = rien à changer, 1 = changement à appliquer)
   ansible.builtin.command:
     argv: [nomad, job, plan, "-address={{ passage_litellm_nomad }}", "-"]

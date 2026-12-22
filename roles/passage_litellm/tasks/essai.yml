@@ -1,0 +1,153 @@
+---
+# Essai à blanc de la porte, exigé avant la bascule (Ocyan 21/12 21 h 17 ET) : une copie du même job Nomad (même fichier, mêmes
+# images, même configuration, mêmes clés du proxy) démarre À CÔTÉ de l'ancien compose, qui continue de servir. Elle passe les
+# trois mêmes essais que la vraie porte, puis elle est arrêtée. Un essai raté arrête tout ici : l'ancien compose n'est pas touché.
+# Différences voulues : nom, ports (bouclage), Redis jetable à elle, fausses clés Langfuse (rien n'est écrit dans les traces).
+# Le job est obtenu par remplacement de texte dans porte-litellm.nomad.hcl : l'essai ne peut pas diverger du vrai job.
+
+- name: Essai, job et variable de la copie
+  ansible.builtin.set_fact:
+    passage_litellm_essai_job: >-
+      {{ lookup('ansible.builtin.file', passage_litellm_job_fichier)
+         | replace('porte-litellm', passage_litellm_essai_nom) | replace('porte-redis', 'essai-porte-redis')
+         | replace('4000', passage_litellm_essai_port | string) | replace('6390', passage_litellm_essai_port_redis | string) }}
+    passage_litellm_essai_var: >-
+      {{ passage_litellm_var_voulue | combine({'REDIS_PASSWORD': passage_litellm_var_voulue.REDIS_PASSWORD | hash('sha256'),
+                                               'LANGFUSE_PUBLIC_KEY': 'essai', 'LANGFUSE_SECRET_KEY': 'essai'}) }}
+  no_log: true
+
+- name: Essai, mémoire libre du VPS (Mio) avant de lancer la copie
+  ansible.builtin.command:
+    argv: [awk, "/^MemAvailable:/ {print int($2/1024)}", /proc/meminfo]
+  register: passage_litellm_memoire_libre
+  changed_when: false
+
+- name: Essai, la copie tient à côté de la porte en marche (sinon rien n'est lancé)
+  ansible.builtin.assert:
+    that: passage_litellm_memoire_libre.stdout | int >= passage_litellm_essai_memoire
+    fail_msg: >-
+      Essai pas lancé : {{ passage_litellm_memoire_libre.stdout }} Mio libres sur le VPS, il en faut {{ passage_litellm_essai_memoire }}.
+      L'ancienne porte n'est pas touchée.
+
+- name: Essai de la copie, toujours arrêtée à la fin
+  block:
+    - name: Essai, variable Nomad de la copie
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/var/nomad/jobs/{{ passage_litellm_essai_nom }}"
+        method: PUT
+        body_format: json
+        body: {Path: "nomad/jobs/{{ passage_litellm_essai_nom }}", Items: "{{ passage_litellm_essai_var }}"}
+        timeout: 15
+      changed_when: true
+      no_log: true
+
+    - name: Essai, copie du job soumise à Nomad
+      ansible.builtin.command:
+        argv: [nomad, job, run, -detach, "-address={{ passage_litellm_nomad }}", "-"]
+        stdin: "{{ passage_litellm_essai_job }}"
+      changed_when: true
+
+    - name: Essai, la copie tourne dans Nomad
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/job/{{ passage_litellm_essai_nom }}/allocations"
+        return_content: true
+        timeout: 15
+      register: passage_litellm_essai_allocs
+      until: >-
+        passage_litellm_essai_allocs.status == 200 and
+        (passage_litellm_essai_allocs.json | selectattr('ClientStatus', 'equalto', 'running')
+         | selectattr('DesiredStatus', 'equalto', 'run') | list | length) > 0
+      retries: 18
+      delay: "{{ passage_litellm_delai }}"
+
+    - name: Essai 1 sur 3, la copie répond (/health/liveliness)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_essai_url }}/health/liveliness"
+        timeout: 10
+      register: passage_litellm_essai_sante
+      until: passage_litellm_essai_sante.status == 200
+      retries: 45
+      delay: "{{ passage_litellm_delai }}"
+
+    - name: Essai 2 sur 3, son cache répond (/cache/ping)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_essai_url }}/cache/ping"
+        headers: {x-litellm-api-key: "{{ passage_litellm_entete_cle }}"}
+        return_content: true
+        timeout: 15
+      register: passage_litellm_essai_cache
+      failed_when: passage_litellm_essai_cache.json.status | default('') != 'healthy'
+      no_log: true
+
+    - name: Essai 3 sur 3, passage direct jusqu'à Anthropic (faux jeton refusé par Anthropic)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_essai_url }}/v1/messages"
+        method: POST
+        headers:
+          Authorization: "Bearer sk-ant-oat01-essai-passage-obligatoire-faux-jeton"
+          x-litellm-api-key: "{{ passage_litellm_entete_cle }}"
+          anthropic-version: "2023-06-01"
+        body_format: json
+        body: {model: "{{ passage_litellm_modele_essai }}", max_tokens: 1, messages: [{role: user, content: "essai"}]}
+        status_code: [-1, 200, 400, 401, 403, 404, 500, 502]
+        timeout: 30
+        return_content: true
+      register: passage_litellm_essai_direct
+      changed_when: false
+      failed_when: >-
+        passage_litellm_essai_direct.status != 401
+        or passage_litellm_essai_direct.content | default('') is not search('AnthropicException|authentication_error')
+        or passage_litellm_essai_direct.content | default('') is search('Missing Anthropic API Key')
+      no_log: true
+
+    - name: ESSAI RÉUSSI, la copie Nomad a passé les 3 essais à côté de la porte en marche
+      ansible.builtin.debug:
+        msg: "santé 200, cache healthy, faux jeton refusé par Anthropic (401)"
+
+  rescue:
+    - name: Essai raté, étape en cause gardée
+      ansible.builtin.set_fact:
+        passage_litellm_essai_rate: >-
+          {{ ansible_failed_task.name }} (santé {{ passage_litellm_essai_sante.status | default('pas essayée') }},
+          cache {{ passage_litellm_essai_cache.json.status | default('pas essayé') }},
+          passage direct {{ passage_litellm_essai_direct.status | default('pas essayé') }})
+
+    - name: Essai raté, cause relevée avant l'arrêt de la copie
+      ansible.builtin.include_tasks: cause.yml
+      vars:
+        passage_litellm_cause_job: "{{ passage_litellm_essai_nom }}"
+        passage_litellm_cause_raison: "{{ passage_litellm_essai_rate }}"
+
+  always:
+    - name: Essai, copie arrêtée et effacée de Nomad (elle ne porte aucune donnée)
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/job/{{ passage_litellm_essai_nom }}?purge=true"
+        method: DELETE
+        status_code: [200, 404]
+        timeout: 15
+      changed_when: true
+      failed_when: false
+
+    - name: Essai, variable de la copie retirée
+      ansible.builtin.uri:
+        url: "{{ passage_litellm_nomad }}/v1/var/nomad/jobs/{{ passage_litellm_essai_nom }}"
+        method: DELETE
+        status_code: [200, 204, 404]
+        timeout: 15
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Essai, conteneurs de la copie partis (sa part de CPU est rendue à la vraie porte)
+      ansible.builtin.command:
+        argv: [docker, ps, --quiet, --filter, "name=^/?essai-porte-(litellm|redis)-"]
+      register: passage_litellm_essai_restes
+      changed_when: false
+      until: passage_litellm_essai_restes.stdout | length == 0
+      retries: 12
+      delay: "{{ passage_litellm_delai }}"
+
+- name: Bascule permise seulement après un essai réussi
+  ansible.builtin.fail:
+    msg: "Essai raté, rien n'a été coupé, l'ancienne porte sert toujours. Étape : {{ passage_litellm_essai_rate }}"
+  when: passage_litellm_essai_rate is defined
