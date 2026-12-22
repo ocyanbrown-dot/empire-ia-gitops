@@ -1,6 +1,9 @@
 ---
 hashicorp_depot: https://apt.releases.hashicorp.com
 nomad_utilisateur_calcul: calcul
+# [R-18] Délai du drain sur batterie (portables serveurs) : le batch en cours a ce temps pour finir avant que le nœud
+# cesse d'être éligible ; mêmes 15 min que le portable Windows (roles/portable_windows, portable_pause_delai).
+nomad_pause_delai: 15m
 # Plugins CNI officiels (containernetworking/plugins) : prérequis du réseau « bridge » de Nomad, posés seulement là où
 # Docker tourne (voir tasks/main.yml). Binaires officiels, pas de pièce maison ([F-22]). Empreinte sha256 du .tgz amd64.
 nomad_cni_version: v1.6.2

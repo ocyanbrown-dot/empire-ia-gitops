@@ -5,6 +5,12 @@
     daemon_reload: true
   become: true
 
+# [R-18] La règle udev du drain batterie/secteur n'est relue qu'après rechargement des règles udev.
+- name: Recharger les regles udev
+  ansible.builtin.command: udevadm control --reload-rules
+  changed_when: true
+  become: true
+
 # Nomad ne fingerprinte les plugins CNI qu'à son démarrage : on le relance seulement quand l'extraction a changé /opt/cni/bin.
 - name: Nomad relancé pour les plugins CNI
   ansible.builtin.systemd_service:
