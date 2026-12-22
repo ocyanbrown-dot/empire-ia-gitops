@@ -80,6 +80,7 @@ cAdvisor trouvé par Prometheus (module 583, 19/12 06:30Z) :
 |---|---|---|---|---|---|---|---|---|---|---|
 | V1 | mesures de cAdvisor sans nom de machine (seulement l'identifiant du nœud Nomad) | la découverte Nomad ne donne pas le nom du client | Prometheus 3.17.0 (nomad_sd_configs) | oui : les règles par machine le lisent | 2 | 5 | 1 | étiquette de service machine=${node.unique.name} reprise par une règle de relabel du job nomad-services ; essai le 19/12 06:29Z (Prometheus 3.17.0, Nomad 1.10.5 en mode dev) : machine posée | tests/test_cadvisor_nomad.py | essai |
 | V2 | « query processing would load too many samples » sur la fenêtre de 3 jours | forme « 1 - a / b » dans une sous-requête [3d:1m] | promtool 3.17.0 | oui dans l'objectif de cAdvisor | 2 | 5 | 2 | écrit « (collectés - mesurés) / collectés » | outils/tests_prometheus/sloth_cadvisor.yml | essai promtool |
+| V3 | Alertes éteintes puis rallumées comme nouvelles sans nouvelle panne | collecte node de la tour à 10,00 s, délai par défaut 10 s : up = 0, séries perdues | toutes | oui : 11 % des collectes en échec sur 1 h le 22/12 | 2 | 4 | 2 | scrape_timeout: 25s sur le job node | tests/test_collecte_node_delai.py | mesuré dans Prometheus le 22/12, issue 717 |
 
 ## Job Nomad gatus-fonctions (fiches 55 et 108), écrit le 20/12
 
