@@ -614,7 +614,7 @@ remplaçant.
 | 51 | semantic-router (routeur_semantique.py) | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | - | - |
 | 169 | agentgateway | RÉPOND | sonde SLO | 24 | porte LLM (voie Claude à prouver) |
 | 23 | LiteLLM proxy (port 5798, service litellm-glm) | RÉPOND | sonde SLO, canari | 103, 169 | porte LLM (voie Claude à prouver) |
-| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | DÉCIDÉ | installation, démarrage, sonde santé, sonde SLO, canari | 23 | porte LLM (voie Claude à prouver) |
+| 103 | Cache exact LiteLLM (Redis, conteneur redis-cache) | RETIRÉ (consolidé, fiche 52) | installation, démarrage, sonde santé, sonde SLO, canari | 23 | porte LLM (voie Claude à prouver) |
 | 52 | LiteLLM router par coût + cache redis-semantic | RÉPOND | sonde SLO, canari | 23, 103, 169 | porte LLM (voie Claude à prouver) |
 | 27 | Porte 5799 : liste d'appelants + coupe-circuit | RÉPOND | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 24, 169 | porte LLM (voie Claude à prouver) |
 | 118 | Alias de modèles LiteLLM = point unique de bascule de moteur | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | 169, 327 | porte LLM (voie Claude à prouver) |
