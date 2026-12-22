@@ -83,6 +83,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | @modelcontextprotocol/inspector | nomad/jobs/prometheus-mcp-canari.nomad.hcl (local inspector_version) | npm | tour ou portable (job Nomad périodique, 19/12) | oui | regex des jobs Nomad, version exacte |
 | smallstep/step-cli | nomad/jobs/canari-route.nomad.hcl (image du canari de la route naturelle) | docker | tour ou portable (job Nomad périodique, 20/12) | oui | empreinte figée (issue #635) |
 | openbao/openbao | nomad/jobs/openbao.nomad.hcl, canari-openbao.nomad.hcl (coffre des secrets et ses canaris) | docker | tour (volume openbao-donnees) ; canaris tour ou portable (20/12) | oui | empreinte figée (issue #643) |
+| binwiederhier/ntfy | nomad/jobs/ntfy.nomad.hcl (local.ntfy_image) | docker | vps | oui | image qui garde des données (messages, comptes) : montée approuvée à la main |
 | falkordb/falkordb | roles/graphiti_tour/defaults/main.yml (graphiti_tour_image_falkordb) | docker | tour | oui (**avant : non**) | un commentaire séparait la ligne « # renovate: » de la valeur ; image qui garde des données : montée approuvée à la main |
 | ghcr.io/berriai/litellm | nomad/jobs/porte-litellm.nomad.hcl (locals, litellm_image) | docker | VPS (job Nomad, 21/12) | oui | regex, étiquette@empreinte |
 | redis | nomad/jobs/porte-litellm.nomad.hcl (locals, redis_image) | docker | VPS (job Nomad, 21/12) | oui | regex ; image qui garde des données : montée approuvée à la main |
