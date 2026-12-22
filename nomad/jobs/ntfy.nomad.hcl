@@ -136,11 +136,12 @@ job "ntfy" {
         change_mode = "restart"
       }
 
-      # Valeurs de départ, PAS des mesures de ntfy : aucune mesure de sa consommation n'est dans ce dépôt.
-      # cpu : ce qui reste des 1400 MHz libres du VPS (lus dans Nomad le 21/12) après porte-litellm (1200).
-      # memory : bornes de verite-alertmanager, l'autre service d'alertes. À régler sur tache_nomad:cpu_mhz:pic_1j.
+      # cpu redimensionné 200 -> 100 le 22/12 : mesuré en direct (docker stats ntfy) 0,28 % de 2 cœurs ≈ 14 MHz. 100 = 7×
+      # le pic observé, cap dur. Les 100 MHz libérés placent gatus sur le VPS (réservations à 2200/2200, plafond 55 % qui
+      # garde Hermes : intouchable ; cAdvisor 400 justifié par ses pics de collecte : intouchable). À régler sur
+      # tache_nomad:cpu_mhz:pic_1j. memory : bornes de verite-alertmanager, l'autre service d'alertes.
       resources {
-        cpu        = 200
+        cpu        = 100
         memory     = 64
         memory_max = 256
       }
