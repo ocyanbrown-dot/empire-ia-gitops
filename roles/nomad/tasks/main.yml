@@ -223,6 +223,8 @@
 
 # Activés au démarrage : WantedBy tire les deux à chaque boot, ConditionACPower n'en laisse tourner qu'un (l'état
 # courant), de sorte qu'un portable démarré sur batterie se draine de lui-même sans attendre un événement udev.
+# En --check, la tâche de copie ci-dessus n'a rien écrit : les unités n'existent pas encore, et systemd_service enabled
+# échoue (« Could not find the requested service »). Sautée en mode check : un passage verifier ou Molecule reste vert.
 - name: Portable Linux, services de drain actives au demarrage
   ansible.builtin.systemd_service:
     name: "{{ item }}"
@@ -232,7 +234,9 @@
   loop:
     - empire-nomad-batterie.service
     - empire-nomad-secteur.service
-  when: nomad_classe == 'portable'
+  when:
+    - nomad_classe == 'portable'
+    - not ansible_check_mode
 
 - name: Portable Linux, regle udev qui declenche le drain au changement d'alimentation (remplace l'arret de l'agent)
   ansible.builtin.copy:
