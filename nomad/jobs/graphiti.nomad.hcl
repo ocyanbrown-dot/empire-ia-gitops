@@ -108,7 +108,11 @@ job "graphiti" {
         cpu_hard_limit = true
         network_mode   = "host"
         # Volume Docker nommé du compose « graphiti » : mêmes données, jamais recréé.
-        volumes = ["graphiti_falkordb_donnees:/var/lib/falkordb/data"]
+        mount {
+          type   = "volume"
+          source = "graphiti_falkordb_donnees"
+          target = "/var/lib/falkordb/data"
+        }
       }
 
       env {
