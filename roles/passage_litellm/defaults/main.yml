@@ -14,6 +14,12 @@ passage_litellm_job_fichier: "{{ playbook_dir }}/nomad/jobs/porte-litellm.nomad.
 passage_litellm_projet: passage
 # Empreinte de la dernière bascule ratée : jamais deux essais avec les mêmes réglages.
 passage_litellm_bascule_ratee: "{{ passage_litellm_dossier }}/bascule_ratee"
+# Copie d'essai du job, lancée à côté de l'ancien compose avant la bascule puis effacée (tasks/essai.yml).
+passage_litellm_essai_nom: essai-porte-litellm
+passage_litellm_essai_port: 4401
+passage_litellm_essai_port_redis: 6391
+passage_litellm_essai_url: "http://{{ passage_litellm_hote }}:{{ passage_litellm_essai_port }}"
+passage_litellm_essai_memoire: 2500   # Mio libres exigés : 1856 au plus pour la copie (memory_max), le reste en marge
 passage_litellm_delai: 10   # secondes entre deux lectures
 
 # Le proxy n'écoute que sur le bouclage du VPS. Clé maîtresse seulement (les clés virtuelles de LiteLLM exigent

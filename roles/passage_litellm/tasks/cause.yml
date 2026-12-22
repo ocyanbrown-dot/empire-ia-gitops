@@ -1,0 +1,26 @@
+---
+# Cause d'un échec, écrite pour être lue sans accès à Docker : job passage_litellm_cause_job (la porte ou sa copie d'essai).
+- name: Cause relevée (job Nomad, état Docker, fin du journal de la porte)
+  ansible.builtin.shell: |
+    set -o pipefail
+    {
+      echo "Porte LiteLLM pas prête (relevé $(TZ=America/Toronto date '+%Y-%m-%d %H:%M:%S ET'))"
+      echo "Raison : $RAISON"
+      nomad job status -address="$NOMAD" "$JOB" 2>&1 | tail -n 25 || true
+      for c in $(docker ps -aq --filter "name=^/?$PREFIXE(litellm|redis)-"); do
+        docker inspect "$c" --format "$ETAT" 2>&1 || true
+        docker logs --tail 60 "$c" 2>&1 | grep -viE 'bearer|authorization|sk-|secret|password|token' || true
+      done
+    } > "{{ passage_litellm_diagnostic }}"
+  args:
+    executable: /bin/bash
+  environment:
+    RAISON: "{{ passage_litellm_cause_raison }}"
+    NOMAD: "{{ passage_litellm_nomad }}"
+    JOB: "{{ passage_litellm_cause_job }}"
+    PREFIXE: "{{ passage_litellm_cause_job | replace('litellm', '') }}"
+    ETAT: >-
+      {% raw %}== {{.Name}} : {{.State.Status}}, tué faute de mémoire : {{.State.OOMKilled}}, code {{.State.ExitCode}},
+      démarré {{.State.StartedAt}}{% endraw %}
+  changed_when: true
+  failed_when: false

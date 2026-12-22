@@ -76,8 +76,12 @@ exit 0
 FAUX_NOMAD = r"""#!/bin/bash
 echo "nomad $*" >> "$FAUX/appels"
 case "$2" in
+  status) echo statut ;;
   plan) grep -q '^job "porte-litellm"' || exit 255; [ -f "$FAUX/soumis" ] ;;
-  run) touch "$FAUX/soumis" ;;
+  run) cat > "$FAUX/job"
+       if grep -q '^job "essai-porte-litellm"' "$FAUX/job"; then
+         echo "ESSAI ancien=$([ -f "$FAUX/ancien" ] && echo sert)" >> "$FAUX/appels"; cp "$FAUX/job" "$FAUX/essai"
+       else touch "$FAUX/soumis"; fi ;;
 esac
 """
 
@@ -85,8 +89,9 @@ esac
 class Monde:
     """Faux serveur Nomad et fausse porte (même port, comme deux serveurs derrière un chemin)."""
 
-    def __init__(self, faux, marche):
+    def __init__(self, faux, marche, essai=True):
         self.faux, self.marche, self.var, self.ecrits = faux, marche, None, []
+        self.essai, self.var_essai = essai, None
         monde = self
 
         class H(http.server.BaseHTTPRequestHandler):
@@ -102,6 +107,13 @@ class Monde:
                 self.wfile.write(d)
 
             def do_GET(self):
+                # Copie d'essai : chemin /essai (ses propres ports en vrai).
+                if self.path.startswith("/v1/job/essai-"):
+                    return self.rendre(200, [{"ID": "e1", "DesiredStatus": "run", "ClientStatus": "running"}])
+                if self.path == "/essai/health/liveliness":
+                    return self.rendre(200 if monde.var_essai else 503)
+                if self.path == "/essai/cache/ping":
+                    return self.rendre(200, {"status": "healthy" if monde.essai else "unhealthy"})
                 if self.path.startswith("/v1/var/"):
                     return self.rendre(200, {"Items": monde.var}) if monde.var else self.rendre(404)
                 if self.path.endswith("/allocations"):
@@ -114,7 +126,18 @@ class Monde:
                     return self.rendre(200 if ancien or (monde.var and monde.marche) else 503)
                 return self.rendre(404)
 
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                assert self.path == "/essai/v1/messages"
+                self.rendre(401, {"error": "AnthropicException authentication_error"})
+
             def do_PUT(self):
+                if "/essai-" in self.path:
+                    assert (monde.faux / "ancien").exists(), "l'essai tourne à côté de l'ancien compose"
+                    monde.var_essai = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["Items"]
+                    monde.vue_essai = monde.var_essai
+                    return self.rendre(200)
+                assert monde.var_essai is None, "copie d'essai retirée avant la bascule"
                 assert not (monde.faux / "ancien").exists(), "variable posée pendant que l'ancien compose tient les ports"
                 monde.var = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["Items"]
                 monde.ecrits.append("PUT " + self.path)
@@ -122,6 +145,9 @@ class Monde:
 
             def do_DELETE(self):
                 monde.ecrits.append("DELETE " + self.path)
+                if self.path.startswith("/v1/var/") and "/essai-" in self.path:
+                    monde.var_essai = None
+                    return self.rendre(200)
                 if self.path.startswith("/v1/var/"):
                     monde.var = None
                 self.rendre(200)
@@ -131,7 +157,7 @@ class Monde:
         self.url = "http://127.0.0.1:%d" % self.srv.server_port
 
 
-def jouer(tmp_path, monde, config="a"):
+def jouer(tmp_path, monde, config="a", memoire=1):
     env = tmp_path / "cles"
     env.mkdir(exist_ok=True)
     (env / "redis").write_text("REDIS_PASSWORD=mdp\n")
@@ -140,6 +166,8 @@ def jouer(tmp_path, monde, config="a"):
     v = dict(yaml.safe_load(_lire(os.path.join(ROLE, "defaults/main.yml"))))
     v.update(passage_litellm_env_redis=str(env / "redis"), passage_litellm_env_cle=str(env / "cle"),
              passage_litellm_env_langfuse=str(env / "langfuse"), passage_litellm_nomad=monde.url, passage_litellm_url=monde.url,
+             passage_litellm_essai_url=monde.url + "/essai", passage_litellm_entete_cle="Bearer sk-essai",
+             passage_litellm_essai_memoire=memoire,
              passage_litellm_job_fichier=JOB, passage_litellm_bascule_ratee=str(tmp_path / "ratee"),
              passage_litellm_diagnostic=str(tmp_path / "cause.txt"), passage_litellm_delai=0, passage_litellm_cache_ttl=config)
     bloc = {"block": [{"ansible.builtin.import_tasks": os.path.join(ROLE, "tasks/bascule.yml")}],
@@ -179,12 +207,20 @@ def test_bascule_ancien_arrete_puis_nomad_sert(tmp_path, machine):
     assert monde.var["LITELLM_MASTER_KEY"] == "sk-essai" and monde.var["REDIS_PASSWORD"] == "mdp"
     assert "canari-cache" in monde.var["config_yaml"]
     appels = (machine / "appels").read_text()
-    assert -1 < appels.index("nomad job run") < appels.index("stop "), "job soumis avant l'arrêt de l'ancien compose"
+    assert -1 < appels.index("ESSAI") < appels.rindex("nomad job run") < appels.index("stop "), "job soumis avant l'arrêt de l'ancien compose"
+    assert "ESSAI ancien=sert" in appels, "la copie est lancée pendant que l'ancien compose sert"
+    essai = (machine / "essai").read_text()
+    assert '"--port", "4401"' in essai and "--port 6391" in essai and 'REDIS_PORT    = "6391"' in essai
+    assert "4000" not in essai and "6390" not in essai and 'nomad/jobs/porte-litellm"' not in essai
+    assert re.findall(r"@sha256:\w+", essai) == re.findall(r"@sha256:\w+", _lire(JOB)), "mêmes images"
+    assert monde.vue_essai["LANGFUSE_SECRET_KEY"] == "essai", "la copie n'écrit pas dans les vraies traces"
+    assert monde.vue_essai["config_yaml"] == monde.var["config_yaml"]
+    assert "DELETE /v1/job/essai-porte-litellm?purge=true" in monde.ecrits
     assert " rm" not in appels and "\nrm" not in appels, "l'ancien conteneur est gardé pour le retour"
     # Deuxième passage : rien n'est reposé, rien n'est arrêté.
     n = len(monde.ecrits)
     assert jouer(tmp_path, monde)["echec"] == "" and len(monde.ecrits) == n
-    assert (machine / "appels").read_text().count("nomad job run") == 1
+    assert (machine / "appels").read_text().count("nomad job run") == 2, "un essai, une soumission, plus rien au 2e passage"
     # Réglage changé : variable reposée.
     jouer(tmp_path, monde, config="b")
     assert len(monde.ecrits) == n + 1
@@ -204,3 +240,17 @@ def test_bascule_ratee_ancien_compose_reprend_et_pas_de_deuxieme_essai(tmp_path,
     # Un réglage changé permet un nouvel essai.
     monde.marche = True
     assert jouer(tmp_path, monde, config="b")["echec"] == ""
+
+
+def test_essai_rate_ou_sans_memoire_ne_coupe_rien(tmp_path, machine):
+    monde = Monde(machine, marche=True, essai=False)
+    fin = jouer(tmp_path, monde)
+    assert "Essai raté" in fin["echec"] and "cache unhealthy" in fin["echec"] and fin["pret"] is True
+    appels = (machine / "appels").read_text()
+    assert "stop " not in appels and (machine / "ancien").exists() and monde.var is None and monde.var_essai is None
+    assert "DELETE /v1/job/essai-porte-litellm?purge=true" in monde.ecrits
+    assert "DELETE /v1/job/porte-litellm" not in monde.ecrits
+    assert "Essai 2 sur 3" in (tmp_path / "cause.txt").read_text()
+    avant = appels.count("nomad job run")
+    fin = jouer(tmp_path, monde, memoire=10**9)
+    assert "Essai pas lancé" in fin["echec"] and (machine / "appels").read_text().count("nomad job run") == avant
