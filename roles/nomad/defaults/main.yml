@@ -1,6 +1,10 @@
 ---
 hashicorp_depot: https://apt.releases.hashicorp.com
 nomad_utilisateur_calcul: calcul
+# Plugins CNI officiels (containernetworking/plugins) : prérequis du réseau « bridge » de Nomad, posés seulement là où
+# Docker tourne (voir tasks/main.yml). Binaires officiels, pas de pièce maison ([F-22]). Empreinte sha256 du .tgz amd64.
+nomad_cni_version: v1.6.2
+nomad_cni_sha256_amd64: b8e811578fb66023f90d2e238d80cec3bdfca4b44049af74c374d4fae0f9c090
 # [R-18] [F-26] Plafonds CPU d'Ocyan (18/12 19:23Z, 19/12 03:26Z « Nomad, il devrait être autonome. Puis respecter les
 # limites ») : une seule source, eau_plafonds_pct de roles/eau/defaults/main.yml, lue ici par lookup, jamais recopiée.
 # Pas dans group_vars : un changement de group_vars rejoue tous les plays root du VPS et de la tour ([F-13], [R-06]).
