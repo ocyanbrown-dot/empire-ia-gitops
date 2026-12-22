@@ -4057,7 +4057,8 @@
      "copies": 1
     },
     "remontee": "1h"
-   }
+   },
+   "retire": "Ocyan 22/12 (session de bascule Nomad) : choix « le retirer ». Le conteneur autonome redis-cache (127.0.0.1:6379) était vide, sans client ni persistance, supplanté par le cache Redis exact du job Nomad porte-litellm (sidecar porte-redis, 127.0.0.1:6390 ; fiche 52, canari-cache). Conteneur arrêté et gardé pour retour, rien effacé. La fiche notait déjà « le cache Redis de LiteLLM devait partir avec LiteLLM (Ocyan « à quoi bon ») »."
   },
   {
    "numero": 104,
