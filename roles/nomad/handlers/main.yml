@@ -4,3 +4,10 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
   become: true
+
+# Nomad ne fingerprinte les plugins CNI qu'à son démarrage : on le relance seulement quand l'extraction a changé /opt/cni/bin.
+- name: Nomad relancé pour les plugins CNI
+  ansible.builtin.systemd_service:
+    name: nomad
+    state: restarted
+  become: true
