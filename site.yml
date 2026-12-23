@@ -1010,6 +1010,10 @@
     - name: Conftest, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_conftest_jeton.yml
 
+    # Module 347 lychee : jeton Gatus du canari canari-lychee dans sa variable Nomad (taches/canari_lychee_jeton.yml).
+    - name: Lychee, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_lychee_jeton.yml
+
     # Volume hôte dynamique des données de PostgreSQL (nomad/volumes/backstage-postgres.volume.hcl) : créé seulement
     # s'il n'existe pas (une 2e création est refusée par Nomad, « 1 nodes had existing volume »). Jamais supprimé.
     - name: Volumes hôtes de Nomad (lecture)

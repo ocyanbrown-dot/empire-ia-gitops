@@ -12968,7 +12968,7 @@
    "cle_sonde": "lychee",
    "type": "garde",
    "objectif": "100 % des PR vérifiées par lychee, et 0 lien mort fusionné sur main.",
-   "sli_requete": "sonde à poser : barriere-lychee : lit l'API GitHub (runs du workflow barrieres.yml) : conclusion de l'étape « Aucun lien mort » du dernier run sur main, et nombre de PR fusionnées sans ce run",
+   "sli_requete": "gatus_results_endpoint_success{name=\"barriere-lychee\"} : sonde Gatus qui lit l'API GitHub Actions (runs de barrieres.yml sur main) ; verte (1) seulement si l'étape « Aucun lien mort » du dernier run a conclu vert (0 lien mort fusionné sur main). Erreur = part du temps où la barrière est rouge (SLO lychee-travail, Sloth). Série live et verte.",
    "slo_seuil": "0 lien mort sur main ; 0 PR fusionnée sans la barrière",
    "fenetre": "7 jours glissants",
    "verificateur": "Gatus, sonde externe barriere-lychee (lit l'API de GitHub)",
@@ -13011,7 +13011,9 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"lychee-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"lychee-temoin\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }

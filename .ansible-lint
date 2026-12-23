@@ -12,3 +12,7 @@ exclude_paths:
   - policy/
   # Échantillons fixes de la barrière, dont un volontairement fautif ([R-28], issue #697) ; ci/verifs.sh les joue à part.
   - ci/echantillons/
+  # slo/ : objectifs au format natif de Sloth (prometheus/v1), validés par sloth + promtool, pas des fichiers Ansible.
+  - slo/
+  # outils/tests_prometheus/ : tests unitaires promtool (rule_files/tests/exp_alerts), joués par promtool, pas Ansible.
+  - outils/tests_prometheus/
