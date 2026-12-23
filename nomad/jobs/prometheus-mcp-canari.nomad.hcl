@@ -64,9 +64,12 @@ job "prometheus-mcp-canari" {
                 "--method", "tools/call", "--tool-name", "build_info"]
       }
 
+      # 23/12 02:30Z : à 256 Mo, chaque exécution était tuée faute de mémoire (nomad_client_allocs_oom_killed = 1, issue
+      # #730). La réserve reste 256 (placement inchangé) ; memory_max laisse npx et l'Inspector monter à 512.
       resources {
-        cpu    = 200
-        memory = 256
+        cpu        = 200
+        memory     = 256
+        memory_max = 512
       }
 
       # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité

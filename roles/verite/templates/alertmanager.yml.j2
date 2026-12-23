@@ -48,8 +48,9 @@ route:
       repeat_interval: 24h
       # Alertes GitOps : en feu tant qu'ansible-pull est arrêté ([D-29]). Dans le groupe commun, chaque alerte nouvelle
       # les renvoyait à Hermes comme nouvelles (issue #724). Sous-route = groupe à part ; récepteur et délais hérités.
+      # AucuneAvanceeDepuis1h lit le dernier commit appliqué par ansible-pull : même arrêt, même groupe (issue #730).
       routes:
-        - matchers: ['alertname=~"Gitops.*|SloBudgetAnsiblePull.*"']
+        - matchers: ['alertname=~"Gitops.*|SloBudgetAnsiblePull.*|AucuneAvanceeDepuis1h"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
