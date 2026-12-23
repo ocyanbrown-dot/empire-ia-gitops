@@ -12,4 +12,10 @@ nomad_pool: default
 nomad_machine: portables_ubuntu
 # Inscription par la porte publique (hors du WireGuard). Tous les flags à chaque passage, jamais l'authkey ni les tags
 # (artis3n#30, README ; docs/erreurs_connues/headscale_serveur.md ligne 14).
+# Docker Engine pour le pilote docker de Nomad sur les quatre portables Ubuntu (comme portable_linux, host_vars).
+# Posé en direct le 23/12 (docker-ce 29.10.2, dépôt apt officiel de Docker, suite resolute), puis codifié ici pour que
+# le rôle nomad gère le démon (daemon.json : journaux 3x10 Mo, cache de build 2 Go) et que la tâche CNI suive (gatée sur
+# dockerd présent) : les portables deviennent éligibles aux jobs en réseau bridge. Sert [F-03] (l'eau : chaque machine
+# porte sa part de capacité ; avant, seule la tour pouvait héberger un job bridge). Plafond CPU 90 % inchangé ([F-18]).
+nomad_docker: true
 tailscale_args: "--login-server={{ maillage_url_public }} --hostname={{ maillage_nom | default(inventory_hostname) }}"
