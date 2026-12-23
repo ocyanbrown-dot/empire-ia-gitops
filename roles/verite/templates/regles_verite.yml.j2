@@ -32,11 +32,16 @@ groups:
         expr: >-
           100 * (1 - sum by (machine) (node_memory_SwapFree_bytes) / sum by (machine) (node_memory_SwapTotal_bytes > 0))
           or 100 * (1 - sum by (machine) (windows_pagefile_free_bytes) / sum by (machine) (windows_pagefile_limit_bytes > 0))
+      # 23/12 (issue 730) : montages en lecture seule et partages réseau (nfs, 9p) écartés, ce n'est pas le disque de la
+      # machine. Une cible node-exporter sans étiquette machine porte son adresse, sauf si la même adresse est déjà nommée.
       - record: machine:disque_libre:pourcent
         expr: >-
-          min by (machine) (100 * node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}
-          / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"})
+          min by (machine) (100 * node_filesystem_avail_bytes{machine!="",fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}
+          / node_filesystem_size_bytes unless node_filesystem_readonly == 1)
           or min by (machine) (100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes{volume=~"[A-Z]:"})
+          or min by (machine) (label_replace((100 * node_filesystem_avail_bytes{machine="",fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}
+          / node_filesystem_size_bytes unless node_filesystem_readonly == 1)
+          unless on (instance) node_filesystem_avail_bytes{machine!=""}, "machine", "$1", "instance", "(.*):.*"))
       # 19/12 (Ocyan 16:01Z, swap plein de la tour : « tu vas réglé ça ») : un swap plein n'est pas une panne en soi. Le
       # noyau y laisse les pages froides tant que personne ne les relit, et Docker y envoie les pages de chaque conteneur
       # borné par --memory sans --memory-swap (autant de swap que de mémoire, docs Docker « resource constraints »).

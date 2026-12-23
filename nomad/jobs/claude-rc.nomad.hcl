@@ -500,8 +500,9 @@ job "claude-rc" {
         pid_mode = "host"
       }
 
+      # 23/12 : 20 MHz réservés, 15,7 utilisés en moyenne sur 6 h, pic d'un jour 71 (tache_nomad:cpu_mhz:pic_1j).
       resources {
-        cpu    = 20
+        cpu    = 80
         memory = 64
       }
 
