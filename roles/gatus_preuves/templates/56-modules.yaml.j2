@@ -80,3 +80,7 @@ external-endpoints:
   # éteinte sans décision d'Ocyan) avec le texte du refus lu ; sinon rouge tout de suite avec la raison. 7 h sans
   # battement = rouge.
   - {name: conftest-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 347, lychee : battement du job Nomad canari-lychee (toutes les 6 h, heure de Toronto). success=true seulement
+  # si lychee rend le code 2 sur le lien mort témoin (ci/echantillons/lien_mort.txt, http://127.0.0.1:9/… refusé) ;
+  # sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
+  - {name: lychee-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
