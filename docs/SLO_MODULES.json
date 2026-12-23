@@ -1033,7 +1033,7 @@
    "cle_sonde": "autossh",
    "type": "cadencé",
    "objectif": "99 % des relevés de http://127.0.0.1:4200/api/health faits depuis le VPS répondent 200.",
-   "sli_requete": "sonde à poser : tunnel-prefect-vps : Gatus du VPS lit http://127.0.0.1:4200/api/health chaque minute (200 et corps true) ; en attendant, la sonde prefect-worker-vps passe déjà par ce tunnel.",
+   "sli_requete": "objectif Sloth tunnel-prefect-vps-travail (slo/tunnel-prefect-vps.yaml) : part du temps où la sonde Gatus tunnel-prefect-vps (VPS, HTTP chaque minute sur http://127.0.0.1:4200/api/health à travers le tunnel autossh de la tour) est verte ; erreur = part du temps où elle est rouge. Sonde absente = objectif illisible (règle 3), jamais vert par défaut.",
    "slo_seuil": "0.99",
    "fenetre": "7 jours glissants, lu sur 5 minutes",
    "verificateur": "Gatus du VPS, sonde tunnel-prefect-vps (à poser) ; aujourd'hui prefect-worker-vps passe par le même tunnel",
