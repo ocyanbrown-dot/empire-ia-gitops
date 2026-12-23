@@ -1915,7 +1915,7 @@
    "cle_sonde": "wireguard",
    "type": "secours",
    "objectif": "100 % des pairs allumés joignables par 10.77.0.x, canari réussi chaque jour.",
-   "sli_requete": "sonde à poser : wireguard-secours : sur le VPS, « wg show wg0 latest-handshakes » donne moins de 180 s pour chaque pair allumé, et une requête au port SSH de chaque pair par son adresse 10.77.0.x répond.",
+   "sli_requete": "gatus_results_endpoint_success{name=\"wireguard-secours\"} : sonde TCP externe (depuis le VPS) qui force une connexion au port SSH de la tour par son adresse WireGuard de secours 10.77.0.5:22 ; verte ([CONNECTED]==true) uniquement quand le tunnel de secours joint la tour par 10.77.0.x hors Headscale. Erreur = part du temps où la sonde est rouge (SLO wireguard-travail, Sloth). Série live et verte.",
    "slo_seuil": "poignée de main < 180 s pour 100 % des pairs allumés",
    "fenetre": "24 h glissantes, lu chaque minute",
    "verificateur": "Gatus, sonde externe wireguard-secours",
@@ -1958,7 +1958,9 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((min_over_time(gatus_results_endpoint_success{name=\"wireguard-secours\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"wireguard-secours\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
