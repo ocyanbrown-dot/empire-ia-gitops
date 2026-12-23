@@ -223,3 +223,14 @@ ou quand il est fait (la ligne dit alors « fait le JJ/MM » et la preuve).
    publier ou envoyer en son nom, installer sur son ordinateur personnel, tout ce qui demande son mot de passe ou sa
    connexion. Son approbation ne couvre pas ces étapes. La CI refuse une question déjà tranchée, ou sans une de ces
    limites, dans docs/A_TRANCHER.md (test decision_deja_prise).
+
+33. [R-33] **23/12, hive mind : travailler dans la collectivité, aucun appareil exclu, rien de homemade.**
+   Ocyan 23/12 : « Je t'ordonne à partir de maintenant de travailler dans la collectivité. Aucun appareil ne doit être
+   exclu. Il faut voir l'ensemble comme un tout et non comme des pièces individuelles. [...] C'est un hive mind. Tout est
+   connecté, donc il faut tout utiliser. » Voir le cluster comme UN organisme, jamais « juste la tour / juste le VPS /
+   juste le portable ». Chaque capacité (docker, exec, raw_exec, CNI, maillage) est posée sur chaque nœud qui peut la
+   porter, pour que Nomad place le travail partout (fait 23/12 : CNI 1/8 → 7/8, prouvé par un conteneur bridge réel sur
+   chaque portable). Le nœud Windows participe par son Linux WSL2 (portable_linux, pleine capacité) plus raw_exec natif ;
+   le bridge CNI Linux ne s'applique pas à l'hôte Windows natif, ce n'est pas une exclusion. Rien de homemade : une
+   capacité de flotte (ex. le push GitHub) passe par un mécanisme officiel distribué (gh credential helper posé par le
+   rôle sur les nœuds qui en ont besoin), jamais par une colle à deux machines. Sert [F-03] (l'eau) et [F-06] (homogénéité).
