@@ -1,0 +1,34 @@
+# Gere par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumees.
+# Fiche de la charte : docs/SLO_MODULES.json, module 21 (autossh prefect-tunnel-tour).
+# Charte, niveau 5 condition b : le travail, pas la reponse. Le module 21 EST le tunnel : sa fonction metier est que
+# depuis le VPS, http://127.0.0.1:4200/api/health mene au serveur Prefect de la tour et reponde 200 + corps true.
+# La sonde tunnel-prefect-vps (Gatus du VPS, type HTTP, chaque minute) verifie exactement ce resultat : son vert prouve
+# que l'API Prefect de la tour repond A TRAVERS le tunnel autossh, pas seulement qu'un port TCP est ouvert. Erreur =
+# part du temps ou cette sonde est rouge. Sonde absente = aucune serie = objectif ILLISIBLE (regle 3 de la charte),
+# jamais vert par defaut. Live 23/12 : sonde=1, dispo 7j=99.90% (> 99.0), PromQL de l'objectif validee (err 7j=0.0014).
+version: prometheus/v1
+service: tunnel-prefect-vps
+labels:
+  proprietaire: ocyan
+slos:
+  - name: tunnel-prefect-vps-travail
+    objective: 99.0
+    description: >-
+      Part du temps ou l'API Prefect de la tour repond 200 + corps true depuis le VPS via le tunnel autossh,
+      verifiee chaque minute par Gatus (tunnel-prefect-vps).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"tunnel-prefect-vps"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetTunnelPrefectVpsTravail
+      labels:
+        objectif: tunnel-prefect-vps
+      annotations:
+        summary: 'SLO tunnel-prefect-vps : l''API Prefect de la tour ne repond plus via le tunnel autossh depuis le VPS, le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

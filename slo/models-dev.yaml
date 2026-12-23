@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 333 (models.dev, table des prix des modèles, sans LiteLLM).
+# Travail (pas la liveness) : le battement preuve-models-dev n'est vert que si preuves.sh a vu
+# ~/empire-ia/etat/models_dev.json relu depuis moins de 26 h (find -mmin -1560) — donc la relève quotidienne (06:17)
+# a vraiment réécrit la table des prix (dont glm-5-3-flash-uncensored). Erreur = part du temps où le battement est
+# rouge (relève manquée / table périmée). Sonde absente = aucune série = objectif ILLISIBLE (règle 3), jamais vert.
+version: prometheus/v1
+service: models-dev
+labels:
+  proprietaire: ocyan
+slos:
+  - name: models-dev-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le battement Gatus preuve-models-dev est vert, c.-à-d. où ~/empire-ia/etat/models_dev.json a été
+      relu dans les 26 dernières heures (relève quotidienne réussie, dernière bonne copie gardée).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"preuve-models-dev"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetModelsDevTravail
+      labels:
+        objectif: models-dev
+      annotations:
+        summary: 'SLO models.dev : la table des prix n''a plus été relue dans les 26 h, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

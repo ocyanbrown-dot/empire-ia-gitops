@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 344 (Molecule, test de chaque rôle sur Ubuntu 24.04 neuve).
+# Travail (pas la liveness) : la sonde molecule-barriere lit l'API GitHub Actions (workflow barrieres.yml) et n'est verte
+# que si 100 % des commits de main des 7 derniers jours ont vu leurs tâches Molecule conclure success — donc aucun rôle
+# n'est arrivé sur main sans avoir passé, réappliqué sans changement, sur une machine neuve. Erreur = part du temps où
+# la sonde est rouge (un commit de main sans Molecule vert). Sonde absente = aucune série = objectif ILLISIBLE (règle 3).
+version: prometheus/v1
+service: molecule
+labels:
+  proprietaire: ocyan
+slos:
+  - name: molecule-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la sonde molecule-barriere est verte, c.-à-d. où 100 % des commits de main sur 7 jours glissants
+      ont vu leurs tâches Molecule (barrieres.yml) conclure success, vérifié par Gatus qui lit l'API GitHub.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"molecule-barriere"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetMoleculeTravail
+      labels:
+        objectif: molecule
+      annotations:
+        summary: 'SLO Molecule : un commit de main est arrivé sans Molecule vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

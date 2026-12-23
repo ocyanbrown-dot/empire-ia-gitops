@@ -1,0 +1,33 @@
+# Gere par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 331 (atop + atopacctd). Charte niveau 5 condition b : le travail, pas la reponse.
+# Le TRAVAIL d'atop = ecrire chaque minute une photo des processus sur CHAQUE machine (VPS et tour), sans trou > 3 min
+# (/var/log/atop/atop_<jour> ecrit il y a moins de 3 min). Les sondes Gatus preuve-atop-vps et preuve-atop-tour ne sont
+# vertes que dans ce cas. On mesure le MIN des deux : une photo manquante sur l'une OU l'autre machine brule le budget.
+# Verifie live 23/12 (Prometheus 100.64.0.2:9095) : les deux sondes = 1, min_over_time[20m] = 1, error_ratio = 0.
+# Sonde absente = aucune serie = objectif ILLISIBLE (regle 3 de la charte), jamais vert par defaut.
+version: prometheus/v1
+service: atop
+labels:
+  proprietaire: ocyan
+slos:
+  - name: atop-travail
+    objective: 99.0
+    description: >-
+      Part du temps ou atop a ecrit une photo des processus il y a moins de 3 min SUR CHAQUE machine (VPS et tour),
+      mesuree par les battements Gatus preuve-atop-vps et preuve-atop-tour (min des deux).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"preuve-atop-vps|preuve-atop-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAtopTravail
+      labels:
+        objectif: atop
+      annotations:
+        summary: 'SLO atop : une photo des processus manque (trou > 3 min) sur le VPS ou la tour, le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

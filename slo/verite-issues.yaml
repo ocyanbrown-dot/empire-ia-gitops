@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 582 (alertmanager-to-github, job Nomad verite-issues).
+# Travail (charte niveau 5 b : le travail, pas la réponse) = il tient une issue ouverte par module sous EN SERVICE et la
+# ferme à EN SERVICE, en passant par l'API GitHub SANS appel en échec. SLI posé sur le VRAI compteur du service (pas la
+# liveness) : github_api_requests_total{job="verite-issues"} = part des appels à l'API GitHub réussis (statut 200 ou 201)
+# sur tous les appels. Erreur = appels dont le statut n'est ni 200 ni 201. total > 0 garde l'objectif lisible (jamais de
+# NaN quand une fenêtre n'a pas d'appel, slok/sloth #231, [R-20]). Seuil 0.99 de la fiche -> objective 99.0.
+version: prometheus/v1
+service: verite-issues
+labels:
+  proprietaire: ocyan
+slos:
+  - name: verite-issues-travail
+    objective: 99.0
+    description: >-
+      Part des appels de verite-issues à l'API GitHub (ouverture et fermeture d'issues des modules) qui réussissent
+      (statut 200 ou 201), comptés par Prometheus sur la mesure du service (github_api_requests_total).
+    sli:
+      events:
+        error_query: >-
+          (sum(increase(github_api_requests_total{job="verite-issues",status!~"20(0|1)"}[{{.window}}])) or vector(0))
+        total_query: >-
+          sum(increase(github_api_requests_total{job="verite-issues"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetVeriteIssuesTravail
+      labels:
+        objectif: verite-issues
+      annotations:
+        summary: 'SLO verite-issues : trop d''appels à l''API GitHub en échec, les issues des modules ne suivent plus, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

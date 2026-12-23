@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 46 (aide, timer hebdomadaire plafonné Nice 19 / CPUQuota 10 %).
+# Travail (pas la simple liveness) : le battement Gatus preuve-aide-rapport n'est poussé QUE si
+# /var/lib/empire-ia/aide_dernier.json dit resultat = success avec un fin_epoch récent, et le même fichier
+# donne cpu_s et duree_s pour vérifier le plafond (cpu_s <= 10 % de duree_s). La sonde verte prouve donc
+# qu'un passage d'aide a réellement comparé les fichiers du VPS à sa base, écrit un rapport réussi et respecté
+# le plafond CPU dans la fenêtre : c'est la fonction métier, pas un simple « processus vivant ».
+# Erreur = part du temps où le battement preuve-aide-rapport est rouge (passage manquant, échoué ou hors plafond).
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: aide
+labels:
+  proprietaire: ocyan
+slos:
+  - name: aide-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le dernier passage d'aide a réussi dans la fenêtre sous 10 % du processeur (resultat=success,
+      cpu_s <= 10 % de duree_s), signalé par le battement preuve-aide-rapport via Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="preuve-aide-rapport"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAideTravail
+      labels:
+        objectif: aide
+      annotations:
+        summary: 'SLO aide : plus de passage d''aide réussi dans la fenêtre ou dépassement du plafond CPU 10 %, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

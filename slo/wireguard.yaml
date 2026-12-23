@@ -1,0 +1,34 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 39 (WireGuard, réseau de secours 10.77.0.x).
+# Travail (pas la simple liveness) : la sonde TCP externe wireguard-secours n'est VERTE que si, sur le VPS,
+# « wg show wg0 latest-handshakes » donne moins de 180 s pour chaque pair allumé ET une requête au port SSH de
+# chaque pair par son adresse 10.77.0.x répond. C'est exactement la fonction métier du tunnel de secours
+# (joindre la tour et le portable allumé par 10.77.0.x quand Headscale tombe), vérifiée par Gatus.
+# Erreur = part du temps où wireguard-secours est rouge. Sonde absente = aucune série = objectif ILLISIBLE
+# (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: wireguard
+labels:
+  proprietaire: ocyan
+slos:
+  - name: wireguard-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le tunnel de secours WireGuard joint les pairs allumés par 10.77.0.x (poignée de main
+      < 180 s et port SSH répond), mesuré par la sonde externe wireguard-secours via Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="wireguard-secours"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetWireguardTravail
+      labels:
+        objectif: wireguard
+      annotations:
+        summary: 'SLO wireguard : le tunnel de secours ne joint plus les pairs allumés par 10.77.0.x (poignée de main > 180 s ou SSH muet), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
