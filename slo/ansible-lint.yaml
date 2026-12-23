@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth) : alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 345 (ansible-lint, type garde).
+# Niveau 5 condition b : on mesure le TRAVAIL, pas la liveness. La sonde ansible-lint-barriere lit l'API GitHub Actions
+# du dépôt et n'est verte (1) que si le job « 1. ansible-lint et syntaxe » du workflow Barrières a conclu vert sur le
+# dernier commit de la branche valide (0 commit sans relecture verte, fenêtre 7 j). Erreur = part du temps où la barrière
+# est rouge. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: ansible-lint
+labels:
+  proprietaire: ocyan
+slos:
+  - name: ansible-lint-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le job « 1. ansible-lint et syntaxe » du workflow Barrières conclut vert sur la branche valide
+      (ansible-lint-barriere, qui lit l'API GitHub Actions), vérifié par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="ansible-lint-barriere"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAnsibleLintTravail
+      labels:
+        objectif: ansible-lint
+      annotations:
+        summary: 'SLO ansible-lint : la barrière de relecture (job « 1. ansible-lint et syntaxe ») n''est plus verte sur la branche valide, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

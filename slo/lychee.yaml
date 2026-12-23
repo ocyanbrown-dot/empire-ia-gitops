@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth) : alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 347 (lychee, type garde).
+# Niveau 5 condition b : on mesure le TRAVAIL, pas la liveness. La sonde barriere-lychee lit l'API GitHub Actions
+# (runs de barrieres.yml) et n'est verte (1) que si l'étape « Aucun lien mort » du dernier run sur main a conclu vert
+# (0 lien mort fusionné sur main, fenêtre 7 j). Erreur = part du temps où la barrière est rouge. Sonde absente = aucune
+# série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: lychee
+labels:
+  proprietaire: ocyan
+slos:
+  - name: lychee-travail
+    objective: 99.0
+    description: >-
+      Part du temps où l'étape « Aucun lien mort » du workflow Barrières (barrieres.yml) conclut vert sur main
+      (barriere-lychee, qui lit l'API GitHub), vérifié par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="barriere-lychee"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetLycheeTravail
+      labels:
+        objectif: lychee
+      annotations:
+        summary: 'SLO lychee : la barrière de vérification des liens (« Aucun lien mort ») n''est plus verte sur main, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

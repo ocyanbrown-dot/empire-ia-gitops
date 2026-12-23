@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 115 (Découverte de services native de Nomad, provider nomad).
+# Le travail de la découverte : chaque service déclaré dans les jobs Nomad est inscrit au catalogue de Nomad
+# (serveur 100.64.0.2:4646, /v1/services et /v1/service/<nom>) avec ses contrôles de santé en passing. Mesuré de
+# l'extérieur par la sonde Gatus nomad-services, lue par le Prometheus de la tour (vérificateur indépendant).
+# Erreur = part du temps où la sonde est rouge (un service déclaré manquant au catalogue ou un contrôle critique).
+# Sonde absente = aucune série = objectif ILLISIBLE (charte règle 3), jamais vert par défaut (min()+avg_over_time).
+version: prometheus/v1
+service: nomad-decouverte
+labels:
+  proprietaire: ocyan
+slos:
+  - name: nomad-decouverte-travail
+    objective: 99.0
+    description: >-
+      Part du temps où tous les services déclarés dans les jobs Nomad sont inscrits au catalogue de Nomad avec
+      leurs contrôles de santé au vert (sonde Gatus nomad-services), vérifié par Prometheus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"nomad-services"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetNomadDecouverteTravail
+      labels:
+        objectif: nomad-decouverte
+      annotations:
+        summary: 'SLO découverte Nomad : un service déclaré n''est plus inscrit ou un contrôle est critique, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

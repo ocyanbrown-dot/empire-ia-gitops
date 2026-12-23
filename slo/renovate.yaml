@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 98 (Renovate, application GitHub Mend Renovate).
+# Travail (pas la liveness) : le battement Gatus preuve-renovate-tableau n'est vert que si le tableau de Renovate
+# (issue #2 de ocyanbrown-dot/empire-ia-gitops) a été relu il y a moins de 26 h ET qu'aucune PR de renovate[bot]
+# n'est ouverte depuis plus de 7 jours (fiche 98 : sli_requete, slo_seuil). Mesurer cette sonde = mesurer le métier
+# de Renovate (chaque version figée reçoit une PR liée à l'issue #2 et rien ne pourrit). Erreur = part du temps où la
+# sonde est rouge. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: renovate
+labels:
+  proprietaire: ocyan
+slos:
+  - name: renovate-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le battement Gatus preuve-renovate-tableau est vert : tableau de Renovate (issue #2) relu depuis
+      moins de 26 h et aucune PR de renovate[bot] ouverte depuis plus de 7 jours.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"preuve-renovate-tableau"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRenovateTravail
+      labels:
+        objectif: renovate
+      annotations:
+        summary: 'SLO Renovate : le tableau (issue #2) n''est plus relu à temps ou une PR traîne depuis plus de 7 jours, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

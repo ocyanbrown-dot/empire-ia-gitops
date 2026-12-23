@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 9 (gitleaks).
+# Travail (pas la réponse) : à chaque battement de 20 min le rôle etat_runtime ajoute un faux jeton AWS (AKIA...) à
+# l'index d'un dépôt de test et lance « gitleaks git --staged » ; le code de sortie est écrit dans
+# empire_gitleaks_canari_rc (textfile node_exporter du VPS), l'instant dans empire_gitleaks_canari_horodatage. Le SLI
+# mesure le VRAI métier : rc == 1 (gitleaks a REFUSÉ le canari) ET battement frais (âge < 3600 s = « mesure de moins
+# de 1 h » du seuil). Si gitleaks laissait passer le secret rc vaudrait 0 → erreur ; si le pousseur meurt l'âge
+# dépasse 3600 → erreur. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par
+# défaut. Seuil de la fiche (refus à chaque battement) = strict ; budget page/ticket calé à 99.0 comme les objectifs
+# frères (conftest, claude-rc). Vérificateur = Prometheus de la tour lisant node_exporter du VPS, jamais gitleaks.
+version: prometheus/v1
+service: gitleaks
+labels:
+  proprietaire: ocyan
+slos:
+  - name: gitleaks-travail
+    objective: 99.0
+    description: >-
+      Part des battements où le faux secret canari est refusé par gitleaks (empire_gitleaks_canari_rc == 1) et où le
+      battement est frais (âge < 1 h), lu par Prometheus sur le collecteur textfile de node_exporter du VPS.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_gitleaks_canari_rc == bool 1) * ((time() - empire_gitleaks_canari_horodatage) < bool 3600)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetGitleaksTravail
+      labels:
+        objectif: gitleaks
+      annotations:
+        summary: 'SLO gitleaks : le faux secret canari n''est plus refusé (ou le battement est périmé), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
