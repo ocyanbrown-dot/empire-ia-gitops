@@ -29,6 +29,9 @@ scrape_configs:
         refresh_interval: 30s
     relabel_configs:
       - {source_labels: [__meta_nomad_tags], regex: ".*,prometheus,.*", action: keep}
+      # 23/12 (issue 730) : la tour et le VPS sont déjà lus par le job node (verite_machines). Lus deux fois, node_exporter
+      # atteignait sa part de CPU sur la tour.
+      - {source_labels: [__meta_nomad_service, __address__], regex: 'node-exporter;({{ verite_machines.values() | map('regex_escape') | join('|') }})', action: drop}
       - {source_labels: [__meta_nomad_service], target_label: job}
       - {source_labels: [__meta_nomad_node_id], target_label: nomad_noeud}
       # Nom de la machine (vps, tour, portable_linux) donné par le service lui-même (étiquette machine=<nom du client
