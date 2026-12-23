@@ -14,10 +14,12 @@ slos:
       events:
         # Le compteur d'échecs n'existe qu'après le premier échec : « or vector(0) » donne 0 échec avant. Une fenêtre
         # sans appel n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        # Prometheus lit la durée des appels en histogramme natif : la série « _count » n'existe pas, le nombre d'appels
+        # se lit avec histogram_count (22/12, issue #706).
         error_query: >-
           (sum(increase(prom_mcp_tool_calls_failed_total{job="prometheus-mcp"}[{{.window}}])) or vector(0))
         total_query: >-
-          sum(increase(prom_mcp_tool_call_duration_seconds_count{job="prometheus-mcp"}[{{.window}}])) > 0
+          sum(histogram_count(increase(prom_mcp_tool_call_duration_seconds{job="prometheus-mcp"}[{{.window}}]))) > 0
     alerting:
       name: SloBudgetPrometheusMcpOutilsReussis
       labels:
