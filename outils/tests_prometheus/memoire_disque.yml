@@ -45,3 +45,40 @@ tests:
         exp_alerts:
           - exp_labels: {machine: vps, severity: page, objectif: disque}
             exp_annotations: {summary: "vps : il reste 8 % de disque."}
+  # 23/12 (issue 730) : 0 % sans machine = montage WSL en lecture seule ; partage de la tour compté comme disque des portables.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.1:9100",machine="vps",fstype="ext4",mountpoint="/"}'
+        values: '8x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.1:9100",machine="vps",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.1:9100",fstype="ext4",mountpoint="/"}'
+        values: '8x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.1:9100",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.3:9100",fstype="ext4",mountpoint="/"}'
+        values: '92x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.3:9100",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.3:9100",fstype="ext4",mountpoint="/usr/src/entetes"}'
+        values: '0x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.3:9100",fstype="ext4",mountpoint="/usr/src/entetes"}'
+        values: '100x30'
+      - series: 'node_filesystem_readonly{instance="100.64.0.3:9100",fstype="ext4",mountpoint="/usr/src/entetes"}'
+        values: '1x30'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.4:9100",fstype="nfs4",mountpoint="/srv/travail"}'
+        values: '5x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.4:9100",fstype="nfs4",mountpoint="/srv/travail"}'
+        values: '100x30'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.4:9100",fstype="ext4",mountpoint="/"}'
+        values: '6x30'
+      - series: 'node_filesystem_size_bytes{instance="100.64.0.4:9100",fstype="ext4",mountpoint="/"}'
+        values: '100x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DisquePresquePlein
+        exp_alerts:
+          - exp_labels: {machine: vps, severity: page, objectif: disque}
+            exp_annotations: {summary: "vps : il reste 8 % de disque."}
+          - exp_labels: {machine: 100.64.0.4, severity: page, objectif: disque}
+            exp_annotations: {summary: "100.64.0.4 : il reste 6 % de disque."}
