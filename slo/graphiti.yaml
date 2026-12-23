@@ -1,0 +1,39 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 364 (Graphiti — mémoire temporelle des faits et des décisions, serveur MCP officiel).
+# Charte des statuts, niveau 4.5/5 condition b : le travail, pas la réponse. La fiche #364 déclare elle-même
+# travail.a_poser = « objectif Sloth sur le résultat mesuré par graphiti-sante, graphiti-preuve » : c'est ce fichier
+# qui le pose, et sans lui Prometheus ne peut pas calculer empire:module:niveau au-delà de 4.0 (sonde verte mais
+# aucun objectif lisible = règle 3 de la charte, jamais 4.5 par défaut).
+#
+# graphiti-preuve (battement Gatus, job canari toutes les 6 h) n'est poussé vert que si, après clear_graph du groupe
+# à part canari-graphiti puis deux add_memory datés T1 et T2, search_memory_facts rend le fait Alpha avec
+# invalid_at = T2 (à un jour près), le fait Beta sans invalid_at, et invalid_at_after=T1 retrouve le fait Alpha.
+# C'est la MISSION même du module (rendre un fait remplacé marqué invalide à la bonne date), donc l'objectif porte
+# sur graphiti-preuve : la liveness (graphiti-sante) est déjà subsumée — la preuve de bout en bout ne peut pas être
+# verte si le service est à terre. Sonde absente = aucune série = objectif ILLISIBLE, jamais vert par défaut.
+version: prometheus/v1
+service: graphiti
+labels:
+  proprietaire: ocyan
+slos:
+  - name: graphiti-travail
+    objective: 99.0
+    description: >-
+      Part du temps où Graphiti prouve sa mémoire temporelle de bout en bout (graphiti-preuve) : un fait remplacé est
+      relu marqué invalide à la date du remplacement et le fait nouveau reste valide, vérifié par Gatus toutes les 6 h.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="graphiti-preuve"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetGraphitiTravail
+      labels:
+        objectif: graphiti
+      annotations:
+        summary: 'SLO graphiti : la preuve de mémoire temporelle de bout en bout (graphiti-preuve) n''est plus verte, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
