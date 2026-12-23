@@ -444,7 +444,12 @@
      "source": "count(empire_gitleaks_canari_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur empire_gitleaks_canari_rc : part des battements où le canari est refusé"
+     "sloth": [
+      [
+       "gitleaks",
+       "gitleaks-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((min_over_time(empire_gitleaks_canari_rc[1h]) == 1) and (max_over_time(empire_gitleaks_canari_rc[1h]) == 1))",
@@ -1063,7 +1068,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par tunnel-prefect-vps"
+     "sloth": [
+      [
+       "tunnel-prefect-vps",
+       "tunnel-prefect-vps-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -1940,7 +1950,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"wireguard-secours\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par wireguard-secours"
+     "sloth": [
+      [
+       "wireguard",
+       "wireguard-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -2230,7 +2245,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"preuve-aide-rapport\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par preuve-aide-rapport"
+     "sloth": [
+      [
+       "aide",
+       "aide-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -3806,7 +3826,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"preuve-renovate-tableau\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le battement preuve-renovate-tableau"
+     "sloth": [
+      [
+       "renovate",
+       "renovate-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -4565,7 +4590,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"nomad-services\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par nomad-services"
+     "sloth": [
+      [
+       "nomad-decouverte",
+       "nomad-decouverte-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -12213,7 +12243,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"preuve-atop-vps\"} or gatus_results_endpoint_success{name=\"preuve-atop-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par preuve-atop-vps, preuve-atop-tour"
+     "sloth": [
+      [
+       "atop",
+       "atop-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -12307,7 +12342,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"preuve-models-dev\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par preuve-models-dev"
+     "sloth": [
+      [
+       "models-dev",
+       "models-dev-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -12803,7 +12843,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"molecule-barriere\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par molecule-barriere"
+     "sloth": [
+      [
+       "molecule",
+       "molecule-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -12854,7 +12899,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par ansible-lint-barriere"
+     "sloth": [
+      [
+       "ansible-lint",
+       "ansible-lint-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -12951,7 +13001,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"barriere-lychee\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par barriere-lychee"
+     "sloth": [
+      [
+       "lychee",
+       "lychee-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -13766,7 +13821,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"graphiti-sante\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par graphiti-sante, graphiti-preuve"
+     "sloth": [
+      [
+       "graphiti",
+       "graphiti-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "canari de bout en bout à nommer dans la fiche"
@@ -19282,7 +19342,12 @@
      "source": "count(up{job=\"verite-issues\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur github_api_requests_total{job=\"verite-issues\"} (appels réussis sur tous les appels)"
+     "sloth": [
+      [
+       "verite-issues",
+       "verite-issues-travail"
+      ]
+     ]
     },
     "canari": {
      "a_poser": "faux module de test qui descend puis remonte, issue ouverte puis fermée"
