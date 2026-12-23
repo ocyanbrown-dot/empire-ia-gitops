@@ -303,14 +303,21 @@ jobs:
           # se lit donc seul (rôles et taches exclus) ; les rôles et taches touchés se lisent à part.
           read -ra c <<<"$CIBLES"; pb=(); autres=()
           for x in "${c[@]}"; do if [ "$x" = site.yml ]; then pb+=("$x"); else autres+=("$x"); fi; done
-          : > /tmp/lint.log
+          : > /tmp/lint.log; : > /tmp/lint_autres.log
           if [ ${#pb[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 --exclude roles --exclude taches site.yml 2>&1 | tee -a /tmp/lint.log; fi
-          if [ ${#autres[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 "${autres[@]}" 2>&1 | tee -a /tmp/lint.log; fi
-          # Garde-fou [R-28] : plus de fichiers lus que de fichiers ciblés = lecture complète cachée = rouge.
-          attendu=$(( $(find "${c[@]}" -type f 2>/dev/null | wc -l) + 5 ))
-          lus=$(grep -oE '[0-9]+ files processed' /tmp/lint.log | awk '{s+=$1} END {print s+0}')
-          echo "R-28 : $lus fichiers lus, $attendu au plus"
-          if [ "$lus" -gt "$attendu" ]; then echo "::error title=R-28::ansible-lint a lu $lus fichiers pour $attendu ciblés : lecture complète sans étiquette chapitre"; exit 1; fi
+          if [ ${#autres[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 "${autres[@]}" 2>&1 | tee -a /tmp/lint.log /tmp/lint_autres.log; fi
+          # Garde-fou [R-28] : plus de fichiers lus que de fichiers ciblés = lecture complète cachée = rouge. Il ne pèse
+          # QUE l'appel sur les rôles/taches : site.yml, lu avec --exclude roles --exclude taches, ne LINTE aucun rôle
+          # mais en traite quand même le graphe entier (group_vars, host_vars, rôles référencés — 239 fichiers « processed »
+          # pour 795 « encountered ») ; le compter faisait un faux positif qui laissait main rouge après une PR « chapitre »
+          # touchant site.yml (incident 23/12, issue #674), alors qu'ansible-lint passait. Aucune lecture cachée possible
+          # là : --exclude roles --exclude taches en interdit déjà le lint. Le garde reste entier pour les cibles rôles/taches.
+          if [ ${#autres[@]} -gt 0 ]; then
+            attendu=$(( $(find "${autres[@]}" -type f 2>/dev/null | wc -l) + 5 ))
+            lus=$(grep -oE '[0-9]+ files processed' /tmp/lint_autres.log | awk '{s+=$1} END {print s+0}')
+            echo "R-28 : $lus fichiers lus (rôles/taches), $attendu au plus"
+            if [ "$lus" -gt "$attendu" ]; then echo "::error title=R-28::ansible-lint a lu $lus fichiers pour $attendu ciblés : lecture complète sans étiquette chapitre"; exit 1; fi
+          fi
       - name: En cas d'échec, les défauts deviennent des annotations
         if: failure()
         shell: bash
