@@ -72,6 +72,14 @@ job "honcho" {
         static = 3000
         to     = 3000
       }
+      # 23/12 : publier Ollama (nomic-embed-text) sur l'hôte. Graphiti (serveur MCP, réseau hôte de la tour) calcule ses
+      # vecteurs via l'embedder sur 127.0.0.1:11434 (roles/graphiti_tour, host_vars/tour.yml graphiti_tour_ollama_url_forcee).
+      # Sans ce port, Ollama restait enfermé dans le netns bridge du groupe → « Connection error », base Graphiti VIDE
+      # (#707/#742). Ollama écoute 0.0.0.0:11434 dans le netns ; Nomad mappe l'hôte 11434 vers lui. Prouvé live.
+      port "ollama" {
+        static = 11434
+        to     = 11434
+      }
     }
 
     service {
