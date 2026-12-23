@@ -173,6 +173,8 @@ def test_web_langfuse_borne_avec_reglage_de_node():
     assert memoire.endswith("m")
     # Le tas de Node tient dans la borne du conteneur, avec de la place pour le reste du processus.
     assert int(d["langfuse_tour_web_tas_mio"]) < int(memoire[:-1])
+    # Pic mesuré le 23/12 à 02:22Z : 2 042 Mio (memory.peak du cgroup), issue #730. À 1536m, 3 morts par heure.
+    assert int(memoire[:-1]) >= 2560
     gabarit = lire("roles/langfuse_tour/templates/langfuse-memoire.yml.j2")
     assert "mem_limit: {{ langfuse_tour_web_memoire }}" in gabarit
     assert "memswap_limit: {{ langfuse_tour_web_memoire }}" in gabarit

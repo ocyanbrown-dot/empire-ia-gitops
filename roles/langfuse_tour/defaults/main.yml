@@ -47,9 +47,10 @@ langfuse_tour_statsd_port: 9102
 # borne à mem_limit 900m sans régler Node. Doc officielle de Langfuse (self-hosting, « Node.js memory settings ») : par
 # défaut Node prend un tas de 1,7 Gio, plus que la borne du conteneur ; régler --max-old-space-size par NODE_OPTIONS sur
 # la mémoire donnée au conteneur. Le minimum officiel (« Sizing & Scaling ») est 4 Gio pour le web ; la tour (15 Gio
-# partagés, 3,7 Gio disponibles le 19/12 11:00 ET) en donne 1,5 Gio : tas de Node à 1 Gio, le reste pour le code et les
-# tampons de Next.js. memswap_limit égal à mem_limit (docs Docker « resource constraints ») : le conteneur n'envoie plus
-# ses pages dans le swap partagé de la tour (sans lui, Docker lui en laisse autant que sa mémoire).
+# partagés) en donne 2,5 Gio : 1,5 Gio ne suffisait pas (3 morts par heure le 22/12, pic mesuré de 2 042 Mio le 23/12
+# à 02:22Z, issue #730). Tas de Node à 1 Gio, le reste pour le code et les tampons de Next.js. memswap_limit égal à
+# mem_limit (docs Docker « resource constraints ») : le conteneur n'envoie plus ses pages dans le swap partagé de la
+# tour (sans lui, Docker lui en laisse autant que sa mémoire).
 langfuse_tour_surcouche_memoire: langfuse-memoire.yml
-langfuse_tour_web_memoire: 1536m
+langfuse_tour_web_memoire: 2560m
 langfuse_tour_web_tas_mio: 1024

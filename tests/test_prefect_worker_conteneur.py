@@ -30,7 +30,7 @@ def test_groupe_conteneur_docker_plafond_dur():
     assert '"${attr.driver.docker}"' in g
     assert 'image          = "prefecthq/prefect:${local.prefect_image}"' in g
     assert re.search(r'prefect_image = "3\.9\.8-python3\.12@sha256:[0-9a-f]{64}"', JOB)
-    assert "--name\", \"${node.unique.name}-docker\"" in g
+    assert "--name\", \"${node.unique.name}-docker-nomad\"" in g
     assert '"--work-queue", "nomad"' in g
     assert 'checksum = "sha256:${local.trufflehog_sha256}"' in g and g.find('PATH = "/local:') > 0
 

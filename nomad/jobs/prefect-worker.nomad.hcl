@@ -254,7 +254,7 @@ job "prefect-worker" {
         network_mode = "host"
         command      = "prefect"
         args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",
-                "--name", "${node.unique.name}-docker", "--type", "process", "--limit", "${meta.prefect_limite}"]
+                "--name", "${node.unique.name}-docker-nomad", "--type", "process", "--limit", "${meta.prefect_limite}"]
       }
 
       # Part de départ (limite 2 flux) : se règle ensuite sur la mesure (tache_nomad:cpu_mhz:pic_1j, [F-25] point 6).
