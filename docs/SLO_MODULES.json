@@ -12866,7 +12866,7 @@
    "cle_sonde": "ansible-lint",
    "type": "garde",
    "objectif": "0 commit sur la branche valide sans le job « 1. ansible-lint et syntaxe » vert, sur 7 jours.",
-   "sli_requete": "sonde à poser : ansible-lint-barriere : API GitHub Actions du dépôt : pour chaque commit arrivé sur la branche valide en 7 jours, conclusion du job « 1. ansible-lint et syntaxe » du workflow Barrières ; compte des commits sans job vert",
+   "sli_requete": "ansible-lint-barriere : API GitHub Actions du dépôt : pour chaque commit arrivé sur la branche valide en 7 jours, conclusion du job « 1. ansible-lint et syntaxe » du workflow Barrières ; compte des commits sans job vert",
    "slo_seuil": "0 commit sans relecture verte",
    "fenetre": "7 jours glissants",
    "verificateur": "Gatus, sonde externe ansible-lint-barriere (lit l'API GitHub Actions)",
@@ -12909,7 +12909,9 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }

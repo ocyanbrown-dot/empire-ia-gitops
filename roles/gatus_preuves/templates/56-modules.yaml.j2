@@ -84,3 +84,7 @@ external-endpoints:
   # si lychee rend le code 2 sur le lien mort témoin (ci/echantillons/lien_mort.txt, http://127.0.0.1:9/… refusé) ;
   # sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
   - {name: lychee-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 345, ansible-lint : battement du job Nomad canari-ansible-lint (toutes les 6 h, heure de Toronto). success=true
+  # seulement si ansible-lint (profil production) refuse le playbook témoin fautif (code non nul + règle
+  # command-instead-of-shell vue) ; sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
+  - {name: ansible-lint-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
