@@ -114,8 +114,39 @@ def test_vecteurs_nomic_locaux_dedoublonnes_et_par_lots(charger):
     def casse(url, corps, delai):
         raise urllib.error.URLError("refused")
 
-    vec, cause = m.vecteurs(textes, "http://ollama:11434", poster=casse)
+    vec, cause = m.vecteurs(textes, "http://ollama:11434", poster=casse, dormir=lambda *_: None)
     assert vec is None and "nomic-embed-text injoignable" in cause
+
+
+def test_vecteurs_reprennent_le_lot_apres_une_coupure_reseau(charger):
+    """#755 (FOCUS point 2) : une coupure réseau d'Ollama en plein lot (ConnectionReset/URLError, cold-start du relais)
+    ne doit plus perdre toute l'exécution. Le lot est rejoué jusqu'à EMBED_ESSAIS_LOT fois, avec un recul croissant.
+    Sur main (sans reprise), la première coupure renvoie tout de suite (None, « injoignable ») : ce test y échoue."""
+    m = charger(FLUX)
+    appels = {"n": 0}
+    reculs = []
+
+    def poster(url, corps, delai):
+        appels["n"] += 1
+        if appels["n"] < 3:                        # deux coupures, puis le lot passe
+            raise urllib.error.URLError("connexion réinitialisée")
+        return {"embeddings": [[float(len(t)), 2.0] for t in corps["input"]]}
+
+    vec, cause = m.vecteurs(["a", "bb"], "http://ollama:11434", poster=poster, dormir=lambda s: reculs.append(s))
+    assert cause is None and len(vec) == 2 and all(v[1] == 2.0 for v in vec)
+    assert appels["n"] == 3                         # 2 lots coupés rejoués, le 3e réussi
+    assert reculs == [m.EMBED_RECUL_LOT_S, m.EMBED_RECUL_LOT_S * 2]  # recul croissant, jamais de sommeil réel en test
+
+    # La reprise est bornée : après EMBED_ESSAIS_LOT coupures d'affilée, une cause claire, aucune boucle infinie.
+    toujours = {"n": 0}
+
+    def casse(url, corps, delai):
+        toujours["n"] += 1
+        raise urllib.error.URLError("refused")
+
+    vec, cause = m.vecteurs(["a"], "http://ollama:11434", poster=casse, dormir=lambda *_: None)
+    assert vec is None and "injoignable" in cause and ("après %d essais" % m.EMBED_ESSAIS_LOT) in cause
+    assert toujours["n"] == m.EMBED_ESSAIS_LOT
 
 
 def test_reglages_bertopic_sans_aucun_llm_et_cpu_borne(charger):
@@ -251,7 +282,8 @@ def test_services_injoignables_donnent_une_cause_qui_nomme_le_relais(charger, tm
 
     b = m.battre({"GATUS_TOKEN": "j"}, True, "", pousser=casse)
     assert "100.64.0.1:8090" in b and "maillage_serve" in b and "tour seulement" not in b
-    vec, cause = m.vecteurs(["a"], m.OLLAMA, poster=lambda u, c, t: (_ for _ in ()).throw(OSError("refused")))
+    vec, cause = m.vecteurs(["a"], m.OLLAMA, poster=lambda u, c, t: (_ for _ in ()).throw(OSError("refused")),
+                            dormir=lambda *_: None)
     assert vec is None and "100.64.0.2:11434" in cause and "maillage_serve" in cause
 
 

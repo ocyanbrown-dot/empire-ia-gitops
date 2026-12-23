@@ -221,12 +221,13 @@ def lire_cache(chemin):
     return vus
 
 
-def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=None):
+def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=None, dormir=None):
     """-> (vecteurs alignés sur textes, cause). Chaque texte unique n'est envoyé qu'une fois, et jamais deux fois d'une
     heure à l'autre (squelette, FOCUS point 2 : le même appel deux fois devient gratuit) : chaque vecteur reçu est
     ajouté tout de suite au fichier cache (JSONL), une exécution coupée garde donc ce qu'elle a déjà calculé ; à la
     fin, le fichier est réécrit avec les seuls textes de la fenêtre de 7 jours (taille bornée)."""
     poster = poster or poster_json
+    dormir = dormir or time.sleep
     uniques = list(dict.fromkeys(textes))
     gardes = lire_cache(cache)
     cles = {t: cle_vecteur(t, modele) for t in uniques}
@@ -249,7 +250,7 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
                     if essai == EMBED_ESSAIS_LOT:
                         return None, "vecteurs %s injoignable sur %s depuis %s (%s après %d essais, lot %d sur %d, %d déjà en cache ; %s, port 11434 de la tour)" % (
                             modele, url, platform.node(), type(e).__name__, EMBED_ESSAIS_LOT, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS)
-                    time.sleep(EMBED_RECUL_LOT_S * essai)
+                    dormir(EMBED_RECUL_LOT_S * essai)
             emb = r.get("embeddings") or []
             if len(emb) != len(part):
                 return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
