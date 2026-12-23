@@ -145,7 +145,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 500
+        cpu        = 200
         memory     = 160
         memory_max = 640
       }
@@ -168,7 +168,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 300
+        cpu        = 200
         memory     = 128
         memory_max = 512
       }
@@ -191,7 +191,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 150
+        cpu        = 60
         memory     = 64
         memory_max = 192
       }
@@ -224,7 +224,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu    = 200
+        cpu    = 100
         memory = 128
       }
       logs {
@@ -285,7 +285,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 400
+        cpu        = 150
         memory     = 112
         memory_max = 448
       }
@@ -326,7 +326,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
+        cpu        = 80
         memory     = 80
         memory_max = 256
       }
@@ -361,7 +361,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
+        cpu        = 80
         memory     = 80
         memory_max = 256
       }
@@ -396,7 +396,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 250
+        cpu        = 150
         memory     = 96
         memory_max = 288
       }
@@ -437,7 +437,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 300
+        cpu        = 200
         memory     = 112
         memory_max = 352
       }
@@ -538,7 +538,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 250
+        cpu        = 100
         memory     = 96
         memory_max = 288
       }
@@ -597,7 +597,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 250
+        cpu        = 120
         memory     = 112
         memory_max = 320
       }
@@ -632,7 +632,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
+        cpu        = 80
         memory     = 80
         memory_max = 256
       }
@@ -667,7 +667,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
+        cpu        = 80
         memory     = 80
         memory_max = 256
       }
@@ -702,7 +702,7 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 150
+        cpu        = 80
         memory     = 80
         memory_max = 256
       }
@@ -732,7 +732,7 @@ job "stackstorm" {
         ST2WEB_HTTPS   = "0"
       }
       resources {
-        cpu        = 150
+        cpu        = 40
         memory     = 48
         memory_max = 192
       }
