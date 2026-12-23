@@ -27,3 +27,10 @@ ansible_python_interpreter: /usr/bin/python3
 gitops_racine_cpu_max: ""
 gitops_racine_nice: 0
 gitops_racine_io_classe: best-effort
+# 23/12 : Honcho est passé en Nomad (job honcho, migration #731). Son conteneur Ollama ne s'appelle plus « honcho-ollama »
+# (Nomad nomme ses conteneurs par alloc), donc la découverte par « docker port honcho-ollama » du rôle graphiti_tour est
+# morte et le port 11434 restait enfermé dans le réseau bridge du groupe → Graphiti ne calculait plus ses vecteurs (base
+# VIDE malgré l'enveloppe verte, #707). Le job honcho publie désormais Ollama sur l'hôte (port statique 11434) ; on force
+# donc l'adresse de l'embedder sur le loopback de la tour au lieu de la découverte docker obsolète. Prouvé en direct :
+# empire 8 nœuds / 13 relations, canari-graphiti 5 nœuds, extraction (porte ghost) + /v1/embeddings (nomic) en 200.
+graphiti_tour_ollama_url_forcee: "http://127.0.0.1:11434"
