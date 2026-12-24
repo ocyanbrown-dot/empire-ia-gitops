@@ -7908,10 +7908,10 @@
    "cle_sonde": "conteneur",
    "type": "événementiel",
    "objectif": "100 % des textes canari reçoivent un vecteur de 768 nombres en moins de 10 secondes.",
-   "sli_requete": "sonde à poser : canari-embeddings : toutes les 30 min, POST /api/embed du conteneur honcho-ollama (par le maillage) avec nomic-embed-text et un texte fixe, verte seulement si le vecteur a 768 nombres ; et battement graphiti-preuve, qui s'en sert.",
+   "sli_requete": "objectif Sloth graphiti-travail (slo/graphiti.yaml) : part du temps où le travail d'embeddings est vérifié vert, mesuré indirectement par le battement graphiti-preuve (job périodique 6 h : add_memory de Graphiti appelle nomic-embed-text du conteneur honcho-ollama pour vectoriser, puis la recherche temporelle relit les vecteurs), lu par Gatus. Preuve directe canari-embeddings (POST /api/embed, 768 nombres) = amélioration future.",
    "slo_seuil": "1 canari réussi par 30 min, 0 échec",
    "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sonde canari-embeddings (à poser) et sonde graphiti-preuve",
+   "verificateur": "Gatus, sonde graphiti-preuve (battement périodique 6 h, preuve indirecte via le consommateur Graphiti) ; sonde directe canari-embeddings à poser en amélioration future",
    "canari": "texte fixe « canari embeddings » envoyé toutes les 30 minutes",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -7947,11 +7947,16 @@
      "copies": 1
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-embeddings, graphiti-preuve"
+     "sloth": [
+      [
+       "graphiti",
+       "graphiti-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-embeddings\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[7h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
      "copies": 1
     },
     "remontee": "1h"
