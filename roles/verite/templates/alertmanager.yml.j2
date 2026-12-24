@@ -18,10 +18,11 @@ route:
       group_wait: 1m
       group_interval: 15m
       repeat_interval: 24h
-      # Sondes rouges à cause déjà prouvée, réparation en attente (#711, #121) : groupe à part, sinon chaque sonde qui
-      # clignote les renvoie à Hermes comme nouvelles (#724). Récepteur et délais hérités. À retirer une fois réparées.
+      # Sondes rouges à cause déjà prouvée, réparation en attente (#711, #121, #481, #215) : groupe à part, sinon chaque
+      # sonde qui clignote les renvoie à Hermes comme nouvelles (#724). Récepteur et délais hérités. À retirer une fois
+      # réparées.
       routes:
-        - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps"']
+        - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps|onwatch-quota-glm|preuve-onwatch-releve|slo-onwatch|squelette"']
     # Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
     # un module ») : une issue par module sous EN SERVICE (groupe = numéro du module), ouverte, fermée et rouverte par
     # alertmanager-to-github. Avant la route de Hermes, sans continue : ni ntfy ni Hermes ne reçoivent ces quelque 200 alertes ;
