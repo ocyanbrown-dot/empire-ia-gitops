@@ -69,7 +69,7 @@ Prefect décide **quoi** lancer, Nomad décide **où**.
 | VPS | oui (héberge Headscale) | non, classe `leger` : il garde son CPU |
 | Portable | oui | oui, pool `portable`, priorité basse, **seulement branché sur le secteur** (tâche planifiée Windows « arrêter si passage sur batterie ») |
 | iPhone | oui (appli Tailscale, serveur `https://headscale.n4yc0.digital`) | non : iOS ne peut pas faire tourner un agent Nomad |
-| Nouvel appareil Linux | `amorcage/nouvel_appareil.sh` (une commande) | oui, tout seul dès son inscription |
+| Nouvel appareil Linux | installer Tailscale (script officiel), l'ajouter dans `inventory/hosts.yml`, un commit (rôle artis3n.tailscale.machine fait le reste) | oui, tout seul dès son inscription |
 
 **A faire avant de lancer :**
 - Un enregistrement DNS `headscale.n4yc0.digital` vers l'IP du VPS, en DNS seulement (nuage gris). Headscale ne fonctionne pas derrière le tunnel Cloudflare.
