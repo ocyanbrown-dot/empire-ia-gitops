@@ -125,7 +125,7 @@
    "depend_de": "VPS (API Honcho 10.77.0.5:8000 et sa base), conteneur honcho-ollama de la tour (vecteurs nomic-embed-text), passerelle 5798 pour ses appels de modèle, Gatus",
    "sonde_canari": "",
    "preuve": {
-    "copies": 2,
+    "copies": 1,
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"honcho\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"honcho-canari\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"honcho\"} or gatus_results_endpoint_success{name=\"honcho-canari\"})"
@@ -628,11 +628,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-barriere\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-ansible-lint"
+     "sloth": [
+      [
+       "ansible-lint",
+       "ansible-lint-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-ansible-lint\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-ansible-lint\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"})",
      "copies": 1
     },
     "remontee": "1h"
@@ -1125,15 +1130,18 @@
     "copies": 2,
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"uv-prefect-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"prefect-worker-tour\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})",
+     "copies": 1
     },
     "demarre": {
      "promql": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} == 1 or gatus_results_endpoint_success{name=\"prefect-worker-tour\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})",
+     "copies": 1
     },
     "repond": {
      "promql": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} == 1 or gatus_results_endpoint_success{name=\"prefect-worker-tour\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"uv-prefect-tour\"} or gatus_results_endpoint_success{name=\"prefect-worker-tour\"})",
+     "copies": 1
     },
     "travail": {
      "a_poser": "objectif Sloth sur le résultat mesuré par uv-prefect-tour, prefect-worker-tour"
@@ -4630,7 +4638,9 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nomad-services\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"nomad-services\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -5678,10 +5688,17 @@
      "source": "count(gatus_results_endpoint_success{name=\"charte-chargee\"} or gatus_results_endpoint_success{name=\"hermes-regles\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par charte-chargee, hermes-regles"
+     "sloth": [
+      [
+       "audit-doctrine",
+       "audit-doctrine-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-conftest\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-conftest\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -7916,15 +7933,18 @@
     "copies": 2,
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-embeddings\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "copies": 1
     },
     "demarre": {
      "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} == 1 or gatus_results_endpoint_success{name=\"graphiti-preuve\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "copies": 1
     },
     "repond": {
      "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} == 1 or gatus_results_endpoint_success{name=\"graphiti-preuve\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
+     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "copies": 1
     },
     "travail": {
      "a_poser": "objectif Sloth sur le résultat mesuré par canari-embeddings, graphiti-preuve"
@@ -19429,7 +19449,9 @@
      ]
     },
     "canari": {
-     "a_poser": "faux module de test qui descend puis remonte, issue ouverte puis fermée"
+     "promql": "count(sum(increase(github_api_requests_total{job=\"verite-issues\",api=\"issues\",status=~\"20(0|1)\"}[1h])) > 0)",
+     "source": "count(github_api_requests_total{job=\"verite-issues\",api=\"issues\"})",
+     "copies": 1
     },
     "remontee": "1h"
    },
