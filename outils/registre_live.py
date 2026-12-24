@@ -21,24 +21,33 @@ NIVEAUX = {
     "1": "DÉCIDÉ", "2": "INSTALLÉ", "3": "DÉMARRÉ", "4": "RÉPOND",
     "4.5": "PROBATION (EN SERVICE)", "5": "EN SERVICE",
 }
+ORDRE = ["5", "4.5", "4", "3", "2", "1"]
 
 
-def q(expr):
-    url = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": expr})
+def q(expr, prom=PROM):
+    """Interroge Prometheus et rend la liste `result` (effet de bord réseau, non testé)."""
+    url = prom + "/api/v1/query?" + urllib.parse.urlencode({"query": expr})
     with urllib.request.urlopen(url, timeout=20) as r:
         return json.load(r)["data"]["result"]
 
 
-def main():
-    niveaux = q("empire:module:niveau")
-    illisibles = {m["metric"].get("numero"): m["value"][1] for m in q("empire:module:illisible")}
-    # Chaque module : numero, nom (label 'module'), niveau — tout vient du live.
+def _num_tri(num):
+    return float(num) if num.replace(".", "").isdigit() else 1e9
+
+
+def rendre(niveaux, illisibles_result, prom=PROM, stamp=""):
+    """Fonction PURE : des résultats Prometheus bruts → le Markdown du registre.
+
+    `niveaux` et `illisibles_result` sont des listes de séries Prometheus
+    ([{"metric": {...}, "value": [ts, "v"]}, ...]). Aucun réseau ici : testable tel quel.
+    """
+    illisibles = {m["metric"].get("numero"): m["value"][1] for m in illisibles_result}
     lignes = []
     for m in niveaux:
         num = m["metric"].get("numero", "?")
         nom = m["metric"].get("module", "")
         niv = m["value"][1]
-        lignes.append((float(num) if num.replace(".", "").isdigit() else 1e9, num, nom, niv))
+        lignes.append((_num_tri(num), num, nom, niv))
     lignes.sort(key=lambda t: (-float(t[3]) if t[3].replace(".", "").isdigit() else 0, t[0]))
 
     par_niveau = {}
@@ -46,16 +55,13 @@ def main():
         par_niveau[niv] = par_niveau.get(niv, 0) + 1
 
     out = []
-    stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M %Z")
     out.append("# Registre LIVE des modules — GÉNÉRÉ, NE PAS ÉDITER")
     out.append("")
-    out.append(f"> Projection en lecture seule de `empire:module:niveau` sur Prometheus (`{PROM}`), {stamp}.")
+    out.append(f"> Projection en lecture seule de `empire:module:niveau` sur Prometheus (`{prom}`), {stamp}.")
     out.append("> Personne n'écrit ces faits : ils sont recalculés du live par le rôle verite. Pour les changer,")
     out.append("> changez le système, pas ce fichier. Régénérer : `outils/registre_live.py > etat/REGISTRE_LIVE.md`.")
     out.append("")
-    # Résumé par niveau (du plus haut au plus bas)
-    ordre = ["5", "4.5", "4", "3", "2", "1"]
-    resume = " · ".join(f"{par_niveau[n]}×{n} ({NIVEAUX.get(n, '?')})" for n in ordre if n in par_niveau)
+    resume = " · ".join(f"{par_niveau[n]}×{n} ({NIVEAUX.get(n, '?')})" for n in ORDRE if n in par_niveau)
     out.append(f"**{len(lignes)} modules** : {resume}")
     out.append("")
     out.append("| # | module | niveau | état | illisible |")
@@ -65,7 +71,12 @@ def main():
         ill = illisibles.get(num, "0")
         ill = "" if ill in ("0", "") else f"preuve niv {ill} illisible"
         out.append(f"| {num} | {nom} | {niv} | {etat} | {ill} |")
-    print("\n".join(out))
+    return "\n".join(out)
+
+
+def main():
+    stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M %Z")
+    print(rendre(q("empire:module:niveau"), q("empire:module:illisible"), PROM, stamp))
 
 
 if __name__ == "__main__":

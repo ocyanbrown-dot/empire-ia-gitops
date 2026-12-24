@@ -1,4 +1,4 @@
-### Embedder portable1 : volume persistant + registre live (vérité auto-affirmée)
+### Embedder portable1 : volume persistant + registre live (vérité auto-affirmée) — FOCUS point 3 (l'eau : chaque appareil reçoit sa part) et point 6 (modules EN SERVICE selon la charte)
 
 - `nomad/jobs/ollama-embed.nomad.hcl` : volume docker nommé `ollama-embed-models` monté sur `/root/.ollama`.
   Le modèle nomic-embed-text survit désormais à tout redéploiement — fini le re-pull de ~274 Mo sur l'internet
