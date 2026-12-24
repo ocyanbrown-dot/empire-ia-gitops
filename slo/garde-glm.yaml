@@ -1,0 +1,35 @@
+# PROPOSÉ par l'agent LOT 5 (non installé). Objectif Sloth natif (prometheus/v1, slok/sloth).
+# Fiche de la charte : docs/SLO_MODULES.json, module 121 (Rappel garde_glm — plafond/garde des appels GLM).
+# Type GARDE : vrai canari témoin requis. Le travail se mesure sur ce que la garde REFUSE :
+#  - garde-glm : battement poussé chaque minute par la garde (garde_ghost.py), rouge quand bascule_quota est coupé.
+#  - canari-budget-bascule : toutes les 10 min, le faux appelant canari (budget 0 jeton) DOIT être refusé en 429
+#    budget_exceeded AVANT tout appel au modèle (vrai POST /v1/chat/completions, coût 0 jeton Ghost). Vert = barrière
+#    chargée et refusant en ce moment même. Défini dans roles/bascule_glm/templates/52-budget-bascule.yaml.j2.
+# Sonde absente = aucune série = objectif ILLISIBLE (charte, règle 3), jamais vert par défaut.
+# État live 23/12 : avg_over_time 1j garde-glm=1.0, canari-budget-bascule=0.993 ; 0 échec canari sur 1j (Prometheus).
+version: prometheus/v1
+service: garde-glm
+labels:
+  proprietaire: ocyan
+slos:
+  - name: garde-glm-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la garde GLM du module 121 est vérifiée verte par Gatus : garde présente (garde-glm) et
+      canari à budget 0 refusé en 429 avant d'appeler le modèle (canari-budget-bascule).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"garde-glm|canari-budget-bascule"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetGardeGlmTravail
+      labels:
+        objectif: garde-glm
+      annotations:
+        summary: 'SLO garde-glm : la garde du module 121 ne refuse plus le canari à budget 0, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
