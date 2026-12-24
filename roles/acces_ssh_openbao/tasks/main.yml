@@ -1,0 +1,51 @@
+---
+# Fiche 590 : confiance du CA SSH d'OpenBao sur CHAQUE appareil.
+# Une seule source de vérité pour la clé publique du CA : lue UNE fois sur le contrôleur, à la route non authentifiée du
+# moteur ssh-client-signer, puis posée telle quelle sur tous les hôtes. Si le moteur n'est pas encore déployé (route qui
+# refuse), le rôle ne pose RIEN : il ne faut jamais pointer TrustedUserCAKeys vers un fichier vide (sshd refuserait tout).
+- name: Clé publique du CA SSH d'OpenBao lue une fois sur le contrôleur (route non authentifiée)
+  ansible.builtin.uri:
+    url: "http://{{ acces_ssh_openbao_api }}/v1/{{ acces_ssh_openbao_moteur }}/public_key"
+    method: GET
+    return_content: true
+    status_code: [200, 403, 404]
+    timeout: 15
+  delegate_to: localhost
+  run_once: true
+  register: acces_ssh_ca_lue
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Le CA est-il disponible (moteur ssh-client-signer déployé et clé générée) ?
+  ansible.builtin.set_fact:
+    acces_ssh_ca_pub: "{{ acces_ssh_ca_lue.content | default('') | trim }}"
+    acces_ssh_ca_ok: >-
+      {{ (acces_ssh_ca_lue.status | default(0)) == 200
+         and (acces_ssh_ca_lue.content | default('')) is search('^(ssh-|ecdsa-)') }}
+  run_once: true
+  when: not ansible_check_mode
+
+- name: Le moteur CA SSH d'OpenBao n'est pas prêt, confiance par appareil remise au prochain passage
+  ansible.builtin.debug:
+    msg: >-
+      ssh-client-signer absent ou sans clé (HTTP {{ acces_ssh_ca_lue.status | default('?') }}) : rien posé.
+      Déployer d'abord le job openbao-administration (moteur + CA), puis rejouer ce rôle.
+  run_once: true
+  when:
+    - not ansible_check_mode
+    - not (acces_ssh_ca_ok | default(false))
+
+- name: Confiance du CA sur les hôtes Linux
+  ansible.builtin.include_tasks: linux.yml
+  when:
+    - not ansible_check_mode
+    - acces_ssh_ca_ok | default(false)
+    - ansible_shell_type | default('sh') != 'powershell'
+
+- name: Confiance du CA sur le portable Windows (OpenSSH de Windows)
+  ansible.builtin.include_tasks: windows.yml
+  when:
+    - not ansible_check_mode
+    - acces_ssh_ca_ok | default(false)
+    - ansible_shell_type | default('sh') == 'powershell'

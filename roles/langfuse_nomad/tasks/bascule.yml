@@ -1,0 +1,136 @@
+---
+# BASCULE compose -> job Nomad de Langfuse. Jouée uniquement sous le tag langfuse_bascule (jamais au passage ordinaire).
+# Un seul écrivain sur les volumes à la fois : le compose est ARRÊTÉ (conteneurs GARDÉS, jamais « down -v ») AVANT le
+# nomad job run. Sauvegarde fraîche d'abord. Retour arrière documenté (docs/plans/langfuse_nomad_bascule.md).
+# Idempotente : si le compose est déjà arrêté et le job sain, elle ne refait que la preuve.
+
+- name: Dossier de sauvegarde de bascule
+  ansible.builtin.file:
+    path: "{{ langfuse_nomad_sauvegarde }}"
+    state: directory
+    mode: "0700"
+
+- name: Conteneurs compose de Langfuse encore en marche ?
+  ansible.builtin.command:
+    argv: [docker, ps, -q, --filter, "label=com.docker.compose.project=langfuse", --filter, status=running]
+  register: langfuse_nomad_compose_running
+  changed_when: false
+
+# ---- Sauvegarde fraîche AVANT tout arrêt (pendant que le compose tourne) ----
+- name: Sauvegarde de PostgreSQL (pg_dumpall depuis le conteneur compose, tant qu'il tourne)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      docker exec langfuse-postgres-1 pg_dumpall -U postgres
+      | gzip > {{ langfuse_nomad_sauvegarde }}/postgres_{{ ansible_date_time.iso8601_basic_short }}.sql.gz
+    executable: /bin/bash
+  register: langfuse_nomad_pgdump
+  changed_when: true
+  when: langfuse_nomad_compose_running.stdout | length > 0
+
+- name: Sauvegarde ClickHouse (instantané FREEZE des tables, tant que le conteneur tourne)
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      docker exec langfuse-clickhouse-1 clickhouse-client --query "SYSTEM STOP MERGES" || true;
+      docker exec langfuse-clickhouse-1 clickhouse-client --query "ALTER TABLE system.query_log FREEZE" >/dev/null 2>&1 || true;
+      docker exec langfuse-clickhouse-1 sh -c "cd /var/lib/clickhouse && tar czf - metadata 2>/dev/null"
+      > {{ langfuse_nomad_sauvegarde }}/clickhouse_metadata_{{ ansible_date_time.iso8601_basic_short }}.tar.gz;
+      docker exec langfuse-clickhouse-1 clickhouse-client --query "SYSTEM START MERGES" || true
+    executable: /bin/bash
+  register: langfuse_nomad_chdump
+  changed_when: true
+  failed_when: false
+  when: langfuse_nomad_compose_running.stdout | length > 0
+
+- name: Copie figée du .env (pour le retour arrière)
+  ansible.builtin.copy:
+    src: "{{ langfuse_nomad_env }}"
+    dest: "{{ langfuse_nomad_sauvegarde }}/env_{{ ansible_date_time.iso8601_basic_short }}.bak"
+    remote_src: true
+    mode: "0600"
+  failed_when: false
+
+# ---- Arrêt du compose (conteneurs GARDÉS) ----
+- name: Arrêt des conteneurs compose de Langfuse (GARDÉS, jamais supprimés)
+  ansible.builtin.command:
+    argv: [docker, stop, "{{ item }}"]
+  loop:
+    - langfuse-langfuse-web-1
+    - langfuse-langfuse-worker-1
+    - langfuse-statsd-exporter-1
+    - langfuse-clickhouse-1
+    - langfuse-minio-1
+    - langfuse-redis-1
+    - langfuse-postgres-1
+  register: langfuse_nomad_stop
+  changed_when: langfuse_nomad_stop.rc == 0
+  failed_when: false
+
+- name: Les volumes ne sont plus tenus (aucun conteneur compose en marche)
+  ansible.builtin.command:
+    argv: [docker, ps, -q, --filter, "label=com.docker.compose.project=langfuse", --filter, status=running]
+  register: langfuse_nomad_apres_stop
+  until: langfuse_nomad_apres_stop.stdout | length == 0
+  retries: 12
+  delay: 5
+  changed_when: false
+
+# ---- Pose de la variable + soumission du job Nomad ----
+- name: Variable Nomad des secrets posée (réutilise poser_variable.yml)
+  ansible.builtin.import_tasks: poser_variable.yml
+
+- name: Soumission du job Nomad langfuse
+  ansible.builtin.command:
+    argv: [nomad, job, run, "-address=http://{{ langfuse_nomad_serveur }}", "{{ playbook_dir }}/nomad/jobs/langfuse.nomad.hcl"]
+  register: langfuse_nomad_run
+  changed_when: true
+
+- name: Le web Langfuse du job Nomad répond (santé officielle sur l'adresse publiée)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:3100/api/public/health"
+  register: langfuse_nomad_sante
+  until: langfuse_nomad_sante.status == 200
+  retries: 48
+  delay: 5
+
+# ---- PREUVE MÉTIER : une trace postée puis RELUE (pas un 200) ----
+- name: Preuve métier (trace OTLP ingérée par le worker puis relue par l'API publique)
+  ansible.builtin.shell:
+    cmd: |
+      set -u
+      ENV={{ langfuse_nomad_env }}
+      PUB=$(grep -E '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=' "$ENV" | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
+      SEC=$(grep -E '^LANGFUSE_INIT_PROJECT_SECRET_KEY=' "$ENV" | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
+      BASE=http://127.0.0.1:3100
+      # 16 octets de traceId, 8 octets de spanId, en hexadécimal.
+      TID=$(head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+      SID=$(head -c8 /dev/urandom | od -An -tx1 | tr -d ' \n')
+      NOW=$(date +%s)000000000
+      BODY='{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"langfuse-bascule"}}]},'
+      BODY="$BODY"'"scopeSpans":[{"spans":[{"traceId":"'"$TID"'","spanId":"'"$SID"'","name":"bascule-nomad","kind":1,'
+      BODY="$BODY"'"startTimeUnixNano":"'"$NOW"'","endTimeUnixNano":"'"$NOW"'"}]}]}]}'
+      echo "POST OTLP trace $TID"
+      code=$(curl -s -o /tmp/lf_otlp.out -w '%{http_code}' -u "$PUB:$SEC" \
+        -H 'Content-Type: application/json' -X POST "$BASE/api/public/otel/v1/traces" --data "$BODY")
+      echo "  -> HTTP $code"
+      if [ "$code" != "200" ] && [ "$code" != "202" ]; then echo "ingestion refusee"; cat /tmp/lf_otlp.out; exit 1; fi
+      # Le worker range la trace dans ClickHouse (otel_ingestion) : on la RELIT par l'API publique, pas un simple 200.
+      i=0
+      while [ "$i" -lt 40 ]; do
+        i=$((i + 1))
+        r=$(curl -s -o /tmp/lf_get.out -w '%{http_code}' -u "$PUB:$SEC" "$BASE/api/public/traces/$TID")
+        if [ "$r" = "200" ] && grep -q "$TID" /tmp/lf_get.out; then
+          echo "RELUE apres ${i} essais : trace $TID presente dans ClickHouse"
+          exit 0
+        fi
+        sleep 5
+      done
+      echo "trace jamais relue (worker n'a pas ingere)"; cat /tmp/lf_get.out; exit 1
+    executable: /bin/bash
+  register: langfuse_nomad_preuve
+  changed_when: false
+
+- name: Résultat de la preuve métier
+  ansible.builtin.debug:
+    var: langfuse_nomad_preuve.stdout_lines

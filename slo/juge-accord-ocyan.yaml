@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 259 (Juge LLM calibré).
+# Le travail du juge se mesure sur la sonde Gatus juge-accord-ocyan (battement du job canari-satellites-langfuse) :
+# accord_ocyan >= 0.9 sur >= 10 verdicts d'Ocyan comparés, lu dans etat/juge_fiabilite.json de moins de 26 h.
+version: prometheus/v1
+service: juge-accord-ocyan
+labels:
+  proprietaire: ocyan
+slos:
+  - name: juge-accord-ocyan-tenu
+    objective: 99.0
+    description: >-
+      Part des passages de la sonde juge-accord-ocyan en succès (le juge est d'accord avec Ocyan sur au moins 90 %
+      d'au moins 10 verdicts comparés, mesure fraîche de moins de 26 h).
+    sli:
+      events:
+        error_query: >-
+          sum(increase(gatus_results_total{name="juge-accord-ocyan",success="false"}[{{.window}}])) or vector(0)
+        total_query: >-
+          sum(increase(gatus_results_total{name="juge-accord-ocyan"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetJugeAccordOcyan
+      labels:
+        objectif: juge-accord-ocyan
+      annotations:
+        summary: "SLO Juge calibré : l'accord du juge avec Ocyan passe sous le seuil ; le budget d'erreur brûle trop vite."
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

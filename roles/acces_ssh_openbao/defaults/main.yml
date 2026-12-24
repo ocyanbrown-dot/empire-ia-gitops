@@ -1,0 +1,23 @@
+---
+# Fiche 590 : SSH par OpenBao sur CHAQUE appareil (fin du favoritisme d'accès, Ocyan 24/12).
+# Le moteur ssh-client-signer d'OpenBao (CA SSH) signe la clé publique d'Ocyan en un certificat ; chaque hôte fait
+# confiance au MÊME CA (TrustedUserCAKeys), donc UNE seule signature ouvre toutes les machines. Aucune clé posée à la
+# main par appareil : la clé publique du CA se lit à la route publique non authentifiée de ce moteur (sys/public_key
+# équivalent SSH : /v1/ssh-client-signer/public_key), aucun secret ne transite.
+#
+# Adresse de l'API d'OpenBao (job Nomad openbao, réseau de l'hôte de la tour, port fixe 8200).
+acces_ssh_openbao_api: "100.64.0.2:8200"
+acces_ssh_openbao_moteur: "ssh-client-signer"
+
+# Clé publique du CA posée sur chaque hôte Linux, pointée par sshd (TrustedUserCAKeys).
+acces_ssh_ca_pub_linux: /etc/ssh/empire-ca.pub
+acces_ssh_dropin_linux: /etc/ssh/sshd_config.d/60-empire-ca.conf
+
+# Windows (OpenSSH de Windows) : le CA et le sshd_config vivent sous %ProgramData%\ssh.
+acces_ssh_ca_pub_windows: 'C:\ProgramData\ssh\empire-ca.pub'
+acces_ssh_sshd_config_windows: 'C:\ProgramData\ssh\sshd_config'
+
+# Script « UNE seule commande » posé pour Ocyan sur le contrôleur (la tour) : il se connecte une fois avec son mot de
+# passe (méthode userpass d'OpenBao) et signe sa clé ; le certificat obtenu ouvre ensuite toutes les machines.
+acces_ssh_outil_dest: "/home/{{ utilisateur }}/.local/bin/acces-ssh"
+acces_ssh_role_signature: ocyan

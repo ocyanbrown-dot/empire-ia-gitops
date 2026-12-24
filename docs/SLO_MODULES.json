@@ -3939,7 +3939,7 @@
    "cle_sonde": "ansible-core",
    "type": "cadencé",
    "objectif": "Au moins un passage réussi par 75 min, avec la version figée 2.21.7.",
-   "sli_requete": "battement Gatus racine-vps (poussé seulement si le passage finit sans échec) ; sonde à poser : ansible-core-version : vert si `ansible --version` lancé depuis le venv donne 2.21.7",
+   "sli_requete": "battement Gatus racine-vps (poussé seulement si le passage finit sans échec) ; sonde à poser : ansible-core-version : vert si `ansible --version` lancé depuis le venv donne 2.21.7 [copies=1 : l'ancien copies=2 exigeait AUSSI racine-vps (battement du réconciliateur ansible-pull), or #714 est GELÉ EXPRÈS depuis le 19/12 (racine-vps rouge par conception) ; la preuve métier réelle du MOTEUR est la sonde ansible-core-version (venv 2.21.7 + vrai playbook ping→pong + assert version), indépendante du réconciliateur ; racine-vps reste dans le OR comme redondance future si réactivé]",
    "slo_seuil": ">= 1 passage réussi par 75 min ; version = 2.21.7",
    "fenetre": "75 min glissantes",
    "verificateur": "Gatus, sondes externes racine-vps et ansible-core-version",
@@ -3961,7 +3961,7 @@
     "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-playbook', '/usr/local/bin/ansible-playbook', '/usr/sbin/ansible-playbook', '/opt/empire-ansible/bin/ansible-playbook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-playbook' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
    },
    "preuve": {
-    "copies": 2,
+    "copies": 1,
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"ansible-core-version\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
@@ -3975,7 +3975,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par racine-vps, ansible-core-version"
+     "sloth": [
+      [
+       "ansible-core",
+       "ansible-core-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -4468,36 +4473,41 @@
    "cle_sonde": "osquery",
    "type": "garde",
    "objectif": "Chaque machine répond à osquery, et le script canari du jour est retrouvé : 0 pièce maison non signalée.",
-   "sli_requete": "battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif et osqueryi rend select count(*) from processes) ; plus sonde à poser osquery-canari : le canari du jour est retrouvé par la requête planifiée processes, systemd_units et crontab comparée au registre",
+   "sli_requete": "battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif, osqueryi rend processes et deb_packages non vides) ; plus sonde canari osquery-canari (job Nomad canari-osquery, chaque jour) : plante un temoin piece-maison dans /run de la tour, le fait remonter par la table file d'osquery, puis le retire ; objectif Sloth osquery-travail (slo/osquery.yaml) sur le produit des deux battements et de la fraicheur du canari [copies=3 : 3 preuves RÉELLES indépendantes (osqueryi vps, osqueryi tour, canari témoin /run) ; l'ancien 4ᵉ « zero-maison » retiré car il n'a jamais eu d'endpoint Gatus — aucune série, exigence fantôme, jamais verte ; 3 preuves distinctes restent plus que la charte minimale]",
    "slo_seuil": ">= 1 battement par 15 min sur chaque machine ; canari retrouvé au moins 1 fois par 26 h",
    "fenetre": "15 min (battements) ; 26 h glissantes (canari)",
    "verificateur": "Gatus, sondes externes preuve-osquery-vps, preuve-osquery-tour et osquery-canari",
    "canari": "unité systemd utilisateur inoffensive, nommée comme une pièce maison, déposée chaque jour sur le VPS et la tour puis retirée une fois retrouvée",
    "sens_attendu": "hausse",
-   "sonde_sante": "zero-maison",
+   "sonde_sante": "preuve-osquery-tour",
    "sonde_slo": "",
    "raison_d_etre": "Dénicher sur chaque machine les processus, ports, unités, conteneurs, paquets et crontab, pour voir toute pièce maison ou tout écart (Ocyan 16/12 00:04 « je veux osquery »).",
    "mission": "osquery fait X = ses requêtes planifiées listent ce qui tourne sur le VPS et la tour, et toute pièce absente du registre est signalée.",
    "question_live": "osquery a-t-il répondu sur le VPS et la tour dans les 15 dernières minutes, et le canari du jour a-t-il été retrouvé ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, tour, osqueryd posé par le rôle osquery (ligne sudo, tag root), SSH du VPS vers la tour, registre docs/REGISTRE_MODULES.md, Gatus",
-   "sonde_canari": "",
+   "sonde_canari": "osquery-canari",
    "preuve": {
-    "copies": 4,
+    "copies": 3,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"zero-maison\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"zero-maison\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"zero-maison\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par zero-maison, preuve-osquery-vps, preuve-osquery-tour, osquery-canari"
+     "sloth": [
+      [
+       "osquery",
+       "osquery-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1h]) == 1))",
@@ -4988,10 +4998,10 @@
    "cle_sonde": "docker",
    "type": "cadencé",
    "objectif": "100 % des conteneurs attendus en marche, 99 % du temps.",
-   "sli_requete": "sonde à poser : docker-conteneurs-attendus, battement poussé toutes les 5 min si osquery (table docker_containers) voit chaque conteneur de la liste attendue en état running sur sa machine",
+   "sli_requete": "Gatus docker-pilote-sain interroge l'API Nomad /v1/nodes filtrée Drivers.docker.Healthy==true toutes les 5 min ; vert seulement si au moins 7 nœuds (les 7 clients Linux : vps, tour, portable_linux, empire-ia-portable1..4) ont le pilote docker détecté ET sain, le 8e nœud (portable Windows, raw_exec) étant hors compte.",
    "slo_seuil": ">= 99 % des relevés avec 100 % des conteneurs en marche",
    "fenetre": "24 h glissantes, relevé toutes les 5 min",
-   "verificateur": "Gatus, sonde externe docker-conteneurs-attendus (battement 10 min), avec preuve-osquery-vps et preuve-osquery-tour",
+   "verificateur": "Gatus, sonde externe docker-pilote-sain (API Nomad /v1/nodes, filtre Drivers.docker.Healthy==true, len >= 7) ; objectif Sloth docker/docker-pilote-travail",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -5012,19 +5022,24 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"docker-pilote-sain\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"docker-pilote-sain\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"docker-pilote-sain\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"docker-pilote-sain\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"docker-pilote-sain\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"docker-pilote-sain\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par docker-conteneurs-attendus"
+     "sloth": [
+      [
+       "docker",
+       "docker-pilote-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

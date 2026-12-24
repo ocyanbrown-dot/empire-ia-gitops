@@ -1,0 +1,5 @@
+# Géré par GitOps (rôle acces_ssh_openbao, fiche 590). Ne pas modifier ici.
+# Fin du favoritisme d'accès (Ocyan 24/12) : CHAQUE machine fait confiance au MÊME CA SSH d'OpenBao
+# (moteur {{ acces_ssh_openbao_moteur }}). Un certificat utilisateur signé par ce CA ouvre une session ;
+# aucune clé publique posée appareil par appareil. Clé du CA : {{ acces_ssh_ca_pub_linux }}
+TrustedUserCAKeys {{ acces_ssh_ca_pub_linux }}

@@ -1,0 +1,50 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 112 (osquery, découverte sur chaque machine). Charte niveau 5 condition b : le TRAVAIL,
+# pas la réponse — et condition d : un canari de bout en bout.
+#
+# Le TRAVAIL d'osquery = lire le système comme une base de données SUR CHAQUE machine (VPS et tour), ET retrouver chaque
+# jour le canari « pièce maison » planté sur la tour (preuve que osquery remonte un fait VIVANT fraîchement posé, pas un
+# cache). On mesure le produit de deux facteurs :
+#   1. min des deux battements preuve-osquery-vps et preuve-osquery-tour (osqueryd actif ET osqueryi rend
+#      « select count(*) from processes » non vide), poussés toutes les 5 min par ~/.local/libexec/empire-ia/preuves.sh ;
+#      une machine muette brûle le budget (min = 0).
+#   2. canari du jour retrouvé dans les 26 h (battement Gatus osquery-canari, poussé par le job Nomad canari-osquery :
+#      il plante un fichier /run/empire-canari-maison-osquery-* nommé comme une pièce maison, le fait remonter par la
+#      table « file » d'osquery, puis le retire). Canari jamais retrouvé = facteur 0 = budget brûlé.
+# Les deux battements preuve-osquery-* existent et sont prouvés live (24/12 : osqueryi rend 519 processus, 1092 paquets
+# deb). Série absente = aucune mesure = objectif ILLISIBLE (charte, règle 3), jamais vert par défaut.
+version: prometheus/v1
+service: osquery
+labels:
+  proprietaire: ocyan
+slos:
+  - name: osquery-travail
+    objective: 99.0
+    description: >-
+      Part du temps où osquery répond comme une base de données sur CHAQUE machine (VPS et tour) ET où le canari
+      « pièce maison » du jour a été retrouvé dans les 26 h (min des deux battements preuve-osquery-* multiplié par
+      la fraîcheur du battement osquery-canari).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time(
+            (
+              min(gatus_results_endpoint_success{name=~"preuve-osquery-vps|preuve-osquery-tour"})
+              *
+              (max(max_over_time(gatus_results_endpoint_success{name="osquery-canari"}[26h])) or vector(0))
+            )[{{.window}}:1m]
+          )
+    alerting:
+      name: SloBudgetOsqueryTravail
+      labels:
+        objectif: osquery
+      annotations:
+        summary: >-
+          SLO osquery : une machine ne répond plus à osquery (VPS ou tour) OU le canari « pièce maison » du jour n'a pas
+          été retrouvé dans les 26 h ; le budget d'erreur brûle trop vite.
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

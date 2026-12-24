@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth) : alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 100 (ansible-core 2.21.7, venv officiel pip, type cadencé).
+#
+# On mesure le TRAVAIL du MOTEUR, pas le réconciliateur. La sonde ansible-core-version (battement poussé par le job
+# Nomad canari-ansible-core toutes les 30 min) n'est verte (1) que si, dans un venv pip neuf à la version figée 2.21.7,
+# `ansible --version` rend 2.21.7 ET le playbook preuve.yml exécute pour de vrai le module ping (AnsiballZ, sortie
+# « pong ») avec un assert sur la version. 75 min sans passage réussi = rouge (objectif de la fiche). Volontairement
+# INDÉPENDANT de racine-vps : la réconciliation root (ansible-pull, #714) est gelée depuis le 19/12, son battement
+# est rouge, et le moteur ansible-core doit prouver sa fonction métier par lui-même.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: ansible-core
+labels:
+  proprietaire: ocyan
+slos:
+  - name: ansible-core-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le moteur ansible-core 2.21.7 a exécuté un vrai playbook (module ping via AnsiballZ, sortie pong)
+      avec la version figée 2.21.7, mesurée par la sonde ansible-core-version (job Nomad canari-ansible-core, battement
+      75 min), lue par Gatus. Indépendante du réconciliateur gelé.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="ansible-core-version"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAnsibleCoreTravail
+      labels:
+        objectif: ansible-core
+      annotations:
+        summary: 'SLO ansible-core : le moteur 2.21.7 n''a plus exécuté de vrai playbook (ping) réussi dans la fenêtre, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

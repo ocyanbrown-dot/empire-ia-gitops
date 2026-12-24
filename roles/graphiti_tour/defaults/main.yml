@@ -36,12 +36,26 @@ graphiti_tour_llm_sortie: json_object
 # Un épisode traité à la fois : pas de rafale d'appels vers le quota Ghost partagé (SEMAPHORE_LIMIT officiel).
 graphiti_tour_semaphore: 1
 
-# Vecteurs : embedder dédié nomic-embed-text sur portable1 (job Nomad ollama-embed, nomad/jobs/ollama-embed.nomad.hcl),
-# atteint par le maillage. Sorti du CPU saturé de la tour le 23/12 (#364) : embed ~3,8 s contre des minutes sur la tour,
-# même modèle 768 dims donc vecteurs déjà enregistrés valides. Forcée ici ; le rôle vérifie quand même que nomic y est.
-# Vider graphiti_tour_ollama_url_forcee ("") pour revenir au conteneur honcho-ollama de la tour (découverte Docker).
+# Vecteurs : embedder dédié nomic-embed-text (job Nomad système ollama-embed, nomad/jobs/ollama-embed.nomad.hcl), atteint
+# par le maillage. Sorti du CPU saturé de la tour le 23/12 (#364), même modèle 768 dims → vecteurs enregistrés valides.
+# Forcée ici ; le rôle vérifie quand même que nomic y est (échec bruyant si l'embedder est absent au déploiement).
+#
+# 24/12 (#364, mégafusion) : la cible était portable1 (100.64.0.4) qui FLAPPE (tombé du maillage 4 min à 11:30 ; en live
+# ~10 allocs ollama-embed échouées, alloc courante <15 min, embed 14,6 s). Repointée vers portable4 (100.64.0.7) :
+# embedder dédié le PLUS STABLE en live (alloc propre 6 h 12 min) ET le plus rapide des portables (embed 4,1 s, nomic
+# présent). On reste HORS de la tour (respecte la décision #364 et le mandat de déclouage), on quitte juste le nœud qui
+# flappe pour le nœud dédié stable. Mesuré via l'endpoint OpenAI-compat d'Ollama le 24/12.
+# RÉVERSIBLE — chaîne de repli (une seule ligne) :
+#   1) portable4  "http://100.64.0.7:11434"  (choisi : stable+rapide, hors tour)
+#   2) portable2  "http://100.64.0.5:11434"  (repli dédié : stable 6 h, embed ~11 s le 24/12)
+#   3) ""  → conteneur honcho-ollama de la tour (découverte Docker) : ancre toujours allumée, jamais de flap, embed
+#      0,24 s en live le 24/12 ; repli ULTIME si tous les portables flappent (réintroduit une charge minime sur la tour,
+#      à n'utiliser que si la résilience prime sur le déclouage — à trancher par l'écrivain live).
+# NOTE : Graphiti ne consomme qu'UNE URL (pas de bascule côté client) et le job ollama-embed n'est pas enregistré comme
+# service Nomad résoluble depuis un conteneur en network_mode=host ; un vrai équilibrage exigerait un changement risqué
+# non réversible. Le choix le plus robuste DISPONIBLE = l'endpoint stable unique ci-dessus.
 graphiti_tour_ollama_conteneur: honcho-ollama
-graphiti_tour_ollama_url_forcee: "http://100.64.0.4:11434"
+graphiti_tour_ollama_url_forcee: "http://100.64.0.7:11434"
 graphiti_tour_embed_modele: nomic-embed-text
 graphiti_tour_embed_dimensions: 768
 

@@ -82,13 +82,16 @@ job "stackstorm" {
     count          = 1
     shutdown_delay = "5s"
 
-    # Données (binds /mnt/hdd/stackstorm/data), volumes Docker st2 (st2-docker_stackstorm-*) et fichiers de config/secret
-    # (/mnt/hdd/stackstorm/st2-docker/files) y sont déjà ; Docker n'existe que sur tour/vps/portable_linux ; retirer la
-    # contrainte obligerait à copier les données d'abord.
-    # contrainte : tour seulement — [F-25.2] placement sur une machine nommée, avec sa raison écrite ci-dessus.
+    # DÉCLOUAGE (hive-rebalancing) : la tour est saturée ; StackStorm migre vers empire-ia-portable4 (jumeau calcul
+    # Linux, Docker+CNI, 100.64.0.7), qui devient le nouveau foyer des données. Les binds /mnt/hdd/stackstorm/data/*,
+    # les volumes Docker nommés st2-docker_stackstorm-* et les fichiers /mnt/hdd/stackstorm/st2-docker/files doivent
+    # exister sur portable4 AVANT ce run (migration live faite à la main : rsync des binds + recréation des volumes
+    # nommés, ancien compose/job tour ARRÊTÉ jamais supprimé, rollback = re-contraindre "tour"). Preuve de parité :
+    # mongo countDocuments action=60/pack=6/rule=6/apikey=1 + une exécution core.noop succeeded sur portable4.
+    # contrainte : empire-ia-portable4 seulement — [F-25.2] placement sur une machine nommée, raison ci-dessus.
     constraint {
       attribute = "${node.unique.name}"
-      value     = "tour"
+      value     = "empire-ia-portable4"
     }
 
     network {

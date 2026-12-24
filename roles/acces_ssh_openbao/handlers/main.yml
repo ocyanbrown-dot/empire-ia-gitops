@@ -1,0 +1,13 @@
+---
+# Debian/Ubuntu : l'unité s'appelle « ssh » (ssh.service), avec « sshd » en alias. La validation (sshd -t) est déjà
+# faite au dépôt de chaque fichier (option validate) : jamais de redémarrage sur une configuration cassée.
+- name: Redémarrer sshd Linux (CA OpenBao)
+  ansible.builtin.service:
+    name: ssh
+    state: restarted
+  become: true
+
+- name: Redémarrer sshd Windows (CA OpenBao)
+  ansible.windows.win_service:
+    name: sshd
+    state: restarted

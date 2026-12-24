@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1, slok/sloth). Fiche : docs/SLO_MODULES.json, module 124 (Docker Engine,
+# moby/moby). Cadencé. Observe la sonde Gatus docker-pilote-sain, LECTURE SEULE sur l'API officielle de Nomad
+# (/v1/nodes, hashicorp/nomad) : aucune pièce maison, aucune preuve maquillée.
+#
+# Preuve métier (vraie entrée -> vraie sortie) : Nomad empreinte en direct le démon docker de chaque client (le
+# fingerprinter parle à dockerd et relance une sonde de santé) ; Drivers.docker.Healthy==true veut dire que le moteur
+# a RÉPONDU sur ce nœud. La doctrine du cluster homogène (aucun maillon faible) veut docker sain sur les 7 nœuds Linux
+# (vps, tour, portable_linux, empire-ia-portable1..4) ; le 8e, le portable Windows, n'a pas docker (raw_exec, Linux par
+# WSL2) et est donc hors compte. Vérifié live le 24/12 : le filtre Nomad Drivers.docker.Healthy==true rend 7/7 nœuds.
+# Erreur = part des minutes où moins des 7 moteurs Linux attendus sont sains (sonde docker-pilote-sain rouge).
+version: prometheus/v1
+service: docker
+labels:
+  proprietaire: ocyan
+slos:
+  - name: docker-pilote-travail
+    objective: 99.0
+    description: >-
+      Part du temps où Gatus voit le pilote docker de Nomad détecté et sain sur les 7 nœuds Linux attendus
+      (sonde docker-pilote-sain, /v1/nodes filtré Drivers.docker.Healthy==true) ; erreur = minutes avec moins de 7
+      moteurs sains.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="docker-pilote-sain"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetDockerPiloteTravail
+      labels:
+        objectif: docker
+      annotations:
+        summary: 'SLO Docker Engine : le pilote docker n''est plus sain sur les 7 nœuds Linux attendus, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

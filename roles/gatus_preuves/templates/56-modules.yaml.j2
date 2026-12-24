@@ -3,6 +3,13 @@
 # et lit le travail quand le service le montre. Tri du 19/12 : seuls ces 8 modules sur 138 sans sonde ont une surface
 # qu'une sonde Gatus mesure sans code maison.
 endpoints:
+  # Module 124, Docker Engine (cadencé). Preuve métier LECTURE SEULE sur l'API Nomad : pilote docker détecté ET sain
+  # sur les 7 nœuds Linux (vps, tour, portable_linux, empire-ia-portable1..4). Vérifié live 24/12 : 7/7.
+  - name: docker-pilote-sain
+    group: modules
+    url: "{{ maillage_nomad.tour }}/v1/nodes?filter=Drivers.docker.Healthy%3D%3Dtrue"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "len([BODY]) >= 7"]
   # Module 3, Honcho 3.8.0 sur la tour (adresse WireGuard) : /health ne prouve que RÉPOND.
   - name: honcho
     group: modules
@@ -75,6 +82,12 @@ endpoints:
     conditions: ["[STATUS] == 200", "[BODY].total_count > 0", "[BODY].workflow_runs[0].conclusion == success"]
 {% endfor %}
 external-endpoints:
+  # Module 112, osquery : battement du job Nomad canari-osquery (chaque jour, heure de Toronto). success=true seulement
+  # si osqueryi rend processes et deb_packages non vides ET retrouve le témoin pièce-maison planté dans /run. 26 h sans battement = rouge.
+  - {name: osquery-canari, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 100, ansible-core 2.21.7 : battement du job Nomad canari-ansible-core (toutes les 30 min). success=true seulement si,
+  # dans un venv pip neuf 2.21.7, ansible --version rend 2.21.7 ET le playbook preuve.yml exécute le module ping (pong) avec assert de version. 75 min sans battement = rouge.
+  - {name: ansible-core-version, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 158, Conftest : battement du job Nomad canari-conftest (toutes les 6 h, heure de Toronto). success=true
   # seulement si Conftest refuse les deux témoins fautifs de main (statut écrit à la main et fiche incomplète ; option
   # éteinte sans décision d'Ocyan) avec le texte du refus lu ; sinon rouge tout de suite avec la raison. 7 h sans

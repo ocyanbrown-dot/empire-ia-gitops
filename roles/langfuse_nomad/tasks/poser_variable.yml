@@ -1,0 +1,64 @@
+---
+# Range les secrets du .env 0600 de la tour dans la variable Nomad « nomad/jobs/langfuse », lue par le job
+# nomad/jobs/langfuse.nomad.hcl. Jamais dans Git, jamais au journal (no_log). Idempotent : réécrit la variable à chaque
+# passage (les secrets peuvent tourner) ; le job redémarre les tâches dont l'env change (change_mode restart).
+- name: Le .env 0600 de Langfuse est présent sur la tour
+  ansible.builtin.stat:
+    path: "{{ langfuse_nomad_env }}"
+  register: langfuse_nomad_env_stat
+
+- name: Pose de la variable Nomad des secrets de Langfuse (seulement si le .env est là)
+  when: langfuse_nomad_env_stat.stat.exists
+  block:
+    - name: Lecture du .env de Langfuse (secret, jamais au journal)
+      ansible.builtin.slurp:
+        src: "{{ langfuse_nomad_env }}"
+      register: langfuse_nomad_env_brut
+      no_log: true
+
+    - name: Découpe du .env en lignes KEY=VALUE (commentaires et lignes vides retirés)
+      ansible.builtin.set_fact:
+        langfuse_nomad_lignes: >-
+          {{ (langfuse_nomad_env_brut.content | b64decode).splitlines()
+             | map('trim') | reject('match', '^#') | reject('equalto', '') | select('search', '=') | list }}
+      no_log: true
+
+    - name: Table des clés du .env (pour extraire les secrets des bases)
+      ansible.builtin.set_fact:
+        langfuse_nomad_kv: >-
+          {{ dict(langfuse_nomad_lignes | map('regex_replace', '^([^=]+)=(.*)$', '\1')
+                  | zip(langfuse_nomad_lignes | map('regex_replace', '^([^=]+)=(.*)$', '\2'))) }}
+      no_log: true
+
+    - name: Variable Nomad nomad/jobs/langfuse (app_env pour web/worker + secrets des bases)
+      ansible.builtin.uri:
+        url: "http://{{ langfuse_nomad_serveur }}/v1/var/nomad/jobs/langfuse"
+        method: PUT
+        body_format: json
+        body:
+          Namespace: default
+          Path: nomad/jobs/langfuse
+          Items:
+            # Bloc d'env complet des tâches web/worker : le .env tel quel (une ligne KEY=VALUE par entrée). Les clés en
+            # trop (secrets des bases) sont ignorées par web/worker. Les hôtes de service restent ceux du .env, résolus
+            # par extra_hosts vers 127.0.0.1 dans le job.
+            app_env: "{{ langfuse_nomad_lignes | join('\n') }}"
+            postgres_password: "{{ langfuse_nomad_kv.POSTGRES_PASSWORD | default('') }}"
+            redis_auth: "{{ langfuse_nomad_kv.REDIS_AUTH | default('') }}"
+            clickhouse_user: "{{ langfuse_nomad_kv.CLICKHOUSE_USER | default('clickhouse') }}"
+            clickhouse_password: "{{ langfuse_nomad_kv.CLICKHOUSE_PASSWORD | default('') }}"
+            minio_root_user: "{{ langfuse_nomad_kv.MINIO_ROOT_USER | default('minio') }}"
+            minio_root_password: "{{ langfuse_nomad_kv.MINIO_ROOT_PASSWORD | default('') }}"
+        status_code: [200]
+        timeout: 30
+      register: langfuse_nomad_var
+      changed_when: langfuse_nomad_var.status == 200
+      no_log: true
+      when: not ansible_check_mode
+
+- name: Constat (la variable est posée ou le .env manque)
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'Variable Nomad nomad/jobs/langfuse posée depuis ' ~ langfuse_nomad_env
+         if langfuse_nomad_env_stat.stat.exists
+         else (langfuse_nomad_env ~ ' absent : variable NON posée (le job restera en redémarrage).') }}
