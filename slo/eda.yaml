@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche : docs/SLO_MODULES.json,
+# module 32 (Event-Driven Ansible, ansible-rulebook). Charte niveau 5 condition b : le travail, pas la réponse.
+# eda-gatus et eda-cobaye ne sont verts que si un événement canari a déclenché sa règle du rulebook et fini son
+# action (sondes Gatus externes, groupe eda, machine vps). Erreur = part du temps où la pire des deux est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: eda
+labels:
+  proprietaire: ocyan
+slos:
+  - name: eda-travail
+    objective: 99.0
+    description: >-
+      Part du temps où l'événement canari d'EDA a déclenché sa règle du rulebook et fini son action
+      (eda-gatus et eda-cobaye verts), vérifié par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"eda-gatus|eda-cobaye"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEdaTravail
+      labels:
+        objectif: eda
+      annotations:
+        summary: 'SLO EDA : l''événement canari ne déclenche plus sa règle ou son action échoue, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

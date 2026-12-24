@@ -1,0 +1,27 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 131 (plugin Hermes empire-garde-sortie).
+# Observe 2 sondes Gatus (garde-sortie, garde-final-kanban), LECTURE SEULE, jamais la config Hermes.
+version: prometheus/v1
+service: garde-sortie
+labels:
+  proprietaire: ocyan
+slos:
+  - name: garde-sortie-travail
+    objective: 99.0
+    description: >-
+      Part du temps ou le travail du module 131 est verifie vert par Gatus : garde presente (garde-sortie) et dernier canari final reecrit puis journalise (garde-final-kanban).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"garde-sortie|garde-final-kanban"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetGardeSortieTravail
+      labels:
+        objectif: garde-sortie
+      annotations:
+        summary: 'SLO garde-sortie : le travail du module 131 n''est plus verifie vert, le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

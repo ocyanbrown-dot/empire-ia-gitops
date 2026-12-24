@@ -1,0 +1,28 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 140 (audit-doctrine).
+# OBSERVATION read-only de Hermes : lit les battements Gatus charte-chargee + hermes-regles (SOUL.md live vs dépôt),
+# jamais la config Hermes. Erreur = part du temps où l'un des deux battements n'a pas été vu vert.
+version: prometheus/v1
+service: audit-doctrine
+labels:
+  proprietaire: ocyan
+slos:
+  - name: audit-doctrine-travail
+    objective: 99.0
+    description: Part du temps où les deux battements charte-chargee ET hermes-regles ont été vus verts (SOUL.md de Hermes = dépôt, sans écart).
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((min(gatus_results_endpoint_success{name=~"charte-chargee|hermes-regles"}) == 1)[{{.window}}:30s])) or on() vector(0))
+        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+    alerting:
+      name: SloBudgetAuditDoctrineTravail
+      labels:
+        objectif: audit-doctrine
+      annotations:
+        summary: 'SLO audit-doctrine : la doctrine chargée par Hermes diverge du dépôt, le budget brûle.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -1,0 +1,30 @@
+# Objectif Sloth natif (prometheus/v1, slok/sloth). Fiche : docs/SLO_MODULES.json, module 141 (SOUL.md regles 31 a 33).
+# OBSERVATION read-only de Hermes (TABOU : on ne touche JAMAIS la config Hermes ; on lit seulement les battements Gatus
+# deja publies). Deux battements externes : hermes-regles (regles 31 a 33 presentes) et charte-chargee (texte charte present).
+# Sonde absente = aucune serie = objectif ILLISIBLE (charte, regle 3), jamais vert par defaut.
+version: prometheus/v1
+service: soul-regles
+labels:
+  proprietaire: ocyan
+slos:
+  - name: soul-regles-travail
+    objective: 99.0
+    description: >-
+      Part du temps ou le SOUL.md que Hermes charge contient bien les regles 31 a 33 et la charte, verifie vert par
+      Gatus (hermes-regles et charte-chargee) ; erreur = minutes ou l'un des deux battements est rouge.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"hermes-regles|charte-chargee"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetSoulRegles
+      labels:
+        objectif: soul-regles
+      annotations:
+        summary: 'SLO SOUL.md regles 31-33 : le SOUL.md live ne contient plus les regles ou la charte, le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
