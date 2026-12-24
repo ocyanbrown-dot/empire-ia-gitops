@@ -3,10 +3,12 @@
 Le 19/12, 55 restait à RÉPOND et 108 à DÉCIDÉ : aucun objectif Sloth, aucun témoin, la sonde couverture-sondes-corps
 n'existait pas (« sonde à poser »). Ces tests échouent sur main (script, job et objectifs absents) et passent ici."""
 import importlib.util
+import io
 import json
 import re
 
 import jinja2
+import pytest
 import yaml
 
 from conftest import RACINE
@@ -124,3 +126,24 @@ def test_poussee_limitee_a_un_job():
     p = [p for p in plays if str(p.get("name", "")).startswith("Jobs Nomad")][0]
     t = [t for t in p["tasks"] if t.get("name") == "Plan (0 = rien à changer, 1 = changement à appliquer)"][0]
     assert "nomad_jobs_seuls" in t["loop"]
+
+
+def test_couverture_ne_demande_que_le_dernier_resultat(monkeypatch, tmp_path):
+    """24/12 16:09Z : tué faute de mémoire (limite 128 Mio) ; 1000 résultats demandés par sonde, un seul est lu."""
+    g = _module()
+    plan = tmp_path / "plan.json"
+    plan.write_text("{}", encoding="utf-8")
+    urls = []
+
+    def urlopen(url, timeout):
+        urls.append(url)
+        return io.BytesIO(b"[]")
+
+    def arret(_):
+        raise SystemExit
+
+    monkeypatch.setattr(g.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(g.time, "sleep", arret)
+    with pytest.raises(SystemExit):
+        g.boucle_couverture(g.Etat(), "http://gatus", str(plan))
+    assert urls == ["http://gatus/api/v1/endpoints/statuses?page=1&pageSize=1"]
