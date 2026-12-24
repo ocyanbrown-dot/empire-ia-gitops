@@ -147,8 +147,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"honcho-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"honcho-canari\"})",
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"l23-intention-honcho\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"l23-intention-honcho\"})",
      "copies": 1
     },
     "remontee": "1h"
