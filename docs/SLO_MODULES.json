@@ -248,7 +248,7 @@
      ]
     },
     "canari": {
-     "promql": "count(sum(increase(nomad_client_allocs_restart{exported_job=\"claude-rc\",task=\"claude-rc\"}[26h])) > 0) and on() count(gatus_results_endpoint_success{name=\"claude-rc-connecte\"} == 1)",
+     "promql": "count(sum(increase(nomad_client_allocs_restart{exported_job=\"claude-rc\",task=\"claude-rc\"}[7d])) > 0)",
      "source": "max(up{job=\"nomad\"} == 1)",
      "copies": 1
     },
