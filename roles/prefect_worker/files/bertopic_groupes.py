@@ -84,6 +84,11 @@ PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-t
 LOT = 16
 CARACTERES_MAX = 2000
 DELAI_LOT_S = 300
+# Le relais tailscale serve peut couper une connexion (ConnectionReset/URLError) sous charge : on réessaie le MÊME lot
+# quelques fois avec un recul court avant d'abandonner l'exécution. Les lots déjà reçus restent dans le cache, donc un
+# réessai ne recalcule rien. Complète la reprise de tâche de Prefect (ESSAIS/DELAIS_S), qui reprend l'exécution entière.
+EMBED_ESSAIS_LOT = 5
+EMBED_RECUL_LOT_S = 8
 MIN_TEXTES = 4                             # en dessous, aucun regroupement possible (PCA et HDBSCAN)
 SORTIE = os.path.join(os.path.expanduser("~"), "empire-ia", "etat")
 CACHE_VECTEURS = "vecteurs_bertopic.jsonl"   # dans le dossier de sortie de la machine qui exécute (la tour)
@@ -216,12 +221,13 @@ def lire_cache(chemin):
     return vus
 
 
-def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=None):
+def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=None, dormir=None):
     """-> (vecteurs alignés sur textes, cause). Chaque texte unique n'est envoyé qu'une fois, et jamais deux fois d'une
     heure à l'autre (squelette, FOCUS point 2 : le même appel deux fois devient gratuit) : chaque vecteur reçu est
     ajouté tout de suite au fichier cache (JSONL), une exécution coupée garde donc ce qu'elle a déjà calculé ; à la
     fin, le fichier est réécrit avec les seuls textes de la fenêtre de 7 jours (taille bornée)."""
     poster = poster or poster_json
+    dormir = dormir or time.sleep
     uniques = list(dict.fromkeys(textes))
     gardes = lire_cache(cache)
     cles = {t: cle_vecteur(t, modele) for t in uniques}
@@ -234,12 +240,17 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
     try:
         for i in range(0, len(a_faire), lot):
             part = a_faire[i:i + lot]
-            try:
-                r = poster(url.rstrip("/") + "/api/embed",
-                           {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, DELAI_LOT_S)
-            except (OSError, ValueError, http.client.HTTPException) as e:
-                return None, "vecteurs %s injoignable sur %s depuis %s (%s, lot %d sur %d, %d déjà en cache ; %s, port 11434 de la tour)" % (
-                    modele, url, platform.node(), type(e).__name__, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS)
+            r = None
+            for essai in range(1, EMBED_ESSAIS_LOT + 1):
+                try:
+                    r = poster(url.rstrip("/") + "/api/embed",
+                               {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, DELAI_LOT_S)
+                    break
+                except (OSError, ValueError, http.client.HTTPException) as e:
+                    if essai == EMBED_ESSAIS_LOT:
+                        return None, "vecteurs %s injoignable sur %s depuis %s (%s après %d essais, lot %d sur %d, %d déjà en cache ; %s, port 11434 de la tour)" % (
+                            modele, url, platform.node(), type(e).__name__, EMBED_ESSAIS_LOT, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS)
+                    dormir(EMBED_RECUL_LOT_S * essai)
             emb = r.get("embeddings") or []
             if len(emb) != len(part):
                 return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
