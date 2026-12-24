@@ -8,27 +8,38 @@ tests:
   - interval: 1m
     input_series:
       # Mesurée depuis plus d'un jour.
-      - series: 'node_systemd_unit_state{machine="vps",name="cron.service",state="active",type="simple"}'
+      - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="cron.service",state="active",type="simple"}'
         values: '1x1800'
       # Nouveau service hors Nomad, actif depuis la fin du 1er jour.
-      - series: 'node_systemd_unit_state{machine="vps",name="nouveau-travail.service",state="active",type="simple"}'
+      - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="nouveau-travail.service",state="active",type="simple"}'
         values: '_x1500 1x300'
       # Socle : l'agent Nomad redémarré ne compte pas.
-      - series: 'node_systemd_unit_state{machine="vps",name="nomad.service",state="active",type="simple"}'
+      - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="nomad.service",state="active",type="simple"}'
         values: '_x1500 1x300'
       # Socle : systemd crée user-runtime-dir@N avec user@N à l'ouverture d'une session (sftp de prefect-resultats, #667).
-      - series: 'node_systemd_unit_state{machine="vps",name="user-runtime-dir@993.service",state="active",type="oneshot"}'
+      - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="user-runtime-dir@993.service",state="active",type="oneshot"}'
         values: '_x1500 1x300'
       # Tour mesurée depuis peu : aucune alerte avant une journée de mesure.
-      - series: 'node_systemd_unit_state{machine="tour",name="netdata.service",state="active",type="simple"}'
+      - series: 'node_systemd_unit_state{instance="100.64.0.2:9100",machine="tour",name="netdata.service",state="active",type="simple"}'
+        values: '_x1500 1x300'
+      # Portables (job node-exporter) : aucune étiquette machine (#730). Le premier est mesuré depuis plus d'un jour.
+      - series: 'node_systemd_unit_state{instance="100.64.0.4:9100",name="cron.service",state="active",type="simple"}'
+        values: '1x1800'
+      - series: 'node_systemd_unit_state{instance="100.64.0.4:9100",name="travail-portable.service",state="active",type="simple"}'
+        values: '_x1500 1x300'
+      # Le second entre dans le système : thermald n'est pas un service nouveau, c'est la machine qui l'est.
+      - series: 'node_systemd_unit_state{instance="100.64.0.7:9100",name="thermald.service",state="active",type="dbus"}'
         values: '_x1500 1x300'
     alert_rule_test:
       - eval_time: 1d2h
         alertname: ServiceHorsNomad
         exp_alerts:
-          - exp_labels: {severity: ticket, objectif: tout-dans-nomad, machine: vps, name: nouveau-travail.service, state: active, type: simple}
+          - exp_labels: {severity: ticket, objectif: tout-dans-nomad, instance: "100.64.0.1:9100", machine: vps, name: nouveau-travail.service, state: active, type: simple}
             exp_annotations:
               summary: "nouveau-travail.service est actif sur vps depuis plus de 30 min sans être un job Nomad ni du socle ([F-27]) : le passer en job Nomad."
+          - exp_labels: {severity: ticket, objectif: tout-dans-nomad, instance: "100.64.0.4:9100", name: travail-portable.service, state: active, type: simple}
+            exp_annotations:
+              summary: "travail-portable.service est actif sur 100.64.0.4:9100 depuis plus de 30 min sans être un job Nomad ni du socle ([F-27]) : le passer en job Nomad."
       - eval_time: 20h
         alertname: ServiceHorsNomad
         exp_alerts: []
