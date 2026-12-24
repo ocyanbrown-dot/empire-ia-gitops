@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 14 (collection artis3n.tailscale 1.2.1, client du maillage posé en code).
+# Le TRAVAIL du module 14 = le VPS (100.64.0.1) ET la tour (100.64.0.2) ont un client Tailscale branché sur NOTRE
+# Headscale (ControlURL = https://hs.n4yc0.digital, BackendState = Running). Vérifié live 23/12 depuis portable3
+# (tailscale status --json) : vps et tour sont des pairs Online du tailnet 10.77.0.1 (MagicDNS maillage.empire).
+# Le battement Gatus tailscale-client-code n'est poussé (toutes les 15 min, par preuves.sh) QUE si les DEUX machines
+# répondent BackendState=Running sur le bon ControlURL. On mesure donc 2 machines sur 2 conformes.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+# NUANCE honnête (voir INSTALL.md) : l'idempotence « changed=0 au 2e passage du rôle » n'est PAS mesurée en continu ;
+# ce SLO mesure le RÉSULTAT (client connecté à Headscale), qui est la mission citée dans la fiche.
+version: prometheus/v1
+service: tailscale
+labels:
+  proprietaire: ocyan
+slos:
+  - name: tailscale-client-code
+    objective: 99.0
+    description: >-
+      Part du temps où le VPS ET la tour ont un client Tailscale en état Running branché sur Headscale,
+      mesurée par le battement Gatus tailscale-client-code (poussé seulement quand les 2 machines sont conformes).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"tailscale-client-code"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetTailscaleClientCode
+      labels:
+        objectif: tailscale
+      annotations:
+        summary: 'SLO Tailscale : le VPS ou la tour n''a plus de client Running branché sur Headscale, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
