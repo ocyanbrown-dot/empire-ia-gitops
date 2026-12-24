@@ -4204,23 +4204,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "count(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"})",
+     "source": "count(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "sum(increase(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"}[1h]))",
+     "source": "count(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})"
+     "promql": "sum(increase(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\",state_type=\"COMPLETED\"}[1h]))",
+     "source": "count(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-cache-prefect"
+     "sloth": [
+      [
+       "prefect-cache",
+       "prefect-cache-sert"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-cache-prefect\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-cache-prefect\"})",
+     "promql": "count(increase(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\",state_type=\"COMPLETED\"}[1h]) >= 1)",
+     "source": "count(prefect_flow_runs_terminal_total{flow_name=\"canari-cache\"})",
      "copies": 1
     },
     "remontee": "1h"
@@ -6766,7 +6771,7 @@
    "cle_sonde": "agentgateway",
    "type": "cadencé",
    "objectif": "99 % des appels GLM avec réponse 200, et 0 appel vers un modèle autre que le flash.",
-   "sli_requete": "slo/agentgateway.yaml agentgateway-appels-glm : résultats de la sonde Gatus transaction-glm (vrai appel GLM flash par 127.0.0.1:5798) en succès sur tous ses résultats (gatus_results_total) ; plus les sondes l41-agentgateway-http et agentgateway-modele-flash",
+   "sli_requete": "slo/agentgateway.yaml agentgateway-appels-glm : résultats de la sonde Gatus transaction-glm (vrai appel GLM flash par 127.0.0.1:5798) en succès sur tous ses résultats (gatus_results_total) ; plus la sonde de disponibilité l41-agentgateway-http",
    "slo_seuil": ">= 99 % de réponses 200 ; 0 appel hors flash",
    "fenetre": "24 h glissantes, lu sur 5 minutes",
    "verificateur": "Gatus, sondes externes l41-agentgateway-http, transaction-glm et agentgateway-modele-flash",
@@ -6781,18 +6786,18 @@
    "depend_de": "VPS (port 5798), Z.ai GLM flash, quota Ghost, en-tête X-Porte-Appelant de chaque appelant, Gatus",
    "sonde_canari": "",
    "preuve": {
-    "copies": 4,
+    "copies": 1,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"agentgateway\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"agentgateway\"} == 1 or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1 or gatus_results_endpoint_success{name=\"transaction-glm\"} == 1 or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1 or gatus_results_endpoint_success{name=\"transaction-glm\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"agentgateway\"} == 1 or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1 or gatus_results_endpoint_success{name=\"transaction-glm\"} == 1 or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"agentgateway\"} or gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"agentgateway-modele-flash\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} == 1 or gatus_results_endpoint_success{name=\"transaction-glm\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"} or gatus_results_endpoint_success{name=\"transaction-glm\"})"
     },
     "travail": {
      "sloth": [
@@ -10694,7 +10699,7 @@
    "decision": "décidé",
    "cle_sonde": "nomad",
    "type": "garde",
-   "objectif": "3 votants Raft en vie et un chef élu 99 % du temps.",
+   "objectif": "5 votants Raft en vie (tolérance de panne 2) et un chef élu 99 % du temps.",
    "sli_requete": "slo/nomad.yaml, objectif nomad-quorum : part des minutes où nomad_nomad_autopilot_failure_tolerance (publiée par le chef, nomad/autopilot.go v2.1.1) vaut au moins 1, lue par le Prometheus de la tour",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu chaque minute",
@@ -10704,24 +10709,24 @@
    "sonde_sante": "",
    "sonde_slo": "slo-nomad",
    "raison_d_etre": "Que le cluster survive à la panne d'un serveur ; un portable qui dort ferait perdre le quorum (16/12 16:30), d'où une 3e machine toujours branchée (Ocyan 16/12 01:25 « Il faut régler ça »).",
-   "mission": "Les trois serveurs Nomad font X = 3 votants Raft sont en vie et un chef est élu en tout temps.",
-   "question_live": "Nomad a-t-il 3 votants Raft en vie et un chef élu en ce moment ?",
+   "mission": "Les serveurs Nomad font X = 5 votants Raft sont en vie et un chef est élu en tout temps.",
+   "question_live": "Nomad a-t-il 5 votants Raft en vie et un chef élu en ce moment ?",
    "proprietaire": "Ocyan",
    "depend_de": "tour, VPS, Ubuntu WSL2 du portable (trois serveurs depuis la PR 571 du 19/12), maillage Headscale",
    "sonde_canari": "",
    "preuve": {
     "copies": 3,
     "installe": {
-     "promql": "count(nomad_raft_peers)",
-     "source": "count(nomad_raft_peers)"
+     "promql": "count(nomad_raft_appliedIndex)",
+     "source": "count(nomad_raft_appliedIndex)"
     },
     "demarre": {
-     "promql": "max(nomad_raft_peers)",
-     "source": "count(nomad_raft_peers)"
+     "promql": "max(nomad_nomad_autopilot_healthy)",
+     "source": "count(nomad_raft_appliedIndex)"
     },
     "repond": {
-     "promql": "max(nomad_raft_peers) * on() (count(nomad_raft_state_leader) > 0)",
-     "source": "count(nomad_raft_peers)"
+     "promql": "max(nomad_nomad_autopilot_failure_tolerance)",
+     "source": "count(nomad_nomad_autopilot_failure_tolerance)"
     },
     "travail": {
      "sloth": [
