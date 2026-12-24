@@ -16,6 +16,9 @@ tests:
       # Socle : l'agent Nomad redémarré ne compte pas.
       - series: 'node_systemd_unit_state{machine="vps",name="nomad.service",state="active",type="simple"}'
         values: '_x1500 1x300'
+      # Socle : systemd crée user-runtime-dir@N avec user@N à l'ouverture d'une session (sftp de prefect-resultats, #667).
+      - series: 'node_systemd_unit_state{machine="vps",name="user-runtime-dir@993.service",state="active",type="oneshot"}'
+        values: '_x1500 1x300'
       # Tour mesurée depuis peu : aucune alerte avant une journée de mesure.
       - series: 'node_systemd_unit_state{machine="tour",name="netdata.service",state="active",type="simple"}'
         values: '_x1500 1x300'
