@@ -1,43 +1,52 @@
-# Embedder dédié sur portable1 (idle, reste allumé, load ~0.3, 2 cœurs libres) : sort les embeddings nomic du CPU
-# saturé de la tour (load 8-12 sur 4 cœurs). Graphiti (serveur MCP sur la tour) l'atteint par le maillage à
-# http://100.64.0.4:11434 (voir graphiti_tour_ollama_url_forcee du rôle graphiti_tour). Même modèle que la tour
-# (nomic-embed-text, 768 dims) → les vecteurs déjà enregistrés restent valides. Prouvé en direct le 23/12 :
-# embed ~3,8 s à chaud sur portable1 contre des minutes sur la tour saturée ; la preuve métier graphiti-preuve
-# est passée verte après la bascule. Soumis par le play « Jobs Nomad » de site.yml (tout fichier de nomad/jobs).
+# Embedder nomic-embed-text SUR CHAQUE APPAREIL Linux toujours allumé (job système) : sort les embeddings du CPU
+# saturé de la tour. Un embedder par nœud, écoutant sur SON adresse de maillage ${meta.maillage_ip}:11434 (jamais
+# 0.0.0.0 : pas d'exposition sur le LAN domestique). Graphiti (serveur MCP sur la tour) atteint portable1 à
+# http://100.64.0.4:11434 (graphiti_tour_ollama_url_forcee) ; les autres servent les charges locales de leur nœud.
+# Même modèle partout (nomic-embed-text, 768 dims) → vecteurs déjà enregistrés valides. Prouvé en direct le 23/12 :
+# embed ~3,8 s à chaud sur portable1. Soumis par le play « Jobs Nomad » de site.yml (tout fichier de nomad/jobs).
+#
+# Nœuds visés (Ocyan 23/12 « un embedder par appareil + elitebook ×2 ») : portable1-4 + portable_linux (elitebook).
+# EXCLUS : la tour (classe calcul, saturée — c'est elle qu'on décharge) et le VPS (classe leger, plafond 55 %, F-18),
+# écartés par la contrainte de nom ci-dessous. Volume docker nommé par nœud → le modèle survit aux redéploiements.
 locals {
-  # Digest figé = celui que la tour (honcho-ollama) ET portable1 font déjà tourner le 23/12 : aucun re-pull.
+  # Digest figé = celui que la tour et portable1 font déjà tourner le 23/12. Pré-pull sur les nouveaux nœuds avant bascule.
   img_ollama = "ollama/ollama:latest@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06"
 }
 
 job "ollama-embed" {
   datacenters = ["empire"]
-  type        = "service"
+  type        = "system"
   priority    = 50
 
-  # Premier pull sur un nœud neuf peut être lent (image ~3 Go) : deadline de déploiement large pour ne pas
-  # marquer "unhealthy" pendant le pull. Sans effet quand l'image est déjà en cache (cas courant).
+  # contrainte : Linux (l'image ollama est un binaire Linux).
+  constraint {
+    attribute = "${attr.kernel.name}"
+    value     = "linux"
+  }
+
+  # contrainte : le nœud annonce son adresse de maillage (sinon on ne saurait pas sur quelle IP écouter).
+  constraint {
+    attribute = "${meta.maillage_ip}"
+    operator  = "is_set"
+  }
+
+  # contrainte : seulement les 5 appareils de travail toujours allumés — jamais la tour (saturée) ni le VPS (plafond).
+  constraint {
+    attribute = "${node.unique.name}"
+    operator  = "regexp"
+    value     = "^(empire-ia-portable[1-4]|portable_linux)$"
+  }
+
+  # Premier pull sur un nœud neuf peut être lent (image ~3 Go) : deadline large. Sans effet quand l'image est en cache.
   update {
+    max_parallel      = 2
+    health_check      = "task_states"
     healthy_deadline  = "45m"
     progress_deadline = "50m"
     min_healthy_time  = "10s"
   }
 
   group "embed" {
-    count = 1
-
-    # contrainte : hors du VPS (classe « leger ») — l'embedder ne doit jamais peser sur le VPS (plafond 55 %, F-18)
-    constraint {
-      attribute = "${node.class}"
-      operator  = "!="
-      value     = "leger"
-    }
-
-    # contrainte : portable1 nommément — nœud toujours allumé, idle, 2 cœurs libres (jamais l'EliteBook qui dort ni la tour saturée)
-    constraint {
-      attribute = "${node.unique.name}"
-      value     = "empire-ia-portable1"
-    }
-
     ephemeral_disk {
       size = 2000
     }
@@ -57,8 +66,7 @@ job "ollama-embed" {
         network_mode       = "host"
         image_pull_timeout = "40m"
         # Volume docker nommé pour /root/.ollama : le modèle nomic-embed-text survit à tout redéploiement
-        # (sinon chaque nouvel alloc le re-tire ~274 Mo sur l'internet lent de portable1). Posé le 23/12 :
-        # un redéploiement ne doit plus JAMAIS couper l'embedder le temps d'un pull de modèle.
+        # (par nœud ; sinon chaque nouvel alloc le re-tire ~274 Mo). Un redéploiement ne coupe plus l'embedder.
         mount {
           type   = "volume"
           target = "/root/.ollama"
@@ -66,10 +74,12 @@ job "ollama-embed" {
         }
       }
       env {
-        # Écoute sur l'adresse du maillage de portable1 (jamais 0.0.0.0 : pas d'exposition sur le LAN domestique).
-        OLLAMA_HOST         = "100.64.0.4:11434"
-        OLLAMA_KEEP_ALIVE   = "30m"
-        OLLAMA_NUM_PARALLEL = "1"
+        # Écoute sur l'adresse de maillage DU NŒUD (jamais 0.0.0.0 : pas d'exposition sur le LAN domestique).
+        OLLAMA_HOST       = "${meta.maillage_ip}:11434"
+        OLLAMA_KEEP_ALIVE = "30m"
+        # ×2 (Ocyan 23/12) : chaque appareil sert 2 embeddings simultanés ; l'elitebook (8 cœurs logiques) comme les
+        # portables (embeds courts, modèle minuscule). Un seul serveur par IP:11434 ; le parallélisme se règle ici.
+        OLLAMA_NUM_PARALLEL = "2"
       }
       resources {
         cpu        = 2000
@@ -82,9 +92,8 @@ job "ollama-embed" {
       }
     }
 
-    # Tire nomic-embed-text une fois le serveur prêt (poststart, s'arrête après).
-    # L'image ollama/ollama n'a PAS « curl » : on teste la disponibilité du serveur avec « ollama list »
-    # (le binaire ollama est dans l'image et parle au serveur via OLLAMA_HOST), pas avec curl.
+    # Tire nomic-embed-text une fois le serveur prêt (poststart, s'arrête après). L'image ollama n'a PAS « curl » :
+    # on teste la disponibilité du serveur avec « ollama list » (binaire ollama dans l'image, parle via OLLAMA_HOST).
     task "pull" {
       lifecycle {
         hook    = "poststart"
@@ -99,7 +108,7 @@ job "ollama-embed" {
         args               = ["until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull nomic-embed-text && ollama list"]
       }
       env {
-        OLLAMA_HOST = "100.64.0.4:11434"
+        OLLAMA_HOST = "${meta.maillage_ip}:11434"
       }
       resources {
         cpu    = 200

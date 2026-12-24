@@ -1,0 +1,28 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 7 (Cloudflare Tunnel + Access).
+# Observe UNIQUEMENT la sonde Gatus mcp-duet-public (refus Access d'un appel public sans OAuth), lecture seule.
+version: prometheus/v1
+service: cloudflare
+labels:
+  proprietaire: ocyan
+slos:
+  - name: acces-refus
+    objective: 99.0
+    description: Part des sondes Gatus mcp-duet-public ou Cloudflare Access refuse l'appel public sans OAuth.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(gatus_results_endpoint_success{name="mcp-duet-public"}[{{.window}}])))
+          - (sum(sum_over_time(gatus_results_endpoint_success{name="mcp-duet-public"}[{{.window}}])))
+        total_query: sum(count_over_time(gatus_results_endpoint_success{name="mcp-duet-public"}[{{.window}}]))
+    alerting:
+      name: SloBudgetCloudflareAccesRefus
+      labels:
+        objectif: cloudflare
+      annotations:
+        summary: 'SLO Cloudflare Access refuse tout appel public sans OAuth : le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -1,0 +1,28 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 361.
+# Observe le battement Gatus garde-final-kanban (canari Prefect horaire : faux message final réécrit+journalisé), lecture seule.
+version: prometheus/v1
+service: garde-final-kanban
+labels:
+  proprietaire: ocyan
+slos:
+  - name: garde-final-kanban
+    objective: 99.0
+    description: Part du temps ou le battement garde-final-kanban (canari Prefect horaire) est vert (faux message final reecrit+journalise).
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time(gatus_results_endpoint_success{name="garde-final-kanban"}[{{.window}}])))
+          - (sum(sum_over_time(gatus_results_endpoint_success{name="garde-final-kanban"}[{{.window}}])))
+        total_query: sum(count_over_time(gatus_results_endpoint_success{name="garde-final-kanban"}[{{.window}}]))
+    alerting:
+      name: SloBudgetGardeFinalKanban
+      labels:
+        objectif: garde-final-kanban
+      annotations:
+        summary: 'SLO Garde fait-avec-preuve du message final kanban : le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

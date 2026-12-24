@@ -1,0 +1,28 @@
+# Gere par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 126.
+# Le travail du plugin se mesure sur la sonde Gatus traces-hermes-langfuse (lit Langfuse + passerelle, LECTURE SEULE, jamais Hermes).
+version: prometheus/v1
+service: hermes-langfuse
+labels:
+  proprietaire: ocyan
+slos:
+  - name: hermes-langfuse-traces
+    objective: 99.0
+    description: Part des passages de la sonde traces-hermes-langfuse en succes (traces Hermes rangees dans Langfuse, canari <7h compris).
+    sli:
+      events:
+        error_query: >-
+          sum(increase(gatus_results_total{name="traces-hermes-langfuse",success="false"}[{{.window}}])) or vector(0)
+        total_query: >-
+          sum(increase(gatus_results_total{name="traces-hermes-langfuse"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetHermesLangfuseTraces
+      labels:
+        objectif: hermes-langfuse
+      annotations:
+        summary: 'SLO plugin Hermes langfuse range chaque appel dans Langfuse : le budget d''erreur brule trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
