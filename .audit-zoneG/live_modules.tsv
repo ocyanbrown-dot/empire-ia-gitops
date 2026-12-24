@@ -1,0 +1,216 @@
+1	Hermes Agent
+2	Mémoire native Hermes (MEMORY.md, USER.md, session_search)
+3	Honcho
+4	adr-tools
+5	Claude Code + Remote Control (claude remote-control, job Nomad claude-rc, sans machine imposée)
+6	Serveur MCP filesystem « Cloudfare MPC » (mcp-duet, fastmcp)
+7	Cloudflare Tunnel + Access (Managed OAuth, One-time PIN, WAF)
+8	Terraform + fournisseur Cloudflare
+9	gitleaks
+10	Git + .gitignore (séparation configuration / état)
+11	Ansible + ansible-pull en mode vérifier
+12	ansible-lint
+13	Dépôt privé empire-ia-gitops
+14	Collection artis3n.tailscale 1.2.1 (rôle machine)
+15	Collections ansible.windows 3.3.0 + community.windows 3.1.0
+16	Minuteries ansible-pull (rapide chaque minute sur un commit vert, complète aux 6 h, mode appliquer)
+17	etckeeper
+18	Minuteries gitops-horaire.timer + derive-check.timer
+19	Prefect serveur 3.9.8
+20	Prefect worker tour-1, pool « tour »
+21	autossh prefect-tunnel-tour
+22	uv
+23	LiteLLM proxy (passage obligé, 127.0.0.1:4000, rôle passage_litellm)
+24	GLM glm-5-3-flash-uncensored, fournisseur ghost
+25	Bascule GLM (bascule_glm.py, bascule-glm.timer, passation)
+26	Contrôle de fraîcheur de la jauge quota (data freshness check)
+27	Porte 5799 : liste d'appelants + coupe-circuit
+28	Gatus
+29	Netdata (parent ML + relais d'alarmes)
+30	adnanh/webhook (réconciliateur)
+31	StackStorm (st2-web)
+32	Event-Driven Ansible (ansible-rulebook)
+34	Langfuse (web, import, rétention)
+35	Évaluateurs Langfuse (6 en ligne)
+36	MCP Inspector --cli (test de contrat)
+37	Headscale 0.29.8
+38	Tailscale (client)
+39	WireGuard
+42	HashiCorp Nomad (serveur tour ; clients tour, VPS, portable ; job system prefect-worker)
+43	Node pool Nomad « portable » + ConditionACPower / tâche Windows sur secteur
+44	Hermes Agent API Server (hermes gateway, port 8642, /api/sessions) + route hermes-api.n4yc0.digital + jeton de service Cloudflare Access
+45	Contrôle d'admission (admission.py, ouvriers.slice CPUQuota/MemoryHigh)
+46	aide, timer hebdomadaire plafonné (Nice 19, CPUQuota 10 %)
+47	Déport vers la tour (routeur sémantique, Chromium, ffmpeg, Python lourd)
+48	Registre des modules / catalogue de services (inventory/modules.yml, registre_modules.md)
+49	WhatsApp (passerelle Hermes)
+50	Playwright
+51	semantic-router (routeur_semantique.py)
+52	LiteLLM router par coût + cache redis-semantic
+53	Semgrep, pre-commit, GitHub Actions avec branche protégée
+54	Registre CAPA + dérive (R-20261215-025146-6347, preuve_derive_capa.sh)
+55	Battements Gatus (dead man's switch)
+74	ntfy
+75	Open WebUI
+76	45 minuteries en pause depuis le 9/12
+78	github/github-mcp-server (serveur MCP officiel de GitHub) + GitHub Issues et Projects
+98	Renovate (application GitHub Mend Renovate)
+99	unattended-upgrades
+100	ansible-core 2.21.7 (venv officiel pip)
+101	Collection community.general 12.6.8 (git_config)
+102	Rôle modules_retires (arrêt et désactivation déclarés)
+104	Détection des appels répétés dans Langfuse
+105	Skills natives de Hermes (SKILL.md, revue tous les 10 tours)
+106	Cache des tâches Prefect (cache_policy) + flows en DAG
+108	Sondes fonctionnelles Gatus (conditions sur le corps de la réponse)
+109	systemd Restart=on-failure (self-healing)
+110	Backstage, catalogue de logiciels
+112	osquery, découverte sur chaque machine
+114	Trivy, inventaire des bibliothèques (SBOM) + failles connues
+115	Découverte de services native de Nomad (provider nomad, contrôles de santé)
+116	Nomad check + check_restart (sonde de vie qui teste la vraie réponse, relance auto)
+117	systemd WatchdogSec (sd_notify)
+118	Alias de modèles LiteLLM = point unique de bascule de moteur
+119	Appels LLM texte de Honcho (deriver, dialectic) via un alias LiteLLM
+120	Embeddings de Honcho sur nomic-embed-text
+121	Rappel garde_glm (callback LiteLLM)
+124	Docker Engine
+125	Plugin Hermes empire-glm
+126	Plugin Hermes langfuse
+130	Plugin Hermes empire-parler
+131	Plugin Hermes empire-garde-sortie (GARDE r25)
+132	Crochets jev_pre_llm.py + jev_routes.py
+133	routeur_modeles.py (cran « libre » qwen)
+134	crochet_fond.py (STORM, GraphRAG, contradicteur)
+135	contradicteur.py + banc_refus.py
+136	pointer.sh / point_prod.sh (lots 1-10, 21-30)
+137	coeur-veille
+138	gate_heartbeat.sh + filtre wakeAgent
+139	heartbeat-ame
+140	audit-doctrine
+141	SOUL.md règles 31 à 33
+142	socle/SOCLE.md + skill doctrine-quota
+143	strangler-executeur
+144	cerveau_entite
+145	GARDE CoVe
+146	claude-tache, claude-empire
+147	bureau.ps1
+148	verifier-live
+149	budget_glm.json + passation_quota.md
+150	suite-chemin-critique.service + chemin_critique.md
+151	minuteurs battants (bascule-passation, branchements-sonde, canal-approuver, wow-service-client)
+152	CNCF Landscape
+153	OSS Insight
+154	OpenSSF Scorecard
+155	Plugin Tech Radar de Backstage
+157	Dates de revue des ADR
+158	Conftest (règles OPA appliquées au dépôt)
+167	TensorZero
+169	agentgateway
+171	claude-code-router
+173	MoneyPrinterTurbo (« Montage MPT »)
+174	Voyager
+175	Postiz (version postiz-cheap)
+176	shopify-mcp
+177	DSers MCP
+178	Instaloader
+179	instagram-account-mcp
+180	librosa
+181	auto-subtitle
+182	ProactiveAgent
+183	analytix
+184	GPT Researcher
+185	browser-use
+186	Guardrails AI
+187	MediaPipe
+188	Hermes self-evolution
+195	Conteneur honcho-ollama (embeddings nomic-embed-text)
+228	Nomad Autoscaler (mise à l'échelle des apps + du cluster)
+229	MCP Instagram (compte pro)
+241	MCP GitHub (officiel GitHub)
+251	Générateur MCP depuis une API officielle
+258	Agent Skills (standard ouvert), une compétence par rôle
+259	Juge LLM calibré dans Langfuse (porte de qualité)
+260	Jeux de tests et expériences Langfuse (non-régression)
+261	DSPy + GEPA (amélioration automatique des consignes)
+262	Ootto-AI (copie des dépôts publics MIT)
+263	rea-unlimited (version d'Ocyan de morluto/rea)
+267	pgBackRest (Postgres sans perte)
+268	restic (fichiers sans perte)
+269	Litestream (SQLite sans perte)
+270	NATS JetStream, écriture disque à chaque message
+271	Transactions + résultats persistés Prefect
+272	Nomad : reprise ailleurs + photo de l'état
+275	Onyx (recherche dans tout ton savoir, branchée aux agents)
+276	TruffleHog (détection des secrets sur tout le disque)
+277	OpenBao (coffre des secrets)
+278	Scrapling (collecte web pour l'expertise)
+281	rea (original de rea-unlimited)
+286	RedisVL SemanticCache (presque-doublons)
+288	GEPA optimize_anything (auto-amélioration des textes)
+290	Nomad : trois serveurs (tour, VPS, portable)
+291	NUT (Network UPS Tools) + onduleur
+293	Betterleaks (successeur de gitleaks pour le connecteur)
+295	hermes sessions export (export officiel des sessions)
+302	alimentation_portable (portables Ubuntu)
+303	Réglages des appareils posés une seule fois, en stratégies (Ansible)
+306	vLLM Semantic Router (routage des modèles par tâche)
+307	Choix des compétences et outils par Hermes (natif)
+316	Délestage (load shedding) + tranche systemd ouvriers.slice
+318	CLI-Anything (une CLI et un MCP pour chaque logiciel qui n'en a pas) + sa compétence Hermes
+319	Windows-MCP (piloter le bureau Windows du portable)
+320	icm-architect (compétence Hermes : carte du système + restructurer)
+321	gpt-researcher (recherche approfondie obligatoire avant tout verdict de module)
+322	verification-before-completion (compétence Superpowers)
+323	Règle GLM = toujours flash (glm-5-3-flash-uncensored), sauf demande explicite d'Ocyan
+324	systematic-debugging (compétence Superpowers) : aucune correction sans cause racine trouvée
+325	Règle : face à une erreur, réparer la cause, jamais supprimer pour la faire taire
+326	onWatch (quotas en direct : GLM chez Z.ai)
+327	Falco (surveillance des fichiers et du système en temps réel) + falcosidekick
+328	Prefect, modèle « pull » (chaque appareil tire le travail selon sa capacité)
+329	Prefect, cache des tâches (un appel identique deux fois = squelette)
+330	bpftune (réglage automatique du réseau et du noyau)
+331	atop + atopacctd (aucune charge inexpliquée)
+332	node_exporter (alerte quand la charge monte)
+333	models.dev (table des prix des modèles, sans LiteLLM)
+334	Gatus, 2e vérification « a-t-il produit quelque chose ? » pour chaque outil
+335	Guardrails AI, validateur de sortie (remplace la GARDE r25 maison)
+336	Horizon (veille IA en direct : collecte, note, doublons, résumé, MCP)
+337	RSSHub (flux pour les sites qui n'en ont pas)
+338	changedetection.io (pages de nouveautés sans flux)
+339	Claude Desktop avec l'utilisation de l'ordinateur (pilotage du portable quand Ocyan est devant)
+341	Hermes Desktop + Webapp (ta seule app : parler à Hermes, par écrit ou à la voix)
+342	Glance (écran d'état « Obsidian Glassmorphism » dans le panneau de Hermes Desktop)
+343	Beszel (charge de chaque appareil en direct, pour l'écran d'état)
+344	Molecule (test de chaque rôle sur une machine Ubuntu 24.04 neuve avant le VPS et la tour)
+345	ansible-lint (relecture de chaque rôle avant le test)
+346	healthchecks (veilleur externe : crie si Gatus, le relais ou ntfy se taisent)
+347	lychee (chaque lien de téléchargement des rôles vérifié avant les machines)
+348	Prefect Automations (alerte quand une tâche Prefect échoue ou reste en retard)
+349	Lecture des ventes Amazon Associates (un identifiant de suivi par compte et par emplacement, rapport téléchargé chaque jour)
+350	healthchecks.io hébergé (surveille le VPS depuis l'extérieur)
+351	CrowdSec (bloque les attaques, Falco les voit seulement)
+352	Netdata, journaux des 3 machines au même endroit
+353	Netdata, état SMART des disques (portables du père compris)
+354	Réconciliation root (modèle ansible-pull, minuterie systemd de root)
+355	Sloth, format natif des objectifs (slok/sloth prometheus/v1)
+356	Sloth (compile les objectifs natifs en règles et alertes Prometheus, slok/sloth)
+357	Prometheus (mesure, prometheus/prometheus)
+358	Alertmanager (alertes vers ntfy, prometheus/alertmanager)
+359	blackbox_exporter (canaris HTTP, prometheus/blackbox_exporter)
+360	Budget de bascule_quota dans agentgateway (llm.policies.apiKey, budgets en jetons)
+361	Garde fait-avec-preuve du message final kanban (branche platform=kanban du plugin Hermes empire-garde-sortie, crochet transform_llm_output)
+362	prometheus-prefect-exporter (métriques de Prefect pour Prometheus)
+363	statsd_exporter (compteurs StatsD du worker de Langfuse pour Prometheus)
+364	Graphiti (mémoire temporelle des faits et des décisions, serveur MCP officiel)
+365	Mitogen (stratégie mitogen_linear d'ansible-pull, accélérateur du module 16)
+366	Skills de Matt Pocock (mattpocock/skills : improve-codebase-architecture, tdd, to-tickets, handoff et 23 autres)
+367	LVM cache (dm-cache, lvmcache) : SSD de la tour en cache du disque dur de 1,8 To
+531	DeepEval (barrière d'équivalence avant de remplacer un appel par du code)
+582	alertmanager-to-github (une issue par module sous EN SERVICE, fermée seule à EN SERVICE)
+583	cAdvisor (CPU, mémoire et swap de chaque conteneur et de chaque unité systemd, par machine Linux)
+584	BERTopic (regroupement des appels répétés, sans modèle)
+585	Serveur MCP du projet Prometheus (Hermes lit les mesures, alertes et règles en direct)
+586	zram-generator (swap compressé en RAM devant le swap disque, VPS et tour)
+588	Nomad workload identity + template (route naturelle : jeton signé et variables standard des SDK dans chaque job)
+589	Répartiteur Nomad des sessions, route dorée (chaque commande Bash d'une session Claude Code part en nomad job dispatch, fichiers partagés en NFSv4)

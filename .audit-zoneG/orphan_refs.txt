@@ -1,0 +1,8 @@
+hermes-api	hermes-api-travail
+hermes-self-evolution	hermes-self-evolution-travail
+hermes-webapp	hermes-webapp-travail
+litestream	litestream-travail
+nats-jetstream	nats-jetstream-travail
+open-webui	open-webui-travail
+stackstorm	stackstorm-travail
+whatsapp	whatsapp-travail
