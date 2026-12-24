@@ -244,7 +244,7 @@ groups:
       # sans mesure la veille ne déclenche rien. Socle : docs/NOMAD_PARTOUT.md (A) et RE_SOCLE de ci/regles/regles.py.
       - alert: ServiceHorsNomad
         expr: >-
-          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user@[0-9]+)\\.(service|timer)"} == 1)
+          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user(-runtime-dir)?@[0-9]+)\\.(service|timer)"} == 1)
           unless on (machine, name) (node_systemd_unit_state{state="active"} offset 1d == 1)
           and on (machine) group by (machine) (node_systemd_unit_state offset 1d)
         for: 30m
