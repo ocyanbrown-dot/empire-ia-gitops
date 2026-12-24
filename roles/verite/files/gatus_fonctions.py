@@ -109,7 +109,7 @@ def boucle_couverture(etat, gatus, plan_fichier, pas=300):
     while True:
         try:
             plan = json.load(open(plan_fichier, encoding="utf-8"))
-            with urllib.request.urlopen(gatus + "/api/v1/endpoints/statuses?page=1&pageSize=1000", timeout=30) as r:
+            with urllib.request.urlopen(gatus + "/api/v1/endpoints/statuses?page=1&pageSize=1", timeout=30) as r:
                 statuts = json.load(r)
             fiches, manquantes, liste = couverture(plan, statuts)
             etat.poser(fiches=fiches, manquantes=manquantes, lecture_ok=True)
