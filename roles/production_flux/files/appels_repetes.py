@@ -46,7 +46,8 @@ POINTEUR = os.path.join(HOME, ".config/empire/gatus_pointer.sh")
 JOURS = 7
 LANGFUSE = os.environ.get("LANGFUSE_VPS", "http://127.0.0.1:13100")  # Langfuse de la tour, tunnel langfuse-vers-vps
 CLES = os.path.join(HOME, ".config/empire/passage-langfuse.env")      # clés du projet, écrites par le rôle passage_litellm
-PAGES_MAX = 50
+PAGES_MAX = 50        # en pages pleines : au plus PAGES_MAX * PAGE générations lues
+PAGE, PAGE_MIN = 1000, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
 NOM_FLUX = "appels-repetes"  # déploiement « appels-repetes » de templates/prefect.yaml.j2 (file vps, 30 min)
 
 
@@ -79,9 +80,9 @@ def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CL
     if not (pub and sec):
         return [], "clés Langfuse absentes (%s)" % chemin_cles
     auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
-    tout, curseur = [], None
-    for page in range(1, PAGES_MAX + 1):
-        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": champs, "limit": 1000}
+    tout, curseur, page, limite, refus = [], None, 1, PAGE, 0
+    while len(tout) < PAGES_MAX * PAGE and page <= PAGES_MAX * PAGE // PAGE_MIN:
+        q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": champs, "limit": limite}
         if curseur:
             q["cursor"] = curseur
         url = "%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q))
@@ -91,16 +92,24 @@ def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CL
                 _, d = lire(url, auth, 60)
                 break
             except urllib.error.HTTPError as e:
+                if e.code == 422 and (limite > PAGE_MIN or refus < 3):  # « narrow your request » : même curseur, page réduite
+                    refus = refus + 1 if limite == PAGE_MIN else 0
+                    limite = max(PAGE_MIN, limite // 2)
+                    time.sleep(5 * (refus + 1))
+                    break
                 return tout, "Langfuse HTTP %d sur /api/public/v2/observations (page %d)" % (e.code, page)
             except (OSError, ValueError, http.client.HTTPException) as e:
                 if essai == 2:
                     return tout, "Langfuse injoignable : %s (page %d, %d générations lues avant)" % (
                         type(e).__name__, page, len(tout))
+        if d is None:
+            continue
+        refus, page = 0, page + 1
         tout += d.get("data") or []
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:
             return tout, None
-    return tout, "Langfuse : plus de %d pages, lecture coupée" % PAGES_MAX
+    return tout, "Langfuse : plus de %d générations, lecture coupée" % (PAGES_MAX * PAGE)
 
 
 def grouper(observations):
