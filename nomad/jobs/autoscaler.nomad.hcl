@@ -72,7 +72,12 @@ job "autoscaler" {
         destination = "local/autoscaler.hcl"
         data        = <<EOT
 nomad {
-  address = "http://{{ env "attr.unique.network.ip-address" }}:4646"
+  # Rue principale du maillage (Ocyan 24/12 « maillage direct uniquement », #228) : l'API Nomad est servie sur
+  # l'adresse mesh 100.64.0.2:4646, PAS sur l'IP LAN du nœud. attr.unique.network.ip-address résolvait vers
+  # l'IP LAN (p.ex. 192.168.0.130 sur la tour), où l'agent ne tient pas son API → policy_manager en « connection
+  # refused » en boucle, l'autoscaler n'évaluait aucune politique et ne scalait jamais. Le mesh est joignable de
+  # tout nœud de classe calcul (tour comme portable).
+  address = "http://100.64.0.2:4646"
 }
 http {
   bind_address = "{{ env "NOMAD_IP_http" }}"
