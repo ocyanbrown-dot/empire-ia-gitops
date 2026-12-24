@@ -1105,7 +1105,7 @@
    "cle_sonde": "uv",
    "type": "cadencé",
    "objectif": "À chaque passage, la version de Prefect lue par uv sur la tour est égale à la version figée.",
-   "sli_requete": "sonde à poser : uv-prefect-tour ; battement poussé si uv tool list sur la tour donne la version figée de Prefect ; appuyé sur la sonde existante prefect-worker-tour (file tour du pool eau à READY)",
+   "sli_requete": "battement Gatus uv-prefect-tour (job cadencé canari-uv-prefect sur la tour, toutes les 30 min) poussé à vrai si uv tool list sur la tour donne la version figée de Prefect ; objectif Sloth uv-travail = le pire de uv-prefect-tour et de la sonde existante prefect-worker-tour (file tour du pool eau à READY)",
    "slo_seuil": "100 % des passages conformes",
    "fenetre": "75 min glissantes (battement Gatus)",
    "verificateur": "Gatus, sondes externes uv-prefect-tour et prefect-worker-tour",
