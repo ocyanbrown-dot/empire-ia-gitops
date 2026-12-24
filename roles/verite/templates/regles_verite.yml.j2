@@ -154,9 +154,12 @@ groups:
         for: 10m
         labels: {severity: ticket, objectif: sondes}
         annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} rouge depuis 10 min."}
+      # 24/12 (issue #706) : une collecte de Gatus ratée ou son redémarrage éteignait l'alerte, puis la renvoyait à Hermes
+      # comme nouvelle 10 min après, pour les mêmes sondes (7 fois en 48 h). keep_firing_for la garde en feu dans ce trou.
       - alert: SondeSansMesure
         expr: max without (cause) (empire:sonde:sans_mesure) and on(key) empire:sonde:etat{etat="sans_mesure"}
         for: 10m
+        keep_firing_for: 15m
         labels: {severity: ticket, objectif: sondes}
         annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
       - alert: MemoirePresquePleine
