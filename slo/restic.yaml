@@ -1,0 +1,34 @@
+# Objectif de TRAVAIL de restic (#268, « fichiers sans perte ») au format natif de Sloth (prometheus/v1), géré par
+# GitOps, alertes page et ticket allumées. Fiche de la charte : docs/SLO_MODULES.json, module 268.
+# Ce n'est PAS la liveness : la sonde Gatus sauvegarde-restic (heartbeat 26 h) n'est verte que si `restic backup`
+# et `restic forget --prune` finissent à 0 (et `check --read-data-subset=5%` le dimanche) ET si `restic snapshots`
+# montre un instantané de la tour daté d'après le début du passage — donc une copie chiffrée, relue et datée chaque
+# jour. Erreur = part du temps où la sonde est rouge (pas d'instantané neuf en 26 h, ou une étape en échec).
+# Sonde VERTE au live 24/12 (group=sauvegarde). Sonde absente = série vide = objectif illisible (règle 3).
+version: prometheus/v1
+service: restic
+labels:
+  proprietaire: ocyan
+slos:
+  - name: restic-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la sonde sauvegarde-restic est verte, c.-à-d. où le dépôt restic du VPS a reçu dans les
+      dernières 26 h un instantané neuf, chiffré et relu de media-out et projects de la tour (backup + forget --prune
+      à 0, check le dimanche), vérifié par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"sauvegarde-restic"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetResticTravail
+      labels:
+        objectif: restic
+      annotations:
+        summary: 'SLO restic : pas d''instantané neuf, chiffré et relu de la tour dans les dernières 26 h, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
