@@ -2,7 +2,9 @@
 
 Backstage canari et témoin (#711) et bpftune du VPS (#121) attendent une réparation. Dans le groupe commun des sondes,
 chaque sonde qui clignotait les renvoyait à Hermes comme nouvelles (24/12 04:26Z : slo-zram et squelette).
-Rouge sur main : aucune sous-route.
+Même cas le 24/12 09:57Z pour onWatch (#481) et squelette (#215), renvoyées par slo-zram (#763).
+Même cas le 24/12 17:27Z pour les deux sondes de sortie (#792), renvoyées par node-exporter-tour (#797).
+Rouge sur main : aucune sous-route pour elles.
 """
 import os
 import re
@@ -31,6 +33,19 @@ def test_les_sondes_a_cause_connue_ont_leur_groupe():
         assert len(sous_routes(sonde)) == 1, sonde
     for sonde in ("backstage-pret", "backstage-catalogue", "preuve-bpftune-tour", "slo-zram"):
         assert sous_routes(sonde) == [], sonde
+
+
+def test_onwatch_et_squelette_ont_leur_groupe():
+    for sonde in ("onwatch-quota-glm", "preuve-onwatch-releve", "slo-onwatch", "squelette"):
+        assert len(sous_routes(sonde)) == 1, sonde
+    for sonde in ("ghost-quota-semaine", "slo-squelette", "slo-eau", "slo-prometheus"):
+        assert sous_routes(sonde) == [], sonde
+
+
+def test_les_sondes_de_sortie_ont_leur_groupe():
+    for sonde in ("plancher-reels-jour", "publication-recente"):
+        assert len(sous_routes(sonde)) == 1, sonde
+    assert sous_routes("node-exporter-tour") == []
 
 
 def test_elles_partent_encore_a_hermes():

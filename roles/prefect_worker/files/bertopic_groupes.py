@@ -69,6 +69,7 @@ ETIQUETTES = ["reprise"]
 PREMIERE = "1"
 JOURS = 7
 PAGES_MAX = 50
+PAGE, PAGE_MIN = 1000, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
 PART_CPU = 0.85
 # Adresses du maillage privé (host_vars maillage_ip : VPS 100.64.0.1, tour 100.64.0.2), relayées par tailscale serve
 # (rôle maillage_serve) ; le déploiement les redonne par EMPIRE_LANGFUSE_URL, EMPIRE_GATUS_URL et EMPIRE_OLLAMA_URL.
@@ -139,10 +140,10 @@ def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
         return [], ("clés Langfuse absentes de l'environnement du worker sur %s (variable Nomad "
                     "nomad/jobs/prefect-worker/linux/prefect)" % machine)
     auth = {"Authorization": "Basic " + base64.b64encode(("%s:%s" % (pub, sec)).encode()).decode()}
-    tout, curseur = [], None
-    for page in range(1, PAGES_MAX + 1):
+    tout, curseur, page, limite, refus = [], None, 1, PAGE, 0
+    while len(tout) < PAGES_MAX * PAGE and page <= PAGES_MAX * PAGE // PAGE_MIN:
         q = {"type": "GENERATION", "fromStartTime": depuis, "toStartTime": jusqua, "fields": "core,basic,io,model",
-             "limit": 1000}
+             "limit": limite}
         if curseur:
             q["cursor"] = curseur
         url = "%s/api/public/v2/observations?%s" % (base.rstrip("/"), urllib.parse.urlencode(q))
@@ -152,17 +153,25 @@ def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
                 _, d = lire(url, auth, 60)
                 break
             except urllib.error.HTTPError as e:
+                if e.code == 422 and (limite > PAGE_MIN or refus < 3):  # « narrow your request » : même curseur, page réduite
+                    refus = refus + 1 if limite == PAGE_MIN else 0
+                    limite = max(PAGE_MIN, limite // 2)
+                    time.sleep(5 * (refus + 1))
+                    break
                 return tout, "Langfuse HTTP %d sur /api/public/v2/observations (page %d)" % (e.code, page)
             except (OSError, ValueError, http.client.HTTPException) as e:
                 if essai == 2:
                     return tout, ("Langfuse injoignable sur %s depuis %s : %s (page %d, %d générations lues avant ; "
                                   "%s, port 3100 de la tour)" % (base, machine, type(e).__name__, page, len(tout),
                                                                 RELAIS))
+        if d is None:
+            continue
+        refus, page = 0, page + 1
         tout += d.get("data") or []
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:
             return tout, None
-    return tout, "Langfuse : plus de %d pages, lecture coupée (générations oubliées)" % PAGES_MAX
+    return tout, "Langfuse : plus de %d générations, lecture coupée (générations oubliées)" % (PAGES_MAX * PAGE)
 
 
 def _contenu(c):
@@ -231,8 +240,11 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
     uniques = list(dict.fromkeys(textes))
     gardes = lire_cache(cache)
     cles = {t: cle_vecteur(t, modele) for t in uniques}
-    vus = {t: gardes[cles[t]] for t in uniques if cles[t] in gardes}
-    a_faire = [t for t in uniques if t not in vus]
+    # Une seule fois par clé : deux textes au même début (CARACTERES_MAX) ont le même vecteur (#755).
+    premiers = {}
+    for t in uniques:
+        premiers.setdefault(cles[t], t)
+    a_faire = [t for k, t in premiers.items() if k not in gardes]
     ajout = None
     if cache and a_faire:
         os.makedirs(os.path.dirname(cache) or ".", exist_ok=True)
@@ -254,7 +266,7 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
             emb = r.get("embeddings") or []
             if len(emb) != len(part):
                 return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
-            vus.update(zip(part, emb))
+            gardes.update((cles[t], v) for t, v in zip(part, emb))
             if ajout:
                 for t, v in zip(part, emb):
                     ajout.write(json.dumps({"k": cles[t], "v": v}) + "\n")
@@ -265,10 +277,10 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
     if cache:
         fd, provisoire = tempfile.mkstemp(dir=os.path.dirname(cache) or ".", prefix=".vecteurs")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            for t in uniques:
-                f.write(json.dumps({"k": cles[t], "v": vus[t]}) + "\n")
+            for k in premiers:
+                f.write(json.dumps({"k": k, "v": gardes[k]}) + "\n")
         os.replace(provisoire, cache)
-    return [vus[t] for t in textes], None
+    return [gardes[cles[t]] for t in textes], None
 
 
 def reglages(n, nb_coeurs):

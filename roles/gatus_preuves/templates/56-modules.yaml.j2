@@ -101,3 +101,7 @@ external-endpoints:
   # seulement si ansible-lint (profil production) refuse le playbook témoin fautif (code non nul + règle
   # command-instead-of-shell vue) ; sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
   - {name: ansible-lint-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 22, uv : battement du job Nomad canari-uv-prefect (toutes les 30 min, heure de Toronto). success=true seulement
+  # si `uv tool list` sur la tour donne la version figee de Prefect (v3.9.8, roles/prefect_worker/defaults/main.yml) ; sinon
+  # rouge tout de suite avec la raison. 75 min sans battement = rouge.
+  - {name: uv-prefect-tour, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
