@@ -1221,10 +1221,17 @@
      "source": "count(gatus_results_endpoint_success{name=\"transaction-glm\"} or gatus_results_endpoint_success{name=\"garde-glm\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par transaction-glm, garde-glm"
+     "sloth": [
+      [
+       "glm-flash",
+       "glm-flash-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"transaction-glm\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"transaction-glm\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -4879,7 +4886,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"garde-glm\"} or gatus_results_endpoint_success{name=\"canari-budget-bascule\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par garde-glm, canari-budget-bascule"
+     "sloth": [
+      [
+       "garde-glm",
+       "garde-glm-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-budget-bascule\"}[1h]) == 1))",
@@ -10722,11 +10734,13 @@
     },
     "demarre": {
      "promql": "max(nomad_nomad_autopilot_healthy)",
-     "source": "count(nomad_raft_appliedIndex)"
+     "source": "count(nomad_raft_appliedIndex)",
+     "copies": 1
     },
     "repond": {
      "promql": "max(nomad_nomad_autopilot_failure_tolerance)",
-     "source": "count(nomad_nomad_autopilot_failure_tolerance)"
+     "source": "count(nomad_nomad_autopilot_failure_tolerance)",
+     "copies": 1
     },
     "travail": {
      "sloth": [
@@ -13635,10 +13649,17 @@
      "source": "count(gatus_results_endpoint_success{name=\"l41-agentgateway-http\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur la sonde budget-bascule-semaine"
+     "sloth": [
+      [
+       "budget-bascule",
+       "budget-bascule-semaine"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "objectif Sloth sur la sonde canari-budget-bascule"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-budget-bascule\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-budget-bascule\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }

@@ -1,0 +1,32 @@
+# PROPOSÉ par l'agent LOT 5 (non installé). Objectif Sloth natif (prometheus/v1, slok/sloth).
+# Fiche de la charte : docs/SLO_MODULES.json, module 24 (GLM glm-5-3-flash-uncensored, fournisseur ghost).
+# Le travail se mesure sur de VRAIS appels : transaction-glm fait un appel réel d'1 jeton par la passerelle
+# (agentgateway 127.0.0.1:5798), vérifie HTTP 200 + champ model=flash ; garde-glm est le battement de la garde.
+# Sonde absente = aucune série = objectif ILLISIBLE (charte, règle 3), jamais vert par défaut.
+# État live 23/12 : avg_over_time 1j transaction-glm=1.0, garde-glm=1.0 (vérifié Prometheus 100.64.0.2:9095).
+version: prometheus/v1
+service: glm-flash
+labels:
+  proprietaire: ocyan
+slos:
+  - name: glm-flash-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 24 est vérifié vert par Gatus : vrai appel GLM flash servi 200
+      (transaction-glm) et garde GLM présente (garde-glm).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"transaction-glm|garde-glm"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetGlmFlashTravail
+      labels:
+        objectif: glm-flash
+      annotations:
+        summary: 'SLO glm-flash : le travail du module 24 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
