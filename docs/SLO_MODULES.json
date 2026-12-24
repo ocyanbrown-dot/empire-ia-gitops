@@ -9941,7 +9941,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le battement sauvegarde-restic"
+     "sloth": [
+      [
+       "restic",
+       "restic-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
