@@ -173,7 +173,7 @@ tests:
       - expr: empire:module:niveau{numero="290"}
         eval_time: 20m
         exp_samples:
-          - labels: 'empire:module:niveau{numero="290",module="Nomad : trois serveurs (tour, VPS, portable)"}'
+          - labels: 'empire:module:niveau{numero="290",module="Nomad : cinq serveurs (tour, VPS, portables 1-3)"}'
             value: 1
       - expr: empire:modules:par_niveau{niveau="5"}
         eval_time: 20m

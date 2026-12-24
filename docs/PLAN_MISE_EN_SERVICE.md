@@ -668,7 +668,7 @@ remplaçant.
 | 47 | Déport vers la tour (routeur sémantique, Chromium, ffmpeg, Python l... | DÉCIDÉ | pièce maison : sort par son remplaçant (section 6.3), aucune mesure à construire | 37 | - |
 | 316 | Délestage (load shedding) + tranche systemd ouvriers.slice | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO, canari | - | - |
 | 317 | Mesure du processeur par unité (systemd-cgtop + compte « Consumed »... | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 37, 100 | - |
-| 290 | Nomad : trois serveurs (tour, VPS, portable) | RÉPOND | sonde SLO, canari | 37 | machine pas encore là ou pas choisie |
+| 290 | Nomad : cinq serveurs (tour, VPS, portables 1-3) | RÉPOND | sonde SLO, canari | 37 | machine pas encore là ou pas choisie |
 | 302 | alimentation_portable (portables Ubuntu) | DÉCIDÉ | osquery, démarrage, sonde santé, sonde SLO | 37, 42 | machine pas encore là ou pas choisie |
 
 ### Étape 2e Maillage (2 modules)
