@@ -36,10 +36,12 @@ graphiti_tour_llm_sortie: json_object
 # Un épisode traité à la fois : pas de rafale d'appels vers le quota Ghost partagé (SEMAPHORE_LIMIT officiel).
 graphiti_tour_semaphore: 1
 
-# Vecteurs : le conteneur Ollama déjà en service pour Honcho (honcho-ollama, nomic-embed-text, 768 dimensions).
-# Son adresse est lue dans Docker à chaque passage (port publié, sinon adresse du conteneur) ; la forcer ici sinon.
+# Vecteurs : embedder dédié nomic-embed-text sur portable1 (job Nomad ollama-embed, nomad/jobs/ollama-embed.nomad.hcl),
+# atteint par le maillage. Sorti du CPU saturé de la tour le 23/12 (#364) : embed ~3,8 s contre des minutes sur la tour,
+# même modèle 768 dims donc vecteurs déjà enregistrés valides. Forcée ici ; le rôle vérifie quand même que nomic y est.
+# Vider graphiti_tour_ollama_url_forcee ("") pour revenir au conteneur honcho-ollama de la tour (découverte Docker).
 graphiti_tour_ollama_conteneur: honcho-ollama
-graphiti_tour_ollama_url_forcee: ""
+graphiti_tour_ollama_url_forcee: "http://100.64.0.4:11434"
 graphiti_tour_embed_modele: nomic-embed-text
 graphiti_tour_embed_dimensions: 768
 
