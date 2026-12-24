@@ -25,6 +25,14 @@ job "ollama-embed" {
   group "embed" {
     count = 1
 
+    # contrainte : hors du VPS (classe « leger ») — l'embedder ne doit jamais peser sur le VPS (plafond 55 %, F-18)
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
+    # contrainte : portable1 nommément — nœud toujours allumé, idle, 2 cœurs libres (jamais l'EliteBook qui dort ni la tour saturée)
     constraint {
       attribute = "${node.unique.name}"
       value     = "empire-ia-portable1"
