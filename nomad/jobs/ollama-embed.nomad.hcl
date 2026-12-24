@@ -56,6 +56,14 @@ job "ollama-embed" {
         image              = local.img_ollama
         network_mode       = "host"
         image_pull_timeout = "40m"
+        # Volume docker nommé pour /root/.ollama : le modèle nomic-embed-text survit à tout redéploiement
+        # (sinon chaque nouvel alloc le re-tire ~274 Mo sur l'internet lent de portable1). Posé le 23/12 :
+        # un redéploiement ne doit plus JAMAIS couper l'embedder le temps d'un pull de modèle.
+        mount {
+          type   = "volume"
+          target = "/root/.ollama"
+          source = "ollama-embed-models"
+        }
       }
       env {
         # Écoute sur l'adresse du maillage de portable1 (jamais 0.0.0.0 : pas d'exposition sur le LAN domestique).

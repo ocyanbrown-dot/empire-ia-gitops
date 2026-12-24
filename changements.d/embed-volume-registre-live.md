@@ -1,0 +1,13 @@
+### Embedder portable1 : volume persistant + registre live (vérité auto-affirmée)
+
+- `nomad/jobs/ollama-embed.nomad.hcl` : volume docker nommé `ollama-embed-models` monté sur `/root/.ollama`.
+  Le modèle nomic-embed-text survit désormais à tout redéploiement — fini le re-pull de ~274 Mo sur l'internet
+  lent de portable1 à chaque nouvel alloc (qui coupait brièvement l'embedder et donc #364). Déployé en direct
+  le 23/12 avec pré-pull du digest : dernière coupure, plus jamais ensuite. Aligne aussi l'image sur le digest
+  épinglé (le live tournait encore `:latest` nu, Version 0, avec un test `pull` cassé au `curl`).
+- `outils/registre_live.py` : générateur du registre des modules **100 % live**. N'écrit aucun fait : interroge
+  `empire:module:niveau` sur Prometheus et rend une projection Markdown en lecture seule (en-tête GÉNÉRÉ-NE-PAS-ÉDITER).
+  Première brique de l'architecture « le système s'affirme lui-même » : plus de registre écrit à la main qui périme.
+  Régénérer : `outils/registre_live.py > etat/REGISTRE_LIVE.md`.
+
+Comportement inchangé côté rôles Ansible (aucun `.py`/`.j2` de rôle touché) : un job Nomad et un outil hors-rôle.
