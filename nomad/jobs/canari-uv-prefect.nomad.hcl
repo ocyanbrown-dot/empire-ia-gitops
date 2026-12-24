@@ -44,7 +44,7 @@ job "canari-uv-prefect" {
       }
       config {
         command = "/bin/bash"
-        args    = ["/local/verifie.sh"]
+        args    = ["${NOMAD_TASK_DIR}/verifie.sh"]
       }
       env {
         HOME = "/home/godadmin"
