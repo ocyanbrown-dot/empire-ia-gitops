@@ -21,6 +21,7 @@ job "canari-uv-prefect" {
   group "canari" {
     # Gatus n'est pas ouvert sur le maillage : le battement passe par le tunnel gatus-vers-tour (127.0.0.1:18090), sur la tour.
     # uv est un binaire de l'hôte tour (~/.local/bin/uv) -> la lecture se fait en raw_exec sur la tour.
+    # contrainte : tour seule (tunnel gatus-vers-tour 127.0.0.1:18090 et binaire uv de l'hote tour)
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
