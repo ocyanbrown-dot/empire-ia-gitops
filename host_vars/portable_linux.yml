@@ -11,6 +11,10 @@ maillage_ip: 100.64.0.3
 gitops_racine_url: "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
 # Classe « calcul » et groupe « default » : un travail sans machine imposée peut y aller, comme sur la tour. Plafond
 # 85 % par la réservation du rôle nomad ; la pause sur batterie vient de Windows (tâches planifiées, rôle portable_windows).
+# Citoyen de session à part entière (Ocyan 24/12 « dès qu'il est branché il travaille comme n'importe qui ») : le
+# rôle repartiteur lui monte ~/travail (NFS, automount systemd, sûr en mobilité) et pose les outils de session
+# (route-nomad) + les metas outils_sessions=oui / fichiers_sessions, pour qu'il rejoigne le pool « va partout ».
+sessions_claude: oui
 nomad_classe: calcul
 nomad_wsl: true
 # Ports distincts de l'agent Windows (4646 et sa plage dynamique 20000-32000) tant que les deux tournent.
