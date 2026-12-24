@@ -7,7 +7,9 @@ endpoints:
   - {name: falco-tour, group: garde, url: "http://100.64.0.2:8767/healthz", interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
   - {name: onwatch-quota-glm, group: quotas, url: "http://127.0.0.1:9211/api/menubar/summary", interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: custom}]}
   - {name: node-exporter-vps, group: charge, url: "http://100.64.0.1:9100/metrics", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == pat(*node_load1*)"], alerts: [{type: custom}]}
-  - {name: node-exporter-tour, group: charge, url: "http://100.64.0.2:9100/metrics", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == pat(*node_load1*)"], alerts: [{type: custom}]}
+  # 25 s, comme le job node de Prometheus (#717) : tenue à 100 MHz, la collecte de la tour dépasse les 10 s par défaut de
+  # Gatus alors qu'elle répond (#797).
+  - {name: node-exporter-tour, group: charge, url: "http://100.64.0.2:9100/metrics", interval: 1m, client: {timeout: 25s}, conditions: ["[STATUS] == 200", "[BODY] == pat(*node_load1*)"], alerts: [{type: custom}]}
   # Lot « eau » (17/12) : un seul pool « eau », chaque worker écoute la file à son nom ; READY = son worker l'écoute.
   - {name: prefect-worker-tour, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/eau/queues/tour", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"], alerts: [{type: custom}]}
   - {name: prefect-worker-vps, group: prefect, url: "http://127.0.0.1:4200/api/work_pools/eau/queues/vps", interval: 2m, conditions: ["[STATUS] == 200", "[BODY].status == READY"], alerts: [{type: custom}]}
