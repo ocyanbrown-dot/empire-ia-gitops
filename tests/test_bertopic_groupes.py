@@ -351,3 +351,26 @@ def test_liste_des_exclusions_uv_une_ligne_par_paquet(tmp_path):
     assert r.returncode == 0, r.stdout[-500:]
     assert (tmp_path / "exclus.txt").read_text().split() == ["sentence-transformers", "hdbscan", "umap-learn", "llvmlite"]
     assert "\\" not in (tmp_path / "exclus.txt").read_text()
+
+
+def test_deux_textes_au_meme_debut_ne_sont_envoyes_qu_une_fois(charger, tmp_path):
+    """#755 : seuls les 2 000 premiers caractères partent à Ollama, donc deux textes au même début ont le même vecteur.
+    Rouge sur main : vecteurs() les envoyait tous les deux (eau-ecart rouge le 24/12 pendant ces calculs)."""
+    m = charger(FLUX)
+    envoyes = []
+
+    def poster(url, corps, delai):
+        envoyes.extend(corps["input"])
+        return {"embeddings": [[float(len(envoyes)), float(i)] for i, _ in enumerate(corps["input"])]}
+
+    debut = "x" * m.CARACTERES_MAX
+    cache = tmp_path / "vecteurs.jsonl"
+    textes = [debut + "fin A", "autre", debut + "fin B"]
+    vec, cause = m.vecteurs(textes, "http://ollama:11434", poster=poster, cache=str(cache))
+    assert cause is None and len(vec) == 3 and vec[0] == vec[2] != vec[1]
+    assert envoyes == [m.PREFIXE + debut, m.PREFIXE + "autre"]
+    cles = [json.loads(ligne)["k"] for ligne in cache.read_text(encoding="utf-8").splitlines()]
+    assert len(cles) == len(set(cles)) == 2
+    envoyes.clear()
+    assert m.vecteurs(textes, "http://ollama:11434", poster=poster, cache=str(cache)) == (vec, None)
+    assert envoyes == []

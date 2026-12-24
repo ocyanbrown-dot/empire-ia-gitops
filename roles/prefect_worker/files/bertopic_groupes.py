@@ -240,8 +240,11 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
     uniques = list(dict.fromkeys(textes))
     gardes = lire_cache(cache)
     cles = {t: cle_vecteur(t, modele) for t in uniques}
-    vus = {t: gardes[cles[t]] for t in uniques if cles[t] in gardes}
-    a_faire = [t for t in uniques if t not in vus]
+    # Une seule fois par clé : deux textes au même début (CARACTERES_MAX) ont le même vecteur (#755).
+    premiers = {}
+    for t in uniques:
+        premiers.setdefault(cles[t], t)
+    a_faire = [t for k, t in premiers.items() if k not in gardes]
     ajout = None
     if cache and a_faire:
         os.makedirs(os.path.dirname(cache) or ".", exist_ok=True)
@@ -263,7 +266,7 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
             emb = r.get("embeddings") or []
             if len(emb) != len(part):
                 return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
-            vus.update(zip(part, emb))
+            gardes.update((cles[t], v) for t, v in zip(part, emb))
             if ajout:
                 for t, v in zip(part, emb):
                     ajout.write(json.dumps({"k": cles[t], "v": v}) + "\n")
@@ -274,10 +277,10 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
     if cache:
         fd, provisoire = tempfile.mkstemp(dir=os.path.dirname(cache) or ".", prefix=".vecteurs")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            for t in uniques:
-                f.write(json.dumps({"k": cles[t], "v": vus[t]}) + "\n")
+            for k in premiers:
+                f.write(json.dumps({"k": k, "v": gardes[k]}) + "\n")
         os.replace(provisoire, cache)
-    return [vus[t] for t in textes], None
+    return [gardes[cles[t]] for t in textes], None
 
 
 def reglages(n, nb_coeurs):
