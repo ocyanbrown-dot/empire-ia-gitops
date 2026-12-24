@@ -19449,7 +19449,7 @@
      ]
     },
     "canari": {
-     "promql": "count(sum(increase(github_api_requests_total{job=\"verite-issues\",api=\"issues\",status=~\"20(0|1)\"}[1h])) > 0)",
+     "promql": "count(sum(increase(github_api_requests_total{job=\"verite-issues\",api=\"issues\",status=\"200\"}[1h])) > 0)",
      "source": "count(github_api_requests_total{job=\"verite-issues\",api=\"issues\"})",
      "copies": 1
     },

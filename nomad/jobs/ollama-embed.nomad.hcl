@@ -30,6 +30,14 @@ job "ollama-embed" {
     operator  = "is_set"
   }
 
+  # contrainte : hors du VPS (classe « leger ») — l'embedder ne doit jamais peser sur le VPS (plafond 55 %, F-18).
+  # Redondant avec le regexp ci-dessous (qui ne retient que les portables + elitebook), mais explicite pour la charte.
+  constraint {
+    attribute = "${node.class}"
+    operator  = "!="
+    value     = "leger"
+  }
+
   # contrainte : seulement les 5 appareils de travail toujours allumés — jamais la tour (saturée) ni le VPS (plafond).
   constraint {
     attribute = "${node.unique.name}"
