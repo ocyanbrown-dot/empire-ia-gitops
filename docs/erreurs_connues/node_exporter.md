@@ -36,3 +36,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
 | 19/12 15:40Z | même bascule que netdata (2 min d'attente du conteneur avant de reprendre l'unité du paquet), vue par la garde de classe | attente plus courte que le premier démarrage du conteneur, rôle inchangé rejoué toutes les 6 h seulement | attente portée à 15 min ; garde bascule_attente, tests/test_bascule_attente.py |
+| 24/12 05:14Z | portable4 sans mesure : up = 0, collectes coupées à 10 s, TacheNomadAuBoutDeSaPart | 100 MHz tenus par cpu_hard_limit = 5 % d'un cœur d'un Pentium N3540 ; collecteur systemd au-delà de 25 s | groupe docker_cpu_lent à 600 MHz, test_processeur_lent_a_sa_propre_part |

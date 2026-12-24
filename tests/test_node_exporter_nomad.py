@@ -110,13 +110,13 @@ def test_binaire_garde_pour_les_clients_sans_docker():
     assert 'checksum = "sha256:${local.node_exporter_sha256}"' in g
 
 
-def test_deux_groupes_memes_adresses_et_meme_port():
-    for nom in ("docker", "binaire"):
+def test_groupes_memes_adresses_et_meme_port():
+    for nom in ("docker", "docker_cpu_lent", "binaire"):
         g = groupe(nom)
         assert "static = 9100" in g
         assert 'address  = "${meta.maillage_ip}"' in g
     t = job()
-    assert t.count("args = local.node_exporter_args") + t.count("local.node_exporter_args)") == 2
+    assert t.count("args = local.node_exporter_args") + t.count("local.node_exporter_args)") == 3
 
 
 def test_udev_de_la_machine():
@@ -138,3 +138,17 @@ def test_collecteur_systemd_hors_du_profil_apparmor_de_docker():
     Même panne et même résolution upstream : prometheus/node_exporter#3117 (conteneur sans confinement AppArmor).
     Rouge sur main : le conteneur garde le profil docker-default, collecteur systemd à 0 sur le VPS."""
     assert re.search(r'security_opt\s*=\s*\["apparmor=unconfined"\]', groupe("docker"))
+
+
+# Alerte TacheNomadAuBoutDeSaPart du 24/12 (issue #730) : sur portable4 (Pentium N3540), 100 MHz tenus par
+# cpu_hard_limit = 5 % d'un coeur ; chaque collecte depassait les 10 s de Prometheus, up = 0 de 05:14Z a 08:07Z.
+# Rouge sur main : aucun groupe pour ce processeur.
+def test_processeur_lent_a_sa_propre_part():
+    lent, normal = groupe("docker_cpu_lent"), groupe("docker")
+    modele = r'attribute = "\$\{attr\.cpu\.modelname\}"\s*\n(?:\s*operator\s*=\s*"!="\s*\n)?\s*value\s*=\s*"([^"]+)"'
+    assert re.search(modele, lent).group(1) == re.search(modele, normal).group(1)
+    assert re.search(r'operator\s*=\s*"!="', normal)
+    assert not re.search(r'operator\s*=\s*"!="', lent)
+    assert "cpu_hard_limit = true" in lent
+    assert int(re.search(r"(?m)^\s*cpu\s*=\s*(\d+)", lent).group(1)) >= 600
+    assert int(re.search(r"(?m)^\s*cpu\s*=\s*(\d+)", normal).group(1)) == 100
