@@ -66,7 +66,10 @@ job "graphiti-preuve" {
         args = ["/local/preuve_graphiti.py",
                 "--url", "http://100.64.0.2:8020/mcp/",
                 "--groupe", "canari-graphiti",
-                "--attente", "1500",
+                # 3000 s (50 min) : l'embedder nomic tourne sur CPU et, sous la charge de la tour, chaque add_episode met
+                # 8 à 13 min (SEMAPHORE_LIMIT=1 → les 2 épisodes sont traités en série). 1500 s coupait avant la fin du 2e
+                # (« episodes-non-traites » alors que le métier réussit). Mesuré #364, 24/12 ; prohibit_overlap + cron 6 h.
+                "--attente", "3000",
                 "--gatus", "http://127.0.0.1:18090",
                 "--cle", "memoire_graphiti-preuve"]
 
