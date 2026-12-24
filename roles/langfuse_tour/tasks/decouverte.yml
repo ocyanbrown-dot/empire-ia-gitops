@@ -22,6 +22,15 @@
     langfuse_tour_conteneur: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ') | first | default('') }}"
     langfuse_tour_dossier: "{{ (langfuse_tour_ps.stdout_lines | first | default('')).split(' ', 1) | last | default('') }}"
 
+# Après la bascule vers le job Nomad (langfuse_nomad), le compose est ARRÊTÉ : « docker ps » ne le voit plus, donc
+# langfuse_tour_dossier serait vide et les clés du canari (lues dans le .env) disparaîtraient — canari-langfuse tomberait
+# du tableau de Prometheus et le module 34 perdrait sa preuve 5c SANS régression réelle. On garde donc le dossier compose
+# FIXE comme repli : le .env (0600) y reste après la bascule, et les clés du canari restent lisibles.
+- name: Repli sur le dossier compose fixe si « docker ps » ne voit plus Langfuse (après bascule Nomad)
+  ansible.builtin.set_fact:
+    langfuse_tour_dossier: /mnt/hdd/docker-volumes/langfuse/compose
+  when: langfuse_tour_dossier | length == 0
+
 
 - name: Port publié du web Langfuse, lu sur son conteneur (étiquette officielle de Docker Compose)
   ansible.builtin.command:
@@ -42,6 +51,14 @@
     langfuse_web_url: >-
       {%- set p = (langfuse_tour_web_ps.stdout | default('')) | regex_search('(?:([0-9.]+):)?([0-9]+)->3000/tcp', '\\1', '\\2') -%}
       {%- if p -%}http://{{ '127.0.0.1' if (p[0] in ['', '0.0.0.0', None]) else p[0] }}:{{ p[1] }}{%- endif -%}
+
+# Après la bascule Nomad, le web n'est plus un conteneur compose : il est publié par le job langfuse à l'adresse FIXE
+# 127.0.0.1:3100 (host_network loopback). Repli vers cette adresse quand « docker ps » ne donne plus de port compose,
+# pour que le canari-langfuse continue de poster sa trace OTLP sur le bon web.
+- name: Repli sur 127.0.0.1:3100 (web du job Nomad) si aucun port compose n'est lu
+  ansible.builtin.set_fact:
+    langfuse_web_url: http://127.0.0.1:3100
+  when: langfuse_web_url | default('') | length == 0
 
 # Canari de Langfuse (lu par le rôle verite) : les clés du projet initial du compose officiel (.env de Langfuse,
 # LANGFUSE_INIT_PROJECT_PUBLIC_KEY et LANGFUSE_INIT_PROJECT_SECRET_KEY), lues sur la tour, jamais dans Git ni le journal.

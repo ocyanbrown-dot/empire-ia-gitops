@@ -1,0 +1,18 @@
+---
+# Confiance du CA SSH sur le portable Windows (serveur OpenSSH de Windows, réglages sous %ProgramData%\ssh).
+# Collections officielles ansible.windows / community.windows, par SSH (comme le rôle portable_windows).
+- name: Clé publique du CA SSH d'OpenBao posée sur Windows
+  ansible.windows.win_copy:
+    dest: "{{ acces_ssh_ca_pub_windows }}"
+    content: "{{ acces_ssh_ca_pub }}\n"
+  register: acces_ssh_ca_fichier_win
+
+# OpenSSH de Windows ne lit pas de dossier .d : la directive va dans le sshd_config principal, une seule fois.
+- name: sshd de Windows fait confiance au CA SSH d'OpenBao
+  community.windows.win_lineinfile:
+    path: "{{ acces_ssh_sshd_config_windows }}"
+    line: 'TrustedUserCAKeys __PROGRAMDATA__/ssh/empire-ca.pub'
+    regexp: '^\s*TrustedUserCAKeys\s'
+    state: present
+  register: acces_ssh_dropin_win
+  notify: Redémarrer sshd Windows (CA OpenBao)

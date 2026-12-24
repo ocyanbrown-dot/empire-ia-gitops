@@ -288,11 +288,15 @@ job "graphiti" {
         change_mode = "restart"
       }
 
-      # Part de la tour (eau) : même borne mémoire que l'ancien compose (1 Go au plus).
+      # Part de la tour (eau) : réservation 512 Mo INCHANGÉE (le placement/bin-packing de Nomad réserve `memory`, pas
+      # `memory_max`, donc aucun déplacement). Plafond OOM monté 1024→2048 Mo (#364, 24/12) : le worker MCP garde sa
+      # file d'épisodes EN MÉMOIRE ; sous rafale (FalkorDB lent + embeddings) il frôlait 1 Go et l'OOM-kill perdait la
+      # file. La tour a ~3,5 GiB réservables (9,5/13 GiB réservés le 24/12) et la rafale est brève : marge sûre, réversible
+      # (remettre 1024). Burstable : le conteneur ne monte à 2 Go que ponctuellement, sinon il reste sous 512 Mo.
       resources {
         cpu        = 500
         memory     = 512
-        memory_max = 1024
+        memory_max = 2048
       }
 
       logs {

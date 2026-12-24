@@ -1,0 +1,14 @@
+---
+# Rôle langfuse_satellites : pose la variable Nomad du job canari-satellites-langfuse (script de preuve + jeton Gatus +
+# clés du projet initial de Langfuse), géré par GitOps. Modules 35 (Évaluateurs) et 259 (Juge LLM calibré).
+langfuse_satellites_job: canari-satellites-langfuse
+langfuse_satellites_nomad: "http://{{ nomad_serveur_adresse }}:4646"
+# Dossier du compose Langfuse sur la tour (même défaut que le rôle langfuse_tour) : source des clés du projet initial.
+langfuse_satellites_compose: /mnt/hdd/docker-volumes/langfuse/compose
+langfuse_satellites_env: "{{ langfuse_satellites_compose }}/.env"
+# Jeton Gatus : environnement d'ansible-pull (EMPIRE_GATUS_TOKEN) sinon lu sur le VPS (mêmes fichiers que graphiti_tour).
+langfuse_satellites_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
+langfuse_satellites_vps: vps
+langfuse_satellites_vps_maison: "/home/{{ utilisateur }}"
+# Faux seulement dans Molecule (machine neuve : ni compose Langfuse, ni Nomad, ni Gatus).
+langfuse_satellites_poser: true

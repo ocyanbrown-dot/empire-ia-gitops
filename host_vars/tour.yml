@@ -33,4 +33,4 @@ gitops_racine_io_classe: best-effort
 # VIDE malgré l'enveloppe verte, #707). Le job honcho publie désormais Ollama sur l'hôte (port statique 11434) ; on force
 # donc l'adresse de l'embedder sur le loopback de la tour au lieu de la découverte docker obsolète. Prouvé en direct :
 # empire 8 nœuds / 13 relations, canari-graphiti 5 nœuds, extraction (porte ghost) + /v1/embeddings (nomic) en 200.
-graphiti_tour_ollama_url_forcee: "http://127.0.0.1:11434"
+graphiti_tour_ollama_url_forcee: "http://100.64.0.7:11434"  

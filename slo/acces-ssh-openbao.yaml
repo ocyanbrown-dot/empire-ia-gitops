@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, fiche 590 (SSH par OpenBao sur chaque appareil ; chantier « fin du favoritisme d'accès »,
+# Ocyan 24/12). La preuve métier : un certificat signé par le CA SSH d'OpenBao ouvre une vraie session sur un sshd qui
+# fait confiance à ce même CA (exactement le réglage posé sur chaque appareil). Mesure publiée par le chef de Nomad pour
+# chaque exécution du job périodique canari-acces-ssh, lue par le Prometheus de la tour (vérificateur indépendant).
+# Une exécution = une série exported_job ; le maximum sur la fenêtre compte chaque exécution une fois.
+version: prometheus/v1
+service: acces-ssh
+labels:
+  proprietaire: ocyan
+slos:
+  - name: acces-ssh-certificat-ouvre
+    objective: 99.0
+    description: >-
+      Part des exécutions du canari-acces-ssh où une clé signée par le CA SSH d'OpenBao (par la seule identité de charge
+      Nomad du job) a ouvert une session sur un sshd de confiance, sans clé ni mot de passe posés à la main.
+    sli:
+      events:
+        # Une fenêtre sans exécution n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        error_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-acces-ssh"}[{{.window}}]))) or vector(0))
+        total_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id="canari-acces-ssh"}[{{.window}}])))
+          + (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="canari-acces-ssh"}[{{.window}}]))) or vector(0))) > 0
+    alerting:
+      name: SloBudgetAccesSsh
+      labels:
+        objectif: acces-ssh
+      annotations:
+        summary: 'SLO accès SSH : un certificat du CA OpenBao n''ouvre plus de session de confiance, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

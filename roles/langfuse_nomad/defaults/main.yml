@@ -1,0 +1,13 @@
+---
+# Rôle langfuse_nomad : range les secrets du .env 0600 de la tour dans la variable Nomad « nomad/jobs/langfuse »
+# (lue par nomad/jobs/langfuse.nomad.hcl), et porte la bascule du compose vers le job Nomad (tasks/bascule.yml, jouée
+# seulement sous le tag langfuse_bascule par la session qui déploie, jamais par le passage ordinaire).
+#
+# Le .env n'est JAMAIS dans Git : il reste le fichier 0600 de la tour, seule source des secrets. Le rôle le lit, le
+# range dans la variable Nomad (API /v1/var), et le job le rend en environnement. Même discipline que graphiti/backstage.
+langfuse_nomad_dossier_compose: /mnt/hdd/docker-volumes/langfuse/compose
+langfuse_nomad_env: "{{ langfuse_nomad_dossier_compose }}/.env"
+langfuse_nomad_serveur: "{{ nomad_serveur_adresse | default('100.64.0.2') }}:4646"
+
+# Dossier des sauvegardes de bascule (HDD de la tour, hors des volumes vivants).
+langfuse_nomad_sauvegarde: /mnt/hdd/docker-volumes/langfuse/sauvegarde-bascule

@@ -74,6 +74,13 @@ job "node-exporter" {
       value     = "1"
     }
 
+    # contrainte : matériel : les processeurs basse consommation ont leur groupe (docker_cpu_lent)
+    constraint {
+      attribute = "${attr.cpu.modelname}"
+      operator  = "!="
+      value     = "Intel(R) Pentium(R) CPU  N3540  @ 2.16GHz"
+    }
+
     # Port réservé dans Nomad : aucune autre allocation ne le prend.
     network {
       port "metrics" {
@@ -140,6 +147,122 @@ job "node-exporter" {
       # règle ensuite sur la mesure (tache_nomad:cpu_mhz:pic_1j, alerte TacheNomadAuBoutDeSaPart).
       resources {
         cpu        = 100
+        memory     = 64
+        memory_max = 128
+      }
+
+      logs {
+        max_files     = 2
+        max_file_size = 5
+      }
+
+      # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité
+      # de charge « passerelle ») et les variables standard des SDK officiels, qui pointent vers la passerelle (variable
+      # Nomad nomad/jobs, posée par le play « Jobs Nomad »). Le programme tombe dans la passerelle sans le savoir.
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
+    }
+  }
+
+  group "docker_cpu_lent" {
+    # contrainte : matériel : Docker installé et sain sur la machine (tour, VPS) ; sans lui, le groupe binaire
+    constraint {
+      attribute = "${attr.driver.docker}"
+      value     = "1"
+    }
+
+    # contrainte : matériel : processeur basse consommation (Pentium N3540, portable4), lent à MHz égal
+    constraint {
+      attribute = "${attr.cpu.modelname}"
+      value     = "Intel(R) Pentium(R) CPU  N3540  @ 2.16GHz"
+    }
+
+    # Port réservé dans Nomad : aucune autre allocation ne le prend.
+    network {
+      port "metrics" {
+        static = 9100
+      }
+    }
+
+    service {
+      name     = "node-exporter"
+      provider = "nomad"
+      port     = "metrics"
+      address  = "${meta.maillage_ip}"
+      tags     = ["verite", "prometheus"]
+    }
+
+    # Tant que l'unité du paquet tient le port, la tâche sort ; elle reprend dès que le rôle arrête l'unité.
+    restart {
+      attempts = 10
+      interval = "10m"
+      delay    = "15s"
+      mode     = "delay"
+    }
+
+    task "node-exporter" {
+      driver = "docker"
+
+      config {
+        # Plafond dur du pilote docker : node_exporter ne dépasse jamais sa part resources.cpu.
+        cpu_hard_limit = true
+        image          = "prom/node-exporter:${local.node_exporter_image}"
+        # README officiel : réseau et processus de la machine (mesures réseau et /proc de l'hôte). node_exporter
+        # écoute lui-même sur 127.0.0.1 et le maillage, aucune publication de port par Docker.
+        network_mode = "host"
+        pid_mode     = "host"  # permis par allowed_modes du plugin docker (roles/nomad, nomad.hcl.j2)
+        # README officiel : -v "/:/host:ro,rslave". rslave : un disque monté plus tard sur la machine se voit aussi.
+        mount {
+          type     = "bind"
+          source   = "/"
+          target   = "/host"
+          readonly = true
+          bind_options {
+            propagation = "rslave"
+          }
+        }
+        # Collecteur systemd : le profil AppArmor docker-default d'Ubuntu refuse au conteneur de parler à D-Bus
+        # (« An AppArmor policy prevents this sender from sending this message », lu sur le VPS le 19/12 10:30Z ;
+        # prometheus/node_exporter#3117, même résolution). Sans confinement AppArmor, comme le binaire en raw_exec
+        # qu'il remplace ; le reste tient : utilisateur nobody, / en lecture seule, aucun privilège ajouté.
+        security_opt = ["apparmor=unconfined"]
+        args = concat([
+          "--path.rootfs=/host",
+          "--collector.textfile.directory=/host${local.textfile}",
+          # Propriétés udev des disques (diskstats) : l'image n'a pas /run/udev, celui de la machine est sous /host.
+          "--path.udev.data=/host/run/udev/data",
+        ], local.node_exporter_args)
+      }
+
+      # Collecteur systemd : il parle au bus D-Bus de la machine, lu dans le montage /host (l'image n'a pas le sien).
+      env {
+        DBUS_SYSTEM_BUS_ADDRESS = "unix:path=/host/run/dbus/system_bus_socket"
+      }
+
+      # 600 MHz : sur ce processeur, 100 MHz (5 % d'un cœur) et même 300 laissaient des collectes depasser les 10 s de
+      # Prometheus (24/12, issue #730) ; à 600, 1,1 à 2,9 s. Le VPS garde 100 : il n'a aucun MHz libre.
+      resources {
+        cpu        = 600
         memory     = 64
         memory_max = 128
       }

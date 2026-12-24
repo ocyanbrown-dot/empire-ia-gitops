@@ -1,0 +1,46 @@
+---
+# Confiance du CA SSH sur un hôte Linux : la clé publique du CA (une seule source, lue sur le contrôleur) est posée,
+# puis sshd y fait confiance par un fichier déposé (sshd_config.d). Rejoué sans effet si rien ne change.
+- name: Clé publique du CA SSH d'OpenBao posée sur l'hôte
+  ansible.builtin.copy:
+    dest: "{{ acces_ssh_ca_pub_linux }}"
+    content: "{{ acces_ssh_ca_pub }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  register: acces_ssh_ca_fichier
+
+# Debian/Ubuntu incluent déjà /etc/ssh/sshd_config.d/*.conf ; on le garantit pour les autres (jamais en double).
+- name: sshd inclut bien le dossier des réglages déposés
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    regexp: '^\s*Include\s+/etc/ssh/sshd_config\.d/\*\.conf\s*$'
+    insertbefore: BOF
+    state: present
+    validate: "/usr/sbin/sshd -t -f %s"
+  become: true
+  notify: Redémarrer sshd Linux (CA OpenBao)
+
+- name: sshd fait confiance au CA SSH d'OpenBao (fichier déposé, validé avant prise en compte)
+  ansible.builtin.template:
+    src: 60-empire-ca.conf.j2
+    dest: "{{ acces_ssh_dropin_linux }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "/usr/sbin/sshd -t -f %s"
+  become: true
+  notify: Redémarrer sshd Linux (CA OpenBao)
+
+# UNE seule commande pour Ocyan : posée seulement sur le contrôleur (la tour), là où il ouvre un terminal.
+- name: Outil « acces-ssh » posé pour Ocyan (une connexion, un certificat, toutes les machines)
+  ansible.builtin.template:
+    src: acces-ssh.sh.j2
+    dest: "{{ acces_ssh_outil_dest }}"
+    owner: "{{ utilisateur }}"
+    group: "{{ utilisateur }}"
+    mode: "0755"
+  become: true
+  when: inventory_hostname == 'tour'

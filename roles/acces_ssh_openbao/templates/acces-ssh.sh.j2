@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Géré par GitOps (rôle acces_ssh_openbao, fiche 590). UNE seule commande, pour toutes les machines.
+#
+#   acces-ssh                 -> demande le mot de passe d'Ocyan UNE fois, signe la clé ; ensuite « ssh <hôte> » marche partout
+#   acces-ssh godadmin@tour   -> idem, puis ouvre directement la session
+#
+# Le certificat signé par le CA SSH d'OpenBao est accepté par CHAQUE hôte (TrustedUserCAKeys posé par le même rôle),
+# donc une signature = accès à tour, vps, portable_linux, empire-ia-portable1..4 et au portable Windows.
+set -euo pipefail
+
+export BAO_ADDR="${BAO_ADDR:-http://{{ acces_ssh_openbao_api }}}"
+ROLE="{{ acces_ssh_role_signature }}"
+CLE_PUB="${ACCES_SSH_CLE:-$HOME/.ssh/id_ed25519.pub}"
+CERT="${CLE_PUB%.pub}-cert.pub"
+PRINCIPAL="${ACCES_SSH_PRINCIPAL:-{{ utilisateur }}}"
+
+if [ ! -f "$CLE_PUB" ]; then
+  echo "Pas de clé publique $CLE_PUB : la créer avec  ssh-keygen -t ed25519" >&2
+  exit 1
+fi
+
+# Jeton valide déjà en cache ? sinon UNE connexion au mot de passe (méthode userpass d'OpenBao).
+if ! bao token lookup >/dev/null 2>&1; then
+  bao login -method=userpass username=ocyan
+fi
+
+# Signature : le CA d'OpenBao rend un certificat pour le principal demandé (défaut : {{ utilisateur }}).
+bao write -field=signed_key "{{ acces_ssh_openbao_moteur }}/sign/${ROLE}" \
+  public_key=@"$CLE_PUB" valid_principals="$PRINCIPAL" > "$CERT"
+chmod 600 "$CERT"
+echo "Certificat écrit dans $CERT (principal $PRINCIPAL). « ssh <hôte> » ouvre maintenant toutes les machines."
+
+# Cible donnée : on ouvre la session tout de suite.
+if [ "$#" -ge 1 ]; then
+  exec ssh -i "${CLE_PUB%.pub}" -o CertificateFile="$CERT" "$@"
+fi

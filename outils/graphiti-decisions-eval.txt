@@ -1,0 +1,26 @@
+[
+  {
+    "name": "eval-module-spannercg-ETAGERE",
+    "group_id": "empire",
+    "source": "text",
+    "source_description": "verdict d'eval megafusion 24/12 - rubrique selection meilleur module (porte dure fit/natif-Nomad)",
+    "reference_time": "2026-12-24T18:00:00Z",
+    "episode_body": "Decision d'evaluation (megafusion 2026-12-24) - module candidat 'spannercg' : verdict ETAGERE (non retenu, range sur l'etagere). Motif : backend Spanner, HORS MESH Empire. Il echoue une porte DURE de la rubrique de selection du meilleur module (fit + natif-Nomad) : dependance a Google Cloud Spanner, pas deployable en natif Nomad dans le maillage interne 100.64.0.0/10, donc aucune preuve metier (vraie entree->vraie sortie) batissable sur l'infra actuelle. Consequence rubrique : porte dure non franchie => on ne va meme pas aux criteres ponderes. Incumbent conserve, RIEN SUPPRIME, aucun shadow lance. Reversible : range, pas rejete definitivement - a reconsiderer seulement si un backend compatible mesh apparait."
+  },
+  {
+    "name": "eval-module-rattle-ETAGERE",
+    "group_id": "empire",
+    "source": "text",
+    "source_description": "verdict d'eval megafusion 24/12 - rubrique selection meilleur module (porte dure fit/perimetre)",
+    "reference_time": "2026-12-24T18:00:00Z",
+    "episode_body": "Decision d'evaluation (megafusion 2026-12-24) - module candidat 'rattle' : verdict ETAGERE (non retenu, range sur l'etagere). Motif : c'est un langage de preuve / verification formelle, HORS PERIMETRE de l'empire (dont la mission est l'orchestration de services Nomad + agents, avec preuve metier entree->sortie). Il echoue la porte DURE 'fit' de la rubrique : aucune categorie metier de l'empire a servir, aucune preuve metier batissable ici, rien a mettre EN SERVICE. Incumbent conserve, RIEN SUPPRIME, aucun shadow. Reversible : range sur l'etagere - a ressortir seulement si un besoin de preuve formelle dans le perimetre apparait."
+  },
+  {
+    "name": "eval-module-bionic-gpt-DEJA-MIEUX",
+    "group_id": "empire",
+    "source": "text",
+    "source_description": "verdict d'eval megafusion 24/12 - rubrique selection meilleur module (incumbent gagne, pas de marge nette)",
+    "reference_time": "2026-12-24T18:00:00Z",
+    "episode_body": "Decision d'evaluation (megafusion 2026-12-24) - module candidat 'bionic-gpt' : verdict DEJA-MIEUX (non retenu, l'incumbent gagne). Motif : monolithe qui DUPLIQUE des fonctions deja couvertes separement, et mieux, dans l'empire : (1) passerelle LLM = agentgateway (a remplace LiteLLM le 16/12) ; (2) memoire/chat = Honcho (#731, EN SERVICE sur la tour, chat v3 prouve metier) ; (3) RAG. Sa facade chat recouvre Open WebUI, lui-meme module #75 DEJA EN PAUSE. Application de la rubrique : pas de marge NETTE sur l'incumbent, et il faudrait remplacer plusieurs briques deja EN SERVICE pour un gain nul => regle 'incumbent gagne les egalites'. Aucun remplacement, RIEN SUPPRIME, pas de shadow. Un monolithe qui re-emballe trois incumbents sains n'est pas une amelioration."
+  }
+]

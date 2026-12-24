@@ -73,6 +73,16 @@ client {
   max_dynamic_port  = {{ nomad_port_dynamique_max }}
 {% endif %}
 
+  # Boucle locale nommée : un port de job peut être publié sur 127.0.0.1 SEULEMENT (jamais sur le maillage ni l'IP
+  # publique). Utilisée par le job langfuse (web 127.0.0.1:3100, statsd-exporter 127.0.0.1:9102, host_network="loopback")
+  # pour garder les adresses EXACTES de l'ère compose : tunnel SSH du VPS (Hermes, TABOU), NEXTAUTH_URL, sonde Gatus
+  # langfuse-web, canari-langfuse et Prometheus de la tour. Additif : aucun autre job n'y fait référence. Le plugin CNI
+  # loopback (v1.6.2) est déjà présent sur les clients.
+  host_network "loopback" {
+    cidr      = "127.0.0.1/32"
+    interface = "lo"
+  }
+
   reserved {
     # [R-18] plafond de la machine sur le trio CPU, mémoire, disque : mesure de Nomad x (100 - plafond) %
     cpu    = {{ nomad_cpu_reserve_mesuree | default(nomad_cpu_reserve) }}

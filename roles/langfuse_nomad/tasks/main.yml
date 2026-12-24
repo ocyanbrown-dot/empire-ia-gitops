@@ -1,0 +1,10 @@
+---
+# Rôle langfuse_nomad : range les secrets du .env 0600 de la tour dans la variable Nomad « nomad/jobs/langfuse » (lue
+# par nomad/jobs/langfuse.nomad.hcl), à chaque passage ; et porte la bascule du compose vers le job Nomad, jouée SEULEMENT
+# sous le tag langfuse_bascule par la session qui déploie (jamais au passage ordinaire).
+- name: Secrets de Langfuse rangés dans la variable Nomad
+  ansible.builtin.import_tasks: poser_variable.yml
+
+- name: Bascule compose -> Nomad (tag langfuse_bascule seulement)
+  ansible.builtin.import_tasks: bascule.yml
+  tags: [langfuse_bascule, never]

@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif Sloth (prometheus/v1). Fiche : docs/SLO_MODULES.json, module 35 (Évaluateurs Langfuse).
+# Le travail des 6 évaluateurs natifs se mesure sur la sonde Gatus langfuse-evaluateurs (battement du job
+# canari-satellites-langfuse) : au moins 6 évaluateurs natifs distincts (scores source=EVAL dans ClickHouse) ont noté
+# une trace sur 24 h. En v4 « events_only » le GET /api/public/scores est coupé : la vérité est ClickHouse.
+version: prometheus/v1
+service: langfuse-evaluateurs
+labels:
+  proprietaire: ocyan
+slos:
+  - name: langfuse-evaluateurs-couverture
+    objective: 99.0
+    description: >-
+      Part des passages de la sonde langfuse-evaluateurs en succès (les 6 évaluateurs natifs LLM-as-a-judge ont noté
+      au moins une trace chacun dans les 24 dernières heures).
+    sli:
+      events:
+        error_query: >-
+          sum(increase(gatus_results_total{name="langfuse-evaluateurs",success="false"}[{{.window}}])) or vector(0)
+        total_query: >-
+          sum(increase(gatus_results_total{name="langfuse-evaluateurs"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetLangfuseEvaluateurs
+      labels:
+        objectif: langfuse-evaluateurs
+      annotations:
+        summary: "SLO Évaluateurs Langfuse : moins de 6 évaluateurs notent les traces ; le budget d'erreur brûle trop vite."
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -1,0 +1,90 @@
+---
+# Pose la variable Nomad « nomad/jobs/canari-satellites-langfuse » (script + jeton Gatus + clés Langfuse), que seul ce
+# job lit. Aucun secret dans Git ni dans le journal. Mécanique identique au rôle graphiti_tour (preuve en job Nomad).
+
+- name: Clés du projet initial du .env de Langfuse (lecture seule sur la tour, jamais affichées)
+  ansible.builtin.slurp:
+    src: "{{ langfuse_satellites_env }}"
+  register: langfuse_satellites_env_lu
+  failed_when: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Clés publique et secrète extraites (vides si absentes, les battements qui en dépendent restent rouges)
+  ansible.builtin.set_fact:
+    langfuse_satellites_pk: >-
+      {{ ((langfuse_satellites_env_lu.content | default('') | b64decode).splitlines()
+          | select('match', '^LANGFUSE_INIT_PROJECT_PUBLIC_KEY=') | first | default('=')).split('=', 1) | last
+          | trim | regex_replace('^["\x27]|["\x27]$', '') }}
+    langfuse_satellites_sk: >-
+      {{ ((langfuse_satellites_env_lu.content | default('') | b64decode).splitlines()
+          | select('match', '^LANGFUSE_INIT_PROJECT_SECRET_KEY=') | first | default('=')).split('=', 1) | last
+          | trim | regex_replace('^["\x27]|["\x27]$', '') }}
+  no_log: true
+  tags: [molecule-notest]
+
+- name: VPS, jeton Gatus lu là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ langfuse_satellites_vps_maison }}/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: langfuse_satellites_jeton_vps
+  changed_when: false
+  check_mode: false
+  delegate_to: "{{ langfuse_satellites_vps }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Jeton Gatus retenu (environnement d'ansible-pull, sinon celui lu sur le VPS)
+  ansible.builtin.set_fact:
+    langfuse_satellites_jeton: "{{ langfuse_satellites_gatus_jeton_env | default('', true) or langfuse_satellites_jeton_vps.stdout | default('') }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Contenu voulu de la variable Nomad du job
+  ansible.builtin.set_fact:
+    langfuse_satellites_items:
+      preuve_satellites_langfuse: "{{ lookup('ansible.builtin.file', 'preuve_satellites_langfuse.py') }}"
+      GATUS_TOKEN: "{{ langfuse_satellites_jeton }}"
+      LANGFUSE_PUBLIC_KEY: "{{ langfuse_satellites_pk }}"
+      LANGFUSE_SECRET_KEY: "{{ langfuse_satellites_sk }}"
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Variable Nomad actuelle du job (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "{{ langfuse_satellites_nomad }}/v1/var/nomad/jobs/{{ langfuse_satellites_job }}"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: langfuse_satellites_var_lue
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+# Posée seulement si elle diffère (idempotent) et si aucun secret n'est vide : un gabarit qui ne trouve pas sa variable
+# bloque sa tâche (Nomad l'attend) au lieu de la lancer sans jeton ni clés.
+- name: Variable Nomad posée si elle diffère et si aucun secret n'est vide (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "{{ langfuse_satellites_nomad }}/v1/var/nomad/jobs/{{ langfuse_satellites_job }}"
+    method: PUT
+    body_format: json
+    body:
+      Path: "nomad/jobs/{{ langfuse_satellites_job }}"
+      Items: "{{ langfuse_satellites_items }}"
+    status_code: 200
+    timeout: 15
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - langfuse_satellites_poser | bool
+    - langfuse_satellites_items.values() | select('equalto', '') | list | length == 0
+    - (langfuse_satellites_var_lue.json.Items | default({}) if langfuse_satellites_var_lue.status == 200 else {}) != langfuse_satellites_items
+  no_log: true
+  tags: [molecule-notest]
