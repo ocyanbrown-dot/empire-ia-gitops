@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 22 (uv). Sonde de travail : canari-uv-prefect (nomad/jobs/canari-uv-prefect.nomad.hcl).
+# Travail (pas la liveness seule) : uv doit tenir Prefect sur la tour à la version figée du dépôt (roles/prefect_worker/defaults/main.yml,
+# prefect_version: "3.9.8") ET le worker de la tour doit écouter sa file. Le battement Gatus uv-prefect-tour n'est poussé que si
+# `uv tool list` sur la tour donne « prefect v<version figée> » ; prefect-worker-tour (sonde existante) atteste la file READY.
+# Erreur = part du temps où la pire des deux sondes est rouge. Sonde absente = aucune série = objectif ILLISIBLE (règle 3), jamais vert par défaut.
+version: prometheus/v1
+service: uv
+labels:
+  proprietaire: ocyan
+slos:
+  - name: uv-travail
+    objective: 99.0
+    description: >-
+      Part du temps où uv tient Prefect à la version figée sur la tour (battement Gatus uv-prefect-tour) ET où le worker de la
+      tour écoute sa file (prefect-worker-tour), les deux vérifiés de l'extérieur par Gatus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"uv-prefect-tour|prefect-worker-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetUvTravail
+      labels:
+        objectif: uv
+      annotations:
+        summary: 'SLO uv : Prefect n''est plus tenu à la version figée sur la tour (ou le worker ne répond plus), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

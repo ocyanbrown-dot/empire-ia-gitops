@@ -1144,7 +1144,12 @@
      "copies": 1
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par uv-prefect-tour, prefect-worker-tour"
+     "sloth": [
+      [
+       "uv",
+       "uv-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

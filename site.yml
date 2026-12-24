@@ -1014,6 +1014,10 @@
     - name: Lychee, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_lychee_jeton.yml
 
+    # Module 22 uv : jeton Gatus du canari canari-uv-prefect dans sa variable Nomad (taches/canari_uv_prefect_jeton.yml).
+    - name: uv, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_uv_prefect_jeton.yml
+
     # Module 345 ansible-lint : jeton Gatus du canari canari-ansible-lint dans sa variable Nomad (taches/canari_ansible_lint_jeton.yml).
     - name: Ansible-lint, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_ansible_lint_jeton.yml
