@@ -47,14 +47,14 @@ locals {
   # renovate: datasource=docker depName=redis
   img_redis = "redis:8.2@sha256:6958cfe3442d4b115602fcba225504639ce0044f8839dd7f0923220ce9acfc15"
 
-  # Dossier des binds de config sur portable_linux (copié par le runbook). PAS /mnt/hdd/vole/honcho (chemin de la tour).
-  honcho_dir = "/opt/honcho"
+  # Dossier des binds de config sur la TOUR (config.toml / .env / database/init.sql), inchangé depuis l'origine.
+  honcho_dir = "/mnt/hdd/vole/honcho"
 
-  # Embedder partagé (job système ollama-embed) : portable4 (100.64.0.7), MÊME embedder prouvé que Graphiti #364.
-  # NB 24/12 : la tâche « serve » d'ollama-embed sort en code 1 sur portable_linux (100.64.0.3) — spécifique au nœud
-  # (EliteBook), chantier à part ; en attendant, Honcho vise l'ollama-embed de portable4 par le maillage (saut réseau
-  # toléré pour un service mémoire). Repointer sur 100.64.0.3 une fois ollama-embed réparé sur portable_linux.
-  ollama_noeud = "100.64.0.7"
+  # Embedder partagé (job système ollama-embed) : portable1 (100.64.0.4), MÊME modèle nomic-embed-text prouvé.
+  # Choisi 24/12 car son alloc ollama-embed est stable (>1 h) et le nœud a de la marge ; portable_linux (100.64.0.3)
+  # écarté (EliteBook, « serve » sort en code 1 + il dort). Saut réseau de maillage toléré pour un service mémoire.
+  # Repointable sur un autre nœud ollama-embed au besoin (changer la seule valeur ci-dessous).
+  ollama_noeud = "100.64.0.4"
 }
 
 job "honcho" {
@@ -66,19 +66,17 @@ job "honcho" {
     count          = 1
     shutdown_delay = "5s"
 
-    # contrainte : portable_linux seulement (cible du déclouage). Le volume hôte honcho-postgres y est épinglé, les
-    # binds de config et l'embedder du nœud y sont ; placer ailleurs casserait tout.
+    # DÉCLOUAGE PARTIEL (24/12, appliqué en live) : Honcho RESTE sur la TOUR — ses données postgres y sont (volume
+    # docker honcho_pgdata) — mais sa tâche « ollama » (llama-server, gros consommateur CPU/burst de la tour) est
+    # RETIRÉE et les embeddings de config.toml (base_url http://ollama:11434/v1) sont routés par extra_hosts vers
+    # l'embedder partagé du cluster (job système ollama-embed) sur portable1 (100.64.0.4). Même modèle nomic-embed-text
+    # (768 dims, vecteurs compatibles). Le déménagement COMPLET des données vers un portable toujours allumé
+    # (pg_dump + parité de lignes, ancien arrêté jamais supprimé) reste un chantier à part. Rollback de CE pas :
+    # réintroduire la tâche ollama (spec sauvegardée ~/travail/relais/honcho-LIVE-avant-declouage.json) ou
+    # `nomad job revert honcho 1`.
     constraint {
       attribute = "${node.unique.name}"
-      value     = "portable_linux"
-    }
-
-    # Données PostgreSQL : volume hôte dynamique honcho-postgres (nomad/volumes/honcho-postgres.volume.hcl), sur
-    # portable_linux. Remplace le volume docker honcho_pgdata de la tour. Restauré depuis le pg_dump (runbook).
-    volume "honcho-postgres" {
-      type      = "host"
-      source    = "honcho-postgres"
-      read_only = false
+      value     = "tour"
     }
 
     network {
@@ -138,11 +136,13 @@ job "honcho" {
           target   = "/docker-entrypoint-initdb.d/init.sql"
           readonly = true
         }
-      }
-      # Volume hôte dynamique (remplace le mount docker honcho_pgdata). PGDATA = sous-dossier pgdata, comme avant.
-      volume_mount {
-        volume      = "honcho-postgres"
-        destination = "/var/lib/postgresql/data"
+        # Données PostgreSQL : volume docker nommé honcho_pgdata, sur la TOUR (inchangé depuis l'origine).
+        # PGDATA = sous-dossier pgdata (voir env plus bas).
+        mount {
+          type   = "volume"
+          source = "honcho_pgdata"
+          target = "/var/lib/postgresql/data"
+        }
       }
       env {
         POSTGRES_DB               = "postgres"
@@ -277,6 +277,9 @@ job "honcho" {
       config {
         image = local.img_mcp
         # entrypoint/cmd de l'image = docker-entrypoint.sh / bun src/http.ts (écoute 3000). bun charge /app/.env seul.
+        # extra_hosts ollama:<embedder> : mcp n'appelle pas l'embedder (il parle à l'API honcho), mais on garde la même
+        # résolution « ollama » que les autres tâches pour une parité totale et un repointage en un seul endroit.
+        extra_hosts = ["ollama:${local.ollama_noeud}"]
         mount {
           type     = "bind"
           source   = "${local.honcho_dir}/.env"
