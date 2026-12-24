@@ -685,14 +685,14 @@
    "cle_sonde": "collection",
    "type": "cadencé",
    "objectif": "À chaque passage d'ansible-pull, 2 machines sur 2 connectées à Headscale et 0 changement au 2e passage du rôle.",
-   "sli_requete": "sonde à poser : tailscale-client-code ; lit sur chaque machine tailscale status --json (BackendState = Running, ControlURL = serveur Headscale) et le récapitulatif d'Ansible (changed=0 pour le rôle au 2e passage)",
+   "sli_requete": "battement Gatus tailscale-client-code (toutes les 15 min, poussé par preuves.sh) : poussé seulement si le VPS (local) ET la tour (ssh) rendent tailscale status --json avec BackendState=Running et ControlURL branché sur notre Headscale (10.77.0.1:8080) ; vert = 2 machines sur 2 conformes",
    "slo_seuil": "2 machines sur 2 conformes à chaque passage",
    "fenetre": "75 min glissantes (battement Gatus)",
    "verificateur": "Gatus, sonde externe tailscale-client-code (battement 75 min)",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "tailscale-client-code",
    "raison_d_etre": "Poser le client du maillage en code sur chaque machine Linux (registre : client du maillage en code ; installée sur le VPS, rien appliqué encore).",
    "mission": "artis3n.tailscale fait X = le VPS et la tour ont un client Tailscale branché sur Headscale, et un 2e passage d'Ansible ne change rien.",
    "question_live": "Le dernier passage (moins de 75 min) montre-t-il le VPS et la tour connectés à Headscale, sans changement au 2e passage ?",
@@ -713,7 +713,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"tailscale-client-code\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par tailscale-client-code"
+     "sloth": [
+      [
+       "tailscale",
+       "tailscale-client-code"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
