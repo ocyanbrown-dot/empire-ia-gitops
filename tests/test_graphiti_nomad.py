@@ -181,3 +181,15 @@ def test_osquery_voit_le_conteneur_du_job():
     # Nomad nomme le conteneur <tâche>-<allocation> : graphiti-mcp-<uuid>.
     assert "LIKE '%graphiti-mcp%'" in g["osquery"]["demarre"]
     assert 'task "graphiti-mcp"' in _lire(JOB)
+
+
+def test_canari_de_364_est_la_preuve_synthetique_graphiti_preuve():
+    """24/12 : fiche 364, canari resté « a_poser » alors que la fiche décrit déjà son canari (le faux fait
+    Pivert/Alpha->Beta injecté puis relu invalide, vérifié par graphiti-preuve). Câblé sur ce test synthétique
+    réel et vert — seul signal métier de bout en bout de Graphiti. Rouge sur main (canari « a_poser »)."""
+    slo = json.loads(_lire(RACINE + "/docs/SLO_MODULES.json"))
+    g = [m for m in slo["modules"] if m.get("numero") == 364][0]
+    canari = g["preuve"]["canari"]
+    assert "a_poser" not in canari, "le canari 364 ne doit plus être un placeholder"
+    assert 'name="graphiti-preuve"' in canari["promql"]
+    assert canari["source"] and "copies" in canari
