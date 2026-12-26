@@ -2,7 +2,7 @@
 # Coordination des sessions et de Hermes par GitHub Issues (Ocyan 17/12 19:05 UTC, « GO »).
 # Serveur MCP officiel de GitHub : github/github-mcp-server (MIT). Version lue le 17/12 sur formulae.brew.sh (2.4.1).
 # renovate: datasource=github-releases depName=github/github-mcp-server
-github_mcp_version: "2.4.1"
+github_mcp_version: "2.4.2"
 github_mcp_bin: "{{ ansible_facts.env.HOME }}/.local/bin/github-mcp-server"
 github_mcp_cache: "{{ ansible_facts.env.HOME }}/.cache/empire-outils/github-mcp-server"
 # Jeton GitHub (classique, portées repo et project) posé UNE fois par Ocyan dans ce fichier, mode 0600.

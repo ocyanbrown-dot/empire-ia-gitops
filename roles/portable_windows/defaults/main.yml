@@ -3,7 +3,7 @@
 # issue #21) : « latest » changeait sans que personne ne le voie ; Renovate la monte maintenant par PR. 1.106.6 : dernière
 # version stable publiée depuis au moins 3 jours (étiquette v1.106.6 du 14/12, lue au proxy Go le 19/12).
 # renovate: datasource=github-releases depName=tailscale/tailscale extractVersion=^v(?<version>.+)$
-tailscale_version_windows: "1.106.6"
+tailscale_version_windows: "1.106.7"
 tailscale_msi_url: "https://pkgs.tailscale.com/stable/tailscale-setup-{{ tailscale_version_windows }}-amd64.msi"
 # Même version de Nomad que la tour (commande "nomad version" sur la tour). À remplir avant le premier passage.
 # renovate: datasource=github-releases depName=hashicorp/nomad extractVersion=^v(?<version>.+)$
@@ -14,7 +14,7 @@ nomad_dossier: 'C:\nomad'
 # versions, vérifié par son sha256sums.txt. Collecteurs lus par eau_mesure.py : cpu, memory, pagefile (fichier
 # d'échange = swap). Port 9182 ouvert dans le pare-feu de Windows au seul VPS sur le maillage (eau_mesure.py y tourne).
 # renovate: datasource=github-releases depName=prometheus-community/windows_exporter extractVersion=^v(?<version>.+)$
-windows_exporter_version: "0.32.1"
+windows_exporter_version: "0.32.2"
 windows_exporter_nom: "windows_exporter-{{ windows_exporter_version }}-amd64.msi"
 windows_exporter_msi: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/{{ windows_exporter_nom }}"
 windows_exporter_sommes: "https://github.com/prometheus-community/windows_exporter/releases/download/v{{ windows_exporter_version }}/sha256sums.txt"
@@ -32,7 +32,7 @@ windows_exporter_prometheus: 100.64.0.2
 # branché en ce moment ») : même Prefect que la tour (PrefectHQ/prefect), installé par uv (astral-sh/uv, archive Windows
 # officielle vérifiée par son .sha256), dans le pool « eau » : file portable + file commune, limite 2.
 # renovate: datasource=github-releases depName=astral-sh/uv
-uv_version_portable: "0.13.16"
+uv_version_portable: "0.14.0"
 uv_portable_archive: "https://github.com/astral-sh/uv/releases/download/{{ uv_version_portable }}/uv-x86_64-pc-windows-msvc.zip"
 # renovate: datasource=pypi depName=prefect
 prefect_version_portable: "3.9.8"
@@ -62,7 +62,7 @@ prefect_portable_profil_systeme: 'C:\Windows\System32\config\systemprofile\.pref
 # version que le VPS et la tour, rôle outils_utilisateur) cherche les secrets dans l'historique du dépôt public, toutes
 # les heures, par Prefect sur la file portable. Somme SHA-256 lue dans trufflehog_<version>_checksums.txt officiel.
 # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
-trufflehog_version_portable: "3.100.1"
+trufflehog_version_portable: "3.101.0"
 trufflehog_portable_depot: "https://github.com/trufflesecurity/trufflehog"
 trufflehog_portable_archive: >-
   {{ trufflehog_portable_depot }}/releases/download/v{{ trufflehog_version_portable }}/trufflehog_{{ trufflehog_version_portable }}_windows_amd64.tar.gz
