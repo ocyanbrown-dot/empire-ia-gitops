@@ -47,7 +47,7 @@ hermes_filtre_jobs: >-
 # (npm i -g --prefix ~/.local rea-agents@7.1.0), lancé directement, et chargé seulement quand on l'appelle
 # (lazy, option officielle de Hermes, tools/mcp/models.py), avec plus de temps pour se connecter.
 # renovate: datasource=npm depName=rea-agents
-hermes_rea_version: "7.1.0"
+hermes_rea_version: "7.2.0"
 hermes_rea_binaire: "/home/{{ utilisateur }}/.local/bin/rea"
 hermes_mcp_serveurs:
   rea:

@@ -4,7 +4,7 @@
 collections:
   # github.com/artis3n/ansible-collection-tailscale (successeur du rôle artis3n.tailscale)
   - name: artis3n.tailscale
-    version: "1.2.1"
+    version: "1.3.0"
   # github.com/ansible-collections/ansible.windows (maintenu par l'équipe Ansible)
   - name: ansible.windows
     version: "3.9.2"

@@ -30,9 +30,9 @@
 # Nomad (release officielle, somme SHA-256 vérifiée) dans /local, mis devant dans le PATH.
 locals {
   # renovate: datasource=docker depName=prefecthq/prefect
-  prefect_image = "3.9.8-python3.12@sha256:9400ea765433581a85e84dae11e2e7f8272cfbcacacfe84ce3482f0f4fcc03e6"
+  prefect_image = "3.9.9-python3.12@sha256:cb6874b745d3c61b0bcfd6a1d65c6bf7bd1427aaceea203625ce5923ce8a61f8"
   # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
-  trufflehog_version = "3.100.1"
+  trufflehog_version = "3.101.0"
   # Somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt de la release, lue le 19/12 17:20Z).
   trufflehog_sha256_version = "3.100.1"
   trufflehog_sha256         = "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
