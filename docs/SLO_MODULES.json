@@ -3887,14 +3887,14 @@
    "cle_sonde": "unattended-upgrades",
    "type": "cadencé",
    "objectif": "un passage réussi par jour sur chaque machine, et 0 correctif de sécurité en attente depuis plus de 48 h.",
-   "sli_requete": "sonde à poser : correctifs-securite : sur chaque machine, date du dernier passage dans /var/log/unattended-upgrades/unattended-upgrades.log sans ligne ERROR, et nombre de paquets du dépôt -security dans « apt list --upgradable » ; poussé à Gatus.",
-   "slo_seuil": ">= 1 passage réussi par 26 h par machine ; 0 correctif en attente > 48 h",
-   "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe correctifs-securite (battement 26 h par machine)",
+   "sli_requete": "correctifs-securite : par machine (tour, VPS), Prometheus de la tour lit sur node_exporter apt_package_cache_timestamp_seconds (âge du dernier passage apt < 26 h = le passage quotidien d'unattended-upgrades tourne) ET apt_upgrades_pending d'origine -security (0 correctif de sécurité en attente) ; l'objectif Sloth slo-unattended-upgrades agrège les deux par min sur les deux machines.",
+   "slo_seuil": "99,0 % du temps (budget 30 j) : sur la tour ET le VPS, dernier passage apt frais (< 26 h) et 0 correctif de sécurité en attente.",
+   "fenetre": "30 j glissants (budget Sloth) ; fenêtres courtes 1 h et 6 h pour l'alerte page (méthode multi-fenêtres).",
+   "verificateur": "Prometheus de la tour, objectif Sloth slo-unattended-upgrades lisant node_exporter (apt_package_cache_timestamp_seconds, apt_upgrades_pending) de la tour et du VPS ; jamais apt lui-même.",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-unattended-upgrades",
    "raison_d_etre": "Poser seuls les correctifs de sécurité du système sur le VPS et la tour (registre : « correctifs de sécurité du système »).",
    "mission": "unattended-upgrades fait X = chaque jour, les correctifs de sécurité en attente sont posés sur le VPS et la tour, sans erreur.",
    "question_live": "Le VPS et la tour ont-ils 0 correctif de sécurité en attente depuis plus de 48 h ?",
@@ -3911,23 +3911,29 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"correctifs-securite\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"})"
+     "promql": "count((node_systemd_unit_state{name=\"unattended-upgrades.service\",machine=\"tour\",state=\"active\"} == 1) or (node_systemd_unit_state{name=\"unattended-upgrades.service\",machine=\"vps\",state=\"active\"} == 1))",
+     "source": "count(node_systemd_unit_state{name=\"unattended-upgrades.service\",machine=\"tour\"} or node_systemd_unit_state{name=\"unattended-upgrades.service\",machine=\"vps\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"})"
+     "promql": "count((node_systemd_unit_state{name=\"apt-daily-upgrade.timer\",machine=\"tour\",state=\"active\"} == 1) or (node_systemd_unit_state{name=\"apt-daily-upgrade.timer\",machine=\"vps\",state=\"active\"} == 1))",
+     "source": "count(node_systemd_unit_state{name=\"apt-daily-upgrade.timer\",machine=\"tour\"} or node_systemd_unit_state{name=\"apt-daily-upgrade.timer\",machine=\"vps\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"correctifs-securite\"})"
+     "promql": "count(((time() - apt_package_cache_timestamp_seconds{machine=\"tour\"}) < 93600) or ((time() - apt_package_cache_timestamp_seconds{machine=\"vps\"}) < 93600))",
+     "source": "count(apt_package_cache_timestamp_seconds{machine=\"tour\"} or apt_package_cache_timestamp_seconds{machine=\"vps\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par correctifs-securite"
+     "sloth": [
+      [
+       "unattended-upgrades",
+       "unattended-upgrades-securite"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
+    "copies": 2,
     "remontee": "1h"
    }
   },
