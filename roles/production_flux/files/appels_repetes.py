@@ -46,8 +46,8 @@ POINTEUR = os.path.join(HOME, ".config/empire/gatus_pointer.sh")
 JOURS = 7
 LANGFUSE = os.environ.get("LANGFUSE_VPS", "http://127.0.0.1:13100")  # Langfuse de la tour, tunnel langfuse-vers-vps
 CLES = os.path.join(HOME, ".config/empire/passage-langfuse.env")      # clés du projet, écrites par le rôle passage_litellm
-PAGES_MAX = 50        # en pages pleines : au plus PAGES_MAX * PAGE générations lues
-PAGE, PAGE_MIN = 1000, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
+PAGES_MAX = 200       # en pages pleines : au plus PAGES_MAX * PAGE générations lues
+PAGE, PAGE_MIN = 250, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
 NOM_FLUX = "appels-repetes"  # déploiement « appels-repetes » de templates/prefect.yaml.j2 (file vps, 30 min)
 
 
