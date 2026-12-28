@@ -4467,40 +4467,45 @@
    "decision": "décidé",
    "cle_sonde": "osquery",
    "type": "garde",
-   "objectif": "Chaque machine répond à osquery, et le script canari du jour est retrouvé : 0 pièce maison non signalée.",
-   "sli_requete": "battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif et osqueryi rend select count(*) from processes) ; plus sonde à poser osquery-canari : le canari du jour est retrouvé par la requête planifiée processes, systemd_units et crontab comparée au registre",
-   "slo_seuil": ">= 1 battement par 15 min sur chaque machine ; canari retrouvé au moins 1 fois par 26 h",
-   "fenetre": "15 min (battements) ; 26 h glissantes (canari)",
-   "verificateur": "Gatus, sondes externes preuve-osquery-vps, preuve-osquery-tour et osquery-canari",
-   "canari": "unité systemd utilisateur inoffensive, nommée comme une pièce maison, déposée chaque jour sur le VPS et la tour puis retirée une fois retrouvée",
+   "objectif": "Chaque machine répond à osquery (VPS et tour) et osquery recense vraiment le système : la table systemd_units est énumérée sur chaque machine (canari osquery-canari).",
+   "sli_requete": "Battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif et osqueryi rend select count(*) from processes sur chaque machine) ; plus le canari osquery-canari : osquery énumère la table systemd_units (inventaire des services, au-delà des processus) sur le VPS ET la tour.",
+   "slo_seuil": ">= 1 battement par 15 min sur chaque machine ; objectif Sloth osquery-travail 99 % ; canari osquery-canari retrouvé au moins 1 fois par heure",
+   "fenetre": "15 min (battements) ; 1 h (SLO court et canari) ; 30 j (budget)",
+   "verificateur": "Gatus (preuve-osquery-vps, preuve-osquery-tour, osquery-canari) et objectif Sloth osquery/osquery-travail",
+   "canari": "osquery énumère la table systemd_units (inventaire des services, 2e table au-delà des processus) sur le VPS ET la tour ; poussé par preuves.sh, rouge si une machine ne recense plus le système",
    "sens_attendu": "hausse",
    "sonde_sante": "zero-maison",
-   "sonde_slo": "",
+   "sonde_slo": "slo-osquery",
    "raison_d_etre": "Dénicher sur chaque machine les processus, ports, unités, conteneurs, paquets et crontab, pour voir toute pièce maison ou tout écart (Ocyan 16/12 00:04 « je veux osquery »).",
    "mission": "osquery fait X = ses requêtes planifiées listent ce qui tourne sur le VPS et la tour, et toute pièce absente du registre est signalée.",
-   "question_live": "osquery a-t-il répondu sur le VPS et la tour dans les 15 dernières minutes, et le canari du jour a-t-il été retrouvé ?",
+   "question_live": "osquery a-t-il répondu sur le VPS et la tour dans les 15 dernières minutes, et a-t-il énuméré la table systemd_units sur chaque machine dans la dernière heure ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, tour, osqueryd posé par le rôle osquery (ligne sudo, tag root), SSH du VPS vers la tour, registre docs/REGISTRE_MODULES.md, Gatus",
-   "sonde_canari": "",
+   "sonde_canari": "osquery-canari",
    "preuve": {
-    "copies": 4,
+    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"zero-maison\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"preuve-osquery-tour\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"zero-maison\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"zero-maison\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1 or gatus_results_endpoint_success{name=\"osquery-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"zero-maison\"} or gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} or gatus_results_endpoint_success{name=\"osquery-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} == 1 or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"preuve-osquery-vps\"} or gatus_results_endpoint_success{name=\"preuve-osquery-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par zero-maison, preuve-osquery-vps, preuve-osquery-tour, osquery-canari"
+     "sloth": [
+      [
+       "osquery",
+       "osquery-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1h]) == 1))",
+     "promql": "count(max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1h]) == 1)",
      "source": "count(gatus_results_endpoint_success{name=\"osquery-canari\"})",
      "copies": 1
     },

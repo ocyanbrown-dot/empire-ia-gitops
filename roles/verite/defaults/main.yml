@@ -85,7 +85,7 @@ verite_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 verite_slo_alertes: [eau]
 verite_slo:
   [eau, claude-rc, prometheus, blackbox, sloth, alertmanager, node-exporter, ntfy, gatus, prefect, prefect-worker-tour,
-   prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor, docker,
+   prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor, docker, osquery,
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
