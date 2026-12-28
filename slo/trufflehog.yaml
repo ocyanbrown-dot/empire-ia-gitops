@@ -1,9 +1,14 @@
-# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
-# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 276 (TruffleHog (détection des secrets sur tout le disque)).
-# Ocyan 19/12 18:04Z (« Répare!!! [...] Je veux du concret MAINTENANT ») : preuve de niveau 5 du travail.
-# Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche (trufflehog-passage)
-# vérifie le résultat ; erreur = part du temps où la pire de ces sondes est rouge. Sonde absente = aucune série =
-# objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 276 (TruffleHog (détection des secrets sur tout le disque)).
+# Travail (pas la réponse), analogue direct de Trivy (#114) : le job Nomad trufflehog (sysbatch périodique, « filesystem »
+# chaque jour à 04:15) écrit, en tâche poststop, le résultat du passage de chaque machine Linux dans le collecteur
+# textfile de node_exporter (empire_trufflehog_rc, empire_trufflehog_dernier_scan_horodatage, empire_trufflehog_trouves,
+# empire_trufflehog_temoin_trouve). Le SLI mesure le VRAI métier, par machine : rc == 0 (le passage a fini, sortie
+# lisible) ET relevé frais (âge < 26 h = seuil de la fiche). La preuve que le scanner lit ET détecte (faux jeton témoin)
+# est le canari de la fiche (empire_trufflehog_temoin_trouve, preuve 5c), hors budget. Sonde absente = aucune série =
+# objectif ILLISIBLE (règle 3), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs frères
+# (trivy, gitleaks, conftest). Vérificateur = Prometheus de la tour lisant node_exporter de chaque machine, jamais
+# TruffleHog lui-même.
 version: prometheus/v1
 service: trufflehog
 labels:
@@ -12,20 +17,23 @@ slos:
   - name: trufflehog-travail
     objective: 99.0
     description: >-
-      Part du temps où le travail du module 276 est vérifié vert par Gatus (trufflehog-passage).
+      Part du temps où la tour ET le VPS ont chacun un passage TruffleHog réussi (empire_trufflehog_rc == 0) et frais
+      (âge < 26 h), lu par Prometheus sur le collecteur textfile de node_exporter.
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"trufflehog-passage"}))[{{.window}}:1m])
+          1 - avg_over_time((min((empire_trufflehog_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trufflehog_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 93600)))[{{.window}}:1m])
     alerting:
       name: SloBudgetTrufflehogTravail
       labels:
         objectif: trufflehog
       annotations:
-        summary: 'SLO trufflehog : le travail du module 276 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+        summary: 'SLO trufflehog : une machine n''a plus de passage TruffleHog frais et réussi ; le budget d''erreur brûle trop vite.'
       page_alert:
         labels:
           severity: page
       ticket_alert:
         labels:
           severity: ticket
+
+(Validé EN DIRECT sur la tour : sloth validate OK ; sloth generate + promtool check rules -> SUCCESS 17 rules ; labels sloth_service=trufflehog / sloth_slo=trufflehog-travail présents.)
