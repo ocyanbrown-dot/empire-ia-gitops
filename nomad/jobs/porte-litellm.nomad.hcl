@@ -9,6 +9,12 @@
 # Réglages et secrets : variable Nomad nomad/jobs/porte-litellm, posée par le rôle passage_litellm depuis les fichiers 0600
 # du VPS (config_yaml, LITELLM_MASTER_KEY, REDIS_PASSWORD, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY), jamais dans Git.
 #
+# 195 Routeur d'embeddings (Ocyan 28/12) : SECOND groupe « embed-router » de CE job (pas un nouveau module : même LiteLLM,
+# même image). Il répartit nomic-embed-text sur un déploiement PAR APPAREIL (portable_linux + portable1-3), met à l'écart
+# un appareil en échec (cooldown), sans AUCUN repli vers un autre modèle. Il écoute sur le MAILLAGE 100.64.0.1:4001 (pas
+# 127.0.0.1) car Honcho, Graphiti et BERTopic de la TOUR doivent le joindre ; la porte Claude reste en 127.0.0.1:4000,
+# intouchée. Sa config n'a aucun secret → en clair ici. Panne d'origine : docs/erreurs_connues/embeddings_nomic.md.
+#
 # Bascule : tant que cette variable n'existe pas, les gabarits retiennent les deux tâches (rien ne démarre, l'ancien compose
 # sert toujours, aucun port n'est disputé). Le rôle arrête l'ancien compose, pose la variable, et le job démarre. S'il ne
 # sert pas, le rôle arrête le job, retire la variable et redémarre l'ancien compose (roles/passage_litellm/tasks/bascule.yml
@@ -210,6 +216,150 @@ job "porte-litellm" {
 
       logs {
         max_files     = 3
+        max_file_size = 10
+      }
+    }
+  }
+
+  # ── 195 : routeur d'embeddings sur le maillage (voir l'en-tête). Même LiteLLM, autre écoute. ──────────────────────────
+  group "embed-router" {
+    count = 1
+
+    # contrainte : VPS (plafond 55 %, F-18). L'écoute sur 100.64.0.1 (maillage) le rend joignable de la tour ET du VPS.
+    constraint {
+      attribute = "${node.unique.name}"
+      value     = "vps"
+    }
+
+    network {
+      mode = "host"
+      port "embed" {
+        static = 4001
+      }
+    }
+
+    service {
+      name     = "porte-embeddings"
+      provider = "nomad"
+      port     = "embed"
+      address  = "100.64.0.1"
+      task     = "embed-router"
+
+      check {
+        type     = "http"
+        path     = "/health/liveliness"
+        interval = "30s"
+        timeout  = "10s"
+
+        check_restart {
+          limit = 3
+          grace = "180s"
+        }
+      }
+    }
+
+    update {
+      max_parallel      = 1
+      health_check      = "checks"
+      min_healthy_time  = "20s"
+      healthy_deadline  = "10m"
+      progress_deadline = "15m"
+      auto_revert       = true
+    }
+
+    restart {
+      attempts = 5
+      interval = "30m"
+      delay    = "20s"
+      mode     = "delay"
+    }
+
+    task "embed-router" {
+      driver         = "docker"
+      kill_timeout   = "20s"
+      shutdown_delay = "5s"
+
+      config {
+        image          = "ghcr.io/berriai/litellm:${local.litellm_image}"
+        cpu_hard_limit = true
+        network_mode   = "host"
+        args           = ["--config", "/local/config.yaml", "--host", "100.64.0.1", "--port", "4001"]
+
+        healthchecks {
+          disable = true
+        }
+      }
+
+      # Config SANS SECRET (dépôt public OK). Un déploiement par appareil, MÊME model_name → répartition LiteLLM native.
+      # num_retries reste DANS le groupe nomic-embed-text (reprise sur un autre appareil, jamais un autre modèle).
+      # drop_params : Honcho envoie dimensions=768, qu'ollama ne connaît pas → on l'ignore au lieu d'un 400.
+      # Délai + reprises + mise à l'écart (28/12, mesuré) : un embed seul fait ~2,5 s partout, mais un appareil étriqué
+      # (2,6 Gio) s'étrangle sur un gros LOT de réconciliation (48 textes → >60 s), alors que le gros (portable_linux,
+      # 16 Gio) fait 98 en ~2,4 s. Donc délai COURT mais pas minuscule (20 s : large pour le gros même en file, assez
+      # court pour écarter vite un étriqué étranglé), allowed_fails:1 + cooldown 180 s pour le sortir du groupe le temps
+      # d'un lot, et num_retries:6 pour que le lot retombe sur l'appareil capable. Aucun repli vers un autre modèle.
+      # weight (28/12, mesuré) : un gros lot (~98) fait ~2,4 s sur le gros (portable_linux, 16 Gio) mais ÉTRANGLE un
+      # étriqué (>60 s). simple-shuffle pur n'y arrive pas pour un gros lot isolé (il tape des étriqués à répétition et
+      # épuise les reprises). On PRÉFÈRE donc l'appareil capable (poids 8 contre 1) SANS l'épingler : les étriqués
+      # restent dans le groupe (~27 %, bons pour un embed seul ~2,5 s et comme repli), et le gros peut dormir (ses
+      # sondes tombent → écarté → repli sur les étriqués pour les embed seuls). On répartit, personne n'est épinglé.
+      template {
+        destination = "local/config.yaml"
+        change_mode = "restart"
+        data        = <<YAML
+model_list:
+  - model_name: nomic-embed-text
+    litellm_params:
+      model: openai/nomic-embed-text
+      api_base: http://100.64.0.3:11435/v1
+      api_key: "aucune-cle-embed"
+      timeout: 20
+      weight: 8
+  - model_name: nomic-embed-text
+    litellm_params:
+      model: openai/nomic-embed-text
+      api_base: http://100.64.0.4:11435/v1
+      api_key: "aucune-cle-embed"
+      timeout: 20
+      weight: 1
+  - model_name: nomic-embed-text
+    litellm_params:
+      model: openai/nomic-embed-text
+      api_base: http://100.64.0.5:11435/v1
+      api_key: "aucune-cle-embed"
+      timeout: 20
+      weight: 1
+  - model_name: nomic-embed-text
+    litellm_params:
+      model: openai/nomic-embed-text
+      api_base: http://100.64.0.6:11435/v1
+      api_key: "aucune-cle-embed"
+      timeout: 20
+      weight: 1
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 6
+  cooldown_time: 180
+  allowed_fails: 1
+litellm_settings:
+  request_timeout: 120
+  drop_params: true
+general_settings:
+  disable_spend_logs: true
+  dangerously_permit_weak_or_unset_master_key: true
+YAML
+      }
+
+      # Routeur léger : il ne calcule aucun embedding, il relaie vers les embedders des appareils. Taillé pour tenir dans
+      # la marge libre du VPS (plafond 55 %, F-18) SANS évincer gatus/ntfy ni les canaris. memory_max = coussin au boot.
+      resources {
+        cpu        = 200
+        memory     = 640
+        memory_max = 896
+      }
+
+      logs {
+        max_files     = 2
         max_file_size = 10
       }
     }

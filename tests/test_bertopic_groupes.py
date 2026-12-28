@@ -4,7 +4,7 @@ FOCUS point 2). Fiche : docs/SLO_MODULES.json numéro 584 ; carte : docs/fonctio
 
 Ces tests n'ont besoin ni du réseau ni de BERTopic : Langfuse, Ollama, Gatus et le modèle de BERTopic sont des faux
 injectés. Ils vérifient : la lecture officielle de Langfuse (Observations API v2, curseur), les vecteurs locaux
-nomic-embed-text (Ollama /api/embed, préfixe « clustering: »), les réglages de BERTopic (aucune représentation par LLM,
+nomic-embed-text (porte LiteLLM d'embeddings, OpenAI /v1/embeddings, préfixe « clustering: »), les réglages de BERTopic (aucune représentation par LLM,
 PCA et HDBSCAN de scikit-learn, 85 % des cœurs), le fichier etat/groupes_bertopic.json, le battement Gatus
 bertopic-groupes, le déploiement Prefect sans machine imposée et la pose par le rôle prefect_worker."""
 import base64
@@ -101,12 +101,12 @@ def test_vecteurs_nomic_locaux_dedoublonnes_et_par_lots(charger):
 
     def poster(url, corps, delai):
         envois.append((url, corps))
-        return {"embeddings": [[float(len(t)), 1.0] for t in corps["input"]]}
+        return {"data": [{"embedding": [float(len(t)), 1.0], "index": i} for i, t in enumerate(corps["input"])]}
 
     textes = ["a", "bb", "a", "ccc"]
     vec, cause = m.vecteurs(textes, "http://ollama:11434", poster=poster, lot=2)
     assert cause is None and len(vec) == 4 and vec[0] == vec[2]
-    assert all(u == "http://ollama:11434/api/embed" for u, _ in envois)
+    assert all(u == "http://ollama:11434/v1/embeddings" for u, _ in envois)
     envoyes = [t for _, c in envois for t in c["input"]]
     assert envoyes == ["clustering: a", "clustering: bb", "clustering: ccc"]  # 3 textes uniques, 2 lots
     assert all(c["model"] == "nomic-embed-text" for _, c in envois)
@@ -130,7 +130,7 @@ def test_vecteurs_reprennent_le_lot_apres_une_coupure_reseau(charger):
         appels["n"] += 1
         if appels["n"] < 3:                        # deux coupures, puis le lot passe
             raise urllib.error.URLError("connexion réinitialisée")
-        return {"embeddings": [[float(len(t)), 2.0] for t in corps["input"]]}
+        return {"data": [{"embedding": [float(len(t)), 2.0], "index": i} for i, t in enumerate(corps["input"])]}
 
     vec, cause = m.vecteurs(["a", "bb"], "http://ollama:11434", poster=poster, dormir=lambda s: reculs.append(s))
     assert cause is None and len(vec) == 2 and all(v[1] == 2.0 for v in vec)
@@ -173,7 +173,7 @@ def test_bout_en_bout_fichier_et_battement(charger, tmp_path):
         return 200, {"data": obs, "meta": {}}
 
     def poster(url, corps, delai):
-        return {"embeddings": [[1.0, 0.0] for _ in corps["input"]]}
+        return {"data": [{"embedding": [1.0, 0.0], "index": i} for i, _ in enumerate(corps["input"])]}
 
     def pousser(url, entetes):
         battements.append((url, entetes))
@@ -258,7 +258,7 @@ def test_flux_lit_les_trois_services_par_le_maillage(charger):
     m = charger(FLUX)
     ip = _maillage()
     assert m.LANGFUSE == "http://%s:3100" % ip["tour"]
-    assert m.OLLAMA == "http://%s:11434" % ip["tour"]
+    assert m.OLLAMA == "http://%s:4001" % ip["vps"]   # porte LiteLLM d'embeddings (embed-router), sur le maillage du VPS
     assert m.GATUS == "http://%s:8090" % ip["vps"]
     # Plus de lecture dans le Docker de la machine (chemin de la tour seulement) : l'adresse est la même partout.
     assert m.adresse_ollama({}) == (m.OLLAMA, None)
@@ -284,7 +284,7 @@ def test_services_injoignables_donnent_une_cause_qui_nomme_le_relais(charger, tm
     assert "100.64.0.1:8090" in b and "maillage_serve" in b and "tour seulement" not in b
     vec, cause = m.vecteurs(["a"], m.OLLAMA, poster=lambda u, c, t: (_ for _ in ()).throw(OSError("refused")),
                             dormir=lambda *_: None)
-    assert vec is None and "100.64.0.2:11434" in cause and "maillage_serve" in cause
+    assert vec is None and "100.64.0.1:4001" in cause and "LiteLLM" in cause
 
 
 def test_relais_du_maillage_pour_les_trois_services():
@@ -318,7 +318,7 @@ def test_deploiement_donne_les_adresses_du_maillage(charger):
     # Le rôle passe les adresses tirées de maillage_ip (host_vars), jamais une adresse de toutes les interfaces.
     d = _texte("roles/prefect_worker/defaults/main.yml")
     for cle, attendu in (("prefect_bertopic_langfuse_url", "hostvars['tour'].maillage_ip"),
-                         ("prefect_bertopic_ollama_url", "hostvars['tour'].maillage_ip"),
+                         ("prefect_bertopic_ollama_url", "hostvars['vps'].maillage_ip"),
                          ("prefect_bertopic_gatus_url", "hostvars['vps'].maillage_ip")):
         ligne = [l for l in d.splitlines() if l.startswith(cle + ":")]
         assert ligne and attendu in ligne[0], cle
@@ -361,7 +361,7 @@ def test_deux_textes_au_meme_debut_ne_sont_envoyes_qu_une_fois(charger, tmp_path
 
     def poster(url, corps, delai):
         envoyes.extend(corps["input"])
-        return {"embeddings": [[float(len(envoyes)), float(i)] for i, _ in enumerate(corps["input"])]}
+        return {"data": [{"embedding": [float(len(envoyes)), float(i)], "index": i} for i, _ in enumerate(corps["input"])]}
 
     debut = "x" * m.CARACTERES_MAX
     cache = tmp_path / "vecteurs.jsonl"

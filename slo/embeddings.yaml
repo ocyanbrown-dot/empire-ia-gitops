@@ -1,0 +1,39 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 195 (Conteneur honcho-ollama / embeddings nomic-embed-text, aujourd'hui servi par
+# la porte LiteLLM d'embeddings : groupe embed-router du module 23, 100.64.0.1:4001, qui répartit sur 4 moteurs
+# ollama-embed nomic-embed-text, un par appareil).
+#
+# Charte des statuts, niveau 4.5/5 condition b : le travail, pas la réponse. Le vrai travail du module = rendre un
+# vecteur de 768 nombres pour chaque texte. La sonde de travail nommée par la fiche (job périodique canari-embeddings
+# de la tour, nomad/jobs/canari-embeddings.nomad.hcl) POST toutes les 15 min un vrai texte à la porte LiteLLM et à
+# chaque moteur, vérifie que 768 nombres reviennent, et écrit empire_embeddings_canari_ok{appareil=...} (1/0) par
+# cible dans le textfile de node_exporter. L'objectif porte sur la porte (appareil="porte"), le seul chemin que
+# Honcho, Graphiti et BERTopic empruntent : erreur = part du temps où la porte ne rend pas de vecteur de 768 nombres.
+# Série absente = aucune mesure = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: embeddings
+labels:
+  proprietaire: ocyan
+slos:
+  - name: embeddings-vecteurs
+    objective: 99.0
+    description: >-
+      Part du temps où la porte LiteLLM d'embeddings (100.64.0.1:4001) rend un vrai vecteur de 768 nombres pour le
+      texte canari, mesurée toutes les 15 min par le job canari-embeddings de la tour (empire_embeddings_canari_ok,
+      appareil="porte"). La porte répartit sur les 4 moteurs nomic-embed-text ; un moteur qui dort ne la fait pas rougir.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(empire_embeddings_canari_ok{appareil="porte"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEmbeddingsVecteurs
+      labels:
+        objectif: embeddings
+      annotations:
+        summary: 'SLO embeddings : la porte LiteLLM ne rend plus de vecteur de 768 nombres au texte canari, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
