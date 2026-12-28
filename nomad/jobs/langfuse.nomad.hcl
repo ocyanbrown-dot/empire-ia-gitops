@@ -381,7 +381,7 @@ EOT
 EOT
       }
       resources {
-        cpu        = 150
+        cpu        = 320
         memory     = 320
         memory_max = 900
       }
