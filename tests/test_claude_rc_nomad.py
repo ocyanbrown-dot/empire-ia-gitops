@@ -110,3 +110,16 @@ def test_volumes_hote_la_ou_les_sessions_vont():
     bloc = g.split("sessions_claude | default('')) == 'oui' %}", 1)[1].split("{% endif %}", 1)[0]
     assert 'host_volume "godadmin"' in bloc and 'path      = "/home/godadmin"' in bloc
     assert 'host_volume "opt"' in bloc and 'path      = "/opt"' in bloc
+
+
+def test_tmpdir_vrai_dossier_nfs_pas_un_lien():
+    """26/12 1:04 PM ET : Claude Code 2.1.337 refuse un dossier temporaire qui est un lien symbolique et sort en
+    code 0 (le job meurt sans que Nomad le relance). Le dossier temporaire passe par CLAUDE_CODE_TMPDIR, un vrai
+    dossier sous ~/travail (NFSv4, 0700, partagé par le répartiteur #661), créé par install -d ; le lien
+    /tmp/claude-<uid> n'est plus posé comme dossier temporaire. Rouge sur main (le lien), vert sur la tête.
+    Pannes connues : docs/erreurs_connues/claude_rc.md (26/12)."""
+    c = _code()
+    assert 'CLAUDE_CODE_TMPDIR="$HOME/travail/claude-tmp"' in c
+    assert 'install -d -m 0700 "$HOME/travail/claude-tmp"' in c
+    # plus aucun lien symbolique posé comme dossier temporaire des sessions (la cause refusée par Claude Code)
+    assert 'ln -s "$HOME/.cache/claude-tmp" "/tmp/claude-$(id -u)"' not in c

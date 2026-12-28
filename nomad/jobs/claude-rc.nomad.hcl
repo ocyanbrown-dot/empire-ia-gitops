@@ -309,9 +309,9 @@ job "claude-rc" {
         # chaque commande que Nomad place sur une autre machine (lien vers ~/travail/claude-tmp, seul ~/travail est en NFSv4,
         # Ocyan 20/12 2:45 AM ET) ; /tmp/claude-<uid> du chroot y pointe.
         install -d -m 0700 "$HOME/.cache/claude-tmp"
-        [ -e "/tmp/claude-$(id -u)" ] || ln -s "$HOME/.cache/claude-tmp" "/tmp/claude-$(id -u)"
+        install -d -m 0700 "$HOME/travail/claude-tmp"  # temp NFS en vrai dossier : Claude 2.1.337 refuse un lien (26/12)
         cd "$D"
-        exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN "$B" remote-control \
+        exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_TMPDIR="$HOME/travail/claude-tmp" "$B" remote-control \
           --permission-mode bypassPermissions --spawn same-dir --capacity 6
         EOT
       }
