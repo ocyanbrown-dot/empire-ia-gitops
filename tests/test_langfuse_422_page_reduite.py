@@ -48,10 +48,10 @@ def lire_tout(m, tmp_path, total, limite_acceptee, vus):
 def test_422_reprend_la_page_en_plus_petit(tmp_path, monkeypatch, flux):
     monkeypatch.setattr("time.sleep", lambda s: None)
     vus = []
-    obs, cause = lire_tout(charger(flux), tmp_path, 14300, 250, vus)
+    obs, cause = lire_tout(charger(flux), tmp_path, 14300, 125, vus)
     assert cause is None
     assert [o["id"] for o in obs] == list(range(14300))
-    assert vus[:3] == [1000, 500, 250]
+    assert vus[:2] == [250, 125]
 
 
 @pytest.mark.parametrize("flux", FLUX)
@@ -61,3 +61,23 @@ def test_422_a_la_plus_petite_page_reste_un_echec(tmp_path, monkeypatch, flux):
     obs, cause = lire_tout(charger(flux), tmp_path, 300, 0, vus)
     assert obs == [] and "HTTP 422" in cause
     assert len(vus) < 15
+
+
+@pytest.mark.parametrize("flux", FLUX)
+def test_page_assez_petite_pour_le_tas_de_langfuse_web(tmp_path, monkeypatch, flux):
+    """28/12 12:22Z et 12:47Z : langfuse-web (tas Node de 1 024 Mo) meurt, « JavaScript heap out of memory », sur des
+    pages de 1 000. Le lecteur voit ConnectionResetError, pas un 422. Le total lisible reste de 50 000."""
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    m, vus = charger(flux), []
+    faux = faux_langfuse(14300, 10**6, vus)
+
+    def web_qui_meurt(url, entetes=None, delai=30):
+        if int(dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))["limit"]) > 250:
+            raise ConnectionResetError(104, "Connection reset by peer")
+        return faux(url, entetes, delai)
+
+    monkeypatch.setitem(globals(), "faux_langfuse", lambda *a: web_qui_meurt)
+    obs, cause = lire_tout(m, tmp_path, 14300, 0, vus)
+    assert cause is None
+    assert [o["id"] for o in obs] == list(range(14300))
+    assert m.PAGES_MAX * m.PAGE == 50000

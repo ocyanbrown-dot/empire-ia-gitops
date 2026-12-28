@@ -68,8 +68,8 @@ INTERVALLE_S = 3600
 ETIQUETTES = ["reprise"]
 PREMIERE = "1"
 JOURS = 7
-PAGES_MAX = 50
-PAGE, PAGE_MIN = 1000, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
+PAGES_MAX = 200
+PAGE, PAGE_MIN = 250, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
 PART_CPU = 0.85
 # Adresses du maillage privé (host_vars maillage_ip : VPS 100.64.0.1, tour 100.64.0.2), relayées par tailscale serve
 # (rôle maillage_serve) ; le déploiement les redonne par EMPIRE_LANGFUSE_URL, EMPIRE_GATUS_URL et EMPIRE_OLLAMA_URL.
