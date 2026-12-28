@@ -18,6 +18,11 @@
 - macro: empire_renommage
   condition: (evt.type in (rename, renameat, renameat2) and evt.dir=< and evt.res=0)
 
+# Canari de détection (#327) : écriture témoin sous /etc/empire-canari, posée par le provocateur horaire (job Nomad
+# canari-falco, root). Sert à PROUVER que Falco détecte une écriture système à l'instant, pas seulement qu'il tourne.
+- macro: empire_canari_falco
+  condition: (fd.name startswith /etc/empire-canari/ or fs.path.target startswith /etc/empire-canari/)
+
 # Ansible reconnu de trois façons (16/12 : le pipelining d'ansible.cfg ne laisse plus "/.ansible/tmp/" dans la commande,
 # d'où les alertes du VPS et de la tour pendant les passages root) :
 #  - un ancêtre est ansible-playbook ou ansible-pull (passage local : minuteries root et utilisateur) ;
@@ -35,6 +40,7 @@
     ((empire_ouverture_ecriture and fd.name pmatch (empire_chemins_systeme))
      or (empire_renommage and fs.path.target pmatch (empire_chemins_systeme)))
     and not proc.name in (empire_ecrivains_legitimes) and not empire_ansible
+    and not empire_canari_falco
     and container.id = host
   output: "Ecriture systeme fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
   priority: WARNING
@@ -139,3 +145,19 @@
   output: "Agent invite QEMU depuis /dev/shm commande=%proc.cmdline parent=%proc.pcmdline grand_parent=%proc.aname[2] cwd=%proc.cwd utilisateur=%user.name"
   priority: NOTICE
   tags: [empire_ia, hebergeur, mitre_execution]
+
+# --- Canari de DÉTECTION Falco (#327) : la preuve que Falco voit l'écriture à l'instant ----------------------------
+# Le provocateur (job Nomad canari-falco, root, horaire — la tour d'abord, puis le VPS) écrit un témoin sous
+# /etc/empire-canari. Cette règle le trace en NOTICE (sous le seuil WARNING du bilan falco-alerte : aucune alerte à
+# Ocyan). Le vérificateur lit le journal de Falco et exige cette ligne en moins de 1 min, puis relève
+# empire_falco_canari_ok (collecteur textfile de node_exporter). L'écriture témoin est exclue de la règle WARNING
+# maison « Ecriture dans un dossier systeme » ci-dessus (and not empire_canari_falco) pour ne pas virer le bilan au rouge.
+- rule: Ecriture canari de detection (Empire IA)
+  desc: Ecriture temoin sous /etc/empire-canari par le provocateur du canari #327, vue a l'instant (NOTICE, sans alerte).
+  condition: >
+    ((empire_ouverture_ecriture and fd.name startswith /etc/empire-canari/)
+     or (empire_renommage and fs.path.target startswith /etc/empire-canari/))
+    and container.id = host
+  output: "Canari detection Empire IA fichier=%fd.name cible=%fs.path.target programme=%proc.name commande=%proc.cmdline parent=%proc.pname utilisateur=%user.name"
+  priority: NOTICE
+  tags: [empire_ia, canari, filesystem]
