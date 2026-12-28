@@ -2363,36 +2363,41 @@
    "decision": "décidé",
    "cle_sonde": "registre",
    "type": "cadencé",
-   "objectif": "Un compte neuf calculé depuis Gatus au moins une fois par 75 min, avec 0 module oublié.",
-   "sli_requete": "sonde à poser : registre-compte : âge (mtime) de ~/empire-ia/etat/vrai_compte.txt et de compte_modules.txt, et écart entre le nombre de modules comptés et le nombre d'entrées de inventory/modules.yml",
-   "slo_seuil": "âge < 75 min ; écart = 0",
-   "fenetre": "75 min glissantes",
-   "verificateur": "Gatus, sonde externe registre-compte (lit les fichiers d'état et l'API de Gatus)",
+   "objectif": "Un écart registre↔live recalculé au moins une fois par 75 min, valant 0 (aucun module décidé oublié, aucun orphelin), 99,0 % du temps sur 30 jours.",
+   "sli_requete": "registre-coherence : le job Nomad registre-coherence (batch périodique TOUR, toutes les 15 min) lit docs/SLO_MODULES.json (modules « décidé » non retirés) ET empire:module:niveau de Prometheus, puis écrit dans le collecteur textfile de node_exporter de la tour empire_registre_rc (0 = registre et live lisibles), empire_registre_dernier_calcul_horodatage (fraîcheur), empire_registre_ecart (modules oubliés + orphelins), empire_registre_oublies, empire_registre_orphelins. SLI = part du temps où rc==0 ET âge<75 min ET écart==0.",
+   "slo_seuil": "rc == 0 ET âge < 75 min (4500 s) ET écart == 0 ; objectif 99,0 % sur 30 jours",
+   "fenetre": "30 jours (budget Sloth) ; fraîcheur sur 75 min",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (empire_registre_*{machine=\"tour\"}), jamais le registre lui-même ; preuve du travail = SLO Sloth registre-coherence.",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-registre",
    "raison_d_etre": "Compter les modules « pas en service » jusqu'à 0 (registre), à partir des mesures et jamais à la main.",
    "mission": "Le registre fait X = à chaque passage d'ansible-pull, docs/REGISTRE_MODULES.md et etat/vrai_compte.txt sont recalculés depuis Gatus et Prometheus.",
-   "question_live": "etat/vrai_compte.txt a-t-il été recalculé depuis Gatus dans les 75 dernières minutes, avec tous les modules comptés ?",
+   "question_live": "L'écart entre le registre (modules décidés non retirés de docs/SLO_MODULES.json) et le live (empire:module:niveau) a-t-il été recalculé dans les 75 dernières minutes, et vaut-il 0 ?",
    "proprietaire": "Ocyan",
-   "depend_de": "ansible-pull (compte_modules.py), API de Gatus, Prometheus de la tour, inventory/modules.yml, VPS",
+   "depend_de": "job Nomad registre-coherence, Prometheus de la tour (empire:module:niveau), docs/SLO_MODULES.json (checkout gitops de la tour), node_exporter de la tour",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"registre-compte\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"registre-compte\"})"
+     "promql": "count(empire_registre_rc{machine=\"tour\"})",
+     "source": "count(empire_registre_rc{machine=\"tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"registre-compte\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"registre-compte\"})"
+     "promql": "count(empire_registre_rc{machine=\"tour\"} == 0)",
+     "source": "count(empire_registre_rc{machine=\"tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"registre-compte\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"registre-compte\"})"
+     "promql": "count((time() - empire_registre_dernier_calcul_horodatage{machine=\"tour\"}) < 4500)",
+     "source": "count(empire_registre_dernier_calcul_horodatage{machine=\"tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par registre-compte"
+     "sloth": [
+      [
+       "registre",
+       "registre-coherence"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -4479,7 +4484,7 @@
    "cle_sonde": "osquery",
    "type": "garde",
    "objectif": "Chaque machine répond à osquery (VPS et tour) et osquery recense vraiment le système : la table systemd_units est énumérée sur chaque machine (canari osquery-canari).",
-   "sli_requete": "Battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif et osqueryi rend select count(*) from processes sur chaque machine) ; plus le canari osquery-canari : osquery énumère la table systemd_units (inventaire des services, au-delà des processus) sur le VPS ET la tour.",
+   "sli_requete": "Battements Gatus preuve-osquery-vps et preuve-osquery-tour (osqueryd actif et osqueryi rend select count(*) from processes sur chaque machine) ; PLUS le canari de DÉTECTION osquery-canari (job Nomad batch périodique TOUR, chaque heure, nomad/jobs/canari-osquery.nomad.hcl) : il PLANTE une fausse pièce maison dans /run (empire-canari-maison-osquery-<horodatage>-<pid>), lance de vraies requêtes osquery (count des tables processes et deb_packages) ET RETROUVE la pièce plantée via la table file d'osquery, puis la RETIRE ; il écrit empire_osquery_canari_ok (1 = pièce retrouvée + requêtes non vides) et empire_osquery_canari_horodatage dans le collecteur textfile de node_exporter de la tour. SLI travail = part du temps où les deux battements de recensement sont verts ; le canari prouve la DÉTECTION (osquery voit un fichier nouvellement apparu), pas juste qu'osquery répond.",
    "slo_seuil": ">= 1 battement par 15 min sur chaque machine ; objectif Sloth osquery-travail 99 % ; canari osquery-canari retrouvé au moins 1 fois par heure",
    "fenetre": "15 min (battements) ; 1 h (SLO court et canari) ; 30 j (budget)",
    "verificateur": "Gatus (preuve-osquery-vps, preuve-osquery-tour, osquery-canari) et objectif Sloth osquery/osquery-travail",
@@ -4516,8 +4521,8 @@
      ]
     },
     "canari": {
-     "promql": "count(max_over_time(gatus_results_endpoint_success{name=\"osquery-canari\"}[1h]) == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"osquery-canari\"})",
+     "promql": "count((empire_osquery_canari_ok{machine=\"tour\"} == 1) and ((time() - empire_osquery_canari_horodatage{machine=\"tour\"}) < 4500))",
+     "source": "count(empire_osquery_canari_ok{machine=\"tour\"})",
      "copies": 1
     },
     "remontee": "1h"

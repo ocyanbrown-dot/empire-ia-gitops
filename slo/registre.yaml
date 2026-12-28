@@ -1,0 +1,39 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 48 (Registre des modules / catalogue de services).
+# Travail (pas la réponse) : le job Nomad registre-coherence (batch périodique TOUR, toutes les 15 min) lit le registre
+# docs/SLO_MODULES.json (modules « décidé » non retirés) ET empire:module:niveau de Prometheus, puis écrit dans le
+# collecteur textfile de node_exporter de la tour (empire_registre_rc, empire_registre_dernier_calcul_horodatage,
+# empire_registre_fiches_decidees, empire_registre_modules_live, empire_registre_ecart, empire_registre_oublies,
+# empire_registre_orphelins). Le SLI mesure le VRAI métier : rc == 0 (registre + live lisibles) ET relevé frais
+# (âge < 75 min = 4500 s, l'objectif de la fiche) ET écart == 0 (aucun module décidé oublié ni orphelin). Si le registre
+# ou Prometheus est illisible, ou le relevé périmé, ou l'écart non nul, le SLI passe en erreur. Sonde absente = aucune
+# série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les
+# objectifs frères (trivy, gitleaks, conftest). Vérificateur = Prometheus de la tour lisant node_exporter, jamais le
+# registre lui-même.
+version: prometheus/v1
+service: registre
+labels:
+  proprietaire: ocyan
+slos:
+  - name: registre-coherence
+    objective: 99.0
+    description: >-
+      Part du temps où le registre des modules (docs/SLO_MODULES.json, modules décidés non retirés) est en cohérence
+      avec le live (empire:module:niveau) : relevé réussi (empire_registre_rc == 0), frais (âge < 75 min) et écart nul
+      (empire_registre_ecart == 0), lu par Prometheus sur le collecteur textfile de node_exporter de la tour.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_registre_rc{machine="tour"} == bool 0) * ((time() - empire_registre_dernier_calcul_horodatage{machine="tour"}) < bool 4500) * (empire_registre_ecart{machine="tour"} == bool 0)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRegistreCoherence
+      labels:
+        objectif: registre
+      annotations:
+        summary: 'SLO registre : le registre des modules n''est plus en cohérence fraîche avec le live (écart non nul, relevé périmé ou illisible) ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
