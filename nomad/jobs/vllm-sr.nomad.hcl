@@ -22,7 +22,8 @@ locals {
 job "vllm-sr" {
   datacenters = ["empire"]
   type        = "service"
-  priority    = 60
+  # Pas plus que Backstage (50) : à 60, il l'a évincé de la tour le 28/12 (issue #838, préemption dès 10 d'écart).
+  priority    = 50
 
   group "routeur" {
     count = 1
