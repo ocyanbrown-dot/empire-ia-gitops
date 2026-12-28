@@ -1,0 +1,35 @@
+# Module 140 audit-doctrine : objectif slo/audit-doctrine.yaml (règles générées par `sloth generate` dans
+# /tmp/regles_sloth, ci/verifs.sh promtool). Issue #835 : le 28/12, Gatus a perdu ses mesures 15 min et l'objectif a
+# annoncé une divergence de doctrine qui n'existait pas.
+rule_files: [/tmp/regles_sloth/audit-doctrine.yaml]
+evaluation_interval: 1m
+tests:
+  # Mesures absentes de 11 à 20 min, vertes avant et après : aucune erreur au retour, aucune valeur pendant le trou.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="charte-chargee"}'
+        values: '1x10 stale _x9 1x20'
+      - series: 'gatus_results_endpoint_success{name="hermes-regles"}'
+        values: '1x10 stale _x9 1x20'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="audit-doctrine-travail"}
+        eval_time: 18m
+        exp_samples: []
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="audit-doctrine-travail"}
+        eval_time: 23m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="audit-doctrine-audit-doctrine-travail",sloth_service="audit-doctrine",sloth_slo="audit-doctrine-travail",sloth_window="5m"}'
+            value: 0
+  # Vraie divergence : une seule des deux sondes rouge suffit, erreur entière.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="charte-chargee"}'
+        values: '1x40'
+      - series: 'gatus_results_endpoint_success{name="hermes-regles"}'
+        values: '1x10 0x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_slo="audit-doctrine-travail"}
+        eval_time: 23m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="audit-doctrine-audit-doctrine-travail",sloth_service="audit-doctrine",sloth_slo="audit-doctrine-travail",sloth_window="5m"}'
+            value: 1
