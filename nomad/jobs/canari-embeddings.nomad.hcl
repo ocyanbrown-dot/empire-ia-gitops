@@ -48,7 +48,11 @@ job "canari-embeddings" {
         import json, time, urllib.request
         SORTIE = "/var/lib/prometheus/node-exporter/empire_embeddings_canari.prom"
         DIMS = 768
-        DELAI = 20
+        # 45 s : la porte répartit (groupe embed-router) et peut écarter + reprendre sur un appareil figé (délai 10 s côté
+        # porte). Un embed seul fait ~2,5 s, mais une reprise après un appareil figé prend un multiple du délai porte ; on
+        # laisse large pour ne mesurer QUE l'indisponibilité réelle, pas une reprise en cours. Un embedder direct, lui,
+        # répond en ~2,5 s ou pas du tout (figé) — les 45 s ne le rendent pas faux (un figé expire pareil).
+        DELAI = 45
         # appareil -> (url, "ollama"|"openai"). Les embedders parlent ollama /api/embed ; la porte parle OpenAI /v1.
         CIBLES = [
             ("portable_linux", "http://100.64.0.3:11435/api/embed", "ollama"),

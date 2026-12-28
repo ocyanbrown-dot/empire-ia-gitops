@@ -295,9 +295,13 @@ job "porte-litellm" {
       # drop_params : Honcho envoie dimensions=768, qu'ollama ne connaît pas → on l'ignore au lieu d'un 400.
       # Délai + reprises + mise à l'écart (28/12, mesuré) : un embed seul fait ~2,5 s partout, mais un appareil étriqué
       # (2,6 Gio) s'étrangle sur un gros LOT de réconciliation (48 textes → >60 s), alors que le gros (portable_linux,
-      # 16 Gio) fait 98 en ~2,4 s. Donc délai COURT mais pas minuscule (20 s : large pour le gros même en file, assez
-      # court pour écarter vite un étriqué étranglé), allowed_fails:1 + cooldown 180 s pour le sortir du groupe le temps
-      # d'un lot, et num_retries:6 pour que le lot retombe sur l'appareil capable. Aucun repli vers un autre modèle.
+      # 16 Gio) fait 98 en ~2,4 s. Le délai est COURT (10 s) EXPRÈS : un appareil FIGÉ ne répond jamais, et un délai long
+      # (on avait mis 20 s) fait pendre l'appel tout ce temps AVANT la reprise — le client (un embed seul, ex. la sonde
+      # canari ou Honcho, ~20 s) expire alors avant que num_retries ne retombe sur un appareil sain (mesuré : ~25 % des
+      # embeds seuls expiraient à 20 s). Un étriqué ne finit DE TOUTE FAÇON jamais un gros lot, donc un long délai ne lui
+      # sert à rien ; 10 s laisse large au gros (même un gros lot < 8 s) et écarte vite un figé pour que la reprise tienne
+      # dans le budget du client. allowed_fails:1 + cooldown 180 s le sortent du groupe le temps d'un lot, num_retries:6
+      # fait retomber l'appel sur l'appareil capable. Aucun repli vers un autre modèle.
       # weight (28/12, mesuré) : un gros lot (~98) fait ~2,4 s sur le gros (portable_linux, 16 Gio) mais ÉTRANGLE un
       # étriqué (>60 s). simple-shuffle pur n'y arrive pas pour un gros lot isolé (il tape des étriqués à répétition et
       # épuise les reprises). On PRÉFÈRE donc l'appareil capable (poids 8 contre 1) SANS l'épingler : les étriqués
@@ -313,28 +317,28 @@ model_list:
       model: openai/nomic-embed-text
       api_base: http://100.64.0.3:11435/v1
       api_key: "aucune-cle-embed"
-      timeout: 20
+      timeout: 10
       weight: 8
   - model_name: nomic-embed-text
     litellm_params:
       model: openai/nomic-embed-text
       api_base: http://100.64.0.4:11435/v1
       api_key: "aucune-cle-embed"
-      timeout: 20
+      timeout: 10
       weight: 1
   - model_name: nomic-embed-text
     litellm_params:
       model: openai/nomic-embed-text
       api_base: http://100.64.0.5:11435/v1
       api_key: "aucune-cle-embed"
-      timeout: 20
+      timeout: 10
       weight: 1
   - model_name: nomic-embed-text
     litellm_params:
       model: openai/nomic-embed-text
       api_base: http://100.64.0.6:11435/v1
       api_key: "aucune-cle-embed"
-      timeout: 20
+      timeout: 10
       weight: 1
 router_settings:
   routing_strategy: simple-shuffle
