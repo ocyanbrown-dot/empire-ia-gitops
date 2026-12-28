@@ -53,7 +53,7 @@ locals {
   # renovate: datasource=docker depName=redis
   img_redis = "redis:7@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738"
   # renovate: datasource=docker depName=clickhouse/clickhouse-server
-  img_clickhouse = "clickhouse/clickhouse-server:26.3.62.3@sha256:de3e47c64078aa196dae2349e048fc98ba81947f651f5c20e06e46baea8ae40a"
+  img_clickhouse = "clickhouse/clickhouse-server:26.3@sha256:de3e47c64078aa196dae2349e048fc98ba81947f651f5c20e06e46baea8ae40a"
   # renovate: datasource=docker depName=cgr.dev/chainguard/minio
   img_minio = "cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990"
   # renovate: datasource=docker depName=prom/statsd-exporter
