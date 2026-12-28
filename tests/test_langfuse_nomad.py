@@ -107,7 +107,9 @@ def test_memes_volumes_de_donnees_jamais_efface():
 def test_secrets_dans_la_variable_de_nomad_hors_de_git():
     job = _lire(JOB)
     for cle in ("web_env", "worker_env", "postgres_env", "clickhouse_env", "minio_env", "redis_conf"):
-        assert re.search(r'\{\{\s*with nomadVar "nomad/jobs/langfuse"\s*\}\}\{\{\s*\.%s\s*\}\}\{\{\s*end\s*\}\}' % cle,
+        # Chaque bloc vient de la variable Nomad (web_env/worker_env sont ensuite passés dans regexReplaceAll pour
+        # réécrire les noms de service, d'où le \b plutôt qu'un }} immédiat).
+        assert re.search(r'\{\{\s*with nomadVar "nomad/jobs/langfuse"\s*\}\}\{\{\s*\.%s\b' % cle,
                          job), "le bloc %s ne vient pas de la variable Nomad" % cle
     # Jugé sur les directives (pas les commentaires qui décrivent le piège évité).
     code = _code(job)
@@ -120,14 +122,23 @@ def test_secrets_dans_la_variable_de_nomad_hors_de_git():
         assert not re.search(motif, code), "secret en clair : %s" % motif
 
 
-def test_reseau_partage_noms_de_service_et_port_9000_resolu():
+def test_reseau_partage_noms_de_service_vers_localhost_et_port_9000_resolu():
     job = _lire(JOB)
-    # web et worker atteignent les services de soutien par leur nom, mappé vers 127.0.0.1 (netns partagé, extra_hosts).
-    for h in ("postgres", "clickhouse", "redis", "minio", "statsd-exporter"):
-        assert ('"%s:127.0.0.1"' % h) in job, "extra_hosts %s absent" % h
-    # Collision 9000 (ClickHouse natif vs MinIO S3) : ClickHouse natif déplacé en 19000, migration repointée.
+    # Nomad ignore extra_hosts vers 127.0.0.1 en mode bridge (prouvé le 27/12). web et worker atteignent donc les
+    # services de soutien en réécrivant leurs noms (compose) vers 127.0.0.1 dans l'environnement rendu, via
+    # regexReplaceAll : DATABASE_URL (@postgres:), CLICKHOUSE_URL (//clickhouse:), points S3 (//minio:), REDIS_HOST,
+    # DD_DOGSTATSD_HOST. Jamais CLICKHOUSE_USER=clickhouse ni ..._ACCESS_KEY_ID=minio (ce ne sont pas des hôtes).
+    assert 'regexReplaceAll "@postgres:" "@127.0.0.1:"' in job, "réécriture de l'hôte Postgres absente"
+    assert 'regexReplaceAll "//clickhouse:" "//127.0.0.1:"' in job, "réécriture de l'hôte ClickHouse absente"
+    assert 'regexReplaceAll "//minio:" "//127.0.0.1:"' in job, "réécriture de l'hôte MinIO absente"
+    assert 'regexReplaceAll "(?m)^REDIS_HOST=redis$" "REDIS_HOST=127.0.0.1"' in job, "réécriture de REDIS_HOST absente"
+    assert 'regexReplaceAll "(?m)^DD_DOGSTATSD_HOST=statsd-exporter$" "DD_DOGSTATSD_HOST=127.0.0.1"' in job, \
+        "réécriture de DD_DOGSTATSD_HOST absente"
+    # Les deux tâches applicatives réécrivent (web et worker) : la chaîne apparaît deux fois.
+    assert job.count('regexReplaceAll "@postgres:" "@127.0.0.1:"') == 2, "web ou worker ne réécrit pas l'hôte Postgres"
+    # Collision 9000 (ClickHouse natif vs MinIO S3) : ClickHouse natif déplacé en 19000, migration sur la boucle locale.
     assert "config.d/port-natif.xml" in job, "fichier de config qui déplace le port natif de ClickHouse absent"
-    assert 'CLICKHOUSE_MIGRATION_URL = "clickhouse://clickhouse:19000"' in job
+    assert 'CLICKHOUSE_MIGRATION_URL = "clickhouse://127.0.0.1:19000"' in job
     # Seuls web (3100->3000) et statsd (9102) sont publiés sur l'hôte, comme le compose.
     assert re.search(r'port "web" \{\s*static\s*=\s*3100\s*to\s*=\s*3000\s*\}', job)
     assert re.search(r'port "statsd" \{\s*static\s*=\s*9102', job)

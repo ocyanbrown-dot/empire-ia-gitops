@@ -328,26 +328,23 @@ EOT
       # Gros service Node : pas de cpu_hard_limit, il burste sur le CPU libre comme en compose.
       config {
         image = local.img_web
-        # Noms de service du compose -> 127.0.0.1 dans le netns partagé (l'environnement relevé n'est pas modifié).
-        extra_hosts = [
-          "postgres:127.0.0.1",
-          "clickhouse:127.0.0.1",
-          "redis:127.0.0.1",
-          "minio:127.0.0.1",
-          "statsd-exporter:127.0.0.1",
-        ]
       }
-      # ClickHouse natif déplacé en 19000 (voir le groupe) : seul CLICKHOUSE_MIGRATION_URL l'utilise. Non secret, donc en
-      # clair ici ; il prime sur un éventuel défaut d'image. Le reste de l'environnement vient de la variable Nomad.
+      # ClickHouse natif en 19000 (voir le groupe), joint sur la boucle locale du netns partagé. Non secret.
       env {
-        CLICKHOUSE_MIGRATION_URL = "clickhouse://clickhouse:19000"
+        CLICKHOUSE_MIGRATION_URL = "clickhouse://127.0.0.1:19000"
       }
+      # Nomad IGNORE extra_hosts vers 127.0.0.1 en mode bridge (prouvé le 27/12 : honcho mappe une IP réelle, pas la boucle
+      # locale, et /etc/hosts ne reçoit rien). On réécrit donc les noms de service du compose vers 127.0.0.1 dans
+      # l'environnement rendu — DATABASE_URL (@postgres:), CLICKHOUSE_URL (//clickhouse:), points S3 (//minio:), REDIS_HOST,
+      # DD_DOGSTATSD_HOST — tout étant joignable sur la boucle du netns partagé (vérifié : TCP OK 5432/8123/19000/6379/9000).
+      # Réécritures ciblées (jamais CLICKHOUSE_USER=clickhouse ni ..._ACCESS_KEY_ID=minio) ; le mot de passe de DATABASE_URL
+      # est intact (seul @postgres: change).
       template {
         env         = true
         destination = "secrets/web.env"
         change_mode = "restart"
         data        = <<EOT
-{{ with nomadVar "nomad/jobs/langfuse" }}{{ .web_env }}{{ end }}
+{{ with nomadVar "nomad/jobs/langfuse" }}{{ .web_env.Value | regexReplaceAll "@postgres:" "@127.0.0.1:" | regexReplaceAll "//clickhouse:" "//127.0.0.1:" | regexReplaceAll "//minio:" "//127.0.0.1:" | regexReplaceAll "(?m)^REDIS_HOST=redis$" "REDIS_HOST=127.0.0.1" | regexReplaceAll "(?m)^DD_DOGSTATSD_HOST=statsd-exporter$" "DD_DOGSTATSD_HOST=127.0.0.1" }}{{ end }}
 EOT
       }
       resources {
@@ -367,23 +364,20 @@ EOT
       # Gros service Node : pas de cpu_hard_limit, il burste sur le CPU libre comme en compose.
       config {
         image = local.img_worker
-        extra_hosts = [
-          "postgres:127.0.0.1",
-          "clickhouse:127.0.0.1",
-          "redis:127.0.0.1",
-          "minio:127.0.0.1",
-          "statsd-exporter:127.0.0.1",
-        ]
       }
+      # ClickHouse natif en 19000 (voir le groupe), joint sur la boucle locale du netns partagé. Non secret.
       env {
-        CLICKHOUSE_MIGRATION_URL = "clickhouse://clickhouse:19000"
+        CLICKHOUSE_MIGRATION_URL = "clickhouse://127.0.0.1:19000"
       }
+      # Nomad IGNORE extra_hosts vers 127.0.0.1 en mode bridge (prouvé le 27/12). On réécrit donc les noms de service du
+      # compose vers 127.0.0.1 dans l'environnement rendu — DATABASE_URL (@postgres:), CLICKHOUSE_URL (//clickhouse:),
+      # points S3 (//minio:), REDIS_HOST, DD_DOGSTATSD_HOST — tout joignable sur la boucle du netns partagé.
       template {
         env         = true
         destination = "secrets/worker.env"
         change_mode = "restart"
         data        = <<EOT
-{{ with nomadVar "nomad/jobs/langfuse" }}{{ .worker_env }}{{ end }}
+{{ with nomadVar "nomad/jobs/langfuse" }}{{ .worker_env.Value | regexReplaceAll "@postgres:" "@127.0.0.1:" | regexReplaceAll "//clickhouse:" "//127.0.0.1:" | regexReplaceAll "//minio:" "//127.0.0.1:" | regexReplaceAll "(?m)^REDIS_HOST=redis$" "REDIS_HOST=127.0.0.1" | regexReplaceAll "(?m)^DD_DOGSTATSD_HOST=statsd-exporter$" "DD_DOGSTATSD_HOST=127.0.0.1" }}{{ end }}
 EOT
       }
       resources {
