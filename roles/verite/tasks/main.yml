@@ -1,4 +1,14 @@
 ---
+# 28/12 (issue 706) : verite joué sans la découverte de Langfuse écrivait prometheus.yml et blackbox.yml sans le canari.
+# Il la joue lui-même quand le play ne lui a pas donné les clés (lecture seule).
+- name: Faits de Langfuse pour le canari, si le play ne les a pas donnés (lecture seule)
+  ansible.builtin.include_role:
+    name: langfuse_tour
+    tasks_from: decouverte.yml
+    apply:
+      tags: [verite]
+  when: langfuse_canari_cles is not defined
+
 - name: Dossiers de la vérité
   ansible.builtin.file:
     path: "{{ item }}"
