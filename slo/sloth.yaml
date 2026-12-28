@@ -11,10 +11,8 @@ slos:
     description: Part des évaluations de règles Sloth sans échec.
     sli:
       events:
-        error_query: >-
-          (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])))
-          - (sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}]))
-          - sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}])))
+        # Les échecs lus directement : total - (total - échecs) donnait le même chiffre avec deux calculs de plus (#836).
+        error_query: sum(rate(prometheus_rule_evaluation_failures_total{rule_group=~".*sloth.*"}[{{.window}}]))
         total_query: sum(rate(prometheus_rule_evaluations_total{rule_group=~".*sloth.*"}[{{.window}}])) > 0
     alerting:
       name: SloBudgetSlothRegles
