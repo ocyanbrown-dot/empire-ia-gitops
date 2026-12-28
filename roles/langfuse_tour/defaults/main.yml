@@ -4,6 +4,9 @@
 # moins de fusions en parallèle, caches réduits, journaux système coupés. Le compose officiel de Langfuse n'est pas touché :
 # seul le fichier clickhouse-sobre.xml que la surcouche monte dans /etc/clickhouse-server/config.d/ est géré ici.
 langfuse_tour_service_clickhouse: clickhouse
+# 28/12 (issue 706) : Langfuse tourne en job Nomad, plus aucun conteneur Compose ne donne son dossier. Les clés du canari
+# se lisent alors ici. Seule la lecture du .env s'en sert : langfuse_tour_dossier reste vide, rien ne relance le compose.
+langfuse_tour_dossier_cles: /mnt/hdd/docker-volumes/langfuse/compose
 langfuse_tour_fichier: clickhouse-sobre.xml
 langfuse_tour_fusions: 4            # background_pool_size (la tour a 4 cœurs ; défaut 16)
 langfuse_tour_ratio_fusions: 2      # background_merges_mutations_concurrency_ratio (défaut 2)

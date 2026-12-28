@@ -47,11 +47,10 @@
 # LANGFUSE_INIT_PROJECT_PUBLIC_KEY et LANGFUSE_INIT_PROJECT_SECRET_KEY), lues sur la tour, jamais dans Git ni le journal.
 - name: Fichier .env du compose Langfuse
   ansible.builtin.slurp:
-    src: "{{ langfuse_tour_dossier }}/.env"
+    src: "{{ langfuse_tour_dossier or langfuse_tour_dossier_cles }}/.env"
   register: langfuse_tour_env
   failed_when: false
   no_log: true
-  when: langfuse_tour_dossier | length > 0
 
 - name: "Clés du canari Langfuse (vides si absentes, canari-langfuse reste alors rouge sans rien inventer)"
   ansible.builtin.set_fact:
