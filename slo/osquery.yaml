@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 112 (osquery).
+# Charte, niveau 5 condition b : le travail, pas la réponse. Les sondes de travail nommées par la fiche
+# (preuve-osquery-vps, preuve-osquery-tour) vérifient qu'osquery recense le système sur CHAQUE machine ; erreur =
+# part du temps où la pire de ces deux sondes est rouge. Sonde absente = aucune série = objectif ILLISIBLE
+# (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: osquery
+labels:
+  proprietaire: ocyan
+slos:
+  - name: osquery-travail
+    objective: 99.0
+    description: >-
+      Part du temps où osquery recense le système sur chaque machine (preuve-osquery-vps ET preuve-osquery-tour
+      vertes par Gatus : osqueryd actif et osqueryi rend une vraie requête du système).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"preuve-osquery-vps|preuve-osquery-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetOsqueryTravail
+      labels:
+        objectif: osquery
+      annotations:
+        summary: 'SLO osquery : osquery ne recense plus le système sur chaque machine, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
