@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 114 (Trivy, inventaire des bibliothèques (SBOM) + failles connues).
+# Travail (pas la réponse) : le job Nomad trivy (sysbatch périodique, « trivy rootfs / » chaque jour à 04:15) écrit, en
+# tâche poststop, le résultat du scan de chaque machine Linux dans le collecteur textfile de node_exporter
+# (empire_trivy_rc, empire_trivy_dernier_scan_horodatage, empire_trivy_composants, empire_trivy_vulnerabilites). Le SLI
+# mesure le VRAI métier, par machine : rc == 0 (le rapport est lisible) ET inventaire frais (âge < 26 h = seuil de la
+# fiche) ET non vide (au moins 1 composant listé). Si une machine n'a plus d'inventaire frais, ou que le scan a échoué,
+# ou que l'inventaire est vide, le SLI passe en erreur. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la
+# charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs frères (gitleaks, conftest,
+# claude-rc). Vérificateur = Prometheus de la tour lisant node_exporter de chaque machine, jamais Trivy lui-même.
+version: prometheus/v1
+service: trivy
+labels:
+  proprietaire: ocyan
+slos:
+  - name: trivy-inventaire
+    objective: 99.0
+    description: >-
+      Part du temps où la tour ET le VPS ont chacun un inventaire Trivy (rootfs) réussi (empire_trivy_rc == 0), frais
+      (âge < 26 h) et non vide (au moins 1 composant), lu par Prometheus sur le collecteur textfile de node_exporter.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_trivy_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trivy_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 93600) * (empire_trivy_composants{machine=~"tour|vps"} > bool 0)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetTrivyInventaire
+      labels:
+        objectif: trivy
+      annotations:
+        summary: 'SLO trivy : une machine n''a plus d''inventaire Trivy frais, réussi et non vide ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -64,7 +64,7 @@
     access_time: preserve
     modification_time: preserve
   become: true
-  loop: [empire_gitops.prom, empire_gitleaks.prom]
+  loop: [empire_gitops.prom, empire_gitleaks.prom, empire_trivy.prom]
 
 # [F-27] (Ocyan 19/12 03:38Z, « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : node_exporter tourne en job Nomad
 # system (nomad/jobs/node-exporter.nomad.hcl). L'unité du paquet sert tant que le job ne sert pas sur cette machine ;
