@@ -23,7 +23,7 @@ def test_modules_20_et_290_ont_une_preuve_nommee(charger):
     assert m[20]["sonde_sante"] == "prefect-worker-tour"
     assert m[20]["preuve"]["demarre"] == {"nomad": "prefect-worker", "groupe": "linux"}
     # Module 290 : trois votants Raft, lus dans Nomad (nomad_raft_peers), trois copies.
-    assert m[290]["preuve"]["copies"] == 3 and "nomad_raft_peers" in m[290]["preuve"]["installe"]["promql"]
+    assert m[290]["preuve"]["copies"] == 3 and "nomad_raft_appliedIndex" in m[290]["preuve"]["installe"]["promql"]
     exprs = {(r["labels"]["numero"], r["labels"].get("niveau")): r["expr"] for g in rendu["groups"] for r in g["rules"]
              if r.get("record") == "empire:preuve:ok"}
     assert ">= bool 3" in exprs[("290", "2")]

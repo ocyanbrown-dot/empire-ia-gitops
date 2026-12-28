@@ -39,12 +39,15 @@ slos:
   - name: nomad-quorum
     objective: 99.0
     description: >-
-      Part du temps où le cluster Nomad survit à la perte d'un serveur (3 votants sains) ; erreur = minutes où la
-      tolérance d'Autopilot est sous 1.
+      Part du temps où le cluster Nomad survit à la perte d'un serveur : au moins 4 des 5 votants Raft publient leur
+      index appliqué ET un chef publie le résumé des jobs ; erreur = minutes sans ce quorum tolérant.
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((max(nomad_nomad_autopilot_failure_tolerance) >= bool 1)[{{.window}}:1m])
+          1 - avg_over_time((
+            (count(nomad_raft_appliedIndex) >= bool 4)
+            * on() (count(nomad_nomad_job_summary_running) > bool 0)
+          )[{{.window}}:1m])
     alerting:
       name: SloBudgetNomadQuorum
       labels:

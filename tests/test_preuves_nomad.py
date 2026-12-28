@@ -30,7 +30,9 @@ def test_travail_de_42_et_290_est_un_objectif_sloth_qui_existe():
 def test_sli_lus_dans_les_mesures_du_chef_de_nomad():
     _, slos = _slo_nomad()
     assert "nomad_nomad_job_summary_queued" in slos["nomad-placement"]["sli"]["raw"]["error_ratio_query"]
-    assert "nomad_nomad_autopilot_failure_tolerance" in slos["nomad-quorum"]["sli"]["raw"]["error_ratio_query"]
+    # 290 : signal fiable du quorum (la jauge autopilot clignote à 0 à chaque réélection)
+    q = slos["nomad-quorum"]["sli"]["raw"]["error_ratio_query"]
+    assert "nomad_raft_appliedIndex" in q and "nomad_nomad_job_summary_running" in q
 
 
 def test_canari_de_42_est_un_job_nomad_periodique_mesure():
@@ -40,10 +42,10 @@ def test_canari_de_42_est_un_job_nomad_periodique_mesure():
     assert 'job "canari-nomad"' in job and "periodic {" in job and "cpu_hard_limit = true" in job
 
 
-def test_canari_de_290_lit_la_tolerance_d_autopilot():
+def test_canari_de_290_lit_le_compte_des_votants_raft():
     m = _fiches()
     assert "a_poser" not in m[290]["preuve"]["canari"]
-    assert "nomad_nomad_autopilot_failure_tolerance" in m[290]["preuve"]["canari"]["promql"]
+    assert "nomad_raft_appliedIndex" in m[290]["preuve"]["canari"]["promql"]
 
 
 def test_gatus_lit_le_slo_nomad():
