@@ -9,7 +9,8 @@ Ce que la preuve lit, chacun à sa source :
 Vert (battement Gatus) seulement si le proxy répond ET au moins un appel passé par lui est tracé dans Langfuse dans la
 fenêtre. Ocyan 19/12 00:57 ET (« Oui pour LiteLLM », preuve jugée sur le vrai trafic seulement, aucun appel témoin
 payé) : aucune génération du tout dans Langfuse dans la fenêtre = rien à juger, ILLISIBLE, jamais rouge ; des générations
-sans aucune passée par le proxy = rouge (appels qui contournent le proxy). Le relevé est écrit dans etat/passage_oblige.txt.
+sans aucune passée par le proxy = rouge (appels qui contournent le proxy). Langfuse illisible = ILLISIBLE aussi, aucun
+battement poussé (charte, règle 3, issue #808). Le relevé est écrit dans etat/passage_oblige.txt.
 
 Usage :
   preuve_passage.py --proxy URL --langfuse URL --redis-tache NOM --sortie FICHIER --gatus URL --cle CLE
@@ -114,8 +115,8 @@ def juger_hermes(generations, sessions):
 
 
 def juger(proxy_ok, appels, total=None, hermes=None):
-    """-> (état, raison) ; état True (vert), False (rouge) ou "ILLISIBLE" (aucun trafic de modèle, rien à juger).
-    total = toutes les générations tracées dans Langfuse dans la fenêtre (None = inconnu, ancien jugement).
+    """-> (état, raison) ; état True (vert), False (rouge) ou "ILLISIBLE" (rien à juger, ou Langfuse pas lu).
+    total = toutes les générations tracées dans Langfuse dans la fenêtre (None = Langfuse n'a pas pu être lu).
     hermes = générations du plugin de Hermes dans la fenêtre : le passage obligé (fiche 23) demande qu'au moins PART_MIN
     de ses appels passent par le proxy, pas un seul (19/12 : 66 par le proxy pour 71 générations de Hermes)."""
     if not proxy_ok:
@@ -127,11 +128,11 @@ def juger(proxy_ok, appels, total=None, hermes=None):
             appels, hermes, 100 * part, 100 * PART_MIN)
     if appels >= 1:
         return True, "%d appels passés par le proxy tracés dans Langfuse dans l'heure" % appels
+    if total is None:
+        return "ILLISIBLE", "Langfuse illisible : passage par le proxy inconnu"
     if total == 0:
         return "ILLISIBLE", "aucun appel de modèle tracé dans Langfuse dans l'heure : rien à juger (pas d'appel témoin)"
-    if total:
-        return False, "%d appels de modèle tracés dans l'heure, aucun passé par le proxy" % total
-    return False, "aucun appel passé par le proxy tracé dans Langfuse dans l'heure"
+    return False, "%d appels de modèle tracés dans l'heure, aucun passé par le proxy" % total
 
 
 def langfuse_generations(base, depuis, jusqua=None):
@@ -200,7 +201,7 @@ def tester():
            {"name": "trace", "metadata": "texte"}]
     assert compter(obs) == (2, 1), compter(obs)
     assert juger(False, 9)[0] is False
-    assert juger(True, 0)[0] is False
+    assert juger(True, 0)[0] == "ILLISIBLE"
     assert juger(True, 3) == (True, "3 appels passés par le proxy tracés dans Langfuse dans l'heure")
     assert juger(True, 0, 0)[0] == "ILLISIBLE" and juger(True, 0, 5)[0] is False and juger(False, 0, 0)[0] is False
     assert juger(True, 66, 137, 71)[0] is True and juger(True, 30, 137, 71)[0] is False
@@ -257,7 +258,7 @@ def main():
     envoi = pousser(a.gatus, a.cle, vert, raison) if vert in (True, False) else "illisible : aucun battement poussé"
     sessions = sessions_hermes_heure(a.hermes_db, (maintenant - dt.timedelta(hours=FENETRE_H)).timestamp())
     if total is None:
-        vert_h, raison_h = False, "Langfuse illisible : traces de Hermes inconnues"
+        vert_h, raison_h = "ILLISIBLE", "Langfuse illisible : traces de Hermes inconnues"
     else:
         vert_h, raison_h = juger_hermes(n_hermes, sessions)
     if not a.cle_hermes:
