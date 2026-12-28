@@ -76,5 +76,7 @@ prefect_bertopic_gatus_fichier: 61-bertopic.yaml
 # privé Headscale seulement, jamais public) : relais tailscale serve --tcp du rôle maillage_serve vers 127.0.0.1 de la
 # machine du service. Passées au déploiement (variables EMPIRE_*_URL du worker), tirées de maillage_ip (host_vars).
 prefect_bertopic_langfuse_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:3100"
-prefect_bertopic_ollama_url: "http://{{ hostvars['tour'].maillage_ip | default('100.64.0.2') }}:11434"
+# Porte LiteLLM d'embeddings (groupe embed-router de porte-litellm), répartie sur les embedders de chaque appareil et NON
+# l'ancien point unique honcho-ollama:11434 de la tour (mort le 28/12). Le nom de variable reste EMPIRE_OLLAMA_URL.
+prefect_bertopic_ollama_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:4001"
 prefect_bertopic_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"

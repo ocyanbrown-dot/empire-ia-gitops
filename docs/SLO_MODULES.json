@@ -7946,59 +7946,59 @@
    "module": "Conteneur honcho-ollama (embeddings nomic-embed-text)",
    "depot": "ollama/ollama + plastic-labs/honcho",
    "decision": "décidé",
-   "cle_sonde": "conteneur",
+   "cle_sonde": "service",
    "type": "événementiel",
-   "objectif": "100 % des textes canari reçoivent un vecteur de 768 nombres en moins de 10 secondes.",
-   "sli_requete": "objectif Sloth graphiti-travail (slo/graphiti.yaml) : part du temps où le travail d'embeddings est vérifié vert, mesuré indirectement par le battement graphiti-preuve (job périodique 6 h : add_memory de Graphiti appelle nomic-embed-text du conteneur honcho-ollama pour vectoriser, puis la recherche temporelle relit les vecteurs), lu par Gatus. Preuve directe canari-embeddings (POST /api/embed, 768 nombres) = amélioration future.",
-   "slo_seuil": "1 canari réussi par 30 min, 0 échec",
+   "objectif": "100 % des textes canari reçoivent un vecteur de 768 nombres en moins de 10 secondes, par la porte LiteLLM d'embeddings.",
+   "sli_requete": "Part du temps où la porte LiteLLM d'embeddings (groupe embed-router du module 23, 100.64.0.1:4001) rend un vrai vecteur de 768 nombres au texte canari — objectif Sloth embeddings-vecteurs (slo/embeddings.yaml), lu par Gatus. Le job périodique canari-embeddings (tour, nomad/jobs/canari-embeddings.nomad.hcl, toutes les 15 min) POST un vrai texte à la porte ET à chacun des 4 moteurs nomic-embed-text (ollama-embed, un par appareil) et écrit empire_embeddings_canari_ok{appareil=…} = 1 seulement si 768 nombres reviennent.",
+   "slo_seuil": "porte verte 99 % du temps (objectif Sloth), au moins 4 des 5 cibles vertes sur 2 h",
    "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sonde graphiti-preuve (battement périodique 6 h, preuve indirecte via le consommateur Graphiti) ; sonde directe canari-embeddings à poser en amélioration future",
-   "canari": "texte fixe « canari embeddings » envoyé toutes les 30 minutes",
+   "verificateur": "Prometheus + Sloth (objectif embeddings-vecteurs, slo/embeddings.yaml) ; sonde directe canari-embeddings (job périodique de la tour) : POST /v1/embeddings à la porte LiteLLM et /api/embed à chaque moteur, 768 nombres vérifiés, relevé node_exporter empire_embeddings_canari_ok par appareil. Battement graphiti-preuve (module 364) reste la preuve de bout en bout complémentaire.",
+   "canari": "vrai texte envoyé toutes les 15 minutes à la porte LiteLLM et à chacun des 4 moteurs",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Faire les vecteurs de la mémoire Honcho avec nomic-embed-text sur la tour (registre : « vecteurs de la mémoire Honcho ») ; le registre note un retrait approuvé par Ocyan 23:31, mais Graphiti s'en sert aujourd'hui (rôle graphiti_tour).",
-   "mission": "honcho-ollama fait X = il rend un vecteur de 768 nombres pour chaque texte que Honcho ou Graphiti lui donne.",
-   "question_live": "Le dernier texte canari a-t-il reçu un vecteur de 768 nombres dans les 30 dernières minutes ?",
+   "raison_d_etre": "Faire les vecteurs de la mémoire : Honcho, Graphiti (rôle graphiti_tour) et BERTopic (module 584) donnent leurs textes à nomic-embed-text. Gardé par Ocyan (le registre notait un retrait, Graphiti s'en sert). Depuis le 28/12 les moteurs sont répartis : 4 ollama-embed (un par appareil de calcul) derrière la porte LiteLLM d'embeddings, plus aucun moteur épinglé sur un seul appareil.",
+   "mission": "Le service d'embeddings fait X = il rend un vecteur de 768 nombres pour chaque texte que Honcho, Graphiti ou BERTopic lui donne, par la porte LiteLLM qui répartit sur 4 moteurs nomic-embed-text.",
+   "question_live": "La porte LiteLLM et les moteurs ont-ils rendu un vrai vecteur de 768 nombres au dernier texte canari (2 dernières heures) ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour (Docker), conteneur honcho-ollama, modèle nomic-embed-text, maillage Headscale, Honcho, Graphiti",
+   "depend_de": "tour (job canari-embeddings + node_exporter), porte LiteLLM d'embeddings (module 23, groupe embed-router, 100.64.0.1:4001), 4 moteurs ollama-embed nomic-embed-text (portable_linux, portable1-3), maillage Headscale, Honcho, Graphiti, BERTopic",
    "sonde_canari": "",
    "osquery": {
     "machines": [
-     "tour"
+     "portable_linux"
     ],
-    "installe": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama'",
-    "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE 'honcho-ollama' AND state = 'running'"
+    "installe": "SELECT 1 FROM processes WHERE name LIKE 'ollama%'",
+    "demarre": "SELECT 1 FROM processes WHERE name LIKE 'ollama%'"
    },
    "preuve": {
-    "copies": 2,
+    "copies": 1,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-embeddings\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count(max_over_time(empire_embeddings_canari_ok[1d]))",
+     "source": "count(empire_embeddings_canari_ok)",
      "copies": 1
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} == 1 or gatus_results_endpoint_success{name=\"graphiti-preuve\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count(max_over_time(empire_embeddings_canari_ok[6h]) == 1)",
+     "source": "count(empire_embeddings_canari_ok)",
      "copies": 1
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} == 1 or gatus_results_endpoint_success{name=\"graphiti-preuve\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-embeddings\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count(max_over_time(empire_embeddings_canari_ok{appareil=\"porte\"}[2h]) == 1)",
+     "source": "count(empire_embeddings_canari_ok{appareil=\"porte\"})",
      "copies": 1
     },
     "travail": {
      "sloth": [
       [
-       "graphiti",
-       "graphiti-travail"
+       "embeddings",
+       "embeddings-vecteurs"
       ]
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[7h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
-     "copies": 1
+     "promql": "count(max_over_time(empire_embeddings_canari_ok[2h]) == 1)",
+     "source": "count(empire_embeddings_canari_ok)",
+     "copies": 4
     },
     "remontee": "1h"
    }

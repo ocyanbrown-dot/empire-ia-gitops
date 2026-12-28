@@ -1,13 +1,20 @@
 # Embedder nomic-embed-text SUR CHAQUE APPAREIL Linux toujours allumé (job système) : sort les embeddings du CPU
-# saturé de la tour. Un embedder par nœud, écoutant sur SON adresse de maillage ${meta.maillage_ip}:11434 (jamais
-# 0.0.0.0 : pas d'exposition sur le LAN domestique). Graphiti (serveur MCP sur la tour) atteint portable1 à
-# http://100.64.0.4:11434 (graphiti_tour_ollama_url_forcee) ; les autres servent les charges locales de leur nœud.
-# Même modèle partout (nomic-embed-text, 768 dims) → vecteurs déjà enregistrés valides. Prouvé en direct le 23/12 :
-# embed ~3,8 s à chaud sur portable1. Soumis par le play « Jobs Nomad » de site.yml (tout fichier de nomad/jobs).
+# saturé de la tour. Un embedder par nœud, écoutant sur SON adresse de maillage ${meta.maillage_ip} (jamais 0.0.0.0 :
+# pas d'exposition sur le LAN domestique). Les clients (Honcho, Graphiti, BERTopic) ne pointent PLUS un portable en dur :
+# ils passent par la porte LiteLLM porte-embeddings (nomad/jobs/porte-embeddings) qui répartit sur tous ces embedders
+# et met à l'écart un appareil en échec. Même modèle partout (nomic-embed-text, 768 dims) → vecteurs déjà valides.
 #
-# Nœuds visés (Ocyan 23/12 « un embedder par appareil + elitebook ×2 ») : portable1-4 + portable_linux (elitebook).
-# EXCLUS : la tour (classe calcul, saturée — c'est elle qu'on décharge) et le VPS (classe leger, plafond 55 %, F-18),
-# écartés par la contrainte de nom ci-dessous. Volume docker nommé par nœud → le modèle survit aux redéploiements.
+# PORT 11435 PARTOUT (pas 11434) : sur portable_linux (WSL2 sur l'hôte Windows « portable »), le 11434 est déjà pris par
+# un processus Windows via le réseau miroir WSL2 → bind EADDRINUSE, invisible à `ss` Linux (vérifié en direct 28/12, c'est
+# pourquoi l'alloc y échouait). Une étiquette de port Nomad ne peut pas varier par nœud (static n'accepte pas d'interpolation),
+# donc on uniformise sur 11435, libre sur tous les nœuds. Aucun client ne vise un portable:11434 en dur : tout passe par LiteLLM.
+#
+# SANTÉ = VRAI VECTEUR : /api/tags répond 200 même quand l'embedder est figé (prouvé en direct 28/12 : .4 et .6 figés,
+# /api/embed en timeout >30 s mais /api/tags 200). Le contrôle POST /api/embed ci-dessous + check_restart redémarre un
+# embedder figé. La répartition LiteLLM contourne un appareil figé entre deux redémarrages ; les deux couches se cumulent.
+#
+# Nœuds visés : portable1-4 + portable_linux. EXCLUS : la tour (classe calcul, saturée — c'est elle qu'on décharge) et le
+# VPS (classe leger, plafond 55 %, F-18), écartés par la contrainte de nom. Volume docker nommé par nœud → modèle persistant.
 locals {
   # Digest figé = celui que la tour et portable1 font déjà tourner le 23/12. Pré-pull sur les nouveaux nœuds avant bascule.
   img_ollama = "ollama/ollama:latest@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06"
@@ -55,6 +62,15 @@ job "ollama-embed" {
   }
 
   group "embed" {
+    # Port d'étiquette Nomad réservé sur chaque nœud pour que le service/contrôle sache où taper. 11435 (pas 11434, pris
+    # sur portable_linux). mode host : ollama lie lui-même ${meta.maillage_ip}:11435 via OLLAMA_HOST (jamais 0.0.0.0).
+    network {
+      mode = "host"
+      port "api" {
+        static = 11435
+      }
+    }
+
     ephemeral_disk {
       size = 2000
     }
@@ -67,8 +83,9 @@ job "ollama-embed" {
     }
 
     task "serve" {
-      driver       = "docker"
-      kill_timeout = "30s"
+      driver         = "docker"
+      kill_timeout   = "30s"
+      shutdown_delay = "5s"
       config {
         image              = local.img_ollama
         network_mode       = "host"
@@ -82,12 +99,12 @@ job "ollama-embed" {
         }
       }
       env {
-        # Écoute sur l'adresse de maillage DU NŒUD (jamais 0.0.0.0 : pas d'exposition sur le LAN domestique).
-        OLLAMA_HOST       = "${meta.maillage_ip}:11434"
+        # Écoute sur l'adresse de maillage DU NŒUD, port 11435 (jamais 0.0.0.0 : pas d'exposition sur le LAN domestique).
+        OLLAMA_HOST       = "${meta.maillage_ip}:11435"
         OLLAMA_KEEP_ALIVE = "30m"
-        # ×2 (Ocyan 23/12) : chaque appareil sert 2 embeddings simultanés ; l'elitebook (8 cœurs logiques) comme les
-        # portables (embeds courts, modèle minuscule). Un seul serveur par IP:11434 ; le parallélisme se règle ici.
-        OLLAMA_NUM_PARALLEL = "2"
+        # 1 seul embed à la fois : les portables natifs n'ont que 2,6 Go de RAM et partaient en swap à ×2 sous les gros
+        # lots (figeage /api/embed prouvé 28/12). La porte LiteLLM répartit entre nœuds, donc un seul slot par nœud suffit.
+        OLLAMA_NUM_PARALLEL = "1"
       }
       resources {
         cpu        = 2000
@@ -97,6 +114,37 @@ job "ollama-embed" {
       logs {
         max_files     = 2
         max_file_size = 5
+      }
+
+      # Santé = VRAI VECTEUR (Ocyan 28/12) : POST /api/embed demande un vrai embed. /api/tags ment (200 même figé).
+      # check_restart redémarre l'embedder quand l'embed échoue/fige. Enregistré sur le maillage du nœud, à son port.
+      service {
+        name     = "ollama-embed"
+        provider = "nomad"
+        address  = "${meta.maillage_ip}"
+        port     = "api"
+
+        check {
+          name     = "vrai-vecteur"
+          type     = "http"
+          method   = "POST"
+          path     = "/api/embed"
+          body     = "{\"model\":\"nomic-embed-text\",\"input\":\"canari-sante\"}"
+          # timeout 30 s : un embed réel sous charge (lot en cours, 1 seul slot) tient sous 30 s ; un embedder VRAIMENT
+          # figé dépasse (prouvé 28/12 : >30 s). 4 échecs consécutifs (~3 min) → check_restart. interval > timeout.
+          interval = "45s"
+          timeout  = "30s"
+
+          header {
+            Content-Type = ["application/json"]
+          }
+
+          check_restart {
+            # grace large = premier pull (~274 Mo) + chargement du modèle sur un nœud froid (portable_linux surtout).
+            limit = 4
+            grace = "300s"
+          }
+        }
       }
     }
 
@@ -116,7 +164,7 @@ job "ollama-embed" {
         args               = ["until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull nomic-embed-text && ollama list"]
       }
       env {
-        OLLAMA_HOST = "${meta.maillage_ip}:11434"
+        OLLAMA_HOST = "${meta.maillage_ip}:11435"
       }
       resources {
         cpu    = 200

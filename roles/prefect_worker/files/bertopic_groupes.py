@@ -5,9 +5,11 @@ jours, sans aucun appel de LLM (Ocyan 17/12 13:20 « je veux plus d'appels, c'es
 Colle seulement, modules officiels :
   - Langfuse v4 (langfuse/langfuse) : générations lues par l'API officielle Observations v2 (/api/public/v2/observations,
     type GENERATION, pagination meta.cursor), comme appels_repetes.generations() du rôle production_flux ;
-  - Ollama (conteneur honcho-ollama de la tour, relayé sur le maillage) : vecteurs du modèle d'embedding local nomic-embed-text, API officielle
-    /api/embed, préfixe de tâche « clustering: » de la doc de nomic-embed-text. Un modèle d'embedding n'est pas un LLM :
-    il ne génère aucun texte (les modèles d'embeddings sont permis partout, docs/DECISIONS.md [D-23]) ;
+  - Vecteurs du modèle d'embedding local nomic-embed-text, via la porte LiteLLM d'embeddings (groupe embed-router du job
+    porte-litellm, 100.64.0.1:4001), API OpenAI /v1/embeddings. La porte répartit sur les embedders de chaque appareil
+    (ollama-embed) et met à l'écart un appareil en échec ; l'ancien point unique honcho-ollama:11434 de la tour est
+    mort (28/12, docs/erreurs_connues/embeddings_nomic.md). Préfixe de tâche « clustering: » de la doc de nomic-embed-text.
+    Un modèle d'embedding n'est pas un LLM : il ne génère aucun texte (permis partout, docs/DECISIONS.md [D-23]) ;
   - BERTopic : fit_transform(textes, embeddings=vecteurs précalculés), réduction PCA et regroupement HDBSCAN de
     scikit-learn (installation légère de la doc de BERTopic : ni sentence-transformers, ni torch, ni umap-learn, ni le
     paquet hdbscan), mots de chaque groupe par c-TF-IDF. Toute représentation par LLM (OpenAI, LiteLLM, Cohere,
@@ -73,10 +75,13 @@ PAGE, PAGE_MIN = 250, 125  # 422 de Langfuse = ClickHouse à court de mémoire :
 PART_CPU = 0.85
 # Adresses du maillage privé (host_vars maillage_ip : VPS 100.64.0.1, tour 100.64.0.2), relayées par tailscale serve
 # (rôle maillage_serve) ; le déploiement les redonne par EMPIRE_LANGFUSE_URL, EMPIRE_GATUS_URL et EMPIRE_OLLAMA_URL.
+# OLLAMA = porte LiteLLM d'embeddings (groupe embed-router de porte-litellm, 100.64.0.1:4001), répartie sur les appareils,
+# et NON plus un embedder unique : EMPIRE_OLLAMA_URL garde son nom (moins de remous au déploiement) mais vise la porte.
 LANGFUSE = "http://100.64.0.2:3100"
 GATUS = "http://100.64.0.1:8090"
-OLLAMA = "http://100.64.0.2:11434"
-RELAIS = "relais tailscale serve du rôle maillage_serve"
+OLLAMA = "http://100.64.0.1:4001"
+RELAIS = "relais tailscale serve du rôle maillage_serve"   # Langfuse et Gatus : encore relayés par maillage_serve
+RELAIS_EMBED = "porte LiteLLM d'embeddings (groupe embed-router de porte-litellm, 100.64.0.1:4001)"  # vecteurs seulement
 CLE_GATUS = "squelette_bertopic-groupes"   # groupe squelette, nom bertopic-groupes (rôle prefect_worker, 61-bertopic)
 MODELE_VECTEURS = "nomic-embed-text"
 PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-text pour le regroupement
@@ -255,15 +260,16 @@ def vecteurs(textes, url, poster=None, lot=LOT, modele=MODELE_VECTEURS, cache=No
             r = None
             for essai in range(1, EMBED_ESSAIS_LOT + 1):
                 try:
-                    r = poster(url.rstrip("/") + "/api/embed",
+                    r = poster(url.rstrip("/") + "/v1/embeddings",
                                {"model": modele, "input": [PREFIXE + t[:CARACTERES_MAX] for t in part]}, DELAI_LOT_S)
                     break
                 except (OSError, ValueError, http.client.HTTPException) as e:
                     if essai == EMBED_ESSAIS_LOT:
-                        return None, "vecteurs %s injoignable sur %s depuis %s (%s après %d essais, lot %d sur %d, %d déjà en cache ; %s, port 11434 de la tour)" % (
-                            modele, url, platform.node(), type(e).__name__, EMBED_ESSAIS_LOT, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS)
+                        return None, "vecteurs %s injoignables via %s depuis %s (%s après %d essais, lot %d sur %d, %d déjà en cache ; %s)" % (
+                            modele, url, platform.node(), type(e).__name__, EMBED_ESSAIS_LOT, i // lot + 1, -(-len(a_faire) // lot), len(uniques) - len(a_faire), RELAIS_EMBED)
                     dormir(EMBED_RECUL_LOT_S * essai)
-            emb = r.get("embeddings") or []
+            # Réponse OpenAI /v1/embeddings : {"data": [{"embedding": [...], "index": i}, ...]} → aligné par index.
+            emb = [d.get("embedding") for d in sorted(r.get("data") or [], key=lambda d: d.get("index", 0))]
             if len(emb) != len(part):
                 return None, "vecteurs %s : %d reçus pour %d textes (lot %d)" % (modele, len(emb), len(part), i // lot + 1)
             gardes.update((cles[t], v) for t, v in zip(part, emb))
@@ -541,7 +547,7 @@ def tester():
     with tempfile.TemporaryDirectory() as d:
         res = executer({"LANGFUSE_PUBLIC_KEY": "p", "LANGFUSE_SECRET_KEY": "s", "EMPIRE_OLLAMA_URL": "http://o"},
                        dossier=d, lire=lambda u, e, t: (200, {"data": obs, "meta": {}}),
-                       poster=lambda u, c, t: {"embeddings": [[1.0] for _ in c["input"]]},
+                       poster=lambda u, c, t: {"data": [{"embedding": [1.0], "index": i} for i, _ in enumerate(c["input"])]},
                        fabrique=lambda n, c: _FauxModele(), maintenant=0)
         if res["causes"] or [g["n"] for g in res["groupes"]] != [4] or res["isoles"] != 1 \
                 or not os.path.isfile(os.path.join(d, "groupes_bertopic.json")):
