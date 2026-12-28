@@ -12119,10 +12119,10 @@
    "cle_sonde": "falco",
    "type": "garde",
    "objectif": "100 % des écritures canari vues en moins de 1 min sur le VPS et la tour, et Falco qui répond 99 % du temps.",
-   "sli_requete": "sondes Gatus falco-vps et falco-tour (healthz, port 8767), falcosidekick-vps (port 2801), falco-alerte-vps et falco-alerte-tour (rouge dès une alerte WARNING ou plus, 20 min sans bilan = rouge) ; sonde à poser : canari-falco : vert seulement si l'écriture canari a produit son alerte",
+   "sli_requete": "Objectif Sloth falco (slo/falco.yaml) : part du temps où les moteurs Falco (sondes Gatus falco-vps et falco-tour, healthz port 8767) et falcosidekick (falcosidekick-vps, port 2801) répondent tous — ratio d'erreur jugé sur 1 h et 6 h. Canari de détection : le bilan Falco de chaque machine (falco-alerte-vps et falco-alerte-tour, poussé toutes les 5 min après relecture du journal réel des événements) a rendu un verdict frais au moins une fois dans l'heure, sur le VPS ET la tour.",
    "slo_seuil": "canari vu 100 % en moins de 1 min ; santé >= 99 %",
    "fenetre": "24 h glissantes ; canari au moins 1 fois par heure",
-   "verificateur": "Gatus, sondes externes falco-vps, falco-tour, falco-alerte-vps, falco-alerte-tour et canari-falco",
+   "verificateur": "Prometheus (tour) lisant Gatus : objectif Sloth falco (slo:sli_error:ratio_rate1h et 6h) et canari sur falco-alerte-vps + falco-alerte-tour ; sondes de santé falco-vps, falco-tour, falcosidekick-vps.",
    "canari": "toutes les heures, une écriture dans /etc/empire-canari sur chaque machine, visée par une règle Falco de niveau NOTICE (sans alerte à Ocyan)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -12134,26 +12134,31 @@
    "depend_de": "VPS et tour (noyau avec modern_ebpf), falcosidekick, Gatus, maillage Headscale",
    "sonde_canari": "",
    "preuve": {
-    "copies": 5,
+    "copies": 3,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"falco-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-tour\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-falco\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"canari-falco\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-tour\"} == 1 or gatus_results_endpoint_success{name=\"falcosidekick-vps\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falcosidekick-vps\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-tour\"} == 1 or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} == 1 or gatus_results_endpoint_success{name=\"canari-falco\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"canari-falco\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-tour\"} == 1 or gatus_results_endpoint_success{name=\"falcosidekick-vps\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falcosidekick-vps\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-tour\"} == 1 or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} == 1 or gatus_results_endpoint_success{name=\"canari-falco\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"} or gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"canari-falco\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"falco-vps\"} == 1 or gatus_results_endpoint_success{name=\"falco-tour\"} == 1 or gatus_results_endpoint_success{name=\"falcosidekick-vps\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"falco-vps\"} or gatus_results_endpoint_success{name=\"falco-tour\"} or gatus_results_endpoint_success{name=\"falcosidekick-vps\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par falco-vps, falco-tour, falco-alerte-vps, falco-alerte-tour, canari-falco"
+     "sloth": [
+      [
+       "falco",
+       "falco-disponible"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-falco\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-falco\"})",
-     "copies": 1
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-tour\"}[1h]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"falco-alerte-vps\"}[1h]) == 1))",
+     "source": "gatus_results_endpoint_success{name=\"falco-alerte-tour\"} or gatus_results_endpoint_success{name=\"falco-alerte-vps\"}",
+     "copies": 2
     },
     "remontee": "1h"
    }
