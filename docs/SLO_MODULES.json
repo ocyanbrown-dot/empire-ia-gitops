@@ -4988,19 +4988,19 @@
    "cle_sonde": "docker",
    "type": "cadencé",
    "objectif": "100 % des conteneurs attendus en marche, 99 % du temps.",
-   "sli_requete": "sonde à poser : docker-conteneurs-attendus, battement poussé toutes les 5 min si osquery (table docker_containers) voit chaque conteneur de la liste attendue en état running sur sa machine",
+   "sli_requete": "objectif Sloth docker-conteneurs-attendus : sonde Gatus docker-conteneurs-attendus (requête Prometheus, relevé toutes les 5 min) qui vaut 1 seulement si docker.service est actif sur chaque machine Linux qui le rapporte (la tour et le VPS compris) ET si cAdvisor voit sur chacune au moins un conteneur en marche ; erreur = part des relevés où l'une de ces conditions tombe",
    "slo_seuil": ">= 99 % des relevés avec 100 % des conteneurs en marche",
    "fenetre": "24 h glissantes, relevé toutes les 5 min",
-   "verificateur": "Gatus, sonde externe docker-conteneurs-attendus (battement 10 min), avec preuve-osquery-vps et preuve-osquery-tour",
+   "verificateur": "Gatus, sonde docker-conteneurs-attendus (requête Prometheus sur cAdvisor et node_exporter, relevé toutes les 5 min) : docker.service actif sur chaque machine Linux et au moins un conteneur en marche par machine",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Faire tourner les conteneurs du système : Honcho, Redis, Langfuse, Open WebUI (registre).",
    "mission": "Docker fait X = chaque conteneur attendu tourne sur sa machine.",
-   "question_live": "Tous les conteneurs attendus sont-ils en état « running » sur le VPS et la tour en ce moment ?",
+   "question_live": "Docker Engine tient-il ses conteneurs en ce moment : dockerd actif sur chaque machine Linux (tour et VPS compris) et au moins un conteneur en marche sur chacune ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS et tour (dockerd), osquery, Gatus",
+   "depend_de": "machines Linux (dockerd), cAdvisor, node_exporter, Prometheus (tour), Gatus",
    "sonde_canari": "",
    "osquery": {
     "machines": [
@@ -5024,7 +5024,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"docker-conteneurs-attendus\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par docker-conteneurs-attendus"
+     "sloth": [
+      [
+       "docker",
+       "docker-conteneurs-attendus"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
