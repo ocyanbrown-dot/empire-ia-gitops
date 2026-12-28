@@ -1,6 +1,11 @@
 # Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
 # alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
 # mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-prefect-automations.
+# Travail (pas la liveness) : le flux témoin temoin-echec échoue exprès chaque heure et doit faire partir son message
+# sur le sujet ntfy du témoin ; le canari blackbox canari-prefect-automation relit ce sujet (65 dernières min) et ne
+# vaut 1 que si le message y est. Erreur = part du temps où probe_success{job="canari-prefect-automation"} ne vaut
+# pas 1, moyennée à la minute. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais une
+# erreur par défaut : un démarrage à froid ne brûle plus le budget (même forme que slo/uv.yaml et slo/atop.yaml).
 version: prometheus/v1
 service: prefect-automations
 labels:
@@ -10,11 +15,9 @@ slos:
     objective: 99.0
     description: Part du temps où l'alerte du flux témoin de la dernière heure est arrivée sur ntfy.
     sli:
-      events:
-        error_query: >-
-          (sum(count_over_time(vector(1)[{{.window}}:30s]))) - (sum(count_over_time((max(probe_success{job="canari-prefect-automation"})
-          == 1)[{{.window}}:30s])))
-        total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((max(probe_success{job="canari-prefect-automation"}))[{{.window}}:1m])
     alerting:
       name: SloBudgetPrefectAutomationsAlerte
       labels:

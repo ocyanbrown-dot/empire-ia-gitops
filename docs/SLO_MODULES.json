@@ -4700,11 +4700,11 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"})",
+     "promql": "count(max_over_time(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"}[6h]))",
      "source": "count(nomad_nomad_job_summary_running)"
     },
     "demarre": {
-     "promql": "count(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"} >= 1)",
+     "promql": "count(max_over_time(nomad_nomad_job_summary_running{exported_job=\"canari-relance\"}[6h]) >= 1)",
      "source": "count(nomad_nomad_job_summary_running)"
     },
     "repond": {
@@ -10818,11 +10818,11 @@
    "cle_sonde": "nomad",
    "type": "garde",
    "objectif": "5 votants Raft en vie (tolérance de panne 2) et un chef élu 99 % du temps.",
-   "sli_requete": "slo/nomad.yaml, objectif nomad-quorum : part des minutes où nomad_nomad_autopilot_failure_tolerance (publiée par le chef, nomad/autopilot.go v2.1.1) vaut au moins 1, lue par le Prometheus de la tour",
+   "sli_requete": "slo/nomad.yaml, objectif nomad-quorum : part des minutes où au moins 4 des 5 votants Raft publient nomad_raft_appliedIndex ET le chef publie nomad_nomad_job_summary_running (chef élu), lue par le Prometheus de la tour",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu chaque minute",
-   "verificateur": "Prometheus de la tour (job nomad) ; objectif Sloth nomad-quorum, alerte NomadSansTolerance (15 min) et Gatus slo-nomad",
-   "canari": "panne réelle, pas injectée : le portable qui dort sort un serveur du cluster ; dans les 7 derniers jours, la tolérance d'Autopilot est tombée sous 1 (un serveur absent, chef toujours élu) puis revenue à 1 (3 votants sains). Sans sommeil du portable dans la semaine, la preuve reste ILLISIBLE, jamais verte par défaut.",
+   "verificateur": "Prometheus de la tour (job nomad) ; objectif Sloth nomad-quorum, alerte SloBudgetNomadQuorum (brûlure multi-fenêtres) et Gatus slo-nomad",
+   "canari": "panne réelle, pas injectée : le portable qui dort sort un votant du cluster ; dans les 7 derniers jours, le compte de votants Raft (nomad_raft_appliedIndex) est tombé sous 5 puis revenu à au moins 4 avec un chef élu (nomad_nomad_job_summary_running publié). Sans sommeil du portable dans la semaine, la preuve reste 0, jamais verte par défaut.",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "slo-nomad",
@@ -10839,13 +10839,13 @@
      "source": "count(nomad_raft_appliedIndex)"
     },
     "demarre": {
-     "promql": "max(nomad_nomad_autopilot_healthy)",
+     "promql": "count(nomad_nomad_job_summary_running)",
      "source": "count(nomad_raft_appliedIndex)",
      "copies": 1
     },
     "repond": {
-     "promql": "max(nomad_nomad_autopilot_failure_tolerance)",
-     "source": "count(nomad_nomad_autopilot_failure_tolerance)",
+     "promql": "(count(nomad_raft_appliedIndex) >= bool 4) * on() (count(nomad_nomad_job_summary_running) > bool 0)",
+     "source": "count(nomad_raft_appliedIndex)",
      "copies": 1
     },
     "travail": {
@@ -10857,8 +10857,8 @@
      ]
     },
     "canari": {
-     "promql": "count((min_over_time(max(nomad_nomad_autopilot_failure_tolerance)[7d:5m]) < 1) and on() (max(nomad_nomad_autopilot_failure_tolerance) >= 1) and on() (count(nomad_nomad_autopilot_failure_tolerance) > 0))",
-     "source": "count(nomad_nomad_autopilot_failure_tolerance)",
+     "promql": "count((min_over_time(count(nomad_raft_appliedIndex)[7d:5m]) < 5) and on() (count(nomad_raft_appliedIndex) >= 4) and on() (count(nomad_nomad_job_summary_running) > 0))",
+     "source": "count(nomad_raft_appliedIndex)",
      "copies": 1
     },
     "remontee": "1h"
@@ -12944,7 +12944,7 @@
    "slo_seuil": "1.0",
    "fenetre": "7 jours glissants ; canari traité au moins une fois par semaine",
    "verificateur": "Gatus, sonde externe molecule-barriere (lit GitHub)",
-   "canari": "une PR canari avec une tâche qui change à chaque passage (non idempotente), une fois par semaine : Molecule doit la refuser",
+   "canari": "toutes les 6 h (heure de Toronto), job Nomad périodique canari-molecule : dans un conteneur jetable (image Python officielle, molecule==26.12.0 et ansible-core==2.21.7, même version que le VPS et les Barrières), Molecule rejoue un rôle témoin non idempotent (une tâche qui change à chaque passage) ; battement Gatus molecule-temoin poussé success=true seulement si l'étape d'idempotence échoue comme attendu (le rôle fautif est refusé), sinon rouge avec la raison",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -12953,7 +12953,7 @@
    "question_live": "Zéro commit des 7 derniers jours est-il arrivé sur main sans Molecule vert, et la PR canari cassée a-t-elle été refusée ?",
    "proprietaire": "Ocyan",
    "depend_de": "GitHub Actions, dépôt empire-ia-gitops, molecule/default, ci/molecule_lots.sh (lots touchés ; lot témoin glm quand un fichier commun change ; tous en fin de chapitre)",
-   "sonde_canari": "",
+   "sonde_canari": "molecule-temoin",
    "osquery": {
     "machines": [
      "vps",
@@ -12983,7 +12983,9 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"molecule-temoin\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"molecule-temoin\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -13158,7 +13160,7 @@
    "cle_sonde": "prefect",
    "type": "garde",
    "objectif": "Chaque flux Prefect en échec, planté, hors délai ou en retard est annoncé sur ntfy ; 99 % du temps, l'alerte du flux témoin de la dernière heure est arrivée.",
-   "sli_requete": "pas de 30 s où probe_success{job=\"canari-prefect-automation\"} vaut 1 (blackbox_exporter relit le sujet ntfy du témoin, 65 dernières minutes), sur tous les pas",
+   "sli_requete": "part du temps où probe_success{job=\"canari-prefect-automation\"} vaut 1 (blackbox_exporter relit le sujet ntfy du flux témoin, 65 dernières minutes), moyennée à la minute sur la fenêtre ; sonde absente = aucune série = illisible, jamais une erreur par défaut",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu sur 5 minutes ; canari traité au moins une fois par heure",
    "verificateur": "blackbox_exporter et Prometheus de la tour (relisent ntfy), lus par Gatus slo-prefect-automations et canari-prefect-automation",
