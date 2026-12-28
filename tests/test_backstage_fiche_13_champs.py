@@ -56,6 +56,21 @@ def test_sondes_canari_et_temoin_lisent_les_treize_metriques():
     for nom, entite, op in (("backstage-canari", "fiche-canari", "=="), ("backstage-temoin", "module-110", "!=")):
         u = urllib.parse.urlparse(sondes[nom]["url"])
         assert u.path == "/api/scorecard/metrics/catalog/component/default/" + entite
-        assert sorted(urllib.parse.parse_qs(u.query)["metricIds"][0].split(",")) == ids and len(ids) == 13
+        # Panne connue 43 : metricIds refusé au-dessus de 255 caractères ; sans lui, la route rend les 13 métriques.
+        assert u.query == "" and len(ids) == 13
         assert '[BODY] %s pat(*"evaluation":"missed"*)' % op in sondes[nom]["conditions"]
         assert '[BODY] == pat(*"evaluation":*)' in sondes[nom]["conditions"]
+
+
+def test_job_rend_la_configuration_de_scorecard_lisible():
+    """Panne connue 42 (issue #711) : sans options.filter, ou avec la clé « à définir », Backstage ne démarre pas."""
+    job = lire("nomad/jobs/backstage.nomad.hcl")
+    bloc = job.split("\nscorecard:\n", 1)[1].split("\nEOT", 1)[0]
+    options = yaml.safe_load("scorecard:\n" + bloc)["scorecard"]["metricProviders"]["catalog"]["requiredAttributes"]["options"]
+    assert options["filter"] == {"kind": "Component"}
+    image = yaml.safe_load(lire("backstage/app/app-config.yaml"))["scorecard"]["metricProviders"]["catalog"]
+    assert set(options["metrics"]) == set(image["requiredAttributes"]["options"]["metrics"])
+    assert all(m == {"statusMapping": {"values": None}} for m in options["metrics"].values())
+    for c in CHAMPS:
+        ligne = next(x for x in job.split("\n") if x.startswith("    empire-ia/%s: " % c))
+        assert 'regexReplaceAll "^à définir$" ""' in ligne, c
