@@ -4355,40 +4355,45 @@
    "decision": "décidé",
    "cle_sonde": "systemd",
    "type": "secours",
-   "objectif": "100 % des unités canari tuées relancées en moins de 60 secondes, sur le VPS et la tour.",
-   "sli_requete": "sonde à poser : canari-restart : toutes les 6 h, kill -9 du service factice canari-restart.service (Restart=on-failure), puis systemctl show NRestarts et ActiveState ; battement vert seulement si NRestarts a monté de 1 et l'unité est active en moins de 60 s.",
+   "objectif": "100 % des unités canari tuées (kill -9) relancées seules par systemd (Restart=on-failure) en moins de 60 secondes ; mesuré sur la tour (le VPS suivra en relâchant la contrainte node.unique.name du canari).",
+   "sli_requete": "Job Nomad canari-restart (type system, épinglé tour) : tient une unité factice canari-restart.service (Restart=on-failure, posée dans /run/systemd/system) et, toutes les 30 min, lui injecte une panne (systemctl kill -s SIGKILL) puis lit NRestarts et ActiveState ; mesure verte quand NRestarts a monté de 1 ET l'unité est redevenue active en moins de 60 s. Résultat dans empire_restart_canari_ok (1/0) et empire_restart_canari_horodatage (collecteur textfile de node_exporter de la tour), objectif Sloth slo/restart.yaml (restart-reprise-60s) lu par le Prometheus de la tour.",
    "slo_seuil": "100 % des canaris relancés en moins de 60 s",
    "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sonde externe canari-restart (à poser)",
-   "canari": "kill -9 du service factice canari-restart toutes les 6 heures, sur le VPS et la tour",
+   "verificateur": "Prometheus de la tour (empire_restart_canari_*, textfile de node_exporter ; objectif Sloth restart-reprise-60s), sonde Gatus slo-restart. Jamais systemd interrogé directement.",
+   "canari": "toutes les 30 min, le job Nomad canari-restart injecte une panne (systemctl kill -s SIGKILL) à l'unité factice canari-restart.service (Restart=on-failure) ; systemd doit la relancer seul (NRestarts +1, active) en moins de 60 s.",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-restart",
    "raison_d_etre": "Relancer seul un module qui tombe, sans attendre personne (registre : « relance seule un module qui tombe »).",
    "mission": "Restart=on-failure fait X = une unité tuée par erreur est relancée en moins de 60 secondes.",
    "question_live": "Le dernier canari, une unité tuée exprès, a-t-il été relancé seul en moins de 60 secondes ?",
    "proprietaire": "Ocyan",
-   "depend_de": "systemd du VPS et de la tour, fichier d'appoint Restart=on-failure posé par module, Gatus",
+   "depend_de": "systemd de la tour (bus système /run/dbus/system_bus_socket), job Nomad canari-restart (unité factice Restart=on-failure posée dans /run/systemd/system), node_exporter textfile, Prometheus de la tour, Sloth.",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-restart\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-restart\"})"
+     "promql": "count(empire_restart_canari_pose == 1)",
+     "source": "count(empire_restart_canari_pose)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-restart\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-restart\"})"
+     "promql": "count(empire_restart_canari_actif == 1)",
+     "source": "count(empire_restart_canari_actif)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-restart\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-restart\"})"
+     "promql": "count((time() - empire_restart_canari_horodatage) < 5400)",
+     "source": "count(empire_restart_canari_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-restart"
+     "sloth": [
+      [
+       "restart",
+       "restart-reprise-60s"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-restart\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-restart\"})",
+     "promql": "count(max_over_time(empire_restart_canari_ok[1h]) == 1)",
+     "source": "count(empire_restart_canari_ok)",
      "copies": 1
     },
     "remontee": "1h"

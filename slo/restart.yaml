@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 109 (systemd Restart=on-failure, self-healing).
+# Travail (pas la réponse) : le job Nomad canari-restart (type system, tour) tient une unité factice
+# canari-restart.service (Restart=on-failure) et, à chaque cycle (30 min), lui injecte une panne (systemctl kill -s
+# SIGKILL) puis mesure la reprise : succès si NRestarts a monté de 1 ET l'unité est redevenue active en moins de 60 s.
+# Résultat écrit dans empire_restart_canari_ok (1/0) et l'instant dans empire_restart_canari_horodatage (collecteur
+# textfile de node_exporter de la tour). Le SLI mesure le VRAI métier : part des mesures où la reprise a réussi ET la
+# mesure est fraîche (âge < 1,5 h = 5400 s, tolère 2 cycles manqués). Sonde absente = aucune série = objectif ILLISIBLE
+# (règle 3 de la charte), jamais vert par défaut. Budget page/ticket calé à 99,0 comme les objectifs frères (gitleaks,
+# conftest, claude-rc). Vérificateur = Prometheus de la tour lisant node_exporter, jamais systemd directement.
+version: prometheus/v1
+service: restart
+labels:
+  proprietaire: ocyan
+slos:
+  - name: restart-reprise-60s
+    objective: 99.0
+    description: >-
+      Part des mesures où l'unité factice canari-restart tuée (kill -9) a été relancée seule par systemd
+      (Restart=on-failure) en moins de 60 s (empire_restart_canari_ok == 1) et où la mesure est fraîche (âge < 1,5 h),
+      lue par Prometheus sur le collecteur textfile de node_exporter de la tour.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_restart_canari_ok == bool 1) * ((time() - empire_restart_canari_horodatage) < bool 5400)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRestartReprise
+      labels:
+        objectif: restart
+      annotations:
+        summary: 'SLO self-healing (module 109) : une unité tuée exprès n''est plus relancée par systemd en moins de 60 s (ou la mesure est périmée), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
