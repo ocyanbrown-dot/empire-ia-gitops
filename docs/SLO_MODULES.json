@@ -13929,7 +13929,7 @@
     "demarre": "SELECT 1 FROM docker_containers WHERE name LIKE '%graphiti-mcp%' AND state = 'running'"
    },
    "preuve": {
-    "copies": 2,
+    "copies": 1,
     "installe": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"graphiti-sante\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[1d]) == 1))",
      "source": "count(gatus_results_endpoint_success{name=\"graphiti-sante\"} or gatus_results_endpoint_success{name=\"graphiti-preuve\"})"
