@@ -64,6 +64,8 @@ endpoints:
 # a au moins un des 13 champs de la charte « missed » dans le plugin Scorecard (module catalog, issue #636) ;
 # backstage-temoin = aucun des 13 n'est « missed » sur la fiche complète de Backstage (module-110), sans quoi une
 # métrique toujours fausse ferait passer le canari à tort.
+# Sans metricIds : Scorecard refuse ce paramètre au-dessus de 255 caractères (HTTP 400, panne connue 43) et rend les
+# 13 métriques de l'entité quand il manque.
   - name: backstage-pret
     group: backstage
     url: "{{ verite_backstage_url }}/.backstage/health/v1/readiness"
@@ -79,7 +81,7 @@ endpoints:
 {% for nom, entite, condition in [('backstage-canari', 'fiche-canari', '=='), ('backstage-temoin', 'module-110', '!=')] %}
   - name: {{ nom }}
     group: backstage
-    url: "{{ verite_backstage_url }}/api/scorecard/metrics/catalog/component/default/{{ entite }}?metricIds={{ verite_backstage_fiche_metriques | join(',') }}"
+    url: "{{ verite_backstage_url }}/api/scorecard/metrics/catalog/component/default/{{ entite }}"
     interval: 15m
     conditions: ["[STATUS] == 200", "[BODY] == pat(*\"evaluation\":*)", "[BODY] {{ condition }} pat(*\"evaluation\":\"missed\"*)"]
     alerts: [{type: custom, failure-threshold: 2}]

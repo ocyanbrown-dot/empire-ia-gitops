@@ -274,6 +274,30 @@ catalog:
   locations:
     - type: file
       target: /local/catalogue/modules.yaml
+# Panne connue 42 (issue #711) : le module catalog de Scorecard 0.4.0 exige options.filter (son README ne le montre que
+# par métrique), et Backstage refuse "à définir" comme clé de configuration ; null efface ces clés de l'image. Le
+# gabarit du catalogue rend "à définir" vide, donc "missed" par emptyString : même résultat voulu.
+scorecard:
+  metricProviders:
+    catalog:
+      requiredAttributes:
+        options:
+          filter:
+            kind: Component
+          metrics:
+            fiche_raison_d_etre: { statusMapping: { values: null } }
+            fiche_mission: { statusMapping: { values: null } }
+            fiche_question_live: { statusMapping: { values: null } }
+            fiche_type: { statusMapping: { values: null } }
+            fiche_objectif: { statusMapping: { values: null } }
+            fiche_sli_requete: { statusMapping: { values: null } }
+            fiche_slo_seuil: { statusMapping: { values: null } }
+            fiche_fenetre: { statusMapping: { values: null } }
+            fiche_verificateur: { statusMapping: { values: null } }
+            fiche_canari: { statusMapping: { values: null } }
+            fiche_sens_attendu: { statusMapping: { values: null } }
+            fiche_proprietaire: { statusMapping: { values: null } }
+            fiche_depend_de: { statusMapping: { values: null } }
 EOT
       }
 
@@ -335,19 +359,19 @@ metadata:
     empire-ia/depot: {{ with .depot }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/decision: {{ with .decision }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
     empire-ia/cle-sonde: {{ with .cle_sonde }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/raison-d-etre: {{ with .raison_d_etre }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/mission: {{ with .mission }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/question-live: {{ with .question_live }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/type: {{ with .type }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/objectif: {{ with .objectif }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/sli-requete: {{ with .sli_requete }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/slo-seuil: {{ with .slo_seuil }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/fenetre: {{ with .fenetre }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/verificateur: {{ with .verificateur }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/canari: {{ with .canari }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/sens-attendu: {{ with .sens_attendu }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/proprietaire: {{ with .proprietaire }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
-    empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
+    empire-ia/raison-d-etre: {{ with .raison_d_etre }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/mission: {{ with .mission }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/question-live: {{ with .question_live }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/type: {{ with .type }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/objectif: {{ with .objectif }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/sli-requete: {{ with .sli_requete }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/slo-seuil: {{ with .slo_seuil }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/fenetre: {{ with .fenetre }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/verificateur: {{ with .verificateur }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/canari: {{ with .canari }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/sens-attendu: {{ with .sens_attendu }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/proprietaire: {{ with .proprietaire }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
+    empire-ia/depend-de: {{ with .depend_de }}{{ printf "%v" . | regexReplaceAll "^à définir$" "" | toJSON }}{{ else }}""{{ end }}
     empire-ia/sonde-slo: {{ with .sonde_slo }}{{ printf "%v" . | toJSON }}{{ else }}""{{ end }}
 {{- with .sonde_slo }}{{ $s := regexReplaceAll "^slo-" "" (printf "%v" .) }}
     prometheus.io/rule: {{ printf "min(1 - (slo:sli_error:ratio_derniere_mesure{sloth_service=%q} > bool on(sloth_id) (1 - slo:objective:ratio{sloth_service=%q})))" $s $s | toJSON }}
