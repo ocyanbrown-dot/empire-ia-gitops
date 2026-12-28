@@ -1,4 +1,4 @@
-## 28/12 : mégafusion — quatre modules EN SERVICE (molecule #344, nomad check_restart #116, cinq serveurs #290, prefect-automations #348)
+## 28/12 : mégafusion — quatre modules EN SERVICE (molecule #344, nomad check_restart #116, cinq serveurs #290, prefect-automations #348) (FOCUS point 6)
 
 Refs #796, registres 344/116/290/348. Nuit de mégafusion : quatre modules passés PROBATION/EN SERVICE (niveau >= 4.5),
 tout relevé en direct sur le Prometheus de la tour (100.64.0.2:9095), jamais recopié d'une note.

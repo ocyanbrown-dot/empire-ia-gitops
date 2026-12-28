@@ -21,7 +21,7 @@ job "canari-molecule" {
   }
 
   group "canari" {
-    # Gatus par le tunnel gatus-vers-tour (127.0.0.1:18090) : tour seulement.
+    # contrainte : Gatus par le tunnel gatus-vers-tour (127.0.0.1:18090) ; le canari molecule tourne sur la tour seulement.
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
