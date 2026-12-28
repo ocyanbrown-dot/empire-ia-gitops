@@ -1,0 +1,40 @@
+# Gere par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumees.
+# Fiche de la charte : docs/SLO_MODULES.json, module 327 (Falco + falcosidekick).
+# Travail (pas la seule reponse) : Falco surveille en temps reel sur le VPS ET la tour ; sans moteur vivant il n'y a
+# aucune surveillance possible. Le SLI mesure la part du temps ou les DEUX moteurs Falco (sondes Gatus falco-vps et
+# falco-tour, healthz du serveur web de Falco) ET le routeur falcosidekick (falcosidekick-vps) repondent tous en meme
+# temps, lu par Gatus (gatus_results_endpoint_success, 0/1) via Prometheus. Un seul moteur en panne = la surveillance
+# d'une machine est aveugle = erreur. Le canari (docs/SLO_MODULES.json, preuve.canari) prouve a part la detection vive
+# (chaque bilan Falco relit le journal reel des evenements et rend son verdict dans l'heure, sur chaque machine).
+# Sonde absente = aucune serie = objectif ILLISIBLE (regle 3 de la charte), jamais vert par defaut. Budget page/ticket
+# cale a 99.0 comme les objectifs freres. Verificateur = Prometheus de la tour lisant Gatus, jamais Falco lui-meme.
+version: prometheus/v1
+service: falco
+labels:
+  proprietaire: ocyan
+slos:
+  - name: falco-disponible
+    objective: 99.0
+    description: >-
+      Part du temps ou les deux moteurs Falco (falco-vps, falco-tour) et le routeur falcosidekick (falcosidekick-vps)
+      repondent tous, mesuree par Gatus. Falco en panne sur une machine = surveillance aveugle = erreur.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="falco-vps"} or
+          gatus_results_endpoint_success{name="falco-tour"} or
+          gatus_results_endpoint_success{name="falcosidekick-vps"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetFalcoDisponible
+      labels:
+        objectif: falco
+      annotations:
+        summary: >-
+          SLO falco : un moteur Falco ou falcosidekick ne repond plus trop souvent, le budget d'erreur brule trop vite ;
+          la surveillance des ecritures systeme est aveugle sur au moins une machine.
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
