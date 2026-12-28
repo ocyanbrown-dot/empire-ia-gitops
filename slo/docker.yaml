@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 124 (Docker Engine). Sonde de travail : sonde Gatus
+# docker-conteneurs-attendus (roles/gatus_preuves/templates/56-modules.yaml.j2) qui interroge Prometheus et vaut 1
+# seulement si docker.service est actif sur chaque machine Linux (dont la tour et le VPS) ET si cAdvisor voit sur
+# chacune au moins un conteneur en marche. Erreur = part du temps où la sonde est rouge. Sonde absente = aucune série
+# = objectif ILLISIBLE (règle 3), jamais vert par défaut.
+version: prometheus/v1
+service: docker
+labels:
+  proprietaire: ocyan
+slos:
+  - name: docker-conteneurs-attendus
+    objective: 99.0
+    description: >-
+      Part du temps où Docker Engine tient ses conteneurs : docker.service actif sur chaque machine Linux (tour et VPS
+      compris) et au moins un conteneur en marche par machine (cAdvisor), vérifié de l'extérieur par la sonde Gatus
+      docker-conteneurs-attendus.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="docker-conteneurs-attendus"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetDockerConteneursAttendus
+      labels:
+        objectif: docker
+      annotations:
+        summary: 'SLO Docker Engine : un conteneur attendu ne tourne plus (ou dockerd est tombé) sur une machine, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
