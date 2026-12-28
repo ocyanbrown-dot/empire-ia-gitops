@@ -3949,18 +3949,18 @@
    "decision": "décidé",
    "cle_sonde": "ansible-core",
    "type": "cadencé",
-   "objectif": "Au moins un passage réussi par 75 min, avec la version figée 2.21.7.",
-   "sli_requete": "battement Gatus racine-vps (poussé seulement si le passage finit sans échec) ; sonde à poser : ansible-core-version : vert si `ansible --version` lancé depuis le venv donne 2.21.7",
+   "objectif": "Le venv officiel ansible-core à la version figée 2.21.7, capable d'exécuter un module (ping), vérifié au moins 1 fois par heure ; disponibilité >= 99 %.",
+   "sli_requete": "canari canari-ansible-core (chaque heure, tour) : le venv officiel /opt/empire-ansible donne la version figée 2.21.7 (ansible --version) ET ansible exécute réellement un module (ansible -m ping localhost = pong) ; relevé textfile node_exporter empire_ansible_core_ok (frais < 75 min). Objectif Sloth ansible-core-dispo sur ce relevé. Le battement racine-vps (ansible-pull) n'est plus une dépendance : ansible-pull est arrêté exprès (#714).",
    "slo_seuil": ">= 1 passage réussi par 75 min ; version = 2.21.7",
    "fenetre": "75 min glissantes",
-   "verificateur": "Gatus, sondes externes racine-vps et ansible-core-version",
+   "verificateur": "Prometheus (tour) lisant node_exporter : empire_ansible_core_ok == 1 frais + objectif Sloth ansible-core-dispo.",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "ansible-core-dispo",
    "raison_d_etre": "Être le moteur du GitOps : la version figée 2.21.7 d'ansible-core, dans un venv officiel pip, sur laquelle tournent tous les passages.",
    "mission": "ansible-core fait X = chaque passage d'ansible-pull et la réconciliation root tournent sur la version 2.21.7 et finissent sans erreur.",
-   "question_live": "Le dernier passage sur le VPS a-t-il tourné avec ansible-core 2.21.7 et fini sans erreur dans les 75 dernières minutes ?",
+   "question_live": "Le venv officiel ansible-core donne-t-il 2.21.7 et exécute-t-il un module (ping) — vérifié il y a moins de 75 min sur la tour ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, venv pip officiel (rôles gitops_racine et ansible_pull), dépôt GitHub",
    "sonde_canari": "",
@@ -3972,21 +3972,26 @@
     "installe": "SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-playbook', '/usr/local/bin/ansible-playbook', '/usr/sbin/ansible-playbook', '/opt/empire-ansible/bin/ansible-playbook') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-playbook' UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/ansible-pull', '/usr/local/bin/ansible-pull', '/usr/sbin/ansible-pull', '/opt/empire-ansible/bin/ansible-pull') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/ansible-pull'"
    },
    "preuve": {
-    "copies": 2,
+    "copies": 1,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"racine-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"ansible-core-version\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
+     "promql": "count(empire_ansible_core_ok{machine=\"tour\"})",
+     "source": "count(empire_ansible_core_ok{machine=\"tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} == 1 or gatus_results_endpoint_success{name=\"ansible-core-version\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
+     "promql": "count(empire_ansible_core_ok{machine=\"tour\"} == 1)",
+     "source": "count(empire_ansible_core_ok{machine=\"tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"racine-vps\"} == 1 or gatus_results_endpoint_success{name=\"ansible-core-version\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"ansible-core-version\"})"
+     "promql": "count((time() - empire_ansible_core_horodatage{machine=\"tour\"}) < 4500)",
+     "source": "count(empire_ansible_core_horodatage{machine=\"tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par racine-vps, ansible-core-version"
+     "sloth": [
+      [
+       "ansible-core",
+       "ansible-core-dispo"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 100 (ansible-core 2.21.7, venv officiel pip /opt/empire-ansible).
+# Travail (pas la réponse) : le job Nomad canari-ansible-core (batch périodique TOUR, chaque heure) prouve le vrai
+# métier — le venv officiel donne la version figée 2.21.7 (`ansible --version`) ET ansible EXÉCUTE réellement un module
+# (`ansible -m ping localhost -c local` = « pong ») — puis écrit dans le collecteur textfile de node_exporter de la
+# tour (empire_ansible_core_ok, empire_ansible_core_horodatage). Le SLI mesure ce métier : ok == 1 ET relevé frais
+# (âge < 75 min = 4500 s, l'objectif de la fiche). Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la
+# charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs frères (registre, trivy, uv).
+# Le battement racine-vps (ansible-pull, arrêté exprès #714) n'est PLUS une dépendance. Vérificateur = Prometheus de la
+# tour lisant node_exporter, jamais ansible lui-même.
+version: prometheus/v1
+service: ansible-core
+labels:
+  proprietaire: ocyan
+slos:
+  - name: ansible-core-dispo
+    objective: 99.0
+    description: >-
+      Part du temps où ansible-core (venv officiel /opt/empire-ansible) est à la version figée 2.21.7 ET exécute
+      réellement un module (ansible -m ping localhost = pong), mesuré par le canari canari-ansible-core via le relevé
+      textfile de node_exporter de la tour (empire_ansible_core_ok == 1, frais < 75 min).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_ansible_core_ok{machine="tour"} == bool 1) * ((time() - empire_ansible_core_horodatage{machine="tour"}) < bool 4500)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAnsibleCoreDispo
+      labels:
+        objectif: ansible-core
+      annotations:
+        summary: 'SLO ansible-core : le venv officiel n''est plus à la version figée 2.21.7 ou n''exécute plus un module (ping), ou le relevé est périmé ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

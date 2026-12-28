@@ -76,7 +76,7 @@ verite_slo:
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
    bertopic-groupes, conftest, battements, sondes-corps, openbao, repartiteur,
    graphiti, gitleaks, trivy, falco, tunnel-prefect-vps, wireguard, aide, renovate, atop, models-dev, molecule, restic, uv,
-   ansible-lint, lychee, verite-issues, nomad-decouverte, glm-flash, garde-glm, budget-bascule, tailscale, eda, cloudflare,
+   ansible-core, ansible-lint, lychee, verite-issues, nomad-decouverte, glm-flash, garde-glm, budget-bascule, tailscale, eda, cloudflare,
    garde-final-kanban, garde-sortie, hermes-langfuse, soul-regles, audit-doctrine, netdata-smart, unattended-upgrades, restart, registre]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
