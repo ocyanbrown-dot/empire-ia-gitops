@@ -44,7 +44,8 @@ locals {
 job "gatus" {
   datacenters = ["empire"]
   type        = "service"
-  priority    = 60
+  # 75 : sous porte-litellm (80) de moins de 10, donc non évinçable (issue #845, ntfy et gatus évincés le 28/12).
+  priority    = 75
 
   group "gatus" {
     count = 1
