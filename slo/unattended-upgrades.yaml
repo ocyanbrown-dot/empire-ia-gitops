@@ -1,0 +1,39 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 99 (unattended-upgrades, correctifs de sécurité du système).
+# Travail (pas la réponse) : le SLI mesure le VRAI métier, par machine (tour et VPS), sur des métriques déjà en prod,
+# lues par Prometheus de la tour sur node_exporter :
+#   - apt_package_cache_timestamp_seconds : horodatage du dernier « apt update » (apt-daily.timer) ; âge < 26 h = le
+#     passage quotidien d'unattended-upgrades tourne bien.
+#   - apt_upgrades_pending{origin=~"(?i).*secur.*"} : nombre de correctifs de SÉCURITÉ en attente par machine. La série
+#     n'existe que quand il y en a ; absence = 0 (repli via le compte des horodatages présents, toujours 1 par machine).
+# Le SLI passe en erreur si une machine n'a plus de passage apt frais (< 26 h) OU a au moins un correctif de sécurité
+# en attente (application non effective). Sonde absente = aucune série = ILLISIBLE (règle 3), jamais vert par défaut.
+# Seuil page/ticket calé à 99.0 comme les objectifs frères (trivy, gitleaks, conftest). Vérificateur = Prometheus de la
+# tour lisant node_exporter de chaque machine, jamais apt lui-même.
+version: prometheus/v1
+service: unattended-upgrades
+labels:
+  proprietaire: ocyan
+slos:
+  - name: unattended-upgrades-securite
+    objective: 99.0
+    description: >-
+      Part du temps où la tour ET le VPS ont chacun un passage apt frais (apt_package_cache_timestamp_seconds, âge
+      < 26 h) et 0 correctif de sécurité en attente (apt_upgrades_pending, origine -security), lu par Prometheus sur
+      node_exporter.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((((time() - max by (machine) (apt_package_cache_timestamp_seconds{machine=~"tour|vps"})) < bool 93600)) * ((sum by (machine) (apt_upgrades_pending{machine=~"tour|vps",origin=~"(?i).*secur.*"}) or (count by (machine) (apt_package_cache_timestamp_seconds{machine=~"tour|vps"}) * 0)) == bool 0)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetUnattendedUpgradesSecurite
+      labels:
+        objectif: unattended-upgrades
+      annotations:
+        summary: 'SLO unattended-upgrades : une machine n''a plus de passage apt frais ou a un correctif de sécurité en attente ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
