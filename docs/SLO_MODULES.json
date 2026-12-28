@@ -4543,19 +4543,19 @@
    "cle_sonde": "trivy",
    "type": "cadencé",
    "objectif": "un inventaire SBOM par machine et par jour, avec au moins 1 composant listé.",
-   "sli_requete": "sonde à poser : trivy-inventaire : âge (mtime) de ~/empire-ia/etat/trivy_vps.json et ~/empire-ia/etat/trivy_tour.json (sortie CycloneDX de trivy fs et trivy image) et nombre de composants > 0 dans chacun.",
-   "slo_seuil": ">= 1 inventaire par 26 h par machine",
-   "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe trivy-inventaire",
+   "sli_requete": "empire_trivy_composants, empire_trivy_vulnerabilites, empire_trivy_rc et empire_trivy_dernier_scan_horodatage, écrits par la tâche poststop du job Nomad trivy après chaque scan « rootfs / » dans le collecteur textfile de node_exporter de chaque machine Linux (tour, VPS, portables) et lus par Prometheus : le dernier inventaire est réussi (empire_trivy_rc à 0), frais (moins de 26 h) et non vide (nombre de composants supérieur à 0).",
+   "slo_seuil": "chaque machine Linux a un inventaire Trivy réussi (rc 0), frais (moins de 26 h) et non vide (au moins 1 composant) ; budget d'erreur Sloth tenu (objectif 99 %)",
+   "fenetre": "26 h glissantes (fraîcheur de l'inventaire) ; budget Sloth sur 1 h et 6 h (fenêtres courtes)",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter de chaque machine Linux (collecteur textfile) ; jamais Trivy lui-même",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-trivy",
    "raison_d_etre": "Dénicher chaque SDK et chaque bibliothèque dans les venvs et les conteneurs, avec leurs failles connues (registre).",
    "mission": "Trivy fait X = chaque jour, un inventaire SBOM neuf du VPS et de la tour, avec le compte des failles connues.",
    "question_live": "Le VPS et la tour ont-ils chacun un inventaire Trivy de moins de 26 h ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour, base de failles de Trivy (téléchargée), Gatus",
+   "depend_de": "VPS, tour, portables Linux, base de failles de Trivy (téléchargée), node_exporter, Prometheus",
    "sonde_canari": "",
    "osquery": {
     "machines": [
@@ -4566,19 +4566,24 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"trivy-inventaire\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"})"
+     "promql": "count(empire_trivy_dernier_scan_horodatage)",
+     "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"})"
+     "promql": "count((time() - empire_trivy_dernier_scan_horodatage) < 93600)",
+     "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"trivy-inventaire\"})"
+     "promql": "count((empire_trivy_rc == 0) and ((time() - empire_trivy_dernier_scan_horodatage) < 93600) and (empire_trivy_composants > 0))",
+     "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par trivy-inventaire"
+     "sloth": [
+      [
+       "trivy",
+       "trivy-inventaire"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

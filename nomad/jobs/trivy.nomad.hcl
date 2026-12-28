@@ -1,7 +1,8 @@
 # 114 Trivy (aquasecurity/trivy, officiel) : DÉCIDÉ au registre. Cherche chaque faille connue (CVE) dans ce qui est
-# installé sur une machine : paquets du système (dpkg d'Ubuntu), bibliothèques des venvs Python et des node_modules,
-# binaires Go et Rust. [R-18] et [F-25] : Nomad place le travail, aucune machine imposée ; les seules contraintes sont
-# celles du binaire (Linux amd64), écrites avec leur raison au-dessus de chaque bloc.
+# installé sur une machine : les paquets du système d'exploitation (dpkg d'Ubuntu), via --pkg-types os — scan rapide
+# qui lit la base dpkg sans parcourir le disque (cf. plus bas). [R-18] et [F-25] : Nomad place le travail, aucune
+# machine imposée au sens d'un nom ; les contraintes sont celles du binaire (Linux amd64) et une RAM minimale (#736),
+# écrites avec leur raison au-dessus de chaque bloc.
 #
 # Type « sysbatch » périodique : une exécution par machine éligible, chaque jour à 04:15 (heure de Toronto, la plus
 # calme), jamais deux à la fois (prohibit_overlap). Priorité basse (20) : tout autre travail passe avant, et la
@@ -52,6 +53,17 @@ job "trivy" {
       value     = "amd64"
     }
 
+    # Trivy (raw_exec, sans plafond memoire DUR) a atteint ~1,1 Gio sur une machine de 2,6 Gio et fige l'agent Nomad
+    # de portable1 le 23/12 (#736 : 14 ModuleDescend d'un coup) ; --list-all-pkgs alourdit encore le rapport. On ecarte
+    # par ATTRIBUT (jamais une machine nommee, [R-18]/[D-37]) toute machine trop petite : tour (16 Gio), VPS (8 Gio) et
+    # portable_linux (21 Gio) passent ; les portables batterie (2,6-3,5 Gio) sont sautes sans erreur.
+    # contrainte : RAM physique >= 6 Go (memory.totalbytes), sinon Trivy risque de figer une petite machine (#736)
+    constraint {
+      attribute = "${attr.memory.totalbytes}"
+      operator  = ">="
+      value     = "6000000000"
+    }
+
     restart {
       attempts = 1
       interval = "1h"
@@ -94,7 +106,9 @@ job "trivy" {
         command = "local/trivy"
         args = ["rootfs", "/",
                 "--scanners", "vuln",
+                "--pkg-types", "os",
                 "--severity", "HIGH,CRITICAL",
+                "--list-all-pkgs",
                 "--format", "json",
                 "--output", "${NOMAD_ALLOC_DIR}/data/trivy.json",
                 "--cache-dir", "/home/godadmin/.cache/trivy",
@@ -141,6 +155,75 @@ job "trivy" {
         ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
         {{- end }}{{ end }}
         EOT
+      }
+    }
+
+    # Relevé pour Prometheus (collecteur textfile de node_exporter) : une tâche poststop lit le rapport JSON du scan dans
+    # le dossier partagé de l'allocation et en écrit quatre mesures (fraîcheur, code, composants, failles) dans le fichier
+    # empire_trivy.prom déjà créé par le rôle node_exporter (appartient à godadmin ; le dossier du collecteur reste à
+    # root, comme pour empire_gitleaks.prom). Fichier pas encore créé = écriture refusée = preuve ILLISIBLE, jamais verte
+    # par défaut. python3 de la machine (bibliothèque standard seulement), aucun téléchargement.
+    task "releve-metriques" {
+      driver = "raw_exec"
+      user   = "godadmin"
+
+      lifecycle {
+        hook = "poststop"
+      }
+
+      template {
+        destination = "local/trivy_metriques.py"
+        perms       = "0755"
+        change_mode = "noop"
+        data        = <<-EOT
+        import json, sys, time
+        rc, comp, vuln = 1, 0, 0
+        try:
+            res = (json.load(open(sys.argv[1], encoding="utf-8")).get("Results") or [])
+            comp = sum(len(r.get("Packages") or []) for r in res)
+            vuln = sum(len(r.get("Vulnerabilities") or []) for r in res)
+            rc = 0
+        except Exception:
+            # rapport illisible (scan evince/preempte/echoue) : garder le dernier bon releve, ne rien ecrire
+            sys.exit(0)
+        if comp == 0:
+            # inventaire vide = scan incomplet : garder le dernier bon releve (la fraicheur < 26 h gere l'obsolescence)
+            sys.exit(0)
+        ts = int(time.time())
+        lignes = [
+            "# HELP empire_trivy_dernier_scan_horodatage Heure de fin du dernier scan Trivy rootfs (secondes Unix).",
+            "# TYPE empire_trivy_dernier_scan_horodatage gauge",
+            "empire_trivy_dernier_scan_horodatage %d" % ts,
+            "# HELP empire_trivy_rc Code effectif du dernier scan Trivy (0 = rapport JSON lisible).",
+            "# TYPE empire_trivy_rc gauge",
+            "empire_trivy_rc %d" % rc,
+            "# HELP empire_trivy_composants Nombre de composants (paquets, bibliotheques) inventories au dernier scan.",
+            "# TYPE empire_trivy_composants gauge",
+            "empire_trivy_composants %d" % comp,
+            "# HELP empire_trivy_vulnerabilites Nombre de failles HIGH/CRITICAL trouvees au dernier scan.",
+            "# TYPE empire_trivy_vulnerabilites gauge",
+            "empire_trivy_vulnerabilites %d" % vuln,
+        ]
+        open(sys.argv[2], "w", encoding="utf-8").write("\n".join(lignes) + "\n")
+        EOT
+      }
+
+      config {
+        command = "/usr/bin/python3"
+        args    = ["${NOMAD_TASK_DIR}/trivy_metriques.py",
+                   "${NOMAD_ALLOC_DIR}/data/trivy.json",
+                   "/var/lib/prometheus/node-exporter/empire_trivy.prom"]
+      }
+
+      resources {
+        cpu        = 50
+        memory     = 48
+        memory_max = 128
+      }
+
+      logs {
+        max_files     = 1
+        max_file_size = 2
       }
     }
   }
