@@ -64,6 +64,17 @@ endpoints:
     url: "http://100.64.0.2:9095/api/v1/query?query={{ repartiteur_q | urlencode }}"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
+  # Module 155, plugin Tech Radar de Backstage : le radar (chargeur EmpireTechRadarApi) lit empire:module:niveau par le
+  # proxy Prometheus de Backstage et place chaque module décidé sur le radar, anneau = son verdict (niveau vivant).
+  # Cette sonde lit la MÊME source (Prometheus de la tour) de l'extérieur : 1 seulement si au moins un module y est
+  # présent. Prometheus périme une série non réévaluée depuis 5 min, donc « présent » vaut aussi « frais » (fiche :
+  # âge < 35 min). Le travail (fraîcheur de la source du radar) se lit par l'objectif Sloth slo-tech-radar.
+{% set tech_radar_q = 'clamp_max(count(empire:module:niveau) or vector(0), 1)' %}
+  - name: tech-radar
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query={{ tech_radar_q | urlencode }}"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
 {% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
   # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
   # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.
