@@ -80,6 +80,14 @@ job "langfuse" {
       value     = "tour"
     }
 
+    # Un battement manqué de la tour (3 s le 28/12 à 16:10:29Z) faisait remplacer Langfuse sur place, donc le coupait environ
+    # 10 min (#796). L'allocation attend maintenant 10 min le retour de la tour au lieu d'être déclarée perdue ; aucun
+    # remplaçant pendant ce temps, puisque les données ne sont que sur la tour. Bloc officiel « disconnect » de Nomad.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     network {
       mode = "bridge"
       # Seuls web et statsd sont publiés sur l'hôte, comme le compose (127.0.0.1:3100 et 127.0.0.1:9102). Le maillage de
