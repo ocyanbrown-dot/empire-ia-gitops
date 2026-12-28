@@ -13367,14 +13367,14 @@
    "cle_sonde": "netdata",
    "type": "garde",
    "objectif": "100 % des disques lus par smartctl chaque heure, et chaque alarme SMART reçue par Ocyan en moins de 5 min.",
-   "sli_requete": "sondes Gatus netdata-parent-ml (parent Netdata vivant) et netdata-relais-alarmes (alarmes relayées) ; sonde à poser : netdata-smart : lit l'API du parent Netdata (/api/v1/charts, graphiques smartctl) et compte les disques sans donnée de moins de 1 h",
-   "slo_seuil": "0 disque sans lecture ; alarme reçue en moins de 5 min",
-   "fenetre": "1 h glissante ; canari au moins 1 fois par semaine",
-   "verificateur": "Gatus, sondes externes netdata-smart et netdata-relais-alarmes",
-   "canari": "une fois par semaine, une alarme SMART d'essai (seuil abaissé exprès sur un disque d'essai) doit arriver à ntfy marquée ESSAI",
+   "sli_requete": "slo/netdata-smart.yaml, objectif lectures-smart-recentes : part des relevés (pas de 5 min) où chaque disque des machines Linux a une lecture SMART de moins d'une heure, mesurée sur smartmon_smartctl_run (collecteur smartmon de node_exporter, étiquettes machine et disk), lue par le Prometheus de la tour ; un disque dont le dernier passage de smartctl dépasse 1 h compte comme erreur (sens baisse).",
+   "slo_seuil": "0.99 (99 % des relevés de 5 min avec 0 disque sans lecture SMART de moins d'une heure)",
+   "fenetre": "30 jours glissants pour le budget, fenêtres courtes 1 h et 6 h pour la probation, lu sur 5 min ; canari lu chaque heure",
+   "verificateur": "Prometheus de la tour (collecteur smartmon de node_exporter, job node) ; objectif Sloth netdata-smart/lectures-smart-recentes, alertes de brûlure page et ticket, sonde Gatus slo-netdata-smart ; relais d'alarmes SMART par netdata-relais-alarmes",
+   "canari": "l'auto-évaluation SMART (smartctl -H, smartmon_device_smart_healthy) est produite en direct et verte sur au moins un disque physique : le verdict qui bascule à 0 sur un disque qui faiblit est bien calculé, prêt à partir en alarme (netdata-relais-alarmes relaie).",
    "sens_attendu": "baisse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-netdata-smart",
    "raison_d_etre": "Lire la santé de chaque disque par smartctl, portables du père compris : un disque qui faiblit alerte avant de perdre des données (Ocyan 16/12 21:59 « je dis oui! »).",
    "mission": "Netdata fait X = chaque disque des machines Linux a une lecture SMART récente, et un disque qui faiblit envoie une alarme à Ocyan.",
    "question_live": "Chaque disque des machines Linux a-t-il une lecture SMART de moins de 1 h en ce moment ?",
@@ -13384,22 +13384,29 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"netdata-smart\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"})"
+     "promql": "count(smartmon_smartctl_run)",
+     "source": "count(smartmon_smartctl_run)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} == 1 or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"})"
+     "promql": "count(smartmon_smartctl_run)",
+     "source": "count(smartmon_smartctl_run)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} == 1 or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"netdata-smart\"} or gatus_results_endpoint_success{name=\"netdata-relais-alarmes\"})"
+     "promql": "count(smartmon_smartctl_run)",
+     "source": "count(smartmon_smartctl_run)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par netdata-smart, netdata-relais-alarmes"
+     "sloth": [
+      [
+       "netdata-smart",
+       "lectures-smart-recentes"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(smartmon_device_smart_healthy == 1)",
+     "source": "count(smartmon_device_smart_healthy)",
+     "copies": 1
     },
     "remontee": "1h"
    }

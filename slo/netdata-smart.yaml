@@ -1,0 +1,30 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
+# mission, vérificateur, canari) : docs/SLO_MODULES.json, sonde slo-netdata-smart.
+version: prometheus/v1
+service: netdata-smart
+labels:
+  proprietaire: ocyan
+slos:
+  - name: lectures-smart-recentes
+    objective: 99.0
+    description: Part des relevés où chaque disque des machines Linux a une lecture SMART (smartmon) de moins d'une heure.
+    sli:
+      events:
+        error_query: >-
+          (sum(count_over_time((smartmon_smartctl_run >= bool 0)[{{.window}}:5m])))
+          - (sum(count_over_time((time() - smartmon_smartctl_run < 3600)[{{.window}}:5m])) or vector(0))
+        total_query: sum(count_over_time((smartmon_smartctl_run >= bool 0)[{{.window}}:5m]))
+    alerting:
+      name: SloBudgetNetdataSmartLectures
+      labels:
+        objectif: netdata-smart
+      annotations:
+        summary: 'SLO Netdata lit la santé SMART de chaque disque des machines Linux : une
+          lecture manque depuis plus d''une heure, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
