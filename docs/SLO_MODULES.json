@@ -10274,11 +10274,11 @@
    "cle_sonde": "trufflehog",
    "type": "garde",
    "objectif": "Un passage fini par jour sur chaque machine, avec le témoin trouvé et 0 fichier à secret dans l'index.",
-   "sli_requete": "objectif Sloth trufflehog-travail (slo/trufflehog.yaml) : part du temps où la sonde de travail trufflehog-passage est verte dans Gatus, lue par Prometheus ; sonde à poser : trufflehog-passage, battement poussé par machine si TruffleHog finit à 0, trouve le témoin, et si l'index ne contient aucun fichier noté",
-   "slo_seuil": ">= 1 passage par 26 h sur chaque machine, 0 fichier à secret dans l'index",
-   "fenetre": "26 h glissantes",
-   "verificateur": "Gatus, sonde externe trufflehog-passage (battement 26 h par machine)",
-   "canari": "faux jeton témoin, inactif, posé dans un fichier d'essai chaque jour ; TruffleHog doit le trouver",
+   "sli_requete": "empire_trufflehog_rc, empire_trufflehog_dernier_scan_horodatage, empire_trufflehog_trouves et empire_trufflehog_temoin_trouve, écrits par la tâche poststop du job Nomad trufflehog après chaque passage « filesystem / » dans le collecteur textfile de node_exporter de chaque machine Linux (tour, VPS, portable_linux) et lus par Prometheus : le dernier passage est réussi (empire_trufflehog_rc à 0) et frais (moins de 26 h) ; le faux jeton témoin planté est bien détecté (empire_trufflehog_temoin_trouve à 1).",
+   "slo_seuil": "chaque machine Linux (tour, VPS) a un passage TruffleHog réussi (rc 0) et frais (moins de 26 h), et le faux jeton témoin est détecté ; budget d'erreur Sloth tenu (objectif 99 %)",
+   "fenetre": "26 h glissantes (fraîcheur du passage) ; budget Sloth sur 1 h et 6 h (fenêtres courtes)",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter de chaque machine Linux (collecteur textfile) ; jamais TruffleHog lui-même",
+   "canari": "faux jeton témoin inerte (format GitHub PAT invalide) planté à chaque passage dans un fichier d'essai et scanné à part ; TruffleHog doit le trouver (empire_trufflehog_temoin_trouve == 1)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "slo-trufflehog",
@@ -10297,16 +10297,16 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"trufflehog-passage\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})"
+     "promql": "count(empire_trufflehog_dernier_scan_horodatage)",
+     "source": "count(empire_trufflehog_dernier_scan_horodatage)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})"
+     "promql": "count((time() - empire_trufflehog_dernier_scan_horodatage) < 93600)",
+     "source": "count(empire_trufflehog_dernier_scan_horodatage)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"trufflehog-passage\"})"
+     "promql": "count((empire_trufflehog_rc == 0) and ((time() - empire_trufflehog_dernier_scan_horodatage) < 93600))",
+     "source": "count(empire_trufflehog_dernier_scan_horodatage)"
     },
     "travail": {
      "sloth": [
@@ -10317,7 +10317,8 @@
      ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(empire_trufflehog_temoin_trouve == 1)",
+     "source": "count(empire_trufflehog_temoin_trouve)"
     },
     "remontee": "1h"
    }
