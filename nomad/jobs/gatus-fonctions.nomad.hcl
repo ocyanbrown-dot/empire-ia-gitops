@@ -16,7 +16,9 @@ locals {
 job "gatus-fonctions" {
   datacenters = ["empire"]
   type        = "service"
-  priority    = 40
+  # 28/12 : évincé 15 fois entre 06:17Z et 06:48Z, dont 14 par session-commande-* (priorité 60) ; chaque départ repousse
+  # le témoin et masque le manque attendu (#722). Nomad n'évince que les jobs d'une priorité inférieure d'au moins 10.
+  priority = 55
 
   group "fonctions" {
     # Gatus n'est lisible que par le tunnel gatus-vers-tour (127.0.0.1:18090 de la tour seulement).
