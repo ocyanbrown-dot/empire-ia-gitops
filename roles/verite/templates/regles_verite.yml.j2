@@ -343,6 +343,18 @@ groups:
         expr: time() - max(empire_gitops_synchro_timestamp_secondes) > 360
         labels: {severity: page, objectif: ansible-pull}
         annotations: {summary: "Aucune machine n'est en synchro avec valide depuis {{ '{{' }} $value | humanizeDuration {{ '}}' }}."}
+      # MAPE-K fil 3 (issue #872) : dérive de spec Nomad live != dépôt, relevée par le job derive-nomad (toutes les 15 min,
+      # textfile node_exporter). SIGNALE seulement ; l'humain ou l'agent tranche le sens (GitOps, jamais « le plus récent gagne »).
+      - alert: NomadSpecDerive
+        expr: max(empire_nomad_derive_total) > 0
+        for: 20m
+        labels: {severity: page, objectif: derive-nomad}
+        annotations: {summary: "Dérive Nomad : {{ '{{' }} $value {{ '}}' }} job(s) dont le spec live diffère du dépôt depuis 20 min (voir empire_nomad_derive par job)."}
+      - alert: NomadDeriveReleveMuet
+        expr: absent(empire_nomad_derive_horodatage) or (time() - max(empire_nomad_derive_horodatage) > 3600)
+        for: 10m
+        labels: {severity: avertir, objectif: derive-nomad}
+        annotations: {summary: "Le relevé de dérive Nomad (job derive-nomad) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
       # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-18]).
       - alert: EauVpsVaDepasser55
         expr: >-
