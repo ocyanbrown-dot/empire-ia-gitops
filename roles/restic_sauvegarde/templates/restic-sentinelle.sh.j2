@@ -1,0 +1,36 @@
+#!/bin/sh
+# Géré par GitOps (rôle restic_sauvegarde). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Sentinelle du battement {{ restic_gatus_nom }} : pousse l'état RÉEL de la dernière sauvegarde toutes les
+# {{ restic_sentinelle_periode_min }} min, pour que la série Gatus reste continûment présente. Sans elle, Gatus oublie
+# la métrique gatus_results_endpoint_success{name="{{ restic_gatus_nom }}"} à chaque rechargement de conf.d ; comme la
+# sauvegarde ne pousse qu'une fois par jour, la série disparaît entre deux et le module 268 n'est lisible que
+# ~10 min/jour (il oscille). VÉRITÉ, jamais câblé : vert UNIQUEMENT si la dernière exécution de
+# {{ restic_unite_sauvegarde }} a réussi (Result=success, code 0, un instantané neuf vérifié par la sauvegarde) il y a
+# moins de {{ restic_sentinelle_fenetre_h }} h. Lit l'état systemd LOCAL (aucun accès réseau ni au dépôt) : passe rouge
+# dès qu'une sauvegarde échoue, plus tôt que le battement {{ '26h' }} de Gatus. GATUS_TOKEN vient du fichier 0600 lu par
+# l'unité, jamais d'ici.
+set -u
+UNITE="{{ restic_unite_sauvegarde }}"
+FEN=$(( {{ restic_sentinelle_fenetre_h }} * 3600 ))
+pousser() {
+  [ -n "${GATUS_TOKEN:-}" ] || { echo "jeton Gatus absent : battement non envoyé"; return 0; }
+  curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $GATUS_TOKEN" \
+    "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=$1&error=$2" \
+    || echo "Gatus injoignable"
+}
+etat=$(systemctl --user show "$UNITE" -p Result -p ExecMainStatus -p ExecMainExitTimestamp 2>/dev/null)
+res=$(printf '%s\n' "$etat" | sed -n 's/^Result=//p')
+code=$(printf '%s\n' "$etat" | sed -n 's/^ExecMainStatus=//p')
+ts=$(printf '%s\n' "$etat" | sed -n 's/^ExecMainExitTimestamp=//p')
+epoch=0
+if [ -n "$ts" ]; then epoch=$(date -d "$ts" +%s 2>/dev/null || echo 0); fi
+maintenant=$(date +%s)
+age=$(( maintenant - epoch ))
+if [ "$res" = "success" ] && [ "$code" = "0" ] && [ "$epoch" -gt 0 ] && [ "$age" -lt "$FEN" ]; then
+  pousser true ""
+  echo "sentinelle : dernière sauvegarde réussie il y a $(( age / 3600 )) h, battement true"
+else
+  if [ "$epoch" -gt 0 ]; then vieil="$(( age / 3600 ))h"; else vieil="jamais"; fi
+  pousser false "sauvegarde-non-confirmee-res-${res:-vide}-code-${code:-vide}-age-${vieil}"
+  echo "sentinelle : res=${res:-vide} code=${code:-vide} age=${vieil} (fenetre {{ restic_sentinelle_fenetre_h }}h), battement false"
+fi

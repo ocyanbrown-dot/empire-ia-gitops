@@ -66,3 +66,13 @@ restic_gatus_env: "{{ ansible_facts.env.HOME }}/.config/empire/restic-gatus.env"
 restic_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
 # Jeton lu sur le VPS là où les lots le trouvent déjà (jamais dans Git) ; EMPIRE_GATUS_TOKEN s'il est donné.
 restic_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
+
+# Sentinelle du battement (268 durablement lisible). La sauvegarde ne pousse qu'une fois par jour, mais Gatus oublie
+# la métrique gatus_results_endpoint_success{name=sauvegarde-restic} à chaque rechargement de conf.d : entre deux
+# sauvegardes la série disparaît et 268 n'est lisible que ~10 min/jour (il oscille). La sentinelle pousse l'état RÉEL
+# toutes les N min (vérité, jamais câblé : vert seulement si la dernière exécution de restic-sauvegarde.service a
+# réussi — code 0 — il y a moins de la fenêtre), lu dans l'état systemd LOCAL (aucun accès réseau ni au dépôt), pour
+# que la série reste continûment présente. Rouge dès qu'une sauvegarde échoue, plus tôt que le battement 26 h de Gatus.
+restic_unite_sauvegarde: restic-sauvegarde.service
+restic_sentinelle_periode_min: 5
+restic_sentinelle_fenetre_h: 26

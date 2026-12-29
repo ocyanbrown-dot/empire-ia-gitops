@@ -32,3 +32,5 @@ roles/masque_connecteur/templates/masque-gitleaks.service.j2 | maison | masque_g
 roles/masque_connecteur/templates/masque-gitleaks.timer.j2 | maison | masque_gitleaks.py ; remplacé par gitleaks appelé directement (#19)
 roles/alimentation_portable/tasks/main.yml:nomad-alimentation.service | maison | nomad-alimentation.sh ; remplacé par ConditionACPower= de systemd et nomad node eligibility (#19)
 roles/alimentation_portable/tasks/main.yml:nomad-alimentation.timer | maison | nomad-alimentation.sh ; remplacé par ConditionACPower= de systemd et nomad node eligibility (#19)
+roles/restic_sauvegarde/templates/restic-sentinelle.service.j2 | maison | sonde de fraîcheur de restic-sauvegarde (unité utilisateur de la même machine) : lit l'état systemd local, aucun job Nomad ne le peut ; glue de monitoring du module restic (#786)
+roles/restic_sauvegarde/templates/restic-sentinelle.timer.j2 | maison | déclenche la sonde de fraîcheur restic toutes les 5 min sur la machine sauvegardée ; glue de monitoring du module restic (#786)

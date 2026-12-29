@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentinelle du battement sauvegarde-restic (fraîcheur réelle de la dernière sauvegarde vers Gatus)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+EnvironmentFile=-{{ restic_gatus_env }}
+ExecStart=/bin/sh {{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sentinelle.sh
+Nice=19
