@@ -309,20 +309,22 @@ job "porte-litellm" {
       # Config SANS SECRET (dépôt public OK). Un déploiement par appareil, MÊME model_name → répartition LiteLLM native.
       # num_retries reste DANS le groupe nomic-embed-text (reprise sur un autre appareil, jamais un autre modèle).
       # drop_params : Honcho envoie dimensions=768, qu'ollama ne connaît pas → on l'ignore au lieu d'un 400.
-      # Délai + reprises + mise à l'écart (28/12, mesuré) : un embed seul fait ~2,5 s partout, mais un appareil étriqué
-      # (2,6 Gio) s'étrangle sur un gros LOT de réconciliation (48 textes → >60 s), alors que le gros (portable_linux,
-      # 16 Gio) fait 98 en ~2,4 s. Le délai est COURT (10 s) EXPRÈS : un appareil FIGÉ ne répond jamais, et un délai long
-      # (on avait mis 20 s) fait pendre l'appel tout ce temps AVANT la reprise — le client (un embed seul, ex. la sonde
-      # canari ou Honcho, ~20 s) expire alors avant que num_retries ne retombe sur un appareil sain (mesuré : ~25 % des
-      # embeds seuls expiraient à 20 s). Un étriqué ne finit DE TOUTE FAÇON jamais un gros lot, donc un long délai ne lui
-      # sert à rien ; 10 s laisse large au gros (même un gros lot < 8 s) et écarte vite un figé pour que la reprise tienne
-      # dans le budget du client. allowed_fails:1 + cooldown 180 s le sortent du groupe le temps d'un lot, num_retries:6
-      # fait retomber l'appel sur l'appareil capable. Aucun repli vers un autre modèle.
-      # weight (28/12, mesuré) : un gros lot (~98) fait ~2,4 s sur le gros (portable_linux, 16 Gio) mais ÉTRANGLE un
-      # étriqué (>60 s). simple-shuffle pur n'y arrive pas pour un gros lot isolé (il tape des étriqués à répétition et
-      # épuise les reprises). On PRÉFÈRE donc l'appareil capable (poids 8 contre 1) SANS l'épingler : les étriqués
-      # restent dans le groupe (~27 %, bons pour un embed seul ~2,5 s et comme repli), et le gros peut dormir (ses
-      # sondes tombent → écarté → repli sur les étriqués pour les embed seuls). On répartit, personne n'est épinglé.
+      # Délai + reprises + mise à l'écart (28/12, mesuré + panne #4 VÉCUE ; voir docs/erreurs_connues/embeddings_nomic.md).
+      # Un embed SEUL fait ~2,5 s partout ; un gros LOT de réconciliation (~98 textes, Honcho) est embé en UNE requête,
+      # séquentiellement (OLLAMA_NUM_PARALLEL=1). Le moteur CAPABLE (portable_linux, 100.64.0.3, 16 Gio) finit un gros lot
+      # (~2,4 s à froid, isolé), mais sous rafale (plusieurs lots en file) ça dépasse 10 s → panne #4 : un délai de 10 s est
+      # TROP COURT, le lot légitime échoue en litellm.Timeout 408 sur TOUS les moteurs, et la réconciliation de Honcho ne
+      # se résorbe jamais (failed > 0 bloqué). CORRECTIF panne #4 : le moteur CAPABLE a un délai dimensionné sur un vrai gros
+      # lot = 120 s (= request_timeout), pour qu'une reprise finisse dessus. Les ÉTRIQUÉS (2,6-3,3 Gio, .4/.5/.6) gardent
+      # 10 s : ils ne finissent DE TOUTE FAÇON jamais un gros lot, donc on les écarte vite et le lot retombe via
+      # num_retries:6 sur le capable. L'eject d'un moteur MORT est assuré par allowed_fails:1 + cooldown_time 180 s, PAS par
+      # un délai minuscule. Rançon acceptée : un embed seul qui tombe sur un capable GELÉ attend jusqu'à 120 s avant l'eject
+      # — borné par la sonde « vrai vecteur » + check_restart (panne #1) qui relance un moteur figé, et par allowed_fails:1.
+      # Aucun repli vers un autre modèle.
+      # weight (28/12, mesuré) : un gros lot (~98) fait ~2,4 s sur le capable mais ÉTRANGLE un étriqué (>60 s) ; simple-shuffle
+      # pur tape des étriqués à répétition et épuise les reprises. On PRÉFÈRE donc le capable (poids 8 contre 1) SANS
+      # l'épingler : les étriqués restent dans le groupe (bons pour un embed seul ~2,5 s et comme repli), et si le capable
+      # dort (ses sondes tombent → écarté), les embed seuls retombent sur les étriqués. On répartit, personne n'est épinglé.
       template {
         destination = "local/config.yaml"
         change_mode = "restart"
@@ -333,7 +335,7 @@ model_list:
       model: openai/nomic-embed-text
       api_base: http://100.64.0.3:11435/v1
       api_key: "aucune-cle-embed"
-      timeout: 10
+      timeout: 120
       weight: 8
   - model_name: nomic-embed-text
     litellm_params:
