@@ -14,9 +14,10 @@ EnvironmentFile=-{{ ansible_pull_tour_mitogen_env }}
 # L'eau (18/12) : empire-battements.service tournait ansible-playbook sur le VPS toutes les 20 min, 70 s de CPU du VPS
 # par passage (etat/eau_cause_vps.txt, 05:10 ET). Ici le Python d'Ansible tourne sur la tour ; le VPS n'exécute que les
 # modules. Mêmes tâches (--tags battements), depuis la copie du dépôt de la tour. Passage de la tour en cours
-# (verrou pris) : rien, il envoie lui-même ces battements. Le VPS reprend seul si la tour se tait (repère, relais).
+# (verrou pris) : le battement attend sa fin, 1 h au plus. Un passage ne joue que les rôles touchés ([R-06]), il ne
+# remplace donc pas les battements (canari de gitleaks périmé le 29/12). Le VPS reprend seul si la tour se tait.
 SuccessExitStatus=75
 WorkingDirectory={{ ansible_pull_tour_clone }}
-ExecStart=/usr/bin/flock -n -E 75 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-playbook -i inventory/hosts.yml --limit vps -e gitops_controleur=tour --tags battements --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
+ExecStart=/usr/bin/flock -w 3600 -E 75 %h/.cache/empire-gitops-tour.lock {{ ansible_pull_tour_venv }}/bin/ansible-playbook -i inventory/hosts.yml --limit vps -e gitops_controleur=tour --tags battements --skip-tags root{{ ' --check --diff' if ansible_pull_tour_mode == 'verifier' else '' }} site.yml
 StandardOutput=append:%h/.cache/empire-battements-tour.log
 StandardError=append:%h/.cache/empire-battements-tour.log
