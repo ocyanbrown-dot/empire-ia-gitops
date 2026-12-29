@@ -3,47 +3,67 @@
 # Inventaire en lecture seule, du plus gros au plus petit : robocopy /L (outil de Windows, liste sans rien copier, /XJ
 # sans suivre les jonctions) compte les octets de chaque dossier ; DISM /AnalyzeComponentStore (outil officiel de
 # Windows) dit ce que le magasin de composants peut rendre. Rien n'est supprimé ici : le ménage attend le oui d'Ocyan.
-- name: Place sur le disque C du portable, dossier par dossier (lecture seule)
-  ansible.windows.win_powershell:
-    script: |
-      $Ansible.Changed = $false
-      function Taille([string]$p) {
-        $s = robocopy $p NULL /L /S /NJH /BYTES /NFL /NDL /NC /XJ /R:0 /W:0 2>$null
-        foreach ($l in $s) { if ($l -match '^\s*(Bytes|Octets)\s*:\s*(\d+)') { return [int64]$Matches[2] } }
-        return [int64]0
-      }
-      $u = $env:USERPROFILE
-      $dossiers = @()
-      $dossiers += Get-ChildItem -LiteralPath 'C:\' -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -ne 'Users' }
-      $dossiers += Get-ChildItem -LiteralPath 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -ne $u }
-      $dossiers += Get-ChildItem -LiteralPath $u -Directory -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -ne 'AppData' }
-      $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Local') -Directory -Force -ErrorAction SilentlyContinue
-      $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Roaming') -Directory -Force -ErrorAction SilentlyContinue
-      $lignes = foreach ($d in $dossiers) { [pscustomobject]@{ Go = [math]::Round((Taille $d.FullName) / 1GB, 2); Chemin = $d.FullName } }
-      $lignes += Get-ChildItem -LiteralPath 'C:\' -File -Force -ErrorAction SilentlyContinue |
-        ForEach-Object { [pscustomobject]@{ Go = [math]::Round($_.Length / 1GB, 2); Chemin = $_.FullName } }
-      $v = Get-Volume -DriveLetter C
-      "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
-      "disque C : $([math]::Round($v.Size / 1GB, 1)) Gio, libre $([math]::Round($v.SizeRemaining / 1GB, 1)) Gio"
-      "dossiers et fichiers de 0,5 Gio et plus, du plus gros au plus petit :"
-      $lignes | Where-Object { $_.Go -ge 0.5 } | Sort-Object Go -Descending | ForEach-Object { "{0,8:N2} Gio  {1}" -f $_.Go, $_.Chemin }
-      "magasin de composants de Windows (DISM /AnalyzeComponentStore) :"
-      (dism.exe /Online /Cleanup-Image /AnalyzeComponentStore /English 2>&1 |
-        Select-String -Pattern 'Size|Reclaimable|Recommended' | Out-String).Trim()
-  register: portable_place
-  check_mode: false
-  failed_when: false
-  timeout: 900
+#
+# Ce relevé (robocopy /S sur tout C: + DISM) peut dépasser le délai sur un gros disque. C'est une mesure en LECTURE
+# SEULE : elle ne doit JAMAIS faire échouer tout le passage du réconciliateur (sinon un portable lent coupe la
+# convergence dépôt→live des autres machines, qui ont pourtant fini). Le mot-clé « timeout: » d'Ansible coupe la tâche
+# par une erreur fatale que « failed_when: false » NE rattrape PAS — seul un block/rescue l'attrape. On enveloppe donc
+# le relevé : s'il dépasse le délai, on note « non terminé » dans etat et le passage continue (réessai au prochain tour).
+- name: Relevé de la place du disque C du portable (lecture seule, ne bloque jamais le passage)
+  block:
+    - name: Place sur le disque C du portable, dossier par dossier (lecture seule)
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          function Taille([string]$p) {
+            $s = robocopy $p NULL /L /S /NJH /BYTES /NFL /NDL /NC /XJ /R:0 /W:0 2>$null
+            foreach ($l in $s) { if ($l -match '^\s*(Bytes|Octets)\s*:\s*(\d+)') { return [int64]$Matches[2] } }
+            return [int64]0
+          }
+          $u = $env:USERPROFILE
+          $dossiers = @()
+          $dossiers += Get-ChildItem -LiteralPath 'C:\' -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne 'Users' }
+          $dossiers += Get-ChildItem -LiteralPath 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -ne $u }
+          $dossiers += Get-ChildItem -LiteralPath $u -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne 'AppData' }
+          $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Local') -Directory -Force -ErrorAction SilentlyContinue
+          $dossiers += Get-ChildItem -LiteralPath (Join-Path $u 'AppData\Roaming') -Directory -Force -ErrorAction SilentlyContinue
+          $lignes = foreach ($d in $dossiers) { [pscustomobject]@{ Go = [math]::Round((Taille $d.FullName) / 1GB, 2); Chemin = $d.FullName } }
+          $lignes += Get-ChildItem -LiteralPath 'C:\' -File -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { [pscustomobject]@{ Go = [math]::Round($_.Length / 1GB, 2); Chemin = $_.FullName } }
+          $v = Get-Volume -DriveLetter C
+          "releve : $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ssZ'))"
+          "disque C : $([math]::Round($v.Size / 1GB, 1)) Gio, libre $([math]::Round($v.SizeRemaining / 1GB, 1)) Gio"
+          "dossiers et fichiers de 0,5 Gio et plus, du plus gros au plus petit :"
+          $lignes | Where-Object { $_.Go -ge 0.5 } | Sort-Object Go -Descending | ForEach-Object { "{0,8:N2} Gio  {1}" -f $_.Go, $_.Chemin }
+          "magasin de composants de Windows (DISM /AnalyzeComponentStore) :"
+          (dism.exe /Online /Cleanup-Image /AnalyzeComponentStore /English 2>&1 |
+            Select-String -Pattern 'Size|Reclaimable|Recommended' | Out-String).Trim()
+      register: portable_place
+      check_mode: false
+      failed_when: false
+      timeout: 900
 
-- name: Place du portable écrite dans etat/portable_place.txt (lu de l'extérieur)
-  ansible.builtin.copy:
-    content: >-
-      {{ ((portable_place.output | default([]))
-          + (portable_place.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
-    dest: "{{ portable_place_etat }}"
-    mode: "0644"
-  delegate_to: vps
-  when: not ansible_check_mode
+    - name: Place du portable écrite dans etat/portable_place.txt (lu de l'extérieur)
+      ansible.builtin.copy:
+        content: >-
+          {{ ((portable_place.output | default([]))
+              + (portable_place.error | default([]) | map(attribute='output', default='') | list)) | join('\n') }}
+        dest: "{{ portable_place_etat }}"
+        mode: "0644"
+      delegate_to: vps
+      when: not ansible_check_mode
+  rescue:
+    # Le relevé a dépassé le délai (ou a planté) : on ne fait PAS échouer le passage. On écrit une note dans etat
+    # pour que l'extérieur voie que la mesure n'a pas abouti, et on laisse le réconciliateur se terminer normalement.
+    - name: Relevé de place du portable non terminé — noté dans etat, le passage continue
+      ansible.builtin.copy:
+        content: >-
+          relevé de la place du disque C non terminé dans le délai imparti —
+          mesure en lecture seule (robocopy /S + DISM) trop longue sur ce portable, réessai au prochain passage
+        dest: "{{ portable_place_etat }}"
+        mode: "0644"
+      delegate_to: vps
+      when: not ansible_check_mode
