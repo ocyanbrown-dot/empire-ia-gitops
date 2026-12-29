@@ -5125,7 +5125,7 @@
    "cle_sonde": "plugin",
    "type": "événementiel",
    "objectif": "Au moins 99 % des appels de Hermes comptés par la passerelle ont leur trace dans Langfuse sur 24 h.",
-   "sli_requete": "sonde à poser : traces-hermes-langfuse ; nombre de traces de Hermes sur 24 h (API publique de Langfuse /api/public/traces, tour port 3000) divisé par le nombre d'appels de l'appelant hermes compté par la passerelle",
+   "sli_requete": "objectif Sloth hermes-langfuse-traces (slo/hermes-langfuse.yaml) : part des heures où le battement Gatus traces-hermes-langfuse est vert ; ce battement n'est poussé par preuve_passage.py (rôle passage_litellm, juger_hermes) que lorsque l'API Observations de Langfuse montre au moins 1 génération réelle du plugin de Hermes dans l'heure, ILLISIBLE si Hermes n'a ouvert aucune session (rien à tracer), rouge après une heure avec sessions mais sans génération tracée",
    "slo_seuil": ">= 0.99",
    "fenetre": "24 h glissantes ; canari traité au moins une fois par 7 h",
    "verificateur": "Gatus, sonde externe traces-hermes-langfuse (lit Langfuse et la passerelle, pas Hermes)",
