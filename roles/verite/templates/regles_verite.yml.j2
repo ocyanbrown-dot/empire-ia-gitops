@@ -241,6 +241,21 @@ groups:
       # prometheus du Nomad Autoscaler (nomad/jobs/autoscaler.nomad.hcl) pour une future politique de mise à l'échelle.
       - record: noeud_nomad:cpu_mhz:libre
         expr: max by (host, node_class) (nomad_client_unallocated_cpu)
+      # 29/12 (« une seule réalité », point 3, complément de TacheNomadAuBoutDeSaPart) : l'autre sens de la dérive. Pic
+      # réel sur 2 jours (multi-jours) de chaque tâche contre sa réservation ; une réservation qui le dépasse de beaucoup
+      # est une réservation fantôme (ex. backstage réservait 1000 MHz, en usait 32, right-sizé à 300 le 28/12) : elle
+      # évince du travail au placement (bin-packing) sans l'utiliser. Détection seulement = équivalent libre du Dynamic
+      # Application Sizing (édition Enterprise, écartée [R-19]) ; le redimensionnement reste à la main (nomad job plan,
+      # aucune éviction). Une seule source (Prometheus), jamais un chiffre de réservation écrit à la main ([F-26]).
+      - record: tache_nomad:cpu_mhz:pic_2j
+        expr: max by (exported_job, task_group, task, host) (max_over_time(nomad_client_allocs_cpu_total_ticks[2d]))
+      - record: tache_nomad:cpu_mhz:reserve_fantome
+        expr: tache_nomad:cpu_mhz:part - tache_nomad:cpu_mhz:pic_2j
+      - alert: ReservationCpuFantome
+        expr: tache_nomad:cpu_mhz:reserve_fantome{exported_job!~"claude-rc|session-commande.*"} > 600
+        for: 2h
+        labels: {severity: ticket, objectif: plafonds-eau}
+        annotations: {summary: "Réservation fantôme : la tâche {{ '{{' }} $labels.exported_job {{ '}}' }}/{{ '{{' }} $labels.task {{ '}}' }} sur {{ '{{' }} $labels.host {{ '}}' }} réserve {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} MHz de plus que son pic réel de 2 jours : baisser resources.cpu de son job (nomad job plan, aucune éviction)."}
       # [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : une unité systemd (service ou
       # minuterie) active aujourd'hui et pas la veille, hors du socle, est du travail lancé hors de Nomad (le travail de
       # Nomad n'est pas une unité). Collecteur systemd officiel de node_exporter (job Nomad node-exporter). Une machine
