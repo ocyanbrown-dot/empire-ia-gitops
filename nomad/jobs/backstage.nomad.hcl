@@ -409,12 +409,11 @@ EOT
 
       # Aucun chiffre officiel de RAM pour l'image (PLAN_MISE_EN_SERVICE.md, points connus) : 1 Gio réservé, 2 Gio au
       # plus (memory_max, surallocation de Nomad) ; la RAM réelle se lit au premier démarrage (nomad alloc status).
-      # CPU right-sizé 1000 -> 300 (issue #722/#723, tour saturée en RÉSERVATION, pas en usage) : l'usage réel mesuré
-      # (cAdvisor, régime) est ~32 MHz, et 300 garde ~9x de marge pour les pics de démarrage/compilation de Node.
-      # cpu_hard_limit reste vrai (plafond dur respecté). Libère 700 MHz de réservation sur la tour, ce qui stoppe
-      # l'éviction en boucle de gatus-fonctions/prometheus-mcp/registre-images. Réversible : remonter la valeur.
+      # CPU : 1000 MHz (issue #838). À 300 (#801, 24/12), cpu_hard_limit freinait 43 à 53 % des périodes et des lectures
+      # de Gatus dépassaient 10 s ; à 1000, 15 à 18 % et aucune à 10 s du 22 au 24/12. L'usage moyen ne suffit pas à
+      # régler cette part : ce sont les pointes de Node que le plafond dur coupe.
       resources {
-        cpu        = 300
+        cpu        = 1000
         memory     = 1024
         memory_max = 2048
       }
