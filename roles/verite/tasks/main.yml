@@ -219,10 +219,18 @@
   delay: 3
   when: not ansible_check_mode
 
+# La relecture Prometheus (/-/reload) est SYNCHRONE : l'appel ne rend 200 qu'une fois TOUTES les règles rechargées.
+# 285 groupes / 3786 règles (fiches niveaux + SLO Sloth, une par module) = ~56 s mesurées sur la tour (29/12 00:00 ET,
+# charge 7), et plus encore pendant un passage (tour chargée). Le défaut de uri (30 s) coupait donc TOUJOURS la relecture
+# (status -1, « Connection failure: timed out »), seul échec qui faisait rater le play de la tour à CHAQUE passage du
+# réconciliateur (29/12 : tour ok=91 failed=1 sur cette tâche, vps failed=0) : l'apply ne convergeait jamais. timeout
+# généreux (240 s) : la relecture déjà validée (promtool check ci-dessus) a le temps de finir ; au-delà de 4 min c'est un
+# vrai problème et la tâche doit encore échouer (pas de failed_when:false ici, exprès, à la différence d'Alertmanager).
 - name: Prometheus relit les règles fraîchement compilées par Sloth
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ prometheus_port }}/-/reload"
     method: POST
+    timeout: 240
   changed_when: false
   when: not ansible_check_mode
 
