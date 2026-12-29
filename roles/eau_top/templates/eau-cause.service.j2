@@ -15,7 +15,7 @@ TimeoutStartSec=90
 # le rapport de root du rôle atop, écrit UNE fois (creates: /var/lib/empire-swap/vide) : figé depuis le 18/12 11:50 ET.
 ExecStartPost=-/bin/sh -c '/usr/bin/python3 %h/.local/libexec/empire-ia/swap_cause.py --machine {{ inventory_hostname }} > %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf 2>&1 && mv -f %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt.neuf %h/empire-ia/etat/swap_{{ inventory_hostname }}.txt'
 {% if inventory_hostname != 'vps' %}
-# Hors du VPS, le rapport est poussé dans etat/ du VPS (où le connecteur le lit) au même rythme, toutes les 5 min, par la
+# Hors du VPS, le rapport est poussé dans etat/ du VPS (où le connecteur le lit) au même rythme, une fois par heure, par la
 # clé SSH de la tour vers le VPS (rôle ansible_pull_tour : mêmes chemins que host_vars/vps.yml, compte godadmin,
 # « restrict » et from=<tour>, clé d'hôte du VPS seule acceptée), écrit
 # d'abord en .neuf puis renommé. Clé absente ou VPS injoignable : rien (« - »), la recopie de chaque passage reste.
