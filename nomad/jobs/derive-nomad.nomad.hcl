@@ -5,8 +5,11 @@
 #
 # Lecture seule : « nomad job plan » (essai à blanc, ne change rien) sur chaque nomad/jobs/*.hcl du clone du contrôleur
 # (/home/godadmin/.cache/empire-ia-gitops-tour, tenu à jour par le réconciliateur, = branche valide). Classe chaque job :
-#   - dérive : le plan montre un diff (ligne de tête, avant « Scheduler dry-run: », commençant par +/- , + ou - ). Le code
-#     de sortie ne suffit PAS (une modif en place rend rc 0 malgré un diff), d'où la lecture des marqueurs de diff.
+#   - dérive : le plan montre un VRAI changement de feuille avant « Scheduler dry-run: » — une ligne avec « => » (valeur
+#     modifiée) ou commençant par « + » / « - » (champ ajouté/retiré). Le code de sortie ne suffit PAS (une modif en place
+#     rend rc 0 malgré un diff). Les en-têtes « +/- Job / Task Group / Task » SEULS, sans feuille, sont une « modif en place
+#     fantôme » de Nomad (certains jobs — gatus, ntfy, graphiti — l'affichent en permanence, rien ne change même en
+#     -verbose) : PAS une dérive, sinon NomadSpecDerive crierait au loup sans fin.
 #   - non évaluable : rc 255 avec « error updating job summary » (bug du dry-run de Nomad 2.1.1 sur les jobs périodiques
 #     et paramétrés dont le groupe ≠ nom du job, cf #871) ou « Error during plan » — le job tourne, le plan ne sait pas.
 #   - ignoré : backstage et backstage-image dépendent de variables de déploiement (image construite) que ce relevé n'a
@@ -75,7 +78,9 @@ env = dict(os.environ)
 env.pop("NOMAD_TOKEN", None)
 env["NOMAD_VAR_fiches_commit"] = "main"
 env["NOMAD_VAR_app_commit"] = "main"
-marq = re.compile(r"^\s*(\+/-|\+ |- )")
+# Feuille modifiee : « => » (valeur) ou « + »/« - » en tete de ligne. « +/- Job/Task Group/Task » (en-tete) ne matche
+# PAS (apres le « + » vient « / », pas une espace) : une modif en place fantome sans feuille n'est donc pas une derive.
+marq = re.compile(r"=>|^\s*[+-] ")
 drift = []
 ok = nonev = err = ignore = 0
 for f in sorted(glob.glob(REPO + "/*.nomad.hcl")):
@@ -104,7 +109,7 @@ for f in sorted(glob.glob(REPO + "/*.nomad.hcl")):
             err += 1
         continue
     tete = out.split("Scheduler dry-run:")[0]
-    if any(marq.match(l) for l in tete.splitlines()):
+    if any(marq.search(l) for l in tete.splitlines()):
         drift.append(nom)
     else:
         ok += 1
