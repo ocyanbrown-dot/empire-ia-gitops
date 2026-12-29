@@ -149,9 +149,11 @@ groups:
         labels: {etat: brisee}
       - record: empire:sondes:par_etat
         expr: count by (etat) (empire:sonde:etat)
+      # 29/12 (issue #792) : même garde que SondeSansMesure plus bas, un redémarrage de Gatus renvoyait les sondes déjà rouges.
       - alert: SondeGatusRouge
         expr: (gatus_results_endpoint_success == 0) and on(key) empire:sonde:etat{etat="brisee"}
         for: 10m
+        keep_firing_for: 15m
         labels: {severity: ticket, objectif: sondes}
         annotations: {summary: "Sonde Gatus {{ '{{' }} $labels.group {{ '}}' }}/{{ '{{' }} $labels.name {{ '}}' }} rouge depuis 10 min."}
       # 24/12 (issue #706) : une collecte de Gatus ratée ou son redémarrage éteignait l'alerte, puis la renvoyait à Hermes
