@@ -20,6 +20,10 @@
 # Nomad, et seulement là retire le conteneur du compose et masque l'ancienne minuterie de preuve. Échec : l'ancien
 # conteneur est redémarré, rien n'est perdu (il n'a aucune donnée).
 # Pannes connues : docs/erreurs_connues/graphiti_tour.md.
+#
+# NOTE ADOPTION LIVE (fichier de travail, PAS déployé) : ce HCL a été aligné sur le job graphiti VIVANT (Version 16)
+# pour ne garder aucune dérive de resources. Écarts adoptés depuis le dépôt figé au 21/12 : voir les tâches falkordb et
+# graphiti-mcp (right-size CPU/mémoire + cpu_hard_limit=false). L'image/empreinte n'est PAS touchée (déjà identique).
 
 locals {
   # renovate: datasource=docker depName=zepai/knowledge-graph-mcp
@@ -104,8 +108,9 @@ job "graphiti" {
       kill_timeout = "60s"
 
       config {
-        image          = "falkordb/falkordb:${local.graphiti_image_falkordb}"
-        cpu_hard_limit = true
+        image = "falkordb/falkordb:${local.graphiti_image_falkordb}"
+        # Live v16 : plafond CFS dur désactivé sur cette tâche — adopté tel quel (le dépôt figé portait true).
+        cpu_hard_limit = false
         network_mode   = "host"
         # Volume Docker nommé du compose « graphiti » : mêmes données, jamais recréé.
         mount {
@@ -131,10 +136,10 @@ job "graphiti" {
         change_mode = "restart"
       }
 
-      # Même borne que l'ancien compose (1 CPU, 1 Go).
+      # Right-size adopté du live v16 : part CPU 80, mémoire garantie 95 Mo, plafond 1 Go (dépôt figé : 1000/512/1024).
       resources {
-        cpu        = 1000
-        memory     = 512
+        cpu        = 80
+        memory     = 95
         memory_max = 1024
       }
 
@@ -236,9 +241,9 @@ job "graphiti" {
 
       config {
         image = "zepai/knowledge-graph-mcp:${local.graphiti_image_mcp}"
-        # Plafond dur (Ocyan 19/12 03:26Z « respecter les limites ») : le conteneur ne dépasse jamais sa part
-        # resources.cpu, même quand la machine a du CPU libre (quota CFS, option officielle du pilote docker).
-        cpu_hard_limit = true
+        # Live v16 : plafond CFS dur désactivé sur cette tâche — adopté tel quel (le dépôt figé portait true, avec la
+        # note Ocyan 19/12 03:26Z « respecter les limites » ; le live right-sizé ne pose pas de quota CFS dur).
+        cpu_hard_limit = false
         # Réseau de l'hôte, comme l'ancien compose : le serveur joint FalkorDB (127.0.0.1:16379), la passerelle GLM par
         # le tunnel (127.0.0.1:25798) et Ollama de la tour, et n'écoute que sur l'adresse du maillage.
         network_mode = "host"
@@ -288,11 +293,11 @@ job "graphiti" {
         change_mode = "restart"
       }
 
-      # Part de la tour (eau) : même borne mémoire que l'ancien compose (1 Go au plus).
+      # Right-size adopté du live v16 : part CPU 80, mémoire garantie 345 Mo, plafond 2 Go (dépôt figé : 500/512/1024).
       resources {
-        cpu        = 500
-        memory     = 512
-        memory_max = 1024
+        cpu        = 80
+        memory     = 345
+        memory_max = 2048
       }
 
       logs {

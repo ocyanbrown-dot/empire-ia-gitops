@@ -145,8 +145,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
-        memory     = 160
+        cpu        = 120
+        memory     = 64
         memory_max = 640
       }
       logs {
@@ -168,8 +168,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
-        memory     = 128
+        cpu        = 120
+        memory     = 48
         memory_max = 512
       }
       logs {
@@ -192,7 +192,7 @@ job "stackstorm" {
       }
       resources {
         cpu        = 60
-        memory     = 64
+        memory     = 40
         memory_max = 192
       }
       logs {
@@ -224,8 +224,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu    = 100
-        memory = 128
+        cpu    = 60
+        memory = 48
       }
       logs {
         max_files     = 2
@@ -285,8 +285,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 150
-        memory     = 112
+        cpu        = 90
+        memory     = 40
         memory_max = 448
       }
       logs {
@@ -326,8 +326,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 80
-        memory     = 80
+        cpu        = 60
+        memory     = 40
         memory_max = 256
       }
       logs {
@@ -361,8 +361,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 80
-        memory     = 80
+        cpu        = 60
+        memory     = 40
         memory_max = 256
       }
       logs {
@@ -396,8 +396,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 150
-        memory     = 96
+        cpu        = 90
+        memory     = 40
         memory_max = 288
       }
       logs {
@@ -437,8 +437,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 200
-        memory     = 112
+        cpu        = 120
+        memory     = 48
         memory_max = 352
       }
       logs {
@@ -503,8 +503,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 500
-        memory     = 128
+        cpu        = 300
+        memory     = 48
         memory_max = 512
       }
       logs {
@@ -538,8 +538,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 100
-        memory     = 96
+        cpu        = 60
+        memory     = 40
         memory_max = 288
       }
       logs {
@@ -597,8 +597,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 120
-        memory     = 112
+        cpu        = 72
+        memory     = 40
         memory_max = 320
       }
       logs {
@@ -632,8 +632,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 80
-        memory     = 80
+        cpu        = 60
+        memory     = 40
         memory_max = 256
       }
       logs {
@@ -667,8 +667,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 80
-        memory     = 80
+        cpu        = 60
+        memory     = 40
         memory_max = 256
       }
       logs {
@@ -702,8 +702,8 @@ job "stackstorm" {
         }
       }
       resources {
-        cpu        = 80
-        memory     = 80
+        cpu        = 60
+        memory     = 40
         memory_max = 256
       }
       logs {
@@ -732,8 +732,8 @@ job "stackstorm" {
         ST2WEB_HTTPS   = "0"
       }
       resources {
-        cpu        = 40
-        memory     = 48
+        cpu        = 60
+        memory     = 40
         memory_max = 192
       }
       logs {
