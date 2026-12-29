@@ -10,6 +10,9 @@
 #     rend rc 0 malgré un diff). Les en-têtes « +/- Job / Task Group / Task » SEULS, sans feuille, sont une « modif en place
 #     fantôme » de Nomad (certains jobs — gatus, ntfy, graphiti — l'affichent en permanence, rien ne change même en
 #     -verbose) : PAS une dérive, sinon NomadSpecDerive crierait au loup sans fin.
+#   - absent : le plan ajoute le job entier (« + Job: ») et c'est un batch ni périodique ni paramétré. Il a fini son travail,
+#     puis Nomad l'a nettoyé : rien ne tourne, donc rien ne diffère. Compté à part, pas en dérive (honcho-mcp-image, 29/12).
+#     Un service, un job system ou un périodique absent reste une dérive.
 #   - non évaluable : rc 255 avec « error updating job summary » (bug du dry-run de Nomad 2.1.1 sur les jobs périodiques
 #     et paramétrés dont le groupe ≠ nom du job, cf #871) ou « Error during plan » — le job tourne, le plan ne sait pas.
 #   - ignoré : backstage et backstage-image dépendent de variables de déploiement (image construite) que ce relevé n'a
@@ -81,7 +84,12 @@ env["NOMAD_VAR_app_commit"] = "main"
 # Feuille modifiee : « => » (valeur) ou « + »/« - » en tete de ligne. « +/- Job/Task Group/Task » (en-tete) ne matche
 # PAS (apres le « + » vient « / », pas une espace) : une modif en place fantome sans feuille n'est donc pas une derive.
 marq = re.compile(r"=>|^\s*[+-] ")
+# Job entier ajoute : Nomad ne le connait plus. Normal pour un batch ponctuel fini puis nettoye, pas pour les autres.
+ajoute = re.compile(r"^\s*\+ Job: ", re.M)
+batch = re.compile(rb'^\s*type\s*=\s*"batch"', re.M)
+repete = re.compile(rb"^\s*(periodic|parameterized)\s*\{", re.M)
 drift = []
+absent = []
 ok = nonev = err = ignore = 0
 for f in sorted(glob.glob(REPO + "/*.nomad.hcl")):
     nom = os.path.basename(f)[:-len(".nomad.hcl")]
@@ -109,7 +117,9 @@ for f in sorted(glob.glob(REPO + "/*.nomad.hcl")):
             err += 1
         continue
     tete = out.split("Scheduler dry-run:")[0]
-    if any(marq.search(l) for l in tete.splitlines()):
+    if ajoute.search(tete) and batch.search(spec) and not repete.search(spec):
+        absent.append(nom)
+    elif any(marq.search(l) for l in tete.splitlines()):
         drift.append(nom)
     else:
         ok += 1
@@ -121,6 +131,7 @@ for nom in sorted(drift):
 for nom, h, v in [
     ("empire_nomad_derive_total", "Nombre de jobs Nomad en derive (live != depot)", len(drift)),
     ("empire_nomad_derive_ok", "Jobs Nomad sans derive", ok),
+    ("empire_nomad_derive_absent", "Jobs batch ponctuels finis puis nettoyes par Nomad (pas une derive)", len(absent)),
     ("empire_nomad_derive_non_eval", "Jobs non evaluables (bug dry-run Nomad periodique/parametre, cf 871)", nonev),
     ("empire_nomad_derive_erreur", "Jobs dont le plan a echoue pour une autre raison", err),
     ("empire_nomad_derive_ignore", "Jobs exclus (variables de deploiement: backstage, backstage-image)", ignore),
@@ -143,8 +154,8 @@ except Exception:
     except Exception:
         pass
     raise
-print("derive: total=%d ok=%d non_eval=%d err=%d ignore=%d drift=%s"
-      % (len(drift), ok, nonev, err, ignore, ",".join(sorted(drift))))
+print("derive: total=%d ok=%d absent=%s non_eval=%d err=%d ignore=%d drift=%s"
+      % (len(drift), ok, ",".join(absent), nonev, err, ignore, ",".join(sorted(drift))))
 EOP
       }
 
