@@ -38,3 +38,17 @@ def test_le_texte_garde_est_le_meme_pour_chaque_forme_d_entree():
     data = [{"id": str(i), "input": e} for i, e in enumerate(entrees)]
     obs, _ = m.generations("d", "f", ENV, lambda u, e, t: (200, {"data": data}), "http://lf")
     assert [m.texte_entree(o) for o in obs] == [m.texte_entree(o) for o in data]
+
+
+def test_le_texte_garde_est_borne_a_ce_que_les_vecteurs_lisent():
+    """29/12 16:31Z : après #895, le passage réussi montait encore à 3 081 Mo au regroupement, plafond 3 072. Le texte
+    entier restait en mémoire alors que les vecteurs n'en lisent que CARACTERES_MAX. Rouge sur main."""
+    m = charger()
+    long = "début " + "x" * 200000
+    formes = [long, [{"role": "user", "content": long}], {"messages": [{"role": "user", "content": long}]}]
+    data = [{"id": str(i), "input": e} for i, e in enumerate(formes)]
+    obs, _ = m.generations("d", "f", ENV, lambda u, e, t: (200, {"data": data}), "http://lf")
+    textes = [m.texte_entree(o) for o in obs]
+    assert [len(t) for t in textes] == [m.CARACTERES_MAX] * 3
+    # Même vecteur qu'avec le texte entier : le cache et les groupes ne changent pas.
+    assert [m.cle_vecteur(t) for t in textes] == [m.cle_vecteur(m.texte_entree(o)) for o in data]
