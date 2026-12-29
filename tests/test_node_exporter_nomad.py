@@ -111,12 +111,12 @@ def test_binaire_garde_pour_les_clients_sans_docker():
 
 
 def test_groupes_memes_adresses_et_meme_port():
-    for nom in ("docker", "docker_cpu_lent", "binaire"):
+    for nom in ("docker", "docker_cpu_lent", "docker_tour", "binaire"):
         g = groupe(nom)
         assert "static = 9100" in g
         assert 'address  = "${meta.maillage_ip}"' in g
     t = job()
-    assert t.count("args = local.node_exporter_args") + t.count("local.node_exporter_args)") == 3
+    assert t.count("args = local.node_exporter_args") + t.count("local.node_exporter_args)") == 4
 
 
 def test_udev_de_la_machine():
@@ -152,3 +152,18 @@ def test_processeur_lent_a_sa_propre_part():
     assert "cpu_hard_limit = true" in lent
     assert int(re.search(r"(?m)^\s*cpu\s*=\s*(\d+)", lent).group(1)) >= 600
     assert int(re.search(r"(?m)^\s*cpu\s*=\s*(\d+)", normal).group(1)) == 100
+
+
+def test_tour_a_sa_part_et_ignore_les_montages_nomad():
+    """#797 : à 100 MHz et 128 Mo, tué par manque de mémoire et plus de 25 s par collecte (29/12)."""
+    tour, normal = groupe("docker_tour"), groupe("docker")
+    modele = "Intel(R) Core(TM) i5-3470 CPU @ 3.20GHz"
+    assert modele in tour and '"!="' not in tour
+    assert re.search(r'operator\s*=\s*"!="\s*\n\s*value\s*=\s*"' + re.escape(modele), normal)
+    assert "cpu_hard_limit = true" in tour
+    assert int(re.search(r"(?m)^\s*cpu\s*=\s*(\d+)", tour).group(1)) >= 600
+    assert int(re.search(r"(?m)^\s*memory_max\s*=\s*(\d+)", tour).group(1)) >= 256
+    motif = re.search(r"--collector\.filesystem\.mount-points-exclude=([^\"]+)", tour).group(1)
+    assert re.search(motif, "/opt/nomad/data/alloc/abc/commande/secrets")
+    for garde in ("/", "/boot", "/mnt/hdd", "/opt/nomad/data"):
+        assert not re.search(motif, garde)
