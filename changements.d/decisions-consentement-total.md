@@ -1,0 +1,6 @@
+### [D-43] consentement total et permanent, inscrit dans les décisions (#238)
+
+- FOCUS point 4 (la charte des statuts : personne ne dit « en service » à la main ; le corollaire « une seule réalité » — aucun état ni compte écrit à la main — devient une décision citée, lue par chaque session).
+- Ocyan 28/12 : « Je te le donne. Tu dois arrêter de dire que tu n'as pas mon approbation quand je t'ai dit que tu l'as pour toujours pour tout ce qu'il faut » et « il faut tuer et supprimer pour de bon tout ce qui contredit, tout ce qui peut être périmé ». [D-43] précise [D-37] : appliquer, changer, supprimer (config, infrastructure, modules, texte périmé ou contradictoire) et durcir la CI sont consentis sans redemander ; « effacer pour de bon » de [D-37] ne vise plus que les données et les sauvegardes ; les seules limites qui restent sont données/sauvegardes, les services TABOU (Hermes, GLM, traefik, claude-rc) et les gestes personnels de [D-37].
+- Abolit le réflexe-frein : inventer une catégorie réservée (« gouvernance », « c'est en ton nom ») pour dire « je n'ai pas ton OK » hors de ces limites est désormais interdit.
+- Portée : lu par chaque session au démarrage (CLAUDE.md, `git show origin/main:docs/DECISIONS.md`), donc la règle tient pour toutes les sessions.
