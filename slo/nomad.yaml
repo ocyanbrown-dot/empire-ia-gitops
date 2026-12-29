@@ -36,6 +36,9 @@ slos:
           severity: ticket
   # Module 290, trois serveurs : le cluster tolère la perte d'un serveur (tolérance d'Autopilot au moins 1, publiée par
   # le chef seulement). Erreur = part des minutes où la tolérance est sous 1 (ou aucun chef pour la publier).
+  # Le chef publie le résumé de tous les jobs ; un seul suffit à prouver qu'il y a un chef. Lire celui de
+  # verite-prometheus au lieu de tous : 2,27 s -> 0,012 s sur 3 jours, même résultat (#836). Si ce job change de nom,
+  # changer le nom ici aussi, sinon l'objectif passe au rouge à tort.
   - name: nomad-quorum
     objective: 99.0
     description: >-
@@ -46,7 +49,7 @@ slos:
         error_ratio_query: >-
           1 - avg_over_time((
             (count(nomad_raft_appliedIndex) >= bool 4)
-            * on() (count(nomad_nomad_job_summary_running) > bool 0)
+            * on() (count(nomad_nomad_job_summary_running{exported_job="verite-prometheus"}) > bool 0)
           )[{{.window}}:1m])
     alerting:
       name: SloBudgetNomadQuorum
