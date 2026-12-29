@@ -86,11 +86,12 @@ def test_options_unites_systemd_et_cout_bas():
     assert coupees == DEFAUT_CADVISOR | AJOUTS
     for m in AJOUTS:  # chaque coupure ajoutée a sa raison écrite
         assert re.search(r"(?m)^\s*# - %s :" % m, t), m
-    assert t.count("args = local.cadvisor_args") == 1 and "local.cadvisor_args)" in t  # les deux groupes
+    # les trois groupes : docker, docker_vps et binaire
+    assert t.count("args = local.cadvisor_args") == 2 and "local.cadvisor_args)" in t
 
 
 def test_service_trouve_par_prometheus_avec_sa_machine():
-    for g in ("docker", "binaire"):
+    for g in ("docker", "docker_vps", "binaire"):
         assert 'tags     = ["verite", "prometheus", "machine=${node.unique.name}"]' in groupe(g)
         assert 'address  = "${meta.maillage_ip}"' in groupe(g)
     p = lire("roles", "verite", "templates", "prometheus.yml.j2")
