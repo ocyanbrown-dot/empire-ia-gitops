@@ -138,6 +138,14 @@ def pousser_post(url, entetes):
     urllib.request.urlopen(urllib.request.Request(url, method="POST", headers=entetes), timeout=10).read()
 
 
+def alleger(o):
+    """Ce que le flux utilise d'une génération : son texte, son nom, son modèle. Gardées entières (consigne système,
+    sortie, métadonnées), 9 849 générations prenaient environ 1,7 Go et le noyau a tué le flux à 3 072 Mo (29/12)."""
+    garde = {k: o[k] for k in ("id", "name", "providedModelName", "model") if k in o}
+    garde["input"] = texte_entree(o)
+    return garde
+
+
 def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
     """-> (générations, cause ou None). API officielle Observations v2 de Langfuse, même lecture que
     appels_repetes.generations() ; clés du projet par l'environnement du worker (variable Nomad, jamais dans Git)."""
@@ -175,7 +183,7 @@ def generations(depuis, jusqua, env, lire=None, base=LANGFUSE, machine=None):
         if d is None:
             continue
         refus, page = 0, page + 1
-        tout += d.get("data") or []
+        tout += [alleger(o) for o in d.get("data") or []]
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:
             return tout, None
