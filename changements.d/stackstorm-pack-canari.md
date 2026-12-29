@@ -22,3 +22,9 @@ clé `St2-Api-Key` est hors Git : variable Nomad `nomad/jobs/canari-stackstorm`.
 Le capteur `roles/stackstorm_pack/files/empire/sensors/geste_nats.py` est repris byte-identique du pack déjà en
 production (aucune ligne modifiée) : **Comportement inchangé** — c'est le même fichier qui tourne déjà, mis sous
 version au lieu d'être réécrit. La couverture Molecule joue le rôle sur un no-op (le runner n'est pas la tour).
+
+Au passage, le garde-fou `[R-28]` de `barrieres.yml` (lecture complète cachée d'ansible-lint) exemptait `site.yml`
+seul : les playbooks de Molecule (`converge.yml`/`verify.yml`/`prepare.yml`) référencent eux aussi TOUS les rôles, donc
+les linter en suivant les rôles lit tout le dépôt (faux positif, comme `site.yml`). Ils se lisent désormais comme
+`site.yml` (`--exclude roles --exclude taches`, hors du compte du garde-fou) ; les rôles qu'ils appellent se vérifient
+toujours eux-mêmes quand ils sont touchés. Le garde reste entier pour les cibles rôles/taches (aucune lecture affaiblie).
