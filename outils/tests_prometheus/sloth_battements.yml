@@ -1,0 +1,61 @@
+# Module 55 battements Gatus : requête de slo/battements.yaml, fenêtre de 5 min. Les règles générées par Sloth ne sont pas
+# chargées : leur fenêtre de 3 jours dépasse la limite d'échantillons de promtool. tests/test_slo_battements.py vérifie que
+# la requête ci-dessous est celle de l'objectif. Erreur = part du temps sans aucun résultat du témoin depuis 30 min.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  # Gatus rechargé à 41 min : la série renaît à 45 min et vaut toujours 1, donc increase() ne voit rien. Le témoin a
+  # pourtant produit un résultat : aucune erreur.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gatus",instance="g",machine="vps"}'
+        values: '1x90'
+      - series: 'gatus_results_total{job="gatus",instance="g",name="canari-battement-manque",success="true"}'
+        values: '1x40 _x4 1x60'
+    promql_expr_test:
+      - expr: >-
+          ((sum(count_over_time(vector(1)[5m:30s]))) -
+          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque"}[30m])) > 0
+          or count(count_over_time(gatus_results_total{name="canari-battement-manque"}[30m])
+          < on(instance) group_left() sum_over_time(up{job="gatus"}[30m])) > 0)[5m:30s])) or on() vector(0)))
+          / (sum(count_over_time(vector(1)[5m:30s])))
+        eval_time: 72m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+  # Gatus répond, sans rechargement, et le témoin ne produit plus rien : erreur totale.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gatus",instance="g",machine="vps"}'
+        values: '1x90'
+      - series: 'gatus_results_total{job="gatus",instance="g",name="canari-battement-manque",success="true"}'
+        values: '1x90'
+    promql_expr_test:
+      - expr: >-
+          ((sum(count_over_time(vector(1)[5m:30s]))) -
+          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque"}[30m])) > 0
+          or count(count_over_time(gatus_results_total{name="canari-battement-manque"}[30m])
+          < on(instance) group_left() sum_over_time(up{job="gatus"}[30m])) > 0)[5m:30s])) or on() vector(0)))
+          / (sum(count_over_time(vector(1)[5m:30s])))
+        eval_time: 72m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+  # Gatus tombé à 41 min (28/12 au soir) : erreur totale une fois les 30 min passées.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gatus",instance="g",machine="vps"}'
+        values: '1x40 0x50'
+      - series: 'gatus_results_total{job="gatus",instance="g",name="canari-battement-manque",success="true"}'
+        values: '1x40'
+    promql_expr_test:
+      - expr: >-
+          ((sum(count_over_time(vector(1)[5m:30s]))) -
+          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque"}[30m])) > 0
+          or count(count_over_time(gatus_results_total{name="canari-battement-manque"}[30m])
+          < on(instance) group_left() sum_over_time(up{job="gatus"}[30m])) > 0)[5m:30s])) or on() vector(0)))
+          / (sum(count_over_time(vector(1)[5m:30s])))
+        eval_time: 80m
+        exp_samples:
+          - labels: '{}'
+            value: 1
