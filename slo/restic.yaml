@@ -5,6 +5,10 @@
 # montre un instantané de la tour daté d'après le début du passage — donc une copie chiffrée, relue et datée chaque
 # jour. Erreur = part du temps où la sonde est rouge (pas d'instantané neuf en 26 h, ou une étape en échec).
 # Sonde VERTE au live 24/12 (group=sauvegarde). Sonde absente = série vide = objectif illisible (règle 3).
+# 29/12 (#706) : last_over_time[26h]. Gatus ne publie un battement externe qu'après un envoi ; à chaque redémarrage la
+# série disparaît jusqu'à la sauvegarde suivante (un envoi par jour). Sauvegarde réussie le 28/12 à 09:21Z, Gatus
+# redémarré à 14:01Z : objectif illisible sans panne. Le dernier résultat lu vaut donc 26 h, la durée du heartbeat ;
+# au-delà, la série disparaît et l'objectif redevient illisible.
 version: prometheus/v1
 service: restic
 labels:
@@ -19,7 +23,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"sauvegarde-restic"}))[{{.window}}:1m])
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"sauvegarde-restic"}[26h])))[{{.window}}:1m])
     alerting:
       name: SloBudgetResticTravail
       labels:
