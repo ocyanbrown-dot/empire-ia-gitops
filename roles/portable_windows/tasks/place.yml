@@ -8,8 +8,20 @@
 # SEULE : elle ne doit JAMAIS faire échouer tout le passage du réconciliateur (sinon un portable lent coupe la
 # convergence dépôt→live des autres machines, qui ont pourtant fini). Le mot-clé « timeout: » d'Ansible coupe la tâche
 # par une erreur fatale que « failed_when: false » NE rattrape PAS — seul un block/rescue l'attrape. On enveloppe donc
-# le relevé : s'il dépasse le délai, on note « non terminé » dans etat et le passage continue (réessai au prochain tour).
+# le relevé : s'il dépasse le délai, on note « non terminé » dans etat et le passage continue (réessai 24 h plus tard).
+#
+# 29/12 (#876) : le relevé tenait le verrou du passage de 12 à 15 min à chaque commit, slo-ansible-pull restait rouge.
+# Il se fait donc au plus une fois par 24 h, abouti ou non (âge de portable_place.txt sur le VPS).
+- name: Âge du dernier relevé de place (lecture seule)
+  ansible.builtin.stat:
+    path: "{{ portable_place_etat }}"
+  register: portable_place_releve
+  delegate_to: vps
+
 - name: Relevé de la place du disque C du portable (lecture seule, ne bloque jamais le passage)
+  when: >-
+    not portable_place_releve.stat.exists
+    or (now().timestamp() - portable_place_releve.stat.mtime) > portable_place_age_max_s
   block:
     - name: Place sur le disque C du portable, dossier par dossier (lecture seule)
       ansible.windows.win_powershell:
@@ -62,7 +74,8 @@
       ansible.builtin.copy:
         content: >-
           relevé de la place du disque C non terminé dans le délai imparti —
-          mesure en lecture seule (robocopy /S + DISM) trop longue sur ce portable, réessai au prochain passage
+          mesure en lecture seule (robocopy /S + DISM) trop longue sur ce portable, essai du
+          {{ now(utc=true).strftime('%Y-%m-%d %H:%M:%SZ') }}, réessai 24 h plus tard
         dest: "{{ portable_place_etat }}"
         mode: "0644"
       delegate_to: vps

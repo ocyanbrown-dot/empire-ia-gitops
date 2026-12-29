@@ -137,3 +137,5 @@ portable_nettoyage_wsl_fichier: /var/lib/empire-ia/nettoyage_portable_linux.txt
 # Inventaire de la place du portable (Ocyan 19/12 16:22Z : « voir qu'est-ce qui prend bcq de place pour que docker le
 # plus confortable possible »), lu de l'extérieur.
 portable_place_etat: "/home/{{ utilisateur }}/empire-ia/etat/portable_place.txt"
+# Le relevé dure 12 à 15 min et bloque le passage : au plus une fois par 24 h (29/12, #876).
+portable_place_age_max_s: 86400
