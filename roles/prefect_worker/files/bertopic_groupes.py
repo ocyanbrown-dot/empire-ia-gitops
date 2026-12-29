@@ -49,7 +49,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
@@ -67,6 +67,8 @@ NOM_NOMAD = "bertopic-groupes-nomad"
 FILE_NOMAD = "tour"
 ENTREE_DEPOT = "roles/prefect_worker/files/bertopic_groupes.py:bertopic_groupes"
 INTERVALLE_S = 3600
+# Ancre fixe (29/12) : sans elle, chaque redéploiement du rôle repousse le passage suivant d'une heure (#755).
+ANCRE = datetime(2026, 1, 1, 0, 27, tzinfo=timezone.utc)
 ETIQUETTES = ["reprise"]
 PREMIERE = "1"
 JOURS = 7
@@ -507,9 +509,11 @@ def deployer_nomad(a):
         raise SystemExit("Prefect introuvable dans ce Python")
     from prefect.deployments import run_deployment
     from prefect.runner.storage import GitRepository
+    from prefect.schedules import Interval
     p = plan_nomad(a)
     f = flow.from_source(source=GitRepository(url=p["depot"], branch=p["branche"]), entrypoint=p["entree"])
-    ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"], interval=p["intervalle"],
+    ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"],
+                     schedule=Interval(p["intervalle"], anchor_date=ANCRE),
                      concurrency_limit=p["concurrence"], tags=p["etiquettes"], job_variables=p["variables"],
                      print_next_steps=False, ignore_warnings=True)
     run = run_deployment(name="%s/%s" % (NOM_FLUX, p["nom"]), timeout=0, idempotency_key=p["premiere_cle"])

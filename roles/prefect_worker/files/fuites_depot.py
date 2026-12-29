@@ -46,7 +46,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 DEPOT = "https://github.com/ocyanbrown-dot/empire-ia-gitops.git"
 NOM_FLUX = "fuites-depot"
@@ -57,6 +57,8 @@ PART_CPU = 0.85
 NOM_NOMAD = "fuites-depot-nomad"
 FILE_NOMAD = "nomad"
 INTERVALLE_NOMAD_S = 86400
+# Ancre fixe (29/12) : sans elle, chaque redéploiement du rôle repousse le passage suivant (#755).
+ANCRE = datetime(2026, 1, 1, 10, 47, tzinfo=timezone.utc)
 BRANCHE = "valide"
 ENTREE_DEPOT = "roles/prefect_worker/files/fuites_depot.py:fuites_depot"
 # Changée quand une nouvelle première exécution doit être lancée (clé d'idempotence de Prefect).
@@ -275,6 +277,7 @@ def variables_job(a):
 def deployer(a):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
+    from prefect.schedules import Interval
     if a.depot:
         # File portable (19/12) : code tiré du dépôt comme fuites-depot-nomad, aucun chemin du portable Windows.
         from prefect.runner.storage import GitRepository
@@ -285,8 +288,8 @@ def deployer(a):
             raise SystemExit("fuites_depot.py absent de %s" % dossier)
         f = flow.from_source(source=dossier, entrypoint=ENTREE)
     ident = f.deploy(name="%s-%s" % (NOM_FLUX, a.file), work_pool_name=a.pool, work_queue_name=a.file,
-                     interval=INTERVALLE_S, job_variables=variables_job(a), tags=ETIQUETTES, print_next_steps=False,
-                     ignore_warnings=True)
+                     schedule=Interval(INTERVALLE_S, anchor_date=ANCRE), job_variables=variables_job(a),
+                     tags=ETIQUETTES, print_next_steps=False, ignore_warnings=True)
     print("SECRETS_DEPLOI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (
         NOM_FLUX, NOM_FLUX, a.file, ident, a.pool, a.file, INTERVALLE_S))
 
@@ -303,9 +306,11 @@ def deployer_nomad(a):
         raise SystemExit("Prefect introuvable dans ce Python")
     from prefect.deployments import run_deployment
     from prefect.runner.storage import GitRepository
+    from prefect.schedules import Interval
     p = plan_nomad(a)
     f = flow.from_source(source=GitRepository(url=p["depot"], branch=p["branche"]), entrypoint=p["entree"])
-    ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"], interval=p["intervalle"],
+    ident = f.deploy(name=p["nom"], work_pool_name=p["pool"], work_queue_name=p["file"],
+                     schedule=Interval(p["intervalle"], anchor_date=ANCRE),
                      concurrency_limit=p["concurrence"], tags=p["etiquettes"], print_next_steps=False,
                      ignore_warnings=True)
     # Première exécution tout de suite, une seule fois (même clé = même exécution), puis une fois par jour.
