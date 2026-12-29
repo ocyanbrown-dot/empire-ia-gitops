@@ -85,7 +85,15 @@ endpoints:
     interval: 15m
     conditions: ["[STATUS] == 200", "[BODY].total_count > 0", "[BODY].workflow_runs[0].conclusion == success"]
 {% endfor %}
+  # Module 124 Docker Engine : sonde au corps lue dans Prometheus (dockerd actif partout + >=1 conteneur/machine via cAdvisor).
+  - name: docker-conteneurs-attendus
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query=%28count%28node_systemd_unit_state%7Bname%3D%22docker.service%22%2Cstate%3D%22active%22%2Cmachine%3D~%22tour%7Cvps%22%7D%20%3D%3D%201%29%20%3D%3D%20bool%202%29%20%2A%20on%28%29%20%28count%28node_systemd_unit_state%7Bname%3D%22docker.service%22%2Cstate%3D%22active%22%7D%20%3D%3D%201%29%20%3D%3D%20bool%20count%28node_systemd_unit_state%7Bname%3D%22docker.service%22%2Cstate%3D%22active%22%7D%29%29%20%2A%20on%28%29%20%28count%28count%20by%20%28machine%29%20%28container_last_seen%7Bjob%3D%22cadvisor%22%2Cname%21%3D%22%22%7D%29%29%20%3E%3D%20bool%20count%28node_systemd_unit_state%7Bname%3D%22docker.service%22%2Cstate%3D%22active%22%7D%29%29"
+    interval: 5m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
 external-endpoints:
+  # Module 112, osquery : battement du job Nomad canari-osquery.
+  - {name: osquery-canari, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 158, Conftest : battement du job Nomad canari-conftest (toutes les 6 h, heure de Toronto). success=true
   # seulement si Conftest refuse les deux témoins fautifs de main (statut écrit à la main et fiche incomplète ; option
   # éteinte sans décision d'Ocyan) avec le texte du refus lu ; sinon rouge tout de suite avec la raison. 7 h sans
