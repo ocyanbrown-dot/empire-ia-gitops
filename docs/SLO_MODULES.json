@@ -13071,10 +13071,10 @@
    "cle_sonde": "healthchecks",
    "type": "garde",
    "objectif": "100 % des silences canari alertés en moins de 3 min, et chaque battement attendu reçu chaque minute.",
-   "sli_requete": "Prometheus de la tour : hc_check_up de l'export Prometheus du projet healthchecks, pour les checks gatus, relais et ntfy ; sonde à poser : canari-healthchecks : lit l'API healthchecks (/api/v3/checks/) et vérifie que le check canari est passé à down puis revenu.",
+   "sli_requete": "Prometheus de la tour : empire_healthchecks_canari_ok, écrit chaque heure par le job Nomad canari-healthchecks (raw_exec, tour) qui laisse un check sans ping 3 min puis vérifie via l'API healthchecks (/api/v3/checks/) que le check est passé à « down » ET qu'une alerte (webhook) est partie ; le SLO healthchecks-silences-alertees (slo/healthchecks.yaml) mesure la part des cycles réussis sur empire_healthchecks_canari_cycles_total et _echecs_total.",
    "slo_seuil": "100 % des canaris alertés < 3 min",
    "fenetre": "24 h glissantes, canari toutes les heures",
-   "verificateur": "Prometheus de la tour lu par Gatus, sonde externe canari-healthchecks",
+   "verificateur": "Prometheus de la tour (empire_healthchecks_canari_ok, textfile node_exporter), produit par le canari canari-healthchecks lancé de la tour.",
    "canari": "un check canari laissé sans ping pendant 3 min chaque heure ; healthchecks doit passer à down et alerter, puis revenir",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -13087,23 +13087,28 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-healthchecks\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})"
+     "promql": "count(empire_healthchecks_canari_ok == 1)",
+     "source": "count(empire_healthchecks_canari_ok)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})"
+     "promql": "count(empire_healthchecks_canari_ok == 1)",
+     "source": "count(empire_healthchecks_canari_ok)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})"
+     "promql": "count(empire_healthchecks_canari_ok == 1)",
+     "source": "count(empire_healthchecks_canari_ok)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-healthchecks"
+     "sloth": [
+      [
+       "healthchecks",
+       "healthchecks-silences-alertees"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-healthchecks\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-healthchecks\"})",
+     "promql": "count((max_over_time(empire_healthchecks_canari_ok[1h]) == 1))",
+     "source": "count(empire_healthchecks_canari_ok)",
      "copies": 1
     },
     "remontee": "1h"

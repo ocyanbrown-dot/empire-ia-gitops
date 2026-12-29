@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte : docs/SLO_MODULES.json,
+# module 346 healthchecks (veilleur dead-man's-switch, décidé par Ocyan 16/12 21:03Z). Déclaré dans roles/verite (verite_slo).
+version: prometheus/v1
+service: healthchecks
+labels:
+  proprietaire: ocyan
+slos:
+  # Charte, niveau 5 condition b : le travail. Le travail du veilleur, c'est qu'un silence déclenche bien une alerte.
+  # Le job canari-healthchecks (toutes les heures, tour) laisse un check sans ping 3 min et vérifie via l'API que le check
+  # est passé à DOWN ET qu'une alerte (webhook) est partie. Il tient deux compteurs monotones (node_exporter textfile) :
+  # cycles_total = tous les cycles, echecs_total = cycles où le flip DOWN ou l'alerte a manqué. Erreur = cycle raté.
+  - name: healthchecks-silences-alertees
+    objective: 99.0
+    description: >-
+      Part des cycles canari où un silence de 3 min a bien fait passer le check à « down » et déclenché l'alerte
+      (webhook) en moins de 3 min ; erreur = cycle où le passage à down ou l'alerte a manqué.
+    sli:
+      events:
+        error_query: sum(increase(empire_healthchecks_canari_echecs_total[{{.window}}]))
+        total_query: sum(increase(empire_healthchecks_canari_cycles_total[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetHealthchecksSilencesAlertees
+      labels:
+        objectif: healthchecks
+      annotations:
+        summary: 'SLO healthchecks : des silences canari ne sont plus détectés ou alertés dans les temps par le veilleur.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
