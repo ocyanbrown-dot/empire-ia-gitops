@@ -16,3 +16,6 @@ exclude_paths:
   - slo/
   # outils/tests_prometheus/ : tests unitaires promtool (rule_files/tests/exp_alerts), joués par promtool, pas Ansible.
   - outils/tests_prometheus/
+  # roles/stackstorm_pack/files/empire/ : contenu du pack StackStorm (règles, actions, capteur) vendorisé byte-identique
+  # du pack live, lu par st2 (pas des fichiers Ansible) ; jamais reformaté, sinon il diverge du pack en production.
+  - roles/stackstorm_pack/files/empire/

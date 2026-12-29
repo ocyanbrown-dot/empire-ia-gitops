@@ -1,0 +1,17 @@
+---
+name: disque
+pack: empire
+description: Webhook empire.disque {machine, pct_used, libre_go} (>= 85 % utilise, envoye par scripts/conscience_disque.py) -> nettoyer_disque
+enabled: true
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: empire.disque
+criteria:
+  trigger.body.machine:
+    type: matchregex
+    pattern: '^(vps|tour|portable)$'
+action:
+  ref: empire.nettoyer_disque
+  parameters:
+    cmd: "NETTOYER_DISQUE_{{ trigger.body.machine | upper }}{{ '_ASEC' if trigger.body.a_sec else '' }}"

@@ -38,5 +38,6 @@ roles/repartiteur/files/capteur_hors_nomad.py
 roles/repartiteur/files/poser_hook.py
 roles/repartiteur/files/route_nomad.py
 roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
+roles/stackstorm_pack/files/empire/sensors/geste_nats.py
 roles/verite/files/automations_prefect.py
 roles/verite/files/gatus_fonctions.py

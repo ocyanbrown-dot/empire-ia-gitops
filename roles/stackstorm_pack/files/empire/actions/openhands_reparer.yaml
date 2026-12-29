@@ -1,0 +1,27 @@
+---
+name: openhands_reparer
+pack: empire
+description: Appelle le reparateur OpenHands (headless, conteneur openhands-reparateur de la tour) pour une alerte sans runbook connu
+runner_type: http-request
+enabled: true
+parameters:
+  url:
+    type: string
+    default: http://10.77.0.5:8765/reparer
+    immutable: true
+  method:
+    type: string
+    default: POST
+    immutable: true
+  headers:
+    type: object
+    default:
+      Content-Type: application/json
+    immutable: true
+  timeout:
+    type: integer
+    default: 330
+    immutable: true
+  body:
+    type: string
+    required: true

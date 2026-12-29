@@ -1,0 +1,15 @@
+---
+# Enregistre le contenu du pack (règles, actions, capteurs) dans la base de StackStorm. Change-only : notifié seulement
+# quand la copie a changé un fichier (1er déploiement : le nouveau rules/canari.yaml). Le conteneur st2actionrunner porte
+# l'ID d'alloc Nomad dans son nom -> découverte dynamique par « docker ps -q ». godadmin est dans le groupe docker
+# (aucun sudo). st2ctl reload --register-all relit tous les packs (idempotent).
+- name: Enregistrer le pack empire dans StackStorm
+  ansible.builtin.shell: |
+    set -o pipefail
+    c=$(docker ps -q --filter name=st2actionrunner | head -1)
+    if [ -z "$c" ]; then echo "st2actionrunner absent (job stackstorm non placé) : enregistrement reporté"; exit 0; fi
+    docker exec "$c" st2ctl reload --register-all
+  args:
+    executable: /bin/bash
+  changed_when: true
+  when: inventory_hostname == 'tour' and not ansible_check_mode

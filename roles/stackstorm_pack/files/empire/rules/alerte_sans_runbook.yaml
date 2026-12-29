@@ -1,0 +1,17 @@
+---
+name: alerte_sans_runbook
+pack: empire
+description: Webhook empire.alerte {alerte, detail} (alerte sans runbook connu) -> reparateur OpenHands
+enabled: true
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: empire.alerte
+criteria:
+  trigger.body.alerte:
+    type: matchregex
+    pattern: '.+'
+action:
+  ref: empire.openhands_reparer
+  parameters:
+    body: '{"alerte": "{{ trigger.body.alerte | json_escape }}", "detail": "{{ trigger.body.detail | json_escape }}"}'

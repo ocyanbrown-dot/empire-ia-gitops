@@ -1,0 +1,7 @@
+---
+ref: empire
+name: empire
+description: Auto-remediation Empire IA (unites systemd utilisateur du VPS en echec)
+version: 0.1.0
+author: Empire IA
+email: empire@example.com

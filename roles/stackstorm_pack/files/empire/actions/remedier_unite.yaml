@@ -1,0 +1,26 @@
+---
+name: remedier_unite
+pack: empire
+description: reset-failed + restart d'une unite systemd utilisateur du VPS (commande forcee cote VPS, unites protegees refusees)
+runner_type: remote-shell-cmd
+enabled: true
+parameters:
+  cmd:
+    type: string
+    required: true
+  hosts:
+    type: string
+    default: 10.77.0.1
+    immutable: true
+  username:
+    type: string
+    default: godadmin
+    immutable: true
+  private_key:
+    type: string
+    default: /home/stanley/.ssh/st2_vps
+    immutable: true
+  sudo:
+    type: boolean
+    default: false
+    immutable: true

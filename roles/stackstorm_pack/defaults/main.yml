@@ -1,0 +1,4 @@
+---
+# Emplacement du pack « dev » de StackStorm sur la tour (bind monté dans les conteneurs st2 à /opt/stackstorm/packs.dev
+# par le job Nomad stackstorm). Le pack empire y vit ; ce rôle l'y déploie depuis Git.
+stackstorm_packs_dev: /mnt/hdd/stackstorm/st2-docker/packs.dev

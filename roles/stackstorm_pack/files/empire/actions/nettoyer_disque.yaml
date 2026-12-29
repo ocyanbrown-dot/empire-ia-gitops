@@ -1,0 +1,29 @@
+---
+name: nettoyer_disque
+pack: empire
+description: Runbook disque (conscience du disque, 13/12) - nettoyage auto d'une machine (vps|tour|portable) quand elle depasse 85 % utilise. Commande forcee cote VPS (scripts/conscience_disque.py --nettoyer) ; seulement du regenerable ou du deplace vers tour:/mnt/hdd/archives, jamais une donnee d'Ocyan ; alerte ntfy avec ce qui a ete libere.
+runner_type: remote-shell-cmd
+enabled: true
+parameters:
+  cmd:
+    type: string
+    required: true
+  hosts:
+    type: string
+    default: 10.77.0.1
+    immutable: true
+  username:
+    type: string
+    default: godadmin
+    immutable: true
+  private_key:
+    type: string
+    default: /home/stanley/.ssh/st2_vps
+    immutable: true
+  sudo:
+    type: boolean
+    default: false
+    immutable: true
+  timeout:
+    type: integer
+    default: 1200

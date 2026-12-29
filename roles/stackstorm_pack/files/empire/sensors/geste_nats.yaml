@@ -1,0 +1,16 @@
+---
+class_name: GesteNatsSensor
+entry_point: geste_nats.py
+description: >
+  Ligne 37 (Ocyan 13/12) : ecoute le bus NATS du VPS (sujet empire.gestes.>) ; chaque changement d'etat d'un geste en attente d'Ocyan
+  publie par scripts/geste_capteur.py devient le declencheur empire.geste_change (regle empire.geste_change -> geste-suite.service).
+trigger_types:
+  - name: geste_change
+    description: Un geste en attente d'Ocyan a change d'etat (Shopify accorde, tailscale officiel, boucle fermee...).
+    payload_schema:
+      type: object
+      properties:
+        id: {type: string}
+        geste: {type: string}
+        ancien: {type: [string, "null"]}
+        nouveau: {type: string}

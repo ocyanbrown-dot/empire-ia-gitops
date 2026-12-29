@@ -1,0 +1,17 @@
+---
+name: remediation
+pack: empire
+description: Webhook empire.remediation {unite, cause} -> remedier_unite
+enabled: true
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: empire.remediation
+criteria:
+  trigger.body.unite:
+    type: matchregex
+    pattern: '^[A-Za-z0-9@._-]+\.service$'
+action:
+  ref: empire.remedier_unite
+  parameters:
+    cmd: "{{ trigger.body.unite }}"

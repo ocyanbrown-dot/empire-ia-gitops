@@ -120,6 +120,13 @@ verite_canaris_gatus:
     requete: >-
       max_over_time(probe_success{job="canari-langfuse"}[1h]) == 1
       and on() sum(increase(langfuse_queue_jobs_total{queue="otel_ingestion",type="completed"}[1h])) > 0
+  # Module 31 StackStorm : le canari (nomad/jobs/canari-stackstorm) a POST le webhook empire.canari (règle empire.canari
+  # -> core.noop) ET vu une core.noop « succeeded » dans l'heure, ET le relevé est frais (< 75 min). Bout en bout du
+  # moteur (webhook -> règles -> exécuteur), pas un ping « st2web répond ».
+  - nom: canari-stackstorm
+    requete: >-
+      max_over_time(empire_canari_stackstorm_ok[1h]) == 1
+      and on() (time() - empire_canari_stackstorm_horodatage) < 4500
 # Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
 verite_sante_gatus:
   - nom: prometheus-prefect-exporter

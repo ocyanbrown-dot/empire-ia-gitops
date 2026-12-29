@@ -300,14 +300,16 @@ jobs:
           set -o pipefail
           if [ "$LINT" = tout ]; then ansible-lint --profile production -f pep8 2>&1 | tee /tmp/lint.log; exit; fi
           # [R-28] incident 20/12 (PR 648) : ansible-lint suivait site.yml dans TOUS les rôles (167 fichiers). site.yml
-          # se lit donc seul (rôles et taches exclus) ; les rôles et taches touchés se lisent à part.
+          # ET les playbooks de Molecule (converge.yml/verify.yml/prepare.yml) référencent TOUS les rôles : les linter en
+          # suivant les rôles lirait tout le dépôt. Ils se lisent donc seuls (rôles et taches exclus) ; les rôles et
+          # taches touchés se lisent à part.
           read -ra c <<<"$CIBLES"; pb=(); autres=()
-          for x in "${c[@]}"; do if [ "$x" = site.yml ]; then pb+=("$x"); else autres+=("$x"); fi; done
+          for x in "${c[@]}"; do case "$x" in site.yml|molecule/*/converge.yml|molecule/*/verify.yml|molecule/*/prepare.yml) pb+=("$x") ;; *) autres+=("$x") ;; esac; done
           : > /tmp/lint.log; : > /tmp/lint_autres.log
-          if [ ${#pb[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 --exclude roles --exclude taches site.yml 2>&1 | tee -a /tmp/lint.log; fi
+          if [ ${#pb[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 --exclude roles --exclude taches "${pb[@]}" 2>&1 | tee -a /tmp/lint.log; fi
           if [ ${#autres[@]} -gt 0 ]; then ansible-lint --profile production -f pep8 "${autres[@]}" 2>&1 | tee -a /tmp/lint.log /tmp/lint_autres.log; fi
           # Garde-fou [R-28] : plus de fichiers lus que de fichiers ciblés = lecture complète cachée = rouge. Il ne pèse
-          # QUE l'appel sur les rôles/taches : site.yml, lu avec --exclude roles --exclude taches, ne LINTE aucun rôle
+          # QUE l'appel sur les rôles/taches : les playbooks (site.yml, converge.yml de Molecule…), lus avec --exclude roles --exclude taches, ne LINTENT aucun rôle
           # mais en traite quand même le graphe entier (group_vars, host_vars, rôles référencés — 239 fichiers « processed »
           # pour 795 « encountered ») ; le compter faisait un faux positif qui laissait main rouge après une PR « chapitre »
           # touchant site.yml (incident 23/12, issue #674), alors qu'ansible-lint passait. Aucune lecture cachée possible
