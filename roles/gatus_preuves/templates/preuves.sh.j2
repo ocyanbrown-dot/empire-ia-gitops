@@ -22,6 +22,12 @@ ts_ok \
 # bpftune : service actif (il ajuste le noyau seul selon la charge ; chaque réglage est écrit au journal).
 systemctl is-active -q bpftune && P preuve-bpftune-vps
 ssh -o BatchMode=yes -o ConnectTimeout=5 tour 'systemctl is-active -q bpftune' 2>/dev/null && P preuve-bpftune-tour
+# etckeeper (module 17, cadencé) : etckeeper.service a fini son dernier passage en « success » il y a moins de 26 h
+# (commit automatique de /etc). /etc/.git est en 0700 root, donc « git -C /etc log » et « etckeeper unclean » échouent
+# sans privilège : on lit « systemctl show » (Result + ExecMainExitTimestamp), lisible par tout utilisateur.
+ETCK='r=$(systemctl show etckeeper.service -p Result --value 2>/dev/null); t=$(systemctl show etckeeper.service -p ExecMainExitTimestamp --value 2>/dev/null); [ "$r" = success ] && [ -n "$t" ] && e=$(date -d "$t" +%s 2>/dev/null) && [ $(($(date +%s)-e)) -lt 93600 ]'
+sh -c "$ETCK" 2>/dev/null && P etckeeper-commit-vps
+ssh -o BatchMode=yes -o ConnectTimeout=5 tour "$ETCK" 2>/dev/null && P etckeeper-commit-tour
 # aide : dernier passage terminé avec succès il y a moins de 30 h (fichier écrit par le service lui-même).
 python3 -c 'import json,time,sys; d=json.load(open("/var/lib/empire-ia/aide_dernier.json")); sys.exit(0 if d.get("resultat") == "success" and time.time() - d.get("fin_epoch", 0) < 108000 else 1)' 2>/dev/null && P preuve-aide-rapport
 # models.dev : table relue il y a moins de 26 h.

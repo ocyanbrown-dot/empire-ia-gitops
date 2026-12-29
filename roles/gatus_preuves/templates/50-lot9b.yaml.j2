@@ -36,6 +36,10 @@ external-endpoints:
   - {name: preuve-atop-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-osquery-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-osquery-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # etckeeper (module 17, cadencé) : /etc a un commit etckeeper de moins de 26 h sur chaque machine (poussé par
+  # preuves.sh toutes les 5 min quand etckeeper.service a fini en success < 26 h). 15 min sans battement = rouge.
+  - {name: etckeeper-commit-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: etckeeper-commit-tour, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Tailscale (module 14) : VPS ET tour clients Running branchés sur Headscale, poussé par preuves.sh toutes les 15 min. 75 min sans battement = rouge.
   - {name: tailscale-client-code, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: preuve-bpftune-vps, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 15m}, alerts: [{type: custom, failure-threshold: 1}]}

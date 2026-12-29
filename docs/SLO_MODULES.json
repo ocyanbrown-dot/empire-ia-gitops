@@ -844,18 +844,18 @@
    "decision": "décidé",
    "cle_sonde": "etckeeper",
    "type": "cadencé",
-   "objectif": "Sur chaque machine, 0 fichier de /etc modifié sans commit, et au moins un commit etckeeper par jour.",
-   "sli_requete": "sonde à poser : etckeeper-commit : battement Gatus par machine, poussé seulement si `etckeeper unclean` dit que rien n'est sans commit et si `git -C /etc log -1 --format=%ct` date de moins de 26 h",
-   "slo_seuil": "0 fichier sans commit ; >= 1 commit par 26 h, sur le VPS et sur la tour",
+   "objectif": "Sur chaque machine (VPS et tour), etckeeper met /etc sous Git et commit automatiquement : le dernier commit de /etc date de moins de 26 h.",
+   "sli_requete": "battement Gatus par machine (etckeeper-commit-vps, etckeeper-commit-tour), poussé seulement si etckeeper.service a fini son dernier passage en « success » il y a moins de 26 h (lu par « systemctl show etckeeper.service -p Result -p ExecMainExitTimestamp », car /etc/.git est en 0700 root et « git -C /etc log » / « etckeeper unclean » échouent sans privilège : voir docs/erreurs_connues/gatus_preuves.md panne 5)",
+   "slo_seuil": ">= 1 commit etckeeper de /etc par 26 h, sur le VPS et sur la tour",
    "fenetre": "26 h glissantes",
-   "verificateur": "Gatus, sonde externe etckeeper-commit (battement 26 h, une par machine)",
+   "verificateur": "Gatus, sondes externes etckeeper-commit-vps et etckeeper-commit-tour (battement 15 min, une par machine) ; objectif Sloth etckeeper-travail",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Mettre /etc sous Git sur le VPS et la tour pour voir chaque changement de réglage ; prévu avec ansible-pull pour remplacer la pièce maison derive_check*.",
    "mission": "etckeeper fait X = chaque changement dans /etc devient un commit daté dans /etc/.git, et rien ne reste sans commit.",
-   "question_live": "Sur le VPS et la tour, /etc a-t-il en ce moment 0 changement sans commit et un commit de moins de 26 h ?",
+   "question_live": "Sur le VPS et la tour, etckeeper a-t-il fait un commit de /etc il y a moins de 26 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, tour, paquets etckeeper et git (rôle etckeeper, posé une fois avec sudo), ansible-pull, Gatus",
    "sonde_canari": "",
@@ -867,20 +867,26 @@
     "installe": "SELECT 1 FROM deb_packages WHERE name IN ('etckeeper')"
    },
    "preuve": {
+    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"etckeeper-commit\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"} or gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"} == 1 or gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"} or gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"} == 1 or gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"etckeeper-commit-vps\"} or gatus_results_endpoint_success{name=\"etckeeper-commit-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par etckeeper-commit"
+     "sloth": [
+      [
+       "etckeeper",
+       "etckeeper-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
