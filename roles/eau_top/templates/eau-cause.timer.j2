@@ -1,8 +1,8 @@
 # Géré par Ansible (empire-ia-gitops, rôle eau_top).
 [Unit]
-Description=L'eau : relevé de la cause de la charge toutes les 5 minutes
+Description=Relevé du swap (swap_cause.py), une fois par heure
 [Timer]
-OnCalendar=*:0/5
+OnCalendar=*:45
 AccuracySec=30s
 Persistent=false
 [Install]
