@@ -8,8 +8,10 @@
 locals {
   # renovate: datasource=npm depName=@modelcontextprotocol/inspector
   inspector_version = "2.20.0"
+  # Variante -slim (issue 826) : Nomad efface l'image entre deux passages, chaque passage la retélécharge ; l'image
+  # complète (447 Mo compressés, contre 83) prenait 1,8 Go du SSD de la tour à chaque fois.
   # renovate: datasource=docker depName=node
-  node_image = "24.24.0-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d"
+  node_image = "24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6"
 }
 
 job "prometheus-mcp-canari" {
