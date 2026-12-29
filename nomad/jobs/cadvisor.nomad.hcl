@@ -6,17 +6,18 @@
 # machine posée par l'étiquette de service machine=<nom du client Nomad>. Règles service_systemd:* dans
 # roles/verite/templates/regles_verite.yml.j2 (qui tient le swap et le CPU, par unité et par machine).
 #
-# Deux groupes, un seul job : Nomad place chacun sur les clients qui le peuvent.
-# - groupe docker (tour, VPS : Docker y est installé) : image officielle ghcr.io/google/cadvisor (depuis v0.53.0 ; avant,
-#   gcr.io/cadvisor/cadvisor, gelé) avec les options de lancement du README officiel : montages en lecture seule de /,
-#   /var/run, /sys, /var/lib/docker et /dev/disk, --privileged, périphérique /dev/kmsg. Le client Docker de Nomad le
+# Trois groupes, un seul job : Nomad place chacun sur les clients qui le peuvent.
+# - groupe docker (chaque machine avec Docker, sauf le VPS) : image officielle ghcr.io/google/cadvisor (depuis v0.53.0 ;
+#   avant, gcr.io/cadvisor/cadvisor, gelé) avec les options de lancement du README officiel : montages en lecture seule de
+#   /, /var/run, /sys, /var/lib/docker et /dev/disk, --privileged, périphérique /dev/kmsg. Le client Docker de Nomad le
 #   permet (roles/nomad/templates/nomad.hcl.j2, plugin docker : allow_privileged et volumes, avec leur raison).
-# - groupe binaire (portable_linux : Docker absent) : binaire officiel cadvisor-<version>-linux-amd64 de la release
+# - groupe docker_vps (VPS) : le même, avec une part de CPU qui tient dans la place libre du VPS (#723).
+# - groupe binaire (machine sans Docker) : binaire officiel cadvisor-<version>-linux-amd64 de la release
 #   GitHub, raw_exec, somme SHA-256 vérifiée par Nomad avant de le lancer.
 # Le portable Windows n'en a pas : cAdvisor ne lit que les cgroups de Linux (aucune version Windows dans les releases ;
 # le portable est mesuré par windows_exporter, collecteur process, rôle portable_windows).
 #
-# Son propre coût (plafond du VPS 30 %, [F-18]) : relevé toutes les 30 s (= intervalle de collecte de Prometheus) au lieu
+# Son propre coût (plafond du VPS 55 %, [F-18]) : relevé toutes les 30 s (= intervalle de collecte de Prometheus) au lieu
 # de 1 s par défaut, mesures lourdes coupées une par une avec leur raison ci-dessous (cAdvisor 2523 : 7 % d'un cœur à 1 s).
 # Aucun bloc check : hashicorp/nomad #28813 (comme node-exporter). Pannes connues : docs/erreurs_connues/cadvisor.md.
 # vps : agent de mesure de la machine elle-même ; il lit les cgroups du VPS, il ne peut pas tourner ailleurs.
@@ -31,7 +32,7 @@ locals {
   cadvisor_sha256_version = "0.61.1"
   cadvisor_sha256         = "6d7cbf3324c48bc122cd246845cb0ae682fa32145e80c8bc37f3a6f6047e97a3"
 
-  # Options communes aux deux groupes (cAdvisor docs/runtime_options.md).
+  # Options communes à tous les groupes (cAdvisor docs/runtime_options.md).
   cadvisor_args = [
     # Écoute sur l'adresse du maillage seulement, jamais sur l'IP publique du VPS ; port choisi par Nomad.
     "--listen_ip=${meta.maillage_ip}",
@@ -87,10 +88,17 @@ job "cadvisor" {
   }
 
   group "docker" {
-    # contrainte : matériel : Docker installé et sain sur la machine (tour, VPS) ; sans lui, le groupe binaire
+    # contrainte : matériel : Docker installé et sain sur la machine ; sans lui, le groupe binaire
     constraint {
       attribute = "${attr.driver.docker}"
       value     = "1"
+    }
+
+    # contrainte : plafond : le VPS (55 %, [F-18]) a son groupe (docker_vps), il n'a pas 400 MHz libres (#723)
+    constraint {
+      attribute = "${node.unique.name}"
+      operator  = "!="
+      value     = "vps"
     }
 
     network {
@@ -147,7 +155,7 @@ job "cadvisor" {
         }
       }
 
-      # Part du groupe docker (tour, VPS) : 400 MHz. Mesure du 19/12 17:58Z (etat/garde_derive.txt, PR 559) : à 100 MHz,
+      # Part du groupe docker : 400 MHz. Mesure du 19/12 17:58Z (etat/garde_derive.txt, PR 559) : à 100 MHz,
       # cAdvisor tournait au plafond (VPS 108,7 MHz en moyenne, tour 145,5 MHz) et le noyau le freinait (1 553 s freinées
       # en 1 h sur le VPS, 10 168 s sur la tour) ; la collecte dépassait ses 10 s (55 % réussies sur le VPS, 0 % sur la
       # tour). Le portable (groupe binaire, 2 588 séries) passe à 99 % avec 100 MHz.
@@ -165,6 +173,111 @@ job "cadvisor" {
       # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité
       # de charge « passerelle ») et les variables standard des SDK officiels, qui pointent vers la passerelle (variable
       # Nomad nomad/jobs, posée par le play « Jobs Nomad »). Le programme tombe dans la passerelle sans le savoir.
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
+    }
+  }
+
+  group "docker_vps" {
+    # contrainte : matériel : Docker installé et sain sur la machine ; sans lui, le groupe binaire
+    constraint {
+      attribute = "${attr.driver.docker}"
+      value     = "1"
+    }
+
+    # contrainte : plafond : VPS seulement (55 %, [F-18]) : presque tout son CPU est déjà réservé, part réduite (#723)
+    constraint {
+      attribute = "${node.unique.name}"
+      value     = "vps"
+    }
+
+    network {
+      port "http" {}
+    }
+
+    service {
+      name     = "cadvisor"
+      provider = "nomad"
+      port     = "http"
+      address  = "${meta.maillage_ip}"
+      tags     = ["verite", "prometheus", "machine=${node.unique.name}"]
+    }
+
+    restart {
+      attempts = 10
+      interval = "10m"
+      delay    = "15s"
+      mode     = "delay"
+    }
+
+    task "cadvisor" {
+      driver = "docker"
+
+      # Mêmes réglages que le groupe docker, raisons écrites là-bas (tests/test_cadvisor_part_vps.py les compare).
+      config {
+        cpu_hard_limit = true
+        image          = "ghcr.io/google/cadvisor:${local.cadvisor_image}"
+        # Réseau de la machine : écoute sur le maillage seulement, jamais sur l'IP publique du VPS.
+        network_mode = "host"
+        # Espace de noms cgroup de la machine : chaque unité systemd du VPS, pas seulement ce conteneur.
+        cgroupns = "host"
+        # Options du README officiel de cAdvisor.
+        privileged = true
+        devices = [
+          {
+            host_path = "/dev/kmsg"
+          }
+        ]
+        # Montages du README officiel, tous en lecture seule.
+        volumes = [
+          "/:/rootfs:ro",
+          "/var/run:/var/run:ro",
+          "/sys:/sys:ro",
+          "/var/lib/docker/:/var/lib/docker:ro",
+          "/dev/disk/:/dev/disk:ro",
+        ]
+        args = local.cadvisor_args
+        # Vérification de l'image coupée : elle lit localhost, cAdvisor écoute sur le maillage.
+        healthchecks {
+          disable = true
+        }
+      }
+
+      # 80 MHz : part en service sur le VPS le 28/12, 99,9 % de collectes réussies sur 12 h, 2,2 s au plus pour 10 s
+      # permis (depuis --store_container_labels=false, la collecte est bien plus légère que le 19/12). À 400 MHz, aucune
+      # copie ne tenait sur le VPS le 29/12 : 200 MHz non alloués (#723).
+      resources {
+        cpu        = 80
+        memory     = 128
+        memory_max = 256
+      }
+
+      logs {
+        max_files     = 2
+        max_file_size = 5
+      }
+
+      # Route naturelle (FOCUS point 3, issue #635) : voir le groupe docker.
       identity {
         name        = "passerelle"
         aud         = ["empire-passerelle"]
