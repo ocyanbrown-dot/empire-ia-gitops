@@ -22,5 +22,11 @@ sentinelle pousse vrai dès sa première exécution. Aucune fiche, aucun SLO, au
 intermittente devient simplement continue. Réversible : désactiver `restic-sentinelle.timer` → retour au battement
 quotidien seul, la sauvegarde étant strictement inchangée.
 
+Zéro-maison : la sentinelle est de la glue de monitoring, pas un module à remplacer. Aucun module officiel ne fournit
+un dead-man's-switch systemd lisant l'état local d'une autre unité utilisateur de la MÊME machine (un job Nomad ne le
+peut pas) ; `restic-sentinelle.sh.j2` est donc inscrit dans `ci/regles/pieces_depot.txt` et les deux unités dans
+`ci/regles/hors_nomad_exceptions.txt` (catégorie maison, #786), comme la sauvegarde restic elle-même. Base d'erreurs
+connues du rôle remplie ([R-15], `docs/erreurs_connues/restic_sauvegarde.md`).
+
 Preuve rouge-vert : `tests/test_restic_sentinelle.py` (4 cas — fraîche→vrai, trop vieille→faux, échec→faux tout de
 suite, jamais exécutée→faux), rouge sur main (le gabarit n'existe pas) et vert sur la tête.
