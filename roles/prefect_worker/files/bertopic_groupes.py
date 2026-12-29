@@ -142,7 +142,7 @@ def alleger(o):
     """Ce que le flux utilise d'une génération : son texte, son nom, son modèle. Gardées entières (consigne système,
     sortie, métadonnées), 9 849 générations prenaient environ 1,7 Go et le noyau a tué le flux à 3 072 Mo (29/12)."""
     garde = {k: o[k] for k in ("id", "name", "providedModelName", "model") if k in o}
-    garde["input"] = texte_entree(o)
+    garde["input"] = texte_entree(o)[:CARACTERES_MAX]  # le reste ne sert à aucun vecteur (3 081 Mo le 29/12 à 16:31Z)
     return garde
 
 
