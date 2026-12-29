@@ -10,6 +10,5 @@ roles/models_dev/templates/models-dev.timer.j2
 roles/onwatch/templates/onwatch.service.j2
 roles/passage_litellm/templates/passage-preuve.service.j2
 roles/passage_litellm/templates/passage-preuve.timer.j2
-roles/prefect_serveur/templates/prefect-server.service.j2
 roles/prefect_serveur/templates/prefect-vers-tour.service.j2
 roles/prefect_worker/templates/prefect-worker-tour.service.j2

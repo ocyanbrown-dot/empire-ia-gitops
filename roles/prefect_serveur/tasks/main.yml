@@ -4,22 +4,13 @@
     path: "{{ prefect_serveur_marqueur_tour if inventory_hostname == 'tour' else prefect_serveur_marqueur_vps }}"
   register: prefect_demenage
 
-- name: Tour - unité du serveur Prefect
-  ansible.builtin.template:
-    src: prefect-server.service.j2
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-server.service"
-    mode: "0664"
-  register: prefect_unite_tour
-  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists
-
-- name: Tour - serveur Prefect actif
-  ansible.builtin.systemd_service:
-    name: prefect-server.service
-    scope: user
-    enabled: true
-    state: "{{ 'restarted' if prefect_unite_tour.changed else 'started' }}"
-    daemon_reload: "{{ prefect_unite_tour.changed }}"
-  when: inventory_hostname == 'tour' and prefect_demenage.stat.exists and not ansible_check_mode
+# Serveur Prefect de la tour = job Nomad (Ocyan 29/12 « tout sous Nomad, je te dis oui ») : nomad/jobs/prefect-server.nomad.hcl,
+# raw_exec, MÊME binaire /home/godadmin/.local/bin/prefect, MÊME HOME, donc MÊME base SQLite ~/.prefect/prefect.db — aucune
+# copie, aucune perte de données. La bascule de l'ancienne unité systemd de la tour (arrêt AVANT la soumission du job,
+# masquage une fois que le job sert, relance de l'ancienne unité si le job ne sert pas) est faite par le play « Jobs Nomad »
+# de site.yml via nomad_unites_remplacees (group_vars/all.yml), comme verite-blackbox/prometheus/alertmanager : ce rôle ne
+# gère plus l'unité du serveur sur la tour. Le gabarit prefect-server.service.j2 est retiré (le job Nomad est la seule
+# définition). Reste au rôle : le VPS (ancien hôte, déjà masqué) et l'exporteur Prefect plus bas.
 
 - name: VPS - unité du passage vers la tour
   ansible.builtin.template:
