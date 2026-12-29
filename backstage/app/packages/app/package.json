@@ -15,6 +15,8 @@
   },
   "dependencies": {
     "@backstage-community/plugin-tech-insights": "^1.7.0",
+    "@backstage-community/plugin-tech-radar": "^2.1.0",
+    "@backstage-community/plugin-tech-radar-common": "^1.25.0",
     "@backstage/cli": "^0.37.0",
     "@backstage/core-compat-api": "^0.6.1",
     "@backstage/core-components": "^0.18.17",

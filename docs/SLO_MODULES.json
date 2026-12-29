@@ -6386,10 +6386,10 @@
    "cle_sonde": "plugin",
    "type": "cadencé",
    "objectif": "100 % des modules du registre sur le radar, données de moins de 35 min.",
-   "sli_requete": "sonde à poser : tech-radar : lit les données du radar servies par Backstage sur la tour, compte les entrées et compare au nombre de lignes de docs/REGISTRE_MODULES.md ; vérifie la date de génération.",
-   "slo_seuil": "entrées = lignes du registre ; âge < 35 min",
+   "sli_requete": "Part du temps où la source du Tech Radar (empire:module:niveau, lue par le plugin Tech Radar de Backstage via son proxy Prometheus) porte au moins un module : série absente ou muette = radar vide — objectif Sloth tech-radar-fraicheur (slo/tech-radar.yaml), lu par Gatus. La sonde externe tech-radar (roles/gatus_preuves/templates/56-modules.yaml.j2) interroge la même source de l'extérieur toutes les 5 min ; Prometheus périme une série non réévaluée depuis 5 min, donc « présente » vaut aussi « de moins de 35 min ».",
+   "slo_seuil": "source du radar non vide (au moins un module) et fraîche de moins de 35 min",
    "fenetre": "35 min glissantes",
-   "verificateur": "Gatus, sonde externe tech-radar (lit Backstage de l'extérieur)",
+   "verificateur": "Gatus, sonde externe tech-radar (lit la source du radar, Prometheus de la tour, de l'extérieur)",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -6414,7 +6414,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"tech-radar\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par tech-radar"
+     "sloth": [
+      [
+       "tech-radar",
+       "tech-radar-fraicheur"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

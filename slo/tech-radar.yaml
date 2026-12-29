@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 155 (plugin Tech Radar de Backstage, @backstage-community/plugin-tech-radar).
+#
+# Charte des statuts, niveau 4.5/5 condition b : le travail, pas la réponse. Le travail du Tech Radar = montrer chaque
+# module décidé sur le radar, à jour du dernier passage. Le radar (chargeur EmpireTechRadarApi,
+# backstage/app/packages/app/src/modules/techRadar) lit empire:module:niveau dans Prometheus par le proxy de Backstage ;
+# il affiche donc exactement les modules que Prometheus mesure — aucune donnée écrite à la main. La seule panne du
+# travail est un radar vide : Prometheus muet ou aucune série de niveau. Prometheus périme une série non réévaluée
+# depuis 5 min, donc « au moins un module présent » vaut aussi « données de moins de 35 min » (fiche : âge < 35 min).
+# Série absente = aucune mesure = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: tech-radar
+labels:
+  proprietaire: ocyan
+slos:
+  - name: tech-radar-fraicheur
+    objective: 99.0
+    description: >-
+      Part du temps où la source du Tech Radar (empire:module:niveau, lue par le plugin Tech Radar de Backstage via le
+      proxy Prometheus de la tour) porte au moins un module : série absente ou muette = radar vide. La sonde Gatus
+      tech-radar lit la même source de l'extérieur.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time(clamp_max(count(empire:module:niveau) or vector(0), 1)[{{.window}}:1m])
+    alerting:
+      name: SloBudgetTechRadarFraicheur
+      labels:
+        objectif: tech-radar
+      annotations:
+        summary: 'SLO Tech Radar : la source du radar (empire:module:niveau) est vide ou muette, le radar ne montre plus les modules du registre.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
