@@ -76,6 +76,15 @@ nomad_unites_remplacees:
     unites: [verite-alertmanager.service]
     service: verite-alertmanager
     sante: /-/healthy
+  # Serveur Prefect (29/12, Ocyan « tout sous Nomad ») : même base SQLite ~/.prefect/prefect.db sur la tour ; l'arrêt de
+  # l'ancienne unité juste avant « nomad job run » garantit un seul serveur sur la base mono-écrivain (son verrou refuse
+  # le 2e). /api/health répond 200 dès que l'API tourne (vérifié live 29/12).
+  - job: prefect-server
+    fichier: prefect-server.nomad.hcl
+    machine: tour
+    unites: [prefect-server.service]
+    service: prefect-server
+    sante: /api/health
 
 # Graphiti (rôle graphiti_tour, décidé par Ocyan 17/12 18:18Z) : serveur MCP de la mémoire temporelle, sur la tour,
 # joint par le maillage. Lu par graphiti_tour (tour) et par hermes_config (VPS, qui le donne à Hermes).
