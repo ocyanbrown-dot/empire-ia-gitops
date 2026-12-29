@@ -27,6 +27,13 @@ job "canari-repartiteur" {
     value     = "oui"
   }
 
+  # contrainte : origine : route-nomad vise session-commande-<hostname>, posé pour la tour seulement (variable origine de
+  # session-commande). Placé sur l'EliteBook le 29/12, le canari n'a pris que la route de secours, 24 fois sur 24 (#779).
+  constraint {
+    attribute = "${attr.unique.hostname}"
+    value     = "empire-ia-tour"
+  }
+
   group "canari" {
     restart {
       attempts = 1
@@ -60,6 +67,8 @@ job "canari-repartiteur" {
           echo "$sortie"
           ok=0
           case "$sortie" in *"$jeton"*"rc=7 dossier=/home/godadmin"*) ok=1 ;; esac
+          # La route de secours rend la même sortie, mais sur place : rien n'est passé par Nomad, le canari est rouge.
+          case "$sortie" in *"route-nomad: Nomad injoignable"*) ok=0 ;; esac
           printf '# TYPE empire_repartiteur_canari_ok gauge\nempire_repartiteur_canari_ok %s\n# TYPE empire_repartiteur_canari_horodatage_secondes gauge\nempire_repartiteur_canari_horodatage_secondes %s\n' "$ok" "$(date +%s)" > "$f.tmp" && mv "$f.tmp" "$f"
           rm -rf "$d"
           [ "$ok" = 1 ]
