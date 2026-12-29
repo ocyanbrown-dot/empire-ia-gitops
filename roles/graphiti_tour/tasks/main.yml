@@ -74,15 +74,15 @@
   when: (graphiti_tour_ollama_url | default('')) | length == 0
   tags: [molecule-notest]
 
-- name: Le modèle de vecteurs nomic-embed-text est bien chargé dans Ollama (API officielle /api/tags)
+- name: Le modèle de vecteurs nomic-embed-text est bien chargé dans Ollama (API officielle /v1/models)
   ansible.builtin.uri:
-    url: "{{ graphiti_tour_ollama_url }}/api/tags"
+    url: "{{ graphiti_tour_ollama_url }}/v1/models"
     return_content: true
     timeout: 15
   register: graphiti_tour_ollama_modeles
   failed_when: >-
     graphiti_tour_ollama_modeles.status != 200 or
-    (graphiti_tour_ollama_modeles.json.models | default([]) | map(attribute='name')
+    (graphiti_tour_ollama_modeles.json.data | default([]) | map(attribute='id')
      | select('match', '^' ~ graphiti_tour_embed_modele ~ '(:|$)') | list | length) == 0
   check_mode: false
   tags: [molecule-notest]
