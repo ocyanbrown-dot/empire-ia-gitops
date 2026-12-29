@@ -56,6 +56,14 @@ job "gatus" {
       value     = "vps"
     }
 
+    # Un battement manqué du VPS (1 s le 28/12 à 14:00Z, de nouveau le 29/12 à 01:50Z) faisait remplacer l'allocation sur
+    # place (#796) : Gatus redémarré, ses alertes en feu repartaient comme nouvelles.
+    # L'allocation attend maintenant 10 min le retour du VPS ; aucun remplaçant, le job ne peut tourner que sur le VPS.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     service {
       name     = "gatus"
       provider = "nomad"
