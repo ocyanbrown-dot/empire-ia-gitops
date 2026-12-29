@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 17 (etckeeper). Charte niveau 5 condition b : le travail, pas la réponse.
+# Le TRAVAIL d'etckeeper = garder /etc sous Git sur CHAQUE machine (VPS et tour) : etckeeper.service a fini son
+# dernier passage en « success » il y a moins de 26 h (commit automatique de /etc). Les sondes Gatus
+# etckeeper-commit-vps et etckeeper-commit-tour ne sont vertes que dans ce cas. On mesure le MIN des deux : un /etc
+# sans commit frais sur l'une OU l'autre machine brûle le budget.
+# /etc/.git est en drwx------ root : « git -C /etc log » et « etckeeper unclean » échouent sans privilège ; la preuve
+# lit « systemctl show etckeeper.service » (Result + ExecMainExitTimestamp), lisible par tout utilisateur. Voir
+# docs/erreurs_connues/gatus_preuves.md (panne 5).
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: etckeeper
+labels:
+  proprietaire: ocyan
+slos:
+  - name: etckeeper-travail
+    objective: 99.0
+    description: >-
+      Part du temps où etckeeper a fait un commit de /etc il y a moins de 26 h SUR CHAQUE machine (VPS et tour),
+      mesurée par les battements Gatus etckeeper-commit-vps et etckeeper-commit-tour (min des deux).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"etckeeper-commit-vps|etckeeper-commit-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetEtckeeperTravail
+      labels:
+        objectif: etckeeper
+      annotations:
+        summary: 'SLO etckeeper : le dernier commit etckeeper de /etc date de plus de 26 h (ou etckeeper.service a échoué) sur le VPS ou la tour, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
