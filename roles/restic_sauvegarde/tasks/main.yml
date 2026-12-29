@@ -205,12 +205,23 @@
     mode: "0755"
     validate: sh -n %s
 
-- name: Unités (service + minuterie)
+- name: Script de la sentinelle du battement (vérifié par sh -n avant d'être posé)
+  ansible.builtin.template:
+    src: restic-sentinelle.sh.j2
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-sentinelle.sh"
+    mode: "0755"
+    validate: sh -n %s
+
+- name: Unités (service + minuterie, sauvegarde et sentinelle)
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
     mode: "0664"
-  loop: [restic-sauvegarde.service, restic-sauvegarde.timer]
+  loop:
+    - restic-sauvegarde.service
+    - restic-sauvegarde.timer
+    - restic-sentinelle.service
+    - restic-sentinelle.timer
   register: restic_unites
 
 # --- Dépôt : créé seulement s'il n'existe pas, et seulement si le VPS a la place ---
@@ -324,6 +335,27 @@
     state: started
     daemon_reload: "{{ restic_unites.changed }}"
   when: not ansible_check_mode and (restic_depot_vu.rc == 0 or (restic_init | default({})) is changed)
+
+# La sentinelle est un MONITEUR : elle tourne toujours (même dépôt absent, elle dira false, c'est la vérité), pour que
+# la série du battement reste continûment présente et que 268 soit durablement lisible.
+- name: Sentinelle du battement active (toujours, indépendante de l'existence du dépôt)
+  ansible.builtin.systemd_service:
+    name: restic-sentinelle.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ restic_unites.changed }}"
+  when: not ansible_check_mode
+
+# Premier battement tout de suite après le déploiement, sans attendre le premier tic de la minuterie, pour que la série
+# apparaisse dans Gatus dès maintenant (la sauvegarde du jour donne déjà un horodatage frais : vert immédiat).
+- name: Premier battement de la sentinelle lancé tout de suite
+  ansible.builtin.systemd_service:
+    name: restic-sentinelle.service
+    scope: user
+    state: started
+    no_block: true
+  when: not ansible_check_mode and restic_unites.changed
 
 # Les médias produits depuis le 13/12 n'ont aucune copie : la première sauvegarde part tout de suite, sans attendre 04:20
 # (priorité la plus basse, Nice 19 et disque en tâche de fond). Le battement Gatus dira si elle a réussi.

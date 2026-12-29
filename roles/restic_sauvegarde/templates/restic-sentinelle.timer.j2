@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentinelle sauvegarde-restic : battement de fraîcheur toutes les {{ restic_sentinelle_periode_min }} min
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec={{ restic_sentinelle_periode_min }}min
+RandomizedDelaySec=30
+Persistent=false
+[Install]
+WantedBy=timers.target
