@@ -2321,18 +2321,17 @@
    "depend_de": "tour, VPS, Prefect (pool eau, workers tour et VPS), node_exporter, maillage Headscale",
    "sonde_canari": "",
    "preuve": {
-    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"slo-eau\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} or gatus_results_endpoint_success{name=\"slo-eau\"})"
+     "nomad": "prefect-worker",
+     "groupe": "linux"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} == 1 or gatus_results_endpoint_success{name=\"slo-eau\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} or gatus_results_endpoint_success{name=\"slo-eau\"})"
+     "nomad": "prefect-worker",
+     "groupe": "linux"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} == 1 or gatus_results_endpoint_success{name=\"slo-eau\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"eau-vps-sous-25\"} or gatus_results_endpoint_success{name=\"slo-eau\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"prefect-worker-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"prefect-worker-tour\"})"
     },
     "travail": {
      "sloth": [
