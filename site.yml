@@ -1163,7 +1163,15 @@
            | list }}
       register: plan_nomad
       changed_when: false
-      failed_when: plan_nomad.rc not in [0, 1]
+      # « nomad job plan » répond 500 (« error updating job summary: unable to find task group ») sur les jobs
+      # périodiques et paramétrés dont le groupe ne porte pas le nom du job (canari-*, racine-releve, session-commande*) :
+      # bug connu du dry-run de Nomad 2.1.1. Le job tourne pourtant bien (« nomad job run » réussit, « system reconcile
+      # summaries » et une nouvelle soumission ne lèvent pas le plan). On ne fait pas échouer le passage là-dessus : ces
+      # jobs restent tels quels (rc 255 = ni changement ni échec, item.rc != 1 donc pas resoumis). Toute autre erreur
+      # (rc 255 sans ce message, ou un autre code) fait toujours échouer la tâche.
+      failed_when:
+        - plan_nomad.rc not in [0, 1]
+        - not (plan_nomad.rc == 255 and 'error updating job summary' in (plan_nomad.stderr | default('', true)))
       when: not ansible_check_mode
 
     - name: Ordonnanceur Nomad en mode « spread » (lu d'abord, changé seulement s'il ne l'est pas)
