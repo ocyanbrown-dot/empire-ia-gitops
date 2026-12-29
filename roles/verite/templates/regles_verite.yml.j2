@@ -187,11 +187,11 @@ groups:
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : il reste {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de disque."}
       - alert: DisqueVaManquer
         expr: >-
-          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs"}[6h], 24 * 3600) < 0
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[6h], 24 * 3600) < 0
           or predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
         for: 30m
         labels: {severity: page, objectif: disque}
-        annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
+        annotations: {summary: "{{ '{{' }} or $labels.machine $labels.instance {{ '}}' }} : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
       - record: machine:plafond_cpu:pourcent
         expr: vector(55)
         labels: {machine: vps, plafond: "55"}

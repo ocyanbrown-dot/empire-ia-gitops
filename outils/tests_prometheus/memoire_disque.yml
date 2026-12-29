@@ -82,3 +82,22 @@ tests:
             exp_annotations: {summary: "vps : il reste 8 % de disque."}
           - exp_labels: {machine: 100.64.0.4, severity: page, objectif: disque}
             exp_annotations: {summary: "100.64.0.4 : il reste 6 % de disque."}
+  # 29/12 (issue 885) : C: du portable sonnait trois fois (Windows, puis deux montages 9p de WSL2). Un disque, une alerte.
+  - interval: 1m
+    input_series:
+      - series: 'windows_logical_disk_free_bytes{instance="100.64.0.3:9182",machine="portable",volume="C:"}'
+        values: '80000-150x420'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.3:9100",fstype="9p",mountpoint="/mnt/c"}'
+        values: '80000-150x420'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.4:9100",fstype="nfs4",mountpoint="/srv/travail"}'
+        values: '80000-150x420'
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.5:9100",fstype="ext4",mountpoint="/"}'
+        values: '80000-150x420'
+    alert_rule_test:
+      - eval_time: 420m
+        alertname: DisqueVaManquer
+        exp_alerts:
+          - exp_labels: {instance: "100.64.0.3:9182", machine: portable, volume: "C:", severity: page, objectif: disque}
+            exp_annotations: {summary: "portable : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
+          - exp_labels: {instance: "100.64.0.5:9100", fstype: ext4, mountpoint: "/", severity: page, objectif: disque}
+            exp_annotations: {summary: "100.64.0.5:9100 : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
