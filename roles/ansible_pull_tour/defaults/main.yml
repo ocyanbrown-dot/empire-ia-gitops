@@ -84,7 +84,10 @@ ansible_pull_tour_mitogen_env: "{{ ansible_facts.env.HOME }}/.config/empire/gito
 # lève la coupure (.coupe) et le passage suivant retourne sous Mitogen ; s'il casse encore, l'unité recoupe Mitogen.
 # 19/12 : coupé depuis le plantage du portable (Windows) sous Mitogen le 18/12 22:49 ET ; cause corrigée, les plays du
 # portable sont en stratégie normale (site.yml, tests/test_portable_sans_mitogen.py).
-ansible_pull_tour_mitogen_reessai: "2026-12-19 portable en strategie normale"
+# 29/12 : reprise. La coupure n'a jamais été relevée depuis le 18/12 ; tous les passages tournent en `linear` (lent,
+# commit appliqué en ~18-34 min vs objectif 5 min, GitopsCommitTropLent en alerte). Les plays portable/Windows étant
+# épinglés `linear` dans site.yml (gardés par tests/test_portable_sans_mitogen.py), on réarme Mitogen sur le contrôleur.
+ansible_pull_tour_mitogen_reessai: "2026-12-29 reprise Mitogen tour (Windows epingle linear site.yml)"
 # Battements Gatus joués par la tour sur le VPS quand elle est le contrôleur (même cadence que gitops_battements_frequence).
 ansible_pull_tour_battements_frequence: "*:0/20"
 # suivi_pieces.py du VPS (rôle ansible_pull ; compte_modules.py retiré le 19/12), relancé après chaque passage de la tour contrôleur (issue #115).
