@@ -75,7 +75,7 @@
     fail_msg: >-
       Langfuse de la tour publié sur {{ passage_litellm_langfuse_web }}, le tunnel langfuse-vers-vps vise
       le port {{ passage_litellm_langfuse_port_tour }} : changer passage_litellm_langfuse_port_tour et le tunnel ensemble.
-  when: (passage_litellm_langfuse_web | default('')) | length > 0
+  when: (passage_litellm_langfuse_web | default('', true)) | length > 0
   tags: [molecule-notest]
 
 # Si le lancement casse, le bloc « always » remet quand même Claude Code sur sa route directe (le proxy ne doit jamais
