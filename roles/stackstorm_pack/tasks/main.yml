@@ -1,0 +1,17 @@
+---
+# Pack StackStorm « empire » (module #31, MAPE-K fil 1) sous GitOps. Il ne vivait que dans
+# /mnt/hdd/stackstorm/st2-docker/packs.dev/empire sur la tour (hors Git) : perdu si la tour était reconstruite. Vendorisé
+# byte-identique dans files/empire/ (règles, actions, capteur geste_nats), SANS les secrets nats.token / nats.hote, qui
+# restent à côté du pack sur la tour (lus par le capteur à l'exécution) et ne sont JAMAIS commités.
+#
+# Déployé sur la TOUR seulement : le job Nomad stackstorm y est épinglé (bind /mnt/hdd/.../packs.dev -> /opt/stackstorm/
+# packs.dev). ansible.builtin.copy ne supprime rien à la destination : nats.token / nats.hote (absents de la source) sont
+# préservés. Au 1er déploiement, les fichiers déjà présents sont byte-identiques (aucun changement) ; seul le nouveau
+# rules/canari.yaml diffère -> la copie est « changed » -> le handler enregistre le pack une seule fois.
+- name: Tour - pack empire déployé dans packs.dev de StackStorm (secrets locaux préservés, jamais supprimés)
+  ansible.builtin.copy:
+    src: empire/
+    dest: "{{ stackstorm_packs_dev }}/empire/"
+  register: stackstorm_pack_copie
+  when: inventory_hostname == 'tour'
+  notify: Enregistrer le pack empire dans StackStorm

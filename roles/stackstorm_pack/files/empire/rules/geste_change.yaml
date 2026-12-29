@@ -1,0 +1,15 @@
+---
+name: geste_change
+pack: empire
+description: Un geste en attente d'Ocyan a change (capteur NATS) -> relance geste-suite.service sur le VPS (message « vu, merci » + enchainement)
+enabled: true
+trigger:
+  type: empire.geste_change
+criteria:
+  trigger.geste:
+    type: matchregex
+    pattern: '^[A-Za-z0-9:_@#./-]+$'
+action:
+  ref: empire.remedier_unite
+  parameters:
+    cmd: "geste-suite.service"

@@ -626,6 +626,10 @@
     - role: prefect_serveur
       when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
+    # Module 31 : pack StackStorm « empire » sous GitOps (tour seulement), canari de bout en bout du moteur.
+    - role: stackstorm_pack
+      when: "'stackstorm_pack' not in passage_saute | default([])"
+      tags: [stackstorm]
     # 17/12 : ClickHouse de Langfuse à 82 % et swap plein ; réglages officiels, retour arrière automatique s'il ne repart pas.
     - role: langfuse_tour
       when: "'langfuse_tour' not in passage_saute | default([])"

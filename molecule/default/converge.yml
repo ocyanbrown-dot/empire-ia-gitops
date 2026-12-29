@@ -227,3 +227,8 @@
     - role: nettoyage_stockage
       when: "'nettoyage' in lots_essai"
       become: true
+    # StackStorm (module #31) : pack « empire » sous GitOps. Le runner n'est pas la tour (les tâches sont gardées
+    # par inventory_hostname == 'tour'), donc le rôle n'y touche rien ; Molecule joue la séquence complète sur un
+    # no-op, comme docker_data_root. La vraie preuve bout-en-bout est le canari Nomad canari-stackstorm sur la tour.
+    - role: stackstorm_pack
+      when: "'stackstorm' in lots_essai"

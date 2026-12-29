@@ -1,0 +1,15 @@
+---
+name: canari
+pack: empire
+description: Webhook empire.canari {canari} -> core.noop (sonde de bout en bout du moteur StackStorm, module #31 ; aucun effet de bord)
+enabled: true
+trigger:
+  type: core.st2.webhook
+  parameters:
+    url: empire.canari
+criteria:
+  trigger.body.canari:
+    type: matchregex
+    pattern: '.+'
+action:
+  ref: core.noop

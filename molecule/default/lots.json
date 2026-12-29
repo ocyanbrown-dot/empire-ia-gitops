@@ -7,7 +7,8 @@
     "glm": {"roles": ["budget_glm", "bascule_glm"], "chemins": []},
     "etat": {"roles": ["etat_runtime", "derive"], "chemins": []},
     "disque": {"roles": ["hdd_deplacement"], "chemins": []},
-    "nettoyage": {"roles": ["nettoyage_stockage"], "chemins": []}
+    "nettoyage": {"roles": ["nettoyage_stockage"], "chemins": []},
+    "stackstorm": {"roles": ["stackstorm_pack"], "chemins": []}
   },
   "temoin": "glm",
   "communs": ["molecule/", "requirements.yml", "ansible.cfg", ".github/workflows/barrieres.yml", "ci/molecule_lots.sh"]
