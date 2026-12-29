@@ -70,8 +70,10 @@ job "canari-healthchecks" {
           KEY=$(tr -d '[:space:]' < "$NOMAD_SECRETS_DIR/hc.key")
 
           # Compteurs monotones : repris du fichier précédent (le disque survit aux redémarrages ; increase() gère un reset).
-          prev_c=$(awk '$1=="empire_healthchecks_canari_cycles_total"{print $2}' "$f" 2>/dev/null); prev_c=$${prev_c:-0}; prev_c=$${prev_c%%.*}
-          prev_e=$(awk '$1=="empire_healthchecks_canari_echecs_total"{print $2}' "$f" 2>/dev/null); prev_e=$${prev_e:-0}; prev_e=$${prev_e%%.*}
+          prev_c=$(awk '$1=="empire_healthchecks_canari_cycles_total"{print int($2)}' "$f" 2>/dev/null)
+          case "$prev_c" in ""|*[!0-9]*) prev_c=0 ;; esac
+          prev_e=$(awk '$1=="empire_healthchecks_canari_echecs_total"{print int($2)}' "$f" 2>/dev/null)
+          case "$prev_e" in ""|*[!0-9]*) prev_e=0 ;; esac
 
           ok=0
           j1=$(curl -fsS -H "X-Api-Key: $KEY" "$SITE/api/v3/checks/" 2>/dev/null)
