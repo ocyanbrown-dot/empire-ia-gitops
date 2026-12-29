@@ -22,6 +22,9 @@ tests:
       # Unité factice tenue par le job Nomad canari-restart (module 109) : elle teste systemd lui-même (#667).
       - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="canari-restart.service",state="active",type="simple"}'
         values: '_x1500 1x300'
+      # Ubuntu : ldconfig (paquet systemd, oneshot) reste « active » après un démarrage qui suit une mise à jour (#667).
+      - series: 'node_systemd_unit_state{instance="100.64.0.1:9100",machine="vps",name="ldconfig.service",state="active",type="oneshot"}'
+        values: '_x1500 1x300'
       # Tour mesurée depuis peu : aucune alerte avant une journée de mesure.
       - series: 'node_systemd_unit_state{instance="100.64.0.2:9100",machine="tour",name="netdata.service",state="active",type="simple"}'
         values: '_x1500 1x300'
