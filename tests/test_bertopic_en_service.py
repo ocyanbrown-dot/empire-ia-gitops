@@ -30,7 +30,7 @@ def test_lots_de_vecteurs_tenus_sur_une_tour_chargee(charger):
 
     def poster(url, corps, delai):
         vus.append((len(corps["input"]), max(len(t) for t in corps["input"]), delai))
-        return {"embeddings": [[1.0] for _ in corps["input"]]}
+        return {"data": [{"index": i, "embedding": [1.0]} for i in range(len(corps["input"]))]}
 
     vecs, cause = m.vecteurs(["x" * 9000 + str(i) for i in range(20)], "http://o", poster=poster)
     assert cause is None and len(vecs) == 20
@@ -60,7 +60,7 @@ def test_un_texte_deja_vectorise_n_est_jamais_renvoye_a_ollama(charger, tmp_path
 
     def poster(url, corps, delai):
         envoyes.extend(corps["input"])
-        return {"embeddings": [[float(len(t))] for t in corps["input"]]}
+        return {"data": [{"index": i, "embedding": [float(len(t))]} for i, t in enumerate(corps["input"])]}
 
     v1, c1 = m.vecteurs(["a", "b", "a"], "http://o", poster=poster, cache=cache)
     assert c1 is None and len(envoyes) == 2
@@ -77,11 +77,27 @@ def test_cache_garde_les_lots_faits_quand_ollama_coupe(charger, tmp_path):
 
     def poster(url, corps, delai):
         n["lots"] += 1
-        if n["lots"] == 2:
+        if n["lots"] >= 2:
             raise TimeoutError()
-        return {"embeddings": [[1.0] for _ in corps["input"]]}
+        return {"data": [{"index": i, "embedding": [1.0]} for i in range(len(corps["input"]))]}
 
     textes = ["t%d" % i for i in range(m.LOT * 2)]
-    _, cause = m.vecteurs(textes, "http://o", poster=poster, cache=cache)
+    _, cause = m.vecteurs(textes, "http://o", poster=poster, cache=cache, dormir=lambda s: None)
     assert cause and "TimeoutError" in cause
     assert len(m.lire_cache(cache)) == m.LOT
+
+
+def test_un_lot_tient_sous_le_delai_de_la_porte_d_embeddings(charger):
+    """La porte LiteLLM coupe chaque appareil à 10 s (nomad/jobs/porte-litellm.nomad.hcl) et l'écarte 180 s. Mesuré le
+    29/12 (#755), textes de 2 000 caractères : lot de 16 = 12 à 16 s sur l'EliteBook, lot de 8 = 7 à 9 s, lot de 4 = 3 à
+    5 s. Avec 16, tous les appareils finissaient écartés et chaque flux échouait au lot 1."""
+    m = charger(FLUX)
+    assert m.LOT <= 4
+    tailles = []
+
+    def poster(url, corps, delai):
+        tailles.append(len(corps["input"]))
+        return {"data": [{"index": i, "embedding": [1.0]} for i in range(len(corps["input"]))]}
+
+    vecs, cause = m.vecteurs(["t%d" % i for i in range(10)], "http://o", poster=poster)
+    assert cause is None and len(vecs) == 10 and max(tailles) <= 4
