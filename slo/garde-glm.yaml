@@ -2,7 +2,7 @@
 # Fiche de la charte : docs/SLO_MODULES.json, module 121 (Rappel garde_glm — plafond/garde des appels GLM).
 # Type GARDE : vrai canari témoin requis. Le travail se mesure sur ce que la garde REFUSE :
 #  - garde-glm : battement poussé chaque minute par la garde (garde_ghost.py), rouge quand bascule_quota est coupé.
-#  - canari-budget-bascule : toutes les 10 min, le faux appelant canari (budget 0 jeton) DOIT être refusé en 429
+#  - canari-budget-bascule : toutes les 5 min, le faux appelant canari (budget 0 jeton) DOIT être refusé en 429
 #    budget_exceeded AVANT tout appel au modèle (vrai POST /v1/chat/completions, coût 0 jeton Ghost). Vert = barrière
 #    chargée et refusant en ce moment même. Défini dans roles/bascule_glm/templates/52-budget-bascule.yaml.j2.
 # Sonde absente = aucune série = objectif ILLISIBLE (charte, règle 3), jamais vert par défaut.

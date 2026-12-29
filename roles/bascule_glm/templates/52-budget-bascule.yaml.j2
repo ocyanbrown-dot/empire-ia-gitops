@@ -16,7 +16,8 @@ endpoints:
       Content-Type: application/json
       X-Porte-Appelant: {{ bascule_glm_appelant_canari }}
     body: '{"model":"glm-5-3-flash-uncensored","messages":[{"role":"user","content":"canari"}],"max_tokens":1}'
-    interval: 10m
+    # 5 min, pas 10 : agentgateway ferme une connexion inactive après 10 min pile (http1_idle_timeout), d'où un EOF.
+    interval: 5m
     conditions:
       - "[STATUS] == 429"
       - "[BODY].error.code == budget_exceeded"
