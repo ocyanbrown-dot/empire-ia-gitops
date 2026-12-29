@@ -3,7 +3,7 @@
 machine du pool « eau ». Il prouve de bout en bout que le serveur planifie, que le worker de la machine prend et termine,
 et que l'exporteur officiel (PrefectHQ/prometheus-prefect-exporter) compte l'exécution. Prometheus lit le résultat.
 
-Colle seulement : un flux vide et la déclaration officielle Flow.from_source().deploy(interval=...).
+Colle seulement : un flux vide et la déclaration officielle Flow.from_source().deploy(schedule=Interval(...)).
 
 Flux témoin du module 348 (Prefect Automations) : temoin-echec échoue exprès toutes les heures ; l'automatisation
 temoin-echec-vers-ntfy-canari doit l'annoncer sur un sujet ntfy à part, relu par blackbox_exporter (canari de la garde).
@@ -20,10 +20,15 @@ Reprise (19/12) : le canari porte l'étiquette « reprise » ; un canari coupé 
 batterie) est passé en Crashed puis replanifié par les Prefect Automations « reprise-* » (rôle verite), comme le scan
 fuites-depot. C'est la preuve la plus fréquente que la reprise marche. Aucun nouvel essai sur échec (retries=0) : un
 canari qui échoue doit se voir. Le témoin n'a pas l'étiquette : il échoue exprès, il ne doit jamais être relancé.
+
+Ancre fixe (29/12) : le rôle redéploie ces flux à chaque passage ansible-pull. Sans anchor_date, Prefect repart de
+l'heure du redéploiement : le témoin suivant est repoussé d'une heure, et avec des passages à moins d'une heure
+d'écart il ne tourne plus (05:17Z et 07:12Z sautés le 29/12). Avec une ancre fixe, l'horaire ne dépend pas du passage.
 """
 import argparse
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 
 NOM_FLUX = "canari"
 ENTREE = "canari_prefect.py:canari"
@@ -36,6 +41,11 @@ NOM_CACHE = "canari-cache"
 ENTREE_CACHE = "canari_prefect.py:canari_cache"
 INTERVALLE_CACHE_S = 1800
 NOM_TACHE_CACHE = "muscle-canari"
+# Ancres fixes des horaires (minute dans l'heure, UTC) : jamais l'heure du déploiement.
+ANCRE = datetime(2026, 1, 1, tzinfo=timezone.utc)
+MINUTE_CANARI = 3
+MINUTE_CACHE = 7
+MINUTE_TEMOIN = 17
 # File portable (19/12, Ocyan « je dis oui ») : le worker Docker du portable n'a aucun dossier de flux ; le canari de sa
 # file tire son code du dépôt (étape officielle git_clone), comme fuites-depot-nomad. Un chemin C:\ du portable Windows
 # faisait planter chaque exécution prise par ce worker (« No such file or directory: '/tmp/…prefect/C:\\…' »).
@@ -56,8 +66,6 @@ if flow is not None:
     @flow(name=NOM_TEMOIN, log_prints=False, retries=0)
     def temoin_echec():
         raise RuntimeError("échec voulu : témoin des Prefect Automations (module 348)")
-
-    from datetime import timedelta
 
     from prefect.cache_policies import INPUTS
 
@@ -100,9 +108,15 @@ def source(dossier, depot):
     return dossier, ENTREE
 
 
+def ancre(temoin=False, cache=False):
+    """Point fixe de l'horaire : le même à chaque déploiement, donc un redéploiement ne repousse aucune exécution."""
+    return ANCRE + timedelta(minutes=MINUTE_TEMOIN if temoin else MINUTE_CACHE if cache else MINUTE_CANARI)
+
+
 def deployer(pool, file, dossier, temoin=False, cache=False, depot=False):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
+    from prefect.schedules import Interval
     nom, entree, intervalle = (NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S) if temoin else \
         (NOM_CACHE, ENTREE_CACHE, INTERVALLE_CACHE_S) if cache else (NOM_FLUX, ENTREE, INTERVALLE_S)
     if depot and (temoin or cache):
@@ -110,7 +124,8 @@ def deployer(pool, file, dossier, temoin=False, cache=False, depot=False):
     src, entree_depot = source(dossier, depot)
     entree = entree_depot if depot else entree
     f = flow.from_source(source=src, entrypoint=entree)
-    ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file, interval=intervalle,
+    ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file,
+                     schedule=Interval(intervalle, anchor_date=ancre(temoin, cache)),
                      tags=etiquettes(temoin), print_next_steps=False, ignore_warnings=True)
     print("CANARI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (nom, nom, file, ident, pool, file, intervalle))
 
