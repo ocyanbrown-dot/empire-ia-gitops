@@ -27,8 +27,8 @@ job "canari-repartiteur" {
     value     = "oui"
   }
 
-  # contrainte : origine : route-nomad vise session-commande-<hostname>, posé pour la tour seulement (variable origine de
-  # session-commande). Placé sur l'EliteBook le 29/12, le canari n'a pris que la route de secours, 24 fois sur 24 (#779).
+  # Placé sur l'EliteBook le 29/12, le canari n'a pris que la route de secours, 24 fois sur 24 (#779).
+  # contrainte : origine : route-nomad vise session-commande-<hostname>, posé pour la tour seulement.
   constraint {
     attribute = "${attr.unique.hostname}"
     value     = "empire-ia-tour"
