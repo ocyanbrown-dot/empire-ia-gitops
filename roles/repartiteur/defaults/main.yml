@@ -8,6 +8,15 @@ repartiteur_bin: /home/godadmin/.local/bin/route-nomad
 repartiteur_reglages:
   - /home/godadmin/.claude/settings.json
   - /home/godadmin/.claude-rc/settings.json
+# Flywheel MCP (compounding engineering) : serveurs MCP de l'empire câblés au PROJET des sessions (~/travail/sessions),
+# pour que la boucle lise ses propres métriques par MCP au lieu de curl brut. prometheus-mcp (#585, EN SERVICE) seul ;
+# graphiti (#364) attend sa fiabilité. Jamais dans ~/.claude/settings.json (par-machine, partagé hors-rc) ni dans le
+# job claude-rc (TABOU : toute divergence de son spec redémarre les sessions).
+repartiteur_sessions_mcp:
+  prometheus:
+    type: http
+    url: "http://100.64.0.2:8021/mcp"
+repartiteur_sessions_mcp_actifs: [prometheus]
 repartiteur_nomad: "http://{{ nomad_serveur_adresse }}:4646"
 # Ocyan 20/12 2:45 AM ET : plus tout /home/godadmin, seulement un dossier de travail dédié (~/.ssh ne sort plus de la
 # tour). ~/travail est exporté, monté chez les clients en <racine>/<origine>/travail, et le job session-commande le pose

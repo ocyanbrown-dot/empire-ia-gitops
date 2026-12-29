@@ -62,6 +62,71 @@
   become: true
   become_user: godadmin
 
+# Flywheel MCP (compounding) : câbler les serveurs MCP de l'empire au PROJET des sessions sans jamais toucher le job
+# claude-rc. Posé ici (serveur NFS = la tour) car ~/travail/sessions y vit réellement, et les clients le voient par le
+# montage. Fusion (jamais clobber) : un serveur ajouté à la main par une session (claude mcp add) est conservé.
+- name: Dossier .claude du projet des sessions
+  ansible.builtin.file:
+    path: "{{ repartiteur_travail }}/sessions/.claude"
+    state: directory
+    mode: "0755"
+  become: true
+  become_user: godadmin
+
+- name: Lecture du .mcp.json de projet existant (s'il existe)
+  ansible.builtin.slurp:
+    src: "{{ repartiteur_travail }}/sessions/.mcp.json"
+  register: repartiteur_mcp_actuel
+  failed_when: false
+  changed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Fusion des serveurs MCP de l'empire dans le .mcp.json de projet
+  ansible.builtin.set_fact:
+    repartiteur_mcp_fusion: >-
+      {{ (repartiteur_mcp_actuel.content | b64decode | from_json
+            if repartiteur_mcp_actuel.content is defined else {})
+         | combine({'mcpServers':
+             ((repartiteur_mcp_actuel.content | b64decode | from_json).mcpServers | default({})
+                if repartiteur_mcp_actuel.content is defined else {})
+             | combine(repartiteur_sessions_mcp)}) }}
+
+- name: Écriture du .mcp.json de projet (serveurs MCP de l'empire, fusionné)
+  ansible.builtin.copy:
+    dest: "{{ repartiteur_travail }}/sessions/.mcp.json"
+    content: "{{ repartiteur_mcp_fusion | to_nice_json }}\n"
+    mode: "0644"
+  become: true
+  become_user: godadmin
+
+- name: Lecture du settings.json de projet existant (s'il existe)
+  ansible.builtin.slurp:
+    src: "{{ repartiteur_travail }}/sessions/.claude/settings.json"
+  register: repartiteur_set_actuel
+  failed_when: false
+  changed_when: false
+  become: true
+  become_user: godadmin
+
+- name: Fusion d'enabledMcpjsonServers (auto-approbation des MCP de projet en mode headless)
+  ansible.builtin.set_fact:
+    repartiteur_set_fusion: >-
+      {{ (repartiteur_set_actuel.content | b64decode | from_json
+            if repartiteur_set_actuel.content is defined else {})
+         | combine({'enabledMcpjsonServers':
+             (((repartiteur_set_actuel.content | b64decode | from_json).enabledMcpjsonServers | default([])
+                 if repartiteur_set_actuel.content is defined else [])
+              + repartiteur_sessions_mcp_actifs) | unique}) }}
+
+- name: Écriture du settings.json de projet (enabledMcpjsonServers, fusionné)
+  ansible.builtin.copy:
+    dest: "{{ repartiteur_travail }}/sessions/.claude/settings.json"
+    content: "{{ repartiteur_set_fusion | to_nice_json }}\n"
+    mode: "0644"
+  become: true
+  become_user: godadmin
+
 - name: Dossier /etc/exports.d (lu par exportfs, absent du paquet)
   ansible.builtin.file:
     path: /etc/exports.d
