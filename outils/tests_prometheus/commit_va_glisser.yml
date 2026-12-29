@@ -1,0 +1,30 @@
+# GitopsCommitVaGlisser : prévient seulement quand le délai commit -> appliqué monte vraiment.
+# 29/12 22:48Z (Refs #686) : le délai descendait (1067 s, 353 s, 767 s, puis 253 s) et l'alerte disait qu'il montait. La droite de
+# predict_linear sur 6 h garde les anciennes valeurs : elle prédisait 453 s avec une pente négative.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - name: le délai descend sous 5 min, aucune alerte
+    interval: 5m
+    input_series:
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="tour"}'
+        values: '1067x20 359x20 675x8 761x15 767x5 328x5 253x12'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="tour"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 445m
+        alertname: GitopsCommitVaGlisser
+        exp_alerts: []
+  - name: le délai monte vers 5 min, alerte
+    interval: 5m
+    input_series:
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="tour"}'
+        values: '100+2.5x78'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="tour"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 380m
+        alertname: GitopsCommitVaGlisser
+        exp_alerts:
+          - exp_labels: {severity: avertir, objectif: commit-sous-5min}
+            exp_annotations: {summary: "Le délai commit -> VPS monte : à ce rythme il dépassera 5 min dans l'heure."}
