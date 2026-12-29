@@ -5,6 +5,10 @@
 # les 30 dernières minutes ? Un trou (le dead man's switch ne mesure plus rien, donc ne peut plus crier qu'une minuterie
 # est morte) brûle le budget. La CORRECTION de la détection (un manque vu rouge ET une poussée vue verte dans l'heure)
 # est prouvée à part par le canari canari-battements (roles/verite/defaults/main.yml, verite_canaris_gatus).
+# Gatus remet ses compteurs à zéro à chaque rechargement de sa configuration : la série du témoin renaît à 1 et
+# increase() ne voit pas ce premier résultat (29/12, 40 min d'erreur comptées à tort). La deuxième branche compte donc
+# aussi une série plus courte que les lectures réussies de Gatus sur 30 min : elle vient de naître ou de disparaître.
+# Contrepartie : un témoin mort juste avant un rechargement est vu jusqu'à 30 min plus tard.
 version: prometheus/v1
 service: battements
 labels:
@@ -17,8 +21,9 @@ slos:
       events:
         error_query: >-
           (sum(count_over_time(vector(1)[{{.window}}:30s]))) -
-          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque"}[30m]))
-          > 0)[{{.window}}:30s])) or on() vector(0))
+          (sum(count_over_time((sum(increase(gatus_results_total{name="canari-battement-manque"}[30m])) > 0
+          or count(count_over_time(gatus_results_total{name="canari-battement-manque"}[30m])
+          < on(instance) group_left() sum_over_time(up{job="gatus"}[30m])) > 0)[{{.window}}:30s])) or on() vector(0))
         total_query: sum(count_over_time(vector(1)[{{.window}}:30s]))
     alerting:
       name: SloBudgetBattementsTemoin
