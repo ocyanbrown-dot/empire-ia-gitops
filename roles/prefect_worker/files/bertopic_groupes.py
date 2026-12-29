@@ -87,7 +87,8 @@ MODELE_VECTEURS = "nomic-embed-text"
 PREFIXE = "clustering: "                   # préfixe de tâche de nomic-embed-text pour le regroupement
 # 20/12 01:20Z, tour chargée (95 %) : un lot de 32 textes de 6 000 caractères dépassait 120 s sur Ollama (CPU) et
 # l'exécution échouait. Le début du message suffit à dire son sens ; lots plus petits, délai par lot plus long.
-LOT = 16
+# 29/12 (#755) : la porte coupe chaque appareil à 10 s ; un lot de 16 en prend 12 à 16 sur l'EliteBook, un lot de 4, 3 à 5.
+LOT = 4
 CARACTERES_MAX = 2000
 DELAI_LOT_S = 300
 # Le relais tailscale serve peut couper une connexion (ConnectionReset/URLError) sous charge : on réessaie le MÊME lot
