@@ -42,6 +42,14 @@ job "porte-litellm" {
       value     = "vps"
     }
 
+    # Un battement manqué du VPS (1 s le 28/12 à 14:00Z, de nouveau le 29/12 à 01:50Z) faisait remplacer l'allocation sur
+    # place (#796) : LiteLLM coupé, cache Redis vidé, sonde slo-litellm rouge.
+    # L'allocation attend maintenant 10 min le retour du VPS ; aucun remplaçant, le job ne peut tourner que sur le VPS.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     # Ports fixes réservés dans Nomad, écoutés sur le bouclage seulement.
     network {
       port "proxy" {
@@ -229,6 +237,14 @@ job "porte-litellm" {
     constraint {
       attribute = "${node.unique.name}"
       value     = "vps"
+    }
+
+    # Un battement manqué du VPS (1 s le 28/12 à 14:00Z, de nouveau le 29/12 à 01:50Z) faisait remplacer l'allocation sur
+    # place (#796) : le routeur d'embeddings était coupé aussi.
+    # L'allocation attend maintenant 10 min le retour du VPS ; aucun remplaçant, le job ne peut tourner que sur le VPS.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
     }
 
     network {
