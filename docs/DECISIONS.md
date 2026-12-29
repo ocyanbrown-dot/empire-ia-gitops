@@ -64,6 +64,7 @@ Pas ses mots : des choix qui peuvent se défaire, qu'il change d'une phrase.
 - [D-40] **Réparation automatique** ([D-37]) : ruff, ansible-lint et shellcheck d'abord, puis Aider, puis mini-swe-agent. OpenHands sort une fois ce remplacement prouvé. (registre 65, 253, 254, 255, 256, 257)
 - [D-41] ([D-37]) **aide** sort une fois Falco et osquery prouvés ; données gardées. (registre 46)
 - [D-42] **On ne change rien** ([D-37]) : WhatsApp de Hermes reste comme il est (l'API officielle demanderait un compte à lui) ; MeshCentral n'est pas installé (il demanderait un agent sur son ordinateur personnel). (registre 49, 296)
+- [D-44] ([D-37]) **canari-claude-rc passe du pilote exec au pilote docker**, limites dures gardées (cœur réservé, mémoire plafonnée). Ocyan avait dit oui le 19/12 à exec avec limites dures pour claude-rc et son canari ; claude-rc y reste. Raison : exec recopiait environ 14 Go sur son portable à chaque passage (#821). (registre 5)
 
 ## Déjà tranché dans les fichiers de règles
 Ordre du travail : [F-17], [F-19], [F-30], en parallèle [F-25]. Plafonds de CPU : [F-18]. Pause des sessions lancées par Hermes :

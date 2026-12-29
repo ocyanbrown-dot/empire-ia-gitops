@@ -54,7 +54,7 @@ def test_jeton_dans_nomad_jamais_dans_git():
 
 def test_confiance_et_route_naturelle_otee_du_seul_processus_claude():
     j = _job()
-    assert 'D="$HOME/sessions"' in j and "hasTrustDialogAccepted" in j and "remoteDialogSeen" in j
+    assert 'D="$(readlink -f "$HOME/sessions")"' in j and "hasTrustDialogAccepted" in j and "remoteDialogSeen" in j
     assert "exec env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN" in j
 
 
@@ -83,14 +83,29 @@ def test_base_erreurs_connues():
     assert os.path.isfile(os.path.join(RACINE, "docs/erreurs_connues/claude_rc.md"))
 
 
+def _canari():
+    canari = open(os.path.join(RACINE, "nomad/jobs/canari-claude-rc.nomad.hcl"), encoding="utf-8").read()
+    return "\n".join(l for l in canari.splitlines() if not l.lstrip().startswith("#"))
+
+
+def test_canari_ne_recopie_pas_l_hote():
+    """#821 : en pilote exec, le chroot recopiait environ 14 Go sur le portable WSL2 à chaque passage. Rouge sur main
+    (exec), vert sur la tête (docker, image officielle figée). busybox : ni bash, ni python3, ni date -d avec fuseau."""
+    c = _canari()
+    assert re.search(r'(?m)^\s*driver\s*=\s*"docker"', c) and 'driver = "exec"' not in c
+    assert re.search(r'image\s*=\s*"hashicorp/nomad:[0-9.]+@sha256:[0-9a-f]{64}"', c)
+    for absent in ("bash", "python3", "date -d"):
+        assert absent not in c
+    assert "ModifyTime" in c
+
+
 def test_pilote_exec_limites_dures():
-    """Ocyan 19/12 10:16 PM ET : claude-rc et son canari en pilote exec avec limites dures. exec n'a pas de
+    """Ocyan 19/12 10:16 PM ET : claude-rc et son canari avec limites dures (canari en docker depuis #821). exec n'a pas de
     cpu_hard_limit ; sa limite CPU dure est resources.cores (cpuset, mesuré). Mémoire : memory.max = memory (sans
     memory_max). Disque : ephemeral_disk, placement seulement. Capacité ramenée sous la mémoire (6 x 270 Mo + hôte)."""
-    canari = open(os.path.join(RACINE, "nomad/jobs/canari-claude-rc.nomad.hcl"), encoding="utf-8").read()
-    for texte in (_code(), "\n".join(l for l in canari.splitlines() if not l.lstrip().startswith("#"))):
+    for texte, pilote in ((_code(), "exec"), (_canari(), "docker")):
         assert "raw_exec" not in texte
-        assert re.search(r'(?m)^\s*driver\s*=\s*"exec"', texte)
+        assert re.search(r'(?m)^\s*driver\s*=\s*"%s"' % pilote, texte)
         assert re.search(r"(?m)^\s*cores\s*=\s*1\s*$", texte)
         assert "memory_max" not in texte
         assert re.search(r"(?ms)ephemeral_disk\s*\{\s*size\s*=\s*\d+", texte)
