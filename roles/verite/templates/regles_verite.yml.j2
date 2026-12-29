@@ -319,9 +319,11 @@ groups:
         expr: (empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) > 300
         labels: {severity: page, objectif: commit-sous-5min}
         annotations: {summary: "Le dernier commit vert a mis {{ '{{' }} $value | humanizeDuration {{ '}}' }} pour être appliqué (objectif 5 min)."}
+      # Pente positive exigée (29/12, #686) : après une baisse, la droite sur 6 h prédit encore plus de 300 s.
       - alert: GitopsCommitVaGlisser
         expr: >-
           predict_linear(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m], 3600) > 300
+          and on() deriv(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m]) > 0
           and on() max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) <= 300
         for: 10m
         labels: {severity: avertir, objectif: commit-sous-5min}
