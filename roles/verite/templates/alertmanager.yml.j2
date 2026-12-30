@@ -23,6 +23,12 @@ route:
       # fois réparées.
       routes:
         - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps|onwatch-quota-glm|preuve-onwatch-releve|slo-onwatch|squelette|plancher-reels-jour|publication-recente"']
+        # Sondes qui clignotent à cause connue (#893 Netdata, #254 CPU du VPS, #587 passages trop longs) : chaque retour
+        # au rouge comptait comme nouveau et réveillait Hermes, premier consommateur de CPU du VPS, donc slo-eau. Au plus
+        # un réveil par 6 h environ. Une panne plus grave du VPS ou de GitOps passe toujours par SloBudgetEau* et Gitops*
+        # (route générale plus bas). À retirer une fois réparées.
+        - matchers: ['name=~"netdata-parent-ml|slo-eau|slo-eau-alertes|eau-vps-sous-25|slo-ansible-pull"']
+          group_interval: 6h
     # Règle 11 de la charte (Ocyan 19/12 06:14Z « en service, c'est le seul moment où est-ce qu'on arrête de pousser
     # un module ») : une issue par module sous EN SERVICE (groupe = numéro du module), ouverte, fermée et rouverte par
     # alertmanager-to-github. Avant la route de Hermes, sans continue : ni ntfy ni Hermes ne reçoivent ces quelque 200 alertes ;
