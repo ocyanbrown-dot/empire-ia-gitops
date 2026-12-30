@@ -72,9 +72,6 @@ route:
         # Ticket CPU du VPS : cause suivie (#254, #17), en feu tant que la fenêtre de 6 h garde les pointes. Il repartait
         # avec chaque alerte nouvelle (#724). La page (brûlure rapide) reste dans le groupe commun. À retirer une fois réparé.
         - matchers: ['alertname="SloBudgetEauVpsSous55"', 'severity="ticket"']
-        # polkit, service d'Ubuntu lancé à la demande : fausse alerte le lendemain d'un redémarrage (#667). Tout autre
-        # service hors Nomad reste dans le groupe commun. À retirer une fois polkit écarté de la règle ServiceHorsNomad.
-        - matchers: ['alertname="ServiceHorsNomad"', 'name="polkit.service"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
