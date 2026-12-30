@@ -36,14 +36,18 @@ job "rsshub" {
 
       # /healthz officiel (healthcheck du docker-compose amont) : 200 dès que le serveur répond. La preuve du TRAVAIL
       # (un flux daté et frais) reste la sonde cadencée rsshub-flux, pas ce /healthz.
+      # timeout 10 s (et non 5) : RSSHub est mono-thread ; le rendu synchrone d'une route (ex. /hackernews, lu par la
+      # sonde toutes les 30 min) bloque brièvement la boucle d'événements, donc /healthz peut mettre 1-2 s à répondre.
+      # Sans cette marge + le CPU débridé ci-dessous, un rendu faisait expirer le check et Nomad tuait tout le service
+      # (SIGTERM 143, boucle de redémarrage) — observé au déploiement du 30/12.
       check {
         type     = "http"
         path     = "/healthz"
         interval = "30s"
-        timeout  = "5s"
+        timeout  = "10s"
         check_restart {
-          limit = 3
-          grace = "60s"
+          limit = 5
+          grace = "120s"
         }
       }
     }
@@ -68,10 +72,12 @@ job "rsshub" {
       driver       = "docker"
       kill_timeout = "20s"
 
+      # PAS de cpu_hard_limit : RSSHub rend ses routes de façon synchrone (parsing HTML). Plafonné dur à 100 MHz, un
+      # rendu étranglait la boucle d'événements au point que /healthz expirait et Nomad tuait le service. Débridé, le
+      # rendu emprunte le CPU libre de la tour et finit en ~1-2 s ; la réservation (cpu ci-dessous) reste la part garantie.
       config {
-        image          = local.rsshub_image
-        network_mode   = "host"
-        cpu_hard_limit = true
+        image        = local.rsshub_image
+        network_mode = "host"
       }
 
       env {
@@ -82,9 +88,9 @@ job "rsshub" {
       }
 
       resources {
-        cpu        = 100
+        cpu        = 250
         memory     = 256
-        memory_max = 384
+        memory_max = 512
       }
 
       logs {
