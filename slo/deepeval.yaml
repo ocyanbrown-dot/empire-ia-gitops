@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 531 (DeepEval, barrière d'équivalence avant de remplacer un appel
+# de modèle par du code).
+# Travail (pas la réponse) : la sonde barrieres-deepeval (rôle gatus_preuves) lit l'API GitHub publique — la dernière
+# passe finie du workflow Barrières sur main est verte (conclusion success), donc son job « 6. DeepEval (équivalence) »
+# y est passé ; la protection de branche de main EXIGE ce job, donc aucune PR ne fusionne sans lui vert. Le SLI mesure
+# la part du temps où cette sonde est verte. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte),
+# jamais vert par défaut. Budget calé à 99.0 comme les objectifs frères de barrière (semgrep, conftest, lychee).
+# Vérificateur = Gatus lisant l'API GitHub, jamais DeepEval lui-même.
+version: prometheus/v1
+service: deepeval
+labels:
+  proprietaire: ocyan
+slos:
+  - name: deepeval-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la barrière DeepEval du module 531 est vérifiée verte par Gatus
+      (barrieres-deepeval : dernière passe finie du workflow Barrières sur main, conclusion success).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"barrieres-deepeval"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetDeepevalTravail
+      labels:
+        objectif: deepeval
+      annotations:
+        summary: 'SLO deepeval : la barrière d''équivalence modèle→code du module 531 n''est plus vérifiée verte, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

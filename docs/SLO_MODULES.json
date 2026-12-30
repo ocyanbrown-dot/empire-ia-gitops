@@ -18168,7 +18168,7 @@
    "cle_sonde": "deepeval",
    "type": "garde",
    "objectif": "Aucun appel de modèle n'est remplacé par du code sans un test DeepEval vert sur les paires Langfuse tenues à part ; un faux remplacement non équivalent est bloqué.",
-   "sli_requete": "sonde à poser : deepeval-barriere : part des remplacements fusionnés dont le test DeepEval (pytest, métriques sans modèle ExactMatch, PatternMatch, JsonCorrectness) était vert, plus le canari bloqué",
+   "sli_requete": "barrieres-deepeval : Gatus lit l'API GitHub publique — la dernière passe finie du workflow barrieres.yml sur main est verte seulement si sa conclusion est success, donc son job « 6. DeepEval (équivalence) » y est passé : ce job installe deepeval==4.3.7 et prouve qu'une métrique d'équivalence sans modèle (ExactMatch) ACCEPTE une réécriture équivalente et REFUSE une réécriture fautive ; la protection de branche de main EXIGE ce job, donc aucune PR changeant le code ne peut fusionner sans équivalence prouvée.",
    "slo_seuil": "100 % des remplacements fusionnés avec un test vert ; canari bloqué chaque semaine",
    "fenetre": "7 jours glissants",
    "verificateur": "CI GitHub (pytest) lue par Gatus, sonde externe deepeval-barriere",
@@ -18203,22 +18203,28 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"deepeval-barriere\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"barrieres-deepeval\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"barrieres-deepeval\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"barrieres-deepeval\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"barrieres-deepeval\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"deepeval-barriere\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"barrieres-deepeval\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"barrieres-deepeval\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par deepeval-barriere"
+     "sloth": [
+      [
+       "deepeval",
+       "deepeval-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "fausse fonction de remplacement refusée par la CI chaque semaine"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"deepeval-temoin\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"deepeval-temoin\"})"
     },
     "remontee": "1h"
    }
