@@ -1,8 +1,9 @@
 # Canari de check_restart (fiche 116 de docs/SLO_MODULES.json, charte niveau 5 condition d ; Ocyan 19/12 19:05Z, le socle
 # fondateur d'abord). Une tâche témoin dont la sonde de vie échoue exprès : son service annonce le port « sonde », où rien
 # n'écoute (node_exporter écoute sur le port « vrai »), donc la sonde TCP de Nomad échoue et check_restart doit relancer
-# la tâche. Le bloc restart borne la boucle : 2 relances par 6 h (mode delay), puis attente de la fenêtre suivante ; le
-# canari repasse donc environ toutes les 6 h, sans charge (cpu_hard_limit, 50 MHz : sous 50, quota CFS < 1 ms, voir erreurs connues).
+# la tâche. Le bloc restart borne la boucle : 2 relances par 30 min (mode delay), puis attente de la fenêtre suivante. La
+# preuve de travail lit une fenêtre de 1 h : à 6 h, elle était vide entre deux passages et son retour faisait descendre le
+# module 116 de 5 à 4.5 sans panne (#820). Sans charge (cpu_hard_limit, 50 MHz : sous 50, quota CFS < 1 ms, voir erreurs connues).
 #
 # Rien à lui : image officielle prom/node-exporter déjà en cache (même empreinte que le job node-exporter). Sonde du
 # fournisseur nomad (sans Consul) : check_restart y est pris en charge depuis Nomad 1.4. Mesure : chaque relance incrémente
@@ -56,7 +57,7 @@ job "canari-relance" {
 
     restart {
       attempts = 2
-      interval = "6h"
+      interval = "30m"
       delay    = "15s"
       mode     = "delay"
     }
