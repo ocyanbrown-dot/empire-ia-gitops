@@ -6,15 +6,23 @@
 
     Séries produites :
       empire:preuve:ok{numero, niveau}   1 = la preuve de ce niveau tient, 0 = elle ne tient pas ; ABSENTE = illisible
-                                         (niveau 2, 3, 4, 5t travail, 5c canari, 5 = 5t et 5c ; 4.5t travail sur les
-                                         fenêtres courtes de Sloth, 1 h et 6 h, 4.5 = 4.5t et 5c)
+                                         (niveau 2, 3, 4 ; 4.5t = travail sain MAINTENANT : SLI lisible, aucune alerte
+                                         page de Sloth ; 5t = 4.5t ET le travail respecte son objectif sur chaque
+                                         fenêtre récente déjà rincée ; 5c = canari ; 5 = 5t et 5c ; 4.5 = 4.5t et 5c)
+      empire:preuve:fenetre{numero, fenetre}  1 = travail dans son objectif sur cette fenêtre (1 h/6 h/1 j/3 j), OU
+                                         fenêtre non lisible, OU pas encore rincée (échec d'avant la réparation) donc
+                                         pas encore exigée ; 0 = rincée, lisible et hors objectif (jamais puni par son passé)
       empire:preuve:stable{numero}       1 quand la preuve 5 a tenu sur toute la fenêtre de remontée (R6)
+      empire:module:eprouve{numero}      1 = EN SERVICE ET budget d'erreur sur 30 jours encore plein (badge « ÉPROUVÉ /
+                                         5★ », non bloquant : n'entre pas dans le calcul du niveau)
       empire:module:niveau{numero, module}  1 DÉCIDÉ, 2 INSTALLÉ, 3 DÉMARRÉ, 4 RÉPOND, 4.5 PROBATION EN SERVICE,
                                          5 EN SERVICE. PROBATION (Ocyan 19/12 16:05 ET « on le classe comme terminé
                                          parce que le résultat va venir plus tard ») : preuves 2 à 4 vertes, aucune
-                                         alerte page de Sloth (1 h et 6 h) et canari passé (preuve 4.5, Ocyan 19/12
-                                         22:26Z) ; EN SERVICE demande en plus le budget sur 30 jours (preuve 5) tenu
-                                         sur toute la fenêtre de remontée R6 (stable).
+                                         alerte page de Sloth et canari passé (preuve 4.5, Ocyan 19/12 22:26Z) ;
+                                         EN SERVICE demande en plus que le travail respecte son objectif sur les
+                                         fenêtres déjà rincées (preuve 5) et que cela tienne sur la fenêtre de remontée
+                                         R6 (stable) : un module sain réparé monte en ~1 h, jamais bloqué par un budget
+                                         sur 30 jours brûlé avant sa réparation (ce budget devient le badge eprouve).
                                          ILLISIBLE (R3) : une preuve absente ne fait ni monter ni tomber ; le module
                                          garde le niveau prouvé du cycle d'avant, et tombe dès qu'une preuve lue est
                                          fausse.
@@ -58,6 +66,22 @@
 ((({{ p.promql }}) >= bool {{ p.copies | default(copies) }}) and on() ({{ p.source }})) or on() (0 * ({{ p.source }}))
 {%-   endif -%}
 {%- endmacro -%}
+{%- set fenetres = ['1h', '6h', '1d', '3d'] -%}
+{#- Fenêtre W d'un module Sloth (méthode multi-fenêtres du SRE workbook de Google, Ocyan « 1 h puis EN SERVICE ») :
+    1 = le travail respecte son objectif sur W (taux d'erreur < budget d'erreur de l'objectif), OU la fenêtre n'est
+    pas lisible, OU elle n'est pas encore « rincée » (min_over_time de 4.5t < 1 : elle contenait encore un échec
+    d'avant la réparation), donc on ne la lui réclame pas. 0 = rincée, lisible et hors objectif. Un module réparé
+    n'est jamais puni par son passé : chaque fenêtre ne devient exigible qu'une fois propre. Trois termes 0/1 (dans
+    l'objectif, pas rincée, pas lisible) sommés puis plafonnés à 1 : la fenêtre ne pèse que rincée, lisible et ratée. -#}
+{%- macro fenetre_expr(t, W, n) -%}
+{%-   set oks = [] -%}{%- set lus = [] -%}
+{%-   for s in t.sloth -%}
+{%-     set sel = 'sloth_service="' ~ s[0] ~ '",sloth_slo="' ~ s[1] ~ '"' -%}
+{%-     set _ = oks.append('(slo:sli_error:ratio_rate' ~ W ~ '{' ~ sel ~ '} < on(sloth_service,sloth_slo) slo:error_budget:ratio{' ~ sel ~ '})') -%}
+{%-     set _ = lus.append('((slo:sli_error:ratio_rate' ~ W ~ '{' ~ sel ~ '} >= 0) and on(sloth_service,sloth_slo) (slo:error_budget:ratio{' ~ sel ~ '} >= 0))') -%}
+{%-   endfor -%}
+clamp_max((((count({{ oks | join(' or ') }}) >= bool {{ t.sloth | length }}) and on() (count({{ lus | join(' or ') }}) == {{ t.sloth | length }})) or vector(0)) + ((max(min_over_time(empire:preuve:ok{numero="{{ n }}",niveau="4.5t"}[{{ W }}])) < bool 1) or vector(1)) + ((count({{ lus | join(' or ') }}) < bool {{ t.sloth | length }}) or vector(1)), 1)
+{%- endmacro -%}
 # Géré par GitOps (rôle verite, regles_niveaux.yml.j2), généré depuis docs/SLO_MODULES.json. Ne pas modifier à la main.
 groups:
   - name: niveaux
@@ -85,7 +109,15 @@ groups:
 {%     set cinq = t.sloth is defined and not complete and (k.promql is defined or (k.sans_objet is defined and m.type == 'cadencé')) %}
 {%     if cinq %}
       - record: empire:preuve:ok
-        expr: '{{ preuve_expr(t, copies) | replace("'", "''") }}'
+        expr: '{{ preuve_expr(dict(t, court=true), copies) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", niveau: "4.5t"}
+{%       for W in fenetres %}
+      - record: empire:preuve:fenetre
+        expr: '{{ fenetre_expr(t, W, n) | replace("'", "''") }}'
+        labels: {numero: "{{ n }}", fenetre: "{{ W }}"}
+{%       endfor %}
+      - record: empire:preuve:ok
+        expr: 'max(empire:preuve:ok{numero="{{ n }}",niveau="4.5t"}) * (((min(empire:preuve:fenetre{numero="{{ n }}"}) >= bool 1) and on() (count(empire:preuve:fenetre{numero="{{ n }}"}) == {{ fenetres | length }})) or vector(0)) or on() (0 * max(empire:preuve:ok{numero="{{ n }}",niveau="4.5t"}))'
         labels: {numero: "{{ n }}", niveau: "5t"}
 {%       if k.promql is defined %}
       - record: empire:preuve:ok
@@ -97,15 +129,17 @@ groups:
         expr: 'min(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) and on() (count(empire:preuve:ok{numero="{{ n }}",niveau=~"5t|5c"}) == {{ parts }})'
         labels: {numero: "{{ n }}", niveau: "5"}
       - record: empire:preuve:ok
-        expr: '{{ preuve_expr(dict(t, court=true), copies) | replace("'", "''") }}'
-        labels: {numero: "{{ n }}", niveau: "4.5t"}
-      - record: empire:preuve:ok
         expr: 'min(empire:preuve:ok{numero="{{ n }}",niveau=~"4.5t|5c"}) and on() (count(empire:preuve:ok{numero="{{ n }}",niveau=~"4.5t|5c"}) == {{ parts }})'
         labels: {numero: "{{ n }}", niveau: "4.5"}
 {%       set r = p.remontee | default('1h') %}
 {%       set secondes = (r[:-1] | int) * {'s': 1, 'm': 60, 'h': 3600}[r[-1]] %}
       - record: empire:preuve:stable
         expr: '(min_over_time(empire:preuve:ok{numero="{{ n }}",niveau="5"}[{{ r }}]) == 1) and on() (count_over_time(empire:preuve:ok{numero="{{ n }}",niveau="5"}[{{ r }}]) >= {{ (secondes * 0.9 / 30) | int }})'
+        labels: {numero: "{{ n }}"}
+{%       set bok = [] %}
+{%       for s in t.sloth %}{% set _ = bok.append('(slo:period_error_budget_remaining:ratio{sloth_service="' ~ s[0] ~ '",sloth_slo="' ~ s[1] ~ '"} > 0)') %}{% endfor %}
+      - record: empire:module:eprouve
+        expr: '((max(empire:preuve:ok{numero="{{ n }}",niveau="5"}) >= bool 1) and on() (count({{ bok | join(' or ') }}) == {{ t.sloth | length }})) or vector(0)'
         labels: {numero: "{{ n }}"}
 {%       set _ = chaine.append('5') %}
 {%     endif %}
@@ -125,9 +159,10 @@ groups:
 {%       set p45 = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="4.5"}' %}
 {%       set _ = termes.append('(vector(5) and on() ' ~ ((conds + ['empire:preuve:stable{numero="' ~ n ~ '"}']) | join(' and on() ')) ~ ')') %}
 {%       set _ = souples.append('(vector(5) and on() ' ~ ((doux + ['(empire:preuve:stable{numero="' ~ n ~ '"} or on() absent(' ~ p5 ~ '))']) | join(' and on() ')) ~ ')') %}
-{#-        PROBATION EN SERVICE : preuves 2 à 4 vertes, fenêtres courtes de Sloth sans alerte page et canari passé
-           (preuve 4.5, Ocyan 19/12 22:26Z). Il monte seul à 5 après une fenêtre verte de la preuve 5 (budget sur
-           30 jours) ; une preuve rouge le ramène au niveau prouvé d'avant au même cycle (R6). #}
+{#-        PROBATION EN SERVICE : preuves 2 à 4 vertes, Sloth sans alerte page et canari passé (preuve 4.5,
+           Ocyan 19/12 22:26Z). Il monte seul à 5 après une fenêtre de remontée (~1 h) où la preuve 5 tient (travail
+           sain respectant son objectif sur les fenêtres rincées) ; une preuve rouge le ramène au niveau prouvé
+           d'avant au même cycle (R6). #}
 {%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(' ~ p45 ~ ' == 1)']) | join(' and on() ')) ~ ')') %}
 {%       set _ = souples.append('(vector(4.5) and on() ' ~ ((doux + ['((' ~ p45 ~ ' == 1) or on() absent(' ~ p45 ~ '))']) | join(' and on() ')) ~ ')') %}
 {%     else %}
@@ -181,6 +216,8 @@ groups:
         expr: 'count(empire:module:degrade == 1) or vector(0)'
       - record: empire:modules:preuve_non_nommee
         expr: 'count(empire:module:preuve_nommee == 0) or vector(0)'
+      - record: empire:modules:eprouves
+        expr: 'count(empire:module:eprouve == 1) or vector(0)'
       # R6 : la descente se voit au même cycle (même groupe, juste après le calcul, ntfy par Alertmanager) ; la remontée
       # attend la fenêtre (preuve stable).
       - alert: ModuleDescend

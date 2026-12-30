@@ -53,12 +53,16 @@ toutes les preuves tiennent en ce moment.
       Une preuve vérifie le travail, pas seulement la réponse : une preuve qui vérifie seulement que le module
       répond (statut 200, up, ready, health) prouve RÉPOND, jamais EN SERVICE (règle du 19/12 03:19Z : la preuve
       slo-prometheus restait verte alors que le portable n'avait aucune mesure de CPU) ;
-   c. le résultat atteint son objectif chiffré dans la fenêtre en cours ;
+   c. le résultat atteint son objectif chiffré sur chaque fenêtre récente déjà « rincée » (1 h, 6 h, 1 j, 3 j) : une
+      fenêtre n'est exigée qu'une fois nettoyée de tout échec d'avant la réparation, donc un module réparé n'est
+      jamais puni par son passé ;
    d. garde, secours, événementiel : le canari a été traité de bout en bout dans la fenêtre.
    Réponse à la question live : OUI.
-   Preuve : l'objectif de Sloth du module a encore du budget d'erreur, aucune de ses alertes page n'est en feu, sa
-   mesure existe dans la dernière heure (preuve travail), le canari est passé (preuve canari), et tout cela tient
-   depuis une fenêtre complète (remontee, 1 h par défaut).
+   Preuve : aucune alerte page de Sloth n'est en feu et sa mesure existe dans la dernière heure (preuve 4.5t), son
+   taux d'erreur reste sous le budget de l'objectif sur chaque fenêtre récente rincée (preuve travail, 5t), le canari
+   est passé (preuve canari, 5c), et tout cela tient depuis une fenêtre complète (remontee, 1 h par défaut, stable).
+   Le budget d'erreur sur 30 jours n'est PLUS une porte de EN SERVICE : un budget brûlé avant la réparation ne bloque
+   plus rien ; il devient le badge non bloquant ÉPROUVÉ (empire:module:eprouve, « 5★ »).
    Exemple : le worker répond et a fini des flux il y a 3 jours, mais aucun flux dans la dernière heure : la mesure
    est illisible, il reste RÉPOND.
 
@@ -67,17 +71,20 @@ terminé parce que le résultat va venir plus tard ») :
    les preuves des niveaux 2 à 4 sont vertes maintenant, le canari est passé, et le travail se juge sur des fenêtres
    courtes (décision d'Ocyan 19/12 22:26Z, « oui pour la charte. tant que ça ne brise rien ») : aucune alerte de
    brûlure de budget de Sloth en feu sur 1 h et sur 6 h (alerte page, méthode multi-fenêtres du SRE workbook de
-   Google, celle de Sloth), mesure lue dans la dernière heure. Le budget restant sur 30 jours n'est PAS exigé pour
-   la probation : un module réparé ne reste pas bloqué des semaines par des échecs d'avant sa réparation (Prefect 19,
-   328 et 348 le 19/12). EN SERVICE (5) exige toujours le budget sur 30 jours, tenu sur une fenêtre complète
-   (remontee, 1 h par défaut, règle 6).
+   Google, celle de Sloth), mesure lue dans la dernière heure. Le budget restant sur 30 jours n'est PAS exigé, ni pour
+   la probation NI pour EN SERVICE : un module réparé ne reste pas bloqué des semaines par des échecs d'avant sa
+   réparation (Prefect 19, 328 et 348 le 19/12). EN SERVICE (5) exige en plus que le travail respecte son objectif sur
+   les fenêtres récentes déjà rincées (preuve 5), tenu sur une fenêtre complète (remontee, 1 h par défaut, règle 6) :
+   un module sain réparé monte EN SERVICE en ~1 h (décision d'Ocyan 30/12 : « la probation devrait durer 1 h »).
    Le module compte comme terminé : la session passe au module suivant, aucune issue pousse-en-service (règle 11).
    Il devient EN SERVICE tout seul après une fenêtre verte complète, et retombe au niveau prouvé d'avant au même cycle
    si une preuve devient rouge (alerte ModuleDescend).
-   Preuve : empire:preuve:ok{niveau="4.5"} vaut 1 en ce moment (4.5t, fenêtres courtes de Sloth, et 5c, canari) ;
-   empire:preuve:stable (preuve 5, budget sur 30 jours, sur toute la fenêtre) ne tient pas encore.
-   Exemple : LiteLLM vient d'être poussé, son canari est passé il y a 10 minutes et son budget d'erreur est plein :
-   PROBATION EN SERVICE ; dans 50 minutes de vert il sera EN SERVICE, sans que personne n'écrive rien.
+   Preuve : empire:preuve:ok{niveau="4.5"} vaut 1 en ce moment (4.5t, travail sain maintenant, et 5c, canari) ;
+   empire:preuve:stable (preuve 5, travail dans l'objectif sur les fenêtres rincées, sur toute la fenêtre de remontée)
+   ne tient pas encore.
+   Exemple : LiteLLM vient d'être poussé, son canari est passé il y a 10 minutes et son travail tient son objectif sur
+   les fenêtres récentes : PROBATION EN SERVICE ; dans 50 minutes de vert il sera EN SERVICE, sans que personne n'écrive
+   rien.
 
 Hors échelle :
 - DÉGRADÉ = il travaille, mais rate son objectif chiffré (budget d'erreur épuisé ou alerte page en feu). Compté à part,
