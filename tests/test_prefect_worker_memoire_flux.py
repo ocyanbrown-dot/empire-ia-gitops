@@ -24,3 +24,14 @@ def test_groupe_linux_a_un_plafond_dur_pour_ses_flux():
     assert re.search(r"memory\s*=\s*300\b", res)  # réserve inchangée : placement du job system inchangé
     m = re.search(r"memory_max\s*=\s*(\d+)", res)
     assert m and int(m.group(1)) >= 3072
+
+
+def test_groupe_vps_a_un_plafond_dur_pour_ses_flux():
+    """Issue #763, 30/12 00:15Z : appels-repetes tué par le noyau à 300 Mo sur le VPS, 3,6 Go disponibles."""
+    job = open(os.path.join(RACINE, "nomad/jobs/prefect-worker.nomad.hcl"), encoding="utf-8").read()
+    vps = _bloc_groupe(job, "vps")
+    res = vps[vps.index("resources {"):]
+    res = res[:res.index("}")]
+    assert re.search(r"memory\s*=\s*300\b", res)  # réserve inchangée : placement inchangé
+    m = re.search(r"memory_max\s*=\s*(\d+)", res)
+    assert m and int(m.group(1)) >= 1024

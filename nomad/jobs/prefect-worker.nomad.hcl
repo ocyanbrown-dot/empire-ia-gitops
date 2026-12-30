@@ -355,9 +355,13 @@ job "prefect-worker" {
                 "--name", "${meta.prefect_file}-nomad", "--type", "process", "--limit", "${meta.prefect_limite}"]
       }
 
+      # Les flux de type process tournent dans le cgroup de cette tâche : sa limite mémoire est aussi la leur (comme le
+      # groupe linux). 30/12 00:15Z, flux tué par le noyau à 300 Mo (issue #763). Réserve inchangée ; memory_max, plafond
+      # dur, laisse un flux monter à 1 Go.
       resources {
-        cpu    = 100
-        memory = 300
+        cpu        = 100
+        memory     = 300
+        memory_max = 1024
       }
 
       # Route naturelle (FOCUS point 3, issue #635) : chaque tâche reçoit d'office son jeton signé par Nomad (identité
