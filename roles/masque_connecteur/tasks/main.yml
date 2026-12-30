@@ -47,3 +47,27 @@
     state: started
     daemon_reload: "{{ masque_connecteur_unites.changed }}"
   when: not (ansible_check_mode and masque_connecteur_unites.changed)
+
+# Plafond de CPU du connecteur lui-même (30/12, #254) : complément officiel de systemd, l'unité mcp-duet n'est ni
+# remplacée ni redémarrée (la connexion de Claude Duet n'est pas coupée).
+- name: Dossier du complément de mcp-duet
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/mcp-duet.service.d"
+    state: directory
+    mode: "0755"
+
+- name: Plafond de CPU de mcp-duet
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/mcp-duet.service.d/50-plafond-cpu.conf"
+    mode: "0644"
+    content: |
+      # Géré par Ansible (empire-ia-gitops, rôle masque_connecteur). Ne pas modifier à la main : modifier le dépôt.
+      [Service]
+      CPUQuota={{ masque_connecteur_mcp_duet_cpu_quota }}
+  register: masque_connecteur_plafond
+
+- name: Plafond de CPU de mcp-duet relu par systemd, sans redémarrage
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  when: masque_connecteur_plafond.changed and not ansible_check_mode
