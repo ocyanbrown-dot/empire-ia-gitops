@@ -58,9 +58,13 @@
 
 # Lecteur seulement (Fetcher, analyse, robots d'exploration). Le mode StealthyFetcher qui contourne
 # les protections anti-robot reste ÉTEINT (Ocyan 16/12 01:25, archives/decisions_refus.md).
-- name: Scrapling dans son propre environnement Python (tour seulement)
+# markdownify accompagne Scrapling : page.markdown() en a besoin (module 278, sonde canari-scrapling) et il n'est pas
+# dans l'extra [fetchers]. Aucun navigateur ici : `scrapling install` n'est jamais lancé, Fetcher.get passe par curl_cffi.
+- name: Scrapling et markdownify dans son propre environnement Python (tour seulement)
   ansible.builtin.pip:
-    name: "scrapling[fetchers]=={{ scrapling_version }}"
+    name:
+      - "scrapling[fetchers]=={{ scrapling_version }}"
+      - "markdownify=={{ markdownify_version }}"
     virtualenv: "{{ scrapling_venv }}"
     virtualenv_command: python3 -m venv
   when: scrapling_ici | bool and outils_venv_ok.rc == 0

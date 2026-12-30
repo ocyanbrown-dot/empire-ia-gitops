@@ -1026,6 +1026,10 @@
     - name: RSSHub, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/rsshub_flux_jeton.yml
 
+    # Module 278 Scrapling : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/scrapling_canari_jeton.yml).
+    - name: Scrapling, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
+
     # Module 269 Litestream : jeton Gatus du canari canari-litestream dans sa variable Nomad (taches/canari_litestream_jeton.yml).
     - name: Litestream, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_litestream_jeton.yml
