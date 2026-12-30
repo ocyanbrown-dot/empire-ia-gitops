@@ -1,0 +1,42 @@
+# Module 1 Hermes Agent : requête de slo/hermes-agent.yaml, fenêtre de 5 min. Les règles générées par Sloth ne sont pas
+# chargées (fenêtres trop longues pour promtool, voir sloth_battements.yml). tests/test_slo_hermes_agent.py vérifie que la
+# requête ci-dessous est celle de l'objectif.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  # Les deux sondes vertes : aucune erreur.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="heartbeat-ame"}'
+        values: '1x30'
+      - series: 'gatus_results_endpoint_success{name="hermes-regles"}'
+        values: '1x30'
+    promql_expr_test:
+      - expr: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"})
+          and on() (count(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"}) == 2))[5m:1m])
+        eval_time: 20m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+  # heartbeat-ame rouge, puis mesure perdue à 18 min : les minutes sans mesure ne comptent pas comme vertes.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="heartbeat-ame"}'
+        values: '0x17 stale'
+      - series: 'gatus_results_endpoint_success{name="hermes-regles"}'
+        values: '1x30'
+    promql_expr_test:
+      - expr: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"})
+          and on() (count(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"}) == 2))[5m:1m])
+        eval_time: 20m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      # Toute la fenêtre sans la mesure : aucun résultat (ILLISIBLE), jamais 0 % d'erreur.
+      - expr: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"})
+          and on() (count(gatus_results_endpoint_success{name=~"heartbeat-ame|hermes-regles"}) == 2))[5m:1m])
+        eval_time: 28m
+        exp_samples: []
