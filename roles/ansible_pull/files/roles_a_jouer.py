@@ -25,7 +25,9 @@ import subprocess
 import sys
 
 IGNORES = ("CHANGEMENTS.md", "README.md", "AGENTS.md", "CLAUDE.md", "renovate.json")
-IGNORES_DOSSIERS = (".github/", "ci/", "molecule/", "policy/", "changements.d/", "tests/")  # tests/ : pytest de la CI
+# tests/ : pytest de la CI. docs/erreurs_connues/ : lu par la CI et les sessions, jamais par un rôle. 14 rôles le citent en
+# commentaire et étaient tous rejoués dès qu'une fiche changeait (30/12, #876 : 15 rôles pour #922, qui en touchait un).
+IGNORES_DOSSIERS = (".github/", "ci/", "molecule/", "policy/", "changements.d/", "tests/", "docs/erreurs_connues/")
 TOUT_FICHIERS = ("ansible.cfg", "requirements.yml")
 TOUT_DOSSIERS = ("taches/", "inventory/")
 VARIABLES = ("group_vars/", "host_vars/")
