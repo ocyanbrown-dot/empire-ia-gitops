@@ -83,6 +83,8 @@
     creates: /usr/sbin/bpftune
     # Script OpenRC du Makefile officiel (src/bpftune.initd), refusé par update-rc.d sur Ubuntu : jamais extrait.
     exclude: [etc/init.d/bpftune]
+    # L'archive contient ./, ./etc/, ./usr/… au nom de godadmin : sans cette option, / change de propriétaire (#706).
+    extra_opts: [--no-same-owner]
   become: true
   register: bpftune_archive_installe
   when:
