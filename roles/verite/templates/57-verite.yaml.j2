@@ -66,6 +66,8 @@ endpoints:
 # métrique toujours fausse ferait passer le canari à tort.
 # Sans metricIds : Scorecard refuse ce paramètre au-dessus de 255 caractères (HTTP 400, panne connue 43) et rend les
 # 13 métriques de l'entité quand il manque.
+# Canari et témoin lus toutes les 5 min, pas 15 : un échec lu pendant un redémarrage restait affiché plus longtemps que
+# les 10 min de SondeGatusRouge (fausse alerte du 30/12 15:58Z, issue #711).
   - name: backstage-pret
     group: backstage
     url: "{{ verite_backstage_url }}/.backstage/health/v1/readiness"
@@ -82,7 +84,7 @@ endpoints:
   - name: {{ nom }}
     group: backstage
     url: "{{ verite_backstage_url }}/api/scorecard/metrics/catalog/component/default/{{ entite }}"
-    interval: 15m
+    interval: 5m
     conditions: ["[STATUS] == 200", "[BODY] == pat(*\"evaluation\":*)", "[BODY] {{ condition }} pat(*\"evaluation\":\"missed\"*)"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% endfor %}
