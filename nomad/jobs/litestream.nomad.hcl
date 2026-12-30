@@ -105,7 +105,9 @@ job "litestream" {
         EOT
       }
       resources {
-        cpu        = 55
+        # Mesuré le 30/12 (Prometheus, 03:41Z à 05:31Z) : 2 à 6 MHz. À 55, il ne restait que 65 MHz sur le VPS et le
+        # canari-falco (100 MHz) n'y trouvait plus de place (#880).
+        cpu        = 15
         memory     = 96
         memory_max = 192
       }
