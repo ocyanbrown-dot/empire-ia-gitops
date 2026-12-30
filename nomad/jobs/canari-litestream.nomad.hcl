@@ -59,7 +59,9 @@ job "canari-litestream" {
       }
       template {
         destination = "local/litestream.yml"
-        perms       = "0600"
+        # 0644 : l'agent Nomad (root) rend le gabarit ; la tâche verifie tourne en godadmin et doit le lire.
+        # Aucun secret en clair ici (chemins + clé d'hôte SSH publique seulement).
+        perms       = "0644"
         change_mode = "noop"
         data        = <<-EOT
         dbs:

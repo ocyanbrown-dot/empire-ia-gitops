@@ -76,7 +76,9 @@ job "litestream" {
       template {
         destination = "local/litestream.yml"
         change_mode = "restart"
-        perms       = "0600"
+        # 0644 : l'agent Nomad (root) rend le gabarit ; la tâche tourne en godadmin et doit le lire.
+        # Aucun secret en clair ici (chemins + clé d'hôte SSH publique seulement).
+        perms       = "0644"
         data        = <<-EOT
         addr: ":9513"
         validation:
