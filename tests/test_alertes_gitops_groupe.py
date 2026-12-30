@@ -20,11 +20,13 @@ def route_generale_de_hermes():
     return next(r for r in am["route"]["routes"] if r["matchers"] == ['alertname!="Watchdog"'])
 
 
-def sous_routes(alerte):
+def sous_routes(alerte, **etiquettes):
+    etiquettes = {"alertname": alerte, **etiquettes}
     trouvees = []
     for route in route_generale_de_hermes().get("routes", []):
-        motif = re.fullmatch(r'alertname=~"(.*)"', route["matchers"][0]).group(1)
-        if re.fullmatch(motif, alerte):  # Alertmanager ancre ses expressions des deux côtés
+        conditions = [re.fullmatch(r'(\w+)(=~?)"(.*)"', m).groups() for m in route["matchers"]]
+        # Alertmanager exige toutes les conditions d'une route et ancre ses expressions des deux côtés.
+        if all(re.fullmatch(v if op == "=~" else re.escape(v), etiquettes.get(nom, "")) for nom, op, v in conditions):
             trouvees.append(route)
     return trouvees
 
@@ -35,6 +37,15 @@ def test_alertes_gitops_hors_du_groupe_commun():
         assert len(sous_routes(alerte)) == 1, alerte
     for alerte in ("SloBudgetNomadQuorum", "TacheNomadAuBoutDeSaPart", "MachineMuette"):
         assert sous_routes(alerte) == [], alerte
+
+
+def test_part_de_prometheus_hors_du_groupe_commun():
+    """Cause prouvée, réparation bloquée par la place sur la tour (#836, #723) : en feu en continu, elle repartait à Hermes
+    avec chaque alerte nouvelle. Les autres tâches Nomad restent dans le groupe commun."""
+    connue = sous_routes("TacheNomadAuBoutDeSaPart", exported_job="verite-prometheus")
+    assert len(connue) == 1 and "receiver" not in connue[0]
+    assert connue != sous_routes("GitopsCommitTropLent")
+    assert sous_routes("TacheNomadAuBoutDeSaPart", exported_job="langfuse") == []
 
 
 def test_hermes_et_ntfy_recoivent_encore_les_alertes_gitops():

@@ -56,6 +56,9 @@ route:
       # AucuneAvanceeDepuis1h lit le dernier commit appliqué par ansible-pull : même arrêt, même groupe (issue #730).
       routes:
         - matchers: ['alertname=~"Gitops.*|SloBudgetAnsiblePull.*|AucuneAvanceeDepuis1h"']
+        # Part CPU de Prometheus : cause prouvée, réparation bloquée par la place sur la tour (#836, #723). En feu en
+        # continu, elle repartait avec chaque alerte nouvelle (#724). À retirer une fois la part relevée.
+        - matchers: ['alertname="TacheNomadAuBoutDeSaPart"', 'exported_job="verite-prometheus"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
