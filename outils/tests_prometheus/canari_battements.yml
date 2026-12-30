@@ -1,0 +1,41 @@
+# Module 55 battements Gatus : requête canari-battements de roles/verite/defaults/main.yml (verite_canaris_gatus).
+# tests/test_canari_battements.py vérifie que la requête ci-dessous est celle du rôle. Le canari passe seulement si le
+# témoin a été vu manqué (0) ET poussé (1) dans l'heure.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  # Gatus rechargé deux fois dans l'heure (30/12) : la série disparaît puis renaît, un manque et des poussées sont vus.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="canari-battement-manque"}'
+        values: '1x20 _x5 1x15 0x2 1x10 _x5 1x20'
+    promql_expr_test:
+      - expr: >-
+          (max(max_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 1
+          and on() min(min_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 0) > bool 0
+        eval_time: 75m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+  # Le témoin est toujours vert : Gatus ne voit plus les manques, le canari n'a pas de résultat (sonde rouge).
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="canari-battement-manque"}'
+        values: '1x90'
+    promql_expr_test:
+      - expr: >-
+          (max(max_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 1
+          and on() min(min_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 0) > bool 0
+        eval_time: 75m
+        exp_samples: []
+  # Le témoin est toujours rouge : plus aucune poussée reçue, le canari n'a pas de résultat (sonde rouge).
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="canari-battement-manque"}'
+        values: '0x90'
+    promql_expr_test:
+      - expr: >-
+          (max(max_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 1
+          and on() min(min_over_time(gatus_results_endpoint_success{name="canari-battement-manque"}[1h])) == 0) > bool 0
+        eval_time: 75m
+        exp_samples: []
