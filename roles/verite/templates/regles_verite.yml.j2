@@ -257,7 +257,12 @@ groups:
       - record: tache_nomad:cpu_mhz:reserve_fantome
         expr: tache_nomad:cpu_mhz:part - tache_nomad:cpu_mhz:pic_2j
       - alert: ReservationCpuFantome
-        expr: tache_nomad:cpu_mhz:reserve_fantome{exported_job!~"claude-rc|session-commande.*"} > 600
+        # vllm-sr (#956) : pas avant sa première décision. Sans travail, son pic de 2 jours ne mesure que le repos, et sa
+        # part est aussi son plafond dur. L'alerte revient seule dès que la porte l'appelle.
+        expr: >-
+          tache_nomad:cpu_mhz:reserve_fantome{exported_job!~"claude-rc|session-commande.*"} > 600
+          unless on (exported_job)
+          label_replace(sum by (job) (llm_decision_evaluation_total) == 0, "exported_job", "$1", "job", "(.*)")
         for: 2h
         labels: {severity: ticket, objectif: plafonds-eau}
         annotations: {summary: "Réservation fantôme : la tâche {{ '{{' }} $labels.exported_job {{ '}}' }}/{{ '{{' }} $labels.task {{ '}}' }} sur {{ '{{' }} $labels.host {{ '}}' }} réserve {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} MHz de plus que son pic réel de 2 jours : baisser resources.cpu de son job (nomad job plan, aucune éviction)."}
