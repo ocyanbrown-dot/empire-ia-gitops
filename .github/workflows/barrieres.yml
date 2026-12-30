@@ -492,15 +492,19 @@ jobs:
       - name: Semgrep sur les fichiers de code touchés (ruleset local)
         if: steps.touche.outputs.n != '0'
         run: semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check $(cat /tmp/code.txt)
-      - name: Témoin — l'échantillon fautif doit être signalé, le bon doit passer
+      - name: Témoin — un échantillon fautif doit être signalé, un bon doit passer
         shell: bash
         run: |
           set -euo pipefail
-          if semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check ci/echantillons/semgrep_fautif.py > /tmp/f.txt 2>&1; then
+          # Échantillons générés ici (aucun fichier .py inerte dans le dépôt) ; mêmes motifs que le canari canari-semgrep.
+          d=$(mktemp -d)
+          printf 'import subprocess\ndef lance(c):\n    return subprocess.call(c, shell=True)\n' > "$d/fautif.py"
+          printf 'import subprocess\ndef lance(a):\n    return subprocess.run(a, check=True)\n' > "$d/bon.py"
+          if semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check "$d/fautif.py" > /tmp/f.txt 2>&1; then
             echo "::error title=Semgrep témoin::l'échantillon fautif n'a pas été signalé (barrière inopérante)"; cat /tmp/f.txt; exit 1
           fi
           echo "Témoin fautif bien signalé par Semgrep."
-          if ! semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check ci/echantillons/semgrep_bon.py > /tmp/b.txt 2>&1; then
+          if ! semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check "$d/bon.py" > /tmp/b.txt 2>&1; then
             echo "::error title=Semgrep témoin::l'échantillon bon a été signalé à tort"; cat /tmp/b.txt; exit 1
           fi
           echo "Témoin bon bien accepté par Semgrep."
