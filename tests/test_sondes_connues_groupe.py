@@ -56,9 +56,11 @@ def test_les_sondes_qui_clignotent_ne_reveillent_hermes_que_toutes_les_6h():
     sous-route pour elles."""
     for sonde in CLIGNOTANTES:
         assert len(sous_routes(sonde)) == 1, sonde
-    groupes = {sous_routes(sonde)[0] for sonde in CLIGNOTANTES}
-    assert len(groupes) == 1 and groupes.isdisjoint(sous_routes("backstage-canari"))
-    route = next(r for r in route_des_sondes()["routes"] if groupes.pop() in r["matchers"][0])
+    motifs = {sous_routes(sonde)[0] for sonde in CLIGNOTANTES}
+    assert len(motifs) == 1
+    motif = motifs.pop()
+    assert motif not in sous_routes("backstage-canari")
+    route = next(r for r in route_des_sondes()["routes"] if r["matchers"] == [f'name=~"{motif}"'])
     assert route["group_interval"] == "6h"
     assert route_des_sondes()["group_interval"] == "15m"  # les autres sondes gardent leur délai
     for sonde in ("netdata-relais-alarmes", "eau-ecart", "slo-ansible-core"):
