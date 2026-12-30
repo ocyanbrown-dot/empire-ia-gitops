@@ -75,9 +75,6 @@ route:
         # Réserve CPU de vllm-sr : cause prouvée (#956), en feu tant que la porte n'appelle pas le routeur. Elle repartait
         # avec chaque alerte nouvelle (#724). Les autres tâches restent dans le groupe commun. À retirer avec #956.
         - matchers: ['alertname="ReservationCpuFantome"', 'exported_job="vllm-sr"']
-        # polkit, service d'Ubuntu lancé à la demande : fausse alerte le lendemain d'un redémarrage (#667). Tout autre
-        # service hors Nomad reste dans le groupe commun. À retirer une fois polkit écarté de la règle ServiceHorsNomad.
-        - matchers: ['alertname="ServiceHorsNomad"', 'name="polkit.service"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
