@@ -179,7 +179,7 @@ def rapport():
     po = porte_par_jour(lignes)
     t0 = m.timestamp()
     obs, c4 = appels_repetes.generations(appels_repetes.iso(t0 - JOURS * 86400), appels_repetes.iso(t0),
-                                         "core,basic,io,model")
+                                         "core,basic,io,model", garder=appels_repetes.alleger)
     lf = generations_par_jour(obs)
     caches, muscles, c5 = prefect_caches((m - datetime.timedelta(days=JOURS)).isoformat())
     rep_lf = appels_repetes.grouper(obs)
