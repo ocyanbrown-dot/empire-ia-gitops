@@ -105,3 +105,19 @@ def test_pannes_connues_chacune_avec_son_ticket_officiel():
     assert lignes
     ticket = re.compile(r"https://github\.com/(TwiN/gatus|hashicorp/nomad)/issues/\d+")
     assert [l[:60] for l in lignes if not ticket.search(l)] == []
+
+
+def test_identity_et_passerelle_en_noop_car_gatus_n_appelle_aucun_modele():
+    """Gatus ne lit jamais le jeton « passerelle » (aucun appel LLM) : identity et passerelle.env sont en
+    change_mode = "noop". Sinon chaque reconnexion du client Nomad ré-émet le jeton, re-rend ces blocs et redémarre
+    Gatus (issue #913), ce qui vide gatus_results_endpoint_success en mémoire et fait osciller ~19 modules.
+    bascule.env (GATUS_TOKEN + sources de montage, contenu statique) reste « restart »."""
+    job = _lire(JOB)
+    identity = re.search(r"identity \{.*?\n      \}", job, re.S).group(0)
+    assert 'name        = "passerelle"' in identity
+    assert re.search(r'change_mode = "noop"', identity), "le bloc identity passerelle doit être noop"
+    assert re.search(r'destination = "secrets/passerelle\.env"\s*\n\s*env\s*=\s*true\s*\n\s*change_mode = "noop"', job), \
+        "passerelle.env doit être noop"
+    # bascule.env (le seul template dont Gatus lit vraiment le contenu : GATUS_TOKEN + sources de montage) reste restart.
+    assert re.search(r'destination = "secrets/bascule\.env"\s*\n\s*env\s*=\s*true\s*\n\s*change_mode = "restart"', job), \
+        "bascule.env doit rester restart"

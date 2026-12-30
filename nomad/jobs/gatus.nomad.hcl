@@ -164,20 +164,24 @@ job "gatus" {
       }
 
       # Route naturelle (FOCUS point 3, issue #635) : jeton signé par Nomad et variables standard des SDK, comme chaque
-      # tâche (Gatus n'appelle aucun modèle ; le bloc est le même partout).
+      # tâche. Gatus n'appelle AUCUN modèle : il ne lit jamais ce jeton ni OPENAI_*/ANTHROPIC_*. change_mode = "noop" sur
+      # identity ET passerelle.env (issue #913) : à chaque reconnexion du client Nomad le jeton est ré-émis et ces deux
+      # blocs se re-rendraient ; en "restart" ils tuaient Gatus (exit 255), vidant gatus_results_endpoint_success en
+      # mémoire → ~19 modules illisibles (sawtooth). noop = zéro effet fonctionnel ici (même idiome noop déjà employé
+      # ailleurs dans nomad/jobs pour un template de secret que la tâche ne relit pas à chaud).
       identity {
         name        = "passerelle"
         aud         = ["empire-passerelle"]
         env         = true
         file        = true
         ttl         = "720h"
-        change_mode = "restart"
+        change_mode = "noop"
       }
 
       template {
         destination = "secrets/passerelle.env"
         env         = true
-        change_mode = "restart"
+        change_mode = "noop"
         data        = <<-EOT
         OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
         ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
