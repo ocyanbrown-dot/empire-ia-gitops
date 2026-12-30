@@ -91,7 +91,7 @@ job "litestream" {
               host: 10.77.0.5:22
               user: godadmin
               key-path: /home/godadmin/.ssh/id_ed25519_tour
-              host-key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMECyjfvcpfXxe+SXX7d7htOJWOGbfKgMa3Xn+BcrxUD"
+              host-key: "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBA7OdAaZTBGw4DkD3aQ57Wur/HMa2i0S/RJbSZMiFjP244NtwHtcvCl7Dti4nIKCrS2/3niWcQQNhIklpF83/l8="
               path: /home/godadmin/litestream-replicas/ottoo
           - path: /home/godadmin/.local/share/agentgateway/data.db
             meta-path: /home/godadmin/litestream-meta/agentgateway
@@ -100,7 +100,7 @@ job "litestream" {
               host: 10.77.0.5:22
               user: godadmin
               key-path: /home/godadmin/.ssh/id_ed25519_tour
-              host-key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMECyjfvcpfXxe+SXX7d7htOJWOGbfKgMa3Xn+BcrxUD"
+              host-key: "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBA7OdAaZTBGw4DkD3aQ57Wur/HMa2i0S/RJbSZMiFjP244NtwHtcvCl7Dti4nIKCrS2/3niWcQQNhIklpF83/l8="
               path: /home/godadmin/litestream-replicas/agentgateway
         EOT
       }
