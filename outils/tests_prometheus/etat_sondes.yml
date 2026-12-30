@@ -68,3 +68,26 @@ tests:
             exp_annotations: {summary: "Sonde Gatus chaine/reel-01 : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
           - exp_labels: {key: verite_canari-langfuse, group: verite, name: canari-langfuse, severity: ticket, objectif: sondes}
             exp_annotations: {summary: "Sonde Gatus verite/canari-langfuse : aucune mesure depuis 10 min. Ni bris ni marche prouvés : mesure à construire ou à rebrancher."}
+  # 30/12 (#913) : Gatus recharge sa configuration et perd la mesure de heartbeat-ame (arrêtée) pendant 40 min.
+  # slo-hermes-agent reste un arrêt voulu : aucune alerte de bris.
+  - interval: 1m
+    input_series:
+      - {series: 'gatus_results_endpoint_success{key="verite_slo-hermes-agent",group="verite",name="slo-hermes-agent"}', values: '0x90'}
+      - {series: 'slo:sli_error:ratio_rate5m{sloth_service="hermes-agent",sloth_id="hermes-agent-a",sloth_window="5m"}', values: '1x90'}
+      - {series: 'gatus_results_endpoint_success{key="battements_hermes-regles",group="battements",name="hermes-regles"}', values: '1x90'}
+      - {series: 'gatus_results_endpoint_success{key="battements_heartbeat-ame",group="battements",name="heartbeat-ame"}', values: '0x30 stale _x59'}
+    alert_rule_test:
+      - {eval_time: 65m, alertname: SondeGatusRouge, exp_alerts: []}
+  # heartbeat-ame repart (verte) et l'objectif reste rouge : c'est un bris, la mémoire de l'arrêt ne le cache pas.
+  - interval: 1m
+    input_series:
+      - {series: 'gatus_results_endpoint_success{key="verite_slo-hermes-agent",group="verite",name="slo-hermes-agent"}', values: '0x90'}
+      - {series: 'slo:sli_error:ratio_rate5m{sloth_service="hermes-agent",sloth_id="hermes-agent-a",sloth_window="5m"}', values: '1x90'}
+      - {series: 'gatus_results_endpoint_success{key="battements_hermes-regles",group="battements",name="hermes-regles"}', values: '1x90'}
+      - {series: 'gatus_results_endpoint_success{key="battements_heartbeat-ame",group="battements",name="heartbeat-ame"}', values: '0x30 1x60'}
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: SondeGatusRouge
+        exp_alerts:
+          - exp_labels: {key: verite_slo-hermes-agent, group: verite, name: slo-hermes-agent, severity: ticket, objectif: sondes}
+            exp_annotations: {summary: "Sonde Gatus verite/slo-hermes-agent rouge depuis 10 min."}

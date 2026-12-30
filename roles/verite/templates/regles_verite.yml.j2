@@ -104,11 +104,14 @@ groups:
         labels: {decision: "{{ decision }}"}
 {% endfor %}
       # slo-hermes-agent lit la pire de heartbeat-ame (arrêtée) et hermes-regles : arrêt voulu tant que hermes-regles est verte.
+      # 30/12 (#913) : un rechargement de Gatus efface la mesure de heartbeat-ame pendant 40 min ; son arrêt est lu sur 6 h,
+      # sauf si elle repasse au vert.
       - record: empire:sonde:arret_voulu
         expr: >-
           (gatus_results_endpoint_success{name="slo-hermes-agent"} == 0)
           and on() (max(gatus_results_endpoint_success{name="hermes-regles"}) == 1)
-          and on() (max(empire:sonde:arret_voulu{name="heartbeat-ame"}) == 0)
+          and on() (max(max_over_time(empire:sonde:arret_voulu{name="heartbeat-ame"}[6h])) == 0)
+          unless on() (max(gatus_results_endpoint_success{name="heartbeat-ame"}) == 1)
         labels: {decision: "19/12 07:04Z, cet objectif lit encore le battement arrêté heartbeat-ame"}
       # Dernière mesure de chaque objectif de Sloth : la fenêtre la plus courte qui en a une. Lue par les sondes
       # slo-<service> de Gatus (57-verite.yaml.j2) et par Backstage ; absente = objectif sans aucune mesure en 6 h.
