@@ -72,9 +72,6 @@ route:
         # Ticket CPU du VPS : cause suivie (#254, #17), en feu tant que la fenêtre de 6 h garde les pointes. Il repartait
         # avec chaque alerte nouvelle (#724). La page (brûlure rapide) reste dans le groupe commun. À retirer une fois réparé.
         - matchers: ['alertname="SloBudgetEauVpsSous55"', 'severity="ticket"']
-        # Réserve CPU de vllm-sr : cause prouvée (#956), en feu tant que la porte n'appelle pas le routeur. Elle repartait
-        # avec chaque alerte nouvelle (#724). Les autres tâches restent dans le groupe commun. À retirer avec #956.
-        - matchers: ['alertname="ReservationCpuFantome"', 'exported_job="vllm-sr"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy

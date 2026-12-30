@@ -37,3 +37,42 @@ tests:
         exp_samples:
           - labels: 'noeud_nomad:cpu_mhz:libre{host="tour",node_class="calcul"}'
             value: 7000
+  # Réserve de vllm-sr (#956) : tant que le routeur n'a pris aucune décision, son repos ne dit rien de son besoin (rien) ;
+  # une autre tâche dans le même cas reste signalée.
+  - interval: 1m
+    input_series:
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="vllm-sr",task_group="routeur",task="routeur",host="EliteBook840G8",alloc_id="r"}'
+        values: '94x200'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="vllm-sr",task_group="routeur",task="routeur",host="EliteBook840G8",alloc_id="r"}'
+        values: '2000x200'
+      - series: 'llm_decision_evaluation_total{job="vllm-sr",machine="portable_linux"}'
+        values: '0x200'
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
+        values: '32x200'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
+        values: '1000x200'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: ReservationCpuFantome
+        exp_alerts:
+          - exp_labels: {severity: ticket, objectif: plafonds-eau, exported_job: backstage, task_group: backstage,
+                         task: backstage, host: tour}
+            exp_annotations:
+              summary: "Réservation fantôme : la tâche backstage/backstage sur tour réserve 968 MHz de plus que son pic réel de 2 jours : baisser resources.cpu de son job (nomad job plan, aucune éviction)."
+  # Le même routeur, dès qu'il a pris des décisions : sa réserve inutilisée redevient une alerte.
+  - interval: 1m
+    input_series:
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="vllm-sr",task_group="routeur",task="routeur",host="EliteBook840G8",alloc_id="r"}'
+        values: '94x200'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="vllm-sr",task_group="routeur",task="routeur",host="EliteBook840G8",alloc_id="r"}'
+        values: '2000x200'
+      - series: 'llm_decision_evaluation_total{job="vllm-sr",machine="portable_linux"}'
+        values: '5x200'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: ReservationCpuFantome
+        exp_alerts:
+          - exp_labels: {severity: ticket, objectif: plafonds-eau, exported_job: vllm-sr, task_group: routeur,
+                         task: routeur, host: EliteBook840G8}
+            exp_annotations:
+              summary: "Réservation fantôme : la tâche vllm-sr/routeur sur EliteBook840G8 réserve 1906 MHz de plus que son pic réel de 2 jours : baisser resources.cpu de son job (nomad job plan, aucune éviction)."
