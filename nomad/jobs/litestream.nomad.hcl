@@ -58,7 +58,7 @@ job "litestream" {
         ]
       }
       resources {
-        cpu    = 50
+        cpu    = 15
         memory = 32
       }
     }
@@ -103,7 +103,7 @@ job "litestream" {
         EOT
       }
       resources {
-        cpu        = 150
+        cpu        = 55
         memory     = 96
         memory_max = 192
       }

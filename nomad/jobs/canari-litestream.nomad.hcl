@@ -163,7 +163,7 @@ job "canari-litestream" {
         EOT
       }
       resources {
-        cpu    = 200
+        cpu    = 25
         memory = 128
       }
     }
@@ -208,7 +208,7 @@ job "canari-litestream" {
         EOT
       }
       resources {
-        cpu    = 100
+        cpu    = 12
         memory = 64
       }
     }
