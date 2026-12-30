@@ -75,12 +75,12 @@ endpoints:
     url: "http://100.64.0.2:9095/api/v1/query?query={{ tech_radar_q | urlencode }}"
     interval: 5m
     conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
-{% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee', 'barrieres-semgrep'] %}
-  # Modules 158, 344, 345, 347, 53 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint, lychee et
-  # Semgrep + pre-commit sont des étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que
-  # chacune a fait son travail (barrieres-semgrep : ses jobs « 4. Semgrep » et « 5. pre-commit » y sont passés ; la
-  # protection de branche de main les exige, donc aucune PR ne fusionne sans eux verts).
-  # API publique sans jeton : 60 appels par heure, 5 sondes toutes les 15 min = 20.
+{% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee', 'barrieres-semgrep', 'barrieres-deepeval'] %}
+  # Modules 158, 344, 345, 347, 53, 531 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint, lychee,
+  # Semgrep + pre-commit et DeepEval (équivalence) sont des étapes du workflow Barrières ; la dernière passe finie sur
+  # main réussie prouve que chacune a fait son travail (barrieres-deepeval : son job « 6. DeepEval (équivalence) » y est
+  # passé ; la protection de branche de main l'exige, donc aucune PR ne fusionne sans lui vert).
+  # API publique sans jeton : 60 appels par heure, 6 sondes toutes les 15 min = 24.
   - name: {{ nom }}
     group: modules
     url: "https://api.github.com/repos/{{ gatus_modules_depot }}/actions/workflows/barrieres.yml/runs?branch=main&status=completed&per_page=1"
@@ -131,3 +131,8 @@ external-endpoints:
   # (relue de son résultat persisté, JAMAIS ré-exécutée) et termine son étape finale en Completed ; sinon rouge tout de
   # suite avec la raison. 7 h sans battement = rouge.
   - {name: canari-reprise-prefect, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 531, DeepEval (barrière d'équivalence modèle→code) : battement du job Nomad canari-deepeval (toutes les 6 h,
+  # heure de Toronto). success=true seulement si DeepEval (ExactMatchMetric, sans modèle) ACCEPTE un remplacement par du
+  # code qui reproduit la sortie gardée ET REFUSE un remplacement qui rend une sortie différente ; sinon rouge tout de
+  # suite avec la raison. 7 h sans battement = rouge.
+  - {name: deepeval-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}

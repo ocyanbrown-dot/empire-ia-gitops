@@ -559,15 +559,59 @@ jobs:
           fi
           echo "Témoin fautif bien refusé par pre-commit."
 
+  # Module 531 (Ocyan 19/12 07:35Z « Deep Eval. GG. C'est vraiment ce qui manquait ») : barrière d'équivalence avant de
+  # remplacer un appel de modèle par du code. Métrique SANS modèle de DeepEval (ExactMatchMetric, aucune clé, aucun juge)
+  # sur une paire entrée→sortie gardée. Témoin à chaque passe : un remplacement par du code qui reproduit la sortie DOIT
+  # passer, un remplacement qui rend une sortie différente DOIT être refusé (barrière réellement opérante, comme Semgrep
+  # ou lychee). Télémétrie et barre de progression coupées. Mêmes motifs que le canari canari-deepeval.
+  deepeval:
+    name: 6. DeepEval (équivalence)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      DEEPEVAL_DISABLE_PROGRESS_BAR: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/barrieres.yml
+      - name: DeepEval (version figée)
+        run: pip install "deepeval==4.3.7"
+      - name: Témoin — remplacement équivalent accepté, remplacement non équivalent refusé
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Témoin généré ici (aucun fichier de code inerte dans le dépôt, leçon du module 53). Paire gardée :
+          # entrée « bonjour le monde » → sortie attendue du modèle « BONJOUR LE MONDE ». .upper() la reproduit
+          # (équivalent, accepté) ; .title() rend « Bonjour Le Monde » (non équivalent, refusé).
+          d=$(mktemp -d)
+          printf '%s\n' \
+            'from deepeval.metrics import ExactMatchMetric' \
+            'from deepeval.test_case import LLMTestCase' \
+            'attendu = "BONJOUR LE MONDE"; entree = "bonjour le monde"' \
+            'm = ExactMatchMetric()' \
+            'm.measure(LLMTestCase(input=entree, actual_output=entree.upper(), expected_output=attendu))' \
+            'assert m.is_successful(), "temoin KO : un remplacement equivalent a ete refuse (barriere inoperante)"' \
+            'm.measure(LLMTestCase(input=entree, actual_output=entree.title(), expected_output=attendu))' \
+            'assert not m.is_successful(), "temoin KO : un remplacement NON equivalent a ete accepte (barriere inoperante)"' \
+            'print("Temoin DeepEval : remplacement equivalent accepte, non equivalent refuse.")' > "$d/temoin.py"
+          python "$d/temoin.py"
+
   valide:
     name: 3. La branche valide avance
-    needs: [lint, molecule, semgrep, precommit]
+    needs: [lint, molecule, semgrep, precommit, deepeval]
     # Seulement pour main : une PR ne fait jamais avancer valide. [R-28] : un commit qui ne touche aucun rôle testé ne
     # rejoue aucun lot de Molecule (job sauté) ; valide avance quand même si le lint est vert et aucun lot n'a échoué.
-    # Module 53 : Semgrep et pre-commit (jamais sautés) doivent être verts aussi.
+    # Modules 53, 531 : Semgrep, pre-commit et DeepEval (jamais sautés) doivent être verts aussi.
     if: >-
       always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.lint.result == 'success' && needs.semgrep.result == 'success' && needs.precommit.result == 'success' &&
+      needs.deepeval.result == 'success' &&
       contains(fromJSON('["success", "skipped"]'), needs.molecule.result)
     runs-on: ubuntu-26.04
     permissions:

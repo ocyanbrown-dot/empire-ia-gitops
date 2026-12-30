@@ -1034,6 +1034,10 @@
     - name: Reprise Prefect, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_reprise_prefect_jeton.yml
 
+    # Module 531 DeepEval : jeton Gatus du canari canari-deepeval dans sa variable Nomad (taches/canari_deepeval_jeton.yml).
+    - name: DeepEval, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_deepeval_jeton.yml
+
     # Module 345 ansible-lint : jeton Gatus du canari canari-ansible-lint dans sa variable Nomad (taches/canari_ansible_lint_jeton.yml).
     - name: Ansible-lint, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_ansible_lint_jeton.yml
