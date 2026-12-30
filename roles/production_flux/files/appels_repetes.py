@@ -70,7 +70,22 @@ def cles_langfuse(chemin=CLES):
             os.environ.get("LANGFUSE_SECRET_KEY") or vals.get("LANGFUSE_SECRET_KEY", ""))
 
 
-def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CLES):
+def empreinte_entree(o):
+    """-> (empreinte MD5, 160 premiers caractères) de l'entrée d'une génération."""
+    entree = o.get("input")
+    entree = entree if isinstance(entree, str) else json.dumps(entree, ensure_ascii=False, sort_keys=True)
+    return hashlib.md5((entree or "").encode()).hexdigest(), (entree or "")[:160]
+
+
+def alleger(o):
+    """La génération sans ses textes entiers, remplacés par l'empreinte et l'extrait de l'entrée. Gardés 7 jours, ils
+    prenaient environ 2,3 Go sur le VPS (flux tué faute de mémoire le 30/12 à 00:15Z, issue #763)."""
+    leger = {k: v for k, v in o.items() if k not in ("input", "output")}
+    leger["empreinte"], leger["extrait"] = empreinte_entree(o)
+    return leger
+
+
+def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CLES, garder=None):
     """-> (générations, cause ou None). API officielle Observations v2 de Langfuse (/api/public/v2/observations).
     Le Langfuse de la tour est en v4 (mode events_only par défaut) : plus rien n'est écrit dans l'ancienne table
     ClickHouse « observations » que ce script lisait avant le 19/12, d'où « Langfuse 0 » chaque jour (guide officiel
@@ -105,7 +120,7 @@ def generations(depuis, jusqua, champs, lire=None, base=LANGFUSE, chemin_cles=CL
         if d is None:
             continue
         refus, page = 0, page + 1
-        tout += d.get("data") or []
+        tout += [garder(o) for o in d.get("data") or []] if garder else d.get("data") or []  # page par page
         curseur = (d.get("meta") or {}).get("cursor")
         if not curseur:
             return tout, None
@@ -116,12 +131,11 @@ def grouper(observations):
     """-> candidats Langfuse : même nom + même modèle + même entrée (empreinte MD5) vus 2 fois ou plus."""
     n, ex, cle = Counter(), {}, {}
     for o in observations:
-        entree = o.get("input")
-        entree = entree if isinstance(entree, str) else json.dumps(entree, ensure_ascii=False, sort_keys=True)
+        empreinte, extrait = (o["empreinte"], o["extrait"]) if "empreinte" in o else empreinte_entree(o)
         modele = o.get("providedModelName") or o.get("provided_model_name") or o.get("model") or ""
-        k = (o.get("name") or "(sans nom)", modele, hashlib.md5((entree or "").encode()).hexdigest())
+        k = (o.get("name") or "(sans nom)", modele, empreinte)
         n[k] += 1
-        ex.setdefault(k, (entree or "")[:160])
+        ex.setdefault(k, extrait)
     return [{"source": "langfuse", "nom": k[0], "modele": k[1], "empreinte": k[2], "n": c, "extrait": ex[k]}
             for k, c in n.most_common(40) if c >= 2]
 
@@ -133,7 +147,7 @@ def iso(t):
 def langfuse():
     """-> (liste de candidats, cause d'échec ou None), sur 7 jours. Lecture seule."""
     now = time.time()
-    obs, cause = generations(iso(now - JOURS * 86400), iso(now), "core,basic,io,model")
+    obs, cause = generations(iso(now - JOURS * 86400), iso(now), "core,basic,io,model", garder=alleger)
     return grouper(obs), cause
 
 
