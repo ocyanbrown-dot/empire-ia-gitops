@@ -1030,6 +1030,10 @@
     - name: Semgrep, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_semgrep_jeton.yml
 
+    # Module 271 reprise Prefect : jeton Gatus du canari canari-reprise-prefect dans sa variable Nomad (taches/canari_reprise_prefect_jeton.yml).
+    - name: Reprise Prefect, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_reprise_prefect_jeton.yml
+
     # Module 345 ansible-lint : jeton Gatus du canari canari-ansible-lint dans sa variable Nomad (taches/canari_ansible_lint_jeton.yml).
     - name: Ansible-lint, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_ansible_lint_jeton.yml
