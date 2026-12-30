@@ -1,6 +1,9 @@
 #!/bin/sh
 # Géré par GitOps (rôle gatus_preuves). 2e vérification Gatus : chaque battement n'est pointé que si l'outil a PRODUIT.
 P() { sh "{{ gatus_pointeur }}" "$1" true >/dev/null 2>&1; }
+# Échec MESURÉ (issue #706) : envoyé tout de suite, sinon Gatus garde l'ancien vert jusqu'au délai du battement, ou perd la
+# mesure à un rechargement. Code 3 d'une mesure = travail raté ; tout autre code = lecture impossible, rien n'est envoyé.
+E() { sh "{{ gatus_pointeur }}" "$1" false >/dev/null 2>&1; }
 frais() { [ -n "$(find "$1" -mmin "-$2" 2>/dev/null | head -1)" ]; }
 J=$(date +%Y%m%d)
 # atop : la photo du jour a été écrite il y a moins de 3 minutes.
@@ -29,7 +32,10 @@ ETCK='r=$(systemctl show etckeeper.service -p Result --value 2>/dev/null); t=$(s
 sh -c "$ETCK" 2>/dev/null && P etckeeper-commit-vps
 ssh -o BatchMode=yes -o ConnectTimeout=5 tour "$ETCK" 2>/dev/null && P etckeeper-commit-tour
 # aide : dernier passage terminé avec succès il y a moins de 30 h (fichier écrit par le service lui-même).
-python3 -c 'import json,time,sys; d=json.load(open("/var/lib/empire-ia/aide_dernier.json")); sys.exit(0 if d.get("resultat") == "success" and time.time() - d.get("fin_epoch", 0) < 108000 else 1)' 2>/dev/null && P preuve-aide-rapport
+python3 -c 'import json,time,sys; d=json.load(open("/var/lib/empire-ia/aide_dernier.json")); sys.exit(0 if d.get("resultat") == "success" and time.time() - d.get("fin_epoch", 0) < 108000 else 3)' 2>/dev/null
+r=$?
+[ "$r" -eq 0 ] && P preuve-aide-rapport
+[ "$r" -eq 3 ] && E preuve-aide-rapport
 # models.dev : table relue il y a moins de 26 h.
 frais "{{ models_dev_fichier }}" 1560 && P preuve-models-dev
 # onWatch : un relevé Z.ai daté de moins de 2 minutes dans sa base.
@@ -52,11 +58,13 @@ PY
 # de ses PR n'est restée ouverte plus de 7 jours (une PR qui traîne = une mise à jour bloquée, SLO raté).
 curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichier }}")" \
   "https://api.github.com/repos/{{ renovate_depot }}/issues/{{ renovate_tableau }}" \
-  | python3 -c 'import json,sys,datetime as D; u=json.load(sys.stdin)["updated_at"]; sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u.replace("Z","+00:00"))).total_seconds() < 93600 else 1)' \
+  | python3 -c 'import json,sys,datetime as D; u=json.load(sys.stdin)["updated_at"]; sys.exit(0 if (D.datetime.now(D.timezone.utc)-D.datetime.fromisoformat(u.replace("Z","+00:00"))).total_seconds() < 93600 else 3)' \
   && curl -fsS --max-time 20 -H "Authorization: Bearer $(cat "{{ renovate_jeton_fichier }}")" \
   "https://api.github.com/repos/{{ renovate_depot }}/pulls?state=open&per_page=100" \
-  | python3 -c 'import json,sys,datetime as D; n=D.datetime.now(D.timezone.utc); v=[p for p in json.load(sys.stdin) if p["user"]["login"]=="renovate[bot]" and (n-D.datetime.fromisoformat(p["created_at"].replace("Z","+00:00"))).days>=7]; sys.exit(1 if v else 0)' \
-  && P preuve-renovate-tableau
+  | python3 -c 'import json,sys,datetime as D; n=D.datetime.now(D.timezone.utc); v=[p for p in json.load(sys.stdin) if p["user"]["login"]=="renovate[bot]" and (n-D.datetime.fromisoformat(p["created_at"].replace("Z","+00:00"))).days>=7]; sys.exit(3 if v else 0)'
+r=$?
+[ "$r" -eq 0 ] && P preuve-renovate-tableau
+[ "$r" -eq 3 ] && E preuve-renovate-tableau
 {% endif %}
 # Rouges de Gatus en clair : pour chaque sonde dont le dernier résultat a échoué, la condition qui échoue, le statut,
 # la durée et le message. Lu par Claude (connecteur en lecture) au lieu de demander une sortie à Ocyan.
