@@ -27,7 +27,8 @@ def test_la_lecture_ne_garde_pas_les_textes_entiers(monkeypatch):
 
     def lire(url, entetes=None, delai=30):
         i = next(pages)
-        data = [{"name": "juge", "providedModelName": "m", "input": "%06d" % (i % 2) + "x" * TAILLE, "output": "y" * (TAILLE + i)}
+        data = [{"name": "juge", "providedModelName": "m", "input": "%06d" % (i % 2) + "x" * TAILLE, "output": "y" * (TAILLE + i),
+                 "modelParameters": {"tools": "z" * TAILLE + str(i)}, "startTime": "2026-12-30T00:00:00Z"}
                 for _ in range(5)]
         return 200, {"data": data, "meta": {"cursor": "c%d" % i if i < PAGES - 1 else None}}
 
@@ -40,7 +41,7 @@ def test_la_lecture_ne_garde_pas_les_textes_entiers(monkeypatch):
     assert cause is None
     assert [(g["nom"], g["modele"], g["n"], len(g["extrait"])) for g in groupes] == [("juge", "m", 50, 160)] * 2
     # Trois pages entières au plus ; tout garder en ferait vingt.
-    assert pic < 3 * 5 * 2 * TAILLE, "pic de %d octets : les textes entiers restent en mémoire" % pic
+    assert pic < 3 * 5 * 3 * TAILLE, "pic de %d octets : les textes entiers restent en mémoire" % pic
 
 
 def test_meme_regroupement_allege_ou_brut():
@@ -54,3 +55,11 @@ def test_meme_regroupement_allege_ou_brut():
 def test_squelette_lit_aussi_allege():
     source = open(os.path.join(RACINE, "roles/production_flux/files/squelette.py"), encoding="utf-8").read()
     assert "garder=appels_repetes.alleger" in source
+
+
+def test_seuls_les_champs_lus_sont_gardes():
+    """30/12 01:04Z : modelParameters (définitions d'outils) pesait encore 15 Mo par page de 250 après #916."""
+    m = _module()
+    leger = m.alleger({"id": "1", "name": "j", "providedModelName": "m", "startTime": "2026-12-30T00:00:00Z", "input": "x",
+                       "output": "y", "modelParameters": {"tools": "z"}, "metadata": {"a": 1}})
+    assert sorted(leger) == ["empreinte", "extrait", "name", "providedModelName", "startTime"]

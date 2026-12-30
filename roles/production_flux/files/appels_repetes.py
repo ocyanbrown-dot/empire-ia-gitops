@@ -77,10 +77,15 @@ def empreinte_entree(o):
     return hashlib.md5((entree or "").encode()).hexdigest(), (entree or "")[:160]
 
 
+# Seuls champs lus par grouper() et par squelette.py (jour, nom, modèle).
+CHAMPS_GARDES = ("name", "startTime", "start_time", "providedModelName", "provided_model_name", "model")
+
+
 def alleger(o):
-    """La génération sans ses textes entiers, remplacés par l'empreinte et l'extrait de l'entrée. Gardés 7 jours, ils
-    prenaient environ 2,3 Go sur le VPS (flux tué faute de mémoire le 30/12 à 00:15Z, issue #763)."""
-    leger = {k: v for k, v in o.items() if k not in ("input", "output")}
+    """La génération réduite aux champs lus, avec l'empreinte et l'extrait de l'entrée. Gardées entières 7 jours, elles
+    prenaient environ 2,3 Go sur le VPS (flux tué faute de mémoire le 30/12 à 00:15Z, issue #763) ; sans les textes,
+    modelParameters (définitions d'outils) pesait encore 15 Mo par page de 250."""
+    leger = {k: o[k] for k in CHAMPS_GARDES if k in o}
     leger["empreinte"], leger["extrait"] = empreinte_entree(o)
     return leger
 
