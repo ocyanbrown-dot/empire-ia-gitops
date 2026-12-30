@@ -1,4 +1,6 @@
-## Réconciliation root débloquée : garde check-mode sur headscale cle.yml — FOCUS point 919
+## Réconciliation root débloquée : garde check-mode sur headscale cle.yml — FOCUS point 3
+
+(l'eau : passage root du VPS débloqué, dépôt==live converge seul ; cf. bpftune-sans-openrc.md.)
 
 `roles/headscale_serveur/tasks/cle.yml` : la tâche `copy` « Clé neuve écrite sur le VPS (600) »
 templait `from_json(headscale_cle_neuve.stdout)` alors que la tâche `command` qui produit ce stdout
