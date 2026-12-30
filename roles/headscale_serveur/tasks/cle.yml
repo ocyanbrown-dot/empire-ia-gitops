@@ -49,5 +49,11 @@
     dest: "{{ maillage_cle_fichier }}"
     content: "{{ (headscale_cle_neuve.stdout | from_json).key }}\n"
     mode: "0600"
-  when: not headscale_cle_valable | bool
+  # En --check, la tâche « Clé d'inscription neuve » (un command sans check_mode:false) est sautée : son
+  # stdout est alors vide et from_json('') faisait planter TOUT le passage root à blanc (donc l'auto-réconciliation
+  # root, bloquée flotte-wide depuis l'expiration de la clé le 13/12). On n'écrit que lorsque la clé a vraiment été
+  # créée (stdout non vide) ; en passage réel le command tourne, stdout est plein, le comportement est inchangé.
+  when:
+    - not headscale_cle_valable | bool
+    - headscale_cle_neuve.stdout | default('') | trim | length > 0
   no_log: true
