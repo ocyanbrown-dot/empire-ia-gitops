@@ -97,14 +97,24 @@
       failed_when: production_flux_rep.rc != 0 or item.ok not in production_flux_rep.stdout
       when: not ansible_check_mode
 
-    - name: Compte du squelette écrit tout de suite (etat/squelette.txt), puis chaque heure par Hermes
+    # 30/12 (#876) : ce compte lit 7 jours de Langfuse (484 s mesurées le 29/12) et le passage l'attendait. Hermes le refait
+    # chaque heure : le passage ne le lance que s'il manque ou s'il a plus de production_flux_squelette_age_max_s.
+    - name: Âge du compte du squelette (etat/squelette.txt)
+      ansible.builtin.stat:
+        path: "{{ dossier_empire }}/etat/squelette.txt"
+      register: production_flux_squelette
+
+    - name: Compte du squelette écrit par le passage s'il manque ou est trop vieux (sinon chaque heure par Hermes)
       ansible.builtin.command:
         argv: [python3, "{{ production_flux_dossier }}/squelette.py"]
       environment:
         PREFECT_API_URL: "{{ production_flux_api }}"
       changed_when: false
       failed_when: false
-      when: not ansible_check_mode
+      when: >-
+        not ansible_check_mode
+        and (not production_flux_squelette.stat.exists
+        or (now().timestamp() - production_flux_squelette.stat.mtime) > production_flux_squelette_age_max_s)
 
     - name: Python qui a MediaPipe (venv existant), lu sur la machine
       ansible.builtin.shell: |
