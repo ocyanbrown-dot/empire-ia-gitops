@@ -15,3 +15,7 @@ masque_connecteur_calendrier: "*:07,22,37,52"
 # passage au plus ; le passage complet du jour se fait par tranches sur plusieurs passages.
 masque_connecteur_cpu_quota: "10%"
 masque_connecteur_budget_s: 240
+# Plafond de mcp-duet.service lui-même (30/12, #254) : 0,1 % du VPS au repos, 25 à 30 % pendant 3 à 4 min à 14:51Z et
+# 15:17Z, assez pour pousser le VPS au-dessus de 55 %. 40 % d'un cœur = 20 % du VPS (2 cœurs). Une grosse demande du
+# connecteur prend plus longtemps ; si elle dépasse le délai du client, monter cette valeur.
+masque_connecteur_mcp_duet_cpu_quota: "40%"
