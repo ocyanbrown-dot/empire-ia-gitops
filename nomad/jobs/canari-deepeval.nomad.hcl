@@ -91,9 +91,11 @@ job "canari-deepeval" {
         exit 0
         EOT
       }
+      # Canari périodique léger (6 h) : installe deepeval puis joue un test d'une seconde. Réservation taillée au plus
+      # juste pour tenir sur le VPS (seul nœud visé), qui est réservé à ~96 %. L'install pip profite des cycles libres.
       resources {
-        cpu    = 200
-        memory = 1024
+        cpu    = 60
+        memory = 768
       }
     }
 
