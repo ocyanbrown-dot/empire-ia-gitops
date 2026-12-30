@@ -1,0 +1,96 @@
+# Module 337 RSSHub (DIYgod/RSSHub, AGPL-3.0) en job Nomad sur la tour : des flux RSS pour Horizon (tendances et sites
+# sans flux). Image officielle NON-navigateur (sans Chromium), cache mémoire intégré : aucun Redis, un seul conteneur
+# autonome (recon 30/12, docs.rsshub.app : CACHE_TYPE vaut « memory » par défaut). Port 1200, santé /healthz.
+# Réseau host sur la tour, lié à 127.0.0.1 (instance privée, tour derrière le maillage) : la sonde de travail rsshub-flux
+# (nomad/jobs/rsshub-flux.nomad.hcl, même machine) le lit en 127.0.0.1:1200.
+# Soumis seul toutes les 30 min par le play « Jobs Nomad » de site.yml. Fiche : docs/SLO_MODULES.json #337.
+# AGPL-3.0 : image non modifiée, usage interne -> aucune obligation de distribution de source.
+locals {
+  # recon 30/12 : tag daté non-navigateur + empreinte amd64 figée (docker manifest inspect ; un tag daté peut être
+  # réécrit le même jour, l'empreinte non).
+  rsshub_image = "docker.io/diygod/rsshub:2026-12-29@sha256:c8d60572926600c7ae7dcf4d31865919789fedc3719156c365797e92a57e74fa"
+}
+
+job "rsshub" {
+  datacenters = ["empire"]
+  type        = "service"
+  priority    = 40
+
+  group "rsshub" {
+    count = 1
+
+    # contrainte : tour seule (la sonde rsshub-flux la lit en 127.0.0.1:1200, réseau host ; le plafond VPS 55 % écarte le VPS)
+    constraint {
+      attribute = "${node.unique.name}"
+      value     = "tour"
+    }
+
+    # Aucun bloc network : réseau host, RSSHub écoute 127.0.0.1:1200 (LISTEN_INADDR_ANY=false). Gatus (check) et la sonde
+    # le joignent sur la tour par cette adresse ; rien n'est publié sur le maillage.
+    service {
+      name     = "rsshub"
+      provider = "nomad"
+      port     = "1200"
+      address  = "127.0.0.1"
+      tags     = ["module-337"]
+
+      # /healthz officiel (healthcheck du docker-compose amont) : 200 dès que le serveur répond. La preuve du TRAVAIL
+      # (un flux daté et frais) reste la sonde cadencée rsshub-flux, pas ce /healthz.
+      check {
+        type     = "http"
+        path     = "/healthz"
+        interval = "30s"
+        timeout  = "5s"
+        check_restart {
+          limit = 3
+          grace = "60s"
+        }
+      }
+    }
+
+    update {
+      max_parallel      = 1
+      health_check      = "checks"
+      min_healthy_time  = "20s"
+      healthy_deadline  = "5m"
+      progress_deadline = "10m"
+      auto_revert       = true
+    }
+
+    restart {
+      attempts = 5
+      interval = "30m"
+      delay    = "20s"
+      mode     = "delay"
+    }
+
+    task "rsshub" {
+      driver       = "docker"
+      kill_timeout = "20s"
+
+      config {
+        image          = local.rsshub_image
+        network_mode   = "host"
+        cpu_hard_limit = true
+      }
+
+      env {
+        NODE_ENV          = "production"
+        PORT              = "1200"
+        LISTEN_INADDR_ANY = "false"
+        CACHE_TYPE        = "memory"
+      }
+
+      resources {
+        cpu        = 100
+        memory     = 256
+        memory_max = 384
+      }
+
+      logs {
+        max_files     = 2
+        max_file_size = 10
+      }
+    }
+  }
+}
