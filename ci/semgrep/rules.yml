@@ -1,0 +1,41 @@
+# Barrière Semgrep (module 53). Ruleset LOCAL : aucun réseau, aucun jeton. Joué par le workflow Barrières sur les
+# fichiers .py/.sh touchés (hors ci/echantillons/), et un motif identique sert au canari canari-semgrep.
+# Règles à faible taux de faux positifs, ciblant des motifs réellement dangereux (Ocyan 16/12 21:45Z « on ne veut
+# pas d'erreurs du tout »).
+rules:
+  - id: py-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess avec shell=True : passe une LISTE d'arguments (shell=False) pour éviter l'injection de commande.
+    pattern: subprocess.$F(..., shell=True, ...)
+  - id: py-eval-exec-dynamique
+    languages: [python]
+    severity: ERROR
+    message: >-
+      eval()/exec() exécute du code dynamique : à proscrire (injection de code).
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: py-yaml-load-non-sur
+    languages: [python]
+    severity: ERROR
+    message: >-
+      yaml.load avec un seul argument désérialise sans Loader sûr : utilise yaml.safe_load.
+    pattern: yaml.load($X)
+  - id: py-requests-verify-false
+    languages: [python]
+    severity: ERROR
+    message: >-
+      verify=False désactive la vérification du certificat TLS.
+    pattern: $R.$M(..., verify=False, ...)
+  - id: sh-curl-pipe-shell
+    languages: [generic]
+    severity: ERROR
+    paths:
+      include:
+        - "*.sh"
+    message: >-
+      « curl ... | sh » exécute du code téléchargé sans vérification.
+    patterns:
+      - pattern-regex: 'curl[^\n|]*\|[^\n]*\b(ba)?sh\b'

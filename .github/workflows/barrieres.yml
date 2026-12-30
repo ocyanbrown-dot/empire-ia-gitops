@@ -453,14 +453,118 @@ jobs:
               print(f"::error title=Molecule {i//4000 + 1}::{part}")
           EOP
 
+  # Module 53 (Ocyan 16/12 21:45Z « on ne veut pas d'erreurs du tout ») : analyse statique Semgrep sur les fichiers de
+  # code (.py/.sh) touchés, avec le ruleset local du dépôt (ci/semgrep), sans réseau ni jeton. Témoin à chaque passe :
+  # un échantillon fautif DOIT être signalé, un bon DOIT passer (barrière réellement opérante, comme lychee/ansible-lint).
+  # Les échantillons volontairement fautifs (ci/echantillons/) sont écartés du contrôle sur le diff.
+  semgrep:
+    name: 4. Semgrep (analyse statique)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/barrieres.yml
+      - name: Semgrep (version figée)
+        run: pip install "semgrep==1.190.0"
+      - name: Fichiers de code touchés (.py/.sh), hors échantillons
+        id: touche
+        shell: bash
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          AVANT: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse HEAD^1)
+          if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+            base="$AVANT"; git fetch --no-tags --depth=1 origin "$base"
+          fi
+          git diff --name-only --diff-filter=d "$base" HEAD | grep -E '\.(py|sh)$' | grep -v '^ci/echantillons/' > /tmp/code.txt || true
+          echo "n=$(wc -l < /tmp/code.txt)" >> "$GITHUB_OUTPUT"
+          { echo 'Fichiers de code analysés par Semgrep :'; echo '```'; cat /tmp/code.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Semgrep sur les fichiers de code touchés (ruleset local)
+        if: steps.touche.outputs.n != '0'
+        run: semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check $(cat /tmp/code.txt)
+      - name: Témoin — l'échantillon fautif doit être signalé, le bon doit passer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check ci/echantillons/semgrep_fautif.py > /tmp/f.txt 2>&1; then
+            echo "::error title=Semgrep témoin::l'échantillon fautif n'a pas été signalé (barrière inopérante)"; cat /tmp/f.txt; exit 1
+          fi
+          echo "Témoin fautif bien signalé par Semgrep."
+          if ! semgrep scan --config ci/semgrep --error --metrics=off --disable-version-check ci/echantillons/semgrep_bon.py > /tmp/b.txt 2>&1; then
+            echo "::error title=Semgrep témoin::l'échantillon bon a été signalé à tort"; cat /tmp/b.txt; exit 1
+          fi
+          echo "Témoin bon bien accepté par Semgrep."
+
+  # Module 53 : pre-commit (hooks standards, .pre-commit-config.yaml) sur les fichiers touchés, hors échantillons.
+  # Témoin à chaque passe : un fichier fautif (espace en fin de ligne, pas de saut de ligne final) DOIT être refusé.
+  precommit:
+    name: 5. pre-commit (hooks standards)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/barrieres.yml
+      - name: pre-commit (version figée)
+        run: pip install "pre-commit==4.7.0"
+      - name: Dépôts de hooks en cache (clé = .pre-commit-config.yaml)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Fichiers touchés, hors échantillons
+        id: touche
+        shell: bash
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          AVANT: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse HEAD^1)
+          if [ "$EVENEMENT" = push ] && [ -n "$AVANT" ] && [ "$AVANT" != 0000000000000000000000000000000000000000 ]; then
+            base="$AVANT"; git fetch --no-tags --depth=1 origin "$base"
+          fi
+          git diff --name-only --diff-filter=d "$base" HEAD | grep -v '^ci/echantillons/' > /tmp/touches.txt || true
+          echo "n=$(wc -l < /tmp/touches.txt)" >> "$GITHUB_OUTPUT"
+      - name: pre-commit sur les fichiers touchés
+        if: steps.touche.outputs.n != '0'
+        run: pre-commit run --files $(cat /tmp/touches.txt)
+      - name: Témoin — un fichier fautif doit être refusé
+        shell: bash
+        run: |
+          set -euo pipefail
+          if pre-commit run --files ci/echantillons/precommit_fautif.txt > /tmp/pc.txt 2>&1; then
+            echo "::error title=pre-commit témoin::l'échantillon fautif n'a pas été refusé (barrière inopérante)"; cat /tmp/pc.txt; exit 1
+          fi
+          echo "Témoin fautif bien refusé par pre-commit."
+
   valide:
     name: 3. La branche valide avance
-    needs: [lint, molecule]
+    needs: [lint, molecule, semgrep, precommit]
     # Seulement pour main : une PR ne fait jamais avancer valide. [R-28] : un commit qui ne touche aucun rôle testé ne
     # rejoue aucun lot de Molecule (job sauté) ; valide avance quand même si le lint est vert et aucun lot n'a échoué.
+    # Module 53 : Semgrep et pre-commit (jamais sautés) doivent être verts aussi.
     if: >-
       always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      needs.lint.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.molecule.result)
+      needs.lint.result == 'success' && needs.semgrep.result == 'success' && needs.precommit.result == 'success' &&
+      contains(fromJSON('["success", "skipped"]'), needs.molecule.result)
     runs-on: ubuntu-26.04
     permissions:
       contents: write

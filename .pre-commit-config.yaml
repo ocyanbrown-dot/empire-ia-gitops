@@ -1,0 +1,16 @@
+# Barrière pre-commit (module 53). Hooks standards, joués par le workflow Barrières sur les fichiers touchés
+# (les échantillons volontairement fautifs de ci/echantillons/ sont écartés par la CI : ils servent de témoins).
+# Versions figées (pre-commit 4.7.0, hooks v6.0.0).
+minimum_pre_commit_version: "4.7.0"
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=2048]
