@@ -130,7 +130,7 @@ def roles_a_jouer(d, p, play, roles, echec=()):
         q = f
         while "/" in q:
             q = q.rsplit("/", 1)[0]
-            if q == "docs":
+            if q in ("docs", "nomad"):  # « nomad/ » seul : adresse releases.hashicorp.com/nomad/{{ }}, pas un dossier lu
                 break
             candidats.append(q + "/")
         for c in candidats:

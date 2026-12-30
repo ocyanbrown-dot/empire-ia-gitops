@@ -27,6 +27,7 @@ def test_un_job_change_ne_rejoue_que_les_roles_qui_le_lisent(tmp_path):
     roles = {
         "autre_job": "# job Nomad nomad/jobs/autre.nomad.hcl (19/12)\n",
         "variable": "v: nomad/jobs/prefect-worker/linux/prefect\n",
+        "adresse": "url: https://releases.hashicorp.com/nomad/{{ v }}/nomad.zip\n",  # portable_windows
         "ce_job": "src: '{{ playbook_dir }}/nomad/jobs/change.nomad.hcl'\n",
         "motif": "f: \"{{ query('fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') }}\"\n",
         "jinja": "src: 'nomad/jobs/{{ item }}.nomad.hcl'\n",
