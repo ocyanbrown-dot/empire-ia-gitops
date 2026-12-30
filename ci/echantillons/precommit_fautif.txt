@@ -1,0 +1,1 @@
+Témoin FAUTIF de pre-commit (module 53) : cette ligne a des espaces en fin de ligne et le fichier n'a pas de saut de ligne final. NE PAS corriger : trailing-whitespace et end-of-file-fixer DOIVENT le refuser.

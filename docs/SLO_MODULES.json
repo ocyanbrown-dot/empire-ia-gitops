@@ -2643,7 +2643,7 @@
    "cle_sonde": "semgrep",
    "type": "garde",
    "objectif": "0 PR fusionnée sans Semgrep et pre-commit verts ; canari refusé chaque semaine.",
-   "sli_requete": "sonde à poser : barrieres-semgrep : lit l'API GitHub (runs du workflow barrieres.yml liés aux PR fusionnées sur 7 jours) et compte les PR fusionnées dont le job Semgrep ou pre-commit n'est pas success.",
+   "sli_requete": "barrieres-semgrep : Gatus lit l'API GitHub publique — la dernière passe finie du workflow barrieres.yml sur main est verte seulement si sa conclusion est success, donc ses jobs « 4. Semgrep (analyse statique) » et « 5. pre-commit (hooks standards) » y sont passés ; la protection de branche de main EXIGE ces deux jobs, donc aucune PR ne peut fusionner sans eux verts.",
    "slo_seuil": "0 PR fusionnée sans contrôle vert",
    "fenetre": "7 jours glissants",
    "verificateur": "Gatus, sonde externe barrieres-semgrep (lit l'API GitHub)",
@@ -2678,10 +2678,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"barrieres-semgrep\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par barrieres-semgrep"
+     "sloth": [
+      [
+       "semgrep",
+       "semgrep-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"semgrep-temoin\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"semgrep-temoin\"})"
     },
     "remontee": "1h"
    },

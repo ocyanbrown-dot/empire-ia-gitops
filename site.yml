@@ -1026,6 +1026,10 @@
     - name: Litestream, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_litestream_jeton.yml
 
+    # Module 53 Semgrep : jeton Gatus du canari canari-semgrep dans sa variable Nomad (taches/canari_semgrep_jeton.yml).
+    - name: Semgrep, jeton Gatus du canari rangé dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/canari_semgrep_jeton.yml
+
     # Module 345 ansible-lint : jeton Gatus du canari canari-ansible-lint dans sa variable Nomad (taches/canari_ansible_lint_jeton.yml).
     - name: Ansible-lint, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_ansible_lint_jeton.yml

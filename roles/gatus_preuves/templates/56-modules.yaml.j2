@@ -75,10 +75,12 @@ endpoints:
     url: "http://100.64.0.2:9095/api/v1/query?query={{ tech_radar_q | urlencode }}"
     interval: 5m
     conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
-{% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee'] %}
-  # Modules 158, 344, 345, 347 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint et lychee sont des
-  # étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que chacune a fait son travail.
-  # API publique sans jeton : 60 appels par heure, 4 sondes toutes les 15 min = 16.
+{% for nom in ['canari-conftest', 'molecule-barriere', 'ansible-lint-barriere', 'barriere-lychee', 'barrieres-semgrep'] %}
+  # Modules 158, 344, 345, 347, 53 : Conftest (avec son témoin fautif refusé), Molecule, ansible-lint, lychee et
+  # Semgrep + pre-commit sont des étapes du workflow Barrières ; la dernière passe finie sur main réussie prouve que
+  # chacune a fait son travail (barrieres-semgrep : ses jobs « 4. Semgrep » et « 5. pre-commit » y sont passés ; la
+  # protection de branche de main les exige, donc aucune PR ne fusionne sans eux verts).
+  # API publique sans jeton : 60 appels par heure, 5 sondes toutes les 15 min = 20.
   - name: {{ nom }}
     group: modules
     url: "https://api.github.com/repos/{{ gatus_modules_depot }}/actions/workflows/barrieres.yml/runs?branch=main&status=completed&per_page=1"
@@ -119,3 +121,7 @@ external-endpoints:
   # seulement si ottoo.db ET la base d'agentgateway se restaurent depuis leur réplique SFTP (integrity_check full) et si
   # litestream a validé leur chaîne LTX il y a moins de 2 h ; sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
   - {name: litestream-restauration, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 53, Semgrep : battement du job Nomad canari-semgrep (toutes les 6 h, heure de Toronto). success=true seulement
+  # si Semgrep refuse l'échantillon fautif (motif shell=True) ET accepte l'échantillon bon ; sinon rouge tout de suite
+  # avec la raison. 7 h sans battement = rouge.
+  - {name: semgrep-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}

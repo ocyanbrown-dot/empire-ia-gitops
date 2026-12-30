@@ -1,0 +1,34 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 53 (Semgrep, pre-commit, GitHub Actions avec branche protégée).
+# Travail (pas la réponse) : la sonde barrieres-semgrep (rôle gatus_preuves) lit l'API GitHub publique — la dernière
+# passe finie du workflow Barrières sur main est verte (conclusion success), donc ses jobs « 4. Semgrep » et
+# « 5. pre-commit » y sont passés ; la protection de branche de main EXIGE ces deux jobs, donc aucune PR ne fusionne
+# sans eux verts. Le SLI mesure la part du temps où cette sonde est verte. Sonde absente = aucune série = objectif
+# ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Budget calé à 99.0 comme les objectifs frères de barrière
+# (conftest, molecule, ansible-lint, lychee). Vérificateur = Gatus lisant l'API GitHub, jamais Semgrep lui-même.
+version: prometheus/v1
+service: semgrep
+labels:
+  proprietaire: ocyan
+slos:
+  - name: semgrep-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la barrière Semgrep + pre-commit du module 53 est vérifiée verte par Gatus
+      (barrieres-semgrep : dernière passe finie du workflow Barrières sur main, conclusion success).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"barrieres-semgrep"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetSemgrepTravail
+      labels:
+        objectif: semgrep
+      annotations:
+        summary: 'SLO semgrep : la barrière Semgrep + pre-commit du module 53 n''est plus vérifiée verte, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
