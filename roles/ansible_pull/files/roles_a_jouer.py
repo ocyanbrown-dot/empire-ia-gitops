@@ -19,6 +19,7 @@ que le commit touche, et ceux tombés au passage précédent, sont joués. --dep
 dernier commit inconnu, absent ou plus ancien que lui est remplacé par lui. Un doute (Git en échec) = seuls les rôles
 tombés au passage précédent sont rejoués, jamais tout le play.
 """
+import fnmatch
 import os
 import re
 import subprocess
@@ -32,10 +33,10 @@ TOUT_FICHIERS = ("ansible.cfg", "requirements.yml")
 TOUT_DOSSIERS = ("taches/", "inventory/")
 VARIABLES = ("group_vars/", "host_vars/")
 MOT = r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])"
-# nomad/jobs/ : un rôle qui nomme un autre job précis ne lit pas celui qui change (30/12, #876 : passage de 650 s pour #928,
-# deux jobs). Le dossier ne compte pour un rôle que nommé seul ou suivi d'un motif (*, {{ }}).
-DOSSIER_JOBS = "nomad/jobs/"
-DOSSIER_ENTIER = r"(?=[A-Za-z0-9_.-]*[*{]|[^A-Za-z0-9_.-]|\Z)"
+# Dossier des jobs Nomad : un rôle n'est rejoué que s'il lit le job qui change (30/12, #876 : 650 s pour #928, 356 s
+# pour #943). Écrit en deux morceaux : ce script vit dans un rôle, il ne doit pas passer pour un lecteur du dossier.
+DOSSIER_JOBS = "nomad/" + "jobs/"
+JOB_NOMME = re.compile(r"(?<![A-Za-z0-9_.-])(?<!/v1/var/)" + DOSSIER_JOBS + r"((?:\{\{.*?\}\}|[A-Za-z0-9_.*?-])*)")
 
 
 def git(d, *a):
@@ -64,6 +65,22 @@ def texte_dossier(d, dossier):
 
 def nomme(texte, mot):
     return re.search(MOT % re.escape(mot), texte) is not None
+
+
+def lit_job(texte, f):
+    """Le texte d'un rôle lit-il ce fichier de job ? Oui : son nom, un motif qui le couvre, ou le dossier seul.
+
+    Non : un commentaire, le motif d'un autre job, une variable Nomad (même chemin, mais sans .hcl après le {{ }})."""
+    for ligne in texte.splitlines():
+        if ligne.lstrip().startswith("#"):
+            continue
+        for nom in JOB_NOMME.findall(re.sub(r"\s#\s.*$", "", ligne)):
+            motif = re.sub(r"\{\{.*?\}\}", "*", nom)
+            if "{{" in nom and ".hcl" not in motif:
+                continue
+            if not motif or fnmatch.fnmatch(f[len(DOSSIER_JOBS):], motif):
+                return True
+    return False
 
 
 def sections_plays(lignes):
@@ -137,10 +154,8 @@ def roles_a_jouer(d, p, play, roles, echec=()):
             motif = re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(c))  # « empire-outils/ » ne nomme pas outils/
             if motif.search(texte_play):
                 tout = True
-            if c == DOSSIER_JOBS:
-                motif = re.compile(motif.pattern + DOSSIER_ENTIER)
             for r in roles:
-                if motif.search(textes[r]):
+                if lit_job(textes[r], f) if c.startswith(DOSSIER_JOBS) else motif.search(textes[r]):
                     touches.add(r)
 
     for f in changes:
