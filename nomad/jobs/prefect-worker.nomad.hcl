@@ -71,6 +71,13 @@ job "prefect-worker" {
       value     = "oui"
     }
 
+    # Coupure courte du chef Nomad (issue #796) : le worker et son flux en cours restent en place, au lieu d'être
+    # remplacés après un seul battement manqué (30/12 18:16Z, flux appels-repetes tué).
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 5
       interval = "10m"
@@ -197,6 +204,13 @@ job "prefect-worker" {
       value     = "1"
     }
 
+    # Coupure courte du chef Nomad (issue #796) : le worker et son flux en cours restent en place, au lieu d'être
+    # remplacés après un seul battement manqué (30/12 18:16Z, flux appels-repetes tué).
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 5
       interval = "10m"
@@ -305,6 +319,13 @@ job "prefect-worker" {
       value     = "vps"
     }
 
+    # Coupure courte du chef Nomad (issue #796) : le worker et son flux en cours restent en place, au lieu d'être
+    # remplacés après un seul battement manqué (30/12 18:16Z, flux appels-repetes tué).
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 5
       interval = "10m"
@@ -397,6 +418,13 @@ job "prefect-worker" {
     constraint {
       attribute = "${attr.kernel.name}"
       value     = "windows"
+    }
+
+    # Coupure courte du chef Nomad (issue #796) : le worker et son flux en cours restent en place, au lieu d'être
+    # remplacés après un seul battement manqué (30/12 18:16Z, flux appels-repetes tué).
+    disconnect {
+      lost_after = "10m"
+      replace    = false
     }
 
     restart {
