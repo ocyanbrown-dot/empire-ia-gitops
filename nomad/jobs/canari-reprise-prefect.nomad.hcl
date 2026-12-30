@@ -51,7 +51,7 @@ job "canari-reprise-prefect" {
         sidecar = false
       }
       config {
-        image        = "${local.prefect_image}"
+        image        = "prefecthq/prefect:${local.prefect_image}"
         network_mode = "host"
         entrypoint   = ["python"]
         args         = ["/local/sonde.py"]

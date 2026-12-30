@@ -18,3 +18,6 @@
 - Objectif Sloth slo/prefect-reprise.yaml (prefect-reprise-travail), déclaré dans verite_slo : part du temps où la sonde
   est vue verte par Gatus. Sonde absente = aucune série = objectif illisible (règle 3 de la charte), jamais vert par
   défaut. Preuve de travail de la fiche 271 (docs/SLO_MODULES.json) = cet objectif.
+- Correctif (image de la sonde) : le dépôt docker de la tâche `verifie` était `${local.prefect_image}` (le tag seul,
+  sans le dépôt), ce que `nomad job validate` ne voit pas mais qui échoue au pull en live (« pull access denied… repository
+  does not exist »). Corrigé en `prefecthq/prefect:${local.prefect_image}`, comme nomad/jobs/prefect-worker.nomad.hcl.
