@@ -14,6 +14,8 @@ production_flux_hermes_bin: "{{ ansible_facts.env.HOME }}/.local/bin/hermes"
 # Heure où Hermes lance la chaîne (heure de Sherbrooke) : avant les publications de 11:00, 14:00, 17:00.
 production_flux_heure: "30 5 * * *"
 production_flux_gatus_confd: "{{ dossier_empire }}/services/gatus/conf.d"
+# 30/12 (#876) : âge à partir duquel le passage refait lui-même etat/squelette.txt (Hermes l'écrit toutes les 70 min environ).
+production_flux_squelette_age_max_s: 10800
 # Ocyan 17/12 16:21 : chaîne Reel actuelle obsolète (docs/FOCUS.md) ; chaine-reel-reparer reste en pause tant que false.
 production_flux_reparer: false
 # Squelette 17/12 : tâches cron de Hermes en pause (réversible : hermes cron resume <nom>, et retirer le nom ici).
