@@ -18,3 +18,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 30/12 | Passages de 609 s (#923) et 611 s (#922) pour 5 min permises ; alertes GitopsCommitTropLent, GitopsHorsSynchro6min et SloBudgetAnsiblePullPassage | roles_a_jouer.py testait aussi le dossier parent d'un document : une fiche docs/erreurs_connues/ changée rejouait les 14 rôles qui citent ce dossier en commentaire, dont portable_windows (206 à 227 s) | docs/erreurs_connues/ ignoré, tests/test_fiche_erreurs_sans_rejeu.py (#876) |
