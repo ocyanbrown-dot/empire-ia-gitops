@@ -43,3 +43,4 @@ roles/stackstorm_pack/files/empire/sensors/geste_nats.py
 roles/verite/files/automations_prefect.py
 roles/verite/files/gatus_fonctions.py
 roles/verite/files/rsshub_flux.py
+roles/verite/files/scrapling_canari.py

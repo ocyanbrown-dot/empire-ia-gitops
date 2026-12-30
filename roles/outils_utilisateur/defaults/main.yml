@@ -40,3 +40,6 @@ outils_binaires:
 scrapling_version: "0.5.4"
 scrapling_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/scrapling"
 scrapling_ici: false
+# markdownify : requis par Scrapling page.markdown() (module 278, sonde canari-scrapling). Absent des extras [fetchers].
+# renovate: datasource=pypi depName=markdownify
+markdownify_version: "1.2.4"

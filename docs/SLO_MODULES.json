@@ -10430,7 +10430,7 @@
    "cle_sonde": "scrapling",
    "type": "événementiel",
    "objectif": "100 % des pages canari rendues en Markdown avec le bon titre.",
-   "sli_requete": "sonde à poser : canari-scrapling ; battement poussé seulement si la page canari du jour est écrite en Markdown, daté du passage, avec le titre attendu",
+   "sli_requete": "canari-scrapling (job Nomad raw_exec toutes les 6 h, tour, venv officiel scrapling) : Scrapling (Fetcher curl_cffi, HTTP pur sans navigateur) récupère la page canari example.com et ne pousse vert que si Scrapling la rend en Markdown NON VIDE portant le titre attendu « Example Domain » ; sinon rouge avec la raison. Mode anti-robot éteint.",
    "slo_seuil": ">= 1 canari réussi par 26 h, aucun raté",
    "fenetre": "26 h glissantes (battement Gatus)",
    "verificateur": "Gatus, sonde externe canari-scrapling (battement 26 h)",
@@ -10438,11 +10438,11 @@
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Collecter des pages et des sites entiers en Markdown pour les LLM (nommé par Ocyan 01:03, « OUI » 16/12 01:25) ; mode anti-robot éteint ; sur la tour, attend le paquet python3-venv (ligne sudo).",
+   "raison_d_etre": "Collecter des pages et des sites entiers en Markdown pour les LLM (nommé par Ocyan 01:03, « OUI » 16/12 01:25) ; mode anti-robot éteint ; venv officiel scrapling installé sur la tour (rôle outils_utilisateur).",
    "mission": "Scrapling fait X = une adresse donne une page en Markdown non vide avec son titre.",
    "question_live": "La dernière page canari (moins de 26 h) a-t-elle donné un Markdown non vide avec le bon titre ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, venv scrapling 0.5.4 (rôle outils_utilisateur), python3-venv, accès web",
+   "depend_de": "tour, venv scrapling 0.5.4 + markdownify (rôle outils_utilisateur, python3-venv), accès web",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -10458,7 +10458,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-scrapling\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-scrapling"
+     "sloth": [
+      [
+       "scrapling",
+       "scrapling-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[1h]) == 1))",

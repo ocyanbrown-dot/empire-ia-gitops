@@ -140,3 +140,7 @@ external-endpoints:
   # code qui reproduit la sortie gardée ET REFUSE un remplacement qui rend une sortie différente ; sinon rouge tout de
   # suite avec la raison. 7 h sans battement = rouge.
   - {name: deepeval-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 278, Scrapling (collecte web pour l'expertise) : battement du job Nomad canari-scrapling (toutes les 6 h, heure
+  # de Toronto). success=true seulement si Scrapling récupère la page canari et la rend en Markdown NON VIDE portant le
+  # titre attendu ; sinon rouge tout de suite avec la raison. Fenêtre 26 h (fiche) : 26 h sans battement = rouge.
+  - {name: canari-scrapling, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
