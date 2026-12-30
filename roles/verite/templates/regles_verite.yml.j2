@@ -350,10 +350,11 @@ groups:
       # MAPE-K fil 3 (issue #872) : dérive de spec Nomad live != dépôt, relevée par le job derive-nomad (toutes les 15 min,
       # textfile node_exporter). SIGNALE seulement ; l'humain ou l'agent tranche le sens (GitOps, jamais « le plus récent gagne »).
       - alert: NomadSpecDerive
-        expr: max(empire_nomad_derive_total) > 0
+        # Par job (30/12, #872) : sur le total, deux dérives courtes de jobs différents comptaient comme une seule de 20 min.
+        expr: max by (exported_job) (empire_nomad_derive) > 0
         for: 20m
         labels: {severity: page, objectif: derive-nomad}
-        annotations: {summary: "Dérive Nomad : {{ '{{' }} $value {{ '}}' }} job(s) dont le spec live diffère du dépôt depuis 20 min (voir empire_nomad_derive par job)."}
+        annotations: {summary: "Dérive Nomad : le spec live de {{ '{{' }} $labels.exported_job {{ '}}' }} diffère du dépôt depuis 20 min."}
       - alert: NomadDeriveReleveMuet
         expr: absent(empire_nomad_derive_horodatage) or (time() - max(empire_nomad_derive_horodatage) > 3600)
         for: 10m

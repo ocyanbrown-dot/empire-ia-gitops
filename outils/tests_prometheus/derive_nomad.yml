@@ -1,0 +1,32 @@
+# NomadSpecDerive : 20 min de dérive pour UN MÊME job, pas pour le total.
+# 30/12 00:50Z (Refs #872) : prefect-worker en dérive de 00:31Z à 00:45Z (#914 fusionné, pas encore posé), puis gatus dès
+# 00:46Z (#915). Le total restait à 1 : page envoyée alors qu'aucun job n'avait dérivé 20 min.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - name: deux dérives courtes à la suite, aucune alerte
+    interval: 1m
+    input_series:
+      - series: 'empire_nomad_derive{exported_job="prefect-worker",machine="tour"}'
+        values: '1x14 stale'
+      - series: 'empire_nomad_derive{exported_job="gatus",machine="tour"}'
+        values: '_x15 1x14 stale'
+      - series: 'empire_nomad_derive_total{machine="tour"}'
+        values: '1x29 0x10'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: NomadSpecDerive
+        exp_alerts: []
+  - name: un même job en dérive plus de 20 min, alerte qui le nomme
+    interval: 1m
+    input_series:
+      - series: 'empire_nomad_derive{exported_job="gatus",machine="tour"}'
+        values: '1x30'
+      - series: 'empire_nomad_derive_total{machine="tour"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: NomadSpecDerive
+        exp_alerts:
+          - exp_labels: {severity: page, objectif: derive-nomad, exported_job: gatus}
+            exp_annotations: {summary: "Dérive Nomad : le spec live de gatus diffère du dépôt depuis 20 min."}
