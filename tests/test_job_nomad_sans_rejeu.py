@@ -1,0 +1,48 @@
+"""Issue #876 (30/12) : un job Nomad changé rejouait tous les rôles qui citent un autre job de nomad/jobs/.
+
+#928 ne changeait que deux jobs et une note : passage de 650 s pour 5 min permises.
+"""
+import os
+import subprocess
+import sys
+
+from conftest import RACINE
+
+sys.path.insert(0, os.path.join(RACINE, "roles/ansible_pull/files"))
+import roles_a_jouer  # noqa: E402
+
+
+def test_un_job_change_ne_rejoue_que_les_roles_qui_le_lisent(tmp_path):
+    d = str(tmp_path)
+
+    def git(*a):
+        return subprocess.run(["git", "-C", d, "-c", "user.name=essai", "-c", "user.email=essai@local"] + list(a),
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def ecrire(chemin, texte):
+        f = tmp_path / chemin
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(texte, encoding="utf-8")
+
+    roles = {
+        "autre_job": "# job Nomad nomad/jobs/autre.nomad.hcl (19/12)\n",
+        "variable": "v: nomad/jobs/prefect-worker/linux/prefect\n",
+        "ce_job": "src: '{{ playbook_dir }}/nomad/jobs/change.nomad.hcl'\n",
+        "motif": "f: \"{{ query('fileglob', playbook_dir ~ '/nomad/jobs/*.nomad.hcl') }}\"\n",
+        "jinja": "src: 'nomad/jobs/{{ item }}.nomad.hcl'\n",
+        "dossier": "src: 'nomad/jobs/'\n",
+    }
+    for nom, texte in roles.items():
+        ecrire("roles/%s/tasks/main.yml" % nom, texte)
+    ecrire("nomad/jobs/change.nomad.hcl", "x\n")
+    ecrire("nomad/jobs/autre.nomad.hcl", "x\n")
+    ecrire("site.yml", "- name: Un\n  hosts: vps\n  roles:\n" + "".join("    - role: %s\n" % r for r in roles)
+           + "- name: Jobs\n  hosts: vps\n  tasks:\n    - command: nomad job run nomad/jobs/change.nomad.hcl\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "avant")
+    avant = git("rev-parse", "HEAD")
+    ecrire("nomad/jobs/change.nomad.hcl", "y\n")
+    git("commit", "-qam", "apres")
+    assert roles_a_jouer.roles_a_jouer(d, avant, "Un", list(roles)) == ["ce_job", "motif", "jinja", "dossier"]
+    assert roles_a_jouer.roles_a_jouer(d, avant, "Jobs", []) == [roles_a_jouer.MARQUE_TACHES]
