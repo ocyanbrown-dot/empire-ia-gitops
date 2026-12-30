@@ -10127,7 +10127,7 @@
    "cle_sonde": "transactions",
    "type": "secours",
    "objectif": "100 % des reprises canari sans tâche refaite, au moins une fois toutes les 6 h.",
-   "sli_requete": "sonde à poser : canari-reprise-prefect : après la relance du flux canari coupé, l'API Prefect (POST /api/task_runs/filter sur ce flux) montre la 1re tâche reprise de son résultat persisté (état Cached ou Completed sans nouvelle exécution) et la suite finie",
+   "sli_requete": "canari-reprise-prefect : part du temps où Gatus voit vert le battement du canari qui, toutes les 6 h, suspend le flux canari-reprise après sa 1re tâche persistée, le replanifie, puis prouve via POST /api/task_runs/filter que cette 1re tâche est revenue à l'état Cached (résultat réutilisé, PAS ré-exécuté) et que le flux finit COMPLETED",
    "slo_seuil": ">= 1 reprise réussie par 7 h, 0 tâche refaite",
    "fenetre": "7 h glissantes (battement Gatus ; canari toutes les 6 h)",
    "verificateur": "Gatus, sonde externe canari-reprise-prefect (lit l'API Prefect)",
@@ -10155,7 +10155,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-reprise-prefect"
+     "sloth": [
+      [
+       "prefect-reprise",
+       "prefect-reprise-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[1h]) == 1))",

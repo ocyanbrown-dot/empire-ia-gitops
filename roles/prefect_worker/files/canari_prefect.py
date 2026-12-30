@@ -41,6 +41,17 @@ NOM_CACHE = "canari-cache"
 ENTREE_CACHE = "canari_prefect.py:canari_cache"
 INTERVALLE_CACHE_S = 1800
 NOM_TACHE_CACHE = "muscle-canari"
+# Module 271, reprise (zéro perte, registre ligne 271) : flux à deux tâches, piloté par la sonde canari-reprise-prefect
+# (job Nomad, toutes les 6 h). L'étape 1 est persistée (stockage partagé SFTP) ; le flux se coupe EXPRÈS juste après
+# elle avec suspend_flow_run (le process sort, état Suspended — pas une alerte) ; la sonde le relance ; au 2e tour
+# l'étape 1 revient en Cached (résultat persisté relu, JAMAIS ré-exécutée) puis l'étape finale finit. Aucun horaire
+# (la sonde lance), et PAS l'étiquette « reprise » : le mécanisme ici est suspend/resume, pas l'automatisation zombie
+# (sinon un run suspendu sans battement 5 min serait passé en Crashed par reprise-sans-battement-vers-crashed).
+NOM_REPRISE = "canari-reprise"
+ENTREE_REPRISE = "canari_prefect.py:canari_reprise"
+NOM_ETAPE_PERSISTEE = "etape-persistee"
+NOM_ETAPE_FINALE = "etape-finale"
+REPRISE_SUSPEND_TIMEOUT_S = 1800  # un run abandonné par la sonde se termine seul après 30 min (au lieu de fuir)
 # Ancres fixes des horaires (minute dans l'heure, UTC) : jamais l'heure du déploiement.
 ANCRE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 MINUTE_CANARI = 3
@@ -80,10 +91,38 @@ if flow is not None:
         muscle_canari(cle, return_state=True)
         second = muscle_canari(cle, return_state=True)
         return verdict_cache(second.name)
+
+    @task(name=NOM_ETAPE_PERSISTEE, cache_policy=INPUTS, cache_expiration=timedelta(hours=1), persist_result=True)
+    def etape_persistee(cle):
+        """Étape déjà finie avant la coupure. Son résultat est persisté dans le stockage partagé SFTP et mis en cache
+        sur `cle` (= l'identifiant du run, stable à la reprise) : tout worker qui reprend le run la relit sans la refaire."""
+        return "faite:" + cle
+
+    @task(name=NOM_ETAPE_FINALE, persist_result=True)
+    def etape_finale(valeur):
+        return "finie:" + valeur
+
+    @flow(name=NOM_REPRISE, log_prints=False, retries=0)
+    def canari_reprise():
+        from prefect import suspend_flow_run
+        from prefect.runtime import flow_run
+        cle = str(flow_run.id)
+        etat1 = etape_persistee(cle, return_state=True)
+        if reprise_terminee(etat1.name):
+            # Reprise : l'étape 1 revient en Cached (relue de son résultat persisté, JAMAIS ré-exécutée). On finit.
+            etape_finale(etat1.result(), return_state=True)
+            return "repris"
+        # 1re fois : l'étape 1 est fraîche (Completed) et persistée. On se coupe EXPRÈS ici : suspend_flow_run fait
+        # sortir le process (état Suspended) ; la sonde canari-reprise-prefect relance ce même run.
+        suspend_flow_run(timeout=REPRISE_SUSPEND_TIMEOUT_S)
+        # Garde-fou : suspend fait normalement sortir le process ; si jamais on revient ici, on finit quand même.
+        etape_finale(etat1.result(), return_state=True)
+        return "repris"
 else:
     canari = None
     temoin_echec = None
     canari_cache = None
+    canari_reprise = None
 
 
 def verdict_cache(nom_etat):
@@ -91,6 +130,13 @@ def verdict_cache(nom_etat):
     if nom_etat != "Cached":
         raise RuntimeError("cache Prefect : 2e exécution identique en %s, pas en Cached" % nom_etat)
     return "cache"
+
+
+def reprise_terminee(nom_etat):
+    """Module 271 : vrai quand l'étape 1 revient de son résultat persisté (état Cached) — on est à la reprise, donc on
+    finit. Faux la 1re fois (Completed, étape fraîche) — on se coupe alors exprès pour prouver que la reprise la relit
+    sans la refaire. Toute autre valeur (Running, Failed…) est aussi « pas la reprise »."""
+    return nom_etat == "Cached"
 
 
 def etiquettes(temoin):
@@ -113,21 +159,31 @@ def ancre(temoin=False, cache=False):
     return ANCRE + timedelta(minutes=MINUTE_TEMOIN if temoin else MINUTE_CACHE if cache else MINUTE_CANARI)
 
 
-def deployer(pool, file, dossier, temoin=False, cache=False, depot=False):
+def deployer(pool, file, dossier, temoin=False, cache=False, depot=False, reprise=False):
     if flow is None:
         raise SystemExit("Prefect introuvable dans ce Python")
     from prefect.schedules import Interval
-    nom, entree, intervalle = (NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S) if temoin else \
-        (NOM_CACHE, ENTREE_CACHE, INTERVALLE_CACHE_S) if cache else (NOM_FLUX, ENTREE, INTERVALLE_S)
-    if depot and (temoin or cache):
+    if reprise:
+        nom, entree, intervalle = NOM_REPRISE, ENTREE_REPRISE, None
+    elif temoin:
+        nom, entree, intervalle = NOM_TEMOIN, ENTREE_TEMOIN, INTERVALLE_TEMOIN_S
+    elif cache:
+        nom, entree, intervalle = NOM_CACHE, ENTREE_CACHE, INTERVALLE_CACHE_S
+    else:
+        nom, entree, intervalle = NOM_FLUX, ENTREE, INTERVALLE_S
+    if depot and (temoin or cache or reprise):
         raise SystemExit("--depot ne sert qu'au canari")
     src, entree_depot = source(dossier, depot)
     entree = entree_depot if depot else entree
     f = flow.from_source(source=src, entrypoint=entree)
+    # Module 271 : aucun horaire (la sonde canari-reprise-prefect lance une reprise toutes les 6 h) et aucune étiquette
+    # « reprise » (mécanisme suspend/resume, pas l'automatisation zombie). Les autres canaris gardent horaire + étiquette.
+    schedule = None if reprise else Interval(intervalle, anchor_date=ancre(temoin, cache))
+    tags = [] if reprise else etiquettes(temoin)
     ident = f.deploy(name="%s-%s" % (nom, file), work_pool_name=pool, work_queue_name=file,
-                     schedule=Interval(intervalle, anchor_date=ancre(temoin, cache)),
-                     tags=etiquettes(temoin), print_next_steps=False, ignore_warnings=True)
-    print("CANARI %s/%s-%s id=%s pool=%s file=%s toutes les %d s" % (nom, nom, file, ident, pool, file, intervalle))
+                     schedule=schedule, tags=tags, print_next_steps=False, ignore_warnings=True)
+    cadence = "sans horaire (lancé par la sonde canari-reprise-prefect)" if reprise else "toutes les %d s" % intervalle
+    print("CANARI %s/%s-%s id=%s pool=%s file=%s %s" % (nom, nom, file, ident, pool, file, cadence))
 
 
 def analyser(argv):
@@ -135,6 +191,7 @@ def analyser(argv):
     ap.add_argument("--deployer", action="store_true", required=True)
     ap.add_argument("--temoin", action="store_true")
     ap.add_argument("--cache", action="store_true")
+    ap.add_argument("--reprise", action="store_true")
     ap.add_argument("--pool", required=True)
     ap.add_argument("--file", required=True)
     ap.add_argument("--dossier")
@@ -173,6 +230,12 @@ def tester():
         ko.append("le canari du cache accepte un 2e passage hors cache")
     except RuntimeError:
         pass
+    if ENTREE_REPRISE.split(":")[1] != NOM_REPRISE.replace("-", "_"):
+        ko.append("reprise : entree")
+    if not reprise_terminee("Cached") or reprise_terminee("Completed") or reprise_terminee("Running"):
+        ko.append("verdict de reprise")
+    if not analyser(["--deployer", "--reprise", "--pool", "eau", "--file", "tour", "--dossier", "/x"]).reprise:
+        ko.append("argument reprise")
     print("CANARI_OK" if not ko else "CANARI_KO " + " ".join(ko))
     return 0 if not ko else 3
 
@@ -182,4 +245,4 @@ if __name__ == "__main__":
         sys.exit(tester())
     args = analyser(sys.argv[1:])
     dossier = os.path.abspath(os.path.expanduser(args.dossier)) if args.dossier else None
-    deployer(args.pool, args.file, dossier, args.temoin, args.cache, args.depot)
+    deployer(args.pool, args.file, dossier, args.temoin, args.cache, args.depot, args.reprise)

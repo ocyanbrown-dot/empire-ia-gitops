@@ -125,3 +125,9 @@ external-endpoints:
   # si Semgrep refuse l'échantillon fautif (motif shell=True) ET accepte l'échantillon bon ; sinon rouge tout de suite
   # avec la raison. 7 h sans battement = rouge.
   - {name: semgrep-temoin, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 271, reprise Prefect (transactions + résultats persistés, zéro perte) : battement du job Nomad
+  # canari-reprise-prefect (toutes les 6 h, heure de Toronto). success=true seulement si un flux canari-reprise, coupé
+  # EXPRÈS (suspendu, process sorti) juste après son étape 1 persistée puis relancé, revoit cette étape 1 en Cached
+  # (relue de son résultat persisté, JAMAIS ré-exécutée) et termine son étape finale en Completed ; sinon rouge tout de
+  # suite avec la raison. 7 h sans battement = rouge.
+  - {name: canari-reprise-prefect, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
