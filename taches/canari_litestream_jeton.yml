@@ -1,0 +1,53 @@
+---
+# Module 269 Litestream, sonde de travail cadencée (nomad/jobs/canari-litestream.nomad.hcl) : le jeton Gatus du
+# battement modules_litestream-restauration, lu sur le VPS là où les lots le trouvent (~/.config/empire/gatus.env,
+# jamais dans Git, jamais affiché), rangé dans la variable Nomad « nomad/jobs/canari-litestream » que seul ce job lit.
+# Posé seulement s'il diffère.
+- name: Litestream, jeton Gatus du canari lu sur le VPS (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/gatus.env {{ ansible_facts.env.HOME }}/.config/empire/passage-gatus.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?(EMPIRE_)?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: canari_litestream_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Litestream, variable Nomad du canari lue
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-litestream"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  register: canari_litestream_var
+  check_mode: false
+  failed_when: false
+  no_log: true
+  tags: [molecule-notest]
+
+- name: Litestream, variable Nomad du canari posée si elle diffère (jeton Gatus du battement modules_litestream-restauration)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-litestream"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/canari-litestream
+      Items: {GATUS_TOKEN: "{{ canari_litestream_jeton.stdout | trim }}"}
+    status_code: 200
+    timeout: 15
+  changed_when: true
+  failed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - canari_litestream_jeton.stdout | default('') | trim | length > 0
+    - "(canari_litestream_var.json | default({})).Items | default({}) != {'GATUS_TOKEN': canari_litestream_jeton.stdout | trim}"
+  tags: [molecule-notest]

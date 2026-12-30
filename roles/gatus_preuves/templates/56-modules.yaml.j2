@@ -115,3 +115,7 @@ external-endpoints:
   # si `uv tool list` sur la tour donne la version figee de Prefect (v3.9.8, roles/prefect_worker/defaults/main.yml) ; sinon
   # rouge tout de suite avec la raison. 75 min sans battement = rouge.
   - {name: uv-prefect-tour, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 269, Litestream : battement du job Nomad canari-litestream (toutes les 6 h, heure de Toronto). success=true
+  # seulement si ottoo.db ET la base d'agentgateway se restaurent depuis leur réplique SFTP (integrity_check full) et si
+  # litestream a validé leur chaîne LTX il y a moins de 2 h ; sinon rouge tout de suite avec la raison. 7 h sans battement = rouge.
+  - {name: litestream-restauration, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
