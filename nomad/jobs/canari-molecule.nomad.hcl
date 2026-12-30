@@ -56,9 +56,10 @@ job "canari-molecule" {
         #!/bin/sh
         set -u
         cle="modules_molecule-temoin"
+        # Python et non wget : l'image slim n'a ni wget ni curl (#935). Un battement non envoye fait echouer le passage.
         pousse() {
-          wget -q -O /dev/null --post-data="" --header="Authorization: Bearer $GATUS_TOKEN" \
-            "http://127.0.0.1:18090/api/v1/endpoints/$cle/external?$1" || echo "battement Gatus non envoye"
+          python3 -c 'import os, sys, urllib.request as r; r.urlopen(r.Request(sys.argv[1], data=b"", headers={"Authorization": "Bearer " + os.environ["GATUS_TOKEN"]}), timeout=20)' \
+            "http://127.0.0.1:18090/api/v1/endpoints/$cle/external?$1" || { echo "battement Gatus non envoye"; exit 1; }
         }
         export HOME=/local
         export PIP_ROOT_USER_ACTION=ignore PIP_DISABLE_PIP_VERSION_CHECK=1
