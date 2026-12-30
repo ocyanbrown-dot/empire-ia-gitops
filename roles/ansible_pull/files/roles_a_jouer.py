@@ -32,6 +32,10 @@ TOUT_FICHIERS = ("ansible.cfg", "requirements.yml")
 TOUT_DOSSIERS = ("taches/", "inventory/")
 VARIABLES = ("group_vars/", "host_vars/")
 MOT = r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])"
+# nomad/jobs/ : un rôle qui nomme un autre job précis ne lit pas celui qui change (30/12, #876 : passage de 650 s pour #928,
+# deux jobs). Le dossier ne compte pour un rôle que nommé seul ou suivi d'un motif (*, {{ }}).
+DOSSIER_JOBS = "nomad/jobs/"
+DOSSIER_ENTIER = r"(?=[A-Za-z0-9_.-]*[*{]|[^A-Za-z0-9_.-]|\Z)"
 
 
 def git(d, *a):
@@ -126,13 +130,15 @@ def roles_a_jouer(d, p, play, roles, echec=()):
         q = f
         while "/" in q:
             q = q.rsplit("/", 1)[0]
-            if q == "docs":
+            if q in ("docs", "nomad"):  # « nomad/ » seul : adresse releases.hashicorp.com/nomad/{{ }}, pas un dossier lu
                 break
             candidats.append(q + "/")
         for c in candidats:
             motif = re.compile(r"(?<![A-Za-z0-9_.-])" + re.escape(c))  # « empire-outils/ » ne nomme pas outils/
             if motif.search(texte_play):
                 tout = True
+            if c == DOSSIER_JOBS:
+                motif = re.compile(motif.pattern + DOSSIER_ENTIER)
             for r in roles:
                 if motif.search(textes[r]):
                     touches.add(r)
