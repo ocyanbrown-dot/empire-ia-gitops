@@ -6,8 +6,13 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # backstage/app/.yarn/ contient les binaires figés de Yarn (releases/, plugins/) : des artefacts tiers
+      # vendus tels quels. Les reformater (espaces de fin, fin de fichier) corromprait la somme attendue et casse
+      # la PR hebdomadaire de Renovate à chaque montée de Yarn (ex. yarn 4.13 -> 4.19, PR #140). On les écarte.
       - id: trailing-whitespace
+        exclude: ^backstage/app/\.yarn/
       - id: end-of-file-fixer
+        exclude: ^backstage/app/\.yarn/
       - id: check-yaml
         args: [--allow-multiple-documents]
       - id: check-json
