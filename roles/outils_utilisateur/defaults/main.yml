@@ -8,7 +8,7 @@ outils_cache: "{{ ansible_facts.env.HOME }}/.cache/empire-outils"
 # sort). La somme SHA-256 est figée à côté avec la version qu'elle prouve (<outil>_sha256_version) : une PR qui monte la
 # version sans relire la somme officielle est rouge (tests/test_renovate_couverture.py), jamais un binaire non vérifié.
 # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
-trufflehog_version: "3.100.1"
+trufflehog_version: "3.101.0"
 trufflehog_sha256_version: "3.100.1"   # somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt)
 trufflehog_sha256: "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
 # renovate: datasource=github-releases depName=benbjohnson/litestream extractVersion=^v(?<version>.+)$

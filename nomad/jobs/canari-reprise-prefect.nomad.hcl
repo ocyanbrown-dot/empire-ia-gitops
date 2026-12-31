@@ -14,7 +14,7 @@
 # refaite après coupure), pas un « prefect version ». Sinon rouge tout de suite avec la raison.
 locals {
   # renovate: datasource=docker depName=prefecthq/prefect
-  prefect_image = "3.9.8-python3.12@sha256:9400ea765433581a85e84dae11e2e7f8272cfbcacacfe84ce3482f0f4fcc03e6"
+  prefect_image = "3.9.9-python3.12@sha256:cb6874b745d3c61b0bcfd6a1d65c6bf7bd1427aaceea203625ce5923ce8a61f8"
   curl_image    = "curlimages/curl:8.11.1"
 }
 

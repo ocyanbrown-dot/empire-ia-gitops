@@ -7,7 +7,7 @@
 
 locals {
   # renovate: datasource=npm depName=@modelcontextprotocol/inspector
-  inspector_version = "2.20.0"
+  inspector_version = "2.21.0"
   # Variante -slim (issue 826) : Nomad efface l'image entre deux passages, chaque passage la retélécharge ; l'image
   # complète (447 Mo compressés, contre 83) prenait 1,8 Go du SSD de la tour à chaque fois.
   # renovate: datasource=docker depName=node
