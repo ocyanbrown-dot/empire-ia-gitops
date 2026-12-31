@@ -100,15 +100,21 @@ def test_canari_ne_recopie_pas_l_hote():
 
 
 def test_pilote_exec_limites_dures():
-    """Ocyan 19/12 10:16 PM ET : claude-rc et son canari avec limites dures (canari en docker depuis #821). exec n'a pas de
-    cpu_hard_limit ; sa limite CPU dure est resources.cores (cpuset, mesuré). Mémoire : memory.max = memory (sans
-    memory_max). Disque : ephemeral_disk, placement seulement. Capacité ramenée sous la mémoire (6 x 270 Mo + hôte)."""
+    """Mémoire dure (memory.max = memory, sans memory_max) et ephemeral_disk pour claude-rc (exec) et son canari
+    (docker depuis #821). CPU : Ocyan 31/12 « claude-rc prend trop de jus pour rien » — la tâche principale passe du
+    cœur dédié (cores=1, ~3600 MHz réservés, pic 3 j ~895) à une part réservée cpu=1800 (la plus récente remplace le
+    choix du 19/12, [D-37]) ; exec n'a pas de cpu_hard_limit, donc elle déborde quand le CPU est libre. Le canari, lui,
+    garde son cœur dédié (cores=1)."""
     for texte, pilote in ((_code(), "exec"), (_canari(), "docker")):
         assert "raw_exec" not in texte
         assert re.search(r'(?m)^\s*driver\s*=\s*"%s"' % pilote, texte)
-        assert re.search(r"(?m)^\s*cores\s*=\s*1\s*$", texte)
         assert "memory_max" not in texte
         assert re.search(r"(?ms)ephemeral_disk\s*\{\s*size\s*=\s*\d+", texte)
+    # claude-rc (exec) : part CPU réservée, plus de cœur dédié (right-size 31/12).
+    assert re.search(r"(?m)^\s*cpu\s*=\s*1800\s*$", _code())
+    assert not re.search(r"(?m)^\s*cores\s*=", _code())
+    # Le canari (docker) garde sa limite CPU dure par cœur réservé.
+    assert re.search(r"(?m)^\s*cores\s*=\s*1\s*$", _canari())
     j = _code()
     assert j.count('type      = "host"') == 2 and j.count("volume_mount") == 6
     assert j.count('pid_mode = "host"') == 2
