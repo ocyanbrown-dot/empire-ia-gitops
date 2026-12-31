@@ -20,9 +20,9 @@ route:
       repeat_interval: 24h
       # Sondes rouges à cause déjà prouvée, réparation en attente (#711, #121, #481, #215, #792) : groupe à part, sinon
       # chaque sonde qui clignote les renvoie à Hermes comme nouvelles (#724). Récepteur et délais hérités. À retirer une
-      # fois réparées.
+      # fois réparées. Depuis le 31/12, aussi aide (#350), Renovate (#379) et GLM (#374), causes dans #706.
       routes:
-        - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps|onwatch-quota-glm|preuve-onwatch-releve|slo-onwatch|squelette|plancher-reels-jour|publication-recente"']
+        - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps|onwatch-quota-glm|preuve-onwatch-releve|slo-onwatch|squelette|plancher-reels-jour|publication-recente|preuve-aide-rapport|slo-aide|preuve-renovate-tableau|slo-renovate|transaction-glm|slo-glm-flash|slo-agentgateway"']
         # Sondes qui clignotent à cause connue (#893 Netdata, #254 CPU du VPS, #587 passages trop longs) : chaque retour
         # au rouge comptait comme nouveau et réveillait Hermes, premier consommateur de CPU du VPS, donc slo-eau. Au plus
         # un réveil par 6 h environ. Une panne plus grave du VPS ou de GitOps passe toujours par SloBudgetEau* et Gitops*

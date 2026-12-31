@@ -4,6 +4,7 @@ Backstage canari et témoin (#711) et bpftune du VPS (#121) attendent une répar
 chaque sonde qui clignotait les renvoyait à Hermes comme nouvelles (24/12 04:26Z : slo-zram et squelette).
 Même cas le 24/12 09:57Z pour onWatch (#481) et squelette (#215), renvoyées par slo-zram (#763).
 Même cas le 24/12 17:27Z pour les deux sondes de sortie (#792), renvoyées par node-exporter-tour (#797).
+Même cas le 31/12 04:52Z pour aide, Renovate et GLM (#706), renvoyées par slo-sloth-specs.
 Rouge sur main : aucune sous-route pour elles.
 """
 import os
@@ -48,6 +49,14 @@ def test_les_sondes_de_sortie_ont_leur_groupe():
     for sonde in ("plancher-reels-jour", "publication-recente"):
         assert len(sous_routes(sonde)) == 1, sonde
     assert sous_routes("node-exporter-tour") == []
+
+
+def test_aide_renovate_et_glm_ont_leur_groupe():
+    for sonde in ("preuve-aide-rapport", "slo-aide", "preuve-renovate-tableau", "slo-renovate", "transaction-glm",
+                  "slo-glm-flash", "slo-agentgateway"):
+        assert len(sous_routes(sonde)) == 1, sonde
+    for sonde in ("garde-glm", "l41-agentgateway-http", "canari-budget-bascule", "slo-sloth-specs"):
+        assert sous_routes(sonde) == [], sonde
 
 
 def test_les_sondes_qui_clignotent_ne_reveillent_hermes_que_toutes_les_6h():
