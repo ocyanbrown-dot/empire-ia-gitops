@@ -26,6 +26,7 @@ roles/models_dev/templates/models-dev.sh.j2
 roles/passage_litellm/files/preuve_passage.py
 roles/prefect_worker/files/bertopic_groupes.py
 roles/prefect_worker/files/horizon_veille.py
+roles/prefect_worker/files/routeur_semantique.py
 roles/prefect_worker/files/canari_prefect.py
 roles/prefect_worker/files/fuites_depot.py
 roles/production_flux/files/appels_repetes.py
