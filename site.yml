@@ -1030,6 +1030,10 @@
     - name: Scrapling, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
 
+    # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/ytdlp_canari_jeton.yml).
+    - name: yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/ytdlp_canari_jeton.yml
+
     # Module 269 Litestream : jeton Gatus du canari canari-litestream dans sa variable Nomad (taches/canari_litestream_jeton.yml).
     - name: Litestream, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_litestream_jeton.yml

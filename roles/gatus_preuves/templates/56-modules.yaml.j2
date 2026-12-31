@@ -144,3 +144,7 @@ external-endpoints:
   # de Toronto). success=true seulement si Scrapling récupère la page canari et la rend en Markdown NON VIDE portant le
   # titre attendu ; sinon rouge tout de suite avec la raison. Fenêtre 26 h (fiche) : 26 h sans battement = rouge.
   - {name: canari-scrapling, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 395, yt-dlp (extraction vidéo pour la chasse aux virales) : battement du job Nomad canari-yt-dlp (toutes les 6 h,
+  # heure de Toronto). success=true seulement si yt-dlp résout la vidéo canari (archive.org Big Buck Bunny) en formats
+  # téléchargeables, avec le bon titre et une durée réelle ; sinon rouge tout de suite avec la raison. Fenêtre 26 h (fiche).
+  - {name: canari-yt-dlp, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}

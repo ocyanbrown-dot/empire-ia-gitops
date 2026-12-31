@@ -44,3 +44,4 @@ roles/verite/files/automations_prefect.py
 roles/verite/files/gatus_fonctions.py
 roles/verite/files/rsshub_flux.py
 roles/verite/files/scrapling_canari.py
+roles/verite/files/ytdlp_canari.py

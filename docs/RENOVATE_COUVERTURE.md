@@ -46,6 +46,7 @@ pip_requirements et ansible-galaxy = gestionnaires intégrés de Renovate.
 | trufflesecurity/trufflehog | roles/outils_utilisateur/defaults/main.yml (trufflehog_version) | github-releases | VPS, tour | oui (**avant : non**) | version écrite dans l'adresse d'une liste ; passée dans une variable annotée, somme liée par trufflehog_sha256_version |
 | benbjohnson/litestream | roles/outils_utilisateur/defaults/main.yml (litestream_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
 | restic/restic | roles/outils_utilisateur/defaults/main.yml (restic_version) | github-releases | VPS, tour | oui (**avant : non**) | même cause, même correction |
+| yt-dlp/yt-dlp | roles/outils_utilisateur/defaults/main.yml (yt_dlp_version) | github-releases | VPS, tour | oui | regex ; binaire autonome « yt-dlp » (sans préfixe « v » dans l'étiquette), somme liée par yt_dlp_sha256_version ; module 395, sonde canari-yt-dlp |
 | mitogen (VPS) | roles/ansible_pull/defaults/main.yml (gitops_mitogen_version) | pypi | VPS | oui (**avant : non**) | variable sans ligne « # renovate: » |
 | mitogen (tour) | roles/ansible_pull_tour/defaults/main.yml (ansible_pull_tour_mitogen_version) | pypi | tour | oui (**avant : non**) | variable sans ligne « # renovate: » |
 | @musistudio/claude-code-router | roles/claude_code_router/defaults/main.yml (ccr_version) | npm | VPS (rôle éteint) | oui (**avant : non**) | aucune version (npm prenait la dernière) ; figée à 3.1.6 |

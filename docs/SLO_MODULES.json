@@ -14767,26 +14767,54 @@
   },
   {
    "numero": 395,
-   "module": "yt-dlp",
-   "depot": "yt-dlp/yt-dlp",
-   "decision": "approuvé, fiche à écrire",
+   "module": "yt-dlp (extraction vidéo pour la chasse aux virales)",
+   "depot": "yt-dlp/yt-dlp (Unlicense ; binaire autonome officiel « yt-dlp », version figée 2026.12.12 et somme SHA-256 vérifiée par le rôle outils_utilisateur)",
+   "decision": "décidé",
    "cle_sonde": "yt-dlp",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
+   "type": "événementiel",
+   "objectif": "100 % des vidéos canari résolues en formats téléchargeables avec le bon titre.",
+   "sli_requete": "canari-yt-dlp (job Nomad raw_exec toutes les 6 h, tour) : yt-dlp résout la vidéo canari archive.org « Big Buck Bunny » (domaine public, permanente, sans mur anti-robot ni connexion) via --dump-single-json (métadonnées seules, aucun téléchargement répété du média) et ne pousse vert que si le titre attendu est là ET qu'il y a au moins un format téléchargeable ET une durée réelle ; sinon rouge avec la raison.",
+   "slo_seuil": ">= 1 canari réussi par 26 h, aucun raté",
+   "fenetre": "26 h glissantes (battement Gatus)",
+   "verificateur": "Gatus, sonde externe canari-yt-dlp (battement 26 h)",
+   "canari": "une vidéo publique stable (archive.org, domaine public) lue une fois toutes les 6 h",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "à définir (rôle proposé : Télécharger les virales (Instagram, TikTok) ; servi aux ventes d'octobre.)",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
+   "raison_d_etre": "Télécharger les virales (Instagram, TikTok, etc.) pour la production UGC (nommé par Ocyan 17/12) : yt-dlp résout une vidéo de plateforme en métadonnées et formats téléchargeables, matière première de la chasse. Binaire officiel passé sous GitOps (rôle outils_utilisateur), version figée et somme vérifiée.",
+   "mission": "yt-dlp fait X = une adresse de vidéo donne ses métadonnées et au moins un format téléchargeable.",
+   "question_live": "La dernière vidéo canari (moins de 26 h) a-t-elle été résolue en formats téléchargeables avec le bon titre et une durée réelle ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "tour, binaire yt-dlp 2026.12.12 dans ~/.local/bin (rôle outils_utilisateur, somme SHA-256 vérifiée), python3, accès web",
    "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "yt-dlp",
+       "yt-dlp-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
    "decide_par": "17/12 01:33Z : « tu dois également rapatrier TOUS les modules qui prennent la poussière qui DOIVENT être mis en service le plus vite possible pour produire. GO. » ; 17/12 21:45Z : « Je veux dire l'installation des modules pour être capable de faire des bons Reels. »",
    "source_audit": "audit Claude Duet du 18/12/2026 : audit-production/inventaire_modules_production.md (17/12), ligne 20"
   },

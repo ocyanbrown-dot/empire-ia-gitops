@@ -19,6 +19,13 @@ litestream_sha256: "c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c91
 restic_version: "0.20.0"
 restic_sha256_version: "0.20.0"   # somme de restic_0.20.0_linux_amd64.bz2 (SHA256SUMS de la version)
 restic_sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7"
+# yt-dlp (yt-dlp/yt-dlp, binaire autonome officiel « yt-dlp », /usr/bin/env python3) : extraction des métadonnées et
+# formats d'une vidéo de plateforme, matière première de la chasse aux virales (module 395, sonde canari-yt-dlp). Installé
+# dans ~/.local/bin, somme vérifiée. Étiquettes yt-dlp sans préfixe « v » (2026.12.12) : pas d'extractVersion.
+# renovate: datasource=github-releases depName=yt-dlp/yt-dlp
+yt_dlp_version: "2026.12.12"
+yt_dlp_sha256_version: "2026.12.12"   # somme du binaire autonome « yt-dlp » (SHA2-256SUMS de la version 2026.12.12)
+yt_dlp_sha256: "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 outils_binaires:
   - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
     version: "{{ trufflehog_version }}"
@@ -35,6 +42,11 @@ outils_binaires:
     url: "https://github.com/restic/restic/releases/download/v{{ restic_version }}/restic_{{ restic_version }}_linux_amd64.bz2"
     sha256: "{{ restic_sha256 }}"
     format: bz2
+  - nom: yt-dlp              # yt-dlp/yt-dlp, extraction vidéo (métadonnées et formats) pour la chasse aux virales (module 395)
+    version: "{{ yt_dlp_version }}"
+    url: "https://github.com/yt-dlp/yt-dlp/releases/download/{{ yt_dlp_version }}/yt-dlp"
+    sha256: "{{ yt_dlp_sha256 }}"
+    format: bin
 # Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
 # renovate: datasource=pypi depName=scrapling
 scrapling_version: "0.5.4"
