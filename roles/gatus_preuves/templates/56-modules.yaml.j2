@@ -166,3 +166,7 @@ external-endpoints:
   # est transcrit par faster-whisper tiny en segments HORODATÉS dont le texte contient la phrase témoin ; sinon rouge tout
   # de suite avec la raison. Fenêtre 26 h (fiche) : 26 h sans battement = rouge.
   - {name: sous-titres-canari, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 336, Horizon (veille IA en direct) : battement du flux Prefect horizon (pool eau, file tour, toutes les 4 h,
+  # roles/prefect_worker). success=true seulement si la passe a collecté sur RSSHub au moins un élément NOUVEAU (jamais vu),
+  # noté et écrit dans le résumé etat/horizon_veille.json ; sinon rouge tout de suite avec la raison. 5 h sans battement = rouge.
+  - {name: horizon-veille, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 5h}, alerts: [{type: custom, failure-threshold: 1}]}

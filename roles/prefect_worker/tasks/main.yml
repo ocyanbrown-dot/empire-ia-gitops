@@ -395,3 +395,7 @@
 # Registre 584, BERTopic (FOCUS point 2) : flux bertopic-groupes sans machine imposée, ses secrets et sa sonde Gatus.
 - name: BERTopic, regroupement des appels répétés sans LLM (tasks/bertopic.yml)
   ansible.builtin.import_tasks: bertopic.yml
+
+# Registre 336, Horizon (FOCUS point 1) : flux horizon de veille IA sur RSSHub, file tour (tasks/horizon.yml).
+- name: Horizon, veille IA en direct sur RSSHub (tasks/horizon.yml)
+  ansible.builtin.import_tasks: horizon.yml

@@ -12638,10 +12638,10 @@
    "cle_sonde": "horizon",
    "type": "cadencé",
    "objectif": "Au moins 1 passe réussie par 5 h avec au moins 1 élément nouveau, et 0 appel GLM sur un lien déjà vu.",
-   "sli_requete": "API Prefect de la tour : runs du déploiement Horizon en état Completed ; sonde à poser : horizon-veille, battement poussé seulement si la passe a écrit son résumé avec au moins 1 élément nouveau.",
+   "sli_requete": "Sonde Gatus externe horizon-veille (rôle gatus_preuves, 56-modules) : le flux Prefect Horizon (pool eau, file tour, toutes les 4 h) pousse un battement vert seulement si la passe a écrit son résumé avec au moins 1 élément nouveau ; l'objectif Sloth slo/horizon.yaml (horizon-travail) lit la part du temps où cette sonde est verte.",
    "slo_seuil": ">= 1 passe réussie par 5 h",
    "fenetre": "5 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe horizon-veille (à poser)",
+   "verificateur": "Gatus, sonde externe horizon-veille (battement du flux Prefect horizon).",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -12650,7 +12650,7 @@
    "mission": "Horizon fait X = toutes les 4 h, un résumé neuf de veille, sans doublon, sort vers Hermes ; les liens déjà vus sont filtrés avant tout appel GLM flash.",
    "question_live": "Horizon a-t-il produit un résumé de veille neuf dans les 5 dernières heures ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, pool Prefect eau, agentgateway par le tunnel glm-vers-tour (GLM flash), accès Internet, Hermes (MCP)",
+   "depend_de": "tour, pool Prefect eau, RSSHub (module 337), accès Internet, Hermes (MCP)",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -12666,7 +12666,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"horizon-veille\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par horizon-veille"
+     "sloth": [
+      [
+       "horizon",
+       "horizon-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
