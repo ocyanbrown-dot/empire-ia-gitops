@@ -72,6 +72,10 @@ route:
         # Ticket CPU du VPS : cause suivie (#254, #17), en feu tant que la fenêtre de 6 h garde les pointes. Il repartait
         # avec chaque alerte nouvelle (#724). La page (brûlure rapide) reste dans le groupe commun. À retirer une fois réparé.
         - matchers: ['alertname="SloBudgetEauVpsSous55"', 'severity="ticket"']
+        # Objectifs ratés à cause déjà prouvée, réparation en attente : GLM (#374), aide (#350), Renovate (#379), causes
+        # dans #706, et onWatch (#481). Leurs sondes Gatus ont déjà leur groupe plus haut ; leurs alertes Sloth
+        # repartaient avec chaque alerte nouvelle (#724). À retirer une fois réparés.
+        - matchers: ['alertname=~"SloBudget(AgentgatewayAppelsGlm|GlmFlashTravail|AideTravail|RenovateTravail|OnwatchTravail)"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy
