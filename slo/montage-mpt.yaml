@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 173 (MoneyPrinterTurbo,
+# « Montage MPT », moteur de montage vidéo pour la machine UGC). Charte, niveau 5 condition b : le travail, pas la réponse.
+# La sonde de travail nommée par la fiche (canari-montage-mpt) vérifie le RÉSULTAT (un sujet devient un court VERTICAL
+# fini, lisible par ffprobe, avec un flux audio et une durée réelle) ; erreur = part du temps où cette sonde est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: montage-mpt
+labels:
+  proprietaire: ocyan
+slos:
+  - name: montage-mpt-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 173 est vérifié vert par Gatus (canari-montage-mpt) : un sujet donne un
+      court vertical fini (flux vidéo 9:16 + flux audio + durée réelle), script par la passerelle LLM interne et voix
+      Edge-TTS.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"canari-montage-mpt"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetMontageMptTravail
+      labels:
+        objectif: montage-mpt
+      annotations:
+        summary: 'SLO montage-mpt : le travail du module 173 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

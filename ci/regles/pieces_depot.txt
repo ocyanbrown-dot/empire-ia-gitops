@@ -46,3 +46,4 @@ roles/verite/files/reequilibreur.py
 roles/verite/files/rsshub_flux.py
 roles/verite/files/scrapling_canari.py
 roles/verite/files/ytdlp_canari.py
+roles/verite/files/mpt_canari.py
