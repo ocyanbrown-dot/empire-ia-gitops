@@ -7086,39 +7086,45 @@
    "cle_sonde": "moneyprinterturbo",
    "type": "événementiel",
    "objectif": "100 % des demandes de montage rendent une vidéo lisible, dont le canari quotidien.",
-   "sli_requete": "sondes existantes l05-mpt-http (vie de l'API) et l05-montage-mpt (battement d'un montage réussi) ; le battement n'est poussé que si la vidéo rendue est lisible par ffprobe et dure plus de 0 seconde",
-   "slo_seuil": ">= 1 montage réussi par 26 h, 0 montage en échec",
+   "sli_requete": "canari-montage-mpt (job Nomad raw_exec toutes les 6 h, tour) : un sujet devient un court VERTICAL fini — la sonde synthetise un petit clip vertical avec ffmpeg (source \"local\", aucune dependance reseau pour la matiere), le televerse au service, demande un montage (POST /videos, source \"local\", sujet reel : le service ecrit le script par la passerelle LLM interne glm-flash, pose la voix Edge-TTS, grave les sous-titres, assemble en ffmpeg), telecharge le rendu et ne pousse vert que si ffprobe voit un flux video 9:16 (hauteur > largeur) ET un flux audio ET une duree reelle ; sinon rouge avec la raison. La cle Pexels n'est PAS requise (source local) ; le flux /videos pexels de production l'utilise quand elle est posee dans la variable Nomad nomad/jobs/montage-mpt.",
+   "slo_seuil": ">= 1 montage canari reussi par 26 h, 0 montage en echec",
    "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sondes externes l05-montage-mpt et l05-mpt-http",
-   "canari": "montage canari court (images et texte fixes) demandé une fois par jour",
+   "verificateur": "Gatus, sonde externe canari-montage-mpt (battement 26 h)",
+   "canari": "un montage canari (sujet reel, clip vertical synthetique en source local) rendu une fois toutes les 6 h",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Montage vidéo automatique (registre ligne 173) ; cloné sur le VPS (vole, venv mpt), usage à confirmer ; étape montage du flux Prefect reel qui remplace les pièces rendre_*.",
-   "mission": "MoneyPrinterTurbo fait X = chaque demande de montage rend une vidéo lisible, au bon format.",
-   "question_live": "Le montage canari du jour a-t-il rendu une vidéo lisible ?",
+   "mission": "MoneyPrinterTurbo fait X = un sujet donne un court vertical fini (video 9:16 + voix + sous-titres), lisible par ffprobe.",
+   "question_live": "Le dernier montage canari (moins de 26 h) a-t-il rendu un court vertical lisible (video 9:16 + audio + duree reelle) ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS (vole, venv mpt), flux Prefect reel (étape montage), ffmpeg, Gatus",
+   "depend_de": "service Nomad montage-mpt (image officielle GHCR), passerelle LLM interne (glm-flash, 100.64.0.1:5798/v1), Edge-TTS (sortie HTTPS), ffmpeg/ffprobe de la tour (module 47), Gatus ; Pexels optionnel (cle gratuite, variable nomad/jobs/montage-mpt) pour le flux de production",
    "sonde_canari": "",
    "preuve": {
-    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"l05-montage-mpt\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"l05-mpt-http\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} or gatus_results_endpoint_success{name=\"l05-mpt-http\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} == 1 or gatus_results_endpoint_success{name=\"l05-mpt-http\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} or gatus_results_endpoint_success{name=\"l05-mpt-http\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} == 1 or gatus_results_endpoint_success{name=\"l05-mpt-http\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"l05-montage-mpt\"} or gatus_results_endpoint_success{name=\"l05-mpt-http\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par l05-montage-mpt, l05-mpt-http"
+     "sloth": [
+      [
+       "montage-mpt",
+       "montage-mpt-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -12694,7 +12700,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"rsshub-flux\"})"
     },
     "travail": {
-     "sloth": [["rsshub", "rsshub-travail"]]
+     "sloth": [
+      [
+       "rsshub",
+       "rsshub-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
