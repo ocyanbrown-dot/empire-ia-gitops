@@ -87,6 +87,17 @@
         "python"
       ],
       "enabled": false
+    },
+    {
+      "description": "react-router et react-router-dom de backstage/app restent en v6 : Backstage 1.58 épingle react-router v6 et le passage en v7 (fusion avec Remix) casse le routage de l'application. L'avis GHSA-337j-9hxr-rhxg / CVE-2026-53666 (injection de constructeur via deserializeErrors pendant l'hydratation SSR, CVSS 6.1) ne vise, d'après l'avis lui-même, que les applications Framework Mode ou Data Mode qui font du SSR/hydratation manuels ; Backstage est une SPA en mode déclaratif, sans SSR, donc non concernée. La règle part quand Backstage lui-même passe à react-router v7. Détail : docs/erreurs_connues/backstage.md.",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchDepNames": [
+        "react-router",
+        "react-router-dom"
+      ],
+      "allowedVersions": "<7"
     }
   ],
   "customManagers": [
