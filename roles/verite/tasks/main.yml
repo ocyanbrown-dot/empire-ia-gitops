@@ -90,7 +90,6 @@
   loop_control:
     label: "{{ item.path | basename }}"
   when: (item.path | basename | regex_replace('\\.yaml$', '')) not in verite_slo
-  register: verite_slo_retires
 
 - name: Sloth valide les objectifs avant de les compiler (sloth validate)
   ansible.builtin.command:
@@ -220,39 +219,24 @@
   delay: 3
   when: not ansible_check_mode
 
-# La relecture Prometheus (/-/reload) est SYNCHRONE : l'appel ne rend 200 qu'une fois TOUTES les règles rechargées.
-# 285 groupes / 3786 règles (fiches niveaux + SLO Sloth, une par module) = ~56 s mesurées sur la tour (29/12 00:00 ET,
-# charge 7), et plus encore pendant un passage (tour chargée). Le défaut de uri (30 s) coupait donc TOUJOURS la relecture
-# (status -1, « Connection failure: timed out »), seul échec qui faisait rater le play de la tour à CHAQUE passage du
-# réconciliateur (29/12 : tour ok=91 failed=1 sur cette tâche, vps failed=0) : l'apply ne convergeait jamais. timeout
-# généreux (240 s) : la relecture déjà validée (promtool check ci-dessus) a le temps de finir ; au-delà de 4 min c'est un
-# vrai problème et la tâche doit encore échouer (pas de failed_when:false ici, exprès, à la différence d'Alertmanager).
-- name: Prometheus relit les règles fraîchement compilées par Sloth
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ prometheus_port }}/-/reload"
-    method: POST
-    timeout: 240
-  changed_when: false
-  # 31/12 (GitopsCommitTropLent) : 57 s payées à chaque passage, même sans règle changée (06:54 ET, objectifs « ok »).
-  # Relecture seulement si une source des règles a changé. Passage coupé avant cette tâche : config.auto-reload de
-  # Prometheus (30 s, empreinte de la configuration et des règles) relit de lui-même.
-  when:
-    - not ansible_check_mode
-    - verite_sloth_bin.changed or verite_slo_copie.changed or verite_slo_retires.changed or verite_confs.changed
-
+# Prometheus relit seul ses règles (--config.auto-reload du job, 30 s, règles comprises), déjà vérifiées par promtool plus
+# haut. Aucun POST /-/reload ici : il partait pendant cette relecture, attendait sa fin et relisait tout une 2e fois
+# (125 s le 31/12 à 09:16 ET, 57 s sinon, issue 686). Une relecture ratée sonne : PrometheusRelectureEnEchec.
+# Contrôle par /api/v1/query : /api/v1/rules reste bloqué pendant toute la relecture (54 s mesurées le 31/12).
 - name: Les règles de Sloth sont chargées (preuve que Sloth a travaillé)
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/rules?type=record"
+    url: "http://127.0.0.1:{{ prometheus_port }}/api/v1/query?query={{ requete | urlencode }}"
     return_content: true
+  vars:
+    requete: count(count by (rule_group) (prometheus_rule_group_rules{rule_group=~".*sloth.*"}))
   register: verite_regles
-  until: (verite_regles.json.data.groups | selectattr('name', 'search', 'sloth') | list | length) >= (verite_slo | length)
+  until: >-
+    ((verite_regles.json | default({})).data | default({})).result | default([])
+    | map(attribute='value') | map('last') | map('int') | sum >= (verite_slo | length)
   retries: 10
   delay: 3
   when: not ansible_check_mode
 
-# Diagnostic mesuré de ntfy vu de la tour (ntfy et Alertmanager DÉGRADÉ le 17/12 13:39 ET : erreur 100 % et 56 %).
-# blackbox_exporter rejoue le canari en mode debug et dit pourquoi la publication échoue ; le résultat, adresse et
-# sujet de ntfy masqués, est écrit sur le VPS dans etat/diag_ntfy_tour.txt (lisible par le connecteur), jamais dans Git.
 - name: Canari ntfy rejoué en mode debug par blackbox_exporter
   ansible.builtin.uri:
     url: >-
