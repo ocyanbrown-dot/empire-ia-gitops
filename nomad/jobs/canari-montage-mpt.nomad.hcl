@@ -87,8 +87,10 @@ job "canari-montage-mpt" {
         args    = ["-u", "local/mpt_canari.py"]
       }
 
+      # 31/12 : 600 MHz ne tenaient plus sur la tour (188 à 488 libres), le passage de 17:23Z restait en file. Le montage
+      # se fait dans le job montage-mpt ; la sonde attend surtout sa réponse (25 MHz au plus dans les relevés).
       resources {
-        cpu    = 600
+        cpu    = 150
         memory = 512
       }
 
