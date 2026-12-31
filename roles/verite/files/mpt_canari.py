@@ -11,7 +11,8 @@ Elle prouve le VRAI métier de la machine UGC, SANS clé externe : un SUJET devi
   3. le téléverse au service (POST /api/v1/video_materials) ;
   4. demande un montage (POST /api/v1/videos, source "local", script fourni) -> le service pose la voix Edge-TTS,
      grave les sous-titres, assemble en ffmpeg ;
-  5. attend la fin (GET /api/v1/tasks/{id}), télécharge le rendu (GET /api/v1/download/...) ;
+  5. attend la fin (GET /api/v1/tasks/{id}), télécharge le rendu au chemin statique que la tâche annonce
+     (videos[]='/tasks/{id}/final-1.mp4', servi à la racine du service, pas sous /api/v1) ;
   6. vérifie par ffprobe : flux vidéo VERTICAL (9:16) ET flux audio ET durée réelle.
 Pousse à Gatus (tunnel gatus-vers-tour, 127.0.0.1:18090) success=true seulement si tout est vrai ; sinon success=false
 avec la raison. Gatus (VPS) lit ce battement, Prometheus le scrape -> SLO montage-mpt-travail (slo/montage-mpt.yaml).
@@ -234,8 +235,16 @@ def attendre(base, task_id, budget_s=600, pas_s=10, dormir=None):
     return dernier, True
 
 
+def url_rendu(base, chemin_rel):
+    """URL du rendu servi par le service : MoneyPrinterTurbo expose la vidéo finie en fichier STATIQUE à la
+    racine (le champ videos/combined_videos de la tâche vaut '/tasks/<id>/final-1.mp4'), pas sous /api/v1. On
+    honore le chemin donné par le service lui-même, résolu contre l'adresse découverte par Nomad."""
+    hote = base.rsplit("/api/v1", 1)[0].rstrip("/")
+    return hote + "/" + urllib.parse.quote(chemin_rel.lstrip("/"), safe="/")
+
+
 def telecharger(base, chemin_rel, dest):
-    _, body = _http(base + "/download/" + urllib.parse.quote(chemin_rel, safe="/"), timeout=180)
+    _, body = _http(url_rendu(base, chemin_rel), timeout=180)
     with open(dest, "wb") as f:
         f.write(body)
 
