@@ -6339,39 +6339,46 @@
    "decision": "décidé",
    "cle_sonde": "openssf",
    "type": "garde",
-   "objectif": "0 dépôt ajouté au registre sans note Scorecard sur 7 jours.",
-   "sli_requete": "sonde à poser : scorecard-registre : pour chaque dépôt GitHub ajouté à docs/REGISTRE_MODULES.md dans les 7 derniers jours, une note lue par l'API api.securityscorecards.dev ou par un passage de scorecard en GitHub Actions ; compte des dépôts sans note",
-   "slo_seuil": "0 dépôt sans note",
-   "fenetre": "7 jours glissants",
-   "verificateur": "Gatus, sonde externe scorecard-registre (lit le registre et l'API Scorecard)",
-   "canari": "dépôt canari connu pour sa note basse proposé chaque semaine sur une branche de test : il doit être noté et signalé sous le seuil",
-   "sens_attendu": "baisse",
+   "objectif": "Le dépôt canari volontairement peu sûr est noté par Scorecard sous le seuil et chacune de ses failles est vue, à chaque passage de la sonde (toutes les 6 h).",
+   "sli_requete": "canari-scorecard : toutes les 6 h sur la tour, OpenSSF Scorecard note un dépôt canari volontairement peu sûr (scorecard --local, checks de fichiers, sans jeton ni appel à l'API d'hébergement) ; vert seulement si la note agrégée est réelle dans [0, 10], SOUS le seuil 5.0 (le dépôt est signalé) et que chaque faille plantée (Dangerous-Workflow, Pinned-Dependencies, Token-Permissions) est vue (note 0)",
+   "slo_seuil": "note agrégée réelle sous 5.0 et chaque faille plantée vue (note 0) à chaque passage",
+   "fenetre": "26 h glissantes",
+   "verificateur": "Gatus, sonde externe canari-scorecard",
+   "canari": "toutes les 6 h : un dépôt canari peu sûr fabriqué (workflow GitHub Actions avec injection de script via un titre d'issue, action non épinglée par empreinte, permissions de jeton trop larges), noté par scorecard --local ; la note doit tomber sous le seuil et chaque faille être vue",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Noter la santé et la sécurité d'un dépôt avant de l'adopter (registre ligne 154), dans les GitHub Actions du dépôt.",
-   "mission": "OpenSSF Scorecard fait X = chaque dépôt GitHub proposé au registre reçoit une note Scorecard avant la décision.",
-   "question_live": "Un dépôt a-t-il été ajouté au registre dans les 7 derniers jours sans note Scorecard ?",
+   "raison_d_etre": "Noter la santé et la sécurité d'un dépôt (posture de chaîne d'approvisionnement) avant de l'adopter (registre ligne 154) ; prouvé en direct sur un dépôt canari volontairement peu sûr.",
+   "mission": "OpenSSF Scorecard fait X = il note la posture de chaîne d'approvisionnement d'un dépôt et le signale sous le seuil.",
+   "question_live": "La dernière passe canari (moins de 26 h) a-t-elle noté le dépôt peu sûr sous le seuil et vu chaque faille ?",
    "proprietaire": "Ocyan",
-   "depend_de": "GitHub Actions du dépôt, API OpenSSF Scorecard, registre docs/REGISTRE_MODULES.md, Gatus",
+   "depend_de": "tour, binaire scorecard (ossf/scorecard, installé dans ~/.local/bin par le rôle outils_utilisateur, somme SHA-256 officielle vérifiée), Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"scorecard-registre\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par scorecard-registre"
+     "sloth": [
+      [
+       "scorecard",
+       "scorecard-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})",
+     "copies": 1
     },
     "remontee": "1h"
    },

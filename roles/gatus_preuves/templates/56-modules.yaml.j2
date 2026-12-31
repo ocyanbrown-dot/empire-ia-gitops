@@ -180,3 +180,9 @@ external-endpoints:
   # reformulation serrée est servie la MÊME réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de
   # modèle) ET un hors-sujet est rejeté ; sinon rouge tout de suite avec la raison. 2 h sans battement = rouge.
   - {name: canari-redisvl, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 154, OpenSSF Scorecard (note de posture de chaîne d'approvisionnement) : battement du job Nomad canari-scorecard
+  # (toutes les 6 h, heure de Toronto). success=true seulement si Scorecard note un dépôt canari volontairement peu sûr
+  # avec une note agrégée réelle SOUS le seuil (dépôt signalé) ET voit chaque faille plantée (workflow dangereux,
+  # dépendance non épinglée, permissions de jeton trop larges) ; sinon rouge tout de suite avec la raison. 26 h sans
+  # battement = rouge (fenêtre morte > cadence 6 h).
+  - {name: canari-scorecard, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
