@@ -112,6 +112,41 @@ def test_extraire_rien_si_absent():
     assert m.extraire_chemin_video(None) is None
 
 
+# ---- url_rendu / telecharger : la vidéo finie est servie en STATIQUE à la racine ----
+# MoneyPrinterTurbo renvoie dans la tâche videos=['/tasks/<id>/final-1.mp4'] et sert ce fichier en
+# statique à la racine du service, PAS sous /api/v1/download/. Honorer /api/v1/download/<chemin>
+# donne 404 (prouvé en direct) : le téléchargement doit suivre le chemin que le service annonce,
+# résolu contre l'adresse découverte par Nomad.
+
+def test_url_rendu_chemin_statique_racine():
+    m = _module()
+    assert m.url_rendu("http://10.0.0.1:8080/api/v1",
+                       "tasks/abc/final-1.mp4") == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    # un chemin avec slash de tête (tel quel dans videos[]) est aussi résolu à la racine, sans //
+    assert m.url_rendu("http://10.0.0.1:8080/api/v1",
+                       "/tasks/abc/final-1.mp4") == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    # jamais sous /api/v1/download/
+    assert "/download/" not in m.url_rendu("http://10.0.0.1:8080/api/v1", "tasks/abc/final-1.mp4")
+
+
+def test_telecharger_suit_le_chemin_du_service():
+    m = _module()
+    import os
+    import tempfile
+    vu = {}
+
+    def faux_http(url, method="GET", data=None, headers=None, timeout=60):
+        vu["url"] = url
+        return 200, b"VIDEO-BYTES"
+
+    m._http = faux_http
+    dest = os.path.join(tempfile.mkdtemp(), "rendu.mp4")
+    m.telecharger("http://10.0.0.1:8080/api/v1", "tasks/abc/final-1.mp4", dest)
+    assert vu["url"] == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    with open(dest, "rb") as f:
+        assert f.read() == b"VIDEO-BYTES"
+
+
 # ---- extraire_script / script_via_glm : SUJET -> SCRIPT par GLM (vraie entrée métier) ----
 # Le canari monte le script ÉCRIT PAR GLM quand la porte agentgateway répond (voie OpenAI
 # /chat/completions, joignable depuis la tour en 127.0.0.1:25798) ; sinon il retombe sur un
