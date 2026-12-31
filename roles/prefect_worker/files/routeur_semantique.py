@@ -2,7 +2,7 @@
 """Registre 51 : semantic-router (routeur_semantique.py), flux Prefect cadencé toutes les 15 min sur le pool « eau »,
 file « tour ».
 
-Métier (fiche 51, docs/SLO_MODULES.json ; registre : « tri des demandes », 11 % de CPU à déporter du code maison vers
+Métier (fiche 51, SLO_MODULES.json ; registre : « tri des demandes », 11 % de CPU à déporter du code maison vers
 une bibliothèque officielle) : TRIER chaque demande vers la bonne route par le SENS, sans aucun appel de LLM. Un canari
 envoie 5 phrases canari de route connue au routeur et compte les bonnes routes ; l'objectif est 100 % (5 sur 5). Colle
 seulement, modules officiels :
