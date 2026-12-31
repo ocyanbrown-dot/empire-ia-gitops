@@ -10,14 +10,14 @@
 # secret à poser : le jeton Gatus est déjà dans l'environnement du worker (variable Nomad posée par BERTopic), et le
 # flux n'appelle que la porte d'embeddings (sans LLM) et Gatus.
 
-- name: semantic-router, flux routeur-semantique à côté du canari (la tour le déploie)
+- name: Semantic-router, flux routeur-semantique à côté du canari (la tour le déploie)
   ansible.builtin.copy:
     src: routeur_semantique.py
     dest: "{{ prefect_canari_dossier }}/routeur_semantique.py"
     mode: "0755"
   when: inventory_hostname == 'tour'
 
-- name: semantic-router, essai du flux sans réseau ni la bibliothèque
+- name: Semantic-router, essai du flux sans réseau ni la bibliothèque
   ansible.builtin.command:
     argv: ["{{ prefect_canari_python.stdout }}", routeur_semantique.py, --tester]
     chdir: "{{ prefect_canari_dossier }}"
@@ -27,7 +27,7 @@
   when: inventory_hostname == 'tour' and not ansible_check_mode
 
 # Niveau INSTALLÉ prouvé sur la machine : la version figée de semantic-router s'importe dans le Python de Prefect.
-- name: semantic-router, version importée dans le Python de Prefect
+- name: Semantic-router, version importée dans le Python de Prefect
   ansible.builtin.command:
     argv:
       - "{{ prefect_canari_python.stdout }}"
@@ -40,7 +40,7 @@
     or not prefect_semrouter_import.stdout.startswith(prefect_semrouter_version)
   when: inventory_hostname == 'tour' and prefect_semrouter_ici | bool and not ansible_check_mode
 
-- name: semantic-router, déploiement sur la file tour (toutes les 15 min, première exécution tout de suite)
+- name: Semantic-router, déploiement sur la file tour (toutes les 15 min, première exécution tout de suite)
   ansible.builtin.command:
     # Adresses données au worker par les variables du déploiement : Gatus et la porte d'embeddings par le maillage (VPS).
     # Le jeton Gatus vient de l'environnement du worker, jamais d'une variable ici. AUCUN appel de LLM.

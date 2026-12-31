@@ -408,5 +408,5 @@
 
 # Registre 51, semantic-router (FOCUS point 1) : flux routeur-semantique, tri des demandes par le sens, file tour
 # (tasks/semrouter.yml). Encodeur nomic-embed-text via la porte d'embeddings, aucun appel de LLM.
-- name: semantic-router, tri des demandes par le sens (tasks/semrouter.yml)
+- name: Semantic-router, tri des demandes par le sens (tasks/semrouter.yml)
   ansible.builtin.import_tasks: semrouter.yml
