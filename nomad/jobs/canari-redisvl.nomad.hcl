@@ -29,8 +29,7 @@ job "canari-redisvl" {
   group "canari" {
     count = 1
 
-    # contrainte : le venv redisvl, le Redis à soi (100.64.0.2:6399) et le tunnel gatus-vers-tour (127.0.0.1:18090) sont
-    # sur la tour.
+    # contrainte : la tour (venv redisvl, Redis à soi 100.64.0.2:6399, tunnel gatus-vers-tour 127.0.0.1:18090 y sont).
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
