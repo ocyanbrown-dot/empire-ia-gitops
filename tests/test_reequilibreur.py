@@ -1,0 +1,154 @@
+"""Tests de la logique de décision du Rééquilibreur (roles/verite/files/reequilibreur.py).
+
+Logique pure, hors ligne, sans Nomad ni réseau : prouve surtout que le module REFUSE de toucher ce qu'il ne doit
+jamais toucher (TABOU, non-service, épinglé dur, volume) et qu'il ne bouge rien quand le cluster est équilibré.
+"""
+import importlib.util
+import os
+
+_CHEMIN = os.path.join(os.path.dirname(__file__), "..", "roles", "verite", "files", "reequilibreur.py")
+_spec = importlib.util.spec_from_file_location("reequilibreur", _CHEMIN)
+reeq = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(reeq)
+
+DENY = ["claude-rc", "agentgateway", "traefik", "hermes", "glm", "porte-litellm"]
+
+
+def _service(jid, contraintes=None, volumes=False):
+    return {"id": jid, "type": "service", "contraintes": contraintes or [], "volumes": volumes}
+
+
+# ---------------- est_deplacable : les gardes dures ----------------
+
+def test_refuse_tabou_claude_rc():
+    ok, raison = reeq.est_deplacable(_service("claude-rc"), {"id": "a1", "job_id": "claude-rc", "sain": True}, DENY)
+    assert not ok and "TABOU" in raison
+
+
+def test_refuse_tabou_agentgateway_et_traefik():
+    for jid in ("agentgateway", "traefik", "hermes-pont", "porte-litellm"):
+        ok, _ = reeq.est_deplacable(_service(jid), {"id": "a", "job_id": jid, "sain": True}, DENY)
+        assert not ok, jid
+
+
+def test_refuse_non_service():
+    job = {"id": "canari-x", "type": "batch", "contraintes": [], "volumes": False}
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "canari-x", "sain": True}, DENY)
+    assert not ok and "service" in raison
+
+
+def test_refuse_epingle_dur_a_un_noeud():
+    job = _service("rsshub", contraintes=[{"attribute": "${node.unique.name}", "value": "tour"}])
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "rsshub", "sain": True}, DENY)
+    assert not ok and "unique.name" in raison
+
+
+def test_refuse_volume():
+    job = _service("langfuse", volumes=True)
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "langfuse", "sain": True}, DENY)
+    assert not ok and "volume" in raison
+
+
+def test_refuse_alloc_non_saine():
+    ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": False}, DENY)
+    assert not ok and "saine" in raison
+
+
+def test_accepte_service_mobile_sans_volume_ni_pin():
+    ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": True}, DENY)
+    assert ok and raison == "déplaçable"
+
+
+# ---------------- ecart_reservation ----------------
+
+def test_ecart_calcule():
+    noeuds = [
+        {"id": "t", "nom": "tour", "reserve": 920, "total": 1000, "eligible": True, "statut": "ready"},
+        {"id": "p", "nom": "portable", "reserve": 0, "total": 1000, "eligible": True, "statut": "ready"},
+    ]
+    assert abs(reeq.ecart_reservation(noeuds) - 92.0) < 0.01
+
+
+def test_ecart_zero_si_un_seul_noeud_eligible():
+    noeuds = [
+        {"id": "t", "nom": "tour", "reserve": 920, "total": 1000, "eligible": True, "statut": "ready"},
+        {"id": "p", "nom": "portable", "reserve": 0, "total": 1000, "eligible": False, "statut": "ready"},
+    ]
+    assert reeq.ecart_reservation(noeuds) == 0.0
+
+
+# ---------------- choisir_deplacement ----------------
+
+def _cluster(reserve_tour=9200, reserve_portable=0):
+    noeuds = [
+        {"id": "t", "nom": "tour", "reserve": reserve_tour, "total": 10000, "eligible": True, "statut": "ready"},
+        {"id": "p", "nom": "portable", "reserve": reserve_portable, "total": 10000, "eligible": True, "statut": "ready"},
+    ]
+    return noeuds
+
+
+def test_rien_si_equilibre():
+    noeuds = _cluster(reserve_tour=5000, reserve_portable=4000)  # écart 10 < 25
+    choix, raison = reeq.choisir_deplacement(noeuds, {}, {}, DENY)
+    assert choix is None and "équilibré" in raison
+
+
+def test_choisit_le_plus_gros_mobile_qui_rentre():
+    noeuds = _cluster()  # tour 92%, portable 0% -> écart 92
+    allocs = {"t": [
+        {"id": "a-petit", "job_id": "web", "cpu": 300, "sain": True},
+        {"id": "a-gros", "job_id": "api", "cpu": 2000, "sain": True},
+    ]}
+    jobs = {"web": _service("web"), "api": _service("api")}
+    choix, _ = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY)
+    assert choix and choix["alloc_id"] == "a-gros" and choix["vers"] == "portable" and choix["de"] == "tour"
+
+
+def test_saute_tabou_et_volume_meme_si_plus_gros():
+    noeuds = _cluster()
+    allocs = {"t": [
+        {"id": "a-rc", "job_id": "claude-rc", "cpu": 3600, "sain": True},   # TABOU, le plus gros
+        {"id": "a-lf", "job_id": "langfuse", "cpu": 3000, "sain": True},     # volume
+        {"id": "a-ok", "job_id": "web", "cpu": 500, "sain": True},           # seul vraiment mobile
+    ]}
+    jobs = {"claude-rc": _service("claude-rc"), "langfuse": _service("langfuse", volumes=True), "web": _service("web")}
+    choix, _ = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY)
+    assert choix and choix["alloc_id"] == "a-ok"
+
+
+def test_saute_epingle_dur():
+    noeuds = _cluster()
+    allocs = {"t": [{"id": "a-pin", "job_id": "rsshub", "cpu": 2000, "sain": True}]}
+    jobs = {"rsshub": _service("rsshub", contraintes=[{"attribute": "${node.unique.name}", "value": "tour"}])}
+    choix, raison = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY)
+    assert choix is None and "rentre" in raison
+
+
+def test_ne_bouge_pas_si_ca_surcharge_la_cible():
+    # écart 30 > seuil 25 (on agirait), MAIS portable déjà à 65% ; marge 10% -> plafond 9000 ;
+    # un alloc de 3000 (6500+3000=9500 > 9000) déborderait -> on ne bouge pas.
+    noeuds = _cluster(reserve_tour=9500, reserve_portable=6500)
+    allocs = {"t": [{"id": "a", "job_id": "web", "cpu": 3000, "sain": True}]}
+    jobs = {"web": _service("web")}
+    choix, raison = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY)
+    assert choix is None and "rentre" in raison
+
+
+def test_respecte_le_refroidissement():
+    noeuds = _cluster()
+    allocs = {"t": [{"id": "a", "job_id": "web", "cpu": 500, "sain": True}]}
+    jobs = {"web": _service("web")}
+    cooldown = {"web": 1000.0}
+    choix, _ = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY,
+                                        cooldown=cooldown, maintenant=1500.0, cooldown_s=3600)
+    assert choix is None  # déplacé il y a 500 s, cooldown 3600 s
+
+
+def test_refroidissement_expire():
+    noeuds = _cluster()
+    allocs = {"t": [{"id": "a", "job_id": "web", "cpu": 500, "sain": True}]}
+    jobs = {"web": _service("web")}
+    cooldown = {"web": 1000.0}
+    choix, _ = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY,
+                                        cooldown=cooldown, maintenant=5000.0, cooldown_s=3600)
+    assert choix and choix["alloc_id"] == "a"  # 4000 s écoulés > 3600

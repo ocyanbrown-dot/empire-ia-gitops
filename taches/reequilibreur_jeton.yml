@@ -1,0 +1,37 @@
+---
+# Rééquilibreur (nomad/jobs/reequilibreur.nomad.hcl) : le script de décision est rangé dans la variable Nomad
+# « nomad/jobs/reequilibreur » que seul ce job lit. Un gabarit de job ne lit aucun fichier de l'hôte (hashicorp/nomad
+# #11902), d'où ce dépôt par l'API officielle. Importé par le play « Jobs Nomad » (VPS) avant le plan des jobs. Posé
+# seulement si le script a changé. Aucun secret ici : en mode observation, le module ne fait que lire l'API Nomad.
+- name: Rééquilibreur, variable Nomad actuelle du script (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/reequilibreur"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: reequilibreur_var
+  failed_when: false
+  tags: [reequilibreur]
+
+- name: Rééquilibreur, script posé dans sa variable Nomad seulement s'il a changé
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/reequilibreur"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/reequilibreur
+      Items: "{{ reequilibreur_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    reequilibreur_items:
+      script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/reequilibreur.py') }}"
+  delegate_to: localhost
+  register: reequilibreur_pose
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (reequilibreur_var.json | default({}, true)).Items | default({}) != reequilibreur_items
+  tags: [reequilibreur]
