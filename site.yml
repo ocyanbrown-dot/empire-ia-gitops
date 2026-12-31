@@ -157,6 +157,7 @@
       timeout: 60
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
       when: gitops_controleur == 'tour'
     - name: Agent Nomad du portable lu (agent-info, tâche planifiée EmpireIA-Nomad, fin de C:\nomad\nomad.log)
@@ -174,6 +175,7 @@
       ignore_unreachable: true
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
       when: gitops_controleur == 'tour'
     - name: Lecture de Nomad recopiée sur le VPS (etat/nomad_lecture.txt)
@@ -215,6 +217,7 @@
       register: gitops_controleur_vps_courts
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
       timeout: 60
       when: gitops_controleur == 'tour'
@@ -242,6 +245,7 @@
       timeout: 60
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
     - name: Rapport JSON de Trivy lu dans la dernière allocation de chaque machine (API fs de Nomad)
       ansible.builtin.uri:
@@ -257,6 +261,7 @@
       timeout: 90
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
     - name: Failles connues par machine recopiées sur le VPS (etat/trivy.txt)
       ansible.builtin.copy:

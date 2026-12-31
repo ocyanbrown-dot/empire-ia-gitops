@@ -112,6 +112,14 @@ def synchro(c, fin_ts, applique, valide):
     return rendu(c)
 
 
+def reprise(c, code):
+    """Même commit rejoué : un passage réussi efface l'échec du premier, sinon GitopsPassageEnEchec reste en feu jusqu'au
+    commit suivant (31/12 : code 2 à 09:15Z, 0 à 09:30Z, alerte encore là à 10:26Z). Le commit n'est ni recompté ni redaté."""
+    if "dernier_code" in c and str(code) == "0":
+        c["dernier_code"] = 0
+    return rendu(c)
+
+
 def lire_synchro(clone, branche):
     """-> (commit appliqué dans le clone, commit de la branche sur GitHub) ; chaîne vide si illisible."""
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
@@ -253,7 +261,10 @@ def principal(clone, code, compte=None):
                 round(100 * cpu / duree) if duree else "?", strat))
     c = g("rev-parse", "--short", "HEAD").stdout.strip()
     dernier = os.path.join(ETAT, "rythme_dernier")
-    if not c or (os.path.exists(dernier) and open(dernier).read().strip() == c):
+    if not c:
+        return 0
+    if os.path.exists(dernier) and open(dernier).read().strip() == c:
+        ecrire_metriques(lambda cpt: reprise(cpt, code))
         return 0
     g("fetch", "-q", "origin", "refs/notes/ci:refs/notes/ci")
     note = g("notes", "--ref=ci", "show", "HEAD").stdout.strip()
