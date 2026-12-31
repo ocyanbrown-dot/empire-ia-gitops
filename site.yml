@@ -89,6 +89,7 @@
     # [R-16]/[R-18] 18/12 22:54Z : à 17:54 Nomad ne listait que tour et vps et aucun prefect-worker. Le serveur Nomad
     # (nœuds, job prefect-worker) et l'agent du portable (agent-info, tâche planifiée, fin du journal) sont lus à chaque
     # passage et recopiés dans etat/nomad_lecture.txt : la cause est lue, pas supposée.
+    # #686 (31/12) : relevés d'état écrits par les battements de la tour (20 min) ; le passage rapide ne les refait pas.
     - name: Serveur Nomad lu (nœuds et job prefect-worker)
       ansible.builtin.shell: |
         set -o pipefail
@@ -159,7 +160,9 @@
       failed_when: false
       ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
-      when: gitops_controleur == 'tour'
+      when:
+        - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
     - name: Agent Nomad du portable lu (agent-info, tâche planifiée EmpireIA-Nomad, fin de C:\nomad\nomad.log)
       ansible.windows.win_shell: |
         & 'C:\nomad\bin\nomad.exe' agent-info -address=http://100.64.0.3:4646 2>&1 | Select-Object -First 40
@@ -177,7 +180,9 @@
       failed_when: false
       ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
-      when: gitops_controleur == 'tour'
+      when:
+        - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
     - name: Lecture de Nomad recopiée sur le VPS (etat/nomad_lecture.txt)
       ansible.builtin.copy:
         content: |
@@ -194,6 +199,7 @@
       failed_when: false
       when:
         - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
         - not ansible_check_mode
     # [F-24] étape 3 (19/12 01:45Z) : 7 à 8 % du CPU du VPS vont à des services courts terminés dans la fenêtre de
     # 30 min, sans nom dans etat/eau_cause_vps.txt. systemd écrit « Consumed … CPU time » pour chaque unité à son arrêt :
@@ -313,6 +319,7 @@
       ansible.builtin.include_role:
         name: verite
         tasks_from: garde_derive.yml
+      when: not (gitops_controleur == 'tour' and gitops_passage | default('') == 'rapide')
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"

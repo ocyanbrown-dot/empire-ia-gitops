@@ -30,3 +30,5 @@
 # site.yml à chaque passage, 19/12 : il n'était écrit que quand ce rôle rejouait).
 - name: Anti-glissement, niveaux lus dans Prometheus (etat/garde_derive.txt)
   ansible.builtin.import_tasks: garde_derive.yml
+  # #686 : le passage rapide de la tour le laisse aux battements (20 min), Prometheus vient d'être rechargé (15 s expirées).
+  when: not (gitops_controleur == 'tour' and gitops_passage | default('') == 'rapide')
