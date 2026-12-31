@@ -8,9 +8,10 @@
 # repose ailleurs. Logique + garde-fous : roles/verite/files/reequilibreur.py (testé, tests/test_reequilibreur.py).
 #
 # GARDE-FOUS DURS (jamais déplacé) : TABOU (claude-rc, agentgateway/GLM, traefik, Hermes, porte-litellm) ; tout job
-# non-service (system/batch/sysbatch) ; tout job épinglé dur (node.unique.name) ; tout job montant un volume ; un seul
-# déplacement par passage ; refroidissement par job. Entièrement RÉVERSIBLE : ne modifie aucune spec, ne fait que
-# déclencher le reschedule que spread était censé faire.
+# non-service (system/batch/sysbatch) ; tout job épinglé dur (node.unique.name) ; tout job montant un volume ou à
+# disque éphémère collant ; tout job en déploiement ou aux comptes incohérents ; toute alloc non saine ou trop jeune ;
+# un seul déplacement par passage ; refroidissement par job. Entièrement RÉVERSIBLE : ne modifie aucune spec, ne fait
+# que déclencher le reschedule que spread était censé faire. (Modèle de sûreté inspiré de nomad-descheduler, MIT.)
 #
 # MODE : REEQ_ACTIF=non (DÉFAUT, observation) -> il ne fait que NOMMER dans ses logs l'alloc qu'il déplacerait, sans
 # rien bouger. On le regarde choisir juste avant de l'activer (REEQ_ACTIF=oui). Toutes les 15 min, sur la tour (serveur
@@ -31,7 +32,7 @@ job "reequilibreur" {
   group "reequilibreur" {
     count = 1
 
-    # tour : c'est le serveur Nomad local (API sur 100.64.0.2:4646) et le point d'observation du cluster.
+    # contrainte : la tour est le serveur Nomad local (API 100.64.0.2:4646) et le point d'observation du cluster.
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
@@ -65,6 +66,7 @@ job "reequilibreur" {
         REEQ_SEUIL_ECART  = "25"    # agir seulement si (nœud le plus chargé − le moins chargé) > 25 points de %
         REEQ_MARGE_CIBLE  = "10"    # le nœud d'accueil doit rester sous 90 % de réservation après l'accueil
         REEQ_COOLDOWN_S   = "3600"  # un même job pas redéplacé avant 1 h (anti-ballottage)
+        REEQ_MIN_AGE_S    = "900"   # une alloc plus jeune que 15 min n'est pas touchée (laisser spread se stabiliser)
         REEQ_ETAT         = "/home/godadmin/.cache/reequilibreur-cooldown.json"
         HOME              = "/tmp"
       }

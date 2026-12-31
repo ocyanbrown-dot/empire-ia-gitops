@@ -3,9 +3,13 @@
 
 Nomad place les allocations avec spread (réparties au mieux), mais ne REdéplace JAMAIS une allocation déjà en cours
 (choix assumé de HashiCorp : spread ne vote qu'au placement ; il n'existe aucun rééquilibreur natif, c'est un manque
-reconnu). Résultat : des jobs posés quand la tour avait de la place y restent pendant que des portables se vident. Le
-seul mécanisme OFFICIEL pour re-placer une allocation en cours est manuel : `nomad alloc stop <id>` -> une nouvelle
-évaluation -> spread la repose sur le meilleur nœud (le plus libre). Ce module automatise ce geste officiel, prudemment.
+reconnu — demandé depuis ~8 ans, issues #1635 et #10039, hors roadmap ; l'Autoscaler change le count/les nœuds, pas
+le placement ; l'Enterprise DAS ne fait que du right-size). Résultat : des jobs posés quand la tour avait de la place
+y restent pendant que des portables se vident. Le seul mécanisme OFFICIEL pour re-placer une allocation en cours est
+manuel : `nomad alloc stop <id>` -> une nouvelle évaluation -> spread la repose sur le meilleur nœud (le plus libre).
+Ce module automatise ce geste officiel, prudemment. Modèle de sûreté inspiré de pbd916/nomad-descheduler (MIT), seul
+outil dédié existant, mais qui ne dés-empile que plusieurs copies du MÊME groupe sur un nœud (inutile ici : nos jobs
+sont distincts, count=1) ; on garde ses garde-fous et on cible en plus la RÉSERVATION par nœud, ce qu'il ne fait pas.
 
 À chaque passage (job périodique nomad/jobs/reequilibreur.nomad.hcl, tour) :
   1. ne fait rien si l'algorithme vivant n'est pas « spread » (rééquilibrer sous binpack n'a aucun sens) ;
@@ -21,7 +25,9 @@ GARDE-FOUS DURS (est_deplacable) — ne déplace JAMAIS :
   - un job qui n'est pas de type « service » (system/batch/sysbatch : minuteries, sondes, lots — ne se « déplacent » pas) ;
   - un job épinglé DUR à un nœud (contrainte node.unique.name) : le rebouger le ramènerait au même endroit = ballottage ;
   - un job qui monte un VOLUME (host_volume/CSI) : ses données vivent sur ce nœud, il ne peut pas les suivre ;
-  - une allocation non saine, ou récemment déplacée (refroidissement).
+  - un job à DISQUE ÉPHÉMÈRE COLLANT (ephemeral_disk sticky) : Nomad épingle ses données au nœud ;
+  - un job en DÉPLOIEMENT en cours (on ne perturbe pas un déroulé) ou aux COMPTES incohérents (groupe en mouvement) ;
+  - une allocation non saine, TROP JEUNE (laisser spread se stabiliser), ou récemment déplacée (refroidissement).
 
 La logique de DÉCISION (choisir_deplacement, est_deplacable, ecart_reservation) n'utilise que la bibliothèque standard
 et des structures déjà lues : testable hors ligne, sans Nomad ni réseau (tests/test_reequilibreur.py). Les appels à
@@ -38,6 +44,7 @@ DENY_DEFAUT = "claude-rc,agentgateway,traefik,hermes,glm,porte-litellm"  # TABOU
 SEUIL_ECART_DEFAUT = 25.0   # points de % de réservation entre le plus et le moins chargé avant d'agir
 MARGE_CIBLE_DEFAUT = 10.0   # le nœud d'accueil doit rester sous (100 − marge) % de réservation après l'accueil
 COOLDOWN_S_DEFAUT = 3600    # un même job n'est pas redéplacé avant ce délai (anti-ballottage)
+MIN_AGE_S_DEFAUT = 900      # une allocation plus jeune que ce délai n'est pas touchée (laisser spread se stabiliser)
 
 
 # ============================= LOGIQUE DE DÉCISION (pure, testable) =============================
@@ -56,11 +63,13 @@ def ecart_reservation(noeuds):
     return max(pcts) - min(pcts)
 
 
-def est_deplacable(job, alloc, denylist):
+def est_deplacable(job, alloc, denylist, maintenant=0.0, min_age_s=0):
     """(ok, raison) : une allocation est déplaçable seulement si toutes les gardes dures passent.
 
-    `job` : {id, type, contraintes:[{attribute,value}], volumes:bool}. `alloc` : {id, job_id, sain:bool}.
+    `job` : {id, type, contraintes:[{attribute,value}], volumes:bool, ephemere_collant:bool, en_deploiement:bool,
+             count_incoherent:bool}. `alloc` : {id, job_id, sain:bool, cree_a:epoch_s|None}.
     `denylist` : itérable de sous-chaînes ; si l'une est dans job['id'] (casse ignorée), le job est TABOU.
+    `min_age_s` : si > 0 et alloc['cree_a'] connu, refuse une allocation plus jeune que ce délai (anti-ballottage).
     """
     jid = (job.get("id") or "").lower()
     for motif in denylist:
@@ -74,20 +83,30 @@ def est_deplacable(job, alloc, denylist):
             return False, "épinglé dur à un nœud (node.unique.name) : reviendrait au même endroit"
     if job.get("volumes"):
         return False, "monte un volume (données locales, ne peut pas suivre)"
+    if job.get("ephemere_collant"):
+        return False, "disque éphémère collant (sticky) : données épinglées au nœud"
+    if job.get("en_deploiement"):
+        return False, "déploiement en cours : on ne perturbe pas un déroulé"
+    if job.get("count_incoherent"):
+        return False, "comptes incohérents (groupe en mouvement)"
     if not alloc.get("sain", True):
         return False, "allocation non saine"
+    if min_age_s and alloc.get("cree_a"):
+        age = maintenant - alloc["cree_a"]
+        if age < min_age_s:
+            return False, "allocation trop jeune (%ds < min %ds) : laisser spread se stabiliser" % (int(age), int(min_age_s))
     return True, "déplaçable"
 
 
 def choisir_deplacement(noeuds, allocs_par_noeud, jobs, denylist,
                         cooldown=None, maintenant=0.0, cooldown_s=COOLDOWN_S_DEFAUT,
-                        seuil_ecart=SEUIL_ECART_DEFAUT, marge=MARGE_CIBLE_DEFAUT):
+                        seuil_ecart=SEUIL_ECART_DEFAUT, marge=MARGE_CIBLE_DEFAUT, min_age_s=0):
     """Choisit AU PLUS un déplacement, ou None si rien à faire.
 
     Renvoie None, raison  OU  dict{alloc_id, job_id, de, vers, cpu, nouvel_ecart, raison}.
     - `noeuds` : liste de {id, nom, reserve, total, eligible, statut}.
-    - `allocs_par_noeud` : {node_id: [{id, job_id, cpu, sain}]}.
-    - `jobs` : {job_id: {id, type, contraintes, volumes}}.
+    - `allocs_par_noeud` : {node_id: [{id, job_id, cpu, sain, cree_a}]}.
+    - `jobs` : {job_id: {id, type, contraintes, volumes, ephemere_collant, en_deploiement, count_incoherent}}.
     Choisit, sur le nœud le plus chargé, le plus GROS alloc déplaçable qui RENTRE sur le nœud le plus libre sous la
     marge ET qui laisse le plus libre moins chargé que ne l'était le plus chargé (déplacement qui améliore vraiment).
     """
@@ -106,7 +125,7 @@ def choisir_deplacement(noeuds, allocs_par_noeud, jobs, denylist,
     candidats = []
     for a in allocs_par_noeud.get(chaud["id"], []):
         job = jobs.get(a.get("job_id"), {"id": a.get("job_id")})
-        ok, raison = est_deplacable(job, a, denylist)
+        ok, raison = est_deplacable(job, a, denylist, maintenant=maintenant, min_age_s=min_age_s)
         if not ok:
             continue
         dernier = cooldown.get(a.get("job_id"))
@@ -147,7 +166,7 @@ def algorithme_vivant(base):
         return None
 
 
-def lire_etat_cluster(base):
+def lire_etat_cluster(base, maintenant=None):
     """Lit nœuds, allocations en cours par nœud, et jobs. Renvoie (noeuds, allocs_par_noeud, jobs)."""
     noeuds, allocs_par_noeud, jobs = [], {}, {}
     for stub in _api(base, "/v1/nodes"):
@@ -163,6 +182,8 @@ def lire_etat_cluster(base):
             "eligible": n.get("SchedulingEligibility") == "eligible",
             "statut": n.get("Status"),
         })
+    maintenant = maintenant if maintenant is not None else time.time()
+    running_par_job = {}
     alloc_list = _api(base, "/v1/allocations")
     for stub in alloc_list:
         if stub.get("ClientStatus") != "running":
@@ -176,11 +197,19 @@ def lire_etat_cluster(base):
         for nd in noeuds:
             if nd["id"] == nid:
                 nd["reserve"] += cpu
+        ct = stub.get("CreateTime") or 0
+        cree_a = (ct / 1e9) if ct else None  # CreateTime est en nanosecondes epoch
         a = {"id": stub["ID"], "job_id": stub.get("JobID"), "cpu": cpu,
-             "sain": _alloc_saine(stub)}
+             "sain": _alloc_saine(stub), "cree_a": cree_a}
         allocs_par_noeud.setdefault(nid, []).append(a)
-        if stub.get("JobID") not in jobs:
-            jobs[stub["JobID"]] = _lire_job(base, stub.get("JobID"))
+        jid = stub.get("JobID")
+        running_par_job[jid] = running_par_job.get(jid, 0) + 1
+        if jid not in jobs:
+            jobs[jid] = _lire_job(base, jid)
+    # cohérence des comptes : si le nombre voulu diffère du nombre en cours, le groupe bouge -> on n'y touche pas
+    for jid, j in jobs.items():
+        cd = j.get("count_desire")
+        j["count_incoherent"] = (cd is not None and cd != running_par_job.get(jid, 0))
     return noeuds, allocs_par_noeud, jobs
 
 
@@ -192,24 +221,39 @@ def _alloc_saine(stub):
 
 
 def _lire_job(base, jid):
+    vide = {"id": jid, "type": None, "contraintes": [], "volumes": False,
+            "ephemere_collant": False, "en_deploiement": False, "count_desire": None}
     try:
         j = _api(base, "/v1/job/%s" % jid)
     except Exception:
-        return {"id": jid, "type": None, "contraintes": [], "volumes": False}
+        return vide
     contraintes = list(j.get("Constraints") or [])
     volumes = False
+    collant = False
+    count_desire = 0
     for tg in j.get("TaskGroups") or []:
         contraintes += list(tg.get("Constraints") or [])
-        if tg.get("Volumes"):
+        count_desire += tg.get("Count") or 0
+        if tg.get("Volumes"):           # host_volume ET CSI apparaissent sous TaskGroup.Volumes
             volumes = True
+        if (tg.get("EphemeralDisk") or {}).get("Sticky"):
+            collant = True
         for t in tg.get("Tasks") or []:
             contraintes += list(t.get("Constraints") or [])
             if t.get("VolumeMounts"):
                 volumes = True
+    en_deploiement = False
+    try:
+        dep = _api(base, "/v1/job/%s/deployment" % jid)
+        if isinstance(dep, dict) and dep.get("Status") in ("running", "pending", "initializing"):
+            en_deploiement = True
+    except Exception:
+        pass
     return {
         "id": jid, "type": j.get("Type"),
         "contraintes": [{"attribute": c.get("LTarget"), "value": c.get("RTarget")} for c in contraintes],
-        "volumes": volumes,
+        "volumes": volumes, "ephemere_collant": collant,
+        "en_deploiement": en_deploiement, "count_desire": count_desire,
     }
 
 
@@ -229,6 +273,9 @@ def ecrire_metriques(chemin, ecart, actif, deplacements, candidat):
         "# HELP empire_reequilibreur_actif 1 si le module déplace réellement, 0 en observation.",
         "# TYPE empire_reequilibreur_actif gauge",
         "empire_reequilibreur_actif %d" % (1 if actif else 0),
+        "# HELP empire_reequilibreur_deplacements Déplacements effectués à ce passage.",
+        "# TYPE empire_reequilibreur_deplacements gauge",
+        "empire_reequilibreur_deplacements %d" % deplacements,
         "# HELP empire_reequilibreur_passage_horodatage Dernier passage (epoch).",
         "# TYPE empire_reequilibreur_passage_horodatage gauge",
         "empire_reequilibreur_passage_horodatage %d" % int(time.time()),
@@ -270,6 +317,7 @@ def main():
     seuil = float(os.environ.get("REEQ_SEUIL_ECART", SEUIL_ECART_DEFAUT))
     marge = float(os.environ.get("REEQ_MARGE_CIBLE", MARGE_CIBLE_DEFAUT))
     cooldown_s = int(os.environ.get("REEQ_COOLDOWN_S", COOLDOWN_S_DEFAUT))
+    min_age_s = int(os.environ.get("REEQ_MIN_AGE_S", MIN_AGE_S_DEFAUT))
     textfile = os.environ.get("REEQ_TEXTFILE", "")
     etat = os.environ.get("REEQ_ETAT", "")
 
@@ -279,13 +327,13 @@ def main():
         ecrire_metriques(textfile, 0.0, actif, 0, None)
         return 0
 
-    noeuds, allocs_par_noeud, jobs = lire_etat_cluster(base)
+    maintenant = time.time()
+    noeuds, allocs_par_noeud, jobs = lire_etat_cluster(base, maintenant=maintenant)
     ecart = ecart_reservation(noeuds)
     cooldown = charger_cooldown(etat) if etat else {}
-    maintenant = time.time()
     choix, raison = choisir_deplacement(noeuds, allocs_par_noeud, jobs, denylist,
                                         cooldown=cooldown, maintenant=maintenant, cooldown_s=cooldown_s,
-                                        seuil_ecart=seuil, marge=marge)
+                                        seuil_ecart=seuil, marge=marge, min_age_s=min_age_s)
     print("[reequilibreur] écart=%.0f pts ; %s" % (ecart, raison))
     if not choix:
         ecrire_metriques(textfile, ecart, actif, 0, None)

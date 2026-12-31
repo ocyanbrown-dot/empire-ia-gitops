@@ -14,8 +14,10 @@ _spec.loader.exec_module(reeq)
 DENY = ["claude-rc", "agentgateway", "traefik", "hermes", "glm", "porte-litellm"]
 
 
-def _service(jid, contraintes=None, volumes=False):
-    return {"id": jid, "type": "service", "contraintes": contraintes or [], "volumes": volumes}
+def _service(jid, contraintes=None, volumes=False, **extra):
+    j = {"id": jid, "type": "service", "contraintes": contraintes or [], "volumes": volumes}
+    j.update(extra)   # ephemere_collant / en_deploiement / count_incoherent / count_desire
+    return j
 
 
 # ---------------- est_deplacable : les gardes dures ----------------
@@ -56,6 +58,44 @@ def test_refuse_alloc_non_saine():
 
 def test_accepte_service_mobile_sans_volume_ni_pin():
     ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": True}, DENY)
+    assert ok and raison == "déplaçable"
+
+
+def test_refuse_disque_ephemere_collant():
+    job = _service("web", ephemere_collant=True)
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "web", "sain": True}, DENY)
+    assert not ok and "collant" in raison
+
+
+def test_refuse_deploiement_en_cours():
+    job = _service("web", en_deploiement=True)
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "web", "sain": True}, DENY)
+    assert not ok and "déploiement" in raison
+
+
+def test_refuse_comptes_incoherents():
+    job = _service("web", count_incoherent=True)
+    ok, raison = reeq.est_deplacable(job, {"id": "a", "job_id": "web", "sain": True}, DENY)
+    assert not ok and "incohérents" in raison
+
+
+def test_refuse_alloc_trop_jeune():
+    # alloc créée il y a 300 s, min_age 900 s -> trop jeune, on ne la touche pas
+    ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": True, "cree_a": 700.0},
+                                     DENY, maintenant=1000.0, min_age_s=900)
+    assert not ok and "trop jeune" in raison
+
+
+def test_accepte_alloc_assez_vieille():
+    # alloc créée il y a 2000 s, min_age 900 s -> assez stable pour être déplacée
+    ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": True, "cree_a": 1000.0},
+                                     DENY, maintenant=3000.0, min_age_s=900)
+    assert ok and raison == "déplaçable"
+
+
+def test_min_age_desactive_par_defaut():
+    # min_age_s=0 (défaut) : l'âge n'est pas regardé, même une alloc fraîche passe
+    ok, raison = reeq.est_deplacable(_service("web"), {"id": "a", "job_id": "web", "sain": True, "cree_a": 999.0}, DENY)
     assert ok and raison == "déplaçable"
 
 
@@ -152,3 +192,13 @@ def test_refroidissement_expire():
     choix, _ = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY,
                                         cooldown=cooldown, maintenant=5000.0, cooldown_s=3600)
     assert choix and choix["alloc_id"] == "a"  # 4000 s écoulés > 3600
+
+
+def test_choisir_saute_alloc_trop_jeune():
+    # écart 92 > seuil, alloc mobile mais créée il y a 100 s avec min_age 900 -> rien ne bouge
+    noeuds = _cluster()
+    allocs = {"t": [{"id": "a", "job_id": "web", "cpu": 500, "sain": True, "cree_a": 900.0}]}
+    jobs = {"web": _service("web")}
+    choix, raison = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY,
+                                             maintenant=1000.0, min_age_s=900)
+    assert choix is None and "rentre" in raison
