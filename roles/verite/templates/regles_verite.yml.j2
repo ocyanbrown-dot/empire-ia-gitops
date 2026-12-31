@@ -7,6 +7,13 @@ groups:
         expr: vector(1)
         labels: {severity: none}
         annotations: {summary: "La chaîne Prometheus -> Alertmanager -> ntfy marche (renvoyé toutes les 10 min)."}
+      # 31/12 (issue 686) : Prometheus relit seul ses règles (auto-reload), le passage GitOps ne l'attend plus. Une relecture
+      # refusée garde les anciennes règles en marche : elle doit sonner ici.
+      - alert: PrometheusRelectureEnEchec
+        expr: prometheus_config_last_reload_successful{job="prometheus"} == 0
+        for: 5m
+        labels: {severity: ticket, objectif: prometheus}
+        annotations: {summary: "Prometheus a refusé sa dernière configuration et tourne encore sur l'ancienne."}
       # L'eau : % de CPU occupé de chaque machine (affiché, garde_derive.txt).
       - record: machine:cpu_occupe:pourcent
         expr: 100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{mode="idle"}[5m])))

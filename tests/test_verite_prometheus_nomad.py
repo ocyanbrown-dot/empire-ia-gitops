@@ -143,8 +143,7 @@ def test_relecture_par_l_api_http_officielle():
     am = taches["Alertmanager relit sa configuration (job Nomad, /-/reload)"]
     assert am["ansible.builtin.uri"]["url"] == "http://127.0.0.1:{{ alertmanager_port }}/-/reload"
     assert am["ansible.builtin.uri"]["method"] == "POST" and "verite_confs.changed" in am["when"]
-    pr = taches["Prometheus relit les règles fraîchement compilées par Sloth"]
-    assert pr["ansible.builtin.uri"]["url"].endswith("{{ prometheus_port }}/-/reload") and pr["ansible.builtin.uri"]["method"] == "POST"
+    assert '"--config.auto-reload"' in prometheus(), "Prometheus relit seul ses règles (issue 686)"
     assert "--web.enable-lifecycle" in args(prometheus())
     journal = taches["Journal d'Alertmanager (dernières erreurs d'envoi)"]["ansible.builtin.command"]["argv"]
     assert journal[:3] == ["nomad", "alloc", "logs"] and "verite-alertmanager" in journal
@@ -163,7 +162,7 @@ def test_hors_du_vps_et_sans_sonde_nomad(charger):
 def test_liste_a_migrer_descend(charger):
     regles = charger("ci/regles/regles.py")
     lignes = [x for x in lire("ci", "regles", "hors_nomad_a_migrer.txt").splitlines() if x.strip() and not x.startswith("#")]
-    assert regles.A_MIGRER_MAX == len(lignes) == 13  # 13 depuis FalkorDB en job Nomad (20/12)
+    assert regles.A_MIGRER_MAX == len(lignes) == 12  # la liste en a 12 le 31/12
     assert regles.TESTS["hors_nomad_exception"](RACINE) == []
 
 

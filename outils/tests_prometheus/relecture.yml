@@ -1,0 +1,17 @@
+# 31/12 (issue 686) : une relecture ratée de Prometheus sonne après 5 min, une relecture réussie ne sonne jamais.
+rule_files: [/tmp/regles_verite.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_config_last_reload_successful{job="prometheus"}'
+        values: '1x10 0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PrometheusRelectureEnEchec
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: PrometheusRelectureEnEchec
+        exp_alerts:
+          - exp_labels: {severity: ticket, objectif: prometheus, job: prometheus}
+            exp_annotations: {summary: "Prometheus a refusé sa dernière configuration et tourne encore sur l'ancienne."}
