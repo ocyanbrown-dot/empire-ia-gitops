@@ -33,7 +33,7 @@ locals {
   prefect_image = "3.9.9-python3.12@sha256:cb6874b745d3c61b0bcfd6a1d65c6bf7bd1427aaceea203625ce5923ce8a61f8"
   # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
   trufflehog_version = "3.101.0"
-  # Somme de trufflehog_3.101.0_linux_amd64.tar.gz (trufflehog_3.101.0_checksums.txt de la release, lue le 31/12 22:30Z).
+  # Somme de trufflehog_3.101.0_linux_amd64.tar.gz (champ digest de l'API des releases GitHub, lue le 31/12).
   trufflehog_sha256_version = "3.101.0"
   trufflehog_sha256         = "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
 }
