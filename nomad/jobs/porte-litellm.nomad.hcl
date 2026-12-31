@@ -215,9 +215,11 @@ job "porte-litellm" {
       # chaque appel Claude à la passerelle avec le jeton de Nomad, au lieu de l'abonnement de l'appelant vers Anthropic
       # (docs/erreurs_connues/passage_litellm.md, ligne 18 ; tests/test_route_naturelle.py, PORTES).
 
-      # Mêmes bornes que l'ancien compose : un demi-cœur (1000 des 4000 MHz, 2 cœurs) et 1,5 Go au plus.
+      # Réservation au RÉEL mesuré (Prometheus tour, 3 jours) : pic 384 MHz, p95 44 MHz. 600 = pic + ~55 % de marge,
+      # plafond dur (cpu_hard_limit) donc jamais dépassé mais jamais bridée sous son pic réel. Rend 400 MHz de la
+      # tranche Nomad du VPS (2200 MHz) pour que les canaris du VPS (deepeval) trouvent leur place. Mémoire inchangée.
       resources {
-        cpu        = 1000
+        cpu        = 600
         memory     = 1024
         memory_max = 1536
       }
