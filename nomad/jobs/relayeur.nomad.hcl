@@ -338,10 +338,13 @@ job "relayeur" {
         command = "local/lancer.sh"
       }
 
-      # Limites dures du pilote exec : un cœur à elle (cpuset) et 1,5 Gio (memory.max). Les commandes de la session
-      # partent par Nomad (hook du répartiteur), pas dans cette tâche.
+      # CPU en PART partagée (cpu), pas un cœur exclusif (cores) : la tour n'a que 4 cœurs et claude-rc en tient déjà un
+      # en cpuset ; un second cœur exclusif ne trouvait plus de place (allocs en attente 1 j 18 h, SLO placement rouge).
+      # 2000 MHz de part, sans cpu_hard_limit : la session relancée burste sur le CPU libre de la tour (usage réel bas)
+      # tout en gardant une part garantie confortable. Mémoire 1,5 Gio (memory.max) inchangée. Les commandes de la
+      # session partent par Nomad (hook du répartiteur), pas dans cette tâche.
       resources {
-        cores  = 1
+        cpu    = 2000
         memory = 1536
       }
 
