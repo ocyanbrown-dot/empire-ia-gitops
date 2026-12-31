@@ -3,13 +3,15 @@
 modules_canari-montage-mpt.
 
 Lancée toutes les 6 h (heure de Toronto) par le job Nomad raw_exec nomad/jobs/canari-montage-mpt.nomad.hcl, sur la tour.
-Elle prouve le VRAI métier du module, SANS clé externe : un sujet devient un court vertical fini. Étapes :
-  1. synthétise un petit clip vertical avec ffmpeg (source "local", aucune dépendance réseau pour la matière) ;
-  2. le téléverse au service (POST /api/v1/video_materials) ;
-  3. demande un montage (POST /api/v1/videos, source "local", sujet réel) -> le service écrit le script par la passerelle
-     LLM interne (glm-flash), pose la voix Edge-TTS, grave les sous-titres, assemble en ffmpeg ;
-  4. attend la fin (GET /api/v1/tasks/{id}) ;
-  5. télécharge le rendu (GET /api/v1/download/...) ;
+Elle prouve le VRAI métier de la machine UGC, SANS clé externe : un SUJET devient un court vertical fini. Étapes :
+  1. écrit le SCRIPT à partir du sujet par GLM (modèle glm-5-3-uncensored, porte agentgateway voie OpenAI,
+     joignable depuis la tour en 127.0.0.1:25798) — vraie entrée métier sujet -> script ; si la porte ne répond
+     pas, repli sur un script par défaut (le montage reste prouvé, le niveau ne dépend jamais du LLM) ;
+  2. synthétise un petit clip vertical avec ffmpeg (matière "local", aucune dépendance réseau) ;
+  3. le téléverse au service (POST /api/v1/video_materials) ;
+  4. demande un montage (POST /api/v1/videos, source "local", script fourni) -> le service pose la voix Edge-TTS,
+     grave les sous-titres, assemble en ffmpeg ;
+  5. attend la fin (GET /api/v1/tasks/{id}), télécharge le rendu (GET /api/v1/download/...) ;
   6. vérifie par ffprobe : flux vidéo VERTICAL (9:16) ET flux audio ET durée réelle.
 Pousse à Gatus (tunnel gatus-vers-tour, 127.0.0.1:18090) success=true seulement si tout est vrai ; sinon success=false
 avec la raison. Gatus (VPS) lit ce battement, Prometheus le scrape -> SLO montage-mpt-travail (slo/montage-mpt.yaml).
@@ -119,6 +121,45 @@ def resoudre_base(nomad_addr, nom="montage-mpt"):
         raise RuntimeError("service %s introuvable (decouverte Nomad)" % nom)
     a = arr[0]
     return "http://%s:%s/api/v1" % (a["Address"], a["Port"])
+
+
+def extraire_script(reponse):
+    """Texte du script depuis une réponse /chat/completions (forme OpenAI), ou '' si absent/malformé.
+
+    Pur : testable sans réseau. Prouve qu'on sait tirer le script écrit par le LLM d'une vraie réponse."""
+    try:
+        choix = reponse["choices"][0]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    if not isinstance(choix, dict):
+        return ""
+    msg = choix.get("message")
+    txt = msg.get("content") if isinstance(msg, dict) else None
+    if not txt:
+        txt = choix.get("text")
+    return (txt or "").strip()
+
+
+def script_via_glm(door, modele, appelant, sujet, timeout=60, max_tokens=180):
+    """Écrit un court script de narration verticale pour `sujet` via GLM (porte agentgateway, voie OpenAI
+    /chat/completions). Renvoie le texte écrit par le LLM, ou lève si la porte ne répond pas.
+
+    C'est la VRAIE entrée métier de la machine UGC : un SUJET devient un SCRIPT par le modèle. Le canari
+    s'en sert pour prouver sujet -> script -> montage de bout en bout quand la porte répond ; sinon
+    l'appelant retombe sur un script par défaut et le MONTAGE reste prouvé (le niveau du module ne dépend
+    jamais de la disponibilité du LLM)."""
+    corps = json.dumps({
+        "model": modele,
+        "messages": [
+            {"role": "system", "content": "You write punchy short-form vertical video narration. Plain spoken text only: no stage directions, no emojis, no hashtags."},
+            {"role": "user", "content": "Write a 3-sentence narration (max 60 words) for a vertical short about: " + sujet},
+        ],
+        "max_tokens": max_tokens,
+        "temperature": 0.7,
+    }).encode()
+    hdr = {"Content-Type": "application/json", "Authorization": "Bearer canari", "X-Porte-Appelant": appelant}
+    _, body = _http(door.rstrip("/") + "/chat/completions", method="POST", data=corps, headers=hdr, timeout=timeout)
+    return extraire_script(json.loads(body))
 
 
 def synth_clip(ffmpeg, chemin, secondes=8):
@@ -237,11 +278,26 @@ def executer(base, sujet, voix, ffmpeg, ffprobe, script="", travail="/tmp/mpt_ca
 def main():
     nomad_addr = os.environ.get("NOMAD_ADDR", "http://100.64.0.2:4646")
     sujet = os.environ.get("MPT_SUJET", "Three quick reasons morning sunlight boosts your energy")
-    script = os.environ.get(
+    defaut = os.environ.get(
         "MPT_SCRIPT",
         "Morning sunlight sets your body clock. It lifts your mood and your energy for hours. "
         "Step outside for ten minutes today and feel the difference.",
     )
+    # Vraie entrée métier : le sujet devient un script par GLM (porte agentgateway, voie OpenAI). Si la
+    # porte répond, on monte le script ÉCRIT PAR LE LLM (sujet -> script -> montage, bout en bout) ; sinon
+    # repli sur le script par défaut et le montage reste prouvé (le niveau ne dépend pas du LLM).
+    door = os.environ.get("LLM_DOOR", "")
+    modele = os.environ.get("LLM_MODELE", "glm-5-3-uncensored")
+    appelant = os.environ.get("LLM_APPELANT", "manuel")
+    script, source = defaut, "defaut"
+    if door:
+        try:
+            genere = script_via_glm(door, modele, appelant, sujet)
+            if genere:
+                script, source = genere, "glm"
+        except Exception as e:  # noqa: BLE001 - porte indisponible : repli sur le script par défaut, montage quand même prouvé
+            print("script GLM indisponible (%s-%s), repli sur defaut" % (type(e).__name__, str(e)[:50]), file=sys.stderr)
+    print("SCRIPT_SOURCE=%s : %s" % (source, script[:80]))
     voix = os.environ.get("MPT_VOICE", "en-US-JennyNeural-Female")
     ffmpeg = os.environ.get("FFMPEG_BIN", "/usr/bin/ffmpeg")
     ffprobe = os.environ.get("FFPROBE_BIN", "/usr/bin/ffprobe")
