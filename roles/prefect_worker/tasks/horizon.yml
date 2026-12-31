@@ -3,7 +3,7 @@
 # Le flux horizon (files/horizon_veille.py) collecte toutes les 4 h les nouveautés IA sur RSSHub (module 337, EN SERVICE),
 # écarte les liens déjà vus, note chaque élément neuf (pertinence IA + fraîcheur), écrit etat/horizon_veille.json+.txt et
 # pousse la sonde Gatus horizon-veille (externe, déclarée par le rôle gatus_preuves, 56-modules) VERTE seulement si la
-# passe a au moins un élément nouveau. Aucun appel de LLM dans ce palier (fiche 336 de docs/SLO_MODULES.json).
+# passe a au moins un élément nouveau. Aucun appel de LLM dans ce palier (fiche 336 de SLO_MODULES.json).
 #
 # La tour seulement : RSSHub écoute en 127.0.0.1:1200 de la tour, et la mémoire des liens vus (etat/horizon_vus.json)
 # doit rester sur la même machine d'une passe à l'autre. Le flux est donc épinglé à la file « tour ». Pas de secret à

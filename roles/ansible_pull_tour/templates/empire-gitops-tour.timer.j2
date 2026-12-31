@@ -5,7 +5,7 @@ Description=Passage d'ansible-pull de la tour : un commit vert dans la minute, r
 [Timer]
 OnBootSec=5min
 OnUnitInactiveSec={{ ansible_pull_tour_verif }}
-AccuracySec=1min
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target

@@ -17,7 +17,7 @@ billets des fournisseurs) et puisse proposer des modules candidats au registre. 
   - Résumé : les éléments neufs, du mieux noté au moins bon, sont écrits en etat/horizon_veille.json et .txt (et en
     artefact Prefect « horizon-veille », lisible de toute machine). C'est le résumé de veille livré à Hermes.
   - Gatus : battement externe modules_horizon-veille (fenêtre morte 5 h) poussé VERT SEULEMENT si la passe a écrit son
-    résumé avec AU MOINS 1 élément nouveau ; sinon rouge tout de suite, avec la raison (fiche 336, docs/SLO_MODULES.json).
+    résumé avec AU MOINS 1 élément nouveau ; sinon rouge tout de suite, avec la raison (fiche 336, SLO_MODULES.json).
 
 Bornes de ce premier palier (honnêteté, pas de câblage) :
   - Résumé en langage naturel par GLM flash : PRÉVU, pas encore branché. La porte d'appelants (module 27, « liste de
