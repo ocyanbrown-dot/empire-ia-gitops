@@ -1,8 +1,10 @@
 # Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
 # alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 169.
-# Le travail d'agentgateway se mesure sur de vrais appels : la sonde Gatus transaction-glm fait un vrai appel GLM flash
-# par 127.0.0.1:5798 et vérifie la réponse 200. Tant que le quota de la semaine Ghost est épuisé (429), l'objectif est
-# raté : agentgateway est alors DÉGRADÉ, jamais EN SERVICE (charte, hors échelle).
+# La sonde Gatus transaction-glm fait un vrai appel GLM flash toutes les 30 min et vérifie la réponse 200. Tant que Ghost ne
+# répond pas 200 (quota épuisé 429, panne 503), l'objectif est raté : DÉGRADÉ, jamais EN SERVICE (charte, hors échelle).
+# Défaut connu (#706, 31/12 01:42Z) : la sonde en service appelle 127.0.0.1:5799, pas agentgateway (5798).
+# 31/12 (#975) : on lit l'état de la sonde, pas increase(...[30m]). La sonde passe toutes les 30 min : la fenêtre de 30 min
+# était vide juste avant chaque appel, l'alerte s'éteignait puis repartait comme nouvelle. Sonde absente = ILLISIBLE.
 version: prometheus/v1
 service: agentgateway
 labels:
@@ -10,13 +12,11 @@ labels:
 slos:
   - name: agentgateway-appels-glm
     objective: 99.0
-    description: Part des vrais appels GLM flash de la sonde transaction-glm qui reçoivent une réponse 200 par agentgateway.
+    description: Part du temps où le dernier vrai appel GLM flash de la sonde transaction-glm a reçu une réponse 200.
     sli:
-      events:
-        error_query: >-
-          sum(increase(gatus_results_total{name="transaction-glm",success="false"}[{{.window}}])) or vector(0)
-        total_query: >-
-          sum(increase(gatus_results_total{name="transaction-glm"}[{{.window}}])) > 0
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name="transaction-glm"}))[{{.window}}:1m])
     alerting:
       name: SloBudgetAgentgatewayAppelsGlm
       labels:
