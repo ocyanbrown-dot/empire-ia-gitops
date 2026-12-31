@@ -58,3 +58,69 @@ def test_ansible_pull_ne_se_rejoue_pas_pour_un_job():
     """roles_a_jouer.py vit dans un rôle : le nom du dossier écrit dans son code le faisait passer pour un lecteur."""
     texte = roles_a_jouer.texte_dossier(RACINE, "roles/ansible_pull")
     assert not roles_a_jouer.lit_job(texte, "nomad/jobs/canari-relance.nomad.hcl")
+
+
+def _depot(tmp_path):
+    """Petit dépôt Git jetable : renvoie (chemin, git, ecrire)."""
+    d = str(tmp_path)
+
+    def git(*a):
+        return subprocess.run(["git", "-C", d, "-c", "user.name=essai", "-c", "user.email=essai@local"] + list(a),
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def ecrire(chemin, texte):
+        f = tmp_path / chemin
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(texte, encoding="utf-8")
+
+    return d, git, ecrire
+
+
+def test_un_script_de_canari_repose_sa_variable(tmp_path):
+    """Faux « déployé » (31/12) : un commit qui ne touche QUE le script d'une sonde canari (roles/verite/files) doit
+
+    rejouer les tâches propres du play « Jobs Nomad » qui l'importent (jeton), pour re-poser la variable Nomad ;
+    sinon le job tourne l'ancien script. Avant le correctif : le play était sauté, la variable restait périmée."""
+    d, git, ecrire = _depot(tmp_path)
+    ecrire("roles/verite/files/libx_canari.py", "print('canari 128')\n")
+    ecrire("taches/libx_jeton.yml",
+           "---\n- name: libx, variable Nomad de la sonde posée seulement si elle a changé\n"
+           "  ansible.builtin.uri:\n    url: \"http://x:4646/v1/var/nomad/jobs/canari-libx\"\n    method: PUT\n"
+           "  vars:\n    libx_items:\n"
+           "      script: \"{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/libx_canari.py') }}\"\n"
+           "  delegate_to: localhost\n")
+    ecrire("site.yml",
+           "- name: Jobs Nomad\n  hosts: vps\n  tasks:\n"
+           "    - name: libx, script et jeton rangés dans la variable Nomad du job\n"
+           "      ansible.builtin.import_tasks: taches/libx_jeton.yml\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "avant")
+    avant = git("rev-parse", "HEAD")
+    ecrire("roles/verite/files/libx_canari.py", "print('canari 128')\n# ajustement\n")
+    git("commit", "-qam", "apres")
+    assert roles_a_jouer.roles_a_jouer(d, avant, "Jobs Nomad", []) == [roles_a_jouer.MARQUE_TACHES]
+
+
+def test_le_harnais_de_passage_n_est_pas_une_lecture(tmp_path):
+    """taches/passage_debut.yml LANCE roles_a_jouer.py (il le nomme) : s'il comptait comme une lecture du play, tout
+
+    play dépendrait de ce fichier-ci et serait rejoué dès qu'on le corrige. Il est exclu : toucher le seul
+    roles_a_jouer.py ne rejoue pas les tâches d'un play par le simple fait qu'il importe passage_debut."""
+    d, git, ecrire = _depot(tmp_path)
+    ecrire("roles/ansible_pull/files/roles_a_jouer.py", "print('gate')\n")
+    ecrire("taches/passage_debut.yml",
+           "---\n- name: Rôles de ce play que le commit touche\n  ansible.builtin.command:\n"
+           "    argv: \"{{ [ansible_playbook_python, playbook_dir ~ '/roles/ansible_pull/files/roles_a_jouer.py'] }}\"\n"
+           "  delegate_to: localhost\n")
+    ecrire("site.yml",
+           "- name: Jobs Nomad\n  hosts: vps\n  pre_tasks:\n"
+           "    - name: Ce commit touche-t-il ce play ?\n      ansible.builtin.import_tasks: taches/passage_debut.yml\n"
+           "  tasks:\n    - name: un vrai job\n      ansible.builtin.command: nomad job status\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "avant")
+    avant = git("rev-parse", "HEAD")
+    ecrire("roles/ansible_pull/files/roles_a_jouer.py", "print('gate')\n# corrigé\n")
+    git("commit", "-qam", "apres")
+    assert roles_a_jouer.roles_a_jouer(d, avant, "Jobs Nomad", []) == []
