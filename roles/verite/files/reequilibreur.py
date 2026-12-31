@@ -265,19 +265,25 @@ def arreter_alloc(base, alloc_id):
         return r.status
 
 
-def ecrire_metriques(chemin, ecart, actif, deplacements, candidat):
+def ecrire_metriques(chemin, ecart, actif, deplacements, candidat, spread_actif=1):
     if not chemin:
         return
     lignes = [
         "# HELP empire_reequilibreur_ecart_pct Écart de réservation CPU (points de %) entre nœud le plus et le moins chargé.",
         "# TYPE empire_reequilibreur_ecart_pct gauge",
         "empire_reequilibreur_ecart_pct %.1f" % ecart,
+        "# HELP empire_reequilibreur_spread_actif 1 si l'algorithme vivant de Nomad est spread, 0 sinon (binpack revenu).",
+        "# TYPE empire_reequilibreur_spread_actif gauge",
+        "empire_reequilibreur_spread_actif %d" % (1 if spread_actif else 0),
         "# HELP empire_reequilibreur_actif 1 si le module déplace réellement, 0 en observation.",
         "# TYPE empire_reequilibreur_actif gauge",
         "empire_reequilibreur_actif %d" % (1 if actif else 0),
         "# HELP empire_reequilibreur_deplacements Déplacements effectués à ce passage.",
         "# TYPE empire_reequilibreur_deplacements gauge",
         "empire_reequilibreur_deplacements %d" % deplacements,
+        "# HELP empire_reequilibreur_candidat_present 1 si une allocation déplaçable est bloquée sur un nœud chaud.",
+        "# TYPE empire_reequilibreur_candidat_present gauge",
+        "empire_reequilibreur_candidat_present %d" % (1 if candidat else 0),
         "# HELP empire_reequilibreur_passage_horodatage Dernier passage (epoch).",
         "# TYPE empire_reequilibreur_passage_horodatage gauge",
         "empire_reequilibreur_passage_horodatage %d" % int(time.time()),
@@ -288,10 +294,13 @@ def ecrire_metriques(chemin, ecart, actif, deplacements, candidat):
             "# TYPE empire_reequilibreur_candidat gauge",
             'empire_reequilibreur_candidat{job="%s",de="%s",vers="%s"} 1' % (candidat["job_id"], candidat["de"], candidat["vers"]),
         ]
-    tmp = chemin + ".tmp"
-    with open(tmp, "w") as f:
-        f.write("\n".join(lignes) + "\n")
-    os.replace(tmp, chemin)
+    # Sur place : le dossier du collecteur textfile appartient à root, seul le fichier est à l'utilisateur
+    # (même motif que delais.py) — impossible de créer un .tmp voisin dans un dossier root, donc pas de tmp+rename.
+    try:
+        with open(chemin, "w") as f:
+            f.write("\n".join(lignes) + "\n")
+    except OSError:
+        pass
 
 
 def charger_cooldown(chemin):
@@ -326,7 +335,7 @@ def main():
     algo = algorithme_vivant(base)
     if algo != "spread":
         print("[reequilibreur] algorithme vivant=%r != spread : rien à faire (le rééquilibrage suppose spread)." % algo)
-        ecrire_metriques(textfile, 0.0, actif, 0, None)
+        ecrire_metriques(textfile, 0.0, actif, 0, None, spread_actif=0)
         return 0
 
     maintenant = time.time()

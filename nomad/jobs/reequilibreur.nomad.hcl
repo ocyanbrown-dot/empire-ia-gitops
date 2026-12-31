@@ -67,6 +67,7 @@ job "reequilibreur" {
         REEQ_MARGE_CIBLE  = "10"    # le nœud d'accueil doit rester sous 90 % de réservation après l'accueil
         REEQ_COOLDOWN_S   = "3600"  # un même job pas redéplacé avant 1 h (anti-ballottage)
         REEQ_MIN_AGE_S    = "900"   # une alloc plus jeune que 15 min n'est pas touchée (laisser spread se stabiliser)
+        REEQ_TEXTFILE     = "/var/lib/prometheus/node-exporter/empire_reequilibreur.prom"  # jauges lues par node_exporter
         REEQ_ETAT         = "/home/godadmin/.cache/reequilibreur-cooldown.json"
         HOME              = "/tmp"
       }

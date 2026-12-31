@@ -209,3 +209,29 @@ def test_choisir_saute_alloc_trop_jeune():
     choix, raison = reeq.choisir_deplacement(noeuds, allocs, jobs, DENY,
                                              maintenant=1000.0, min_age_s=900)
     assert choix is None and "rentre" in raison
+
+
+# ---------------- ecrire_metriques (jauges lues par node_exporter) ----------------
+
+def test_metriques_contiennent_les_jauges(tmp_path):
+    p = tmp_path / "empire_reequilibreur.prom"
+    candidat = {"job_id": "web", "de": "tour", "vers": "portable"}
+    reeq.ecrire_metriques(str(p), 79.2, False, 0, candidat, spread_actif=1)
+    txt = p.read_text()
+    assert "empire_reequilibreur_ecart_pct 79.2" in txt
+    assert "empire_reequilibreur_spread_actif 1" in txt
+    assert "empire_reequilibreur_candidat_present 1" in txt
+    assert 'empire_reequilibreur_candidat{job="web",de="tour",vers="portable"} 1' in txt
+
+
+def test_metriques_spread_perdu_et_sans_candidat(tmp_path):
+    p = tmp_path / "x.prom"
+    reeq.ecrire_metriques(str(p), 0.0, False, 0, None, spread_actif=0)
+    txt = p.read_text()
+    assert "empire_reequilibreur_spread_actif 0" in txt
+    assert "empire_reequilibreur_candidat_present 0" in txt
+    assert "empire_reequilibreur_candidat{" not in txt  # pas de série étiquetée sans candidat
+
+
+def test_metriques_chemin_vide_ne_fait_rien():
+    reeq.ecrire_metriques("", 10.0, False, 0, None)  # ne doit pas lever
