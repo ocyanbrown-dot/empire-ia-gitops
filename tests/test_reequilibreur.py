@@ -14,6 +14,13 @@ _spec.loader.exec_module(reeq)
 DENY = ["claude-rc", "agentgateway", "traefik", "hermes", "glm", "porte-litellm"]
 
 
+def test_allocations_demande_les_ressources():
+    """Anti-régression : sans ?resources=true, /v1/allocations n'inclut pas AllocatedResources, donc chaque cpu
+    vaudrait 0, la réservation de chaque nœud serait 0 et le module croirait le cluster toujours équilibré (no-op)."""
+    import inspect
+    assert "/v1/allocations?resources=true" in inspect.getsource(reeq.lire_etat_cluster)
+
+
 def _service(jid, contraintes=None, volumes=False, **extra):
     j = {"id": jid, "type": "service", "contraintes": contraintes or [], "volumes": volumes}
     j.update(extra)   # ephemere_collant / en_deploiement / count_incoherent / count_desire

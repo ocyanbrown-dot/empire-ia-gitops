@@ -184,7 +184,9 @@ def lire_etat_cluster(base, maintenant=None):
         })
     maintenant = maintenant if maintenant is not None else time.time()
     running_par_job = {}
-    alloc_list = _api(base, "/v1/allocations")
+    # resources=true est OBLIGATOIRE : sans lui, la liste /v1/allocations n'inclut PAS AllocatedResources,
+    # donc chaque cpu vaudrait 0 et le module croirait le cluster toujours équilibré (no-op silencieux).
+    alloc_list = _api(base, "/v1/allocations?resources=true")
     for stub in alloc_list:
         if stub.get("ClientStatus") != "running":
             continue
