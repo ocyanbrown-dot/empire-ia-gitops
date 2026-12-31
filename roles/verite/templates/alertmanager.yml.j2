@@ -69,6 +69,11 @@ route:
         # un appel de modèle (#724). Il part encore sur ntfy par la dernière route (continue de la route générale).
         - matchers: ['alertname="AucuneAvanceeVaArriver"']
           receiver: silence
+        # Préavis du CPU du VPS (prévision à 30 min, VPS encore sous 55 %) : même traitement. Il réveillait Hermes, dont la
+        # passerelle est le plus gros service du VPS pendant ces montées (#17). Un vrai dépassement réveille toujours
+        # Hermes par la page SloBudgetEauVpsSous55.
+        - matchers: ['alertname="EauVpsVaDepasser55"']
+          receiver: silence
         # Ticket CPU du VPS : cause suivie (#254, #17), en feu tant que la fenêtre de 6 h garde les pointes. Il repartait
         # avec chaque alerte nouvelle (#724). La page (brûlure rapide) reste dans le groupe commun. À retirer une fois réparé.
         - matchers: ['alertname="SloBudgetEauVpsSous55"', 'severity="ticket"']
