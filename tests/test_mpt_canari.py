@@ -88,19 +88,19 @@ def test_tache_terminee_entree_invalide():
 def test_extraire_depuis_url_absolue():
     m = _module()
     t = {"videos": ["http://10.0.0.1:8080/tasks/abc/final-1.mp4"]}
-    assert m.extraire_chemin_video(t) == "tasks/abc/final-1.mp4"
+    assert m.extraire_chemin_video(t) == "abc/final-1.mp4"
 
 
 def test_extraire_depuis_chemin_relatif():
     m = _module()
     t = {"videos": ["/tasks/abc/final-1.mp4"]}
-    assert m.extraire_chemin_video(t) == "tasks/abc/final-1.mp4"
+    assert m.extraire_chemin_video(t) == "abc/final-1.mp4"
 
 
 def test_extraire_combined_si_pas_de_videos():
     m = _module()
     t = {"combined_videos": ["tasks/abc/combined-1.mp4"]}
-    assert m.extraire_chemin_video(t) == "tasks/abc/combined-1.mp4"
+    assert m.extraire_chemin_video(t) == "abc/combined-1.mp4"
 
 
 def test_extraire_rien_si_absent():

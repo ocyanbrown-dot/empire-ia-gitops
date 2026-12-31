@@ -83,6 +83,19 @@ def lit_job(texte, f):
     return False
 
 
+def texte_taches(d, texte_play):
+    """Texte des tâches propres du play (tasks:) et des fichiers taches/ qu'elles importent, sans commentaires."""
+    m = re.search(r"^  tasks:.*?(?=^  [a-z_]+:|\Z)", texte_play, re.M | re.S)
+    if not m:
+        return ""
+    morceaux = [m.group(0)]
+    for f in re.findall(r"(?:import|include)_tasks:\s*[\"']?(taches/[A-Za-z0-9_./-]+)", m.group(0)):
+        if os.path.exists(os.path.join(d, f)):
+            with open(os.path.join(d, f), encoding="utf-8") as fh:
+                morceaux.append("\n".join(l for l in fh.read().splitlines() if not l.lstrip().startswith("#")))
+    return "\n".join(morceaux)
+
+
 def sections_plays(lignes):
     """Numéro de ligne (1..n) -> nom du play de site.yml qui la contient ('' avant le premier play)."""
     noms, courant = [""], ""
@@ -137,6 +150,7 @@ def roles_a_jouer(d, p, play, roles, echec=()):
     texte_play = "\n".join(re.sub(r"\s+#\s.*$", "", l) for i, l in enumerate(lignes_site, 1)
                            if section[i] == play and not l.lstrip().startswith("#"))
     textes = {r: texte_dossier(d, "roles/" + r) for r in roles}
+    taches_play = texte_taches(d, texte_play)
     vars_txt = texte_dossier(d, "group_vars") + "\n" + texte_dossier(d, "host_vars")
     touches, tout = set(r for r in echec if r in roles), False
 
@@ -201,6 +215,11 @@ def roles_a_jouer(d, p, play, roles, echec=()):
             for r2 in roles:
                 if r2 != r and motif.search(textes[r2]):
                     touches.add(r2)
+            # 31/12 (#980) : les tâches propres du play « Jobs Nomad » posent le script d'un canari rangé dans un rôle
+            # (taches/mpt_canari_jeton.yml lit roles/verite/files/mpt_canari.py, noté « playbook_dir ~ '/roles/... »).
+            # Seuls les rôles étaient relus : le correctif était dit appliqué et l'ancien script tournait encore.
+            if re.search(r"(?<![A-Za-z0-9_.-])" + re.escape(f) + r"(?![A-Za-z0-9_./-])", taches_play):
+                tout = True
         else:
             chemin_lu(f)
     if tout:

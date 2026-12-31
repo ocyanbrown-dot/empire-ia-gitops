@@ -52,10 +52,10 @@ def tache_terminee(task):
 
 
 def extraire_chemin_video(task):
-    """Chemin relatif 'tasks/<id>/final-1.mp4' tiré de la réponse de tâche, ou None.
+    """Chemin relatif '<id>/final-1.mp4' tiré de la réponse de tâche, ou None.
 
-    L'URI peut être http(s)://.../tasks/... (endpoint configuré) ou /tasks/... (relatif) : on garde la partie
-    'tasks/...', ce que /download attend."""
+    L'URI peut être http(s)://.../tasks/... (endpoint configuré) ou /tasks/... (relatif) : on garde ce qui
+    suit 'tasks/' : /download part déjà du dossier tasks (31/12 : 404 avec 'tasks/', 200 sans)."""
     if not isinstance(task, dict):
         return None
     for cle in ("videos", "combined_videos"):
@@ -63,7 +63,7 @@ def extraire_chemin_video(task):
         if isinstance(v, list) and v and isinstance(v[0], str) and v[0].strip():
             uri = v[0].strip()
             i = uri.find("tasks/")
-            return uri[i:] if i >= 0 else uri.lstrip("/")
+            return uri[i + len("tasks/"):] if i >= 0 else uri.lstrip("/")
     return None
 
 
