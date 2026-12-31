@@ -82,8 +82,8 @@ job "canari-redisvl" {
       }
 
       resources {
-        cpu    = 500
-        memory = 1024
+        cpu    = 150
+        memory = 512
       }
 
       logs {
