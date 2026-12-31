@@ -87,6 +87,22 @@ job "rsshub" {
         CACHE_TYPE        = "memory"
       }
 
+      # Jeton GitHub : lève la limite anonyme de l'API GitHub pour les routes /github de RSSHub (tendances, releases,
+      # issues) lues par Horizon. Déposé HORS dépôt, dans la variable Nomad « nomad/jobs/rsshub » (clé github_token) par
+      # l'UI Nomad — jamais commité. Garde nomadVarExists : tant que la variable est absente ou vide, RSSHub démarre sans
+      # jeton (limite anonyme) sans casser le rendu du template. change_mode=restart : dès que le jeton est collé, la
+      # tâche redémarre et l'API GitHub est authentifiée.
+      template {
+        destination = "secrets/github.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        {{- if nomadVarExists "nomad/jobs/rsshub" }}{{ with nomadVar "nomad/jobs/rsshub" }}
+        GITHUB_ACCESS_TOKEN={{ .github_token }}
+        {{- end }}{{ end }}
+        EOT
+      }
+
       resources {
         cpu        = 250
         memory     = 256
