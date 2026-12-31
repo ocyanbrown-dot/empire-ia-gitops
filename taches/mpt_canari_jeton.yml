@@ -1,14 +1,17 @@
 ---
-# Module 173 MoneyPrinterTurbo, sonde de travail canari (nomad/jobs/canari-montage-mpt.nomad.hcl) : script de la sonde et
-# jeton Gatus du battement canari-montage-mpt, rangés dans la variable Nomad « nomad/jobs/canari-montage-mpt » que seul ce
-# job lit. Le gabarit d'un job ne lit aucun fichier de l'hôte (hashicorp/nomad #11902) ; le jeton est lu sur le VPS, jamais
-# dans Git, jamais affiché. Importé par le play « Jobs Nomad » (VPS) avant le plan des jobs. Posé seulement s'il diffère.
-- name: montage-mpt, jeton Gatus lu sur le VPS là où les lots le trouvent (jamais affiché)
+# Module 173 Montage MPT, canari de bout en bout (nomad/jobs/canari-montage-mpt.nomad.hcl) : son SCRIPT de sonde et le
+# jeton Gatus du battement modules_canari-montage-mpt, rangés dans la variable Nomad « nomad/jobs/canari-montage-mpt » que
+# seul ce job lit (le gabarit d'un job Nomad ne lit aucun fichier de l'hôte, hashicorp/nomad #11902 : tout passe par sa
+# variable). Le jeton est lu sur le VPS là où les lots le trouvent (~/.config/empire/gatus.env, jamais dans Git, jamais
+# affiché). Posé seulement s'il a changé. Importé par le play « Jobs Nomad » (VPS), comme les autres canaris. Sans cette
+# tâche (#173 était le seul canari à ne pas en avoir), le script n'avait AUCUNE source GitOps : il ne vivait dans la
+# variable que posé à la main, donc non reproductible. Même modèle que taches/gatus_fonctions.yml (script + jeton).
+- name: Montage MPT, jeton Gatus du canari lu sur le VPS (jamais affiché)
   ansible.builtin.shell: |
     set -o pipefail
-    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+    for f in {{ ansible_facts.env.HOME }}/.config/empire/gatus.env {{ ansible_facts.env.HOME }}/.config/empire/passage-gatus.env; do
       [ -f "$f" ] || continue
-      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      v=$(grep -hE '^(export )?(EMPIRE_)?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
       [ -n "$v" ] && { echo "$v"; exit 0; }
     done
     exit 0
@@ -18,9 +21,9 @@
   changed_when: false
   check_mode: false
   no_log: true
-  tags: [mpt_canari]
+  tags: [molecule-notest]
 
-- name: montage-mpt, variable Nomad actuelle de la sonde (API officielle /v1/var)
+- name: Montage MPT, variable Nomad du canari actuelle (API officielle /v1/var)
   ansible.builtin.uri:
     url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-montage-mpt"
     status_code: [200, 404]
@@ -30,9 +33,9 @@
   register: mpt_canari_var
   failed_when: false
   no_log: true
-  tags: [mpt_canari]
+  tags: [molecule-notest]
 
-- name: montage-mpt, variable Nomad de la sonde posée seulement si elle a changé (script + jeton Gatus)
+- name: Montage MPT, variable Nomad du canari posée seulement si elle a changé (script + jeton Gatus)
   ansible.builtin.uri:
     url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-montage-mpt"
     method: PUT
@@ -46,13 +49,13 @@
   vars:
     mpt_canari_items:
       script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/mpt_canari.py') }}"
-      GATUS_TOKEN: "{{ mpt_canari_jeton.stdout | default('') }}"
+      GATUS_TOKEN: "{{ mpt_canari_jeton.stdout | default('') | trim }}"
   delegate_to: localhost
   register: mpt_canari_pose
   changed_when: true
   no_log: true
   when:
     - not ansible_check_mode
-    - mpt_canari_jeton.stdout | default('') | length > 0
+    - mpt_canari_jeton.stdout | default('') | trim | length > 0
     - (mpt_canari_var.json | default({}, true)).Items | default({}) != mpt_canari_items
-  tags: [mpt_canari]
+  tags: [molecule-notest]

@@ -1022,6 +1022,10 @@
     - name: uv, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_uv_prefect_jeton.yml
 
+    # Module 173 Montage MPT : script de la sonde canari ET jeton Gatus dans sa variable Nomad (taches/mpt_canari_jeton.yml).
+    - name: Montage MPT, script et jeton Gatus du canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/mpt_canari_jeton.yml
+
     # Module 337 RSSHub : script de la sonde cadencée et jeton Gatus dans sa variable Nomad (taches/rsshub_flux_jeton.yml).
     - name: RSSHub, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/rsshub_flux_jeton.yml
