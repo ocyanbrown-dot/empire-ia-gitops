@@ -156,3 +156,8 @@ external-endpoints:
   # heure de Toronto). success=true seulement si un clip de clics synthetise a 128 BPM est mesure au bon tempo
   # (128 +- 2) par librosa.beat.beat_track ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
   - {name: canari-librosa, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 338, changedetection.io (veille des pages de nouveautés sans flux) : battement du job Nomad
+  # changedetection-releve (toutes les 6 h, heure de Toronto). success=true seulement si les 4 pages suivies (Z.ai,
+  # OpenAI, Anthropic, NousResearch) ont été relues depuis moins de 7 h et SANS erreur ; sinon rouge tout de suite avec
+  # la raison. 7 h sans battement = rouge.
+  - {name: changedetection-releve, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}

@@ -1030,6 +1030,10 @@
     - name: RSSHub, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/rsshub_flux_jeton.yml
 
+    # Module 338 changedetection.io : script de la sonde cadencée et jeton Gatus dans sa variable Nomad (taches/changedetection_releve_jeton.yml).
+    - name: Changedetection, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/changedetection_releve_jeton.yml
+
     # Module 278 Scrapling : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/scrapling_canari_jeton.yml).
     - name: Scrapling, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
