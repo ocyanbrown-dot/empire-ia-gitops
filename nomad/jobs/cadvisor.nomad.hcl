@@ -24,10 +24,10 @@
 
 locals {
   # renovate: datasource=docker depName=ghcr.io/google/cadvisor
-  cadvisor_image = "0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916"
+  cadvisor_image = "0.62.0@sha256:9147ad910480c9e00cc47cd5519b9477de2e91c643faa9f85f1226cb3a23d8f3"
   # renovate: datasource=github-releases depName=google/cadvisor extractVersion=^v(?<version>.+)$
   cadvisor_version = "0.62.0"
-  # Somme SHA-256 de cadvisor-v0.62.0-linux-amd64, lue le 31/12 dans l'API des releases GitHub (champ digest)
+  # Somme SHA-256 de cadvisor-v0.62.0-linux-amd64, calculée le 31/12 22:30Z sur le fichier de la release officielle
   # (la release ne publie pas de fichier de sommes à part) ; cadvisor_sha256_version dit pour quelle version.
   cadvisor_sha256_version = "0.62.0"
   cadvisor_sha256         = "3c955ab8eb96acd1bb047feaa1c59481e140c027520b718e2a7c9610e308263f"
