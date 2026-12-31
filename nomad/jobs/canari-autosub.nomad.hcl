@@ -81,7 +81,9 @@ job "canari-autosub" {
       }
 
       resources {
-        cpu    = 1000
+        # Réservation (pas plafond : aucun cpu_hard_limit, la tâche peut dépasser). La transcription tiny int8 d'un
+        # extrait de 11 s dure ~1,5 s ; 500 suffit et place sur la tour saturée (réservation), comme canari-librosa.
+        cpu    = 500
         memory = 1024
       }
 
