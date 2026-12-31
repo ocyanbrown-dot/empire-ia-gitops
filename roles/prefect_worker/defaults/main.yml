@@ -87,3 +87,14 @@ prefect_bertopic_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('10
 prefect_horizon_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"
 prefect_horizon_rsshub_url: "http://127.0.0.1:1200"
 prefect_horizon_routes: "/hackernews,/hackernews/best,/hackernews/ask,/hackernews/show"
+# Registre 51, semantic-router (aurelio-labs/semantic-router, Apache-2.0 ; FOCUS point 1) : flux routeur-semantique, tri
+# des demandes par le sens toutes les 15 min, file tour (tasks/semrouter.yml). Installé avec Prefect par « uv tool
+# install --with semantic-router », tour seulement (prefect_semrouter_ici : le flux y est épinglé). Installation légère :
+# ni torch ni sentence-transformers (les vecteurs viennent de la porte d'embeddings, nomic-embed-text). Aucun appel de LLM.
+# renovate: datasource=pypi depName=semantic-router
+prefect_semrouter_version: "1.6.0"
+prefect_semrouter_ici: "{{ inventory_hostname == 'tour' }}"
+# Gatus par le maillage du VPS (relais maillage_serve), comme BERTopic et Horizon. Porte d'embeddings (groupe
+# embed-router de porte-litellm) en 100.64.0.1:4001, API OpenAI : l'URL porte /v1 (attendue par OpenAIEncoder).
+prefect_semrouter_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"
+prefect_semrouter_embed_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:4001/v1"

@@ -2521,7 +2521,7 @@
    "cle_sonde": "semantic-router",
    "type": "événementiel",
    "objectif": "100 % des phrases canari classées sur la bonne route.",
-   "sli_requete": "sonde à poser : canari-routeur-semantique ; envoie 5 phrases canari de route connue au routeur et compte les bonnes routes",
+   "sli_requete": "canari-routeur-semantique : 5 phrases canari de route connue envoyées au routeur sémantique, les bonnes routes comptées (objectif 100 %)",
    "slo_seuil": "5 sur 5 bonnes routes à chaque passage",
    "fenetre": "30 min glissantes",
    "verificateur": "Gatus, sonde externe canari-routeur-semantique",
@@ -2533,7 +2533,7 @@
    "mission": "semantic-router fait X = chaque demande reçoit la route attendue.",
    "question_live": "La dernière série de phrases canari (moins de 30 min) est-elle classée sur les routes attendues ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, bibliothèque aurelio-labs/semantic-router, encodeur de phrases, Gatus",
+   "depend_de": "tour, pool Prefect eau, porte d'embeddings (nomic-embed-text, module 195, 100.64.0.1:4001), bibliothèque aurelio-labs/semantic-router, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -2549,7 +2549,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-routeur-semantique"
+     "sloth": [
+      [
+       "routeur-semantique",
+       "routeur-semantique-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"}[1h]) == 1))",

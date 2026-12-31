@@ -70,10 +70,12 @@
   ansible.builtin.command: >-
     {{ uv_binaire }} tool install --force prefect=={{ prefect_version }} --with paramiko=={{ paramiko_version }}
     {% if prefect_bertopic_ici | bool %}--with bertopic=={{ prefect_bertopic_version }} --excludes {{ prefect_bertopic_fichier_exclus }}{% endif %}
+    {% if prefect_semrouter_ici | bool %}--with semantic-router=={{ prefect_semrouter_version }}{% endif %}
   when: >-
     prefect_version | string not in (prefect_version_lue.stdout | default(''))
     or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
     or (prefect_bertopic_ici | bool and ('bertopic==' ~ prefect_bertopic_version) not in (prefect_version_lue.stdout | default('')))
+    or (prefect_semrouter_ici | bool and ('semantic-router==' ~ prefect_semrouter_version) not in (prefect_version_lue.stdout | default('')))
   changed_when: true
 
 - name: Version de Prefect relue après installation
@@ -92,6 +94,7 @@
       - prefect_version | string in (prefect_version_relue.stdout | default(''))
       - ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default(''))
       - not (prefect_bertopic_ici | bool) or ('bertopic==' ~ prefect_bertopic_version) in (prefect_version_relue.stdout | default(''))
+      - not (prefect_semrouter_ici | bool) or ('semantic-router==' ~ prefect_semrouter_version) in (prefect_version_relue.stdout | default(''))
     fail_msg: "Prefect pas en {{ prefect_version }} après installation : {{ prefect_version_relue.stderr | default('') | truncate(200) }}"
   when: not ansible_check_mode
 
@@ -101,10 +104,13 @@
       (prefect_version | string in (prefect_version_relue.stdout | default(''))
        and ('paramiko==' ~ paramiko_version) in (prefect_version_relue.stdout | default(''))
        and (not (prefect_bertopic_ici | bool)
-            or ('bertopic==' ~ prefect_bertopic_version) in (prefect_version_relue.stdout | default(''))))
+            or ('bertopic==' ~ prefect_bertopic_version) in (prefect_version_relue.stdout | default('')))
+       and (not (prefect_semrouter_ici | bool)
+            or ('semantic-router==' ~ prefect_semrouter_version) in (prefect_version_relue.stdout | default(''))))
       or prefect_version | string not in (prefect_version_lue.stdout | default(''))
       or ('paramiko==' ~ paramiko_version) not in (prefect_version_lue.stdout | default(''))
       or (prefect_bertopic_ici | bool and ('bertopic==' ~ prefect_bertopic_version) not in (prefect_version_lue.stdout | default('')))
+      or (prefect_semrouter_ici | bool and ('semantic-router==' ~ prefect_semrouter_version) not in (prefect_version_lue.stdout | default('')))
     success_msg: "Prefect déjà à la version déclarée, ou installation prévue au passage réel"
     fail_msg: "Prefect pas à la version déclarée et aucune installation prévue"
   when: ansible_check_mode
@@ -399,3 +405,8 @@
 # Registre 336, Horizon (FOCUS point 1) : flux horizon de veille IA sur RSSHub, file tour (tasks/horizon.yml).
 - name: Horizon, veille IA en direct sur RSSHub (tasks/horizon.yml)
   ansible.builtin.import_tasks: horizon.yml
+
+# Registre 51, semantic-router (FOCUS point 1) : flux routeur-semantique, tri des demandes par le sens, file tour
+# (tasks/semrouter.yml). Encodeur nomic-embed-text via la porte d'embeddings, aucun appel de LLM.
+- name: Semantic-router, tri des demandes par le sens (tasks/semrouter.yml)
+  ansible.builtin.import_tasks: semrouter.yml

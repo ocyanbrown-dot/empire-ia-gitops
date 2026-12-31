@@ -170,3 +170,8 @@ external-endpoints:
   # roles/prefect_worker). success=true seulement si la passe a collecté sur RSSHub au moins un élément NOUVEAU (jamais vu),
   # noté et écrit dans le résumé etat/horizon_veille.json ; sinon rouge tout de suite avec la raison. 5 h sans battement = rouge.
   - {name: horizon-veille, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 5h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 51, semantic-router (tri des demandes par le sens) : battement du flux Prefect routeur-semantique (pool eau,
+  # file tour, toutes les 15 min, roles/prefect_worker). success=true seulement si les 5 phrases canari de route connue
+  # sont classées sur la bonne route (100 %) par le routeur sémantique (nomic-embed-text, sans LLM) ; sinon rouge tout de
+  # suite avec la raison. 35 min sans battement = rouge (fenêtre morte > cadence 15 min).
+  - {name: canari-routeur-semantique, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 35m}, alerts: [{type: custom, failure-threshold: 1}]}

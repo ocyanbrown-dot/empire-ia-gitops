@@ -1,0 +1,57 @@
+---
+# Registre 51, semantic-router (aurelio-labs/semantic-router, 1.6.0 ; décidé par Ocyan) : FOCUS point 1. Le flux
+# routeur-semantique (files/routeur_semantique.py) construit toutes les 15 min un routeur sémantique dont l'encodeur de
+# phrases est nomic-embed-text servi par la porte d'embeddings (100.64.0.1:4001), classe 5 phrases canari de route
+# connue, écrit etat/routeur_semantique.json et pousse la sonde Gatus canari-routeur-semantique (externe, déclarée par
+# le rôle gatus_preuves, 56-modules) VERTE seulement si les 5 sont sur la bonne route. Aucun appel de LLM (fiche 51).
+#
+# La tour seulement : semantic-router n'est installé que dans le Python du worker Prefect de la tour (tasks/main.yml,
+# « uv tool install --with semantic-router », prefect_semrouter_ici), et le flux y est épinglé (file « tour »). Pas de
+# secret à poser : le jeton Gatus est déjà dans l'environnement du worker (variable Nomad posée par BERTopic), et le
+# flux n'appelle que la porte d'embeddings (sans LLM) et Gatus.
+
+- name: Semantic-router, flux routeur-semantique à côté du canari (la tour le déploie)
+  ansible.builtin.copy:
+    src: routeur_semantique.py
+    dest: "{{ prefect_canari_dossier }}/routeur_semantique.py"
+    mode: "0755"
+  when: inventory_hostname == 'tour'
+
+- name: Semantic-router, essai du flux sans réseau ni la bibliothèque
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", routeur_semantique.py, --tester]
+    chdir: "{{ prefect_canari_dossier }}"
+  register: prefect_semrouter_essai
+  changed_when: false
+  failed_when: prefect_semrouter_essai.rc != 0 or 'ROUTEUR_OK' not in prefect_semrouter_essai.stdout
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+# Niveau INSTALLÉ prouvé sur la machine : la version figée de semantic-router s'importe dans le Python de Prefect.
+- name: Semantic-router, version importée dans le Python de Prefect
+  ansible.builtin.command:
+    argv:
+      - "{{ prefect_canari_python.stdout }}"
+      - -c
+      - "import semantic_router; print(semantic_router.__version__)"
+  register: prefect_semrouter_import
+  changed_when: false
+  failed_when: >-
+    prefect_semrouter_import.rc != 0
+    or not prefect_semrouter_import.stdout.startswith(prefect_semrouter_version)
+  when: inventory_hostname == 'tour' and prefect_semrouter_ici | bool and not ansible_check_mode
+
+- name: Semantic-router, déploiement sur la file tour (toutes les 15 min, première exécution tout de suite)
+  ansible.builtin.command:
+    # Adresses données au worker par les variables du déploiement : Gatus et la porte d'embeddings par le maillage (VPS).
+    # Le jeton Gatus vient de l'environnement du worker, jamais d'une variable ici. AUCUN appel de LLM.
+    argv: ["{{ prefect_canari_python.stdout }}", routeur_semantique.py, --deployer-nomad, --pool, "{{ prefect_pool }}",
+           --gatus, "{{ prefect_semrouter_gatus_url }}", --embed, "{{ prefect_semrouter_embed_url }}"]
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  register: prefect_semrouter_deploi
+  changed_when: false
+  failed_when: prefect_semrouter_deploi.rc != 0 or 'ROUTEUR_NOMAD' not in prefect_semrouter_deploi.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200
