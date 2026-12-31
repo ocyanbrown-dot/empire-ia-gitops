@@ -284,6 +284,19 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations: {summary: "node_exporter de {{ '{{' }} $labels.machine {{ '}}' }} ne répond plus depuis 5 min."}
+      # [Ocyan 30/12] Un appareil du cluster qui disparaît (éteint, débranché, réseau coupé) doit PAGER. MachineMuette
+      # ci-dessus ne voit que les cibles statiques (job node = tour, VPS) et le seul cas up==0 (cible encore découverte
+      # mais muette). Un client Nomad éteint QUITTE la découverte : sa série up{job="nomad"} disparaît, donc up==0 ne se
+      # déclenche jamais — c'est ainsi que le portable4 est resté éteint 2 jours sans la moindre alerte. On compare donc
+      # l'ensemble des membres vus ces 2 derniers jours (max_over_time) à ceux présents maintenant : tout membre connu
+      # mais absent page, nommé. Il se réarme seul dès que l'appareil revient (série up présente -> retiré par unless).
+      - alert: AppareilDisparu
+        expr: >-
+          count by (instance) (max_over_time(up{job="nomad"}[2d]))
+          unless count by (instance) (up{job="nomad"})
+        for: 10m
+        labels: {severity: page}
+        annotations: {summary: "Appareil disparu : {{ '{{' }} $labels.instance {{ '}}' }} était un membre du cluster Nomad ces 2 derniers jours et ne répond plus (ni découvert, ni mesuré) depuis 10 min — éteint, débranché ou réseau coupé."}
       # Fiche 355 (format natif de Sloth) : nombre de fichiers slo/*.yaml du dépôt au moment du passage. Gatus slo-sloth-specs compare ce
       # nombre aux services Sloth chargés dans Prometheus (sloth_slo_info) : un objectif écrit mais pas chargé = rouge.
       - record: empire:slo_fichiers:total
