@@ -77,8 +77,10 @@ job "canari-librosa" {
         args    = ["-u", "local/librosa_canari.py"]
       }
 
+      # 31/12 : 500 MHz ne tenaient plus sur la tour (138 à 488 libres), le passage de 17:41Z restait en file. Part
+      # réservée, pas un plafond : le calcul dure quelques secondes et peut la dépasser (3294 MHz relevés).
       resources {
-        cpu    = 500
+        cpu    = 100
         memory = 1024
       }
 
