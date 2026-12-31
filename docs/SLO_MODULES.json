@@ -12726,7 +12726,7 @@
    "cle_sonde": "changedetection-io",
    "type": "cadencé",
    "objectif": "Les 4 pages suivies relues sans erreur toutes les 6 h.",
-   "sli_requete": "sonde à poser : changedetection-releve : API de changedetection.io sur la tour (liste des pages suivies) : last_checked de moins de 7 h et aucune erreur pour Z.ai, OpenAI, Anthropic et NousResearch",
+   "sli_requete": "changedetection-releve (job Nomad cadencé toutes les 6 h, tour) : pilote l'API v1 de changedetection.io (127.0.0.1:5338, jeton auto-généré lu dans le datastore monté en lecture seule) — s'assure que les 4 pages de nouveautés suivies sont surveillées, force leur relecture, et ne pousse vert que si les 4 ont été relues depuis moins de 7 h ET sans erreur ; sinon rouge avec la raison. Z.ai et NousResearch n'ayant pas de page « news » propre, on suit leur page d'organisation Hugging Face (zai-org ; sorties de modèles, rendu serveur stable) ; OpenAI (openai.com/news) et Anthropic (anthropic.com/news) ont une vraie page de nouveautés.",
    "slo_seuil": "4 pages sur 4 relues en moins de 7 h, 0 erreur",
    "fenetre": "7 h glissantes",
    "verificateur": "Gatus, sonde externe changedetection-releve (lit l'API de changedetection.io)",
@@ -12754,7 +12754,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"changedetection-releve\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par changedetection-releve"
+     "sloth": [
+      [
+       "changedetection",
+       "changedetection-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"

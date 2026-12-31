@@ -1,0 +1,59 @@
+---
+# Module 338 changedetection.io, sonde de travail cadencée (nomad/jobs/changedetection-releve.nomad.hcl) : script de la
+# sonde et jeton Gatus du battement modules_changedetection-releve, rangés dans la variable Nomad
+# « nomad/jobs/changedetection-releve » que seul ce job lit. Le gabarit d'un job ne lit aucun fichier de l'hôte
+# (hashicorp/nomad #11902) ; le jeton est lu sur le VPS, jamais dans Git, jamais affiché. Importé par le play « Jobs
+# Nomad » (VPS) avant le plan des jobs. Posé seulement s'il diffère.
+- name: Changedetection, jeton Gatus lu sur le VPS là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: changedetection_releve_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [changedetection_releve]
+
+- name: Changedetection, variable Nomad actuelle de la sonde (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/changedetection-releve"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: changedetection_releve_var
+  failed_when: false
+  no_log: true
+  tags: [changedetection_releve]
+
+- name: Changedetection, variable Nomad de la sonde posée seulement si elle a changé (script + jeton Gatus)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/changedetection-releve"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/changedetection-releve
+      Items: "{{ changedetection_releve_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    changedetection_releve_items:
+      script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/changedetection_releve.py') }}"
+      GATUS_TOKEN: "{{ changedetection_releve_jeton.stdout | default('') }}"
+  delegate_to: localhost
+  register: changedetection_releve_pose
+  changed_when: true
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - changedetection_releve_jeton.stdout | default('') | length > 0
+    - (changedetection_releve_var.json | default({}, true)).Items | default({}) != changedetection_releve_items
+  tags: [changedetection_releve]
