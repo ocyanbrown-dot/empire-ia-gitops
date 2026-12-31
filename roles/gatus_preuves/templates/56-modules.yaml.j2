@@ -152,3 +152,7 @@ external-endpoints:
   # heure de Toronto). success=true seulement si un sujet rend un court VERTICAL fini (ffprobe : video 9:16 +
   # audio + duree reelle) ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
   - {name: canari-montage-mpt, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 180, librosa (analyse audio, tempo des montages) : battement du job Nomad canari-librosa (toutes les 6 h,
+  # heure de Toronto). success=true seulement si un clip de clics synthetise a 128 BPM est mesure au bon tempo
+  # (128 +- 2) par librosa.beat.beat_track ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
+  - {name: canari-librosa, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}

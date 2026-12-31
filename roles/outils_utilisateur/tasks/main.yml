@@ -49,7 +49,7 @@
   register: outils_venv_ok
   changed_when: false
   failed_when: false
-  when: scrapling_ici | bool
+  when: scrapling_ici | bool or librosa_ici | bool
 
 - name: Scrapling attend le paquet python3-venv (ligne sudo), rien d'installé pour l'instant
   ansible.builtin.debug:
@@ -68,3 +68,12 @@
     virtualenv: "{{ scrapling_venv }}"
     virtualenv_command: python3 -m venv
   when: scrapling_ici | bool and outils_venv_ok.rc == 0
+
+# librosa : analyse audio (tempo des montages, module 180, sonde canari-librosa). Venv dédié sur la tour ; soundfile
+# (lecture/écriture audio) et numpy/scipy/numba sont tirés comme dépendances de librosa, aucun paquet système requis.
+- name: Librosa dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "librosa=={{ librosa_version }}"
+    virtualenv: "{{ librosa_venv }}"
+    virtualenv_command: python3 -m venv
+  when: librosa_ici | bool and outils_venv_ok.rc == 0

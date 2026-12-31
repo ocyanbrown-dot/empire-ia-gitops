@@ -52,6 +52,12 @@ outils_binaires:
 scrapling_version: "0.5.4"
 scrapling_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/scrapling"
 scrapling_ici: false
+# librosa (librosa/librosa, PyPI librosa 0.11.0) : analyse audio, dont le tempo des montages (module 180) ; sur la
+# tour (venv lourd : numpy/scipy/numba/soundfile). Remplaçant officiel de la pièce maison tempo_librosa*.
+# renovate: datasource=pypi depName=librosa
+librosa_version: "0.11.0"
+librosa_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/librosa"
+librosa_ici: false
 # markdownify : requis par Scrapling page.markdown() (module 278, sonde canari-scrapling). Absent des extras [fetchers].
 # renovate: datasource=pypi depName=markdownify
 markdownify_version: "1.2.4"
