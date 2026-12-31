@@ -150,10 +150,18 @@ def televerser(base, chemin):
     return j["data"]["file"]
 
 
-def demander_montage(base, sujet, voix, materiau):
-    """POST /videos (source local, sujet réel) ; renvoie le task_id."""
+def demander_montage(base, sujet, voix, materiau, script=""):
+    """POST /videos (source local) ; renvoie le task_id.
+
+    Un video_script non vide est le scénario FOURNI : MoneyPrinterTurbo saute alors l'étape
+    d'écriture par LLM et passe direct à la voix (TTS Edge), aux sous-titres et à l'assemblage
+    ffmpeg. C'est le vrai chemin de production de la machine UGC (le script vient de l'analyse
+    d'une source virale, pas du LLM générique) et ça rend le canari indépendant de la passerelle
+    LLM, qui n'est pas joignable hors du VPS. video_subject reste fourni pour les métadonnées.
+    """
     payload = {
         "video_subject": sujet,
+        "video_script": script,
         "video_language": "en",
         "video_source": "local",
         "video_materials": [{"provider": "local", "url": materiau}],
@@ -203,14 +211,14 @@ def sonder(ffprobe, chemin):
     return parts[0] or "0", parts[1] or "0", (a.strip() == "audio"), (d or "0")
 
 
-def executer(base, sujet, voix, ffmpeg, ffprobe, travail="/tmp/mpt_canari"):
+def executer(base, sujet, voix, ffmpeg, ffprobe, script="", travail="/tmp/mpt_canari"):
     """Déroule le vrai métier et renvoie (ok, raison). Tout est appelé en effet ; les décisions sont pures."""
     os.makedirs(travail, exist_ok=True)
     clip = os.path.join(travail, "source-%s.mp4" % uuid.uuid4().hex[:8])
     rendu = os.path.join(travail, "rendu-%s.mp4" % uuid.uuid4().hex[:8])
     synth_clip(ffmpeg, clip)
     materiau = televerser(base, clip)
-    task_id = demander_montage(base, sujet, voix, materiau)
+    task_id = demander_montage(base, sujet, voix, materiau, script)
     tache, echoue = attendre(base, task_id)
     if echoue:
         raison = tache.get("error") or tache.get("error_key") or "montage en echec/expire (progress=%s, state=%s)" % (
@@ -229,6 +237,11 @@ def executer(base, sujet, voix, ffmpeg, ffprobe, travail="/tmp/mpt_canari"):
 def main():
     nomad_addr = os.environ.get("NOMAD_ADDR", "http://100.64.0.2:4646")
     sujet = os.environ.get("MPT_SUJET", "Three quick reasons morning sunlight boosts your energy")
+    script = os.environ.get(
+        "MPT_SCRIPT",
+        "Morning sunlight sets your body clock. It lifts your mood and your energy for hours. "
+        "Step outside for ten minutes today and feel the difference.",
+    )
     voix = os.environ.get("MPT_VOICE", "en-US-JennyNeural-Female")
     ffmpeg = os.environ.get("FFMPEG_BIN", "/usr/bin/ffmpeg")
     ffprobe = os.environ.get("FFPROBE_BIN", "/usr/bin/ffprobe")
@@ -237,7 +250,7 @@ def main():
     token = os.environ.get("GATUS_TOKEN", "")
     try:
         base = resoudre_base(nomad_addr)
-        ok, raison = executer(base, sujet, voix, ffmpeg, ffprobe)
+        ok, raison = executer(base, sujet, voix, ffmpeg, ffprobe, script)
     except Exception as e:  # noqa: BLE001 - toute panne (service, réseau, ffmpeg, parsing) = sonde rouge, avec la raison
         ok, raison = False, "%s-%s" % (type(e).__name__, str(e)[:60])
     print("MPT_CANARI %s : %s" % ("OK" if ok else "ECHEC", raison))

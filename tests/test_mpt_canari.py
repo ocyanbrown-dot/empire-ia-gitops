@@ -108,3 +108,39 @@ def test_extraire_rien_si_absent():
     assert m.extraire_chemin_video({"videos": []}) is None
     assert m.extraire_chemin_video({}) is None
     assert m.extraire_chemin_video(None) is None
+
+
+# ---- demander_montage : scénario FOURNI (video_script) qui saute le LLM ----
+# La passerelle LLM n'est pas joignable hors du VPS (agentgateway lié à 127.0.0.1:5798) ; le vrai
+# métier de montage (voix TTS + sous-titres + assemblage ffmpeg -> court vertical) se prouve avec un
+# script FOURNI. video_script non vide fait sauter l'écriture par LLM côté MoneyPrinterTurbo.
+
+def _capture_payload(m):
+    import json as _j
+    vu = {}
+
+    def faux_http(url, method="GET", data=None, headers=None, timeout=60):
+        vu["url"] = url
+        vu["payload"] = _j.loads(data.decode()) if data else {}
+        return 200, b'{"data": {"task_id": "t-canari"}}'
+
+    m._http = faux_http
+    return vu
+
+
+def test_demander_montage_fournit_le_script():
+    m = _module()
+    vu = _capture_payload(m)
+    tid = m.demander_montage("http://svc/api/v1", "sujet reel", "en-US-JennyNeural-Female",
+                             "mat.mp4", "Phrase une. Phrase deux.")
+    assert tid == "t-canari"
+    assert vu["payload"]["video_script"] == "Phrase une. Phrase deux."
+    assert vu["payload"]["video_subject"] == "sujet reel"
+    assert vu["payload"]["video_source"] == "local"
+
+
+def test_demander_montage_script_vide_par_defaut():
+    m = _module()
+    vu = _capture_payload(m)
+    m.demander_montage("http://svc/api/v1", "sujet", "voix", "mat.mp4")
+    assert vu["payload"]["video_script"] == ""
