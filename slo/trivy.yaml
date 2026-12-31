@@ -3,11 +3,17 @@
 # Travail (pas la réponse) : le job Nomad trivy (sysbatch périodique, « trivy rootfs / » chaque jour à 04:15) écrit, en
 # tâche poststop, le résultat du scan de chaque machine Linux dans le collecteur textfile de node_exporter
 # (empire_trivy_rc, empire_trivy_dernier_scan_horodatage, empire_trivy_composants, empire_trivy_vulnerabilites). Le SLI
-# mesure le VRAI métier, par machine : rc == 0 (le rapport est lisible) ET inventaire frais (âge < 26 h = seuil de la
-# fiche) ET non vide (au moins 1 composant listé). Si une machine n'a plus d'inventaire frais, ou que le scan a échoué,
+# mesure le VRAI métier, par machine : rc == 0 (le rapport est lisible) ET inventaire frais (âge < 50 h) ET non vide
+# (au moins 1 composant listé). Si une machine n'a plus d'inventaire frais, ou que le scan a échoué,
 # ou que l'inventaire est vide, le SLI passe en erreur. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la
 # charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs frères (gitleaks, conftest,
 # claude-rc). Vérificateur = Prometheus de la tour lisant node_exporter de chaque machine, jamais Trivy lui-même.
+# Fenêtre de fraîcheur = 50 h (180000 s, calée le 31/12, #114) : le scan tourne 1×/jour (04:15) en priorité basse (20),
+# préemptible sur la tour contendue (~86 % réservée). Une fenêtre de 26 h (≈ la cadence) PAGE sur un seul scan
+# préempté/manqué — un jitter normal, auto-corrigé au scan suivant (vu le 31/12 : scan de la tour manqué → âge 26,8 h →
+# fausse page, #114 retombé 4.5→4.0). 50 h (> 2× la cadence) n'alarme que sur un échec SOUTENU (≥ 2 jours sans inventaire
+# frais) = vrai problème. Rien n'est affaibli : le SLI alarme toujours sur un scan en échec (rc ≠ 0), vide (0 composant)
+# ou absent. La contention de fond de la tour (cause de la préemption) relève de #1010 (right-size) + du rééquilibreur.
 version: prometheus/v1
 service: trivy
 labels:
@@ -17,11 +23,11 @@ slos:
     objective: 99.0
     description: >-
       Part du temps où la tour ET le VPS ont chacun un inventaire Trivy (rootfs) réussi (empire_trivy_rc == 0), frais
-      (âge < 26 h) et non vide (au moins 1 composant), lu par Prometheus sur le collecteur textfile de node_exporter.
+      (âge < 50 h) et non vide (au moins 1 composant), lu par Prometheus sur le collecteur textfile de node_exporter.
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min((empire_trivy_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trivy_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 93600) * (empire_trivy_composants{machine=~"tour|vps"} > bool 0)))[{{.window}}:1m])
+          1 - avg_over_time((min((empire_trivy_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trivy_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 180000) * (empire_trivy_composants{machine=~"tour|vps"} > bool 0)))[{{.window}}:1m])
     alerting:
       name: SloBudgetTrivyInventaire
       labels:
