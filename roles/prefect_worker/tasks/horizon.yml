@@ -1,0 +1,44 @@
+---
+# Registre 336, Horizon (veille IA en direct ; Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure ») : FOCUS point 1.
+# Le flux horizon (files/horizon_veille.py) collecte toutes les 4 h les nouveautés IA sur RSSHub (module 337, EN SERVICE),
+# écarte les liens déjà vus, note chaque élément neuf (pertinence IA + fraîcheur), écrit etat/horizon_veille.json+.txt et
+# pousse la sonde Gatus horizon-veille (externe, déclarée par le rôle gatus_preuves, 56-modules) VERTE seulement si la
+# passe a au moins un élément nouveau. Aucun appel de LLM dans ce palier (fiche 336 de docs/SLO_MODULES.json).
+#
+# La tour seulement : RSSHub écoute en 127.0.0.1:1200 de la tour, et la mémoire des liens vus (etat/horizon_vus.json)
+# doit rester sur la même machine d'une passe à l'autre. Le flux est donc épinglé à la file « tour ». Pas de secret à
+# poser : le jeton Gatus est déjà dans l'environnement du worker (variable Nomad nomad/jobs/prefect-worker/linux/prefect,
+# posée par BERTopic), et le flux n'appelle rien d'autre que RSSHub (anonyme) et Gatus.
+
+- name: Horizon, flux horizon à côté du canari (la tour le déploie)
+  ansible.builtin.copy:
+    src: horizon_veille.py
+    dest: "{{ prefect_canari_dossier }}/horizon_veille.py"
+    mode: "0755"
+  when: inventory_hostname == 'tour'
+
+- name: Horizon, essai du flux sans serveur ni réseau
+  ansible.builtin.command:
+    argv: ["{{ prefect_canari_python.stdout }}", horizon_veille.py, --tester]
+    chdir: "{{ prefect_canari_dossier }}"
+  register: prefect_horizon_essai
+  changed_when: false
+  failed_when: prefect_horizon_essai.rc != 0 or 'HORIZON_OK' not in prefect_horizon_essai.stdout
+  when: inventory_hostname == 'tour' and not ansible_check_mode
+
+- name: Horizon, déploiement sur la file tour (toutes les 4 h, première exécution tout de suite)
+  ansible.builtin.command:
+    # Adresses données au worker par les variables du déploiement : Gatus par le maillage (VPS), RSSHub en 127.0.0.1 de
+    # la tour (le flux y est épinglé). Le jeton Gatus vient de l'environnement du worker, jamais d'une variable ici.
+    argv: ["{{ prefect_canari_python.stdout }}", horizon_veille.py, --deployer-nomad, --pool, "{{ prefect_pool }}",
+           --gatus, "{{ prefect_horizon_gatus_url }}", --rsshub, "{{ prefect_horizon_rsshub_url }}",
+           --routes, "{{ prefect_horizon_routes }}"]
+    chdir: "{{ prefect_canari_dossier }}"
+  environment:
+    PREFECT_API_URL: "{{ prefect_api_url }}"
+  register: prefect_horizon_deploi
+  changed_when: false
+  failed_when: prefect_horizon_deploi.rc != 0 or 'HORIZON_NOMAD' not in prefect_horizon_deploi.stdout
+  when: >-
+    not ansible_check_mode and inventory_hostname == 'tour'
+    and prefect_canari_serveur.status | default(0) == 200
