@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 286 (RedisVL
+# SemanticCache, cache par le sens). Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail
+# nommée par la fiche (canari-redisvl) vérifie le RÉSULTAT (une reformulation serrée servie par le cache sous le seuil de
+# distance, un hors-sujet rejeté, 0 appel de modèle) ; erreur = part du temps où cette sonde est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: redisvl
+labels:
+  proprietaire: ocyan
+slos:
+  - name: redisvl-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 286 est vérifié vert par Gatus (canari-redisvl) : une question de même sens
+      qu'une question déjà posée est servie par le cache RedisVL (reformulation serrée sous le seuil de distance 0.25),
+      la bonne réponse est rendue, un hors-sujet est rejeté, et aucun appel de modèle n'est fait.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"canari-redisvl"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRedisvlTravail
+      labels:
+        objectif: redisvl
+      annotations:
+        summary: 'SLO RedisVL : le travail du module 286 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

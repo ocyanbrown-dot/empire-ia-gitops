@@ -52,3 +52,4 @@ roles/verite/files/mpt_canari.py
 roles/verite/files/librosa_canari.py
 roles/verite/files/changedetection_releve.py
 roles/verite/files/autosub_canari.py
+roles/verite/files/redisvl_canari.py

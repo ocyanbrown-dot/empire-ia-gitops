@@ -10685,20 +10685,20 @@
    "decision": "décidé",
    "cle_sonde": "redisvl",
    "type": "garde",
-   "objectif": "Une question presque identique à une question déjà posée est servie par le cache par le sens, sans appel au modèle, et le canari horaire reformulé est servi par le cache.",
-   "sli_requete": "sonde à poser : litellm-cache-sens : battement poussé seulement si, sur deux envois au proxy du même canari reformulé, le 2e revient avec l'en-tête x-litellm-cache-key, sans nouvel appel compté chez agentgateway",
-   "slo_seuil": ">= 1 canari reformulé servi par le cache par 70 min",
-   "fenetre": "70 min glissantes",
-   "verificateur": "Gatus, sonde externe litellm-cache-sens (battement 70 min)",
-   "canari": "le même petit appel envoyé deux fois chaque heure avec une formulation différente ; le 2e doit venir du cache par le sens",
+   "objectif": "Une question presque identique à une question déjà posée est servie par le cache par le sens, sans appel au modèle, et le canari régulier reformulé est servi par le cache.",
+   "sli_requete": "canari-redisvl : une question connue rangée dans le cache RedisVL (SemanticCache), puis la question exacte revient du cache, une reformulation serrée est servie la même réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de modèle) et un hors-sujet est rejeté (objectif : les trois justes)",
+   "slo_seuil": "les 3 sondes justes à chaque passage : question exacte servie, reformulation servie sous 0.25, hors-sujet rejeté",
+   "fenetre": "2 h glissantes",
+   "verificateur": "Gatus, sonde externe canari-redisvl",
+   "canari": "toutes les 30 min : une question rangée dans le cache, puis exact / reformulation serrée / hors-sujet vérifiés ; la reformulation doit être servie par le sens, sans appel de modèle",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Ne plus payer un appel de modèle pour une question déjà posée autrement (Ocyan 19/12 07:35Z : « Le cache par le sens de LiteLLM. Il reconnaît une question déjà posée. C'est nice »).",
-   "mission": "RedisVL fait X = une question de même sens qu'une question déjà posée est servie depuis Redis par le proxy LiteLLM, sans appeler le modèle.",
-   "question_live": "Le canari reformulé de la dernière heure a-t-il été servi par le cache par le sens, sans appel au modèle ?",
+   "mission": "RedisVL fait X = une question de même sens qu'une question déjà posée est servie depuis Redis (SemanticCache), sans appeler le modèle.",
+   "question_live": "La dernière passe canari (moins de 2 h) a-t-elle servi la reformulation par le cache par le sens, sans appel de modèle ?",
    "proprietaire": "Ocyan",
-   "depend_de": "proxy LiteLLM du VPS (ligne 52), Redis avec le moteur de recherche (Redis 8), modèle d'embedding déclaré dans model_list (nomic-embed-text de la tour), Gatus",
+   "depend_de": "tour, Redis à soi avec le moteur de recherche (redis:8 RediSearch, nomad/jobs/redis-cache, 100.64.0.2:6399), porte d'embeddings (nomic-embed-text, module 195, 100.64.0.1:4001), bibliothèque redis/redis-vl-python, Gatus",
    "sonde_canari": "",
    "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
    "comparaison_marche": {
@@ -10727,22 +10727,29 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-sens\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-redisvl\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-cache-sens"
+     "sloth": [
+      [
+       "redisvl",
+       "redisvl-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari reformulé chaque heure, servi par le cache par le sens"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-redisvl\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
