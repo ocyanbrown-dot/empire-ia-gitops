@@ -74,13 +74,17 @@ autosub_ici: false
 # Modèle Whisper tiny de Systran (CTranslate2), licence MIT, 4 fichiers figés par leur somme SHA-256 (relevé le 31/12 sur
 # huggingface.co/Systran/faster-whisper-tiny ; preprocessor_config.json n'existe pas pour ce modèle). Téléchargés une
 # fois, vérifiés, jamais commités (comme outils_binaires). preprocessor absent : faster-whisper le déduit de config.json.
-autosub_modele_base: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main"
+# Chaque URL complète pointe un fichier réel (…/resolve/main/<fichier>) : la base nue /resolve/main renvoie 404.
 autosub_modele:
   - fichier: model.bin
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/model.bin"
     sha256: "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1"
   - fichier: config.json
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/config.json"
     sha256: "a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8"
   - fichier: tokenizer.json
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/tokenizer.json"
     sha256: "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
   - fichier: vocabulary.txt
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/vocabulary.txt"
     sha256: "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
