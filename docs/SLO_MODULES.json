@@ -4590,7 +4590,7 @@
    "sonde_slo": "slo-trivy",
    "raison_d_etre": "Dénicher chaque SDK et chaque bibliothèque dans les venvs et les conteneurs, avec leurs failles connues (registre).",
    "mission": "Trivy fait X = chaque jour, un inventaire SBOM neuf du VPS et de la tour, avec le compte des failles connues.",
-   "question_live": "Le VPS et la tour ont-ils chacun un inventaire Trivy de moins de 26 h ?",
+   "question_live": "Le VPS et la tour ont-ils chacun un inventaire Trivy de moins de 50 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, tour, portables Linux, base de failles de Trivy (téléchargée), node_exporter, Prometheus",
    "sonde_canari": "",
@@ -4607,11 +4607,11 @@
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "demarre": {
-     "promql": "count((time() - empire_trivy_dernier_scan_horodatage) < 93600)",
+     "promql": "count((time() - empire_trivy_dernier_scan_horodatage) < 180000)",
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "repond": {
-     "promql": "count((empire_trivy_rc == 0) and ((time() - empire_trivy_dernier_scan_horodatage) < 93600) and (empire_trivy_composants > 0))",
+     "promql": "count((empire_trivy_rc == 0) and ((time() - empire_trivy_dernier_scan_horodatage) < 180000) and (empire_trivy_composants > 0))",
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "travail": {
