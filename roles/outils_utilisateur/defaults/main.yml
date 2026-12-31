@@ -26,6 +26,13 @@ restic_sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
 yt_dlp_version: "2026.12.12"
 yt_dlp_sha256_version: "2026.12.12"   # somme du binaire autonome « yt-dlp » (SHA2-256SUMS de la version 2026.12.12)
 yt_dlp_sha256: "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
+# OpenSSF Scorecard (ossf/scorecard, binaire officiel « scorecard ») : note la posture de chaîne d'approvisionnement d'un
+# dépôt (workflows dangereux, dépendances épinglées, permissions de jeton, licence…). Installé dans ~/.local/bin, somme
+# officielle vérifiée. Étiquettes avec préfixe « v » (v5.7.0) -> extractVersion. Module 154, sonde canari-scorecard.
+# renovate: datasource=github-releases depName=ossf/scorecard extractVersion=^v(?<version>.+)$
+scorecard_version: "5.7.0"
+scorecard_sha256_version: "5.7.0"   # somme de scorecard_5.7.0_linux_amd64.tar.gz (scorecard_checksums.txt officiel)
+scorecard_sha256: "3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3"
 outils_binaires:
   - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
     version: "{{ trufflehog_version }}"
@@ -47,6 +54,11 @@ outils_binaires:
     url: "https://github.com/yt-dlp/yt-dlp/releases/download/{{ yt_dlp_version }}/yt-dlp"
     sha256: "{{ yt_dlp_sha256 }}"
     format: bin
+  - nom: scorecard           # ossf/scorecard, note de posture de chaîne d'approvisionnement d'un dépôt (module 154)
+    version: "{{ scorecard_version }}"
+    url: "https://github.com/ossf/scorecard/releases/download/v{{ scorecard_version }}/scorecard_{{ scorecard_version }}_linux_amd64.tar.gz"
+    sha256: "{{ scorecard_sha256 }}"
+    format: tgz
 # Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
 # renovate: datasource=pypi depName=scrapling
 scrapling_version: "0.5.4"
