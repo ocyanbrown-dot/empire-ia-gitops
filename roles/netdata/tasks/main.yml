@@ -183,6 +183,9 @@
     status_code: [200, 404]
     timeout: 15
   register: nd_job
+  until: (nd_job.status | default(0)) in [200, 404]
+  retries: 5
+  delay: 5
   check_mode: false
   failed_when: false
   when: nd_enfant | bool
@@ -216,6 +219,8 @@
     - nd_enfant | bool
     - (nd_job_sert.status | default(0)) == 200
 
+# API Nomad illisible (ni 200 ni 404) : on ne sait rien du job, l'unité ne bouge pas. Le 30/12 23:52Z, une lecture ratée a
+# relancé l'unité du VPS à côté du conteneur en marche (docs/erreurs_connues/netdata.md).
 - name: Le job netdata ne sert pas ici, l'unité reprend (réessai au prochain passage qui rejoue ce rôle)
   ansible.builtin.systemd_service:
     name: netdata.service
@@ -225,4 +230,5 @@
   when:
     - not ansible_check_mode
     - nd_enfant | bool
+    - (nd_job.status | default(0)) in [200, 404]
     - (nd_job_sert.status | default(0)) != 200

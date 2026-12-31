@@ -26,3 +26,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
 | 19/12 15:40Z | ancienne unité netdata.service encore mesurée par cAdvisor (0,023 cœur, 15:10Z à 15:40Z) à côté du conteneur Nomad en marche depuis 14:28Z | le rôle n'attend le conteneur que 2 min avant de relancer l'unité, et le passage root ne rejoue un rôle inchangé que toutes les 6 h | attente portée à 15 min ; garde de classe bascule_attente (docs/CAPA.md), tests/test_bascule_attente.py |
+| 30/12 23:52Z | netdata.service relancée sur le VPS à côté du conteneur Nomad en marche depuis 5 h 36 (alerte ServiceHorsNomad) | la lecture du job sur l'API Nomad a raté, l'attente du conteneur a été sautée, et le rôle a pris « pas lu » pour « ne sert pas » | lecture réessayée 5 fois ; l'unité ne reprend que si l'API a répondu 200 ou 404 ; tests/test_netdata_api_illisible.py |
