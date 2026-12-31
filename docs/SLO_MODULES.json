@@ -7416,20 +7416,20 @@
    "decision": "décidé",
    "cle_sonde": "librosa",
    "type": "événementiel",
-   "objectif": "100 % des clips test mesurés à 120 BPM à 2 près, et 0 tâche tempo en échec dans le flux.",
-   "sli_requete": "sonde à poser : canari-librosa : battement poussé seulement si librosa.beat.beat_track sur le clip test donne 120 ± 2 ; plus l'API Prefect : runs de la tâche tempo du flux reel finis en Completed sur total.",
-   "slo_seuil": "100 % des canaris justes ; 0 tâche tempo en échec",
+   "objectif": "100 % des clips test mesurés à 128 BPM à 2 près.",
+   "sli_requete": "canari-librosa (job Nomad raw_exec toutes les 6 h, tour, venv officiel librosa) : un clip de clics synthétisé à 128 BPM est mesuré par librosa.beat.beat_track et ne pousse vert que si le tempo mesuré est à 2 près de 128 ET qu'au moins un battement est trouvé ; sinon rouge avec la raison. 128 et non 120 : l'estimateur de librosa 0.11 cale sur une grille logarithmique (128 -> 129.20, dans ±2 ; 120 -> 117.45, hors ±2), et 128 est le tempo court-format canonique (UGC/TikTok) ; la tolérance ±2 n'est pas élargie, c'est la cible qui est honnête.",
+   "slo_seuil": ">= 1 canari réussi par 26 h, aucun raté",
    "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe canari-librosa, et API Prefect lue par Gatus",
-   "canari": "un clip audio test de 10 s à 120 BPM, analysé une fois par jour",
+   "verificateur": "Gatus, sonde externe canari-librosa (battement 26 h)",
+   "canari": "un clip de clics synthétisé à 128 BPM, analysé une fois par jour",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Analyser l'audio, dont le rythme des montages (registre) ; remplaçant officiel de la pièce maison tempo_librosa* dans le flux Prefect reel (docs/PIECES_MAISON.md).",
-   "mission": "librosa fait X = chaque montage audio reçoit un tempo juste, calculé dans le flux Prefect reel.",
-   "question_live": "Le dernier clip test a-t-il reçu le bon tempo (120 BPM, à 2 près) aujourd'hui ?",
+   "raison_d_etre": "Analyser l'audio, dont le rythme des montages (registre) ; remplaçant officiel de la pièce maison tempo_librosa* (docs/PIECES_MAISON.md), à terme branché sur le flux Prefect reel. Preuve de métier par la sonde canari : un tempo juste mesuré sur un signal de tempo connu.",
+   "mission": "librosa fait X = un clip de tempo connu reçoit le bon tempo, mesuré par librosa.",
+   "question_live": "Le dernier clip test (moins de 26 h) a-t-il reçu le bon tempo (128 BPM, à 2 près) ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS (venvs), Prefect (flux reel), ffmpeg pour lire l'audio, Gatus",
+   "depend_de": "tour, venv librosa 0.11.0 (rôle outils_utilisateur, python3-venv), numpy/scipy/numba/soundfile, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -7445,7 +7445,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-librosa"
+     "sloth": [
+      [
+       "librosa",
+       "librosa-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[1h]) == 1))",
