@@ -7468,11 +7468,11 @@
    "cle_sonde": "auto-subtitle",
    "type": "événementiel",
    "objectif": "100 % des vidéos reçues ont des sous-titres non vides, et le canari réussit chaque jour.",
-   "sli_requete": "sonde à poser : sous-titres-canari : passe un extrait audio connu dans auto-subtitle (venv autosub du VPS) et vérifie que le .srt produit contient la phrase témoin",
+   "sli_requete": "sous-titres-canari (job Nomad raw_exec toutes les 6 h, tour, venv officiel autosub : faster-whisper tiny int8) : un extrait audio à parole connue (fixture 16 kHz mono, domaine public) est transcrit par Whisper et ne pousse vert que si la transcription contient la phrase témoin (« ask not what your country ») ET qu'au moins un segment porte un horodatage (start < end) ; sinon rouge avec la raison. Modèle Whisper tiny et fixture posés hors-ligne (local_files_only, sommes figées) ; fixture lue en bibliothèque standard wave, aucun ffmpeg.",
    "slo_seuil": "canari vert 1 fois par 26 h ; 0 vidéo sans sous-titres",
    "fenetre": "26 h glissantes",
    "verificateur": "Gatus, sonde externe sous-titres-canari",
-   "canari": "une fois par jour, un extrait de 10 s avec une phrase témoin connue : le .srt doit contenir cette phrase",
+   "canari": "toutes les 6 h, un extrait audio à parole connue (domaine public, 16 kHz) : la transcription doit contenir la phrase témoin et au moins un segment horodaté",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -7480,7 +7480,7 @@
    "mission": "auto-subtitle fait X = chaque vidéo reçue ressort avec un fichier de sous-titres non vide, qui contient les mots dits.",
    "question_live": "Le dernier extrait canari a-t-il reçu ses sous-titres justes dans les dernières 26 h ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS (vole, venv autosub), modèle Whisper utilisé par auto-subtitle, FFmpeg, Gatus",
+   "depend_de": "tour, venv autosub (faster-whisper tiny int8, rôle outils_utilisateur, python3-venv), modèle Whisper tiny local, fixture audio 16 kHz, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -7496,7 +7496,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par sous-titres-canari"
+     "sloth": [
+      [
+       "auto-subtitle",
+       "auto-subtitle-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[1h]) == 1))",

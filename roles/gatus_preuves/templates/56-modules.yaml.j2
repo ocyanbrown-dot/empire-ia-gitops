@@ -161,3 +161,8 @@ external-endpoints:
   # OpenAI, Anthropic, NousResearch) ont été relues depuis moins de 7 h et SANS erreur ; sinon rouge tout de suite avec
   # la raison. 7 h sans battement = rouge.
   - {name: changedetection-releve, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 181, auto-subtitle (sous-titres automatiques via Whisper) : battement du job Nomad canari-autosub (toutes les
+  # 6 h, heure de Toronto). success=true seulement si un extrait audio à parole connue (fixture 16 kHz, domaine public)
+  # est transcrit par faster-whisper tiny en segments HORODATÉS dont le texte contient la phrase témoin ; sinon rouge tout
+  # de suite avec la raison. Fenêtre 26 h (fiche) : 26 h sans battement = rouge.
+  - {name: sous-titres-canari, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
