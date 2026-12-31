@@ -10,10 +10,16 @@ Service `nomad/jobs/montage-mpt.nomad.hcl` + sonde `nomad/jobs/canari-montage-mp
   recopie l'exemple que si le fichier est absent : comme il est monté, elle garde le nôtre. `listen_port` vient de
   `NOMAD_PORT_api` (port dynamique) — ne pas coder un port en dur.
 
-- **LLM.** `llm_provider=openai`, `openai_base_url` = passerelle (nomadVar `nomad/jobs`, 100.64.0.1:5798/v1), clé =
-  jeton signé `NOMAD_TOKEN_passerelle`, modèle `glm-flash`. Si le script n'est pas généré (tâche en échec « failed to
-  generate video script »), vérifier que la passerelle répond à `glm-flash` sur `/v1/chat/completions` depuis le nœud
-  où tourne l'alloc (service non épinglé : il peut être sur n'importe quel nœud).
+- **LLM (écriture du script) = optionnel, et NON joignable hors du VPS (31/12).** `llm_provider=openai`,
+  `openai_base_url` = passerelle (nomadVar `nomad/jobs`, 100.64.0.1:5798/v1), clé = `NOMAD_TOKEN_passerelle`, modèle
+  `glm-flash`. MAIS agentgateway n'écoute que sur `127.0.0.1:5798` du VPS : aucun autre nœud ne le joint par le maillage
+  (testé : tour et portable_linux → connexion refusée). La porte LiteLLM de maillage `100.64.0.1:4000` répond mais
+  réserve `glm-flash` à une liste blanche « ghost » (403 « appelant hors de la liste de ghost ») et GLM renvoie 503.
+  C'est la couche de routage LLM de Hermes + un incident GLM, PAS un bug du module — d'où « failed to generate video
+  script » quand on laissait le LLM écrire. **Correctif : le canari FOURNIT le script** (`video_script`, env
+  `MPT_SCRIPT`) → MoneyPrinterTurbo saute le LLM et prouve le vrai montage (voix + sous-titres + assemblage). Le front
+  « sujet → script » s'allumera tout seul quand la passerelle sera joignable hors VPS et le module ajouté à la liste
+  « ghost » (lot Hermes). Un canari rouge n'est donc plus causé par le LLM.
 
 - **Edge-TTS.** Voix gratuite sans clé, mais exige une sortie HTTPS vers Microsoft. Pas de voix = vérifier l'egress du
   nœud.
