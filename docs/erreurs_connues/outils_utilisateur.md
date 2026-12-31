@@ -19,3 +19,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 31/12 | ansible-pull en code 2 sur le VPS : « The checksum … did not match » (trufflehog 3.101.0) | Renovate (#140) a monté trufflehog_version sans trufflehog_sha256 ; la CI ne joue pas tests/test_renovate_couverture.py quand seuls des .yml ou .hcl changent | somme officielle relue ; test_somme_figee_suit_sa_version existe, à brancher en CI |

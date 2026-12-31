@@ -66,8 +66,8 @@ trufflehog_version_portable: "3.101.0"
 trufflehog_portable_depot: "https://github.com/trufflesecurity/trufflehog"
 trufflehog_portable_archive: >-
   {{ trufflehog_portable_depot }}/releases/download/v{{ trufflehog_version_portable }}/trufflehog_{{ trufflehog_version_portable }}_windows_amd64.tar.gz
-trufflehog_portable_sha256_version: "3.100.1"   # version que prouve la somme ci-dessous (tests/test_renovate_couverture.py)
-trufflehog_portable_sha256: "c09bf4660d3d38adb270932bb5cd58ee572867b315cf70dccfe3d217654016ea"
+trufflehog_portable_sha256_version: "3.101.0"   # version que prouve la somme ci-dessous (tests/test_renovate_couverture.py)
+trufflehog_portable_sha256: "e14480f3e45136492a464129217e9551bc656ae56fdca553b237b1cc6a09fbdd"
 # TruffleHog clone avec git ; le portable n'en a pas : MinGit (git-for-windows/git, archive officielle portable, sans
 # installeur). Somme SHA-256 calculée le 18/12 sur l'archive officielle de la version.
 # renovate: datasource=github-releases depName=git-for-windows/git extractVersion=^v(?<version>\d+\.\d+\.\d+)\.windows\.1$
