@@ -129,6 +129,9 @@ job "vllm-sr" {
       env {
         # Cache Hugging Face dans le disque gardé de l'allocation (ephemeral_disk sticky).
         HF_HUB_CACHE = "${NOMAD_ALLOC_DIR}/data/hf"
+        # Le runtime géré par le routeur ne lit pas HF_HUB_CACHE : l'image règle son cache sur /app/models/model-runtime,
+        # dans un VOLUME anonyme laissé sur le disque à chaque remplacement (1,5 Go, panne connue 7, issue #826).
+        VLLM_SRUN_CACHE_DIR = "${NOMAD_ALLOC_DIR}/data/hf"
       }
 
       # Configuration v0.5 du routeur, validée par le CLI officiel (vllm-sr config validate 0.5.0).
