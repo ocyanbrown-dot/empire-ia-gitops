@@ -58,6 +58,13 @@ scrapling_ici: false
 librosa_version: "0.11.0"
 librosa_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/librosa"
 librosa_ici: false
+# RedisVL (redis/redis-vl-python, PyPI redisvl 0.35.0) : moteur du cache PAR LE SENS (SemanticCache, module 286) ; sur la
+# tour (venv : redis/numpy/pydantic tirés comme dépendances, aucun paquet système). Prouvé sur python3.14 (SemanticCache
+# et CustomVectorizer importent, numpy 2.6 tourne sur l'Ivy Bridge de la tour). Redis à soi : nomad/jobs/redis-cache.
+# renovate: datasource=pypi depName=redisvl
+redisvl_version: "0.35.0"
+redisvl_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/redisvl"
+redisvl_ici: false
 # markdownify : requis par Scrapling page.markdown() (module 278, sonde canari-scrapling). Absent des extras [fetchers].
 # renovate: datasource=pypi depName=markdownify
 markdownify_version: "1.2.4"

@@ -175,3 +175,8 @@ external-endpoints:
   # sont classées sur la bonne route (100 %) par le routeur sémantique (nomic-embed-text, sans LLM) ; sinon rouge tout de
   # suite avec la raison. 35 min sans battement = rouge (fenêtre morte > cadence 15 min).
   - {name: canari-routeur-semantique, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 35m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 286, RedisVL SemanticCache (cache PAR LE SENS) : battement du job Nomad canari-redisvl (toutes les 30 min,
+  # heure de Toronto). success=true seulement si, dans un Redis à soi, une question exacte revient du cache, une
+  # reformulation serrée est servie la MÊME réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de
+  # modèle) ET un hors-sujet est rejeté ; sinon rouge tout de suite avec la raison. 2 h sans battement = rouge.
+  - {name: canari-redisvl, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}

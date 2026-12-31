@@ -49,7 +49,7 @@
   register: outils_venv_ok
   changed_when: false
   failed_when: false
-  when: scrapling_ici | bool or librosa_ici | bool or autosub_ici | bool
+  when: scrapling_ici | bool or librosa_ici | bool or autosub_ici | bool or redisvl_ici | bool
 
 - name: Scrapling attend le paquet python3-venv (ligne sudo), rien d'installé pour l'instant
   ansible.builtin.debug:
@@ -77,6 +77,16 @@
     virtualenv: "{{ librosa_venv }}"
     virtualenv_command: python3 -m venv
   when: librosa_ici | bool and outils_venv_ok.rc == 0
+
+# RedisVL (module 286, sonde canari-redisvl) : moteur du cache PAR LE SENS (SemanticCache) dans son venv (tour). redis
+# (client), numpy, pydantic et le reste sont tirés comme dépendances ; aucun paquet système requis. Redis à soi :
+# nomad/jobs/redis-cache (redis:8, RediSearch embarqué). La sonde interroge la porte d'embeddings pour les vecteurs.
+- name: RedisVL dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "redisvl=={{ redisvl_version }}"
+    virtualenv: "{{ redisvl_venv }}"
+    virtualenv_command: python3 -m venv
+  when: redisvl_ici | bool and outils_venv_ok.rc == 0
 
 # auto-subtitle (module 181, sonde sous-titres-canari) : faster-whisper dans son venv (tour). numpy/ctranslate2/
 # onnxruntime/tokenizers sont tirés comme dépendances ; aucun paquet système requis (la fixture 16 kHz est lue en stdlib
