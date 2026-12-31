@@ -49,7 +49,7 @@
   register: outils_venv_ok
   changed_when: false
   failed_when: false
-  when: scrapling_ici | bool or librosa_ici | bool
+  when: scrapling_ici | bool or librosa_ici | bool or autosub_ici | bool
 
 - name: Scrapling attend le paquet python3-venv (ligne sudo), rien d'installé pour l'instant
   ansible.builtin.debug:
@@ -77,3 +77,42 @@
     virtualenv: "{{ librosa_venv }}"
     virtualenv_command: python3 -m venv
   when: librosa_ici | bool and outils_venv_ok.rc == 0
+
+# auto-subtitle (module 181, sonde sous-titres-canari) : faster-whisper dans son venv (tour). numpy/ctranslate2/
+# onnxruntime/tokenizers sont tirés comme dépendances ; aucun paquet système requis (la fixture 16 kHz est lue en stdlib
+# wave, aucun ffmpeg). Le modèle est posé hors-ligne par les tâches suivantes.
+- name: Auto-subtitle (faster-whisper) dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "faster-whisper=={{ faster_whisper_version }}"
+    virtualenv: "{{ autosub_venv }}"
+    virtualenv_command: python3 -m venv
+  when: autosub_ici | bool and outils_venv_ok.rc == 0
+
+- name: Dossier du modèle Whisper tiny (tour)
+  ansible.builtin.file:
+    path: "{{ autosub_modele_dir }}"
+    state: directory
+    mode: "0755"
+  when: autosub_ici | bool
+
+- name: Modèle Whisper tiny téléchargé, somme SHA-256 vérifiée (une fois ; chargé hors-ligne ensuite)
+  ansible.builtin.get_url:
+    url: "{{ autosub_modele_base }}/{{ item.fichier }}"
+    dest: "{{ autosub_modele_dir }}/{{ item.fichier }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "0644"
+    timeout: 120
+  loop: "{{ autosub_modele }}"
+  loop_control: {label: "{{ item.fichier }}"}
+  register: autosub_modele_dl
+  until: autosub_modele_dl is succeeded
+  retries: 5
+  delay: 15
+  when: autosub_ici | bool
+
+- name: Fixture audio de la sonde sous-titres-canari posée (parole connue, domaine public, 16 kHz mono)
+  ansible.builtin.copy:
+    src: autosub_fixture16.wav
+    dest: "{{ autosub_fixture }}"
+    mode: "0644"
+  when: autosub_ici | bool

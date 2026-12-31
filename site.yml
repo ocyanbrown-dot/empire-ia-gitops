@@ -627,7 +627,7 @@
     - role: outils_utilisateur
       when: "'outils_utilisateur' not in passage_saute | default([])"
       tags: [outils]
-      vars: {scrapling_ici: true, librosa_ici: true}
+      vars: {scrapling_ici: true, librosa_ici: true, autosub_ici: true}
     - role: prefect_serveur
       when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
@@ -1054,6 +1054,10 @@
     # Module 180 librosa : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/librosa_canari_jeton.yml).
     - name: librosa, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/librosa_canari_jeton.yml
+
+    # Module 181 auto-subtitle : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/autosub_canari_jeton.yml).
+    - name: auto-subtitle, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/autosub_canari_jeton.yml
 
     # Rééquilibreur : script de décision dans sa variable Nomad (taches/reequilibreur_jeton.yml). Re-place les allocs
     # que spread ne peut pas atteindre (manque natif de Nomad) via le geste officiel `nomad alloc stop`. Mode observation.
