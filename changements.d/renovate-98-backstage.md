@@ -24,8 +24,25 @@ trois PR ouvertes depuis le 19/12 (12 jours) qui tenaient la sonde rouge, toutes
     (même version que `@mui/material` déjà tiré en transitif : 5.18.0). `yarn.lock` régénéré par `yarn install`
     sur node 24 (même majeur que le `FROM` du Dockerfile de Backstage) et vérifié par `yarn tsc`.
 
-Résultat : plus aucune PR `renovate[bot]` de plus de 7 jours (reste #140 « mises à jour de la semaine », relue le
-31/12). `preuve-renovate-tableau` repasse au vert et #98 remonte. **Rien d'affaibli** : chaque PR est tranchée
-(une épinglée avec raison documentée, deux migrées puis fermées), le SLO mesure toujours « aucune PR ne pourrit ».
-`automerge` reste à `false` ; il revient à `true` quand ansible-pull (#16) sera EN SERVICE (aujourd'hui 4.5),
-comme `renovate.json` l'indique déjà.
+La quatrième PR `renovate[bot]` ouverte depuis plus de 7 jours est **#140 « mises à jour de la semaine »** (le
+regroupement hebdomadaire, immortel : Renovate le recrée s'il est fermé). Elle est bloquée depuis le 18/12 par
+**deux bogues d'infra du dépôt** qui reviennent à chaque passage de Renovate — exactement le pourrissement que
+vise le FOCUS point 6. Les deux sont corrigés ici, à la racine, pour que le regroupement puisse enfin fusionner :
+
+- **pre-commit `trailing-whitespace` reformatait `backstage/app/.yarn/releases/yarn-4.19.0.cjs`** (bundle figé de
+  Yarn, monté de 4.13 à 4.19 par #140). On ne reformate pas un artefact tiers vendu tel quel ; les hooks
+  `trailing-whitespace` et `end-of-file-fixer` écartent désormais `^backstage/app/\.yarn/`.
+- **lychee (barrière « 1. ansible-lint ») tombait sur un 404 réel** :
+  `https://pkgs.tailscale.com/stable/tailscale-setup-1.106.7-amd64.msi`. Tailscale a bien l'étiquette Git 1.106.7
+  mais **n'a pas publié le .msi Windows** correspondant (vérifié : 1.106.7 → 404, 1.106.6 → 200). Le bump était
+  donc faux (install Windows cassée aussi). On **ne touche pas** lychee (il a trouvé un vrai lien mort) : une règle
+  `renovate.json` désactive le bump automatique de `tailscale_version_windows` (le datasource GitHub ne sait pas
+  si le .msi existe ; cette version se monte à la main après vérification, comme le notait déjà le rôle). Sur la
+  branche #140, `tailscale_version_windows` est ramené à 1.106.6 (dont le .msi existe).
+
+Résultat visé : les trois PR #257/#258/#259 **fermées** (reprises par celle-ci), #140 **rebasée + fusionnée** après
+ces correctifs → plus aucune PR `renovate[bot]` de plus de 7 jours. `preuve-renovate-tableau` repasse au vert et
+#98 remonte. **Rien d'affaibli** : chaque PR est tranchée (une épinglée avec raison documentée, deux migrées, le
+regroupement débloqué à la racine), lychee garde toute sa couverture, le SLO mesure toujours « aucune PR ne
+pourrit ». `automerge` reste à `false` ; il revient à `true` quand ansible-pull (#16) sera EN SERVICE
+(aujourd'hui 4.5), comme `renovate.json` l'indique déjà.

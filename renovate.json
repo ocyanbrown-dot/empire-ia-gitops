@@ -98,6 +98,16 @@
         "react-router-dom"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "L'installeur Windows de Tailscale (tailscale_version_windows, roles/portable_windows) n'est pas monté par Renovate : Tailscale ne publie pas de .msi amd64 pour chaque étiquette GitHub. Le 31/12 la PR hebdomadaire #140 l'a monté en 1.106.7, dont le tag existe mais dont https://pkgs.tailscale.com/stable/tailscale-setup-1.106.7-amd64.msi renvoie 404 : installation Windows cassée et vérificateur de liens (lychee) rouge. Le datasource github-releases ne sait pas si le .msi existe. Cette version se monte donc à la main, après avoir vérifié que le .msi est publié (pratique déjà notée dans le rôle). Les autres usages de tailscale/tailscale (Linux) restent montés par Renovate.",
+      "matchFileNames": [
+        "roles/portable_windows/defaults/main.yml"
+      ],
+      "matchDepNames": [
+        "tailscale/tailscale"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [
