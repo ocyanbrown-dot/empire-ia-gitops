@@ -61,7 +61,7 @@ graphiti_tour_bascule_essais: 30   # 30 x 10 s pour que Nomad serve /health une 
 # Nomad périodique graphiti-preuve (heure et arguments dans le job ; tests/test_graphiti_nomad.py vérifie qu'ils
 # valent ces valeurs).
 graphiti_tour_preuve_groupe: canari-graphiti
-graphiti_tour_preuve_attente_s: 3000             # 2 épisodes en série ; embedder nomic CPU ~13 min/épisode sous charge (#364)
+graphiti_tour_preuve_attente_s: 5400             # fenêtre d'attente du serveur (2 épisodes en série, SEMAPHORE_LIMIT=1) ; 3000→5400 s, tour plus contendue (#364, #941)
 
 # Gatus (VPS) : sonde de santé (maillage) et battement de la preuve (poussé par la tour, tunnel gatus-vers-tour).
 graphiti_tour_vps: vps
