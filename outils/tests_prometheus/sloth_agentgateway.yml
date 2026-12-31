@@ -1,0 +1,42 @@
+# Module 169 agentgateway : requête de slo/agentgateway.yaml, fenêtre de 30 min (#975). Les règles générées par Sloth ne sont
+# pas chargées (fenêtres trop longues pour promtool, voir sloth_battements.yml). tests/test_slo_agentgateway.py vérifie que
+# la requête ci-dessous est celle de l'objectif.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  # Sonde rouge en continu : erreur 1 à chaque instant, sans trou entre deux appels.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="transaction-glm"}'
+        values: '0x90'
+    promql_expr_test:
+      - expr: 1 - avg_over_time((min(gatus_results_endpoint_success{name="transaction-glm"}))[30m:1m])
+        eval_time: 59m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+      - expr: 1 - avg_over_time((min(gatus_results_endpoint_success{name="transaction-glm"}))[30m:1m])
+        eval_time: 60m
+        exp_samples:
+          - labels: '{}'
+            value: 1
+  # Sonde verte : aucune erreur.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="transaction-glm"}'
+        values: '1x90'
+    promql_expr_test:
+      - expr: 1 - avg_over_time((min(gatus_results_endpoint_success{name="transaction-glm"}))[30m:1m])
+        eval_time: 60m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+  # Mesure perdue depuis plus d'une fenêtre : aucun résultat (ILLISIBLE), jamais 0 % d'erreur.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="transaction-glm"}'
+        values: '0x10 stale'
+    promql_expr_test:
+      - expr: 1 - avg_over_time((min(gatus_results_endpoint_success{name="transaction-glm"}))[30m:1m])
+        eval_time: 60m
+        exp_samples: []
