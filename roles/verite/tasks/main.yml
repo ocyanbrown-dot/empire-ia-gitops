@@ -90,6 +90,7 @@
   loop_control:
     label: "{{ item.path | basename }}"
   when: (item.path | basename | regex_replace('\\.yaml$', '')) not in verite_slo
+  register: verite_slo_retires
 
 - name: Sloth valide les objectifs avant de les compiler (sloth validate)
   ansible.builtin.command:
@@ -232,7 +233,12 @@
     method: POST
     timeout: 240
   changed_when: false
-  when: not ansible_check_mode
+  # 31/12 (GitopsCommitTropLent) : 57 s payées à chaque passage, même sans règle changée (06:54 ET, objectifs « ok »).
+  # Relecture seulement si une source des règles a changé. Passage coupé avant cette tâche : config.auto-reload de
+  # Prometheus (30 s, empreinte de la configuration et des règles) relit de lui-même.
+  when:
+    - not ansible_check_mode
+    - verite_sloth_bin.changed or verite_slo_copie.changed or verite_slo_retires.changed or verite_confs.changed
 
 - name: Les règles de Sloth sont chargées (preuve que Sloth a travaillé)
   ansible.builtin.uri:
