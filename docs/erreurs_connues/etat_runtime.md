@@ -23,3 +23,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 27/12 et 31/12 | canari à 0 sur un seul passage, bon au suivant le 27/12 | défaut du canari : jeton tiré avec répétitions, ignoré par gitleaks quand son entropie ne dépasse pas 3 (règle aws-access-token). Lien avec ces deux passages très probable, non prouvé : le jeton est supprimé après l'essai | 16 lettres toutes différentes, tests/test_gitleaks_canari_entropie.py (#1007) |

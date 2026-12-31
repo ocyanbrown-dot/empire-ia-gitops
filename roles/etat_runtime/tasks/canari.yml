@@ -18,10 +18,12 @@
         argv: [git, init, -q, "{{ etat_runtime_canari_dir.path }}"]
       changed_when: false
 
+    # 16 lettres toutes différentes : la règle aws-access-token de gitleaks ignore exprès un jeton dont l'entropie ne
+    # dépasse pas 3. Un tirage avec répétitions passait parfois dessous et donnait une fausse alerte (#1007).
     - name: Faux jeton AWS tiré au hasard (jamais un vrai secret)
       ansible.builtin.copy:
         dest: "{{ etat_runtime_canari_dir.path }}/canari.env"
-        content: "aws_access_key_id = AKIA{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_uppercase'], length=16) }}\n"
+        content: "aws_access_key_id = AKIA{{ ('ABCDEFGHIJKLMNOPQRSTUVWXYZ' | list | shuffle)[:16] | join }}\n"
         mode: "0600"
       changed_when: false
       no_log: true
