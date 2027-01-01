@@ -743,7 +743,9 @@ CATEGORIES_HORS_NOMAD = ("socle", "maison")
 # empire-nomad-batterie/-secteur (22/12, [R-18]/[R-29]) : sur les portables serveurs, vident le client Nomad au
 # débranchement (node drain) et le rendent éligible au secteur, sans arrêter l'agent (le votant Raft reste) ; pur Nomad
 # natif, remplacent l'ancien nomad-alimentation.sh maison. Un job Nomad ne peut pas se draîner lui-même : c'est du socle.
-RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-nomad-(batterie|secteur)\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+# empire-nomad-alimentation.service/.timer (01/01) : EliteBook dans WSL2, où ni udev ni ConditionACPower ne marchent ;
+# un timer réconcilie l'éligibilité du client selon l'alimentation. Même raison de socle : se drainer soi-même.
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-nomad-(batterie|secteur)\.service|empire-nomad-alimentation\.(service|timer)|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")
