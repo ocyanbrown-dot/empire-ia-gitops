@@ -20168,6 +20168,83 @@
     ],
     "raison": "Réutilise des pièces déjà EN SERVICE : le gardien à commande forcée (1717 exécutions réussies) et le webhook empire.remediation de StackStorm ; le seul manque était le déclencheur (la minuterie du scanner avait disparu), rebâti en job périodique Nomad sur le VPS, aucun démon maison de plus."
    }
+  },
+  {
+   "numero": 600,
+   "module": "Vigie des orphelins : détecter un service vivant mais sans consommateur (0 connexion TCP établie)",
+   "depot": "noyau Linux (/proc/net/tcp), node_exporter (collecteur textfile), HashiCorp Nomad (job system vigie-orphelins, raw_exec root) ; mesure maison sans dépendance, comme registre-coherence (#48) et repartiteur-capteur (#589)",
+   "decision": "décidé",
+   "cle_sonde": "vigie-orphelins",
+   "type": "cadencé",
+   "objectif": "Sur chaque machine principale (tour, VPS), la vigie tourne et mesure juste en continu (canari vert) au moins 99,0 % du temps ; le nombre de services à 0 consommateur est connu à tout instant.",
+   "sli_requete": "vigie-orphelins-travail : le job Nomad system vigie-orphelins (chaque machine Linux, toutes les 60 s) lit /proc/net/tcp(6) et écrit dans le collecteur textfile de node_exporter empire_vigie_rc (0 = /proc/net lu), empire_vigie_dernier_horodatage_secondes (fraîcheur), empire_vigie_temoin_ok (canari : 1 = l'analyseur compte une connexion connue), empire_vigie_ecouteurs, empire_vigie_orphelins_instant et empire_vigie_connexions_etablies{port} (consommateurs réels par port). SLI = part du temps où, sur tour ET VPS, rc==0 ET âge<300 s ET témoin==1.",
+   "slo_seuil": "tour ET VPS : rc == 0 ET âge < 300 s ET empire_vigie_temoin_ok == 1 ; objectif 99,0 %",
+   "fenetre": "300 s (fraîcheur du relevé) ; budget Sloth sur fenêtres courtes",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (empire_vigie_*{machine=~\"tour|vps\"}), jamais la vigie elle-même ; preuve du travail = SLO Sloth vigie-orphelins-travail.",
+   "canari": "à chaque passage, le job ouvre une connexion TCP connue (listen+connect sur 127.0.0.1) et vérifie que son analyseur /proc/net la compte (empire_vigie_temoin_ok == 1) — la logique de comptage des consommateurs est prouvée de bout en bout, comme le faux jeton témoin de TruffleHog.",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-vigie-orphelins",
+   "raison_d_etre": "Savoir INSTANTANÉMENT qu'un service est vivant mais inutile (0 consommateur), comme le tunnel autossh trouvé par hasard — ne jamais laisser traîner un module mort (Ocyan 01/01, 2e des 2 vigies voulues). Comble le trou : capteur_hors_nomad (#589) ne voit que les sessions Claude hors Nomad, registre-coherence (#48) que l'écart registre↔live, les sondes-orphelines que les sondes Gatus ; aucun ne mesure les consommateurs réels d'un service vivant.",
+   "mission": "Cette vigie fait X = sur chaque machine, chaque service en écoute est mesuré par son nombre de connexions TCP établies (ses consommateurs) ; un service à 0 est signalé comme orphelin candidat (empire_vigie_orphelins_instant), sans jamais l'arrêter (mesure, pas un mur).",
+   "question_live": "À cet instant, sur la tour et le VPS, la vigie mesure-t-elle juste (canari vert, relevé frais) et combien de services sont à 0 consommateur ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "noyau Linux (/proc/net), node_exporter (collecteur textfile), Nomad (job system vigie-orphelins), Prometheus de la tour, Sloth",
+   "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_vigie_rc)",
+     "source": "count(empire_vigie_rc)"
+    },
+    "demarre": {
+     "promql": "count((time() - empire_vigie_dernier_horodatage_secondes) < 300)",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
+    },
+    "repond": {
+     "promql": "count((empire_vigie_rc == 0) and ((time() - empire_vigie_dernier_horodatage_secondes) < 300))",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "vigie-orphelins",
+       "vigie-orphelins-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(empire_vigie_temoin_ok == 1)",
+     "source": "count(empire_vigie_temoin_ok)"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "observabilité : savoir si un service vivant a des consommateurs (connexions par service), sans Kubernetes ni pile eBPF généralisée",
+    "concurrents": [
+     {
+      "module": "Hubble (Cilium)",
+      "depot": "cilium/cilium",
+      "etoiles": "26 104",
+      "version": "v1.20.6 (17/12/2026)",
+      "note": "carte de services L3-L7 par eBPF, mais exige eBPF généralisé et une orientation Kubernetes ; lourd pour un cluster raw_exec + Tailscale"
+     },
+     {
+      "module": "DeepFlow",
+      "depot": "deepflowio/deepflow",
+      "etoiles": "4 349",
+      "version": "v7.2.4 (12/11/2026)",
+      "note": "APM + topologie de services auto-instrumentée par eBPF ; agent lourd pensé k8s/cloud, surdimensionné pour une question « 0 connexion établie »"
+     },
+     {
+      "module": "Pixie",
+      "depot": "pixie-io/pixie",
+      "etoiles": "6 573",
+      "version": "release/cloud/v0.1.9 (24/01/2025)",
+      "note": "observabilité eBPF Kubernetes ; dernière release il y a ~2 ans, dépend d'un plan de contrôle k8s"
+     }
+    ],
+    "raison": "Aucun concurrent ne convient à ce cluster (raw_exec + maillage Tailscale, sans Kubernetes ni eBPF généralisé) : Hubble, DeepFlow et Pixie exigent une pile eBPF lourde orientée k8s pour répondre à une question simple — un service en écoute a-t-il des connexions établies ? La mesure maison (~100 lignes, lecture /proc/net du noyau, patron éprouvé registre-coherence #48 et repartiteur-capteur #589) est native node_exporter, sans dépendance, non destructive (SIGNALE, jamais arrêter), avec un canari qui prouve la mesure à chaque passage ; elle couvre exactement le besoin (0 connexion = orphelin signalé). Lu le 01/01/2027 par gh api (stargazers, releases/latest)."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",
