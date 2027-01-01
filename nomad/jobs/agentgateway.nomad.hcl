@@ -161,10 +161,11 @@ job "agentgateway" {
         change_mode = "restart"
       }
 
-      # Réservation prudente calquée sur porte-litellm (porte sœur) ; à mesurer au premier essai à blanc de la bascule
-      # (Prometheus du VPS) et à ajuster par un simple « nomad job run ». Mémoire : coussin au démarrage.
+      # Part réglée sur la mesure : pic d'environ 2 MHz sur 7 jours (service systemd, cAdvisor), 1 MHz sous Nomad. À 600,
+      # il ne restait que 5 MHz libres sur le VPS et le worker Prefect du VPS attendait sa place (01/01, 12:54Z).
+      # Mémoire : coussin au démarrage.
       resources {
-        cpu        = 600
+        cpu        = 100
         memory     = 512
         memory_max = 1024
       }
