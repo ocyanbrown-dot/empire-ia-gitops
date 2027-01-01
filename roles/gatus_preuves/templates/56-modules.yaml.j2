@@ -122,8 +122,8 @@ external-endpoints:
   # rouge tout de suite avec la raison. 75 min sans battement = rouge.
   - {name: uv-prefect-tour, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 337, RSSHub : battement du job Nomad rsshub-flux (toutes les 30 min, heure de Toronto). success=true seulement
-  # si la route /hackernews de RSSHub (127.0.0.1:1200) a au moins un élément daté de moins de 24 h ; sinon rouge tout de
-  # suite avec la raison. 75 min sans battement = rouge.
+  # si la route /hackernews de RSSHub (lu par le maillage, service Nomad « rsshub », nomadService) a au moins un élément
+  # daté de moins de 24 h ; sinon rouge tout de suite avec la raison. 75 min sans battement = rouge.
   - {name: rsshub-flux, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 269, Litestream : battement du job Nomad canari-litestream (toutes les 6 h, heure de Toronto). success=true
   # seulement si ottoo.db ET la base d'agentgateway se restaurent depuis leur réplique SFTP (integrity_check full) et si

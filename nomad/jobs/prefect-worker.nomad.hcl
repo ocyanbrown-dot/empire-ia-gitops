@@ -152,6 +152,21 @@ job "prefect-worker" {
         EOT
       }
 
+      # Liaison any-to-any : l'adresse de RSSHub (module 337, service Nomad « rsshub » annonçant son adresse du maillage)
+      # vient du catalogue Nomad, jamais codée en dur, pour que le flux Horizon (#336, file tour) suive RSSHub où qu'il
+      # soit placé. Ligne vide si RSSHub n'est pas découvrable : aucune RSSHUB_URL n'est posée et le flux retombe sur son
+      # défaut. change_mode noop (et non restart comme PREFECT_API_URL, essentiel au worker) : un déplacement de RSSHub ne
+      # doit JAMAIS redémarrer le worker ni couper un flux en cours (la chaîne du Reel comprise) ; la nouvelle adresse est
+      # prise au prochain (re)démarrage du worker. Seul le flux Horizon lit RSSHUB_URL.
+      template {
+        destination = "secrets/rsshub.env"
+        env         = true
+        change_mode = "noop"
+        data        = <<-EOT
+        {{ range nomadService "rsshub" }}RSSHUB_URL=http://{{ .Address }}:{{ .Port }}{{ end }}
+        EOT
+      }
+
       config {
         command = "/home/godadmin/.local/bin/prefect"
         args = ["worker", "start", "--pool", "eau", "--work-queue", "${meta.prefect_file}", "--work-queue", "commun", "--work-queue", "nomad",

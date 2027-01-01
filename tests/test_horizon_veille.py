@@ -141,18 +141,18 @@ def test_deploiement_file_tour_depuis_git(charger):
     assert p["depot"] == "https://github.com/ocyanbrown-dot/empire-ia-gitops.git" and p["branche"] == "valide"
     assert p["entree"] == FLUX + ":horizon_veille"
     env = p["variables"]["env"]
-    assert set(env) == {"EMPIRE_GATUS_URL", "RSSHUB_URL", "HORIZON_ROUTES"}
-    assert env["RSSHUB_URL"] == m.RSSHUB and "/hackernews" in env["HORIZON_ROUTES"]
+    # RSSHUB_URL n'est PAS une variable du déploiement : RSSHub est découplé vers le maillage, son adresse vient de
+    # l'environnement du worker (service Nomad « rsshub », nomadService).
+    assert set(env) == {"EMPIRE_GATUS_URL", "HORIZON_ROUTES"}
+    assert "/hackernews" in env["HORIZON_ROUTES"]
     r = subprocess.run([sys.executable, os.path.join(RACINE, FLUX), "--tester"], capture_output=True, text=True)
     assert r.returncode == 0 and "HORIZON_OK" in r.stdout, r.stdout + r.stderr
 
 
 def test_deploiement_passe_les_adresses_choisies(charger):
     m = charger(FLUX)
-    a = m.analyser(["--deployer-nomad", "--pool", "eau", "--gatus", "http://g:2", "--rsshub", "http://r:1",
-                    "--routes", "/a,/b"])
-    assert m.plan_nomad(a)["variables"] == {"env": {"EMPIRE_GATUS_URL": "http://g:2", "RSSHUB_URL": "http://r:1",
-                                                    "HORIZON_ROUTES": "/a,/b"}}
+    a = m.analyser(["--deployer-nomad", "--pool", "eau", "--gatus", "http://g:2", "--routes", "/a,/b"])
+    assert m.plan_nomad(a)["variables"] == {"env": {"EMPIRE_GATUS_URL": "http://g:2", "HORIZON_ROUTES": "/a,/b"}}
     assert "job_variables=p[\"variables\"]" in _texte(FLUX)
     assert "0.0.0.0" not in _texte(FLUX)
 
@@ -162,11 +162,15 @@ def test_pose_par_le_role_prefect_worker():
     assert any(t.get("ansible.builtin.import_tasks") == "horizon.yml" for t in taches)
     h = _texte("roles/prefect_worker/tasks/horizon.yml")
     assert "horizon_veille.py" in h and "--deployer-nomad" in h and "HORIZON_NOMAD" in h and "HORIZON_OK" in h
-    # Déploiement sur la tour seulement (RSSHub et la mémoire des vus y sont), gated sur le serveur Prefect.
+    # Déploiement sur la tour seulement (la mémoire des vus y est), gated sur le serveur Prefect.
     assert "inventory_hostname == 'tour'" in h and "prefect_canari_serveur.status" in h
-    for opt, var in (("--gatus", "prefect_horizon_gatus_url"), ("--rsshub", "prefect_horizon_rsshub_url"),
-                     ("--routes", "prefect_horizon_routes")):
+    for opt, var in (("--gatus", "prefect_horizon_gatus_url"), ("--routes", "prefect_horizon_routes")):
         assert '%s, "{{ %s }}"' % (opt, var) in h, opt
+    # RSSHub découplé vers le maillage : son adresse n'est plus passée par le déploiement, elle vient de l'environnement
+    # du worker, posée par le job prefect-worker à partir du service Nomad « rsshub » (nomadService).
+    assert "--rsshub" not in h and "prefect_horizon_rsshub_url" not in h
+    worker = _texte("nomad/jobs/prefect-worker.nomad.hcl")
+    assert 'nomadService "rsshub"' in worker and "RSSHUB_URL=http://" in worker
     # Sonde centrale du rôle gatus_preuves (clé modules_horizon-veille, fenêtre 5 h > cadence 4 h).
     modules = _texte(MODULES)
     assert re.search(r"name: horizon-veille, group: modules, token: \"\$\{GATUS_TOKEN\}\", heartbeat: "

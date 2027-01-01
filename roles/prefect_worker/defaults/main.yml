@@ -81,11 +81,11 @@ prefect_bertopic_langfuse_url: "http://{{ hostvars['tour'].maillage_ip | default
 prefect_bertopic_ollama_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:4001"
 prefect_bertopic_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"
 # Registre 336, Horizon (veille IA en direct ; FOCUS point 1) : flux horizon, veille toutes les 4 h sur RSSHub, file
-# tour (tasks/horizon.yml). Gatus par le maillage du VPS (relais maillage_serve), comme BERTopic. RSSHub écoute en
-# 127.0.0.1:1200 de la tour (job rsshub-flux, module 337) : le flux y est épinglé (file tour), donc 127.0.0.1 suffit et
-# ne dépend d'aucun relais. Routes Hacker News, qui fait remonter l'essentiel des nouveautés IA (datées, anonymes).
+# tour (tasks/horizon.yml). Gatus par le maillage du VPS (relais maillage_serve), comme BERTopic. RSSHub (module 337) est
+# DÉCOUPLÉ vers le maillage : son adresse n'est plus une variable ici, elle vient de l'environnement du worker (RSSHUB_URL,
+# posée par le job prefect-worker à partir du service Nomad « rsshub », nomadService) et suit RSSHub où qu'il soit placé.
+# Le flux reste épinglé (file tour) pour son ÉTAT (etat/horizon_vus.json). Routes Hacker News (datées, anonymes).
 prefect_horizon_gatus_url: "http://{{ hostvars['vps'].maillage_ip | default('100.64.0.1') }}:8090"
-prefect_horizon_rsshub_url: "http://127.0.0.1:1200"
 prefect_horizon_routes: "/hackernews,/hackernews/best,/hackernews/ask,/hackernews/show"
 # Registre 51, semantic-router (aurelio-labs/semantic-router, Apache-2.0 ; FOCUS point 1) : flux routeur-semantique, tri
 # des demandes par le sens toutes les 15 min, file tour (tasks/semrouter.yml). Installé avec Prefect par « uv tool
