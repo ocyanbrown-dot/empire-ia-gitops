@@ -120,6 +120,29 @@
     mode: "0755"
   become: true
 
+# /run/aide est sur tmpfs : il disparaît à chaque redémarrage. Normalement systemd-tmpfiles le recrée
+# (/usr/lib/tmpfiles.d/aide-common.conf), mais quand les propriétaires de / ont dérivé (cause racine mesurée
+# #706/#330 : l'archive bpftune extraite à la racine avait donné / /etc /usr /var à godadmin), systemd-tmpfiles
+# REFUSE de le recréer (« unsafe path transition ») et dailyaidecheck échoue « ERR: /run/aide does not exist »
+# (alerte SloBudgetAideTravail du 30/12). On ne passe donc plus par tmpfiles : on recrée /run/aide en root,
+# directement, AVANT chaque passage. Fix étroit (jamais de chown sur / : voir #706) qui rend la preuve aide
+# durablement verte même après un reboot, indépendamment de l'état de tmpfiles.
+- name: /run/aide recréé en root avant chaque passage (survit au reboot, contourne le refus de tmpfiles)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/dailyaidecheck.service.d/50-empire-ia-rundir.conf
+    content: |
+      # Géré par GitOps (rôle aide_resserre) : /run/aide (tmpfs) recréé en root avant chaque passage de
+      # dailyaidecheck, sinon « ERR: /run/aide does not exist » au reboot (racine : propriétaires FS #706/#330,
+      # systemd-tmpfiles refuse « unsafe path transition »). Le « + » donne les droits root à ces commandes
+      # (le service tourne en User=_aide, qui ne peut ni écrire dans /run ni changer de propriétaire).
+      [Service]
+      ExecStartPre=+/usr/bin/mkdir -p /run/aide
+      ExecStartPre=+/usr/bin/chown _aide:_aide /run/aide
+      ExecStartPre=+/usr/bin/chmod 0700 /run/aide
+    mode: "0644"
+  become: true
+  register: aide_rundir
+
 - name: Preuve écrite après chaque passage (le « + » donne les droits root à cette seule commande)
   ansible.builtin.copy:
     dest: /etc/systemd/system/dailyaidecheck.service.d/60-empire-ia-preuve.conf
@@ -152,7 +175,7 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
   become: true
-  when: aide_dropin.changed or aide_doux.changed
+  when: aide_dropin.changed or aide_doux.changed or aide_rundir.changed
 
 - name: Preuve écrite dans l'état (lue par le lot, sans sudo)
   ansible.builtin.copy:
