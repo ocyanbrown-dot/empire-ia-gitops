@@ -96,8 +96,10 @@ job "prometheus-prefect-exporter" {
         network_mode   = "host"
       }
 
+      # Part réglée sur la mesure (01/01) : à 100 MHz, soit 0,05 cœur sur portable4, 67 % des périodes étaient bridées et une
+      # lecture de Prometheus sur douze dépassait son délai de 10 s. La moyenne est basse, ce sont les pointes qui comptent.
       resources {
-        cpu        = 100
+        cpu        = 300
         memory     = 128
         memory_max = 256
       }
