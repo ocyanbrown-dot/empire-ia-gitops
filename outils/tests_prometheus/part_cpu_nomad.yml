@@ -10,10 +10,14 @@ tests:
     input_series:
       - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="verite-sloth",task_group="sloth",task="sloth",host="tour",alloc_id="a"}'
         values: '48x60'
+      - series: 'nomad_client_allocs_cpu_total_ticks_count{exported_job="verite-sloth",task_group="sloth",task="sloth",host="tour",alloc_id="a"}'
+        values: '0+288x60'
       - series: 'nomad_client_allocs_cpu_allocated{exported_job="verite-sloth",task_group="sloth",task="sloth",host="tour",alloc_id="a"}'
         values: '50x60'
       - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
         values: '300x60'
+      - series: 'nomad_client_allocs_cpu_total_ticks_count{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
+        values: '0+1800x60'
       - series: 'nomad_client_allocs_cpu_allocated{exported_job="backstage",task_group="backstage",task="backstage",host="tour",alloc_id="b"}'
         values: '1000x60'
       - series: 'nomad_client_unallocated_cpu{host="tour",node_class="calcul"}'
@@ -37,6 +41,20 @@ tests:
         exp_samples:
           - labels: 'noeud_nomad:cpu_mhz:libre{host="tour",node_class="calcul"}'
             value: 7000
+  # Jauge lue en phase avec les pics (#836) : 1 780 MHz à la jauge, 1 070 en vrai au compteur (6 420 par minute, un
+  # relevé toutes les 10 s), sur une part de 1 300 = rien.
+  - interval: 1m
+    input_series:
+      - series: 'nomad_client_allocs_cpu_total_ticks{exported_job="verite-prometheus",task_group="prometheus",task="prometheus",host="tour",alloc_id="p"}'
+        values: '1780x60'
+      - series: 'nomad_client_allocs_cpu_total_ticks_count{exported_job="verite-prometheus",task_group="prometheus",task="prometheus",host="tour",alloc_id="p"}'
+        values: '0+6420x60'
+      - series: 'nomad_client_allocs_cpu_allocated{exported_job="verite-prometheus",task_group="prometheus",task="prometheus",host="tour",alloc_id="p"}'
+        values: '1300x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: TacheNomadAuBoutDeSaPart
+        exp_alerts: []
   # Réserve de vllm-sr (#956) : tant que le routeur n'a pris aucune décision, son repos ne dit rien de son besoin (rien) ;
   # une autre tâche dans le même cas reste signalée.
   - interval: 1m

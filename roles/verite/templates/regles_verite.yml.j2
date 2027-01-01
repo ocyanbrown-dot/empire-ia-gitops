@@ -243,9 +243,13 @@ groups:
         expr: max by (exported_job, task_group, task, host) (max_over_time(nomad_client_allocs_cpu_total_ticks[1d]))
       - record: tache_nomad:cpu_mhz:part
         expr: max by (exported_job, task_group, task, host) (nomad_client_allocs_cpu_allocated)
+      # Compteur cumulé, pas la jauge (#836) : la jauge est un relevé instantané lu toutes les 30 s, en phase avec les
+      # évaluations de Prometheus, qui se voyait à 1 780 MHz pour 1 070 mesurés par le noyau. Nomad ajoute total_ticks à
+      # ce compteur à chaque relevé, toutes les 10 s (collection_interval de roles/nomad/templates/nomad.hcl.j2) : d'où
+      # le facteur 10, à changer avec lui.
       - alert: TacheNomadAuBoutDeSaPart
         expr: >-
-          max by (exported_job, task_group, task, host) (avg_over_time(nomad_client_allocs_cpu_total_ticks[15m]))
+          max by (exported_job, task_group, task, host) (10 * rate(nomad_client_allocs_cpu_total_ticks_count[15m]))
           >= 0.9 * tache_nomad:cpu_mhz:part
         for: 30m
         labels: {severity: ticket, objectif: plafonds-eau}
