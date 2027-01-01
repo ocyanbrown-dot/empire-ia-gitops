@@ -84,7 +84,7 @@ job "redis-cache" {
       }
 
       resources {
-        cpu        = 200
+        cpu        = 100
         memory     = 256
         memory_max = 384
       }
