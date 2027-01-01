@@ -1,8 +1,9 @@
 """Module 169 passerelle agentgateway (porte LLM unique du VPS devant GLM) en job Nomad, NOMAD_PARTOUT
 (Ocyan 20/12 : « TOUT doit être un job nomad »). Remplace le service systemd --user agentgateway.service (rôle
-bascule_glm, ADR 0009). Job DORMANT tant que meta.agentgateway_nomad != "oui" : aucune allocation, aucun port disputé,
-le service systemd sert toujours la porte ; la bascule fera la coupure, témoignée, avec retour prêt.
-Rouge sur main : le job n'existe pas."""
+bascule_glm, ADR 0009). Job DORMANT par count = 0 : aucune allocation désirée, donc aucune alloc « queued » que le SLO
+nomad-placement compterait, aucun port disputé ; le service systemd sert toujours la porte ; la bascule passe count = 1
+(commit revu) après coupure, témoignée, avec retour prêt. On vérifie aussi qu'aucune contrainte meta ne réintroduit la
+salissure du SLO."""
 import os
 import re
 
@@ -27,11 +28,16 @@ def test_vps_seulement():
     assert re.search(r'attribute = "\$\{node\.unique\.name\}"\s*value\s*=\s*"vps"', t)
 
 
-def test_dormant_tant_que_meta_absente():
-    """Contrainte meta : aucune allocation tant que la bascule n'a pas posé meta.agentgateway_nomad = oui (le service
-    systemd garde la porte). C'est ce qui rend sûr l'ajout du fichier dans nomad/jobs (soumis seul toutes les 30 min)."""
+def test_dormant_par_count_zero():
+    """DORMANT par count = 0 : aucune allocation désirée, donc aucune alloc « queued » que le SLO nomad-placement
+    (slo/nomad.yaml) compterait 24 h/24. La bascule passe count = 1 par un commit revu ; réveil épinglé au VPS par la
+    contrainte node.unique.name (attribut, pas meta). On vérifie AUSSI qu'aucune contrainte sur un meta ne revient
+    (elle laisserait une éval bloquée permanente, donc une « queued » perpétuelle, ce qui a motivé ce correctif).
+    C'est ce qui rend sûr l'ajout du fichier dans nomad/jobs (soumis seul toutes les 30 min). Rouge sur main : count = 1
+    et contrainte meta présentes."""
     t = job()
-    assert re.search(r'attribute = "\$\{meta\.agentgateway_nomad\}"\s*value\s*=\s*"oui"', t)
+    assert re.search(r"(?m)^\s*count\s*=\s*0\s*(#.*)?$", t)
+    assert "meta.agentgateway_nomad" not in t
 
 
 def test_memes_adresses_que_le_service_systemd():

@@ -5,13 +5,16 @@
 # base de budgets (data.db) que le service systemd : 127.0.0.1 pour la porte 5798, l'admin 15000, les mesures 15020 et
 # la sonde de disponibilité 15021 ; amont GLM sur 127.0.0.1:5799 ; traçage OTLP vers le tunnel Langfuse 127.0.0.1:3100.
 #
-# DORMANT tant que meta.agentgateway_nomad != "oui" sur le client Nomad du VPS (patron du job falcosidekick). La
-# contrainte empêche TOUT placement : aucune allocation, aucun port disputé, le service systemd agentgateway sert
-# toujours la porte. La bascule (rôle bascule_glm, à venir) pose la variable Nomad nomad/jobs/agentgateway (config +
-# secrets lus dans les fichiers 0600 du VPS, jamais dans Git), arrête le service systemd, PUIS pose
-# meta.agentgateway_nomad = "oui" sur le VPS ; le job prend alors la porte. Le retour efface le meta et relance le
-# service systemd. Un essai à blanc (copie sur d'autres ports, base de budgets recopiée à part) valide le démarrage
-# AVANT toute bascule, sans couper la porte vivante.
+# DORMANT par count = 0 : aucune allocation désirée, donc aucune allocation « en attente de place » (queued) ni en
+# marche, aucun port disputé — le service systemd agentgateway sert toujours la porte. (Ne PAS rendre dormant par une
+# contrainte sur un meta absent : elle laisserait une évaluation bloquée permanente et une alloc « queued » que le SLO
+# nomad-placement, slo/nomad.yaml, compte 24 h/24 comme un travail coincé — un meta n'est pas dans la classe calculée
+# du nœud, Nomad garde donc l'éval bloquée à surveiller. count = 0 ne salit aucun signal de vérité.) La bascule (rôle
+# bascule_glm, à venir) pose la variable Nomad nomad/jobs/agentgateway (config + secrets lus dans les fichiers 0600 du
+# VPS, jamais dans Git), arrête le service systemd, PUIS passe count = 1 par un commit revu (le dépôt = la vérité) ; le
+# job, épinglé au VPS par la contrainte node.unique.name, prend alors la porte. Le retour annule le commit (count = 0)
+# et relance le service systemd. Un essai à blanc (copie sur d'autres ports, base de budgets recopiée à part) valide le
+# démarrage AVANT toute bascule, sans couper la porte vivante.
 #
 # [zéro-perte] data.db = le REGISTRE DES BUDGETS par appelant (quota tokens consommés, ADR 0012). Monté depuis le
 # dossier hôte EXISTANT du service systemd : mêmes octets, jamais copié ni effacé par ce job.
@@ -31,18 +34,14 @@ job "agentgateway" {
   priority = 82
 
   group "passerelle" {
-    count = 1
+    # DORMANT : count = 0 => zéro allocation désirée, zéro « queued », zéro salissure du SLO nomad-placement (voir
+    # l'en-tête). La bascule passe à 1 par un commit revu ; le retour revient à 0.
+    count = 0
 
-    # contrainte : VPS seulement (adresses locales 5798/5799/3100 et base de budgets sur le VPS).
+    # contrainte : VPS seulement (adresses locales 5798/5799/3100 et base de budgets sur le VPS) ; attribut du nœud, dans la classe calculée, donc au réveil (count = 1) le job se place droit sur le VPS, sans éval bloquée.
     constraint {
       attribute = "${node.unique.name}"
       value     = "vps"
-    }
-
-    # contrainte : DORMANT — aucune alloc tant que meta.agentgateway_nomad != "oui" (posé par la bascule après coupure du service systemd ; patron du job falcosidekick).
-    constraint {
-      attribute = "${meta.agentgateway_nomad}"
-      value     = "oui"
     }
 
     # Un battement manqué du VPS ne doit pas remplacer l'allocation sur place (base de budgets) : attendre le retour du
@@ -141,7 +140,7 @@ job "agentgateway" {
 
       # Configuration rendue par le rôle bascule_glm (config_prod.yaml + secrets des fichiers 0600 du VPS) et posée dans
       # la variable Nomad nomad/jobs/agentgateway ; JAMAIS de secret dans Git. Vide tant que la bascule n'a pas posé la
-      # variable (et de toute façon aucune allocation tant que meta.agentgateway_nomad != "oui").
+      # variable (et de toute façon aucune allocation tant que count = 0).
       template {
         data        = <<-EOT
         {{ with nomadVar "nomad/jobs/agentgateway" }}{{ .config_yaml }}{{ end }}
