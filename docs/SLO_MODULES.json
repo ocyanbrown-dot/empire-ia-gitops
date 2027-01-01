@@ -20193,16 +20193,16 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count(empire_vigie_rc{machine=~\"tour|vps\"})",
-     "source": "count(empire_vigie_rc{machine=~\"tour|vps\"})"
+     "promql": "count(empire_vigie_rc)",
+     "source": "count(empire_vigie_rc)"
     },
     "demarre": {
-     "promql": "count(empire_vigie_rc{machine=~\"tour|vps\"} == 0)",
-     "source": "count(empire_vigie_rc{machine=~\"tour|vps\"})"
+     "promql": "count((time() - empire_vigie_dernier_horodatage_secondes) < 300)",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
     },
     "repond": {
-     "promql": "count((time() - empire_vigie_dernier_horodatage_secondes{machine=~\"tour|vps\"}) < 300)",
-     "source": "count(empire_vigie_dernier_horodatage_secondes{machine=~\"tour|vps\"})"
+     "promql": "count((empire_vigie_rc == 0) and ((time() - empire_vigie_dernier_horodatage_secondes) < 300))",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
     },
     "travail": {
      "sloth": [
@@ -20213,10 +20213,37 @@
      ]
     },
     "canari": {
-     "promql": "count(empire_vigie_temoin_ok{machine=~\"tour|vps\"} == 1)",
-     "source": "count(empire_vigie_temoin_ok{machine=~\"tour|vps\"})"
+     "promql": "count(empire_vigie_temoin_ok == 1)",
+     "source": "count(empire_vigie_temoin_ok)"
     },
     "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "observabilité : savoir si un service vivant a des consommateurs (connexions par service), sans Kubernetes ni pile eBPF généralisée",
+    "concurrents": [
+     {
+      "module": "Hubble (Cilium)",
+      "depot": "cilium/cilium",
+      "etoiles": "26 104",
+      "version": "v1.20.6 (17/12/2026)",
+      "note": "carte de services L3-L7 par eBPF, mais exige eBPF généralisé et une orientation Kubernetes ; lourd pour un cluster raw_exec + Tailscale"
+     },
+     {
+      "module": "DeepFlow",
+      "depot": "deepflowio/deepflow",
+      "etoiles": "4 349",
+      "version": "v7.2.4 (12/11/2026)",
+      "note": "APM + topologie de services auto-instrumentée par eBPF ; agent lourd pensé k8s/cloud, surdimensionné pour une question « 0 connexion établie »"
+     },
+     {
+      "module": "Pixie",
+      "depot": "pixie-io/pixie",
+      "etoiles": "6 573",
+      "version": "release/cloud/v0.1.9 (24/01/2025)",
+      "note": "observabilité eBPF Kubernetes ; dernière release il y a ~2 ans, dépend d'un plan de contrôle k8s"
+     }
+    ],
+    "raison": "Aucun concurrent ne convient à ce cluster (raw_exec + maillage Tailscale, sans Kubernetes ni eBPF généralisé) : Hubble, DeepFlow et Pixie exigent une pile eBPF lourde orientée k8s pour répondre à une question simple — un service en écoute a-t-il des connexions établies ? La mesure maison (~100 lignes, lecture /proc/net du noyau, patron éprouvé registre-coherence #48 et repartiteur-capteur #589) est native node_exporter, sans dépendance, non destructive (SIGNALE, jamais arrêter), avec un canari qui prouve la mesure à chaque passage ; elle couvre exactement le besoin (0 connexion = orphelin signalé). Lu le 01/01/2027 par gh api (stargazers, releases/latest)."
    }
   }
  ],
