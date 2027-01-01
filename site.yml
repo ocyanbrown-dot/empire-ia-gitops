@@ -1031,7 +1031,7 @@
       ansible.builtin.import_tasks: taches/canari_lychee_jeton.yml
 
     # Module 22 uv : jeton Gatus du canari canari-uv-prefect dans sa variable Nomad (taches/canari_uv_prefect_jeton.yml).
-    - name: uv, jeton Gatus du canari rangé dans la variable Nomad du job
+    - name: Uv, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_uv_prefect_jeton.yml
 
     # Module 173 Montage MPT : script de la sonde canari ET jeton Gatus dans sa variable Nomad (taches/mpt_canari_jeton.yml).
@@ -1051,15 +1051,15 @@
       ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
 
     # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/ytdlp_canari_jeton.yml).
-    - name: yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    - name: Yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/ytdlp_canari_jeton.yml
 
     # Module 173 MoneyPrinterTurbo : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/mpt_canari_jeton.yml).
-    - name: montage-mpt, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    - name: Montage-mpt, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/mpt_canari_jeton.yml
 
     # Module 180 librosa : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/librosa_canari_jeton.yml).
-    - name: librosa, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    - name: Librosa, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/librosa_canari_jeton.yml
 
     # Module 286 RedisVL : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/redisvl_canari_jeton.yml).
@@ -1071,7 +1071,7 @@
       ansible.builtin.import_tasks: taches/scorecard_canari_jeton.yml
 
     # Module 181 auto-subtitle : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/autosub_canari_jeton.yml).
-    - name: auto-subtitle, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    - name: Auto-subtitle, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/autosub_canari_jeton.yml
 
     # Rééquilibreur : script de décision dans sa variable Nomad (taches/reequilibreur_jeton.yml). Re-place les allocs
