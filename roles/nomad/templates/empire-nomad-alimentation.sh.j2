@@ -1,0 +1,74 @@
+#!/bin/sh
+# Posé par Ansible (rôle nomad, gaté sur nomad_wsl). Réconciliateur d'éligibilité Nomad selon l'état d'alimentation,
+# pour l'EliteBook : client Nomad dans WSL2 (portable_linux, issue #237), membre du cluster seulement branché.
+#
+# Pourquoi un timer et pas la règle udev + ConditionACPower des portables bare-metal (roles/nomad, classe « portable »,
+# PR #721) : WSL2 n'a pas de démon udev et ne reçoit aucun événement ACPI d'alimentation, donc la règle udev ne se
+# déclenche jamais ; et ConditionACPower de systemd ne sait pas distinguer batterie et secteur sans relevé
+# d'alimentation côté Linux. On relit donc l'état à chaque passage et on réconcilie (MAPE-K : Monitor, Analyze, Plan,
+# Execute), ce qui rattrape aussi un démarrage sur batterie ou un événement manqué, là où le déclenchement par
+# événement (tâches planifiées Windows, roles/portable_windows) ne le fait pas.
+#
+# Source de l'état : /sys/class/power_supply (canonique Linux natif). WSL2 ne l'expose pas (aucun adaptateur « Mains »)
+# → repli par l'interop Windows (powershell.exe, Win32_Battery). Ni l'un ni l'autre lisible → on ne décide rien (repli
+# sûr : ne jamais drainer un nœud dont on ignore l'alimentation ; les tâches planifiées Windows restent le filet).
+set -u
+
+ADRESSE='{{ nomad_adresse_locale }}'
+DELAI='{{ nomad_pause_delai }}'
+PS_WIN='/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+
+journal() { logger -t empire-nomad-alimentation "$1" 2>/dev/null || true; }
+
+# 1) Monitor — état d'alimentation : secteur | batterie | inconnu. /sys/class/power_supply d'abord (canonique).
+etat=inconnu
+for ps in /sys/class/power_supply/*; do
+  [ -r "$ps/type" ] || continue
+  [ "$(cat "$ps/type" 2>/dev/null)" = "Mains" ] || continue   # l'adaptateur secteur, pas la batterie
+  [ -r "$ps/online" ] || continue
+  if [ "$(cat "$ps/online" 2>/dev/null)" = "1" ]; then etat=secteur; else etat=batterie; fi
+  break
+done
+
+# Repli WSL2 : Win32_Battery.BatteryStatus — 1 = sur batterie (décharge), 2 = sur secteur, vide = pas de batterie
+# (poste fixe) donc secteur. Toute lecture impossible laisse l'état inconnu (repli sûr plus bas).
+if [ "$etat" = "inconnu" ] && [ -x "$PS_WIN" ]; then
+  bs=$("$PS_WIN" -NoProfile -NonInteractive -Command \
+       '(Get-CimInstance -ClassName Win32_Battery | Select-Object -First 1 -ExpandProperty BatteryStatus)' \
+       2>/dev/null | tr -d ' \r\n') || bs=""
+  case "$bs" in
+    1) etat=batterie ;;
+    "") etat=secteur ;;
+    *) etat=secteur ;;
+  esac
+fi
+
+if [ "$etat" = "inconnu" ]; then
+  journal "alimentation inconnue (ni /sys/class/power_supply ni interop Windows) : aucune décision"
+  exit 0
+fi
+
+# 2) Monitor — état Nomad courant. L'agent peut ne pas encore répondre au démarrage : on réessaie au prochain passage.
+st=$(nomad node status -self -address="$ADRESSE" 2>/dev/null) || {
+  journal "agent Nomad injoignable sur $ADRESSE : réessai au prochain passage"
+  exit 0
+}
+elig=$(printf '%s\n' "$st" | sed -n 's/^Eligibility[[:space:]]*=[[:space:]]*//p' | head -n1)
+drain=$(printf '%s\n' "$st" | sed -n 's/^Drain[[:space:]]*=[[:space:]]*//p' | head -n1)
+
+# 3) Analyze + Plan + Execute — réconcilier, idempotent. Sur batterie on draine UNE fois (ne jamais réarmer un drain
+# déjà actif : le délai repartirait sans fin et le travail ne migrerait jamais). Sur secteur on rend éligible.
+if [ "$etat" = "batterie" ]; then
+  if [ "$drain" = "false" ] && [ "$elig" = "eligible" ]; then
+    journal "sur batterie : drain du client (node drain -self -enable, délai $DELAI)"
+    nomad node drain -self -enable -deadline "$DELAI" -detach -yes -address="$ADRESSE" \
+      || journal "échec du drain -enable : réessai au prochain passage"
+  fi
+else
+  if [ "$elig" = "ineligible" ]; then
+    journal "sur secteur : client rendu éligible (node drain -self -disable)"
+    nomad node drain -self -disable -yes -address="$ADRESSE" \
+      || journal "échec du drain -disable : réessai au prochain passage"
+  fi
+fi
+exit 0
