@@ -110,7 +110,9 @@ job "verite-prometheus" {
       kill_timeout = "30s"
 
       resources {
-        cpu        = 300
+        # Mesuré le 31/12 depuis l'évaluation à 60 s (#1024) : au plus 1 076 MHz en moyenne sur 15 min (noyau, cAdvisor).
+        # 1300 garde la tâche sous les 90 % de TacheNomadAuBoutDeSaPart (#836).
+        cpu        = 1300
         memory     = 512
         memory_max = 2048
       }
