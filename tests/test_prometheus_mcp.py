@@ -1,6 +1,6 @@
 """Module 585, serveur MCP du projet Prometheus (prometheus/prometheus-mcp), oui d'Ocyan 19/12 16:01Z (« je dis oui aux
 deux ») : Hermes lit Prometheus en direct par MCP (écart 2 de son alignement), job Nomad sur le maillage, outils
-dangereux éteints, objectif de Sloth sur ses appels d'outils, fiche avec comparaison du marché ([R-25]).
+dangereux éteints, objectif de Sloth sur le CANARI de travail, fiche avec comparaison du marché ([R-25]).
 Rouge sur main : job, fiche, branchement de Hermes et sonde absents."""
 import json
 import os
@@ -67,8 +67,12 @@ def test_objectif_sloth():
     assert s["service"] == "prometheus-mcp"
     o = s["slos"][0]
     assert o["name"] == "prometheus-mcp-outils-reussis"
-    assert "prom_mcp_tool_calls_failed_total" in o["sli"]["events"]["error_query"]
-    assert o["sli"]["events"]["total_query"].strip().endswith("> 0")
+    # Le travail se lit sur le CANARI de travail (battement Gatus), jamais sur les compteurs d'appels globaux : une
+    # requête cliente mal formée, rejetée À RAISON par le serveur, ne doit pas compter comme une panne du serveur.
+    sli = o["sli"]["raw"]["error_ratio_query"]
+    assert 'gatus_results_endpoint_success{name=~"canari-prometheus-mcp"}' in sli
+    assert "prom_mcp_tool_calls_failed_total" not in sli
+    assert "events" not in o["sli"]
     assert o["alerting"]["page_alert"]["labels"]["severity"] == "page"
 
 
@@ -77,8 +81,9 @@ def test_fiche_585():
     f = fiches[585]
     assert f["preuve"]["installe"] == {"nomad": "prometheus-mcp"}
     assert f["preuve"]["travail"] == {"sloth": [["prometheus-mcp", "prometheus-mcp-outils-reussis"]]}
-    # Canari posé le 19/12 (issue #238) : MCP Inspector --cli appelle build_info, lu sur la mesure du serveur.
-    assert 'tool_name="build_info"' in f["preuve"]["canari"]["promql"]
+    # Canari de travail : battement Gatus canari-prometheus-mcp (vraie requête par le chemin MCP), plus de build_info.
+    assert 'name="canari-prometheus-mcp"' in f["preuve"]["canari"]["promql"]
+    assert "build_info" not in json.dumps(f["preuve"])
     c = f["comparaison_marche"]
     assert len(c["concurrents"]) >= 2
     assert "16:01Z" in f["decide_par"]

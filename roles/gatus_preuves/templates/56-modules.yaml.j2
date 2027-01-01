@@ -184,6 +184,11 @@ external-endpoints:
   # reformulation serrée est servie la MÊME réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de
   # modèle) ET un hors-sujet est rejeté ; sinon rouge tout de suite avec la raison. 2 h sans battement = rouge.
   - {name: canari-redisvl, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 585, serveur MCP du projet Prometheus (serveur MCP qui lit Prometheus pour Hermes) : battement du job Nomad
+  # raw_exec prometheus-mcp-canari (toutes les 10 min, heure de Toronto). success=true seulement si une VRAIE requête
+  # PromQL (count(up)) passée par le chemin MCP du serveur (Streamable HTTP) rend une mesure numérique ; sinon rouge
+  # tout de suite avec la raison. 35 min sans battement = rouge (dead-man, fenêtre morte > cadence 10 min).
+  - {name: canari-prometheus-mcp, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 35m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 154, OpenSSF Scorecard (note de posture de chaîne d'approvisionnement) : battement du job Nomad canari-scorecard
   # (toutes les 6 h, heure de Toronto). success=true seulement si Scorecard note un dépôt canari volontairement peu sûr
   # avec une note agrégée réelle SOUS le seuil (dépôt signalé) ET voit chaque faille plantée (workflow dangereux,
