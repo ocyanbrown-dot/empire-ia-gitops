@@ -10198,15 +10198,15 @@
     "copies": 2,
     "installe": {
      "promql": "count(empire_nomad_photo_ok) + count(empire_nomad_reprise_ok)",
-     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
+     "source": "count(node_textfile_scrape_error)"
     },
     "demarre": {
      "promql": "count((time() - empire_nomad_photo_horodatage) < 4200) + count((time() - empire_nomad_reprise_horodatage) < 5400)",
-     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
+     "source": "count(node_textfile_scrape_error)"
     },
     "repond": {
      "promql": "count((empire_nomad_photo_ok == 1) and ((time() - empire_nomad_photo_horodatage) < 4200)) + count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
-     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
+     "source": "count(node_textfile_scrape_error)"
     },
     "travail": {
      "sloth": [
@@ -10222,7 +10222,7 @@
     },
     "canari": {
      "promql": "count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
-     "source": "collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)",
+     "source": "count(node_textfile_scrape_error)",
      "copies": 1
     },
     "remontee": "1h"
