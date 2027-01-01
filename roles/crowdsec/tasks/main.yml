@@ -47,26 +47,28 @@
 # plages obligatoires (maillage 100.64.0.0/10 et LAN 192.168.0.0/16) sont posées et relues dans la liste permise locale.
 # Sinon, repli DÉTECTION SEULE : l'agent décide, rien n'est bloqué, jamais de verrouillage hors du VPS ni du maillage.
 - name: Liste permise CrowdSec posée AVANT tout blocage (maillage, LAN, WireGuard, boucle locale) et relue
-  ansible.builtin.shell: |
-    set -o pipefail
-    nom="{{ crowdsec_allowlist_nom }}"
-    # La fonctionnalité liste permise doit exister (CrowdSec >= 1.6.8) ; sinon on NE bloque pas.
-    cscli allowlists list >/dev/null 2>&1 || { echo "FONCTION_ABSENTE"; exit 0; }
-    cscli allowlists inspect "$nom" >/dev/null 2>&1 \
-      || cscli allowlists create "$nom" -d "Empire IA : maillage Tailscale/WireGuard, LAN et boucle locale, jamais bloques (securite Ocyan)" >/dev/null 2>&1
-    # Ajout idempotent (un doublon n'est pas une erreur bloquante : on vérifie juste après).
-    for v in {{ crowdsec_allowlist_plages | join(' ') }}; do
-      cscli allowlists add "$nom" "$v" -d "maillage/LAN empire-ia" >/dev/null 2>&1 || true
-    done
-    # Vérification STRICTE : les deux plages OBLIGATOIRES sont bien dans la liste (relues), sinon on NE bloque pas.
-    insp=$(cscli allowlists inspect "$nom" -o json 2>/dev/null || cscli allowlists inspect "$nom" 2>/dev/null || true)
-    ok=1
-    for v in {{ crowdsec_allowlist_obligatoires | join(' ') }}; do
-      printf '%s' "$insp" | grep -qF "$v" || ok=0
-    done
-    [ "$ok" = 1 ] && echo "LISTE_PERMISE_OK" || echo "LISTE_PERMISE_ABSENTE"
-  args:
+  # Forme à clé explicite (cmd:), pas la forme libre « shell: | » : ansible-lint fait tourner split_args sur le corps
+  # d'une tâche en forme libre, qui s'étouffe sur les quotes dans les filtres Jinja ({{ ... | join(' ') }}).
+  ansible.builtin.shell:
     executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      nom="{{ crowdsec_allowlist_nom }}"
+      # La fonctionnalité liste permise doit exister (CrowdSec >= 1.6.8) ; sinon on NE bloque pas.
+      cscli allowlists list >/dev/null 2>&1 || { echo "FONCTION_ABSENTE"; exit 0; }
+      cscli allowlists inspect "$nom" >/dev/null 2>&1 \
+        || cscli allowlists create "$nom" -d "maillage et LAN, jamais bloques (securite Ocyan)" >/dev/null 2>&1
+      # Ajout idempotent (un doublon n'est pas une erreur bloquante : on vérifie juste après).
+      for v in {{ crowdsec_allowlist_plages | join(' ') }}; do
+        cscli allowlists add "$nom" "$v" -d "maillage/LAN empire-ia" >/dev/null 2>&1 || true
+      done
+      # Vérification STRICTE : les deux plages OBLIGATOIRES sont bien dans la liste (relues), sinon on NE bloque pas.
+      insp=$(cscli allowlists inspect "$nom" -o json 2>/dev/null || cscli allowlists inspect "$nom" 2>/dev/null || true)
+      ok=1
+      for v in {{ crowdsec_allowlist_obligatoires | join(' ') }}; do
+        printf '%s' "$insp" | grep -qF "$v" || ok=0
+      done
+      [ "$ok" = 1 ] && echo "LISTE_PERMISE_OK" || echo "LISTE_PERMISE_ABSENTE"
   become: true
   register: crowdsec_allowlist
   changed_when: false  # convergence idempotente + vérification ; la liste permise est relue à chaque passage
