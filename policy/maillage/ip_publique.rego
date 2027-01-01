@@ -11,8 +11,9 @@ non_publiques := [
 	"172.16.0.0/12", "192.168.0.0/16",
 ]
 
-# Adresses de tiers, pas de nos appareils : 1.1.1.1 = canari « Internet joignable » du rôle verite.
-tiers := {"1.1.1.1"}
+# Adresses de tiers, pas de nos appareils : 1.1.1.1 = canari « Internet joignable » du rôle verite ;
+# 192.0.2.10 = TEST-NET-1 (RFC 5737), jamais routée, fausse adresse « attaquante » du canari crowdsec (Issue #337).
+tiers := {"1.1.1.1", "192.0.2.10"}
 
 publique(ip) if {
 	not ip in tiers

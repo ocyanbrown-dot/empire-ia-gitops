@@ -7,6 +7,7 @@
 # (il porte cette clé ; le paquet « -nftables » pose déjà mode: nftables).
 
 - name: Dépôt apt officiel de CrowdSec (packagecloud du projet)
+  tags: [molecule-notest]
   ansible.builtin.deb822_repository:
     # Module officiel : installe python3-debian s'il manque (machine neuve) — panne connue 1, docs/erreurs_connues/crowdsec.md.
     install_python_debian: true
@@ -22,6 +23,7 @@
   delay: 15
 
 - name: Agent CrowdSec installé (lit les journaux SSH et web, décide des adresses à bloquer)
+  tags: [molecule-notest]
   ansible.builtin.apt:
     name: crowdsec
     update_cache: true
@@ -35,6 +37,7 @@
   when: not (ansible_check_mode and crowdsec_depot_pose.changed)
 
 - name: Agent CrowdSec actif et lancé au démarrage (sert l'API locale, décisions et liste permise)
+  tags: [molecule-notest]
   ansible.builtin.systemd_service:
     name: crowdsec
     enabled: true
@@ -47,6 +50,7 @@
 # plages obligatoires (maillage 100.64.0.0/10 et LAN 192.168.0.0/16) sont posées et relues dans la liste permise locale.
 # Sinon, repli DÉTECTION SEULE : l'agent décide, rien n'est bloqué, jamais de verrouillage hors du VPS ni du maillage.
 - name: Liste permise CrowdSec posée AVANT tout blocage (maillage, LAN, WireGuard, boucle locale) et relue
+  tags: [molecule-notest]
   # Forme à clé explicite (cmd:), pas la forme libre « shell: | » : ansible-lint fait tourner split_args sur le corps
   # d'une tâche en forme libre, qui s'étouffe sur les quotes dans les filtres Jinja ({{ ... | join(' ') }}).
   ansible.builtin.shell:
@@ -88,6 +92,7 @@
   when: not (crowdsec_bloque_ok | bool) and not ansible_check_mode
 
 - name: Videur de pare-feu nftables installé (applique la décision, bloque l'adresse dans nftables)
+  tags: [molecule-notest]
   # Installé SEULEMENT quand la liste permise est en place (son postinst peut démarrer le service tout de suite).
   ansible.builtin.apt:
     name: crowdsec-firewall-bouncer-nftables
@@ -102,6 +107,7 @@
     - not (ansible_check_mode and (crowdsec_depot_pose.changed or crowdsec_paquet is changed or crowdsec_paquet is skipped))
 
 - name: Videur de pare-feu actif et lancé au démarrage (mode nftables par défaut ; liste permise déjà posée)
+  tags: [molecule-notest]
   ansible.builtin.systemd_service:
     name: crowdsec-firewall-bouncer
     enabled: true
@@ -147,6 +153,7 @@
   register: crowdsec_canari_unites
 
 - name: Minuterie du canari CrowdSec active
+  tags: [molecule-notest]
   ansible.builtin.systemd_service:
     name: empire-crowdsec-canari.timer
     enabled: true

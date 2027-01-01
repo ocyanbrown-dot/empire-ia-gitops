@@ -29,6 +29,12 @@ elle-même : l'agent sera posé au prochain passage root (réconciliation `empir
 - `docs/erreurs_connues/crowdsec.md` (nouveau, [R-15]) : base d'erreurs connues lue avant l'installation (9 pannes).
 - `ci/regles/pieces_depot.txt` : le programme du canari inscrit (zéro maison, [F-05]).
 - `site.yml` : play « Garde active (CrowdSec) » (`hosts: vps:tour`, `tags: [root, crowdsec]`), après osquery.
+- `molecule/default/converge.yml` : le rôle `crowdsec` rejoue dans le lot `noyau` (à côté de falco) — parité exigée
+  par `ci/molecule_lots.sh` (converge.yml et lots.json listent les mêmes rôles). Les tâches couplées à l’hôte (dépôt apt,
+  agent, videur nftables, cscli, minuterie) portent le tag `molecule-notest`, comme les tâches Nomad de `roles/falco`.
+- `policy/maillage/ip_publique.rego` : `192.0.2.10` (TEST-NET-1, RFC 5737) ajoutée aux adresses de tiers (comme le
+  `1.1.1.1` du canari verite) — fausse IP « attaquante » du canari, jamais un appareil du maillage ; la garde adresses
+  (Issue #37) refusait cette IP écrite en clair dans `roles/crowdsec/defaults/main.yml`.
 
 Reste au lead : **fusionner**. L'installation et la montée en niveau se font ensuite seules (passage root + canari +
 probation) ; aucune valeur de secret n'est dans le dépôt (jeton Gatus lu sur l'hôte).

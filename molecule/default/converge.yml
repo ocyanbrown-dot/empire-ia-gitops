@@ -174,6 +174,10 @@
       repartiteur_reglages: [/tmp/repartiteur/claude/settings.json]
     - role: falco
       when: "'noyau' in lots_essai"
+    # CrowdSec (#337) : même lot noyau que falco. Les tâches couplées à l'hôte (dépôt apt, agent, videur
+    # nftables, cscli, minuterie) portent le tag molecule-notest, comme les tâches Nomad de falco.
+    - role: crowdsec
+      when: "'noyau' in lots_essai"
     # Stockage de Docker (19/12) : le runner n'est pas la tour ; le rôle ne doit rien y toucher (contrainte matérielle).
     - role: docker_data_root
       when: "'noyau' in lots_essai"
