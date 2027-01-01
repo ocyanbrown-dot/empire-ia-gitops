@@ -120,8 +120,11 @@
         - name: Place insuffisante sur le portable, rien n'est créé et Gatus est mis au rouge avec la raison
           ansible.builtin.uri:
             url: >-
-              {{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_portable_gatus_nom }}/external?success=false&error=place-portable-insuffisante-besoin-{{
-              ((restic_portable_besoin | int) / 1073741824) | round(1) }}Go-libre-{{ ((restic_portable_dispo | int) / 1073741824) | round(1) }}Go-marge-{{ restic_marge_go }}Go
+              {{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe
+              }}_{{ restic_portable_gatus_nom }}/external?success=false&error=portable-place-insuffisante-besoin-{{
+              ((restic_portable_besoin | int) / 1073741824) | round(1)
+              }}Go-libre-{{ ((restic_portable_dispo | int) / 1073741824) | round(1)
+              }}Go-marge-{{ restic_marge_go }}Go
             method: POST
             headers:
               Authorization: "Bearer {{ restic_gatus_jeton_env | default('', true) or restic_jeton_vps.stdout | default('') }}"

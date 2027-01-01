@@ -28,7 +28,7 @@ slos:
       labels:
         objectif: restic-portable
       annotations:
-        summary: 'SLO restic any-to-any : pas d''instantané neuf, chiffré et relu de la tour sur le portable dans les dernières 26 h, le budget d''erreur brûle trop vite.'
+        summary: 'SLO restic any-to-any : pas de copie neuve, chiffrée et relue de la tour sur le portable en 26 h ; budget d''erreur épuisé.'
       page_alert:
         labels:
           severity: page
