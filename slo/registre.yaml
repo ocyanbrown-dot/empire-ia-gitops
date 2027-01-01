@@ -10,6 +10,15 @@
 # série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les
 # objectifs frères (trivy, gitleaks, conftest). Vérificateur = Prometheus de la tour lisant node_exporter, jamais le
 # registre lui-même.
+#
+# 2e objectif, registre-reference : jumeau à la granularité RÉFÉRENCE (job Nomad derive-reference, même famille #48). Le
+# 1er objectif compare les NUMÉROS de module (oubliés + orphelins) ; celui-ci compare les SÉLECTEURS cités dans les
+# preuves (champ « source » des blocs de preuve). Même métier — la cohérence registre<->live — donc même forme de SLI :
+# rc == 0 (lu) ET relevé frais (< 75 min) ET aucune référence morte (empire_reference_mortes == 0, l'équivalent de
+# l'écart nul). Une référence morte est un sélecteur qui ne matche plus aucune série live alors que le module garde le
+# palier que ce bloc prouve : la classe SILENCIEUSE du découplage #1027/#348 (Prefect), qui ne fait pas descendre le
+# module et n'alertait donc personne. C'est un objectif SÉPARÉ (il n'entre pas dans le calcul de niveau de la fiche 48,
+# qui épingle registre-coherence) : il SIGNALE la dérive sans forcer aucune descente.
 version: prometheus/v1
 service: registre
 labels:
@@ -31,6 +40,30 @@ slos:
         objectif: registre
       annotations:
         summary: 'SLO registre : le registre des modules n''est plus en cohérence fraîche avec le live (écart non nul, relevé périmé ou illisible) ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: registre-reference
+    objective: 99.0
+    description: >-
+      Part du temps où les références citées dans les preuves du registre (docs/SLO_MODULES.json, champ « source » des
+      blocs de preuve) sont en cohérence avec le live : relevé réussi (empire_reference_rc == 0), frais (âge < 75 min) et
+      aucune référence morte (empire_reference_mortes == 0), lu par Prometheus sur le collecteur textfile de node_exporter
+      de la tour. Une référence morte = un sélecteur qui ne matche plus aucune série live sur la fenêtre de repli alors
+      que le module garde le palier que ce bloc prouve (dérive de référence silencieuse, classe #348).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_reference_rc{machine="tour"} == bool 0) * ((time() - empire_reference_dernier_calcul_horodatage{machine="tour"}) < bool 4500) * (empire_reference_mortes{machine="tour"} == bool 0)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRegistreReference
+      labels:
+        objectif: registre
+      annotations:
+        summary: 'SLO registre-reference : une référence citée dans une preuve du registre ne matche plus aucune série live (dérive de référence, classe silencieuse #348), ou le relevé derive-reference est périmé/illisible ; le budget d''erreur brûle trop vite.'
       page_alert:
         labels:
           severity: page
