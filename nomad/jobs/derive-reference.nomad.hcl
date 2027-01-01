@@ -8,10 +8,10 @@
 # le sens, jamais « le plus récent gagne »).
 #
 # Détection : pour chaque fiche « décidé » non retirée, chaque bloc de preuve gaté (installe/démarre/répond/canari) qui
-# cite une « source » (sonde de présence PromQL), on évalue la source SUR UNE FENÊTRE (count_over_time((SOURCE)[6h:10m]))
+# cite une « source » (sonde de présence PromQL), on évalue la source SUR UNE FENÊTRE (count_over_time((SOURCE)[7h:1m]))
 # et non à l'instant T. Une sonde instantanée confond « sélecteur mort » (vraie dérive, ex Prefect http://127.0.0.1:4200
 # après #1027) et « série réelle momentanément périmée » (canari à faible cadence, gatus VPS stale) : mesuré en direct le
-# 01/01, instantané = 313 fausses « mortes », fenêtre 6 h = 0. Une source est MORTE ssi elle ne matche AUCUNE série à
+# 01/01, instantané = 313 fausses « mortes ». Une source est MORTE ssi elle ne matche AUCUNE série à
 # AUCUN pas de la fenêtre. On ne SIGNALE que la classe silencieuse : source morte ET le module tient déjà le palier que
 # ce bloc garde (installe≥2, démarre≥3, répond≥4, canari≥4.5). Sous ce palier, une source morte est normale (module
 # DÉCIDÉ pas encore bâti) : 312 des 313 sources mortes du 01/01 étaient des modules non bâtis, jamais une dérive.
