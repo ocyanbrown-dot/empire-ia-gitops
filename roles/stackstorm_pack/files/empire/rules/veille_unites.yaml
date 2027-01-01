@@ -1,0 +1,18 @@
+---
+name: veille_unites
+pack: empire
+description: >-
+  Toutes les 5 minutes (core.st2.IntervalTimer, st2timersengine - horloge INDEPENDANTE d'Hermes), lance le veilleur
+  d'unites (empire.veiller_unites) - auto-guerison a l'execution SANS le cerveau. Observe et expose les unites --user
+  failed dans Prometheus ; ne remedie que la liste d'autorisation (vide au depart, on arme une unite a la fois, apres
+  correction racine et revue).
+enabled: true
+trigger:
+  type: core.st2.IntervalTimer
+  parameters:
+    unit: minutes
+    delta: 5
+action:
+  ref: empire.veiller_unites
+  parameters:
+    liste: ""
