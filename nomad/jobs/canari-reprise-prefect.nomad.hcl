@@ -101,6 +101,19 @@ job "canari-reprise-prefect" {
             return fr, False
 
 
+        async def etats_taches(c, fid):
+            trs = await c.read_task_runs(
+                flow_run_filter=FlowRunFilter(id=FlowRunFilterId(any_=[fid])))
+            pers, fin = [], []
+            for tr in trs:
+                etat = tr.state.name if tr.state else "?"
+                if tr.name and tr.name.startswith("etape-persistee"):
+                    pers.append(etat)
+                elif tr.name and tr.name.startswith("etape-finale"):
+                    fin.append(etat)
+            return pers, fin
+
+
         async def main():
             fr = await run_deployment(name=DEP, timeout=0)
             fid = fr.id
@@ -113,18 +126,21 @@ job "canari-reprise-prefect" {
                     return
                 await resume_flow_run(fid)
                 fr, _ = await attendre(c, fid, {"Completed"}, 100)
-                trs = await c.read_task_runs(
-                    flow_run_filter=FlowRunFilter(id=FlowRunFilterId(any_=[fid])))
-                pers, fin = [], []
-                for tr in trs:
-                    etat = tr.state.name if tr.state else "?"
-                    if tr.name and tr.name.startswith("etape-persistee"):
-                        pers.append(etat)
-                    elif tr.name and tr.name.startswith("etape-finale"):
-                        fin.append(etat)
-                cached = any(s == "Cached" for s in pers)
-                finie = any(s == "Completed" for s in fin)
                 flux_ok = bool(fr and fr.state and fr.state.name == "Completed")
+                # L'état terminal du flux peut devancer, dans l'API, la propagation des états
+                # de ses task runs : etape-finale (dernière tâche) se lit alors encore non
+                # « Completed » juste après que le flux soit « Completed » → faux rouge
+                # (cached=True finale=False flux=True). On RELIT donc les task runs jusqu'à voir
+                # etape-persistee « Cached » ET etape-finale « Completed » (borné à ~60 s). Rien
+                # n'est affaibli : les 3 preuves restent exigées ; on retire le seul décalage de lecture.
+                pers, fin, cached, finie = [], [], False, False
+                for _ in range(20):
+                    pers, fin = await etats_taches(c, fid)
+                    cached = any(s == "Cached" for s in pers)
+                    finie = any(s == "Completed" for s in fin)
+                    if (cached and finie) or not flux_ok:
+                        break
+                    await anyio.sleep(3)
                 if cached and finie and flux_ok:
                     ecrire("OK",
                            "CANARI_REPRISE_OK : etape-persistee reprise en Cached (resultat reutilise, pas refait), "
