@@ -402,6 +402,23 @@ groups:
         for: 10m
         labels: {severity: avertir, objectif: derive-nomad}
         annotations: {summary: "Le relevé de dérive Nomad (job derive-nomad) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
+      # 3e pilier de l'auto-guérison : dérive de RÉFÉRENCE, relevée par le job derive-reference (jumeau #48 de derive-nomad,
+      # toutes les 15 min, textfile node_exporter). La classe SILENCIEUSE du découplage #1027/#348 (Prefect) : une preuve
+      # cite un sélecteur qui ne matche plus aucune série live -> preuve illisible -> le module GARDE son niveau -> ni
+      # descente ni ModuleDescend -> personne n'alertait. Cette alerte brise le silence (SIGNALE, ne force rien ; l'humain
+      # ou l'agent réconcilie). Gardée sur la fraîcheur du relevé pour ne jamais crier sur des données périmées.
+      - alert: ReferenceMorte
+        expr: >-
+          (empire_reference_morte{machine="tour"} == 1)
+          and on(machine) ((time() - empire_reference_dernier_calcul_horodatage{machine="tour"}) < 4500)
+        for: 15m
+        labels: {severity: ticket, objectif: registre-reference}
+        annotations: {summary: "Référence morte : la preuve « {{ '{{' }} $labels.niveau {{ '}}' }} » du module {{ '{{' }} $labels.numero {{ '}}' }} cite un sélecteur qui ne matche plus aucune série live (dérive de référence silencieuse, classe #348) ; le module garde ce palier par illisibilité. À réconcilier dans docs/SLO_MODULES.json (et son miroir outils/tests_prometheus/niveaux.yml)."}
+      - alert: ReferenceReleveMuet
+        expr: absent(empire_reference_rc) or (time() - max(empire_reference_dernier_calcul_horodatage) > 3600)
+        for: 10m
+        labels: {severity: avertir, objectif: registre-reference}
+        annotations: {summary: "Le relevé de dérive de référence (job derive-reference) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
       # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-18]).
       - alert: EauVpsVaDepasser55
         expr: >-
