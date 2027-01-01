@@ -407,7 +407,7 @@ tests:
     input_series:
       - series: 'up{job="prefect"}'
         values: '1x240'
-      - series: 'probe_success{job="canaris",instance="http://127.0.0.1:4200/api/health"}'
+      - series: 'probe_success{job="canaris",instance="http://100.64.0.2:4200/api/health"}'
         values: '1x240'
       - series: 'probe_success{job="canari-prefect-automation"}'
         values: '1x240'
@@ -457,7 +457,7 @@ tests:
     input_series:
       - series: 'up{job="prefect"}'
         values: '1x240'
-      - series: 'probe_success{job="canaris",instance="http://127.0.0.1:4200/api/health"}'
+      - series: 'probe_success{job="canaris",instance="http://100.64.0.2:4200/api/health"}'
         values: '1x99 stale _x9 1x49 0x80'
       - series: 'probe_success{job="canari-prefect-automation"}'
         values: '1x240'
