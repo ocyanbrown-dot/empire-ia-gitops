@@ -141,7 +141,7 @@
         or mr.status.ActiveState != 'active'
         or 'multi-user.target' not in (mr.status.UpheldBy | default(''))
 
-    - name: Marqueur de pause présent sur le runner (gitops_racine_auto faux : le script no-ope en restant vert)
+    - name: Marqueur de pause présent sur le runner (gitops_racine_auto faux, le script no-ope en restant vert)
       when: "'outils' in lots_essai"
       ansible.builtin.stat:
         path: /etc/empire-ia/gitops-racine.pause
