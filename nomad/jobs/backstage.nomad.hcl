@@ -66,7 +66,9 @@ locals {
 job "backstage" {
   datacenters = ["empire"]
   type        = "service"
-  priority    = 50
+  # 01/01 : évincé à 12:40Z et 12:41Z par session-commande-* (priorité 60), issue #838. Nomad n'évince que les jobs
+  # d'une priorité inférieure d'au moins 10.
+  priority    = 55
 
   group "backstage" {
     count = 1
