@@ -68,6 +68,8 @@ endpoints:
 # 13 métriques de l'entité quand il manque.
 # Canari et témoin lus toutes les 5 min, pas 15 : un échec lu pendant un redémarrage restait affiché plus longtemps que
 # les 10 min de SondeGatusRouge (fausse alerte du 30/12 15:58Z, issue #711).
+# Compte du catalogue en « >= », pas « == » : la tour pose les fiches neuves dans Backstage avant que le VPS réécrive ce
+# fichier (17 min d'écart le 01/01, fausse alerte de 21:35Z, issue #838). Une fiche manquante reste rouge.
   - name: backstage-pret
     group: backstage
     url: "{{ verite_backstage_url }}/.backstage/health/v1/readiness"
@@ -78,7 +80,7 @@ endpoints:
     group: backstage
     url: "{{ verite_backstage_url }}/api/catalog/entities/by-query?filter=kind%3Dcomponent%2Cspec.type%3Dmodule&limit=1"
     interval: 5m
-    conditions: ["[STATUS] == 200", "[BODY].totalItems == {{ verite_fiches | map(attribute='numero') | unique | list | length }}"]
+    conditions: ["[STATUS] == 200", "[BODY].totalItems >= {{ verite_fiches | map(attribute='numero') | unique | list | length }}"]
     alerts: [{type: custom, failure-threshold: 2}]
 {% for nom, entite, condition in [('backstage-canari', 'fiche-canari', '=='), ('backstage-temoin', 'module-110', '!=')] %}
   - name: {{ nom }}

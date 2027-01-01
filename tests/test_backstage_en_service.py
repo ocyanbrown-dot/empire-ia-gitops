@@ -42,8 +42,10 @@ def test_quatre_sondes_externes_de_backstage():
     q = urllib.parse.parse_qs(urllib.parse.urlparse(cat["url"]).query)
     assert q["filter"] == ["kind=component,spec.type=module"] and q["limit"] == ["1"]
     # Une entité par numéro (module-<numéro>) : deux fiches au même numéro (367 le 20/12) font une seule entité.
+    # « >= » et non « == » (issue #838, 01/01 21:26Z à 21:38Z) : Backstage reçoit une fiche neuve avant que Gatus ait le
+    # nouveau compte ; une fiche de plus n'est pas une panne, une fiche de moins en reste une.
     nombre = len({m["numero"] for m in defauts["verite_fiches"]})
-    assert "[BODY].totalItems == %d" % nombre in cat["conditions"] and nombre > 500
+    assert "[BODY].totalItems >= %d" % nombre in cat["conditions"] and nombre > 500
     # Canari et témoin : 13 champs de la fiche, plugin Scorecard (test_backstage_fiche_13_champs.py, issue #636).
     for nom in ("backstage-canari", "backstage-temoin"):
         assert "/api/scorecard/metrics/catalog/component/default/" in sondes[nom]["url"]
