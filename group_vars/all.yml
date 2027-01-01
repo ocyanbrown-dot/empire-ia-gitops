@@ -30,6 +30,13 @@ tailscale_args: "--login-server={{ maillage_url }} --hostname={{ maillage_nom | 
 # Nomad (répartition automatique du travail)
 nomad_datacenter: empire
 nomad_serveur_adresse: "100.64.0.2"   # tour dans le maillage Headscale
+
+# Liaison Prefect any-to-any (Ocyan 31/12 « JE VEUX QUE LA LIAISON SERVICE SOIT ANY TO ANY ET AUCUN APPAREIL EXCLU ») :
+# le serveur Prefect de la tour se joint par son adresse du maillage (relais tailscale serve, rôle maillage_serve),
+# LA MÊME de partout — tour, VPS, portables. Une seule réalité, lue ici, au lieu d'un « 127.0.0.1 » local qui, sur le
+# VPS, passait par le tunnel autossh (double-saut). Suit la tour (nomad_serveur_adresse) ; quand la base SQLite de
+# Prefect sera externalisée, le serveur pourra bouger et cette seule ligne suivra.
+prefect_api_maillage: "http://{{ nomad_serveur_adresse }}:4200/api"
 # Ocyan 19/12 04:39Z, « un serveur nomade par appareil » : adresses de maillage de tous les serveurs du cluster (groupe
 # nomad_serveurs de l'inventaire, toujours en nombre impair). Les clients les connaissent toutes.
 nomad_serveurs_adresses: "{{ groups['nomad_serveurs'] | map('extract', hostvars, 'maillage_ip') | list }}"
