@@ -1,6 +1,9 @@
 ---
 # Portables Ubuntu Server 26.04 (empire-ia-portable1, 2, 3 ; 19/12, docs/PLAN_MAILLAGE_PORTABLES.md), poussés depuis la tour.
 ansible_user: godadmin
+# Écrit, jamais implicite : ansible-pull lance ansible-playbook avec « -c local », et une tâche déléguée à un portable sans
+# cette ligne tourne sur la tour, sans erreur (01/01 21:19Z, #1095). Le passage root du portable force local par -e.
+ansible_connection: ssh
 # Classe Nomad « portable » : le rôle nomad y pose le réglage natif de systemd « secteur seulement » (ConditionACPower sur
 # nomad.service, règle udev au branchement et au débranchement). Ocyan 18/12 19:23Z : le portable calcule sur secteur.
 nomad_classe: portable
