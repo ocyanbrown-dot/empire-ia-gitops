@@ -1,9 +1,8 @@
 """Module 169 passerelle agentgateway (porte LLM unique du VPS devant GLM) en job Nomad, NOMAD_PARTOUT
 (Ocyan 20/12 : « TOUT doit être un job nomad »). Remplace le service systemd --user agentgateway.service (rôle
-bascule_glm, ADR 0009). Job DORMANT par count = 0 : aucune allocation désirée, donc aucune alloc « queued » que le SLO
-nomad-placement compterait, aucun port disputé ; le service systemd sert toujours la porte ; la bascule passe count = 1
-(commit revu) après coupure, témoignée, avec retour prêt. On vérifie aussi qu'aucune contrainte meta ne réintroduit la
-salissure du SLO."""
+bascule_glm, ADR 0009). Job EN SERVICE par count = 1 : une allocation sur le VPS sert la porte 5798, elle a remplacé
+le service systemd (bascule témoignée du 01/01). On vérifie qu'aucune contrainte meta ne réintroduit la salissure du
+SLO nomad-placement (la dormance, si besoin, se fait par count = 0, jamais par une contrainte meta)."""
 import os
 import re
 
@@ -28,15 +27,14 @@ def test_vps_seulement():
     assert re.search(r'attribute = "\$\{node\.unique\.name\}"\s*value\s*=\s*"vps"', t)
 
 
-def test_dormant_par_count_zero():
-    """DORMANT par count = 0 : aucune allocation désirée, donc aucune alloc « queued » que le SLO nomad-placement
-    (slo/nomad.yaml) compterait 24 h/24. La bascule passe count = 1 par un commit revu ; réveil épinglé au VPS par la
-    contrainte node.unique.name (attribut, pas meta). On vérifie AUSSI qu'aucune contrainte sur un meta ne revient
-    (elle laisserait une éval bloquée permanente, donc une « queued » perpétuelle, ce qui a motivé ce correctif).
-    C'est ce qui rend sûr l'ajout du fichier dans nomad/jobs (soumis seul toutes les 30 min). Rouge sur main : count = 1
-    et contrainte meta présentes."""
+def test_en_service_count_un_sans_meta():
+    """EN SERVICE : count = 1 — une allocation sur le VPS sert la porte 5798 (a remplacé le systemd). La dormance
+    éventuelle se fait par count = 0, JAMAIS par une contrainte sur un meta : une telle contrainte laisserait une
+    évaluation bloquée permanente, donc une alloc « queued » que le SLO nomad-placement (slo/nomad.yaml) compterait
+    24 h/24 (cause du correctif #1046). On verrouille donc les deux : count = 1 ET zéro contrainte meta.
+    Rouge sur main : count = 0 (état dormant précédent)."""
     t = job()
-    assert re.search(r"(?m)^\s*count\s*=\s*0\s*(#.*)?$", t)
+    assert re.search(r"(?m)^\s*count\s*=\s*1\s*(#.*)?$", t)
     assert "meta.agentgateway_nomad" not in t
 
 
