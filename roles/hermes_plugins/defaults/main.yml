@@ -10,6 +10,6 @@ hermes_plugins_canari_fichiers: [flow_canari_garde.py, canari_final_kanban.py]
 hermes_plugins_deployment: garde-kanban-canari/horaire
 # Python et binaire de Prefect : ceux du worker (rôle prefect_worker), lus sur la machine comme production_flux.
 hermes_plugins_prefect: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
-hermes_plugins_api: http://127.0.0.1:4200/api
+hermes_plugins_api: "{{ prefect_api_maillage }}"
 # Faux sur une machine sans serveur Prefect (Molecule).
 hermes_plugins_deployer: true
