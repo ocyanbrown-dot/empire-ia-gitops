@@ -1,0 +1,29 @@
+---
+name: veiller_unites
+pack: empire
+description: Veilleur d'unites (actionneur independant du cerveau, MAPE-K Execute) - liste les unites systemd --user du VPS en etat failed, les expose dans Prometheus (textfile node_exporter), et reset-failed+restart UNIQUEMENT celles de la liste d'autorisation ($1). Ne touche jamais une unite inactive/dead (pause voulue). Liste vide = observe seulement.
+runner_type: remote-shell-script
+enabled: true
+entry_point: veiller_unites.sh
+parameters:
+  liste:
+    type: string
+    description: Liste d'autorisation, unites .service separees par des espaces, que le veilleur peut reset-failed+restart. Vide = observe et expose seulement (aucune remediation).
+    default: ""
+    position: 0
+  hosts:
+    type: string
+    default: 10.77.0.1
+    immutable: true
+  username:
+    type: string
+    default: godadmin
+    immutable: true
+  private_key:
+    type: string
+    default: /home/stanley/.ssh/st2_vps
+    immutable: true
+  sudo:
+    type: boolean
+    default: false
+    immutable: true
