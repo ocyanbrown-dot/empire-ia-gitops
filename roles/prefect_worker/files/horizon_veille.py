@@ -23,15 +23,16 @@ Bornes de ce premier palier (honnêteté, pas de câblage) :
   - Résumé en langage naturel par GLM flash : PRÉVU, pas encore branché. La porte d'appelants (module 27, « liste de
     ghost ») n'autorise pas encore l'appelant « horizon » (service GLM/agentgateway, hors de ce dépôt et hors geste
     autonome) ; le résumé de ce palier est le digest noté ci-dessus. L'enrichissement GLM flash viendra quand Ocyan
-    aura ajouté « horizon » à la liste d'appelants de la porte (docs/erreurs_connues/horizon.md).
+    aura ajouté « horizon » à la liste d'appelants de la porte.
   - Source changedetection.io (module 338, billets des fournisseurs) : PRÉVUE. Son jeton d'API est dans un datastore
     lisible par root seul ; ce flux tourne sous godadmin et ne peut pas le lire. À brancher quand le jeton sera exposé
     au compte godadmin (ou via un flux RSS de changedetection). Hacker News suffit à prouver la veille de ce palier.
 
-Adresses : RSSHUB_URL vient de l'ENVIRONNEMENT du worker, posée par le job prefect-worker à partir du service Nomad
+Adresses : RSSHUB_URL est relue à CHAQUE passe dans secrets/rsshub.env, que Nomad tient à jour à partir du service
 « rsshub » (nomadService ; module 337 DÉCOUPLÉ vers le maillage) — le flux suit RSSHub où qu'il soit placé, sans adresse
-codée en dur ni passée par le déploiement. EMPIRE_GATUS_URL (100.64.0.1:8090, le VPS, relais maillage_serve) est une
-variable du déploiement ; GATUS_TOKEN est déjà dans l'environnement du worker (variable Nomad
+codée en dur ni passée par le déploiement. L'environnement du worker ne sert qu'en repli : il reste figé à son démarrage
+(gabarit en change_mode noop, docs/erreurs_connues/horizon.md). EMPIRE_GATUS_URL (100.64.0.1:8090, le VPS, relais
+maillage_serve) est une variable du déploiement ; GATUS_TOKEN est déjà dans l'environnement du worker (variable Nomad
 nomad/jobs/prefect-worker/linux/prefect, rôle prefect_worker). Le flux est épinglé à la file « tour » pour son ÉTAT :
 etat/horizon_vus.json (mémoire des liens vus) doit rester sur la même machine d'une passe à l'autre.
 
@@ -63,7 +64,7 @@ BRANCHE = fuites_depot.BRANCHE
 NOM_FLUX = "horizon"
 NOM_NOMAD = "horizon-nomad"
 # Épinglé à la file « tour » pour l'ÉTAT seulement : la mémoire des liens vus (etat/horizon_vus.json) doit rester sur la
-# même machine. RSSHub, lui, est découplé vers le maillage (lu par l'environnement du worker, service Nomad « rsshub »).
+# même machine. RSSHub, lui, est découplé vers le maillage (fichier tenu à jour par Nomad, service « rsshub »).
 FILE_NOMAD = "tour"
 ENTREE_DEPOT = "roles/prefect_worker/files/horizon_veille.py:horizon_veille"
 INTERVALLE_S = 14400  # 4 h
@@ -72,9 +73,10 @@ ANCRE = datetime(2026, 1, 1, 0, 19, tzinfo=timezone.utc)
 ETIQUETTES = ["veille"]
 PREMIERE = "1"
 
-# Défaut de DERNIER RECOURS (essai manuel sur la machine de RSSHub) : en service, RSSHUB_URL vient de l'environnement du
-# worker, posée à partir du service Nomad « rsshub » (nomadService). Le flux lit toujours l'env d'abord (voir executer).
+# Défaut de DERNIER RECOURS (essai manuel sur la machine de RSSHub) : en service, l'adresse vient du service Nomad
+# « rsshub » (nomadService), voir adresse_rsshub.
 RSSHUB = "http://127.0.0.1:1200"
+FICHIER_RSSHUB = "rsshub.env"         # secrets/rsshub.env du job prefect-worker (groupe linux), réécrit par Nomad
 ROUTES = ["/hackernews", "/hackernews/best", "/hackernews/ask", "/hackernews/show"]
 GATUS = "http://100.64.0.1:8090"
 CLE_GATUS = "modules_horizon-veille"   # groupe modules, nom horizon-veille (rôle gatus_preuves, 56-modules)
@@ -111,6 +113,22 @@ def _norm(texte):
     s = unicodedata.normalize("NFKD", str(texte)).encode("ascii", "ignore").decode("ascii")
     s = re.sub(r"[^a-z0-9]+", " ", s.lower())
     return re.sub(r"\s+", " ", s).strip()
+
+
+def adresse_rsshub(env):
+    """Adresse de RSSHub : secrets/rsshub.env (tenu à jour par Nomad), sinon l'environnement du worker, sinon le défaut.
+    L'environnement seul ne suffit pas : il garde l'adresse du démarrage du worker, même si RSSHub a déménagé depuis.
+    Deux copies annoncées pendant un déplacement sont collées sur la même ligne : la dernière est prise."""
+    dossier = env.get("NOMAD_SECRETS_DIR")
+    if dossier:
+        try:
+            with open(os.path.join(dossier, FICHIER_RSSHUB), encoding="utf-8") as f:
+                trouvees = re.findall(r"RSSHUB_URL=(http://.+?)(?=RSSHUB_URL=|\s|$)", f.read())
+            if trouvees:
+                return trouvees[-1].rstrip("/")
+        except OSError as e:
+            print("%s illisible (%s) : adresse de RSSHub prise dans l'environnement" % (FICHIER_RSSHUB, type(e).__name__))
+    return (env.get("RSSHUB_URL") or RSSHUB).rstrip("/")
 
 
 def fetch(url, delai=25):
@@ -186,7 +204,7 @@ def collecter(env, routes, base, maintenant, lecteur=None):
         try:
             octets = lecteur(url)
         except Exception as e:  # noqa: BLE001 (réseau : cause nommée, les autres routes continuent)
-            causes.append("route %s injoignable (%s ; RSSHub par le maillage, module 337)" % (route, type(e).__name__))
+            causes.append("route %s injoignable (%s ; RSSHub %s, module 337)" % (route, type(e).__name__, base))
             continue
         trouves = parse_items(octets, route)
         if not trouves:
@@ -249,6 +267,7 @@ def ecrire(res, dossier):
     os.makedirs(dossier, exist_ok=True)
     t = ["HORIZON : veille IA, %d élément(s) nouveau(x) sur %d lu(s) (écrit %s sur %s)"
          % (res["nouveaux"], res["lus"], res["date"], res["machine"]),
+         "  RSSHub : %s" % res.get("rsshub", "?"),
          "  routes : %s" % ", ".join(res["routes"])]
     for it in res["items"][:15]:
         quand = time.strftime("%Y-%m-%d %H:%M", time.localtime(it["date"])) if it.get("date") else "(sans date)"
@@ -271,10 +290,10 @@ def executer(env, dossier=None, lecteur=None, pousser=None, maintenant=None, rou
     """Une passe complète : collecte, dédoublonnage vs mémoire, note, résumé, battement. Rend le relevé (jamais d'exception)."""
     dossier = dossier or SORTIE
     maintenant = time.time() if maintenant is None else maintenant
-    base = (env.get("RSSHUB_URL") or RSSHUB).rstrip("/")
+    base = adresse_rsshub(env)
     routes = routes or [r for r in (env.get("HORIZON_ROUTES", "").split(",")) if r.strip()] or ROUTES
     machine = platform.node()
-    res = {"date": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(maintenant)), "machine": machine,
+    res = {"date": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(maintenant)), "machine": machine, "rsshub": base,
            "routes": routes, "lus": 0, "nouveaux": 0, "items": [], "causes": []}
     elements, causes = collecter(env, routes, base, maintenant, lecteur=lecteur)
     res["causes"] = causes
@@ -327,8 +346,8 @@ else:
 
 
 def plan_nomad(a):
-    """Ce que --deployer-nomad déploie : file « tour ». RSSHUB_URL n'est PAS une variable du déploiement : elle vient de
-    l'environnement du worker (service Nomad « rsshub », nomadService), pour que le flux suive RSSHub où qu'il soit."""
+    """Ce que --deployer-nomad déploie : file « tour ». RSSHUB_URL n'est PAS une variable du déploiement : elle vient du
+    job du worker (service Nomad « rsshub », nomadService), pour que le flux suive RSSHub où qu'il soit."""
     return {"nom": NOM_NOMAD, "pool": a.pool, "file": FILE_NOMAD, "intervalle": INTERVALLE_S, "depot": DEPOT,
             "branche": BRANCHE, "entree": ENTREE_DEPOT, "concurrence": 1, "etiquettes": ETIQUETTES,
             "premiere_cle": "%s-premiere-%s" % (NOM_NOMAD, PREMIERE),
