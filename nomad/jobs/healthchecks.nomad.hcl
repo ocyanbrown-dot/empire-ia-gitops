@@ -88,6 +88,14 @@ job "healthchecks" {
       auto_revert       = true
     }
 
+    # Battement Nomad raté par la tour (CPU saturé) : sans ce bloc, l'allocation est déclarée perdue et remplacée. Le
+    # 01/01 vers 22:20Z, le veilleur a été remplacé au milieu du cycle du canari (silence de 160 s), cycle raté (#654).
+    # Nomad attend 10 min et garde l'allocation ; replace = false : jamais deux copies sur la même base SQLite.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 10
       interval = "30m"
