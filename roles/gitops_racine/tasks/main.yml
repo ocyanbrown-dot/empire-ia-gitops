@@ -9,7 +9,7 @@
   retries: 5
   delay: 15
 
-- name: Dossiers de root (réglages 700, journal 750)
+- name: Dossiers de root (réglages 700, journal 750, drop-in systemd 755)
   ansible.builtin.file:
     path: "{{ item.chemin }}"
     state: directory
@@ -20,6 +20,7 @@
     - {chemin: /etc/empire-ia, mode: "0700"}
     - {chemin: /root/.ssh, mode: "0700"}
     - {chemin: "{{ gitops_racine_journal }}", mode: "0750"}
+    - {chemin: /etc/systemd/system/multi-user.target.d, mode: "0755"}
   loop_control:
     label: "{{ item.chemin }}"
   become: true
@@ -116,11 +117,43 @@
   register: unites_racine
   become: true
 
-- name: Minuterie root active, ou en pause quand Ocyan applique lui-même par blocs collés
+- name: Admission auto-réparante (Upholds) — la minuterie ne peut plus être désactivée en silence
+  # multi-user.target (toujours actif) maintient la minuterie : un `systemctl disable`/`stop` à la main est défait
+  # tout seul (systemd >= 249). Fin de la panne silencieuse du 19/12 au 31/12. Voir erreurs_connues/gitops_racine.md.
+  ansible.builtin.template:
+    src: empire-gitops-racine-upholds.conf.j2
+    dest: /etc/systemd/system/multi-user.target.d/10-empire-gitops-racine.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: upholds_racine
+  become: true
+
+- name: Minuterie root toujours active (la pause passe par le marqueur, jamais par une désactivation)
   ansible.builtin.systemd_service:
     name: empire-gitops-racine.timer
-    enabled: "{{ gitops_racine_auto | bool }}"
-    state: "{{ 'started' if gitops_racine_auto | bool else 'stopped' }}"
-    daemon_reload: "{{ unites_racine.changed }}"
-  when: not (ansible_check_mode and unites_racine.changed)
+    enabled: true
+    state: started
+    daemon_reload: "{{ unites_racine.changed or upholds_racine.changed }}"
+  when: not (ansible_check_mode and (unites_racine.changed or upholds_racine.changed))
+  become: true
+
+- name: Marqueur de pause posé quand gitops_racine_auto est faux (le script no-ope alors en restant vert)
+  ansible.builtin.copy:
+    dest: "{{ gitops_racine_pause_marqueur }}"
+    content: |
+      # Pause de la réconciliation root, déclarée dans le dépôt (gitops_racine_auto: false).
+      # Tant que ce fichier existe, le passage root ne fait qu'un battement vert puis s'arrête (aucune application).
+      # La minuterie reste active (Upholds). Reprendre : remettre gitops_racine_auto: true.
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (gitops_racine_auto | bool)
+  become: true
+
+- name: Marqueur de pause retiré quand gitops_racine_auto est vrai
+  ansible.builtin.file:
+    path: "{{ gitops_racine_pause_marqueur }}"
+    state: absent
+  when: gitops_racine_auto | bool
   become: true
