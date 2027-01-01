@@ -1051,57 +1051,24 @@
    "numero": 21,
    "module": "autossh prefect-tunnel-tour",
    "depot": "paquet Ubuntu autossh",
-   "decision": "décidé",
+   "decision": "écarté",
    "cle_sonde": "autossh",
-   "type": "cadencé",
-   "objectif": "99 % des relevés de http://127.0.0.1:4200/api/health faits depuis le VPS répondent 200.",
-   "sli_requete": "objectif Sloth tunnel-prefect-vps-travail (slo/tunnel-prefect-vps.yaml) : part du temps où la sonde Gatus tunnel-prefect-vps (VPS, HTTP chaque minute sur http://127.0.0.1:4200/api/health à travers le tunnel autossh de la tour) est verte ; erreur = part du temps où elle est rouge. Sonde absente = objectif illisible (règle 3), jamais vert par défaut.",
-   "slo_seuil": "0.99",
-   "fenetre": "7 jours glissants, lu sur 5 minutes",
-   "verificateur": "Gatus du VPS, sonde tunnel-prefect-vps ; aujourd'hui prefect-worker-vps passe par le même tunnel",
-   "canari": "aucun (cadencé)",
-   "sens_attendu": "hausse",
+   "type": "à définir",
+   "objectif": "à définir",
+   "sli_requete": "à définir",
+   "slo_seuil": "à définir",
+   "fenetre": "à définir",
+   "verificateur": "à définir",
+   "canari": "à définir",
+   "sens_attendu": "à définir",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Rendre le serveur Prefect joignable entre le VPS et la tour (registre : « Prefect du VPS visible sur la tour », à remplacer par le maillage ; retrait approuvé par Ocyan 23:31).",
-   "mission": "autossh fait X = sur le VPS, 127.0.0.1:4200 mène au serveur Prefect de la tour (unité prefect-vers-tour ; l'ancienne prefect-tunnel-tour est masquée depuis le lot 8c).",
-   "question_live": "Depuis le VPS, 127.0.0.1:4200 répond-il en ce moment avec l'API de Prefect de la tour ?",
-   "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour (serveur Prefect 4200), SSH du VPS vers la tour, paquet autossh, unité systemd --user prefect-vers-tour",
-   "sonde_canari": "",
-   "osquery": {
-    "machines": [
-     "vps"
-    ],
-    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('autossh') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/autossh', '/usr/local/bin/autossh', '/usr/sbin/autossh', '/opt/empire-ansible/bin/autossh') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/autossh'",
-    "demarre": "SELECT 1 FROM processes WHERE name = 'autossh' AND cmdline LIKE '%4200%'"
-   },
-   "preuve": {
-    "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "travail": {
-     "sloth": [
-      [
-       "tunnel-prefect-vps",
-       "tunnel-prefect-vps-travail"
-      ]
-     ]
-    },
-    "canari": {
-     "sans_objet": "module cadencé : la charte ne demande pas de canari"
-    },
-    "remontee": "1h"
-   }
+   "raison_d_etre": "à définir",
+   "mission": "à définir",
+   "question_live": "à définir",
+   "proprietaire": "à définir",
+   "depend_de": "à définir",
+   "sonde_canari": ""
   },
   {
    "numero": 22,
