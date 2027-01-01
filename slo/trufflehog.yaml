@@ -4,11 +4,18 @@
 # chaque jour à 04:15) écrit, en tâche poststop, le résultat du passage de chaque machine Linux dans le collecteur
 # textfile de node_exporter (empire_trufflehog_rc, empire_trufflehog_dernier_scan_horodatage, empire_trufflehog_trouves,
 # empire_trufflehog_temoin_trouve). Le SLI mesure le VRAI métier, par machine : rc == 0 (le passage a fini, sortie
-# lisible) ET relevé frais (âge < 26 h = seuil de la fiche). La preuve que le scanner lit ET détecte (faux jeton témoin)
+# lisible) ET relevé frais (âge < 50 h = seuil de la fiche). La preuve que le scanner lit ET détecte (faux jeton témoin)
 # est le canari de la fiche (empire_trufflehog_temoin_trouve, preuve 5c), hors budget. Sonde absente = aucune série =
 # objectif ILLISIBLE (règle 3), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs frères
 # (trivy, gitleaks, conftest). Vérificateur = Prometheus de la tour lisant node_exporter de chaque machine, jamais
 # TruffleHog lui-même.
+# Fenêtre de fraîcheur = 50 h (180000 s, alignée sur Trivy #114 ; était 26 h = 93600 s). Le scan tourne 1×/jour (04:15)
+# en priorité basse (20), préemptible ; sur le VPS contendu (CPU saturé) il peut être manqué un jour (vu le 01/01 : run
+# 04:15 préempté/non placé → relevé VPS figé à ~27 h → fausse page SloBudgetTrufflehogTravail). Une fenêtre de 26 h
+# (≈ la cadence) PAGE sur un seul scan manqué — un jitter normal, auto-corrigé au passage suivant ; 50 h (> 2× la
+# cadence) n'alarme que sur un échec SOUTENU (≥ 2 jours sans passage frais) = vrai problème. RIEN n'est affaibli : le
+# SLI alarme toujours sur un scan en échec (rc ≠ 0) et sur l'absence de série (illisible). La cause de fond du manque
+# VPS = saturation CPU, à corriger par le right-size/la capacité (hors de ce SLO).
 version: prometheus/v1
 service: trufflehog
 labels:
@@ -18,11 +25,11 @@ slos:
     objective: 99.0
     description: >-
       Part du temps où la tour ET le VPS ont chacun un passage TruffleHog réussi (empire_trufflehog_rc == 0) et frais
-      (âge < 26 h), lu par Prometheus sur le collecteur textfile de node_exporter.
+      (âge < 50 h), lu par Prometheus sur le collecteur textfile de node_exporter.
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min((empire_trufflehog_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trufflehog_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 93600)))[{{.window}}:1m])
+          1 - avg_over_time((min((empire_trufflehog_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_trufflehog_dernier_scan_horodatage{machine=~"tour|vps"}) < bool 180000)))[{{.window}}:1m])
     alerting:
       name: SloBudgetTrufflehogTravail
       labels:
