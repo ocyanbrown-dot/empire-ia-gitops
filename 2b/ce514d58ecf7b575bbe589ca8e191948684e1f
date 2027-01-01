@@ -1,0 +1,1 @@
+barrieres_debut=2027-01-01T13:13:56Z valide=2027-01-01T13:15:00Z pre-commit=7s ansible-lint=52s Lots=6s Semgrep=20s DeepEval=23s Issue=-1s Molecule=-1s passage_ci=s pr_1051=47s
