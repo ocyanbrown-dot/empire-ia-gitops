@@ -93,7 +93,6 @@ job "prefect-worker" {
 
       env {
         HOME                               = "/home/godadmin"
-        PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
@@ -139,6 +138,18 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. change_mode restart : si le serveur bouge, le worker le suit tout seul.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {
@@ -224,8 +235,6 @@ job "prefect-worker" {
       kill_timeout = "60s"
 
       env {
-        # Serveur Prefect de la tour par le maillage (pas de serveur sur ce client).
-        PREFECT_API_URL                    = "http://100.64.0.2:4200/api"
         # TruffleHog de l'artifact (/local) devant le PATH de l'image (python et prefect dans /usr/local/bin).
         PATH = "/local:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
@@ -258,6 +267,18 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. change_mode restart : si le serveur bouge, le worker le suit tout seul.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {
@@ -341,7 +362,6 @@ job "prefect-worker" {
 
       env {
         HOME                               = "/home/godadmin"
-        PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
@@ -368,6 +388,18 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. Remplace le tunnel autossh prefect-vers-tour (double-saut) par le maillage direct.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {
