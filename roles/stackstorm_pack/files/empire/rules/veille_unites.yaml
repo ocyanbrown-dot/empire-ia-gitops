@@ -2,11 +2,12 @@
 name: veille_unites
 pack: empire
 description: >-
-  Toutes les 5 minutes (core.st2.IntervalTimer, st2timersengine - horloge INDEPENDANTE d'Hermes), lance le veilleur
-  d'unites (empire.veiller_unites) - auto-guerison a l'execution SANS le cerveau. Observe et expose les unites --user
-  failed dans Prometheus ; ne remedie que la liste d'autorisation (vide au depart, on arme une unite a la fois, apres
-  correction racine et revue).
-enabled: true
+  INOPERANTE, desactivee (voir docs/erreurs_connues/stackstorm_pack.md) : la cle ssh de st2 vers le VPS est une COMMANDE
+  FORCEE (~/empire-ia/vole/st2/remedier_unite.sh) qui ne fait que remedier UNE unite nommee ; st2 ne peut PAS lister
+  systemctl --user --failed du VPS. L'action remote-shell-script echouait en plus au transfert SFTP. Remplacee par le
+  job Nomad veilleur-unites (sur le noeud vps) qui scanne systemctl --user --failed et re-injecte chaque unite au webhook
+  empire.remediation prouve. A retirer quand le pack aura une etape de purge (copy/register-all n'enleve rien en live).
+enabled: false
 trigger:
   type: core.st2.IntervalTimer
   parameters:
