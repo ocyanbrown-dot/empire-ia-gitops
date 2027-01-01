@@ -8,13 +8,20 @@ set -u
 R="{{ restic_bin }}"
 export RESTIC_REPOSITORY="{{ restic_depot }}" RESTIC_CACHE_DIR="{{ restic_cache }}"
 SFTP="{{ restic_sftp_commande }}"
+# État de la copie VPS, lu par restic-sentinelle.sh (même chemin) : epoch du dernier instantané confirmé, 0 après un échec.
+# Sans lui, la sentinelle ne connaît pas le résultat VPS tant que la copie portable, plus bas, garde l'unité en marche.
+ETAT_VPS="{{ ansible_facts.env.HOME }}/.cache/empire/restic-vps.etat"
+noter_etat() {
+  { mkdir -p "$(dirname "$ETAT_VPS")" && printf '%s\n' "$1" > "$ETAT_VPS.neuf" && mv "$ETAT_VPS.neuf" "$ETAT_VPS"; } \
+    || echo "état de la copie VPS non écrit"
+}
 pousser() {
   [ -n "${GATUS_TOKEN:-}" ] || { echo "jeton Gatus absent : battement non envoyé"; return 0; }
   curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $GATUS_TOKEN" \
     "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_gatus_nom }}/external?success=$1&error=$2" \
     || echo "Gatus injoignable"
 }
-echec() { echo "ECHEC restic : $1"; pousser false "$1"; exit 1; }
+echec() { echo "ECHEC restic : $1"; noter_etat 0; pousser false "$1"; exit 1; }
 DEBUT=$(date -u +%s)
 
 "$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
@@ -36,6 +43,7 @@ DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --la
   | python3 -c 'import datetime, json, sys; s = json.load(sys.stdin); print(int(datetime.datetime.fromisoformat(s[-1]["time"]).timestamp()) if s else 0)') \
   || echec "lecture-instantanes"
 [ "${DERNIER:-0}" -ge "$DEBUT" ] || echec "aucun-instantane-neuf"
+noter_etat "$DERNIER"
 pousser true ""
 echo "sauvegarde restic faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ)"
 
