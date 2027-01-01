@@ -69,6 +69,14 @@ job "verite-prometheus" {
       auto_revert       = true
     }
 
+    # Battement raté de la tour (CPU saturé) : Nomad déclarait l'allocation perdue et arrêtait un Prometheus sain au
+    # retour du nœud (01/01 22:20Z, environ 2 min sans mesure, plus de 100 sondes rouges, #654). Il attend 10 min et
+    # garde l'allocation d'origine ; replace = false : jamais deux Prometheus sur la même base.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 10
       interval = "10m"
