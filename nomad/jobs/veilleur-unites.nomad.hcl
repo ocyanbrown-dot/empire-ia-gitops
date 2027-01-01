@@ -72,7 +72,9 @@ job "veilleur-unites" {
         ST2=http://100.64.0.2:8686
         KEY=$(tr -d ' \n\r\t' < "$HOME/empire-ia/secrets/st2_api_key" 2>/dev/null)
         CANARI=empire-veilleur-canari.service
-        UD="$HOME/.config/systemd/user"
+        # Unites temporaires de systemd (systemd.unit(5), "Runtime units"). Jamais ~/.config/systemd : Falco surveille ce
+        # dossier, et chaque passage y mettait falco-alerte-vps au rouge (01/01, #152).
+        UD="$XDG_RUNTIME_DIR/systemd/user"
 
         failed=0
         postes=0
