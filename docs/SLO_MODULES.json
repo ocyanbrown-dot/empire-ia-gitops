@@ -6356,8 +6356,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7114,8 +7114,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7445,8 +7445,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7496,8 +7496,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -10171,8 +10171,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -10483,8 +10483,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-scrapling\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -14887,8 +14887,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
