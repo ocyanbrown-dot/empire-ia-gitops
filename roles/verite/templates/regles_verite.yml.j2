@@ -199,9 +199,16 @@ groups:
         labels: {severity: page, objectif: disque}
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : il reste {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de disque."}
       - alert: DisqueVaManquer
+        # 01/01 : une dent de scie (le masquage mcp-duet stage ~2 Go dans /tmp (= /) toutes les 15-30 min, puis
+        # les rend) faisait tirer cette page à chaque descente, car predict_linear ne regardait QUE la fenêtre 6 h.
+        # Correctif : exiger que la pente projette le vide sur les DEUX fenêtres 6 h ET 24 h. Une vraie fuite
+        # monotone tire toujours (la fenêtre 24 h la voit) ; une oscillation à tendance plate est filtrée. Ça
+        # DURCIT la précision, sans affaiblir : DisquePresquePlein (< 10 %) reste le plancher de sécurité.
         expr: >-
-          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[6h], 24 * 3600) < 0
-          or predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
+          (predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[6h], 24 * 3600) < 0
+           and predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[24h], 24 * 3600) < 0)
+          or (predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
+           and predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[24h], 24 * 3600) < 0)
         for: 30m
         labels: {severity: page, objectif: disque}
         annotations: {summary: "{{ '{{' }} or $labels.machine $labels.instance {{ '}}' }} : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
