@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module 354 « Réconciliation root » (minuterie systemd de root, modèle ansible-pull ;
+# anti-mort-silencieuse, PR #1025 : minuterie maintenue par Upholds=multi-user.target, pause par marqueur).
+# Charte, niveau 5 condition b : le TRAVAIL, pas la réponse. La sonde de travail (battements racine-vps ET racine-tour,
+# 75 min) vérifie le RÉSULTAT : un passage root propre a bien eu lieu récemment sur CHAQUE machine. Battement absent =
+# la réconciliation root est morte en silence (la panne de 11 jours 19→31/12) ; jamais vert par défaut.
+version: prometheus/v1
+service: racine
+labels:
+  proprietaire: ocyan
+slos:
+  - name: racine-travail
+    objective: 99.0
+    description: >-
+      Part du temps où les deux battements Gatus racine-vps ET racine-tour sont verts : un passage root propre a fini
+      il y a moins de 75 minutes sur le VPS et sur la tour. Rouge = la réconciliation root est morte en silence.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"racine-vps|racine-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetRacineTravail
+      labels:
+        objectif: racine
+      annotations:
+        summary: 'SLO racine : un passage de la réconciliation root propre ne s''est plus produit dans la fenêtre (75 min) sur une machine au moins ; la mort silencieuse de 11 jours pourrait recommencer.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
