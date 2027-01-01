@@ -97,12 +97,15 @@ job "trufflehog" {
       # non un « scan / moins blocklist ») qui BORNE le passage : scanner tout « / » lisait des blobs binaires énormes
       # (base TSDB Prometheus, venvs pipx/uv, sauvegardes .tgz dont une de Hermes=TABOU, FS Windows /mnt/c) -> « context
       # deadline exceeded » et charge tour montée à 19. Anti-saturation : le passage ne touche que /etc + le dépôt + ~/.config.
+      # _venvs (01/01, #890) : paquets Python téléchargés, 18 des 26 Go de ~/empire-ia sur le VPS, lus chaque nuit. Le VPS
+      # montait à 93 % de CPU (plafond 55 %, [F-18]) et le scan était évincé avant sa fin.
       template {
         destination = "local/exclusions.txt"
         change_mode = "noop"
         data        = <<-EOT
         /\.git/
         /\.cache/
+        /_venvs/
         \.hermes
         /hermes/
         /glm/
