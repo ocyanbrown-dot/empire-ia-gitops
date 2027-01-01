@@ -127,12 +127,27 @@
       changed_when: false
       become: true
 
-    - name: Minuterie root posée et arrêtée sur le runner (sur le VPS et la tour elle tourne depuis le 17/12 13:20 UTC)
+    # 31/12 : fin de la panne silencieuse du 19/12. La minuterie root est désormais TOUJOURS active et maintenue par
+    # Upholds (multi-user.target) : un disable/stop à la main est défait tout seul, elle ne peut plus mourir en silence.
+    # La pause ne passe plus par l'arrêt de la minuterie mais par un fichier-marqueur (le script no-ope alors en restant
+    # vert). Sur le runner, gitops_racine_auto est faux (vars/main.yml) : minuterie active ET marqueur de pause présent.
+    - name: Minuterie root active et maintenue par Upholds (la pause passe par le marqueur, jamais par une désactivation)
       when: "'outils' in lots_essai"
       ansible.builtin.systemd_service:
         name: empire-gitops-racine.timer
       register: mr
-      failed_when: mr.status.UnitFileState != 'disabled' or mr.status.ActiveState == 'active'
+      failed_when: >-
+        mr.status.UnitFileState != 'enabled'
+        or mr.status.ActiveState != 'active'
+        or 'multi-user.target' not in (mr.status.UpheldBy | default(''))
+
+    - name: Marqueur de pause présent sur le runner (gitops_racine_auto faux : le script no-ope en restant vert)
+      when: "'outils' in lots_essai"
+      ansible.builtin.stat:
+        path: /etc/empire-ia/gitops-racine.pause
+      register: mr_pause
+      failed_when: not mr_pause.stat.exists
+      become: true
 
     - name: Unités root sans erreur pour systemd
       when: "'outils' in lots_essai"
