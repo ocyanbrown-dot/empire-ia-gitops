@@ -1,0 +1,8 @@
+# Géré par Ansible (empire-ia-gitops, rôle gitops_racine). Ne pas modifier ici : changer le dépôt.
+# Upholds (systemd >= 249 ; tour 259, VPS 255) : tant que multi-user.target est actif (toujours, sur une machine
+# démarrée), systemd (re)démarre empire-gitops-racine.timer dès qu'elle est inactive ou en échec. Un
+# `systemctl disable` ou `systemctl stop` fait à la main est donc défait tout seul : la réconciliation root ne peut
+# plus mourir en silence (panne du 19/12 au 31/12 : minuterie désactivée à la main, morte 11 jours sans alarme).
+# La pause voulue passe désormais par le fichier-marqueur (gitops_racine_auto: false), pas par une désactivation.
+[Unit]
+Upholds=empire-gitops-racine.timer
