@@ -37,3 +37,25 @@ tests:
         exp_samples:
           - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
             value: 1
+  # 01/01 11:13Z (#686) : une seule collecte ratée à la 21e minute (stale), synchro à jour avant et après : aucune erreur.
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_synchro_timestamp_secondes'
+        values: '0+60x20 stale 1320+60x30'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="ansible-pull"}
+        eval_time: 23m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
+            value: 0
+  # La mesure disparaît à la 21e minute et ne revient pas : toujours une erreur, la tolérance ne cache pas une vraie panne.
+  - interval: 1m
+    input_series:
+      - series: 'empire_gitops_synchro_timestamp_secondes'
+        values: '0+60x20 stale'
+    promql_expr_test:
+      - expr: slo:sli_error:ratio_rate5m{sloth_service="ansible-pull"}
+        eval_time: 40m
+        exp_samples:
+          - labels: 'slo:sli_error:ratio_rate5m{proprietaire="ocyan",sloth_id="ansible-pull-ansible-pull-passage",sloth_service="ansible-pull",sloth_slo="ansible-pull-passage",sloth_window="5m"}'
+            value: 1
