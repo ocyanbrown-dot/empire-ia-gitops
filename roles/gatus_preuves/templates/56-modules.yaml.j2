@@ -9,13 +9,6 @@ endpoints:
     url: "{{ gatus_modules_honcho_url }}/health"
     interval: 5m
     conditions: ["[STATUS] == 200"]
-  # Module 21, tunnel autossh prefect-vers-tour : 127.0.0.1:4200 du VPS n'est que le tunnel ; « true » vient du
-  # serveur Prefect de la tour, donc le tunnel porte vraiment.
-  - name: tunnel-prefect-vps
-    group: modules
-    url: "http://127.0.0.1:4200/api/health"
-    interval: 1m
-    conditions: ["[STATUS] == 200", "[BODY] == true"]
   # Module 39, réseau WireGuard de secours : la tour répond sur son adresse WireGuard.
   - name: wireguard-secours
     group: modules

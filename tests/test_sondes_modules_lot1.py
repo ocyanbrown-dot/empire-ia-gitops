@@ -13,7 +13,6 @@ from conftest import RACINE
 
 SONDES = {
     3: "honcho",
-    21: "tunnel-prefect-vps",
     39: "wireguard-secours",
     115: "nomad-services",
     158: "canari-conftest",
@@ -60,7 +59,6 @@ def test_aucun_faux_vert():
             assert e["conditions"] == ["[CONNECTED] == true"], nom
         elif nom != "honcho":
             assert any(c.startswith("[BODY]") for c in e["conditions"]), nom
-    assert "[BODY] == true" in sondes["tunnel-prefect-vps"]["conditions"]
     for nom in ("canari-conftest", "molecule-barriere", "ansible-lint-barriere", "barriere-lychee"):
         e = sondes[nom]
         assert "status=completed" in e["url"] and "branch=main" in e["url"], nom

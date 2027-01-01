@@ -12,13 +12,11 @@
 # gère plus l'unité du serveur sur la tour. Le gabarit prefect-server.service.j2 est retiré (le job Nomad est la seule
 # définition). Reste au rôle : le VPS (ancien hôte, déjà masqué) et l'exporteur Prefect plus bas.
 
-- name: VPS - unité du passage vers la tour
-  ansible.builtin.template:
-    src: prefect-vers-tour.service.j2
-    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/prefect-vers-tour.service"
-    mode: "0664"
-  register: prefect_unite_vps
-  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists
+# VPS - le passage autossh vers la tour (unité --user prefect-vers-tour) est RETIRÉ : le maillage remplace le tunnel
+# (liaison #1027 — prefect-server s'annonce sur ${meta.maillage_ip}:4200 et tous les consommateurs lisent nomadService,
+# PR #1028/#1031/#1032). L'unité n'est plus créée ; elle est arrêtée, sauvegardée dans ~/sauvegardes/systemd (gardée),
+# retirée puis masquée par les boucles ci-dessous, comme les anciennes unités Prefect. Retour arrière : démasquer
+# l'unité et restaurer la copie .avant-8c.
 
 - name: VPS - ancien serveur et ancien tunnel arrêtés (fichiers et base gardés)
   ansible.builtin.systemd_service:
@@ -26,7 +24,7 @@
     scope: user
     enabled: false
     state: stopped
-  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  loop: [prefect-server.service, prefect-tunnel-tour.service, prefect-vers-tour.service]
   failed_when: false
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
 
@@ -36,7 +34,7 @@
 - name: VPS - fichiers des anciennes unités Prefect
   ansible.builtin.stat:
     path: "{{ ansible_facts.env.HOME }}/.config/systemd/user/{{ item }}"
-  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  loop: [prefect-server.service, prefect-tunnel-tour.service, prefect-vers-tour.service]
   register: prefect_vieilles_unites
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists
 
@@ -63,17 +61,8 @@
     scope: user
     masked: true
     daemon_reload: true
-  loop: [prefect-server.service, prefect-tunnel-tour.service]
+  loop: [prefect-server.service, prefect-tunnel-tour.service, prefect-vers-tour.service]
   failed_when: false
-  when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
-
-- name: VPS - passage vers la tour actif
-  ansible.builtin.systemd_service:
-    name: prefect-vers-tour.service
-    scope: user
-    enabled: true
-    state: "{{ 'restarted' if prefect_unite_vps.changed else 'started' }}"
-    daemon_reload: "{{ prefect_unite_vps.changed }}"
   when: inventory_hostname == 'vps' and prefect_demenage.stat.exists and not ansible_check_mode
 
 # Exporteur officiel de Prefect en job Nomad (Ocyan 20/12 00:23Z « tout sur Nomad, c'est tout ») : l'ancienne unité
