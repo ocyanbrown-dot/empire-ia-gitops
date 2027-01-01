@@ -7,6 +7,15 @@
 # unité systemd neuve (rien à ajouter hors Nomad). Cible = {{ restic_portable_cible }} ({{ restic_portable_hote }}).
 - name: "#601 — préparation de la copie portable (non-fatale)"
   block:
+    # 01/01 21:19Z (#1095) : la délégation tournait sur la tour (« -c local » d'ansible-pull). Rien n'est écrit tant que la
+    # machine jointe ne donne pas le nom du portable visé.
+    - name: Portable, la tâche déléguée tourne bien sur le portable visé
+      ansible.builtin.command: hostname
+      register: restic_portable_nom
+      changed_when: false
+      failed_when: restic_portable_nom.rc != 0 or restic_portable_nom.stdout | trim != restic_portable_cible
+      delegate_to: "{{ restic_portable_cible }}"
+
     - name: Portable, la clé de la tour n'ouvre que sftp (commande forcée, aucun shell, aucun tunnel)
       ansible.builtin.lineinfile:
         path: "{{ restic_portable_maison }}/.ssh/authorized_keys"

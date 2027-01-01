@@ -30,3 +30,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
 | 29/12 | module 268 oscillant (EN SERVICE ~10 min/jour) | battement poussé une seule fois par jour ; Gatus oublie la métrique au rechargement de conf.d | sentinelle restic-sentinelle.sh/.service/.timer (5 min), tests/test_restic_sentinelle.py |
+| 01/01 | la copie « sur portable1 » est préparée sur la tour : dossier, mot de passe et clé posés sur la tour, clé d'hôte de la tour enregistrée pour 100.64.0.4, puis restic refusé par SSH ; passage vert | ansible-pull ajoute « -c local » ; les portables n'avaient pas ansible_connection, la délégation restait locale | ansible_connection: ssh écrit, nom de la machine vérifié avant toute écriture, tests/test_delegation_connexion_explicite.py |
