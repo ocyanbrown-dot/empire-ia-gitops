@@ -970,16 +970,16 @@
    "sonde_canari": "canari-prefect",
    "preuve": {
     "installe": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "demarre": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "repond": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "travail": {
      "sloth": [
@@ -13253,8 +13253,8 @@
      "source": "count(up{job=\"prefect\"})"
     },
     "repond": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "travail": {
      "sloth": [
