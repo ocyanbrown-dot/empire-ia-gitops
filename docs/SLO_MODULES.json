@@ -1517,10 +1517,17 @@
      "source": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"} or gatus_results_endpoint_success{name=\"reconciliateur-webhook\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par test-reconciliateur, reconciliateur-webhook"
+     "sloth": [
+      [
+       "reconciliateur",
+       "reconciliateur-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"test-reconciliateur\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }

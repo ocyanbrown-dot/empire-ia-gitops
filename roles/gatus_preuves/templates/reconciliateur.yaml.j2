@@ -1,0 +1,7 @@
+# NIVEAU 0 : sonde fixe. Reconciliateur t_420bb499 : le webhook (adnanh/webhook) qui recoit les alertes Gatus et lance les runbooks doit ecouter.
+endpoints:
+  - {name: reconciliateur-webhook, group: remediation, url: "tcp://127.0.0.1:9077", interval: 5m, conditions: ["[CONNECTED] == true"], alerts: [{type: custom}]}
+# NIVEAU 0 : sonde factice DEDIEE au test reel du reconciliateur (t_a7fac1e1) : test_reel.py la pointe ROUGE expres (error=TEST_INJECTE),
+# le runbook relance test-reconciliateur-pointe.service qui la repointe VERTE. Aucune sonde de production n'est jamais touchee par le test.
+external-endpoints:
+  - {name: test-reconciliateur, group: battements, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 2}]}
