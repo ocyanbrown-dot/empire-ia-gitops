@@ -21,6 +21,11 @@ external-endpoints:
   # redit la raison en clair, remet le vert quand plus rien n'arrive, et sert de battement : 20 min sans bilan = rouge.
   - {name: falco-alerte-vps, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 20m}, alerts: [{type: custom, failure-threshold: 1}]}
   - {name: falco-alerte-tour, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 20m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 351 CrowdSec : canari horaire (rôle crowdsec, minuterie root) poussé seulement si une décision de ban a été
+  # appliquée par le pare-feu nftables du videur en moins de 60 s sur la machine (décision -> blocage réel). 70 min sans
+  # battement = rouge. Falco VOIT, CrowdSec BLOQUE.
+  - {name: crowdsec-canari-vps, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
+  - {name: crowdsec-canari-tour, group: garde, token: "${GATUS_TOKEN}", heartbeat: {interval: 70m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Réconciliation root (rôle gitops_racine) : rouge si un passage échoue, ou si aucun passage réussi depuis 75 min.
   - {name: racine-vps, group: gitops, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Quota Ghost en direct (5799/ghost/v1/usage, poussé chaque minute par garde_ghost.py) : rouge à 95 % de la semaine ou

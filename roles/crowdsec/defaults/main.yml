@@ -1,0 +1,25 @@
+---
+# 351 CrowdSec (crowdsecurity/crowdsec ★16 135 relevé le 16/12 22:10, MIT, v1.8.x) + videur de pare-feu nftables
+# (crowdsec-firewall-bouncer-nftables). Ocyan 16/12 21:59 UTC « je dis oui! » ; 22:04 « OK pour tout » (registre 351, [D-12]).
+# Rôle : CrowdSec lit les journaux (SSH, web) et DÉCIDE des adresses qui attaquent ; le videur de pare-feu APPLIQUE la
+# décision dans nftables (bloque l'adresse). Falco, lui, ne fait que voir. Dépôt apt officiel publié par le projet
+# CrowdSec (packagecloud.io/crowdsec/crowdsec), clé signée par le projet.
+crowdsec_depot: https://packagecloud.io/crowdsec/crowdsec/any
+crowdsec_cle: https://packagecloud.io/crowdsec/crowdsec/gpgkey
+# Gatus : VPS en local (127.0.0.1:8090) ; la tour passe par le tunnel gatus-vers-tour, 127.0.0.1:18090
+# (host_vars/tour.yml fixe falco_gatus_url, source unique réutilisée ici). Jamais Gatus ouvert sur le maillage.
+crowdsec_gatus_url: "{{ falco_gatus_url | default('http://127.0.0.1:8090') }}"
+# Jeton Gatus : lu sur l'hôte par le passage root, passé au canari en variable d'environnement, jamais dans Git.
+crowdsec_gatus_jeton: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
+# Résultat du canari (décision -> blocage nftables), lu par le collecteur textfile officiel de node_exporter
+# (dossier posé par le rôle node_exporter). Le fichier est écrit par le canari root, lu à chaque collecte.
+crowdsec_textfile: /var/lib/prometheus/node-exporter/empire_crowdsec.prom
+# Adresse canari : TEST-NET-1 (RFC 5737), jamais routée, jamais un vrai client ; la bloquer n'a aucun effet réel.
+crowdsec_canari_ip: 192.0.2.10
+# SÉCURITÉ (Ocyan, demande du coordinateur) : une liste permise (allowlist) couvre le maillage et le LAN AVANT que le
+# videur ne bloque quoi que ce soit ; sans ces plages posées et vérifiées, le videur n'est PAS activé (repli détection
+# seule). Jamais se verrouiller hors du VPS ni du maillage. Les deux premières sont OBLIGATOIRES (coordinateur) ; les
+# deux autres (WireGuard de secours, boucle locale) sont de l'infra interne, jamais une vraie source d'attaque.
+crowdsec_allowlist_nom: empire-maillage-lan
+crowdsec_allowlist_obligatoires: [100.64.0.0/10, 192.168.0.0/16]
+crowdsec_allowlist_plages: [100.64.0.0/10, 192.168.0.0/16, 10.77.0.0/16, 127.0.0.0/8]

@@ -1,0 +1,91 @@
+#!/usr/bin/python3
+# Géré par GitOps (rôle crowdsec). Canari horaire de {{ inventory_hostname }}, lancé par la minuterie root
+# empire-crowdsec-canari.timer. Prouve le TRAVAIL de CrowdSec de bout en bout : une VRAIE décision de ban devient un
+# VRAI blocage dans le pare-feu nftables, en moins de 60 s. Vraie entrée = « cscli decisions add » sur l'adresse canari ;
+# vraie sortie = cette adresse présente dans le pare-feu nftables du videur. Aucune pièce maison de routage : cscli et
+# nft (officiels), collecteur textfile officiel de node_exporter, point d'entrée externe officiel de Gatus.
+#  - écrit empire_crowdsec_canari_ok / _secondes / _horodatage pour node_exporter (collecteur textfile) ;
+#  - pousse le battement Gatus crowdsec-canari-{{ inventory_hostname }} (vert si le blocage a bien eu lieu, rouge sinon).
+import os, subprocess, sys, time, urllib.parse, urllib.request
+
+H = "{{ inventory_hostname }}"
+IP = "{{ crowdsec_canari_ip }}"  # TEST-NET-1 (RFC 5737), jamais routée, jamais un vrai client
+TEXTFILE = "{{ crowdsec_textfile }}"
+GATUS = "{{ crowdsec_gatus_url }}"
+DELAI = 60  # secondes : le videur doit appliquer la décision dans le pare-feu sous cette limite (objectif de la fiche)
+
+
+def cscli(*args):
+    return subprocess.run(["cscli", *args], capture_output=True, text=True, check=False, timeout=30)
+
+
+def nft_contient(ip):
+    # Vrai si l'adresse injectée est dans le pare-feu. Scanne d'abord les tables de CrowdSec, puis tout le ruleset :
+    # robuste quel que soit le nom exact de l'ensemble (managed mode) et la famille (ip / inet).
+    for argv in (["nft", "list", "table", "ip", "crowdsec"],
+                 ["nft", "list", "table", "inet", "crowdsec"],
+                 ["nft", "list", "ruleset"]):
+        r = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
+        if r.returncode == 0 and ip in r.stdout:
+            return True
+    return False
+
+
+# 1) nettoie un éventuel résidu d'un passage interrompu, puis pose une décision de ban courte sur l'adresse canari.
+cscli("decisions", "delete", "--ip", IP)
+ajout = cscli("decisions", "add", "--ip", IP, "--duration", "2m", "--type", "ban",
+              "--reason", "canari crowdsec empire-ia (adresse de test RFC 5737)")
+
+# 2) attend que le videur applique la décision dans nftables (< 60 s).
+ok = False
+debut = time.time()
+if ajout.returncode == 0:
+    while time.time() - debut < DELAI:
+        if nft_contient(IP):
+            ok = True
+            break
+        time.sleep(3)
+secondes = round(time.time() - debut, 1)
+
+# 3) retire la décision de test (l'adresse n'a de toute façon aucun effet réel ; on ne laisse rien traîner).
+cscli("decisions", "delete", "--ip", IP)
+
+# 4) résultat pour node_exporter (collecteur textfile), écrit en place de façon atomique.
+tmp = TEXTFILE + ".tmp"
+try:
+    with open(tmp, "w") as f:
+        f.write(
+            "# HELP empire_crowdsec_canari_ok Une decision de ban CrowdSec sur l'adresse canari est appliquee par nftables en moins de 60 s (1) ou non (0).\n"
+            "# TYPE empire_crowdsec_canari_ok gauge\n"
+            'empire_crowdsec_canari_ok{machine="%s"} %d\n'
+            "# HELP empire_crowdsec_canari_secondes Temps mis par le videur pour appliquer la decision canari.\n"
+            "# TYPE empire_crowdsec_canari_secondes gauge\n"
+            'empire_crowdsec_canari_secondes{machine="%s"} %s\n'
+            "# HELP empire_crowdsec_canari_horodatage Heure du dernier canari (secondes Unix).\n"
+            "# TYPE empire_crowdsec_canari_horodatage gauge\n"
+            'empire_crowdsec_canari_horodatage{machine="%s"} %d\n'
+            % (H, 1 if ok else 0, H, secondes, H, int(time.time()))
+        )
+    os.replace(tmp, TEXTFILE)
+    os.chmod(TEXTFILE, 0o644)
+except OSError as e:
+    print("metrique non ecrite (%s) : node_exporter la verra absente = ILLISIBLE" % e, file=sys.stderr)
+
+# 5) battement Gatus crowdsec-canari-<machine> (poussé seulement si le jeton est présent, comme le bilan Falco).
+jeton = os.environ.get("EMPIRE_GATUS_TOKEN", "")
+if not jeton:
+    print("jeton Gatus absent : metrique ecrite, Gatus non prevenu", file=sys.stderr)
+    sys.exit(0)
+if ok:
+    params = {"success": "true", "error": ""}
+elif ajout.returncode != 0:
+    params = {"success": "false", "error": ("cscli decisions add a echoue : " + (ajout.stderr or ajout.stdout or "?").strip())[:180]}
+else:
+    params = {"success": "false", "error": "l'adresse canari n'a pas ete bloquee par nftables en %ss" % DELAI}
+url = GATUS + "/api/v1/endpoints/garde_crowdsec-canari-" + H + "/external?" + urllib.parse.urlencode(params)
+req = urllib.request.Request(url, method="POST", headers={"Authorization": "Bearer " + jeton})
+try:
+    urllib.request.urlopen(req, timeout=10).close()
+except OSError as e:
+    print("Gatus injoignable : %s" % e, file=sys.stderr)
+    sys.exit(1)

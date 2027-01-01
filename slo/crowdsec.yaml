@@ -1,0 +1,37 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 351 (CrowdSec + videur de pare-feu nftables).
+# Charte niveau 5 condition b : le TRAVAIL, pas la réponse. Le travail de CrowdSec = transformer une décision de ban en
+# un blocage RÉEL dans le pare-feu. Le canari horaire (docs/SLO_MODULES.json, preuve.canari) pose une décision sur
+# l'adresse de test 192.0.2.10 (RFC 5737) et vérifie qu'elle est dans le pare-feu nftables du videur en moins de 60 s,
+# sur CHAQUE machine (VPS et tour) ; le battement Gatus crowdsec-canari-<machine> n'est vert que dans ce cas. On mesure
+# le MIN des deux : une machine qui ne bloque plus brûle le budget. Un « cscli lapi status » ou « service actif » ne
+# serait que RÉPOND ; ici on exige le blocage mesuré. Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la
+# charte), jamais vert par défaut. Vérificateur = Prometheus de la tour lisant Gatus, jamais CrowdSec lui-même.
+version: prometheus/v1
+service: crowdsec
+labels:
+  proprietaire: ocyan
+slos:
+  - name: crowdsec-travail
+    objective: 99.0
+    description: >-
+      Part du temps où une décision de ban CrowdSec devient un blocage réel dans le pare-feu nftables en moins de 60 s
+      sur chaque machine (canaris Gatus crowdsec-canari-vps ET crowdsec-canari-tour verts, min des deux).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"crowdsec-canari-vps|crowdsec-canari-tour"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetCrowdsecTravail
+      labels:
+        objectif: crowdsec
+      annotations:
+        summary: >-
+          SLO crowdsec : une décision de ban n'est plus appliquée par le pare-feu sur le VPS ou la tour trop souvent,
+          le budget d'erreur brûle trop vite ; les attaques décidées ne sont plus bloquées sur au moins une machine.
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

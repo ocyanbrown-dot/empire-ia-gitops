@@ -1,0 +1,12 @@
+# Géré par GitOps (rôle crowdsec).
+[Unit]
+Description=Empire IA : canari CrowdSec toutes les heures
+
+[Timer]
+OnBootSec=8min
+OnUnitActiveSec=1h
+AccuracySec=1min
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

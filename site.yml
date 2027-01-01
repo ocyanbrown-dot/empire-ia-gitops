@@ -1584,6 +1584,16 @@
   roles:
     - osquery
 
+# Garde active (module 351) : CrowdSec lit les journaux (SSH, web) et DÉCIDE des adresses qui attaquent ; son videur de
+# pare-feu nftables APPLIQUE la décision (bloque). Falco, lui, ne fait que les voir. Root (apt, service, nftables),
+# appliqué par la réconciliation root quand le rôle change, comme falco et osquery. Canari horaire : décision -> blocage réel.
+- name: Garde active (CrowdSec : bloque les adresses qui attaquent)
+  hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [root, crowdsec]
+  roles:
+    - crowdsec
+
 # Zéro maison ([F-17], Ocyan 18/12 18:54Z) : inventaire des pièces maison du VPS, de la tour et du portable par Ansible
 # lui-même (lecture seule), écrit dans etat/pieces_maison.md sur le VPS. Remplace le script maison du 17/12.
 - name: Inventaire des pièces maison (VPS, tour, portable)

@@ -75,7 +75,7 @@ verite_slo:
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
    hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
    bertopic-groupes, conftest, battements, sondes-corps, openbao, repartiteur, healthchecks,
-   graphiti, gitleaks, trivy, semgrep, falco, wireguard, aide, renovate, atop, etckeeper, models-dev, molecule, restic, uv,
+   graphiti, gitleaks, trivy, semgrep, falco, crowdsec, wireguard, aide, renovate, atop, etckeeper, models-dev, molecule, restic, uv,
    ansible-core, ansible-lint, lychee, verite-issues, nomad-decouverte, glm-flash, garde-glm, budget-bascule, tailscale, eda, cloudflare,
    garde-final-kanban, garde-sortie, hermes-langfuse, soul-regles, audit-doctrine, netdata-smart, unattended-upgrades, restart, registre,
    embeddings, tech-radar, prefect-reprise, deepeval, rsshub, scrapling, yt-dlp, montage-mpt, librosa, changedetection,
