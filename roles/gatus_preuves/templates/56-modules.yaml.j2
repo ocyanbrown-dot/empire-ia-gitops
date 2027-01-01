@@ -57,6 +57,17 @@ endpoints:
     url: "http://100.64.0.2:9095/api/v1/query?query={{ repartiteur_q | urlencode }}"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
+  # Module 590, veilleur d'unités (actionneur indépendant du cerveau, MAPE-K Execute, issue #1035) : sonde au corps, lue
+  # dans Prometheus de la tour. Le job périodique Nomad veilleur-unites (raw_exec godadmin sur le VPS) met EN ÉCHEC une
+  # unité --user jetable (empire-veilleur-canari), la re-injecte au webhook empire.remediation, et le gardien la RESTAURE
+  # active — sans Hermès. 1 seulement si le canari a bien été guéri (empire_veilleur_canari_ok == 1) ET si la mesure est
+  # fraîche (moins de 1800 s). Le travail (l'auto-guérison prouvée), pas la réponse.
+{% set veilleur_q = '(max(empire_veilleur_canari_ok) == bool 1) * (time() - max(empire_veilleur_horodatage) < bool 1800)' %}
+  - name: canari-veilleur
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query={{ veilleur_q | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
   # Module 155, plugin Tech Radar de Backstage : le radar (chargeur EmpireTechRadarApi) lit empire:module:niveau par le
   # proxy Prometheus de Backstage et place chaque module décidé sur le radar, anneau = son verdict (niveau vivant).
   # Cette sonde lit la MÊME source (Prometheus de la tour) de l'extérieur : 1 seulement si au moins un module y est

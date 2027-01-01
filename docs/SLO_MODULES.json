@@ -20084,6 +20084,78 @@
     ],
     "raison": "Fonctionnalités natives déjà en service : job paramétré de Nomad (placement spread, réserve par machine) et hook officiel de Claude Code ; NFSv4 du noyau, rien à installer d'autre que les paquets d'Ubuntu."
    }
+  },
+  {
+   "numero": 590,
+   "module": "Veilleur d'unités, actionneur indépendant du cerveau (MAPE-K Execute) : une unité systemd --user tombée en échec est re-injectée au webhook empire.remediation et le gardien la remet active, sans Hermès",
+   "depot": "hashicorp/nomad (job batch périodique veilleur-unites, raw_exec godadmin sur le VPS) ; StackStorm (webhook empire.remediation, règle empire.remediation vers l'action remedier_unite) ; commande forcée SSH du gardien remedier_unite.sh (authorized_keys), déjà éprouvée (1717 exécutions réussies)",
+   "decision": "décidé",
+   "decide_par": "Ocyan (pilier des actionneurs assigné) : « La pièce qui manque pour qu'une panne à l'exécution se corrige seule. C'est le trou des actionneurs. Tu dois t'occuper de ça s'il vous plaît. »",
+   "cle_sonde": "canari-veilleur",
+   "type": "événementiel",
+   "objectif": "L'auto-guérison d'une unité --user en échec est vérifiée verte en continu (le canari jetable est remis actif par la chaîne empire.remediation), canari guéri au moins toutes les 30 min.",
+   "sli_requete": "objectif Sloth veilleur-travail (slo/veilleur.yaml) : part du temps où la sonde de travail canari-veilleur est verte dans Gatus, lue par Prometheus ; sonde canari-veilleur : lit dans Prometheus de la tour empire_veilleur_canari_ok (1 = l'unité --user jetable empire-veilleur-canari, tuée par SIGKILL, a été re-injectée au webhook empire.remediation et remise active par le gardien, sans le cerveau) avec une mesure de moins de 1800 s (empire_veilleur_horodatage). Le travail prouvé bout en bout, pas la réponse.",
+   "slo_seuil": "99 % ; 1 canari guéri par 30 min",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth) ; canari lu sur 30 min",
+   "verificateur": "Gatus, sonde au corps canari-veilleur (requête Prometheus de la tour : empire_veilleur_canari_ok == 1 et mesure de moins de 1800 s) ; Sloth (objectif veilleur-travail)",
+   "canari": "toutes les 10 min (minute 3-59/10, heure de Toronto), le job périodique Nomad veilleur-unites plante une unité --user jetable empire-veilleur-canari (un sleep tué par SIGKILL), la re-injecte au webhook empire.remediation, et vérifie qu'elle redevient active (is-active) en moins de 60 s ; empire_veilleur_canari_ok",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-veilleur",
+   "sonde_canari": "",
+   "raison_d_etre": "Fermer le trou des actionneurs (MAPE-K Execute) : qu'une panne à l'exécution se corrige SEULE, sans le cerveau (Hermès). Le scanner remediation_runbooks.py existait mais sa minuterie avait disparu ; la commande forcée du gardien empêche StackStorm de scanner lui-même, donc le déclencheur est rebâti en job périodique Nomad sur le VPS (raw_exec godadmin, qui seul peut lire systemctl --user en échec).",
+   "mission": "Ce module fait X = une unité systemd --user tombée en échec (hors familles protégées hermes-gateway, ingestion, conscience-empire, execution-empire) est détectée et re-injectée au webhook empire.remediation, et le gardien la remet active (reset-failed puis restart), sans Hermès.",
+   "question_live": "Dans la dernière demi-heure, le canari jetable mis en échec a-t-il été re-injecté et remis actif par la chaîne d'auto-guérison, sans le cerveau ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (job batch périodique veilleur-unites, raw_exec godadmin sur le VPS, variables du webhook) ; StackStorm (webhook empire.remediation, règle empire.remediation vers l'action remedier_unite) ; commande forcée SSH du gardien (remedier_unite.sh, authorized_keys) ; systemd --user du VPS ; node_exporter (textfile empire_veilleur.prom) ; Prometheus de la tour ; Sloth ; Gatus",
+   "preuve": {
+    "installe": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-veilleur\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "veilleur",
+       "veilleur-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-veilleur\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "auto-guérison des unités systemd à l'exécution : détection et remédiation centrale, indépendante du cerveau (actionneurs MAPE-K)",
+    "concurrents": [
+     {
+      "module": "systemd Restart=always / WatchdogSec (natif)",
+      "depot": "systemd/systemd",
+      "etoiles": "lu le 01/01/2027",
+      "version": "-",
+      "note": "relance aveugle par unité, sans politique centrale ni familles protégées, et ne ré-applique pas la config ; complémentaire, pas un remplaçant du scanner"
+     },
+     {
+      "module": "monit / supervisord",
+      "depot": "tildeslash/monit, Supervisor/supervisor",
+      "etoiles": "lu le 01/01/2027",
+      "version": "-",
+      "note": "démon maison de plus, hors Nomad, doublon du gardien déjà éprouvé"
+     }
+    ],
+    "raison": "Réutilise des pièces déjà EN SERVICE : le gardien à commande forcée (1717 exécutions réussies) et le webhook empire.remediation de StackStorm ; le seul manque était le déclencheur (la minuterie du scanner avait disparu), rebâti en job périodique Nomad sur le VPS, aucun démon maison de plus."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

@@ -1,0 +1,31 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module « veilleur d'unités » (actionneur indépendant du cerveau, MAPE-K Execute).
+# Charte, niveau 5 condition b : le TRAVAIL, pas la réponse. La sonde de travail canari-veilleur vérifie le RÉSULTAT
+# métier — une unité --user jetable mise en échec est détectée et RESTAURÉE active par la chaîne empire.remediation,
+# sans le cerveau (Hermès). Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: veilleur
+labels:
+  proprietaire: ocyan
+slos:
+  - name: veilleur-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du veilleur d'unités est vérifié vert par Gatus (canari-veilleur) : une unité --user
+      jetable mise en échec est re-injectée au webhook empire.remediation et redevient active, sans le cerveau.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"canari-veilleur"}))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetVeilleurTravail
+      labels:
+        objectif: veilleur
+      annotations:
+        summary: 'SLO veilleur : l''auto-guérison des unités --user n''est plus vérifiée verte (le canari n''est plus restauré), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
