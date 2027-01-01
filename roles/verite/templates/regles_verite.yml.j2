@@ -419,6 +419,15 @@ groups:
         for: 10m
         labels: {severity: avertir, objectif: registre-reference}
         annotations: {summary: "Le relevé de dérive de référence (job derive-reference) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
+      # Registre CAPA + dérive (#54, jumeau de derive-reference) : le job capa-couverture MESURE la couverture CAPA des
+      # sondes Gatus rouges > 24 h et l'ÉMET (empire_capa_non_couvertes = backlog visible des dérives non documentées).
+      # Illisible-safe : si le relevé est muet (série absente ou périmée), le mécanisme est mort en silence (la classe
+      # #348) -> on brise le silence (SIGNALE, ne force rien). Gardé sur la fraîcheur pour ne jamais crier sur du périmé.
+      - alert: CapaReleveMuet
+        expr: absent(empire_capa_rc) or (time() - max(empire_capa_dernier_calcul_horodatage) > 3600)
+        for: 10m
+        labels: {severity: avertir, objectif: capa}
+        annotations: {summary: "Le relevé de couverture CAPA (job capa-couverture) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
       # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-18]).
       - alert: EauVpsVaDepasser55
         expr: >-
