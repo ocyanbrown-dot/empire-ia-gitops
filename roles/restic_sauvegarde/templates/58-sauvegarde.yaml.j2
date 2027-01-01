@@ -3,3 +3,8 @@
 # Rouge tout de suite si une étape échoue (raison dans l'erreur), rouge aussi après 26 h sans battement.
 external-endpoints:
   - {name: {{ restic_gatus_nom }}, group: {{ restic_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+{% if restic_portable_active | default(true) %}
+  # Copie ADDITIONNELLE de la tour sur un portable (#601, any-to-any). Battement à part : rouge si la copie portable
+  # manque, sans jamais toucher le battement VPS ci-dessus (268). Poussé par restic-copie-portable.sh et la sentinelle.
+  - {name: {{ restic_portable_gatus_nom }}, group: {{ restic_gatus_groupe }}, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+{% endif %}

@@ -38,3 +38,11 @@ DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --la
 [ "${DERNIER:-0}" -ge "$DEBUT" ] || echec "aucun-instantane-neuf"
 pousser true ""
 echo "sauvegarde restic faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ)"
+
+{% if restic_portable_active | default(true) %}
+# --- Copie ADDITIONNELLE vers un portable (#601, any-to-any) : EN PLUS du dépôt VPS ci-dessus, jamais à sa place.
+# Best-effort : le « || true » garantit que rien ici ne change le code de sortie de ce service — un portable hors ligne
+# laisse 268 (le dépôt VPS) intact. Le script portable pousse son PROPRE battement ({{ restic_portable_gatus_nom }}) et
+# écrit son propre état ; GATUS_TOKEN et RESTIC_PASSWORD sont hérités de l'environnement de l'unité (EnvironmentFile).
+sh "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-copie-portable.sh" || true
+{% endif %}

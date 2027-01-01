@@ -212,6 +212,15 @@
     mode: "0755"
     validate: sh -n %s
 
+# #601 any-to-any : script de la copie ADDITIONNELLE vers un portable, appelé en fin de restic-sauvegarde.sh (best-effort).
+- name: Script de la copie portable (#601, vérifié par sh -n avant d'être posé)
+  ansible.builtin.template:
+    src: restic-copie-portable.sh.j2
+    dest: "{{ ansible_facts.env.HOME }}/.local/libexec/empire-ia/restic-copie-portable.sh"
+    mode: "0755"
+    validate: sh -n %s
+  when: restic_portable_active | default(true) | bool
+
 - name: Unités (service + minuterie, sauvegarde et sentinelle)
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -366,3 +375,10 @@
     state: started
     no_block: true
   when: not ansible_check_mode and (restic_init | default({})) is changed
+
+# --- #601 Sauvegardes any-to-any : préparer la COPIE ADDITIONNELLE de la tour sur un portable (hors VPS) -------------
+# Tout est après la copie VPS (268) et NON-FATAL : un portable injoignable ne fait jamais échouer ce rôle ni 268
+# (la copie se retentera au prochain passage et la sauvegarde quotidienne est best-effort sur le portable).
+- name: Préparer la copie portable (#601, any-to-any) — jamais bloquant
+  ansible.builtin.include_tasks: portable.yml
+  when: not ansible_check_mode and (restic_portable_active | default(true) | bool)

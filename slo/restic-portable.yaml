@@ -1,0 +1,37 @@
+# Objectif de TRAVAIL de la copie any-to-any de restic (#601, « la copie de la tour peut vivre sur n'importe quel
+# appareil ») au format natif de Sloth (prometheus/v1), géré par GitOps, alertes page et ticket allumées. Fiche de la
+# charte : docs/SLO_MODULES.json, module 601. EN PLUS de la copie VPS (#268), jamais à sa place : zéro perte.
+# Ce n'est PAS la liveness : la sonde Gatus sauvegarde-restic-portable (heartbeat 26 h) n'est verte que si
+# `restic backup` et `restic forget --prune` finissent à 0 sur le dépôt du PORTABLE (et `check --read-data-subset=5%`
+# le dimanche) ET si `restic snapshots` y montre un instantané de la tour daté d'après le début du passage — donc une
+# copie chiffrée, relue et datée sur le portable. Erreur = part du temps où la sonde est rouge (pas d'instantané neuf
+# en 26 h sur le portable, ou une étape en échec, ou portable hors ligne). Le battement est poussé par
+# restic-copie-portable.sh et tenu présent entre deux copies par la sentinelle (restic-sentinelle.sh, état local).
+# Indépendant de 268 : un portable hors ligne met CET objectif en défaut sans jamais toucher celui de la copie VPS.
+version: prometheus/v1
+service: restic-portable
+labels:
+  proprietaire: ocyan
+slos:
+  - name: restic-portable-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la sonde sauvegarde-restic-portable est verte, c.-à-d. où le dépôt restic du portable a reçu dans
+      les dernières 26 h un instantané neuf, chiffré et relu de media-out et projects de la tour (backup + forget
+      --prune à 0, check le dimanche), vérifié par Gatus — une copie de la tour vivant hors du VPS.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"sauvegarde-restic-portable"}[26h])))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetResticPortableTravail
+      labels:
+        objectif: restic-portable
+      annotations:
+        summary: 'SLO restic any-to-any : pas d''instantané neuf, chiffré et relu de la tour sur le portable dans les dernières 26 h, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -76,3 +76,31 @@ restic_gatus_jeton_env: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') 
 restic_unite_sauvegarde: restic-sauvegarde.service
 restic_sentinelle_periode_min: 5
 restic_sentinelle_fenetre_h: 26
+
+# --- Sauvegardes any-to-any (#601, Ocyan GO) : une COPIE ADDITIONNELLE de la tour sur un portable, hors VPS ---------
+# Hive mind [R-33] + [R-30] : la copie de la tour ne doit pas vivre QUE sur le VPS ; elle peut vivre sur n'importe quel
+# appareil, dont un des 4 portables. Cette copie est EN PLUS du dépôt VPS (268, EN SERVICE), jamais à sa place : zéro
+# perte, rien n'est retiré ([D-45] copier/déplacer permis, supprimer/altérer interdits). Best-effort et DÉCOUPLÉE : un
+# portable hors ligne ne change NI la sauvegarde VPS NI le niveau de 268 (le script portable ne peut pas faire échouer
+# restic-sauvegarde.service, son battement et son état sont à part). Cible n'importe quel portable : changer
+# restic_portable_cible suffit (any-to-any). Par défaut portable1 : serveur Nomad, machine toujours allumée ([R-29]).
+restic_portable_active: true
+restic_portable_cible: empire-ia-portable1
+restic_portable_utilisateur: "{{ hostvars[restic_portable_cible].ansible_user | default(utilisateur) }}"
+restic_portable_hote: "{{ hostvars[restic_portable_cible].maillage_ip | default(hostvars[restic_portable_cible].ansible_host) }}"
+restic_portable_maison: "/home/{{ restic_portable_utilisateur }}"
+restic_portable_dossier: "{{ restic_portable_maison }}/sauvegardes/restic-tour"
+restic_portable_depot: "sftp:{{ restic_portable_utilisateur }}@{{ restic_portable_hote }}:{{ restic_portable_dossier }}"
+# Même clé, même mot de passe et même known_hosts que la copie VPS : un seul secret à garder (déjà sauvegardé sur le
+# VPS), la clé de la tour n'ouvre que sftp (commande forcée dans authorized_keys du portable, aucun shell).
+restic_portable_sftp_server: "{{ restic_vps_sftp_server }}"
+restic_portable_sftp_commande: >-
+  ssh -i {{ restic_cle }} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+  -o UserKnownHostsFile={{ restic_known_hosts }} -o ServerAliveInterval=60 -o ConnectTimeout=20
+  {{ restic_portable_utilisateur }}@{{ restic_portable_hote }} -s sftp
+# Copie de secours du mot de passe aussi sur le portable (perdre tour ET VPS laisse encore de quoi lire la copie).
+restic_portable_env_copie: "{{ restic_portable_maison }}/.config/empire/restic-tour.env"
+# État LOCAL de la dernière copie portable (epoch de l'instantané neuf confirmé, 0 sinon), lu par la sentinelle pour
+# garder la série du battement continûment présente — jamais d'accès réseau ni au dépôt.
+restic_portable_etat: "{{ ansible_facts.env.HOME }}/.cache/empire/restic-portable.etat"
+restic_portable_gatus_nom: sauvegarde-restic-portable

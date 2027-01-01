@@ -34,3 +34,28 @@ else
   pousser false "sauvegarde-non-confirmee-res-${res:-vide}-code-${code:-vide}-age-${vieil}"
   echo "sentinelle : res=${res:-vide} code=${code:-vide} age=${vieil} (fenetre {{ restic_sentinelle_fenetre_h }}h), battement false"
 fi
+
+{% if restic_portable_active | default(true) %}
+# Battement de la copie portable (#601, any-to-any) : même sentinelle, série tenue continûment présente. VÉRITÉ, lu
+# dans l'état LOCAL ({{ restic_portable_etat }} = epoch du dernier instantané portable neuf confirmé, 0 sinon ; écrit
+# par restic-copie-portable.sh). Vert UNIQUEMENT si cet instantané a moins de {{ restic_sentinelle_fenetre_h }} h.
+# Indépendant de la copie VPS ci-dessus : un portable hors ligne met CE battement rouge, jamais celui de 268.
+pousser_portable() {
+  [ -n "${GATUS_TOKEN:-}" ] || { echo "jeton Gatus absent : battement portable non envoyé"; return 0; }
+  curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $GATUS_TOKEN" \
+    "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_portable_gatus_nom }}/external?success=$1&error=$2" \
+    || echo "Gatus injoignable"
+}
+pepoch=0
+[ -f "{{ restic_portable_etat }}" ] && pepoch=$(cat "{{ restic_portable_etat }}" 2>/dev/null || echo 0)
+case "$pepoch" in ''|*[!0-9]*) pepoch=0 ;; esac
+page=$(( maintenant - pepoch ))
+if [ "$pepoch" -gt 0 ] && [ "$page" -lt "$FEN" ]; then
+  pousser_portable true ""
+  echo "sentinelle portable : dernière copie sur {{ restic_portable_cible }} il y a $(( page / 3600 )) h, battement true"
+else
+  if [ "$pepoch" -gt 0 ]; then pvieil="$(( page / 3600 ))h"; else pvieil="jamais"; fi
+  pousser_portable false "copie-portable-non-confirmee-age-${pvieil}"
+  echo "sentinelle portable : age=${pvieil} (fenetre {{ restic_sentinelle_fenetre_h }}h), battement false"
+fi
+{% endif %}

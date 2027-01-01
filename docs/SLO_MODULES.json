@@ -20288,6 +20288,89 @@
     ],
     "raison": "Aucun concurrent ne convient à ce cluster (raw_exec + maillage Tailscale, sans Kubernetes ni eBPF généralisé) : Hubble, DeepFlow et Pixie exigent une pile eBPF lourde orientée k8s pour répondre à une question simple — un service en écoute a-t-il des connexions établies ? La mesure maison (~100 lignes, lecture /proc/net du noyau, patron éprouvé registre-coherence #48 et repartiteur-capteur #589) est native node_exporter, sans dépendance, non destructive (SIGNALE, jamais arrêter), avec un canari qui prouve la mesure à chaque passage ; elle couvre exactement le besoin (0 connexion = orphelin signalé). Lu le 01/01/2027 par gh api (stargazers, releases/latest)."
    }
+  },
+  {
+   "numero": 601,
+   "module": "restic any-to-any : copie de la tour sur un portable (hors VPS)",
+   "depot": "restic/restic (★37.1k, BSD-2 ; binaire 0.20.0 posé par le rôle outils_utilisateur, somme SHA-256 vérifiée) — 2e destination du même rôle restic_sauvegarde, EN PLUS du dépôt VPS (#268)",
+   "decision": "décidé",
+   "cle_sonde": "restic-portable",
+   "type": "cadencé",
+   "objectif": "chaque jour, une copie chiffrée, relue et datée de media-out et projects de la tour dans un dépôt restic sur un portable (hors VPS), EN PLUS de la copie du dépôt du VPS (#268)",
+   "sli_requete": "battement Gatus sauvegarde-restic-portable : poussé seulement si restic backup et forget --prune finissent à 0 sur le dépôt du portable (et check --read-data-subset=5% le dimanche) et si restic snapshots y montre un instantané de la tour daté d'après le début du passage",
+   "slo_seuil": ">= 1 instantané neuf par 26 h sur le portable, aucune étape en échec",
+   "fenetre": "26 h glissantes (battement Gatus)",
+   "verificateur": "Gatus, sonde externe sauvegarde-restic-portable (heartbeat 26 h, rouge tout de suite si une étape échoue ou si le portable est hors ligne)",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "sauvegarde-restic-portable",
+   "sonde_slo": "sauvegarde-restic-portable",
+   "raison_d_etre": "Hive mind [R-33] et copies continues [R-30] : la copie de la tour ne doit pas vivre QUE sur le VPS. Garder une 2e copie chiffrée hors du VPS (sur un portable de la flotte) : perdre la tour ET le VPS ne perd plus tout. Any-to-any : la copie peut vivre sur n'importe quel appareil, on change juste la cible. EN PLUS de #268, jamais à sa place ([D-45] : copier est permis, supprimer/altérer interdit ; zéro perte).",
+   "mission": "restic any-to-any fait X = chaque jour, un instantané neuf de media-out et projects de la tour est écrit dans un dépôt restic sur un portable (hors VPS) et relu, en plus de la copie VPS.",
+   "question_live": "Le dépôt restic du portable a-t-il reçu un instantané neuf de la tour dans les dernières 26 h ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "tour (/mnt/hdd monté), maillage Headscale (SSH de la tour vers le portable), place disque du portable, tunnel gatus-vers-tour, module 268 (même binaire restic, même clé, même mot de passe réutilisés)",
+   "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "restic-portable",
+       "restic-portable-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "copie de sauvegarde chiffrée, déduplicée et vérifiée d'une machine vers un AUTRE nœud de la flotte (pas seulement le VPS) : sauvegarde any-to-any",
+    "concurrents": [
+     {
+      "module": "restic",
+      "depot": "restic/restic",
+      "etoiles": "37 100 (lu le 01/01/2027)",
+      "version": "0.20.0",
+      "note": "outil DÉJÀ choisi et EN SERVICE pour la copie VPS (#268) : déduplication, chiffrement au repos, check de relecture (--read-data-subset), backend sftp natif par le maillage. Une 2e destination = un dépôt de plus, même binaire, même clé, même mot de passe : aucun nouvel outil ni nouveau secret"
+     },
+     {
+      "module": "BorgBackup",
+      "depot": "borgbackup/borg",
+      "etoiles": "11 700 (lu le 01/01/2027)",
+      "version": "1.4.1 (2025)",
+      "note": "déduplication + chiffrement comparables, mais 2e outil de sauvegarde à maintenir pour le même besoin, sans backend objet ; aucun gain sur restic déjà en place"
+     },
+     {
+      "module": "Kopia",
+      "depot": "kopia/kopia",
+      "etoiles": "8 700 (lu le 01/01/2027)",
+      "version": "0.19.0 (2025)",
+      "note": "dédup + chiffrement multi-backend, solide, mais introduirait un 2e outil pour un besoin que restic couvre déjà ; rien ne le départage de l'incumbent"
+     },
+     {
+      "module": "rsync / rclone",
+      "depot": "RsyncProject/rsync, rclone/rclone",
+      "etoiles": "47 000 (rclone, lu le 01/01/2027)",
+      "version": "rclone 1.69.1 (2025)",
+      "note": "copie de fichiers sans déduplication, sans chiffrement au repos ni vérification d'intégrité relue : en dessous du besoin « copie chiffrée et relue »"
+     }
+    ],
+    "raison": "restic est déjà l'outil officiel choisi et EN SERVICE pour la copie VPS (#268). Réutiliser le MÊME binaire, la même clé et le même mot de passe pour une 2e destination (un portable) donne la sauvegarde any-to-any sans nouvel outil ni nouveau secret, avec déduplication, chiffrement et relecture prouvée, et un battement Gatus indépendant. [D-26] : à égalité, l'incumbent gagne ; aucun concurrent n'apporte de gain pour ce besoin précis (copie chiffrée, déduplicée et vérifiée vers un autre nœud de la flotte). Étoiles et versions lues le 01/01/2027."
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",
