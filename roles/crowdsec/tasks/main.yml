@@ -1,0 +1,163 @@
+---
+# Demande sudo : tag "root" (play « Garde active (CrowdSec) » de site.yml), appliqué par la réconciliation root
+# (minuterie empire-gitops-racine) quand ce rôle change, comme falco, osquery, node_exporter. Jamais par la minuterie
+# utilisateur (ansible-pull), qui n'a pas sudo.
+# Ordre voulu : l'agent (API locale) AVANT le videur, pour que le postinst du videur enregistre son bouncer auprès de
+# l'API locale (cscli présent) et écrive sa clé dans sa config. Le rôle ne touche jamais le fichier de config du videur
+# (il porte cette clé ; le paquet « -nftables » pose déjà mode: nftables).
+
+- name: Dépôt apt officiel de CrowdSec (packagecloud du projet)
+  tags: [molecule-notest]
+  ansible.builtin.deb822_repository:
+    # Module officiel : installe python3-debian s'il manque (machine neuve) — panne connue 1, docs/erreurs_connues/crowdsec.md.
+    install_python_debian: true
+    name: crowdsec_crowdsec
+    uris: "{{ crowdsec_depot }}"
+    suites: any
+    components: main
+    signed_by: "{{ crowdsec_cle }}"
+  become: true
+  register: crowdsec_depot_pose
+  until: crowdsec_depot_pose is succeeded
+  retries: 5
+  delay: 15
+
+- name: Agent CrowdSec installé (lit les journaux SSH et web, décide des adresses à bloquer)
+  tags: [molecule-notest]
+  ansible.builtin.apt:
+    name: crowdsec
+    update_cache: true
+    cache_valid_time: "{{ 0 if (crowdsec_depot_pose is changed) else 3600 }}"  # apt update au plus 1 fois par heure, sauf dépôt neuf
+  become: true
+  register: crowdsec_paquet
+  until: crowdsec_paquet is succeeded
+  retries: 5
+  delay: 15
+  # À blanc sur une machine neuve, le dépôt n'est pas encore posé : apt ne peut pas encore voir le paquet.
+  when: not (ansible_check_mode and crowdsec_depot_pose.changed)
+
+- name: Agent CrowdSec actif et lancé au démarrage (sert l'API locale, décisions et liste permise)
+  tags: [molecule-notest]
+  ansible.builtin.systemd_service:
+    name: crowdsec
+    enabled: true
+    state: started
+  become: true
+  # À blanc sur une machine neuve, CrowdSec n'est pas encore installé : son service n'existe pas encore.
+  when: not (ansible_check_mode and (crowdsec_depot_pose.changed or crowdsec_paquet is changed or crowdsec_paquet is skipped))
+
+# --- SÉCURITÉ (Ocyan, coordinateur) : liste permise AVANT tout videur. Le videur n'est installé et démarré QUE si les
+# plages obligatoires (maillage 100.64.0.0/10 et LAN 192.168.0.0/16) sont posées et relues dans la liste permise locale.
+# Sinon, repli DÉTECTION SEULE : l'agent décide, rien n'est bloqué, jamais de verrouillage hors du VPS ni du maillage.
+- name: Liste permise CrowdSec posée AVANT tout blocage (maillage, LAN, WireGuard, boucle locale) et relue
+  tags: [molecule-notest]
+  # Forme à clé explicite (cmd:), pas la forme libre « shell: | » : ansible-lint fait tourner split_args sur le corps
+  # d'une tâche en forme libre, qui s'étouffe sur les quotes dans les filtres Jinja ({{ ... | join(' ') }}).
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      nom="{{ crowdsec_allowlist_nom }}"
+      # La fonctionnalité liste permise doit exister (CrowdSec >= 1.6.8) ; sinon on NE bloque pas.
+      cscli allowlists list >/dev/null 2>&1 || { echo "FONCTION_ABSENTE"; exit 0; }
+      cscli allowlists inspect "$nom" >/dev/null 2>&1 \
+        || cscli allowlists create "$nom" -d "maillage et LAN, jamais bloques (securite Ocyan)" >/dev/null 2>&1
+      # Ajout idempotent (un doublon n'est pas une erreur bloquante : on vérifie juste après).
+      for v in {{ crowdsec_allowlist_plages | join(' ') }}; do
+        cscli allowlists add "$nom" "$v" -d "maillage/LAN empire-ia" >/dev/null 2>&1 || true
+      done
+      # Vérification STRICTE : les deux plages OBLIGATOIRES sont bien dans la liste (relues), sinon on NE bloque pas.
+      insp=$(cscli allowlists inspect "$nom" -o json 2>/dev/null || cscli allowlists inspect "$nom" 2>/dev/null || true)
+      ok=1
+      for v in {{ crowdsec_allowlist_obligatoires | join(' ') }}; do
+        printf '%s' "$insp" | grep -qF "$v" || ok=0
+      done
+      [ "$ok" = 1 ] && echo "LISTE_PERMISE_OK" || echo "LISTE_PERMISE_ABSENTE"
+  become: true
+  register: crowdsec_allowlist
+  changed_when: false  # convergence idempotente + vérification ; la liste permise est relue à chaque passage
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Liste permise en place ? (sinon détection seule, jamais de blocage)
+  ansible.builtin.set_fact:
+    crowdsec_bloque_ok: "{{ 'LISTE_PERMISE_OK' in (crowdsec_allowlist.stdout | default('')) }}"
+
+- name: Liste permise absente — le videur n'est PAS activé (repli détection seule, raison dite)
+  ansible.builtin.debug:
+    msg: >-
+      SÉCURITÉ : liste permise (maillage + LAN) pas confirmée sur {{ inventory_hostname }}
+      ({{ (crowdsec_allowlist.stdout | default('')) | trim }}) — le videur de pare-feu reste ÉTEINT, CrowdSec ne fait
+      que détecter. Aucun risque de verrouillage. La sonde crowdsec-canari restera rouge tant que ce n'est pas réglé.
+  when: not (crowdsec_bloque_ok | bool) and not ansible_check_mode
+
+- name: Videur de pare-feu nftables installé (applique la décision, bloque l'adresse dans nftables)
+  tags: [molecule-notest]
+  # Installé SEULEMENT quand la liste permise est en place (son postinst peut démarrer le service tout de suite).
+  ansible.builtin.apt:
+    name: crowdsec-firewall-bouncer-nftables
+    update_cache: false
+  become: true
+  register: crowdsec_videur
+  until: crowdsec_videur is succeeded
+  retries: 5
+  delay: 15
+  when:
+    - crowdsec_bloque_ok | bool
+    - not (ansible_check_mode and (crowdsec_depot_pose.changed or crowdsec_paquet is changed or crowdsec_paquet is skipped))
+
+- name: Videur de pare-feu actif et lancé au démarrage (mode nftables par défaut ; liste permise déjà posée)
+  tags: [molecule-notest]
+  ansible.builtin.systemd_service:
+    name: crowdsec-firewall-bouncer
+    enabled: true
+    state: started
+  become: true
+  when:
+    - crowdsec_bloque_ok | bool
+    - not (ansible_check_mode and (crowdsec_videur is changed or crowdsec_videur is skipped))
+
+# --- Canari horaire : prouve le TRAVAIL (décision CrowdSec -> blocage réel dans le pare-feu), pas « le service répond ».
+# Root, car cscli parle à l'API locale et nft lit le pare-feu du noyau. Mesure seulement ; ne change aucun réglage.
+- name: Dossier des réglages privés d'Empire IA
+  ansible.builtin.file:
+    path: /etc/empire-ia
+    state: directory
+    mode: "0700"
+  become: true
+
+- name: Jeton Gatus du canari CrowdSec (lu sur l'hôte, jamais dans Git)
+  ansible.builtin.copy:
+    dest: /etc/empire-ia/crowdsec-canari.env
+    content: "EMPIRE_GATUS_TOKEN={{ crowdsec_gatus_jeton }}\n"
+    mode: "0600"
+  become: true
+  no_log: true
+  when: crowdsec_gatus_jeton | length > 0
+
+- name: Programme du canari CrowdSec
+  ansible.builtin.template:
+    src: empire-crowdsec-canari.py.j2
+    dest: /usr/local/sbin/empire-crowdsec-canari
+    mode: "0755"
+    validate: python3 -c "import ast, sys; ast.parse(open(sys.argv[1]).read())" %s
+  become: true
+
+- name: Unités du canari CrowdSec
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [empire-crowdsec-canari.service, empire-crowdsec-canari.timer]
+  become: true
+  register: crowdsec_canari_unites
+
+- name: Minuterie du canari CrowdSec active
+  tags: [molecule-notest]
+  ansible.builtin.systemd_service:
+    name: empire-crowdsec-canari.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ crowdsec_canari_unites.changed }}"
+  become: true
+  when: not (ansible_check_mode and crowdsec_canari_unites.changed)

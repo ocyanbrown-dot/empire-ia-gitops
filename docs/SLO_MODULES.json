@@ -13373,7 +13373,7 @@
    "cle_sonde": "crowdsec",
    "type": "garde",
    "objectif": "100 % des décisions canari appliquées par le pare-feu en moins de 1 minute, sur le VPS et la tour.",
-   "sli_requete": "sonde à poser : crowdsec-canari : battement poussé seulement si, après cscli decisions add de l'adresse canari, l'ensemble nftables du videur de pare-feu de CrowdSec la contient sur chaque machine en moins de 60 s",
+   "sli_requete": "crowdsec-canari : chaque heure et sur chaque machine (VPS et tour), une décision de ban CrowdSec sur l'adresse canari 192.0.2.10 (RFC 5737) est appliquée par l'ensemble nftables du videur de pare-feu en moins de 60 s ; le battement n'est poussé que si c'est vrai (vraie entrée, décision ; vraie sortie, blocage réel). Lu par Gatus (gatus_results_endpoint_success, 0/1) via Prometheus.",
    "slo_seuil": ">= 1 canari bloqué par 70 min sur chaque machine, 0 échec",
    "fenetre": "70 min glissantes (battement Gatus)",
    "verificateur": "Gatus, sonde externe crowdsec-canari (battement 70 min)",
@@ -13381,11 +13381,11 @@
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Bloquer les adresses qui attaquent (SSH, web), avec la liste partagée de la communauté ; Falco les voit seulement (registre ligne 351, Ocyan 16/12 21:59 « je dis oui! »).",
+   "raison_d_etre": "Bloquer les adresses qui attaquent (SSH, web), avec la liste partagée de la communauté ; Falco les voit seulement (registre ligne 351, Ocyan 16/12 21:59 « je dis oui! »). Sécurité (Ocyan) : le videur ne bloque qu'APRÈS qu'une liste permise couvre le maillage (100.64.0.0/10) et le LAN (192.168.0.0/16) ; sans elle, détection seule, jamais de verrouillage hors du VPS ni du maillage.",
    "mission": "CrowdSec fait X = chaque adresse décidée comme attaquante est bloquée par le pare-feu du VPS et de la tour.",
    "question_live": "L'adresse canari de la dernière heure a-t-elle été bloquée par le pare-feu du VPS et de la tour ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour, agent CrowdSec et son videur de pare-feu nftables, journaux SSH et web, liste de la communauté, Gatus",
+   "depend_de": "VPS, tour, agent CrowdSec et son videur de pare-feu nftables, journaux SSH et web, liste de la communauté, Gatus, liste permise (maillage 100.64.0.0/10 et LAN 192.168.0.0/16) posée AVANT tout blocage",
    "sonde_canari": "",
    "osquery": {
     "machines": [
@@ -13396,24 +13396,30 @@
     "demarre": "SELECT 1 FROM processes WHERE name IN ('crowdsec')"
    },
    "preuve": {
+    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} == 1 or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} == 1 or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par crowdsec-canari"
+     "sloth": [
+      [
+       "crowdsec",
+       "crowdsec-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})",
+     "promql": "count((empire_crowdsec_canari_ok{machine=\"tour\"} == 1) and ((time() - empire_crowdsec_canari_horodatage{machine=\"tour\"}) < 4500))",
+     "source": "count(empire_crowdsec_canari_ok{machine=\"tour\"})",
      "copies": 1
     },
     "remontee": "1h"
