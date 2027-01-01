@@ -1,0 +1,10 @@
+## 2027-01-01 : Module 272 — Nomad reprise ailleurs + photo de l'état (résilience zéro-perte) (FOCUS point 6)
+
+Le module 272 du registre (résilience ZÉRO-PERTE de Nomad, décidé par Ocyan le 16/12) passe de « décidé » à construit, vers EN SERVICE. Une entreprise « sauvegardes + reprise », deux garanties mesurées en vrai :
+
+- **Photo horaire** : `nomad/jobs/nomad-photo.nomad.hcl` (batch périodique, épinglé tour, raw_exec root). Chaque heure, instantané COMPLET du Raft (`nomad operator snapshot save`) sur le 2 To (/mnt/hdd/nomad-photos), vérifié (`inspect`), preuve publiée dans le collecteur textfile de node_exporter (`empire_nomad_photo_ok`, `_horodatage`, `_octets`, `_nombre`, `_age_secondes`). ZÉRO-PERTE strict : aucune suppression d'une vraie sauvegarde (seul un fichier vide d'un save raté est retiré, sans perte). Testé en direct : save rc=0, inspect OK (700 jobs, 704 allocs, 893 versions, 47 variables), ~4,6 Mo.
+- **Reprise ailleurs** : cible `nomad/jobs/canari-reprise.nomad.hcl` (service count=1, reschedule illimité) + sonde `nomad/jobs/nomad-reprise-sonde.nomad.hcl` (system, tour, raw_exec root, patron canari-restart #109). Toutes les 30 min, panne injectée CONTENUE (`nomad alloc stop` sur l'unique allocation de canari-reprise, rien d'autre, aucun nœud drainé) ; mesure que Nomad replace une allocation EN SERVICE en moins de 5 min (`empire_nomad_reprise_ok`, `_latence_secondes`, `_ailleurs`, `_horodatage`). Vraie reprise Nomad (reschedule/placement), distincte de la reprise systemd en place du module 109.
+
+Vérité mesurée par Prometheus (vérificateur indépendant) : `slo/nomad-secours.yaml` (objectifs Sloth `nomad-secours-photo` âge < 70 min, `nomad-secours-reprise` reprise < 5 min, page + ticket), ajouté à `verite_slo`. Fiche 272 refondue : `cle_sonde`/`sonde_slo` = nomad-secours/slo-nomad-secours, preuve sur les émetteurs (aucun `=~`), travail = objectifs Sloth (plus de `a_poser`). Patron émetteur prouvé (modules 109, 48 registre-coherence, 600 vigie-orphelins).
+
+Refs #1057
