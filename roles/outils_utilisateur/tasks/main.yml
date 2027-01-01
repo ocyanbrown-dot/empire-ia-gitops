@@ -42,9 +42,13 @@
   loop: "{{ outils_binaires | selectattr('format', 'equalto', 'bz2') | list }}"
   loop_control: {label: "{{ item.nom }}"}
 
+# La source est le membre extrait (son basename : gh atterrit en outils_cache/gh après strip ; un binaire racine au nom
+# différent, pint -> pint-linux-amd64, reste sous ce nom) ; la destination garde item.nom (gh, pint).
 - name: Binaire copié dans ~/.local/bin, version marquée
   ansible.builtin.shell:
-    cmd: "install -m 0755 {{ outils_cache }}/{{ item.nom }} {{ outils_bin }}/{{ item.nom }} && touch {{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+    cmd: >-
+      install -m 0755 {{ outils_cache }}/{{ (item.membre | default(item.nom)) | basename }}
+      {{ outils_bin }}/{{ item.nom }} && touch {{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok
     creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
   loop: "{{ outils_binaires }}"
   loop_control: {label: "{{ item.nom }} {{ item.version }}"}

@@ -1,0 +1,88 @@
+---
+# Barrière pint (cloudflare/pint) — refuse au CI tout SÉLECTEUR PromQL MORT dans les règles Prometheus.
+#
+# Pourquoi : un sélecteur qui ne matche plus AUCUNE série (« adresse périmée après découplage » : ex. probe_success
+# instance 127.0.0.1:4200 laissé dans une preuve après le déménagement de Prefect) rend la règle silencieuse — le module
+# reste coincé sans que rien ne crie. La vérification promql/series de pint attrape ce sélecteur mort. C'est
+# l'auto-guérison À LA SOURCE : le refuser au CI, avant fusion, plutôt que de le découvrir coincé en production.
+#
+# Deux étages, une seule config (ci/pint/.pint.hcl) et un seul script (ci/pint/lint.sh) :
+#   1. HORS-LIGNE — joué sur CHAQUE PR. Les coureurs GitHub n'atteignent pas le tailnet (100.64.0.x) donc promql/series
+#      ne peut pas interroger Prometheus ici ; pint attrape quand même toutes les fautes STATIQUES (syntaxe, regexp,
+#      agrégations fragiles, gabarits d'alerte, comparaisons manquantes). Barrière dure, active aujourd'hui.
+#   2. EN LIGNE (promql/series, le sélecteur mort) — garde `vars.PINT_ONLINE == 'true'`. Désactivé tant que le CI n'a
+#      pas d'accès au tailnet (voir l'issue : action Tailscale + secret, ou endpoint Prometheus via Cloudflare Access).
+#      Une fois activé, il ne vérifie EN LIGNE que les règles CHANGÉES par la PR (ci/pint/rules_diff.py), pour ne pas
+#      signaler les sélecteurs, légitimement encore absents, des modules pas encore déployés.
+#      En attendant, pint est déjà posé sur le cluster (roles/outils_utilisateur) : `ci/pint/lint.sh` y joue
+#      promql/series contre le vrai Prometheus (audit côté cluster).
+name: pint (sélecteurs PromQL morts)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+concurrency:
+  group: pint-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  pint:
+    name: pint — règles Prometheus
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # la base de la PR doit être présente pour ne vérifier EN LIGNE que les règles changées
+      - name: Python sait rendre les gabarits (jinja2) et lire le YAML
+        run: python3 -m pip install --quiet jinja2 PyYAML
+      - name: pint posé, version et somme SHA-256 figées dans roles/outils_utilisateur (source unique de vérité)
+        run: |
+          set -euo pipefail
+          VER=$(python3 -c "import yaml;print(yaml.safe_load(open('roles/outils_utilisateur/defaults/main.yml'))['pint_version'])")
+          SHA=$(python3 -c "import yaml;print(yaml.safe_load(open('roles/outils_utilisateur/defaults/main.yml'))['pint_sha256'])")
+          f="pint-${VER}-linux-amd64.tar.gz"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/cloudflare/pint/releases/download/v${VER}/${f}"
+          echo "${SHA}  ${f}" | sha256sum -c -
+          tar xzf "$f" pint-linux-amd64
+          mkdir -p "$HOME/.local/bin"
+          install -m0755 pint-linux-amd64 "$HOME/.local/bin/pint"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: pint mord (témoins) — une règle fautive refusée, une règle saine acceptée, sinon la barrière est cassée
+        run: |
+          set -euo pipefail
+          t=$(mktemp -d)
+          printf 'groups:\n  - name: t\n    rules:\n      - alert: Saine\n        expr: up{job="nomad"} == 0\n' > "$t/saine.yml"
+          printf 'groups:\n  - name: t\n    rules:\n      - alert: Fautive\n        expr: sum by (\n' > "$t/fautive.yml"
+          pint -c ci/pint/.pint.hcl --offline lint "$t/saine.yml"
+          if pint -c ci/pint/.pint.hcl --offline lint "$t/fautive.yml"; then
+            echo "::error title=pint témoin::pint a ACCEPTÉ une règle à la syntaxe fautive : la barrière ne mord plus"; exit 1
+          fi
+          echo "témoins pint OK (saine acceptée, fautive refusée)"
+      - name: pint HORS-LIGNE sur les règles rendues (syntaxe, regexp, agrégations fragiles…) — barrière dure
+        run: bash ci/pint/lint.sh --offline
+      - name: Sélecteur mort (promql/series) EN LIGNE — seulement si le CI a un accès Prometheus (vars.PINT_ONLINE)
+        if: ${{ vars.PINT_ONLINE == 'true' }}
+        env:
+          PINT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          t=$(mktemp -d)
+          printf 'groups:\n  - name: t\n    rules:\n      - alert: Mort\n        expr: probe_success{instance="127.0.0.1:4200"} == 0\n' > "$t/mort.yml"
+          if pint -c ci/pint/.pint.hcl lint "$t/mort.yml"; then
+            echo "::error title=pint témoin::pint EN LIGNE a ACCEPTÉ un sélecteur mort : promql/series ne mord plus"; exit 1
+          fi
+          echo "témoin en ligne OK (sélecteur mort refusé)"
+          bash ci/pint/lint.sh
+      - name: État de l'étage en ligne (sélecteur mort) pour le lecteur du CI
+        if: ${{ always() }}
+        run: |
+          if [ "${{ vars.PINT_ONLINE }}" = "true" ]; then
+            echo "::notice title=pint en ligne::étage promql/series ACTIF (le CI atteint Prometheus)"
+          else
+            echo "::notice title=pint en ligne::étage promql/series EN ATTENTE — le CI n'atteint pas le tailnet ;"
+            echo "seul l'étage hors-ligne a tourné. Audit du sélecteur mort : ci/pint/lint.sh côté cluster (voir l'issue)."
+          fi
