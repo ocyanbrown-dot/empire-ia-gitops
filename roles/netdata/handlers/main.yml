@@ -1,0 +1,8 @@
+---
+# La tour est le parent Netdata : la collecte de toutes les machines s'interrompt le temps de la relance.
+- name: Netdata relancé
+  ansible.builtin.systemd_service:
+    name: netdata.service
+    state: restarted
+  become: true
+  when: not ansible_check_mode

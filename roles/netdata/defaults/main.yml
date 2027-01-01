@@ -1,0 +1,18 @@
+---
+# Chemins que le greffon diskspace de Netdata ne mesure pas : défaut de la v2.13.2, plus les montages de Nomad (#893).
+netdata_chemins_exclus:
+  - /dev
+  - /dev/shm
+  - /proc/*
+  - /sys/*
+  - /var/run/user/*
+  - /run/lock
+  - /run/user/*
+  - /snap/*
+  - /var/lib/docker/*
+  - /var/lib/containers/storage/*
+  - /run/credentials/*
+  - /run/containerd/*
+  - /rpool
+  - /rpool/*
+  - /opt/nomad/data/alloc/*

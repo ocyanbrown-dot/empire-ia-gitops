@@ -1,0 +1,16 @@
+---
+# 29/12 15:21Z (#893) : 19 794 des 20 349 alarmes de Netdata portaient sur des montages d'allocations Nomad, et
+# netdata.service prenait environ 1,1 cœur sur 4 de la tour, hors de la réserve de Nomad. Liste par défaut de la
+# v2.13.2 (DEFAULT_EXCLUDED_PATHS, src/collectors/diskspace.plugin/plugin_diskspace.c), plus le dernier chemin.
+# Netdata fusionne une section écrite deux fois (inicfg_load) : le bloc va en fin de fichier, le reste n'est pas touché.
+- name: Montages des allocations Nomad hors de la surveillance de Netdata
+  ansible.builtin.blockinfile:
+    path: /etc/netdata/netdata.conf
+    marker: "# {mark} empire-ia montages nomad"
+    create: true
+    mode: "0644"
+    block: |
+      [plugin:proc:diskspace]
+          exclude space metrics on paths = {{ netdata_chemins_exclus | join(' ') }}
+  become: true
+  notify: Netdata relancé
