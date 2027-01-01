@@ -38,6 +38,14 @@ job "ntfy" {
       value     = "vps"
     }
 
+    # Coupure courte du cluster Nomad (#796) : sans ce bloc, ntfy était remplacé sur place et une alerte envoyée pendant
+    # le remplacement était perdue (01/01 18:17Z, témoin Prefect, #423). L'allocation attend 10 min le retour du VPS ;
+    # aucun remplaçant, le job ne peut tourner que sur le VPS.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     # Aucun port publié sur l'hôte (pas de bloc network) : Nomad le publierait sur l'adresse de la route par défaut, l'IP
     # publique du VPS. Le port 80 est celui du conteneur, joint par son adresse fixe dans le réseau Docker (Traefik en
     # réseau host l'atteint par la passerelle du bridge ; le tunnel et Gatus la lisent déjà).
