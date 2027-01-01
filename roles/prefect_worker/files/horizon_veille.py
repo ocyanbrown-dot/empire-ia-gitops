@@ -5,7 +5,7 @@ Métier (Ocyan 16/12 19:31 UTC « OKAY. prend le meilleure ») : toutes les 4 h,
 SANS DOUBLON, lisible par Hermes, pour que le système reste au courant des nouveautés (lancements de modèles, versions,
 billets des fournisseurs) et puisse proposer des modules candidats au registre. Colle seulement, modules officiels :
 
-  - Collecte : RSSHub (DIYgod/RSSHub, module 337 EN SERVICE, 127.0.0.1:1200), routes anonymes et datées (Hacker News :
+  - Collecte : RSSHub (DIYgod/RSSHub, module 337 EN SERVICE, adresse du maillage), routes anonymes et datées (Hacker News :
     /hackernews, /hackernews/best, /hackernews/ask, /hackernews/show) — Hacker News fait remonter l'essentiel des
     nouveautés IA. Les routes sont surchargeables par HORIZON_ROUTES (séparées par des virgules) : toute route RSSHub
     dont chaque élément porte une date <pubDate> convient. (Route /github/trending écartée : jeton requis, sans date.)
@@ -28,12 +28,14 @@ Bornes de ce premier palier (honnêteté, pas de câblage) :
     lisible par root seul ; ce flux tourne sous godadmin et ne peut pas le lire. À brancher quand le jeton sera exposé
     au compte godadmin (ou via un flux RSS de changedetection). Hacker News suffit à prouver la veille de ce palier.
 
-Adresses : le déploiement donne au worker RSSHUB_URL (127.0.0.1:1200, la tour) et EMPIRE_GATUS_URL (100.64.0.1:8090, le
-VPS, relais maillage_serve) par ses variables ; GATUS_TOKEN est déjà dans l'environnement du worker (variable Nomad
-nomad/jobs/prefect-worker/linux/prefect, rôle prefect_worker). Le flux est épinglé à la file « tour » : RSSHub est en
-127.0.0.1 de la tour, et etat/horizon_vus.json (mémoire des liens vus) doit rester sur la même machine d'une passe à l'autre.
+Adresses : RSSHUB_URL vient de l'ENVIRONNEMENT du worker, posée par le job prefect-worker à partir du service Nomad
+« rsshub » (nomadService ; module 337 DÉCOUPLÉ vers le maillage) — le flux suit RSSHub où qu'il soit placé, sans adresse
+codée en dur ni passée par le déploiement. EMPIRE_GATUS_URL (100.64.0.1:8090, le VPS, relais maillage_serve) est une
+variable du déploiement ; GATUS_TOKEN est déjà dans l'environnement du worker (variable Nomad
+nomad/jobs/prefect-worker/linux/prefect, rôle prefect_worker). Le flux est épinglé à la file « tour » pour son ÉTAT :
+etat/horizon_vus.json (mémoire des liens vus) doit rester sur la même machine d'une passe à l'autre.
 
-  horizon_veille.py --deployer-nomad --pool eau [--gatus URL --rsshub URL --routes r1,r2]
+  horizon_veille.py --deployer-nomad --pool eau [--gatus URL --routes r1,r2]
                                                  déploiement Prefect (file tour, toutes les 4 h, 1re exécution tout de suite)
   horizon_veille.py --tester                     essais sans réseau ; imprime HORIZON_OK
   horizon_veille.py                              une passe hors Prefect (essai à la main sur la tour)
@@ -60,7 +62,8 @@ DEPOT = fuites_depot.DEPOT
 BRANCHE = fuites_depot.BRANCHE
 NOM_FLUX = "horizon"
 NOM_NOMAD = "horizon-nomad"
-# Épinglé à la file « tour » : RSSHub et la mémoire des liens vus (etat/horizon_vus.json) sont sur la tour.
+# Épinglé à la file « tour » pour l'ÉTAT seulement : la mémoire des liens vus (etat/horizon_vus.json) doit rester sur la
+# même machine. RSSHub, lui, est découplé vers le maillage (lu par l'environnement du worker, service Nomad « rsshub »).
 FILE_NOMAD = "tour"
 ENTREE_DEPOT = "roles/prefect_worker/files/horizon_veille.py:horizon_veille"
 INTERVALLE_S = 14400  # 4 h
@@ -69,6 +72,8 @@ ANCRE = datetime(2026, 1, 1, 0, 19, tzinfo=timezone.utc)
 ETIQUETTES = ["veille"]
 PREMIERE = "1"
 
+# Défaut de DERNIER RECOURS (essai manuel sur la machine de RSSHub) : en service, RSSHUB_URL vient de l'environnement du
+# worker, posée à partir du service Nomad « rsshub » (nomadService). Le flux lit toujours l'env d'abord (voir executer).
 RSSHUB = "http://127.0.0.1:1200"
 ROUTES = ["/hackernews", "/hackernews/best", "/hackernews/ask", "/hackernews/show"]
 GATUS = "http://100.64.0.1:8090"
@@ -181,7 +186,7 @@ def collecter(env, routes, base, maintenant, lecteur=None):
         try:
             octets = lecteur(url)
         except Exception as e:  # noqa: BLE001 (réseau : cause nommée, les autres routes continuent)
-            causes.append("route %s injoignable (%s ; RSSHub 127.0.0.1:1200, module 337)" % (route, type(e).__name__))
+            causes.append("route %s injoignable (%s ; RSSHub par le maillage, module 337)" % (route, type(e).__name__))
             continue
         trouves = parse_items(octets, route)
         if not trouves:
@@ -322,11 +327,12 @@ else:
 
 
 def plan_nomad(a):
-    """Ce que --deployer-nomad déploie : file « tour », adresses données au worker par ses variables."""
+    """Ce que --deployer-nomad déploie : file « tour ». RSSHUB_URL n'est PAS une variable du déploiement : elle vient de
+    l'environnement du worker (service Nomad « rsshub », nomadService), pour que le flux suive RSSHub où qu'il soit."""
     return {"nom": NOM_NOMAD, "pool": a.pool, "file": FILE_NOMAD, "intervalle": INTERVALLE_S, "depot": DEPOT,
             "branche": BRANCHE, "entree": ENTREE_DEPOT, "concurrence": 1, "etiquettes": ETIQUETTES,
             "premiere_cle": "%s-premiere-%s" % (NOM_NOMAD, PREMIERE),
-            "variables": {"env": {"EMPIRE_GATUS_URL": a.gatus, "RSSHUB_URL": a.rsshub, "HORIZON_ROUTES": a.routes}}}
+            "variables": {"env": {"EMPIRE_GATUS_URL": a.gatus, "HORIZON_ROUTES": a.routes}}}
 
 
 def deployer_nomad(a):
@@ -351,7 +357,6 @@ def analyser(argv):
     ap.add_argument("--deployer-nomad", dest="deployer_nomad", action="store_true", required=True)
     ap.add_argument("--pool", required=True)
     ap.add_argument("--gatus", default=GATUS)
-    ap.add_argument("--rsshub", default=RSSHUB)
     ap.add_argument("--routes", default=",".join(ROUTES))
     return ap.parse_args(argv)
 
@@ -430,7 +435,7 @@ def tester():
     if p["branche"] != "valide" or p["entree"] != ENTREE_DEPOT:
         ko.append("plan_git")
     env = p["variables"]["env"]
-    if set(env) != {"EMPIRE_GATUS_URL", "RSSHUB_URL", "HORIZON_ROUTES"} or env["RSSHUB_URL"] != RSSHUB:
+    if set(env) != {"EMPIRE_GATUS_URL", "HORIZON_ROUTES"}:
         ko.append("plan_vars")
 
     print("HORIZON_OK" if not ko else "HORIZON_KO " + " ".join(ko))

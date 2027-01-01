@@ -12689,7 +12689,7 @@
    "cle_sonde": "rsshub",
    "type": "cadencé",
    "objectif": "Chaque passage de Horizon (toutes les 4 h) reçoit au moins un élément neuf par route RSSHub.",
-   "sli_requete": "rsshub-flux (job Nomad cadencé toutes les 30 min, tour) : lit la route /hackernews de RSSHub en 127.0.0.1:1200 et ne pousse vert que si au moins 1 élément est daté de moins de 24 h. /github/trending écartée (exige GITHUB_ACCESS_TOKEN et ne date aucun élément) ; les tendances GitHub restent possibles pour Horizon dès qu'Ocyan pose ce jeton.",
+   "sli_requete": "rsshub-flux (job Nomad cadencé toutes les 30 min, tour) : lit la route /hackernews de RSSHub par le maillage (service Nomad « rsshub », nomadService) et ne pousse vert que si au moins 1 élément est daté de moins de 24 h. /github/trending écartée (exige GITHUB_ACCESS_TOKEN et ne date aucun élément) ; les tendances GitHub restent possibles pour Horizon dès qu'Ocyan pose ce jeton.",
    "slo_seuil": ">= 1 élément neuf par passage",
    "fenetre": "5 h glissantes",
    "verificateur": "Gatus, sonde externe rsshub-flux",

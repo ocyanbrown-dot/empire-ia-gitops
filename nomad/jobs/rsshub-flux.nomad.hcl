@@ -1,5 +1,6 @@
 # Sonde de travail cadencée du module 337 (RSSHub). Toutes les 30 min (heure de Toronto), lit la route /hackernews de
-# RSSHub sur la tour (127.0.0.1:1200) et pousse le battement Gatus modules_rsshub-flux (tunnel gatus-vers-tour,
+# RSSHub PAR LE MAILLAGE (service Nomad « rsshub » résolu par nomadService : elle suit RSSHub où qu'il soit placé, plus
+# aucune adresse 127.0.0.1 codée en dur) et pousse le battement Gatus modules_rsshub-flux (tunnel gatus-vers-tour,
 # 127.0.0.1:18090) : success=true seulement si >=1 élément est daté de moins de 24 h ; sinon success=false + la raison.
 # Gatus (VPS) le lit, Prometheus le scrape -> SLO rsshub-travail (slo/rsshub.yaml). 75 min sans battement = rouge.
 # Script : roles/verite/files/rsshub_flux.py (tests/test_rsshub_flux.py), posé avec le jeton Gatus dans la variable
@@ -22,7 +23,9 @@ job "rsshub-flux" {
   }
 
   group "flux" {
-    # contrainte : tour seule (RSSHub en 127.0.0.1:1200 et tunnel gatus-vers-tour 127.0.0.1:18090 y sont)
+    # Épinglé tour NON pour RSSHub (découplé vers le maillage, lu par nomadService) mais pour le tunnel gatus-vers-tour
+    # 127.0.0.1:18090, par lequel cette sonde pousse son battement, qui n'existe que sur la tour.
+    # contrainte : tour seule (tunnel gatus-vers-tour 127.0.0.1:18090 pour pousser le battement, présent sur la tour seule)
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
@@ -47,11 +50,23 @@ job "rsshub-flux" {
       }
 
       env {
-        RSSHUB_URL   = "http://127.0.0.1:1200"
         RSSHUB_ROUTE = "/hackernews"
         GATUS_URL    = "http://127.0.0.1:18090"
         GATUS_CLE    = "modules_rsshub-flux"
         FENETRE_H    = "24"
+      }
+
+      # Adresse de RSSHub par le maillage : le service Nomad « rsshub » (module 337) annonce ${meta.maillage_ip} ; la sonde
+      # le résout par nomadService et le SUIT où qu'il soit placé — plus aucune adresse 127.0.0.1 codée en dur. Ligne vide
+      # si RSSHub n'est pas découvrable (RSSHub vraiment éteint) : aucune RSSHUB_URL n'est posée, le script retombe sur son
+      # défaut, la sonde passe rouge avec la raison — ce qui est correct (RSSHub éteint = rouge).
+      template {
+        destination = "secrets/rsshub.env"
+        env         = true
+        change_mode = "noop"
+        data        = <<-EOT
+        {{ range nomadService "rsshub" }}RSSHUB_URL=http://{{ .Address }}:{{ .Port }}{{ end }}
+        EOT
       }
 
       template {
