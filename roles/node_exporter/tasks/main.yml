@@ -55,7 +55,7 @@
     mode: "0755"
   become: true
 
-- name: Fichiers de mesures (GitOps, gitleaks, trivy, trufflehog, rééquilibreur, veilleur) écrits par {{ utilisateur }}
+- name: Fichiers de mesures (GitOps, gitleaks, trivy, trufflehog, rééquilibreur, veilleur, HolmesGPT) écrits par {{ utilisateur }}
   ansible.builtin.file:
     path: "{{ node_exporter_textfile }}/{{ item }}"
     state: touch
@@ -64,7 +64,7 @@
     access_time: preserve
     modification_time: preserve
   become: true
-  loop: [empire_gitops.prom, empire_gitleaks.prom, empire_trivy.prom, empire_trufflehog.prom, empire_reequilibreur.prom, empire_veilleur.prom]
+  loop: [empire_gitops.prom, empire_gitleaks.prom, empire_trivy.prom, empire_trufflehog.prom, empire_reequilibreur.prom, empire_veilleur.prom, empire_holmes.prom]
 
 # [F-27] (Ocyan 19/12 03:38Z, « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : node_exporter tourne en job Nomad
 # system (nomad/jobs/node-exporter.nomad.hcl). L'unité du paquet sert tant que le job ne sert pas sur cette machine ;

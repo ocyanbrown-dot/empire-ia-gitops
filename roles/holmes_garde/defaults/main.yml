@@ -25,3 +25,14 @@ holmes_garde_quota_ghost: "{{ ansible_facts.env.HOME }}/empire-ia/etat/ghost_quo
 holmes_garde_resultat: "{{ ansible_facts.env.HOME }}/empire-ia/etat/garde_derive_holmes.txt"
 holmes_garde_cpus: "0.5"
 holmes_garde_memoire: 1g
+# Canari (charte garde, preuve 5c + SLO « travail » holmesgpt) : à chaque passage, HolmesGPT enquête l'alerte témoin
+# Watchdog (toujours active, exprès — route de alertmanager.yml du rôle verite ; jamais une vraie panne, elle est dans
+# holmes_garde_alertes_ignorees) et doit rendre un diagnostic non vide. C'est la VRAIE logique métier (vraie alerte →
+# vrai diagnostic) mesurée en continu, sans attendre une panne réelle. Toujours GLM flash par le proxy, jamais Claude.
+holmes_garde_canari_alerte: Watchdog
+# Diagnostic du canari gardé en clair pour inspection (met fin au « illisible silencieux » : on voit pourquoi ça rate).
+holmes_garde_canari_resultat: "{{ ansible_facts.env.HOME }}/empire-ia/etat/garde_derive_holmes_canari.txt"
+# Mesures du canari lues par le collecteur textfile de node_exporter (fichier créé à l'utilisateur par le rôle node_exporter).
+holmes_garde_textfile: /var/lib/prometheus/node-exporter/empire_holmes.prom
+# Plafond de durée du canari (une enquête GLM flash ; au-delà on rend rc != 0, jamais un blocage d'ansible-pull).
+holmes_garde_canari_timeout: 240
