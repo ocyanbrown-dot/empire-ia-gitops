@@ -9,7 +9,7 @@
   retries: 5
   delay: 15
 
-- name: Dossiers de root (réglages 700, journal 750, drop-in systemd 755)
+- name: Dossiers de root (réglages et clé SSH 700, journal 750)
   ansible.builtin.file:
     path: "{{ item.chemin }}"
     state: directory
@@ -20,7 +20,6 @@
     - {chemin: /etc/empire-ia, mode: "0700"}
     - {chemin: /root/.ssh, mode: "0700"}
     - {chemin: "{{ gitops_racine_journal }}", mode: "0750"}
-    - {chemin: /etc/systemd/system/multi-user.target.d, mode: "0755"}
   loop_control:
     label: "{{ item.chemin }}"
   become: true
@@ -115,6 +114,17 @@
     - empire-gitops-racine.service
     - empire-gitops-racine.timer
   register: unites_racine
+  become: true
+
+# systemd et les paquets ne créent pas les dossiers de compléments (*.d) sous /etc/systemd ; template ne crée pas
+# le dossier parent. Dossier explicite, avant le drop-in, même fichier de tâches (CAPA du 19/12, [R-20]).
+- name: Dossier du drop-in systemd de la minuterie root (/etc/systemd/system/multi-user.target.d)
+  ansible.builtin.file:
+    path: /etc/systemd/system/multi-user.target.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
   become: true
 
 - name: Admission auto-réparante (Upholds) — la minuterie ne peut plus être désactivée en silence
