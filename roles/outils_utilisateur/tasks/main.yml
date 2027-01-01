@@ -20,12 +20,17 @@
   retries: 5
   delay: 15
 
+# Le binaire peut être NICHÉ dans l'archive (gh : gh_<ver>_linux_amd64/bin/gh) au lieu d'être à la racine. `item.membre`
+# (défaut item.nom) dit quel membre extraire ; `item.strip`, s'il est défini, coupe ses premiers dossiers via
+# --strip-components pour qu'il atterrisse en outils_cache/<nom>, comme un binaire à la racine. trufflehog et scorecard
+# n'ont ni membre ni strip : include = [item.nom] et pas d'extra_opts, leur comportement est inchangé.
 - name: Binaire extrait (archive tar.gz)
   ansible.builtin.unarchive:
     src: "{{ outils_cache }}/{{ item.url | basename }}"
     dest: "{{ outils_cache }}"
     remote_src: true
-    include: ["{{ item.nom }}"]
+    include: ["{{ item.membre | default(item.nom) }}"]
+    extra_opts: "{{ ['--strip-components=' ~ item.strip] if item.strip is defined else omit }}"
     creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
   loop: "{{ outils_binaires | selectattr('format', 'equalto', 'tgz') | list }}"
   loop_control: {label: "{{ item.nom }}"}

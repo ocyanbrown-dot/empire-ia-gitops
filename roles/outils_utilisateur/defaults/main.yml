@@ -33,6 +33,14 @@ yt_dlp_sha256: "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf
 scorecard_version: "5.7.0"
 scorecard_sha256_version: "5.7.0"   # somme de scorecard_5.7.0_linux_amd64.tar.gz (scorecard_checksums.txt officiel)
 scorecard_sha256: "3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3"
+# GitHub CLI (cli/cli, binaire officiel « gh ») : issues, PR, releases et appels API GitHub en ligne de commande, sur
+# CHAQUE nœud (any-to-any : n'importe quelle session ouvre une issue/PR sans dépendre du seul VPS, fin du band-aid du
+# jeton collé à la main). Installé dans ~/.local/bin, somme officielle vérifiée. Étiquettes avec préfixe « v » (v2.108.0)
+# -> extractVersion. PIÈGE : le binaire est NICHÉ dans gh_<ver>_linux_amd64/bin/gh (pas à la racine du tar) -> membre + strip=2.
+# renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
+gh_version: "2.108.0"
+gh_sha256_version: "2.108.0"   # somme de gh_2.108.0_linux_amd64.tar.gz (gh_2.108.0_checksums.txt officiel)
+gh_sha256: "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
 outils_binaires:
   - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
     version: "{{ trufflehog_version }}"
@@ -59,6 +67,13 @@ outils_binaires:
     url: "https://github.com/ossf/scorecard/releases/download/v{{ scorecard_version }}/scorecard_{{ scorecard_version }}_linux_amd64.tar.gz"
     sha256: "{{ scorecard_sha256 }}"
     format: tgz
+  - nom: gh                  # cli/cli, GitHub CLI officiel (issues, PR, API) ; binaire niché gh_<ver>_linux_amd64/bin/gh
+    version: "{{ gh_version }}"
+    url: "https://github.com/cli/cli/releases/download/v{{ gh_version }}/gh_{{ gh_version }}_linux_amd64.tar.gz"
+    sha256: "{{ gh_sha256 }}"
+    format: tgz
+    membre: "gh_{{ gh_version }}_linux_amd64/bin/gh"   # binaire NICHÉ (pas à la racine) -> extrait par ce membre...
+    strip: 2                                            # ...puis --strip-components=2 pour l'amener en outils_cache/gh
 # Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
 # renovate: datasource=pypi depName=scrapling
 scrapling_version: "0.5.4"
