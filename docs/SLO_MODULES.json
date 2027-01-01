@@ -13501,14 +13501,14 @@
    "cle_sonde": "r-conciliation",
    "type": "cadencé",
    "objectif": "Un passage root propre au moins toutes les 75 minutes sur chaque machine.",
-   "sli_requete": "battements Gatus racine-vps et racine-tour (75 min), poussés seulement si le passage root a fini propre",
+   "sli_requete": "objectif Sloth racine-travail (slo/racine.yaml) : part du temps où les battements Gatus racine-vps ET racine-tour (75 min, poussés seulement quand le passage root a fini propre) sont verts, lus par Prometheus. Un battement manquant = la réconciliation root est morte en silence sur cette machine.",
    "slo_seuil": ">= 1 battement par 75 min sur chaque machine",
    "fenetre": "75 min glissantes",
    "verificateur": "Gatus, sondes externes racine-vps et racine-tour",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-racine",
    "raison_d_etre": "Appliquer seuls, toutes les 30 minutes, les plays root sans mot de passe (Ocyan 16/12 22:04 : « OK pour tout »).",
    "mission": "La réconciliation root fait X = toutes les 30 minutes, les plays root du dernier commit valide de main sont appliqués sur le VPS et la tour.",
    "question_live": "Les battements racine-vps et racine-tour sont-ils arrivés dans les 75 dernières minutes ?",
@@ -13530,7 +13530,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par racine-vps, racine-tour"
+     "sloth": [
+      [
+       "racine",
+       "racine-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
