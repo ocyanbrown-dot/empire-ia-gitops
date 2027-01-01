@@ -1,0 +1,11 @@
+---
+# #601 — handler de la copie any-to-any : la première copie portable est lancée dès que la tâche d'init CRÉE le dépôt
+# (elle notifie ce handler), pour ne pas attendre le minuteur de 04:20. Handler plutôt qu'une tâche « when ... is
+# changed » en ligne (règle ansible-lint no-handler). Best-effort (no_block) ; 268 a déjà poussé son instantané, donc
+# un échec ici ne retire ni n'altère aucune sauvegarde ([D-45], zéro perte).
+- name: "Restic #601 : première copie portable après création du dépôt"
+  ansible.builtin.systemd_service:
+    name: "{{ restic_unite_sauvegarde }}"
+    scope: user
+    state: started
+    no_block: true

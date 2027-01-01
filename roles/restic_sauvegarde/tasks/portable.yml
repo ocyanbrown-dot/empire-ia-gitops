@@ -142,16 +142,7 @@
           register: restic_portable_init
           changed_when: restic_portable_init.rc == 0
           when: (restic_portable_besoin | int) + (restic_marge_go * 1073741824) <= (restic_portable_dispo | int)
-
-        # Première copie tout de suite après la création du dépôt portable (ne pas attendre 04:20) : relance le service
-        # partagé, dont la fin appelle restic-copie-portable.sh. Best-effort (no_block) ; 268 a déjà poussé son instantané.
-        - name: Première copie portable lancée tout de suite après la création du dépôt
-          ansible.builtin.systemd_service:
-            name: "{{ restic_unite_sauvegarde }}"
-            scope: user
-            state: started
-            no_block: true
-          when: (restic_portable_init | default({})) is changed
+          notify: "Restic #601 : première copie portable après création du dépôt"
   rescue:
     - name: Portable injoignable ou non prêt — on continue sans échec (268 et la copie VPS restent intacts)
       ansible.builtin.debug:
