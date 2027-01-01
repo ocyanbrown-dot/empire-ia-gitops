@@ -1,6 +1,14 @@
 # Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
-# alertes page et ticket de Sloth allumées (multi-fenêtres, multi-vitesses). Fiche de la charte (raison d'être,
-# mission, vérificateur, canari) : docs/SLO_MODULES.json, fiche 585 (serveur MCP du projet Prometheus).
+# alertes page et ticket de Sloth allumées. Fiche de la charte (raison d'être, mission, vérificateur, canari) :
+# docs/SLO_MODULES.json, fiche 585 (serveur MCP du projet Prometheus).
+# Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche
+# (canari-prometheus-mcp) vérifie le RÉSULTAT (une vraie requête PromQL passée par le chemin MCP du serveur rend une
+# mesure numérique) ; erreur = part du temps où cette sonde est rouge.
+# Ancien SLI retiré (compteurs d'appels globaux prom_mcp_tool_calls_failed_total / prom_mcp_tool_call_duration_seconds,
+# sans filtre tool_name) : il comptait les requêtes clientes mal formées, rejetées À RAISON par le serveur, comme des
+# pannes du serveur (budget 1 j resté collé ~1,17 % au-dessus du 1 %, indépendamment des redémarrages). Comme les frères
+# événementiels (librosa, scrapling, redisvl), le SLI lit désormais un canari contrôlé, pas le trafic client ad hoc.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
 version: prometheus/v1
 service: prometheus-mcp
 labels:
@@ -8,24 +16,19 @@ labels:
 slos:
   - name: prometheus-mcp-outils-reussis
     objective: 99.0
-    description: Part des appels d'outils MCP (questions de Hermes sur les mesures) que le serveur a servis sans échec,
-      comptés par Prometheus sur la mesure du serveur.
+    description: >-
+      Part du temps où le travail du module 585 est vérifié vert par Gatus (canari-prometheus-mcp) : une vraie requête
+      PromQL (count(up)) passée par le chemin MCP du serveur (Streamable HTTP) rend une mesure numérique.
     sli:
-      events:
-        # Le compteur d'échecs n'existe qu'après le premier échec : « or vector(0) » donne 0 échec avant. Une fenêtre
-        # sans appel n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
-        # Prometheus lit la durée des appels en histogramme natif : la série « _count » n'existe pas, le nombre d'appels
-        # se lit avec histogram_count (22/12, issue #706).
-        error_query: >-
-          (sum(increase(prom_mcp_tool_calls_failed_total{job="prometheus-mcp"}[{{.window}}])) or vector(0))
-        total_query: >-
-          sum(histogram_count(increase(prom_mcp_tool_call_duration_seconds{job="prometheus-mcp"}[{{.window}}]))) > 0
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(gatus_results_endpoint_success{name=~"canari-prometheus-mcp"}))[{{.window}}:1m])
     alerting:
       name: SloBudgetPrometheusMcpOutilsReussis
       labels:
         objectif: prometheus-mcp
       annotations:
-        summary: 'SLO serveur MCP Prometheus : trop d''appels d''outils en échec, le budget d''erreur brûle trop vite.'
+        summary: 'SLO serveur MCP Prometheus : le travail du module 585 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
       page_alert:
         labels:
           severity: page

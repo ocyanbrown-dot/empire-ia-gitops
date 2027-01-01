@@ -19798,15 +19798,15 @@
    "cle_sonde": "prometheus-mcp",
    "type": "événementiel",
    "objectif": "Au moins 99 % des appels d'outils MCP de Hermes (questions sur les mesures, alertes, règles et cibles) servis sans échec par le serveur, sur 30 jours.",
-   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\"}) / increase(prom_mcp_tool_call_duration_seconds_count{job=\"prometheus-mcp\"}), mesure du serveur lue par Prometheus",
+   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - part du temps où le canari de travail (battement Gatus canari-prometheus-mcp) est vert, soit une vraie requête PromQL (count(up)) passée par le chemin MCP du serveur qui rend une mesure numérique ; jamais les compteurs d'appels globaux (une requête cliente mal formée, rejetée à raison, n'est pas une panne du serveur)",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
-   "verificateur": "Prometheus de la tour (lit /metrics du serveur par le service Nomad prometheus-mcp) et Sloth (budget d'erreur, alertes page et ticket) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
-   "canari": "toutes les 10 min, job Nomad périodique prometheus-mcp-canari : MCP Inspector en ligne de commande (modelcontextprotocol/inspector, --cli) appelle l'outil build_info du serveur par le maillage (outil que Hermes n'appelle pas) ; Prometheus lit l'appel servi sans échec sur la mesure du serveur (prom_mcp_tool_call_duration_seconds, tool_name=build_info)",
+   "verificateur": "Gatus, canari de travail canari-prometheus-mcp (job Nomad raw_exec prometheus-mcp-canari, lit le serveur par le chemin MCP) et Sloth (budget d'erreur, alertes page et ticket, objectif prometheus-mcp-outils-reussis lu par Prometheus de la tour) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
+   "canari": "toutes les 10 min, job Nomad périodique raw_exec prometheus-mcp-canari (sur la tour, Python système) : ouvre une session MCP (Streamable HTTP, 100.64.0.2:8021/mcp) et appelle l'outil « query » avec une VRAIE requête count(up) ; pousse le battement Gatus canari-prometheus-mcp en vert seulement si le chemin MCP→Prometheus rend une mesure numérique finie, sinon rouge avec la raison (dead-man 35 min)",
    "sens_attendu": "hausse",
    "sonde_sante": "prometheus-mcp",
    "sonde_slo": "slo-prometheus-mcp",
-   "sonde_canari": "",
+   "sonde_canari": "canari-prometheus-mcp",
    "raison_d_etre": "Écart 2 de l'alignement de Hermes sur sa référence : des scripts maison écrivent etat/*.txt parce que Hermes refuse de lire une adresse interne par le web (errors.log du 19/12) ; la voie native est un serveur MCP qui lit Prometheus, la seule source des mesures ([F-26]).",
    "mission": "Le serveur MCP Prometheus fait X = toute question de Hermes sur une mesure, une alerte, une règle ou une cible reçoit la réponse en direct de Prometheus.",
    "question_live": "Les appels d'outils de Hermes de la dernière heure ont-ils été servis sans échec, et le serveur est-il prêt (prom_mcp_server_ready = 1) ?",
@@ -19834,8 +19834,9 @@
      ]
     },
     "canari": {
-     "promql": "(sum(histogram_count(increase(prom_mcp_tool_call_duration_seconds{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m]))) >= 1) unless on() (sum(increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m])) > 0)",
-     "source": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-prometheus-mcp\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-prometheus-mcp\"})",
+     "copies": 1
     },
     "remontee": "1h"
    },

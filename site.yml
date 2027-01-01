@@ -1066,6 +1066,10 @@
     - name: RedisVL, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/redisvl_canari_jeton.yml
 
+    # Module 585 serveur MCP du projet Prometheus : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/prometheus_mcp_canari_jeton.yml).
+    - name: Serveur MCP Prometheus, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/prometheus_mcp_canari_jeton.yml
+
     # Module 154 OpenSSF Scorecard : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/scorecard_canari_jeton.yml).
     - name: Scorecard, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/scorecard_canari_jeton.yml
