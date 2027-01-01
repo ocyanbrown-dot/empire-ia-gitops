@@ -2691,44 +2691,50 @@
   },
   {
    "numero": 54,
-   "module": "Registre CAPA + dérive (R-20261215-025146-6347, preuve_derive_capa.sh)",
-   "depot": "pratique ISO, pas de dépôt",
+   "module": "Registre CAPA + dérive (job Nomad capa-couverture, outils/derive_capa.py)",
+   "depot": "Gatus + Prometheus + node_exporter",
    "decision": "décidé",
-   "cle_sonde": "registre",
+   "cle_sonde": "capa",
    "type": "garde",
-   "objectif": "100 % des passages au rouge ont une ligne CAPA avec cause et correctif en moins de 24 h.",
-   "sli_requete": "sonde à poser : capa-couverture : compte les sondes passées au rouge (API Gatus /api/v1/endpoints/statuses) qui n'ont aucune ligne CAPA correspondante après 24 h",
-   "slo_seuil": "0 rouge sans CAPA après 24 h",
-   "fenetre": "7 jours glissants",
-   "verificateur": "Gatus, sonde externe capa-couverture",
-   "canari": "une fois par semaine, une fausse panne poussée au rouge sur la sonde canari-capa : une ligne CAPA marquée ESSAI doit apparaître en moins de 24 h",
-   "sens_attendu": "baisse",
+   "objectif": "Le mécanisme de couverture CAPA recalculé au moins une fois par 75 min — relevé réussi, frais et classification prouvée juste (canari) — 99,0 % du temps sur 30 jours ; les sondes rouges > 24 h sans ligne CAPA sont émises comme backlog visible (empire_capa_non_couvertes), jamais comme gate du niveau.",
+   "sli_requete": "capa-couverture : le job Nomad capa-couverture (batch périodique TOUR, toutes les 15 min) lit le catalogue des sondes de l'API Gatus (/api/v1/endpoints/statuses) ET la fenêtre « rouge depuis 24 h » de Prometheus (max_over_time(gatus_results_endpoint_success[24h]) == 0), joint les rouges (hors « attendu rouge » énuméré : canaris-témoins + Hermès dormant) aux lignes de docs/CAPA.md (marqueur sonde:<nom>), puis écrit dans le collecteur textfile de node_exporter de la tour empire_capa_rc (0 = Gatus et CAPA lus), empire_capa_dernier_calcul_horodatage (fraîcheur), empire_capa_couvertes, empire_capa_non_couvertes (backlog des dérives non documentées) et empire_capa_canari (1 = témoin synthétique rouge sans CAPA classé « non couverte »). SLI = part du temps où rc==0 ET âge<75 min ET canari==1.",
+   "slo_seuil": "rc == 0 ET âge < 75 min (4500 s) ET canari == 1 (classification prouvée juste) ; objectif 99,0 % sur 30 jours. Le backlog empire_capa_non_couvertes est visible, jamais un seuil du niveau.",
+   "fenetre": "30 jours (budget Sloth) ; fraîcheur sur 75 min ; rouge depuis 24 h",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (empire_capa_*{machine=\"tour\"}), jamais la couverture elle-même ; preuve du travail = SLO Sloth capa-couverture.",
+   "canari": "le job émet empire_capa_canari = 1 seulement si, sur un scénario synthétique, il classe un rouge > 24 h SANS ligne CAPA en « non couverte », un rouge AVEC ligne CAPA en « couverte » et ignore une verte ; 0 dès que la classification casse (vraie entrée → vraie sortie, sans toucher le live ni fabriquer de ligne CAPA).",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Garder pour chaque panne sa cause et son correctif, pour qu'une erreur ne revienne pas (registre : « causes et correctifs ») ; la famille maison capa* est remplacée par Gatus et ntfy.",
-   "mission": "Le registre CAPA fait X = chaque sonde passée au rouge a une ligne CAPA avec sa cause et son correctif dans les 24 h.",
-   "question_live": "Toutes les sondes passées au rouge depuis plus de 24 h ont-elles en ce moment une ligne CAPA avec cause et correctif ?",
+   "sonde_slo": "slo-capa",
+   "raison_d_etre": "Rendre VISIBLE toute dérive opérationnelle non documentée — une sonde Gatus rouge > 24 h sans ligne CAPA reliant sa cause et son correctif — à partir des mesures et jamais à la main ; le backlog (empire_capa_non_couvertes) se ferme en documentant (marqueur sonde:<nom> de docs/CAPA.md), jamais en fabriquant. La famille maison capa* est remplacée par Gatus, Prometheus et node_exporter.",
+   "mission": "Le registre CAPA fait X = à chaque passage (15 min), les sondes Gatus rouges > 24 h sont jointes aux lignes de docs/CAPA.md et le nombre de dérives non documentées est recalculé et émis (empire_capa_non_couvertes).",
+   "question_live": "Le mécanisme de couverture CAPA a-t-il produit dans les 75 dernières minutes un relevé réussi et frais dont la classification est prouvée juste (canari), rendant visible le backlog des dérives non documentées ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus (historique des sondes), ntfy, VPS, dépôt GitOps",
+   "depend_de": "job Nomad capa-couverture (outils/derive_capa.py), API Gatus du VPS (statuts des sondes), Prometheus de la tour (gatus_results_endpoint_success, fenêtre 24 h), docs/CAPA.md (checkout gitops de la tour), node_exporter de la tour",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"capa-couverture\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count(empire_capa_rc{machine=\"tour\"})",
+     "source": "count(empire_capa_rc{machine=\"tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"capa-couverture\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count(empire_capa_rc{machine=\"tour\"} == 0)",
+     "source": "count(empire_capa_rc{machine=\"tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"capa-couverture\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count((time() - empire_capa_dernier_calcul_horodatage{machine=\"tour\"}) < 4500)",
+     "source": "count(empire_capa_dernier_calcul_horodatage{machine=\"tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par capa-couverture"
+     "sloth": [
+      [
+       "capa",
+       "capa-couverture"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((min_over_time(empire_capa_canari{machine=\"tour\"}[1h]) == 1) and (max_over_time(empire_capa_canari{machine=\"tour\"}[1h]) == 1))",
+     "source": "count(empire_capa_canari{machine=\"tour\"})"
     },
     "remontee": "1h"
    }

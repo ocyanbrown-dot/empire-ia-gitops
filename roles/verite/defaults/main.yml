@@ -80,7 +80,7 @@ verite_slo:
    garde-final-kanban, garde-sortie, hermes-langfuse, soul-regles, audit-doctrine, netdata-smart, unattended-upgrades, restart, registre,
    embeddings, tech-radar, prefect-reprise, deepeval, rsshub, scrapling, yt-dlp, montage-mpt, librosa, changedetection,
    auto-subtitle, horizon, routeur-semantique, redisvl, scorecard, veilleur, racine, reconciliateur, vigie-orphelins,
-   nomad-secours, holmesgpt]
+   nomad-secours, holmesgpt, capa]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"

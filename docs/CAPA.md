@@ -5,6 +5,13 @@ a sa ligne : ce qui est arrivé, la classe d'erreur (ce qui permettrait la même
 toute la classe. La garde est l'identifiant d'un test de ci/regles/regles.py (la CI refuse un identifiant qui n'existe
 pas). Une erreur sans garde de classe n'est pas corrigée.
 
+[#54] Champ « sonde » optionnel : une ligne peut relier la dérive opérationnelle d'une sonde Gatus à sa classe corrigée
+en portant le marqueur `sonde:<nom>` dans sa case Erreur ou Classe (plusieurs possibles, noms `[A-Za-z0-9_-]`). Le job
+capa-couverture (module 54) lit ces marqueurs — des LIGNES DE TABLEAU seulement, jamais cette prose — et compte une
+sonde rouge depuis plus de 24 h comme COUVERTE dès qu'une ligne la nomme, NON COUVERTE sinon (backlog visible
+`empire_capa_non_couvertes`). Le marqueur reste DRY (un seul registre) et ne touche pas la garde de classe : chaque ligne
+garde ses 5 cases et sa garde existante. Aucune ligne n'est ajoutée ici pour forcer le vert (la charte l'interdit).
+
 | Date | Erreur | Classe | Garde de classe | PR |
 |------|--------|--------|-----------------|----|
 | 2026-12-18 | PR 190 : le rôle nomad soumettait aussi les jobs déjà soumis par le play « Jobs Nomad », et le job lisait une meta pas encore posée | code écrit sans lire ce qui fait déjà la même chose, et testé seulement par un test du même auteur, jamais joué pour de vrai | workers_prefect_nomad | #191 |
