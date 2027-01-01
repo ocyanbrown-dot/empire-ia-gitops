@@ -1,7 +1,7 @@
 {
   "note": "Lots de Molecule (Ocyan 17/12 18:40Z « comment l'avancement pour être encore optimisé ? »). Une PR ne rejoue que les lots dont un rôle ou un fichier a changé, chacun sur son runner, en même temps. Un push sur main fait pareil ([R-28]) ; tous les lots, chacun sur son runner, seulement en fin de chapitre. Les rôles qui se lisent l'un l'autre restent dans le même lot. Un fichier commun changé (« communs ») joue le seul lot « temoin », le plus court, plus les lots dont une tâche du scénario a changé (issue #697).",
   "lots": {
-    "noyau": {"roles": ["node_exporter", "atop", "falco", "docker_data_root", "netdata", "zram_generator"], "chemins": []},
+    "noyau": {"roles": ["node_exporter", "atop", "falco", "crowdsec", "docker_data_root", "netdata", "zram_generator"], "chemins": []},
     "outils": {"roles": ["modules_retires", "onwatch", "models_dev", "gitops_racine", "coordination_github", "repartiteur"], "chemins": []},
     "prefect": {"roles": ["prefect_worker", "production_juge", "production_flux", "hermes_plugins", "eau"], "chemins": ["docs/PLAN_PRODUCTION.md"]},
     "glm": {"roles": ["budget_glm", "bascule_glm"], "chemins": []},
