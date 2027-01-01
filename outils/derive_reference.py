@@ -26,10 +26,13 @@ REGISTRE = "/home/godadmin/.cache/empire-ia-gitops-tour/docs/SLO_MODULES.json"
 PROM = "http://100.64.0.2:9095"
 # Fenêtre de repli : une source est MORTE seulement si elle ne matche AUCUNE série à AUCUN pas de la fenêtre (vraie
 # dérive structurelle), jamais sur un simple « vide à l'instant T » (série réelle momentanément périmée : canari à
-# faible cadence, gatus VPS stale). Mesuré le 01/01 : instantané = 313 faux positifs, fenêtre 6 h = 0.
-FENETRE = "6h"
-PAS = "10m"
-FENETRE_S = 21600
+# faible cadence, gatus VPS stale). Mesuré le 01/01 : instantané = 313 faux positifs.
+# Pas de 1 min : un rechargement de Gatus efface les battements poussés ; conftest-temoin n'a été lisible que 4 min le
+# 01/01 à 18:42Z, et un pas de 10 min l'a manqué (fausse ReferenceMorte, module 158). Fenêtre de 7 h : l'écart de 6 h
+# entre deux canaris, plus une marge. Testé par tests/test_derive_reference_battement_court.py.
+FENETRE = "7h"
+PAS = "1m"
+FENETRE_S = 25200
 # Palier gardé par chaque bloc de preuve (charte regles_niveaux) : la source n'est exigée lisible que si le module tient
 # déjà ce palier. Sous le palier (module DÉCIDÉ=1 pas encore bâti) une source morte est NORMALE, pas une dérive.
 GATE = {"installe": 2.0, "demarre": 3.0, "repond": 4.0, "canari": 4.5}
