@@ -10177,17 +10177,17 @@
    "module": "Nomad : reprise ailleurs + photo de l'état",
    "depot": "hashicorp/nomad 2.1.1 (déjà ligne 42) : blocs reschedule et ephemeral_disk sticky/migrate, job périodique « nomad operator snapshot save »",
    "decision": "décidé",
-   "cle_sonde": "nomad",
+   "cle_sonde": "nomad-secours",
    "type": "secours",
    "objectif": "1 photo de l'état par heure, et 100 % des canaris de reprise repartis ailleurs en moins de 5 min.",
-   "sli_requete": "sonde à poser : nomad-photo : âge du dernier fichier écrit par le job périodique « nomad operator snapshot save » (API Nomad /v1/job/<job>/periodic) ; sonde à poser : canari-nomad-reprise : API Nomad /v1/job/canari-reprise/allocations, nouvelle allocation running sur un autre nœud.",
+   "sli_requete": "nomad-photo (job périodique batch, tour) : empire_nomad_photo_ok (1 si nomad operator snapshot save ET inspect ont réussi et le fichier n'est pas vide) et empire_nomad_photo_horodatage (âge de la dernière photo), écrits dans le collecteur textfile de node_exporter de la tour. nomad-reprise-sonde (job system, tour) : empire_nomad_reprise_ok (1 si l'allocation de canari-reprise arrêtée exprès a été replacée en service en moins de 5 min) et empire_nomad_reprise_horodatage. Prometheus de la tour lit les deux (machine=tour).",
    "slo_seuil": "photo < 70 min ; reprise < 5 min pour 100 % des canaris",
    "fenetre": "7 jours glissants ; photo lue sur 70 min",
-   "verificateur": "Gatus, sondes externes nomad-photo et canari-nomad-reprise (lisent l'API Nomad de l'extérieur)",
-   "canari": "une fois par semaine, le nœud qui porte le job canari-reprise est vidé (drain) ; le job doit repartir sur un autre nœud en moins de 5 min",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (émetteurs nomad-photo et nomad-reprise-sonde), objectifs Sloth slo/nomad-secours.yaml (nomad-secours-photo, nomad-secours-reprise) ; jamais l'API Nomad directement.",
+   "canari": "Continu : nomad-reprise-sonde injecte toutes les 30 min une panne CONTENUE (nomad alloc stop sur l'unique allocation de canari-reprise, rien d'autre) et vérifie que Nomad en replace une neuve en service en moins de 5 min (de préférence sur un autre nœud, noté par empire_nomad_reprise_ailleurs). Strict : une fois par semaine, à la main d'Ocyan, vider un nœud entier (drain) et vérifier que canari-reprise repart ailleurs — un drain touche d'autres travaux, hors autonomie.",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad-secours",
    "raison_d_etre": "Zéro perte : un appareil qui tombe, ses jobs repartent ailleurs ; l'état du cluster est photographié chaque heure (Ocyan 16/12 01:25 « OK je veux tout »).",
    "mission": "Nomad fait X = un job d'un appareil tombé repart sur un autre en moins de 5 min, et une photo de l'état du cluster est écrite chaque heure.",
    "question_live": "La dernière photo de l'état a-t-elle moins de 70 min, et le dernier canari de reprise a-t-il repris ailleurs en moins de 5 min ?",
@@ -10197,23 +10197,32 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nomad-photo\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count(empire_nomad_photo_ok) + count(empire_nomad_reprise_ok)",
+     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} == 1 or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count((time() - empire_nomad_photo_horodatage) < 4200) + count((time() - empire_nomad_reprise_horodatage) < 5400)",
+     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} == 1 or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count((empire_nomad_photo_ok == 1) and ((time() - empire_nomad_photo_horodatage) < 4200)) + count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
+     "source": "collecteur textfile node_exporter de la tour : empire_nomad_photo_* (job nomad-photo) et collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par nomad-photo, canari-nomad-reprise"
+     "sloth": [
+      [
+       "nomad-secours",
+       "nomad-secours-photo"
+      ],
+      [
+       "nomad-secours",
+       "nomad-secours-reprise"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})",
+     "promql": "count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
+     "source": "collecteur textfile node_exporter de la tour : empire_nomad_reprise_* (job nomad-reprise-sonde)",
      "copies": 1
     },
     "remontee": "1h"
