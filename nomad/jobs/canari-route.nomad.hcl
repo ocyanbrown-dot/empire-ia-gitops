@@ -87,13 +87,27 @@ job "canari-route" {
         network_mode   = "host"
         args = ["-c", <<-EOF
           set -e
-          wget -q -O /tmp/jwks.json http://100.64.0.2:4646/.well-known/jwks.json
-          step crypto jwt verify --jwks /tmp/jwks.json --iss http://100.64.0.2:4646 --aud empire-passerelle \
-            < /secrets/nomad_passerelle.jwt > /dev/null
+          etape=demarrage
+          trap 'rc=$?; [ "$etape" = ok ] || { echo "CANARI-ROUTE ECHEC etape=$etape rc=$rc hote=$(hostname) $(date -u +%FT%TZ)" >&2; echo "OPENAI_BASE_URL=[$OPENAI_BASE_URL] ANTHROPIC_BASE_URL=[$ANTHROPIC_BASE_URL]" >&2; }' EXIT
+          # Recuperation de la cle publique de Nomad : tolere un blip reseau transitoire du noeud (retry borne),
+          # car la joignabilite du noeud n'est pas l'invariant de la route naturelle (jeton et variables livres).
+          etape=jwks-injoignable
+          i=1
+          while [ $i -le 5 ]; do
+            if wget -q -T 8 -O /tmp/jwks.json http://100.64.0.2:4646/.well-known/jwks.json; then break; fi
+            i=$((i+1)); sleep 2
+          done
+          [ -s /tmp/jwks.json ] || exit 1
+          etape=signature-emetteur-ou-audience
+          step crypto jwt verify --jwks /tmp/jwks.json --iss http://100.64.0.2:4646 --aud empire-passerelle < /secrets/nomad_passerelle.jwt > /dev/null
+          etape=jeton-absent-des-variables
           jeton=$(cat /secrets/nomad_passerelle.jwt)
           [ "$OPENAI_API_KEY" = "$jeton" ] && [ "$ANTHROPIC_AUTH_TOKEN" = "$jeton" ]
+          etape=OPENAI_BASE_URL-absente
           case "$OPENAI_BASE_URL" in http://*/v1) ;; *) echo "OPENAI_BASE_URL absente"; exit 1 ;; esac
+          etape=ANTHROPIC_BASE_URL-absente
           case "$ANTHROPIC_BASE_URL" in http://*) ;; *) echo "ANTHROPIC_BASE_URL absente"; exit 1 ;; esac
+          etape=ok
           echo "route naturelle : jeton signé par Nomad et variables de la passerelle reçus"
           EOF
         ]
