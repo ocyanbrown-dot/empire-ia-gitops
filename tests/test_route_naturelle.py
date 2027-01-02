@@ -79,6 +79,12 @@ def test_canari_verifie_signature_emetteur_audience():
     assert "--subtle" not in job
     assert 'network_mode   = "host"' in job
     # Nomad interpole ${...} dans les arguments du pilote : une forme ${VAR:-} y fait échouer la tâche (essai 20/12).
+    # Cablage durci #588 : la recuperation de la JWKS tolere un blip reseau transitoire du noeud (retry borne,
+    # delai par essai) sans jamais baisser l'exigence signature/emetteur/audience ; un echec persistant reste un echec.
+    assert "while [ $i -le 5 ]" in job
+    assert "wget -q -T 8 -O /tmp/jwks.json http://100.64.0.2:4646/.well-known/jwks.json" in job
+    assert "[ -s /tmp/jwks.json ] || exit 1" in job
+    assert "trap " in job and "etape=jwks-injoignable" in job
     assert "${OPENAI" not in job and "$${" not in job
 
 
