@@ -208,9 +208,11 @@ job "graphiti" {
         interval = "30s"
         timeout  = "5s"
 
+        # Le serveur met jusqu'à 4 min à répondre quand la tour est chargée (mesuré le 02/01, #1150). À 90 s, Nomad le
+        # tuait avant la fin de son démarrage et auto_revert annulait chaque déploiement.
         check_restart {
           limit = 3
-          grace = "90s"
+          grace = "5m"
         }
       }
     }
