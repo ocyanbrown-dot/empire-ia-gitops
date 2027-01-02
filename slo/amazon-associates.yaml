@@ -1,0 +1,41 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 349 (Amazon Associates, liens d'affiliation taggés -> commissions).
+# Travail (pas la réponse) : le job Nomad amazon-associates (batch périodique, chaque heure) lit le tracking_id dans
+# OpenBao au runtime, fabrique un lien d'affiliation DIRECT et taggé pour un ASIN canari, puis le VÉRIFIE (https, marché
+# Amazon, jamais un raccourcisseur, tag == tracking_id). Le chef de Nomad publie nomad_nomad_job_summary_complete et
+# _failed avec parent_id="amazon-associates" ; le Prometheus de la tour les lit (vérificateur indépendant, jamais le job
+# lui-même). Une exécution = une série exported_job ; le maximum sur la fenêtre compte chaque exécution une fois. Le SLI
+# mesure la part des exécutions réussies (lien taggé valide produit à partir du tracking_id vivant). Sonde absente = aucune
+# série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Fenêtre Sloth 1 h et 6 h (> la cadence
+# horaire) ; seuil page/ticket 99.0 comme ses frères (trivy, gitleaks, openbao).
+version: prometheus/v1
+service: amazon-associates
+labels:
+  proprietaire: ocyan
+slos:
+  - name: lien-affiliation-tagge
+    objective: 99.0
+    description: >-
+      Part des exécutions du job amazon-associates où un lien d'affiliation taggé valide (marché Amazon direct, tag ==
+      tracking_id lu dans OpenBao au runtime, sans raccourcisseur) a été produit de bout en bout, lu par le Prometheus
+      de la tour sur les résumés de jobs publiés par le chef de Nomad.
+    sli:
+      events:
+        # Une fenêtre sans exécution n'a pas de mesure (total « > 0 »), jamais un NaN (slok/sloth #231, [R-20]).
+        error_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="amazon-associates"}[{{.window}}]))) or vector(0))
+        total_query: >-
+          (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id="amazon-associates"}[{{.window}}])))
+          + (sum(max by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id="amazon-associates"}[{{.window}}]))) or vector(0))) > 0
+    alerting:
+      name: SloBudgetAmazonAssociates
+      labels:
+        objectif: amazon-associates
+      annotations:
+        summary: 'SLO Amazon Associates : le lien d''affiliation taggé n''est plus produit (tracking_id absent du coffre, rôle non appliqué, ou lien invalide) ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -185,6 +185,13 @@ job "openbao" {
               policy = "path \"secret/data/fournisseurs/*\" { capabilities = [\"create\", \"update\", \"read\"] }"
             }
           }
+          request "amazon_associates" {
+            operation = "update"
+            path      = "sys/policies/acl/amazon-associates-lecture"
+            data = {
+              policy = "path \"secret/data/fournisseurs/amazon-associates\" { capabilities = [\"read\"] }"
+            }
+          }
           request "administration" {
             operation = "update"
             path      = "sys/policies/acl/administration"
@@ -271,6 +278,20 @@ job "openbao" {
               user_claim_json_pointer = true
               token_type              = "service"
               token_policies          = ["depot-cles"]
+              token_ttl               = "10m"
+            }
+          }
+          request "role_amazon_associates" {
+            operation = "update"
+            path      = "auth/jwt-nomad/role/amazon-associates"
+            data = {
+              role_type               = "jwt"
+              bound_audiences         = ["openbao"]
+              bound_claims            = { nomad_job_id = "amazon-associates" }
+              user_claim              = "/nomad_job_id"
+              user_claim_json_pointer = true
+              token_type              = "service"
+              token_policies          = ["amazon-associates-lecture"]
               token_ttl               = "10m"
             }
           }

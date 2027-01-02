@@ -13279,41 +13279,46 @@
   },
   {
    "numero": 349,
-   "module": "Lecture des ventes Amazon Associates (un identifiant de suivi par compte et par emplacement, rapport téléchargé chaque jour)",
-   "depot": "microsoft/playwright-python (★15 180 relevé le 16/12 22:10, Apache-2.0 ; déjà au registre)",
+   "module": "Amazon Associates : liens d'affiliation taggés (attribution des commissions) ; lecture des ventes",
+   "depot": "microsoft/playwright-python (★ 15 180 relevé le 16/12 22:10, Apache-2.0 ; déjà au registre) ; génération du lien taggé en stdlib Python (aucune dépendance pip)",
    "decision": "décidé",
-   "cle_sonde": "lecture",
+   "cle_sonde": "amazon-associates",
    "type": "cadencé",
-   "objectif": "Au moins 1 relevé réussi du rapport Associates par 25 h.",
-   "sli_requete": "battement Gatus ventes-affiliation, pointé par releve-ventes-affiliation.service (vert si le relevé finit à 0, rouge sinon) ; rouge après 25 h sans pointage.",
-   "slo_seuil": ">= 1 relevé vert par 25 h, 0 rouge",
-   "fenetre": "25 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe ventes-affiliation",
-   "canari": "aucun (cadencé)",
+   "objectif": "Au moins 1 lien d'affiliation taggé valide produit par heure (tag == tracking_id, marché Amazon direct, sans raccourcisseur).",
+   "sli_requete": "le canari amazon-associates génère de bout en bout un lien d'affiliation taggé valide à partir du tracking_id lu dans OpenBao au runtime (domaine Amazon direct, tag == tracking_id, aucun raccourcisseur) ; succès et échecs comptés par nomad_nomad_job_summary_complete et _failed avec parent_id=\"amazon-associates\", lus par Prometheus (vérificateur indépendant).",
+   "slo_seuil": ">= 99 % des exécutions horaires produisent un lien taggé valide ; budget d'erreur Sloth tenu (objectif 99 %, fenêtres 1 h et 6 h)",
+   "fenetre": "fenêtres Sloth 1 h et 6 h (> la cadence horaire du canari)",
+   "verificateur": "Prometheus de la tour, qui lit les résumés de jobs publiés par le chef de Nomad (nomad_nomad_job_summary_*) ; jamais le job amazon-associates lui-même",
+   "canari": "aucun (cadencé : le job horaire EST la mesure)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Amazon ne donne pas d'API de ventes aux petits comptes : il faut télécharger chaque jour le rapport d'Associates Central et rattacher chaque vente à son compte et son emplacement (registre ; Ocyan 16/12 21:59 UTC « je dis oui! »).",
-   "mission": "La lecture des ventes fait X = chaque jour, le rapport d'Associates Central est téléchargé et chaque vente est rattachée à son identifiant de suivi.",
-   "question_live": "Le rapport des ventes Amazon a-t-il été relevé avec succès dans les 25 dernières heures ?",
+   "sonde_slo": "slo-amazon-associates",
+   "raison_d_etre": "Que chaque vente Amazon issue de nos contenus soit attribuée à sa source et payée en commission : un identifiant de suivi (tracking_id) par compte et par emplacement, placé en tag sur un lien direct, sans raccourcisseur (Amazon ne paie pas la commission après une redirection). La lecture quotidienne du rapport d'Associates Central (Playwright ; Amazon n'a pas d'API de ventes pour les petits comptes) est l'extension gated. Registre #349 ; Ocyan 16/12 21:59 UTC « je dis oui! ».",
+   "mission": "Amazon Associates fait X = chaque heure, un lien d'affiliation taggé valide est produit à partir du tracking_id vivant (tag == tracking_id, marché Amazon direct, sans raccourcisseur) ; l'attribution de commission est donc opérationnelle.",
+   "question_live": "Un lien d'affiliation taggé valide a-t-il été produit à partir du tracking_id dans la dernière heure ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, Playwright (playwright-python), session Associates Central d'Ocyan (connexion une fois), identifiants de suivi par compte et par emplacement",
+   "depend_de": "OpenBao (secret/data/fournisseurs/amazon-associates, rôle amazon-associates), Nomad, Prometheus ; tracking_id déposé par Ocyan au coffre ; extension lecture des ventes : VPS, Playwright, session Associates Central d'Ocyan (connexion une fois), assoc_email/assoc_password ; extension PA-API : approbation Amazon",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ventes-affiliation\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"})"
+     "promql": "count(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}) or count(nomad_nomad_job_summary_failed{parent_id=\"amazon-associates\"})",
+     "source": "count(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}) or count(nomad_nomad_job_summary_failed{parent_id=\"amazon-associates\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"})"
+     "promql": "count(sum by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}[1d])) >= 1) or count(sum by (exported_job) (max_over_time(nomad_nomad_job_summary_failed{parent_id=\"amazon-associates\"}[1d])) >= 1)",
+     "source": "count(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}) or count(nomad_nomad_job_summary_failed{parent_id=\"amazon-associates\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"ventes-affiliation\"})"
+     "promql": "count(sum by (exported_job) (max_over_time(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}[1d])) >= 1)",
+     "source": "count(nomad_nomad_job_summary_complete{parent_id=\"amazon-associates\"}) or count(nomad_nomad_job_summary_failed{parent_id=\"amazon-associates\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par ventes-affiliation"
+     "sloth": [
+      [
+       "amazon-associates",
+       "lien-affiliation-tagge"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
