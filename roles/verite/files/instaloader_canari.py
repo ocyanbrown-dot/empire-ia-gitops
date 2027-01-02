@@ -34,6 +34,7 @@ import sys
 import urllib.request
 
 MIN_MP4_OCTETS = 100 * 1024  # 100 ko : une vraie vidéo, pas une vignette ni une page d'erreur
+DELAI_S = 180  # délai du téléchargement ; sur un 429, Instaloader attend la fin du blocage et le dépasse
 
 
 def masque(v):
@@ -162,11 +163,20 @@ def _session_login(user, pwd, dossier_session):
         return ""
 
 
+def _lignes(*sorties):
+    """Lignes de la première sortie non vide (TimeoutExpired rend des octets, ou None, même avec text=True)."""
+    for s in sorties:
+        t = s.decode("utf-8", "replace") if isinstance(s, bytes) else (s or "")
+        if t.strip():
+            return t.strip().splitlines()
+    return []
+
+
 def telecharge(dossier, creds, binaire, profil, shortcode, count):
     """Télécharge le post canari avec Instaloader (sous-processus). (ok, raison) via verdict() sur le dossier.
 
     Si ig_user/ig_pass présents : session authentifiée (--login + --sessionfile). Sinon anonyme. Instaloader absent,
-    code non nul = rouge avec la raison."""
+    code non nul, délai dépassé = rouge avec la raison ; la sortie d'Instaloader va au journal (compte masqué)."""
     mode, user = choisir_identite(creds)
     args = [binaire, "--dirname-pattern", dossier, "--no-metadata-json", "--quiet"]
     if mode == "login":
@@ -180,10 +190,19 @@ def telecharge(dossier, creds, binaire, profil, shortcode, count):
     else:
         args += ["--count", str(count), "--post-filter", "is_video", "--", profil]
     print("instaloader mode=%s cible=%s" % (mode, shortcode or profil), file=sys.stderr)
-    proc = subprocess.run(args, capture_output=True, text=True, timeout=180)
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
-        return False, "instaloader-code-%s-%s" % (proc.returncode, _nettoie(detail[-1][:50] if detail else ""))
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=DELAI_S)
+        echec = "instaloader-code-%s" % proc.returncode if proc.returncode != 0 else ""
+        detail = _lignes(proc.stderr, proc.stdout)
+    except subprocess.TimeoutExpired as e:
+        echec = "delai-%ss" % DELAI_S
+        detail = _lignes(e.stderr, e.stdout)
+    if echec:
+        if user:
+            detail = [ligne.replace(user, "***") for ligne in detail]
+        for ligne in detail[-20:]:
+            print("instaloader | %s" % ligne[:300], file=sys.stderr)
+        return False, "%s-%s" % (echec, _nettoie(detail[-1][:50] if detail else "sans-sortie"))
     return verdict(dossier)
 
 

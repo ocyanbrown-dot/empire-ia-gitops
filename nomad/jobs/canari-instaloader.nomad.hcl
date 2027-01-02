@@ -25,8 +25,9 @@ locals {
   # même empreinte que coffre-web / rsshub-flux (image officielle python:3.12-slim figée) : déjà présente sur la tour.
   python_image = "3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 
+  # 4.16 au moins : elle répare la lecture anonyme des posts d'un profil, le chemin de ce canari (#462).
   # renovate: datasource=pypi depName=instaloader
-  instaloader_version = "4.14.1"
+  instaloader_version = "4.16.2"
 }
 
 job "canari-instaloader" {
