@@ -185,6 +185,13 @@ job "openbao" {
               policy = "path \"secret/data/fournisseurs/*\" { capabilities = [\"create\", \"update\", \"read\"] }"
             }
           }
+          request "shopify_lecture" {
+            operation = "update"
+            path      = "sys/policies/acl/shopify-lecture"
+            data = {
+              policy = "path \"secret/data/fournisseurs/shopify\" { capabilities = [\"read\"] }"
+            }
+          }
           request "administration" {
             operation = "update"
             path      = "sys/policies/acl/administration"
@@ -271,6 +278,23 @@ job "openbao" {
               user_claim_json_pointer = true
               token_type              = "service"
               token_policies          = ["depot-cles"]
+              token_ttl               = "10m"
+            }
+          }
+          # Serveur shopify-mcp (#176) : policy shopify-lecture (read secret/data/fournisseurs/shopify seulement),
+          # role distinct lie a son propre job_id. Comme coffre-web : bloc initialize rejoue au bootstrap ; sur le vault
+          # vivant, appliquer ce role UNE fois via le job openbao-administration (docs/erreurs_connues/shopify_mcp.md).
+          request "role_shopify_mcp" {
+            operation = "update"
+            path      = "auth/jwt-nomad/role/shopify-mcp"
+            data = {
+              role_type               = "jwt"
+              bound_audiences         = ["openbao"]
+              bound_claims            = { nomad_job_id = "shopify-mcp" }
+              user_claim              = "/nomad_job_id"
+              user_claim_json_pointer = true
+              token_type              = "service"
+              token_policies          = ["shopify-lecture"]
               token_ttl               = "10m"
             }
           }

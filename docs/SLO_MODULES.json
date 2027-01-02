@@ -7216,10 +7216,10 @@
    "cle_sonde": "shopify-mcp",
    "type": "événementiel",
    "objectif": "La lecture témoin réussit chaque heure, et 99 % des demandes de Hermes réussissent.",
-   "sli_requete": "sonde à poser : shopify-mcp-canari, client MCP indépendant qui lit un produit connu par l'outil de lecture des produits et pousse un battement si le produit revient",
+   "sli_requete": "sonde à poser : canari-shopify-mcp, client MCP indépendant qui lit un produit connu par l'outil de lecture des produits et pousse un battement si le produit revient",
    "slo_seuil": ">= 1 lecture témoin réussie par heure",
    "fenetre": "1 h glissante",
-   "verificateur": "Gatus, sonde externe shopify-mcp-canari (battement 70 min)",
+   "verificateur": "Gatus, sonde externe canari-shopify-mcp (battement 70 min)",
    "canari": "lecture témoin d'un produit connu de la boutique toutes les heures",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -7232,23 +7232,23 @@
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par shopify-mcp-canari"
+     "a_poser": "objectif Sloth sur le résultat mesuré par canari-shopify-mcp"
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"shopify-mcp-canari\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"}[2h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-shopify-mcp\"})",
      "copies": 1
     },
     "remontee": "1h"

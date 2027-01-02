@@ -1,0 +1,79 @@
+---
+# Module 176 shopify-mcp, sonde de travail canari (nomad/jobs/canari-shopify-mcp.nomad.hcl) : script de la sonde, jeton
+# Gatus du battement canari-shopify-mcp et GID du produit temoin, ranges dans la variable Nomad
+# « nomad/jobs/canari-shopify-mcp » que seul ce job lit. Le gabarit d'un job ne lit aucun fichier de l'hote
+# (hashicorp/nomad #11902) ; le jeton est lu sur le VPS, jamais dans Git, jamais affiche. Importe par le play « Jobs
+# Nomad » (VPS) avant le plan des jobs. Pose seulement s'il differe.
+#
+# SHOPIFY_PRODUIT_GID (non secret) : le GID d'un produit connu de la boutique (gid://shopify/Product/<n>). S'il est
+# absent, le canari lit une petite liste (get-products limit 1) et exige au moins un produit. A deposer avec les cles.
+- name: shopify-mcp, jeton Gatus lu sur le VPS la ou les lots le trouvent (jamais affiche)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: shopify_mcp_canari_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [shopify_mcp_canari]
+
+- name: shopify-mcp, GID du produit temoin lu sur le VPS si pose (non secret, sinon vide)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/shopify/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?SHOPIFY_PRODUIT_GID=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: shopify_mcp_canari_gid
+  changed_when: false
+  check_mode: false
+  tags: [shopify_mcp_canari]
+
+- name: shopify-mcp, variable Nomad actuelle de la sonde (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-shopify-mcp"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: shopify_mcp_canari_var
+  failed_when: false
+  no_log: true
+  tags: [shopify_mcp_canari]
+
+- name: shopify-mcp, variable Nomad de la sonde posee seulement si elle a change (script + jeton Gatus + GID)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-shopify-mcp"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/canari-shopify-mcp
+      Items: "{{ shopify_mcp_canari_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    shopify_mcp_canari_items:
+      script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/shopify_mcp_canari.py') }}"
+      GATUS_TOKEN: "{{ shopify_mcp_canari_jeton.stdout | default('') }}"
+      SHOPIFY_PRODUIT_GID: "{{ shopify_mcp_canari_gid.stdout | default('') }}"
+  delegate_to: localhost
+  register: shopify_mcp_canari_pose
+  changed_when: true
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - shopify_mcp_canari_jeton.stdout | default('') | length > 0
+    - (shopify_mcp_canari_var.json | default({}, true)).Items | default({}) != shopify_mcp_canari_items
+  tags: [shopify_mcp_canari]
