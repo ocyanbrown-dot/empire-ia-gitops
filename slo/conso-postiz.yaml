@@ -1,0 +1,35 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z : alertes
+# page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 175 (Postiz, consommateur ARGENT,
+# tranché [D-26]). Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche
+# (canari-conso-postiz) vérifie le RÉSULTAT métier : un appel AUTHENTIFIÉ à l'API Postiz (planifier/publier un post) a
+# réussi avec les clés du coffre ; erreur = part du temps où cet appel échoue alors que les clés sont présentes.
+# Série absente (clés pas encore déposées par Ocyan) = aucune mesure = objectif ILLISIBLE (règle 3 de la charte), JAMAIS
+# vert par défaut : le module plafonne honnêtement à RÉPOND tant que le « tap » d'Ocyan n'a pas eu lieu, puis monte seul.
+version: prometheus/v1
+service: conso-postiz
+labels:
+  proprietaire: ocyan
+slos:
+  - name: conso-postiz-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 175 est vérifié vert : le consommateur, ayant lu url + api_key du coffre
+      OpenBao (secret/data/fournisseurs/postiz), exerce l'API Postiz (appel authentifié à la route des posts) et elle
+      répond — la capacité de planifier/publier un post est prouvée. empire_conso_postiz_publication_ok vaut 1 (réussi)
+      ou 0 (échoué) et n'existe QUE quand les clés sont présentes ; absente (clés non déposées) = ILLISIBLE, jamais vert.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(empire_conso_postiz_publication_ok))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetConsoPostizTravail
+      labels:
+        objectif: conso-postiz
+      annotations:
+        summary: 'SLO Postiz (#175) : le consommateur ne prouve plus qu''il peut publier via Postiz (appel authentifié en échec), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -185,6 +185,14 @@ job "openbao" {
               policy = "path \"secret/data/fournisseurs/*\" { capabilities = [\"create\", \"update\", \"read\"] }"
             }
           }
+          # Consommateur ARGENT #175 Postiz (conso-postiz) : policy de moindre privilège, lire UNIQUEMENT la clé Postiz.
+          request "conso_postiz" {
+            operation = "update"
+            path      = "sys/policies/acl/conso-postiz"
+            data = {
+              policy = "path \"secret/data/fournisseurs/postiz\" { capabilities = [\"read\"] }"
+            }
+          }
           request "administration" {
             operation = "update"
             path      = "sys/policies/acl/administration"
@@ -271,6 +279,22 @@ job "openbao" {
               user_claim_json_pointer = true
               token_type              = "service"
               token_policies          = ["depot-cles"]
+              token_ttl               = "10m"
+            }
+          }
+          # Consommateur ARGENT #175 Postiz : rôle jwt-nomad lié au job conso-postiz, policy conso-postiz (lecture seule
+          # de secret/data/fournisseurs/postiz). MÊME patron que role_coffre_web ; on ne mute aucun rôle vivant.
+          request "role_conso_postiz" {
+            operation = "update"
+            path      = "auth/jwt-nomad/role/conso-postiz"
+            data = {
+              role_type               = "jwt"
+              bound_audiences         = ["openbao"]
+              bound_claims            = { nomad_job_id = "conso-postiz" }
+              user_claim              = "/nomad_job_id"
+              user_claim_json_pointer = true
+              token_type              = "service"
+              token_policies          = ["conso-postiz"]
               token_ttl               = "10m"
             }
           }
