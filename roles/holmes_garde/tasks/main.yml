@@ -120,7 +120,7 @@
       - "{{ holmes_garde_image }}"
       - investigate
       - alertmanager
-      - --config-file
+      - --config
       - /etc/holmes/config.yaml
       - --alertmanager-url
       - "{{ holmes_garde_alertmanager_url }}"

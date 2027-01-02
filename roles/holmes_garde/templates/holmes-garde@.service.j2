@@ -11,7 +11,7 @@ Environment=OPENAI_API_KEY=proxy-passage-sans-cle
 ExecStart=/usr/bin/docker run --rm --network host --cpus {{ holmes_garde_cpus }} --memory {{ holmes_garde_memoire }} \
   -e OPENAI_API_BASE -e OPENAI_API_KEY \
   -v {{ holmes_garde_dossier }}/config.yaml:/etc/holmes/config.yaml:ro \
-  {{ holmes_garde_image }} investigate alertmanager --config-file /etc/holmes/config.yaml \
+  {{ holmes_garde_image }} investigate alertmanager --config /etc/holmes/config.yaml \
   --alertmanager-url {{ holmes_garde_alertmanager_url }} --alertmanager-alertname %i
 StandardOutput=file:{{ holmes_garde_resultat }}
 StandardError=journal
