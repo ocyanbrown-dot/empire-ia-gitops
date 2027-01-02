@@ -36,8 +36,13 @@
 
 - name: Auth de l'abonnement Claude assemblée (jeton + clé du proxy)
   ansible.builtin.set_fact:
-    holmes_garde_oauth: "{{ (holmes_garde_creds_lu.content | b64decode | from_json).claudeAiOauth.accessToken | default('') if holmes_garde_creds_lu.content is defined else '' }}"
-    holmes_garde_proxy_cle: "{{ ((holmes_garde_proxy_lu.content | b64decode) | regex_findall('(?m)^LITELLM_MASTER_KEY=(.*)$') | first | default('')) if holmes_garde_proxy_lu.content is defined else '' }}"
+    holmes_garde_oauth: >-
+      {{ (holmes_garde_creds_lu.content | b64decode | from_json).claudeAiOauth.accessToken
+      | default('') if holmes_garde_creds_lu.content is defined else '' }}
+    holmes_garde_proxy_cle: >-
+      {{ ((holmes_garde_proxy_lu.content | b64decode)
+      | regex_findall('(?m)^LITELLM_MASTER_KEY=(.*)$') | first | default(''))
+      if holmes_garde_proxy_lu.content is defined else '' }}
   no_log: true
 
 - name: Auth prête ? (sinon aucun appel n'est lancé sans jeton, et le canari le dit)
@@ -158,8 +163,19 @@
 # une config invalide), ou un plafond de l'abonnement Claude (429/overage — non-panne, signalé à part par …_quota).
 - name: Signaux du canari (vrai diagnostic vs erreur vs plafond de l'abonnement)
   ansible.builtin.set_fact:
-    holmes_garde_canari_quota_sig: "{{ (holmes_garde_canari.stdout | default('') ~ (holmes_garde_canari.stderr | default(''))) is search('rate_limit|RateLimitError|overage|out_of_credits|429') }}"
-    holmes_garde_canari_erreur_sig: "{{ (holmes_garde_canari.stdout | default('')) is search('validation error|Invalid config|Extra inputs|Traceback|AuthenticationError|NotFoundError|No such option') }}"
+    holmes_garde_canari_quota_sig: >-
+      {{ (holmes_garde_canari.stdout | default('') ~ (holmes_garde_canari.stderr | default('')))
+      is search('rate_limit|RateLimitError|overage|out_of_credits|429') }}
+    holmes_garde_canari_erreur_sig: >-
+      {{ (holmes_garde_canari.stdout | default(''))
+      is search('validation error|Invalid config|Extra inputs|Traceback|AuthenticationError|NotFoundError|No such option') }}
+
+- name: Verdict OK du canari précalculé pour la métrique (évite une ligne trop longue)
+  ansible.builtin.set_fact:
+    holmes_garde_canari_ok_val: >-
+      {{ 1 if (holmes_garde_canari.rc | default(1)) == 0
+      and (holmes_garde_canari.stdout | default('') | length) > 0
+      and not (holmes_garde_canari_erreur_sig | default(false)) else 0 }}
 
 - name: Diagnostic du canari gardé en clair (sortie et erreur de HolmesGPT, pour inspection)
   ansible.builtin.copy:
@@ -168,7 +184,8 @@
       # Canari HolmesGPT — alerte témoin {{ holmes_garde_canari_alerte }} — {{ now().isoformat() }}
       # rc={{ holmes_garde_canari.rc | default('(non lancé : auth Claude absente)') }}
       # Modèle : {{ holmes_garde_modele }} par l'abonnement Claude via le proxy LiteLLM ({{ holmes_garde_api_base }}).
-      # plafond de l'abonnement Claude atteint (429/overage) ? {{ holmes_garde_canari_quota_sig | default(false) }} — erreur de config/auth ? {{ holmes_garde_canari_erreur_sig | default(false) }}
+      # plafond de l'abonnement Claude atteint (429/overage) ? {{ holmes_garde_canari_quota_sig | default(false) }}
+      # erreur de config/auth ? {{ holmes_garde_canari_erreur_sig | default(false) }}
       --- diagnostic (stdout) ---
       {{ holmes_garde_canari.stdout | default('') }}
       --- erreurs (stderr) ---
@@ -189,8 +206,8 @@
       empire_holmes_canari_octets {{ holmes_garde_canari.stdout | default('') | length }}
       # HELP empire_holmes_canari_ok 1 = HolmesGPT a rendu un VRAI diagnostic de l'alerte témoin (rc 0, octets > 0, et pas un message d'erreur de config/auth).
       # TYPE empire_holmes_canari_ok gauge
-      empire_holmes_canari_ok {{ 1 if (holmes_garde_canari.rc | default(1)) == 0 and (holmes_garde_canari.stdout | default('') | length) > 0 and not (holmes_garde_canari_erreur_sig | default(false)) else 0 }}
-      # HELP empire_holmes_canari_quota 1 = l'appel a été refusé pour plafond de l'abonnement Claude (429/overage) ; non-panne du module, à distinguer d'un vrai échec.
+      empire_holmes_canari_ok {{ holmes_garde_canari_ok_val | default(0) }}
+      # HELP empire_holmes_canari_quota 1 = appel refusé, plafond abonnement Claude (429/overage) ; non-panne, à distinguer d'un vrai échec.
       # TYPE empire_holmes_canari_quota gauge
       empire_holmes_canari_quota {{ 1 if (holmes_garde_canari_quota_sig | default(false)) else 0 }}
       # HELP empire_holmes_canari_horodatage Heure du dernier passage du canari (secondes Unix).
