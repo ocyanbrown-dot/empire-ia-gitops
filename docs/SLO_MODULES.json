@@ -7169,45 +7169,49 @@
   },
   {
    "numero": 175,
-   "module": "Postiz (version postiz-cheap)",
-   "depot": "SamurAIGPT/postiz-cheap (★1 461), fourche de gitroomhq/postiz-app (★43 841)",
+   "module": "Postiz (planificateur de publications réseaux sociaux)",
+   "depot": "SamurAIGPT/postiz-cheap (fourche de gitroomhq/postiz-app ★43 841, lu le 01/01/2027, AGPL-3.0) ; serveur self-host sur le VPS (vole). Ce module est le CONSOMMATEUR client, pas le serveur.",
    "decision": "décidé",
-   "cle_sonde": "postiz",
-   "type": "événementiel",
-   "objectif": "100 % des publications programmées parties à 5 min près de leur heure, et le canari traité chaque jour.",
-   "sli_requete": "sonde à poser : postiz-publications : lit l'API publique de Postiz et compte les posts dont l'heure est passée sans état publié ; sondes existantes publier-approuves et publication-recente pour la suite de la chaîne",
-   "slo_seuil": "0 post en retard de plus de 5 min ; canari traité 1 fois par 26 h",
-   "fenetre": "24 h glissantes",
-   "verificateur": "Gatus, sondes externes postiz-publications et publication-recente",
-   "canari": "une fois par jour, un faux post programmé vers un canal d'essai non public : Postiz doit le traiter à son heure",
-   "sens_attendu": "baisse",
+   "cle_sonde": "conso-postiz",
+   "type": "garde",
+   "objectif": "100 % du temps où, les clés d'un compte présentes au coffre, le consommateur exerce l'API Postiz par un appel authentifié réel (planifier/publier un post) et elle répond ; ILLISIBLE tant que les clés ne sont pas déposées par Ocyan.",
+   "sli_requete": "empire_conso_postiz_publication_ok (collecteur textfile de node_exporter de la tour, lu par le Prometheus de la tour) : 1 si le canari conso-postiz a fait un appel authentifié réel à l'API Postiz qui a réussi, 0 s'il a échoué ; la série n'existe QUE quand les clés sont au coffre, absente = ILLISIBLE (jamais vert par défaut). Objectif Sloth conso-postiz/conso-postiz-travail (slo/conso-postiz.yaml).",
+   "slo_seuil": "99 % des cycles (clés présentes) où l'appel authentifié à l'API Postiz réussit",
+   "fenetre": "30 jours (budget), 1 h et 6 h (brûlure)",
+   "verificateur": "Prometheus de la tour (collecteur textfile de node_exporter), jamais Postiz ni le consommateur eux-mêmes",
+   "canari": "job périodique canari-conso-postiz (toutes les 30 min, tour) : interroge le service conso-postiz sur /canari ; le service lit url + api_key du coffre (identité de charge Nomad, rôle conso-postiz) et fait un appel authentifié réel à l'API Postiz ; le canari écrit 0/1 dans le collecteur textfile. Fenêtre de fraîcheur 2 h > cadence 30 min.",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Programmer les publications sur les réseaux sociaux (registre) ; c'est la fourche postiz-cheap qui est installée, pas l'original, et son remplacement est proposé par Claude, en attente d'Ocyan.",
-   "mission": "Postiz fait X = chaque publication programmée part à son heure, et le réseau confirme qu'elle est en ligne.",
-   "question_live": "Dans les dernières 24 h, toutes les publications programmées sont-elles parties à leur heure ?",
-   "proprietaire": "Ocyan",
-   "depend_de": "VPS, Postiz (fourche postiz-cheap), comptes Instagram, Facebook et TikTok branchés par OAuth, Gatus",
+   "sonde_slo": "slo-conso-postiz",
    "sonde_canari": "",
+   "raison_d_etre": "Publier et planifier automatiquement les posts des personas sur les réseaux sociaux via Postiz (self-host), sans saisie manuelle de clé et sans qu'aucun secret transite par le chat (ARGENT : la production sociale qui fait vivre les comptes UGC).",
+   "mission": "Le consommateur Postiz fait X = il lit au runtime l'URL et la clé d'API d'un compte dans le coffre OpenBao (secret/data/fournisseurs/postiz), puis planifie ou publie un post par l'API Postiz.",
+   "question_live": "Le consommateur a-t-il, dans la dernière fenêtre, lu ses clés du coffre et prouvé par un appel authentifié réel qu'il peut publier via Postiz ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "OpenBao (rôle jwt-nomad conso-postiz, policy « lire secret/data/fournisseurs/postiz », secret fournisseurs/postiz), Postiz (serveur self-host du VPS), Nomad (jobs conso-postiz et canari-conso-postiz), tour (node_exporter, collecteur textfile), maillage Headscale, Prometheus de la tour",
    "preuve": {
-    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"postiz-publications\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"publication-recente\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} or gatus_results_endpoint_success{name=\"publication-recente\"})"
+     "nomad": "conso-postiz"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} == 1 or gatus_results_endpoint_success{name=\"publication-recente\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} or gatus_results_endpoint_success{name=\"publication-recente\"})"
+     "nomad": "conso-postiz"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} == 1 or gatus_results_endpoint_success{name=\"publication-recente\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"postiz-publications\"} or gatus_results_endpoint_success{name=\"publication-recente\"})"
+     "promql": "count(last_over_time(empire_conso_postiz_repond[2h]) == 1)",
+     "source": "count(last_over_time(empire_conso_postiz_repond[2h]))"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par postiz-publications, publication-recente"
+     "sloth": [
+      [
+       "conso-postiz",
+       "conso-postiz-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count(empire_conso_postiz_horodatage >= (time() - 7200))",
+     "source": "count(empire_conso_postiz_horodatage)",
+     "copies": 1
     },
     "remontee": "1h"
    }
