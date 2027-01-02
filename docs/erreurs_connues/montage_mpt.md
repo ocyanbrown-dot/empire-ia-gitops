@@ -35,3 +35,7 @@ Service `nomad/jobs/montage-mpt.nomad.hcl` + sonde `nomad/jobs/canari-montage-mp
 
 - **Ressources.** moviepy/ffmpeg sont gourmands : le service est taillé cpu 3000 / mem 3072 (max 4096). Un rendu qui
   manque de mémoire est tué (OOM) → canari rouge. GPU : aucun (Edge-TTS, pas de Whisper).
+
+- **Canari 404 alors que le montage est fini (02/01).** Le service sert le rendu en `/tasks/<id>/final-1.mp4` (racine) et
+  en `/api/v1/download/<id>/final-1.mp4` ; `/<id>/final-1.mp4` et `/api/v1/download/tasks/...` donnent 404. Deux correctifs
+  croisés (#982, #985) avaient perdu « tasks/ ». Garde : test_chemin_extrait_de_la_tache_puis_telecharge.

@@ -240,7 +240,10 @@ def url_rendu(base, chemin_rel):
     racine (le champ videos/combined_videos de la tâche vaut '/tasks/<id>/final-1.mp4'), pas sous /api/v1. On
     honore le chemin donné par le service lui-même, résolu contre l'adresse découverte par Nomad."""
     hote = base.rsplit("/api/v1", 1)[0].rstrip("/")
-    return hote + "/" + urllib.parse.quote(chemin_rel.lstrip("/"), safe="/")
+    rel = chemin_rel.lstrip("/")
+    if not rel.startswith("tasks/"):  # extraire_chemin_video le retire ; sans lui le service répond 404 (02/01/2027)
+        rel = "tasks/" + rel
+    return hote + "/" + urllib.parse.quote(rel, safe="/")
 
 
 def telecharger(base, chemin_rel, dest):

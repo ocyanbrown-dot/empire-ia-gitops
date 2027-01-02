@@ -147,6 +147,16 @@ def test_telecharger_suit_le_chemin_du_service():
         assert f.read() == b"VIDEO-BYTES"
 
 
+def test_chemin_extrait_de_la_tache_puis_telecharge():
+    """Les deux fonctions enchaînées, comme dans executer() : extraire_chemin_video retire 'tasks/', url_rendu doit le
+    remettre. 02/01/2027 : chacune avait son test vert, ensemble elles demandaient /<id>/final-1.mp4 (404)."""
+    m = _module()
+    base = "http://10.0.0.1:8080/api/v1"
+    attendu = "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    for uri in ("/tasks/abc/final-1.mp4", "tasks/abc/final-1.mp4", "http://10.0.0.9:80/tasks/abc/final-1.mp4"):
+        assert m.url_rendu(base, m.extraire_chemin_video({"videos": [uri]})) == attendu
+
+
 # ---- extraire_script / script_via_glm : SUJET -> SCRIPT par GLM (vraie entrée métier) ----
 # Le canari monte le script ÉCRIT PAR GLM quand la porte agentgateway répond (voie OpenAI
 # /chat/completions, joignable depuis la tour en 127.0.0.1:25798) ; sinon il retombe sur un
