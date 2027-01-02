@@ -162,7 +162,7 @@ EOT
       }
       resources {
         cpu        = 80
-        memory     = 96
+        memory     = 64
         memory_max = 400
       }
       logs {
@@ -253,7 +253,7 @@ EOT
       }
       resources {
         cpu        = 250
-        memory     = 896
+        memory     = 640
         memory_max = 1500
       }
       logs {
@@ -291,7 +291,7 @@ EOT
       }
       resources {
         cpu        = 160
-        memory     = 192
+        memory     = 160
         memory_max = 300
       }
       logs {
