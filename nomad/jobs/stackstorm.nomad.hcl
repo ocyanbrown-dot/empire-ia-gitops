@@ -133,6 +133,28 @@ job "stackstorm" {
 
     # ---------- services externes (backing) ----------
     task "mongo" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       config {
@@ -156,6 +178,28 @@ job "stackstorm" {
     }
 
     task "rabbitmq" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       config {
@@ -179,6 +223,28 @@ job "stackstorm" {
     }
 
     task "redis" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       config {
@@ -203,6 +269,28 @@ job "stackstorm" {
 
     # ---------- init : clé de chiffrement du datastore (idempotent, déjà présente) ----------
     task "st2makesecrets" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver = "docker"
       lifecycle {
         hook    = "prestart"
@@ -235,6 +323,28 @@ job "stackstorm" {
 
     # ---------- services st2 ----------
     task "st2api" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -296,6 +406,28 @@ job "stackstorm" {
     }
 
     task "st2auth" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -337,6 +469,28 @@ job "stackstorm" {
     }
 
     task "st2stream" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -372,6 +526,28 @@ job "stackstorm" {
     }
 
     task "st2scheduler" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -407,6 +583,28 @@ job "stackstorm" {
     }
 
     task "st2workflowengine" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -448,6 +646,28 @@ job "stackstorm" {
     }
 
     task "st2actionrunner" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -514,6 +734,28 @@ job "stackstorm" {
     }
 
     task "st2rulesengine" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -549,6 +791,28 @@ job "stackstorm" {
     }
 
     task "st2sensorcontainer" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -608,6 +872,28 @@ job "stackstorm" {
     }
 
     task "st2notifier" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -643,6 +929,28 @@ job "stackstorm" {
     }
 
     task "st2timersengine" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -678,6 +986,28 @@ job "stackstorm" {
     }
 
     task "st2garbagecollector" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "30s"
       template {
@@ -713,6 +1043,28 @@ job "stackstorm" {
     }
 
     task "st2web" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver       = "docker"
       kill_timeout = "20s"
       config {

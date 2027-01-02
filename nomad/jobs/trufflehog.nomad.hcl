@@ -74,6 +74,28 @@ job "trufflehog" {
     }
 
     task "trufflehog" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver = "raw_exec"
       # Utilisateur sans droits root (comme Trivy) : TruffleHog ne lit que ce que godadmin peut lire ; les dossiers
       # refusés (dont les familles Hermes/GLM TABOU) sont sautés sans erreur.
@@ -171,6 +193,28 @@ job "trufflehog" {
     # fini (rc absent/≠0) OU si le faux jeton témoin n'a pas été détecté, on n'écrit rien = on garde le dernier bon
     # relevé (leçon clobber Trivy #822). python3 de la machine, bibliothèque standard, aucun téléchargement.
     task "releve-metriques" {
+      identity {
+        name        = "passerelle"
+        aud         = ["empire-passerelle"]
+        env         = true
+        file        = true
+        ttl         = "720h"
+        change_mode = "restart"
+      }
+
+      template {
+        destination = "secrets/passerelle.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        OPENAI_API_KEY={{ env "NOMAD_TOKEN_passerelle" }}
+        ANTHROPIC_AUTH_TOKEN={{ env "NOMAD_TOKEN_passerelle" }}
+        {{- if nomadVarExists "nomad/jobs" }}{{ with nomadVar "nomad/jobs" }}
+        OPENAI_BASE_URL={{ .openai_base_url }}
+        ANTHROPIC_BASE_URL={{ .anthropic_base_url }}
+        {{- end }}{{ end }}
+        EOT
+      }
       driver = "raw_exec"
       user   = "godadmin"
 
