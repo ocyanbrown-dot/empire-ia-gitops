@@ -27,6 +27,9 @@ DEBUT=$(date -u +%s)
 rc=$?
 [ "$rc" = 0 ] || { [ "$rc" = 10 ] && echec "depot-portable-absent-attend-init-ansible" || echec "portable-injoignable-code-$rc"; }
 
+# Meme protection que la copie VPS : retirer un verrou perime du depot portable (proprietaire mort) avant la copie.
+"$R" -o sftp.command="$SFTP" unlock 2>/dev/null || true
+
 "$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
 {% for e in restic_exclusions %}
   --exclude '{{ e }}' \

@@ -24,6 +24,11 @@ pousser() {
 echec() { echo "ECHEC restic : $1"; noter_etat 0; pousser false "$1"; exit 1; }
 DEBUT=$(date -u +%s)
 
+# Verrou restic perime (proprietaire mort : passe precedente tuee, OOM ou reboot) retire AVANT la copie. Sans ca,
+# --retry-lock attend 2 h en vain puis forget-code-11 fait echouer tout le cycle (cause du rouge de 268 le 02/01,
+# panne connue #6). unlock ne retire QUE les verrous perimes (proprietaire mort, meme hote), jamais un run vivant.
+"$R" -o sftp.command="$SFTP" unlock 2>/dev/null || true
+
 "$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
 {% for e in restic_exclusions %}
   --exclude '{{ e }}' \
