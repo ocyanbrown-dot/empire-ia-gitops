@@ -274,6 +274,25 @@ job "openbao" {
               token_ttl               = "10m"
             }
           }
+          # Serveur MCP Instagram (#229, premier consommateur ARGENT) : lit les clés des personas dans
+          # secret/data/fournisseurs/instagram-meta/* — MÊME politique « passerelle » (lecture fournisseurs/*, comme
+          # agentgateway), rôle distinct lié à son propre job_id. Rappel : ce bloc initialize ne rejoue qu'au bootstrap
+          # d'un stockage vide ; sur le vault vivant, appliquer ce rôle UNE fois via le job openbao-administration
+          # (docs/erreurs_connues/openbao.md, panne 13) avant de passer le job instagram-mcp à count = 1.
+          request "role_instagram_mcp" {
+            operation = "update"
+            path      = "auth/jwt-nomad/role/instagram-mcp"
+            data = {
+              role_type               = "jwt"
+              bound_audiences         = ["openbao"]
+              bound_claims            = { nomad_job_id = "instagram-mcp" }
+              user_claim              = "/nomad_job_id"
+              user_claim_json_pointer = true
+              token_type              = "service"
+              token_policies          = ["nomad-taches", "passerelle"]
+              token_period            = "30m"
+            }
+          }
           request "role_administration" {
             operation = "update"
             path      = "auth/jwt-nomad/role/administration"
