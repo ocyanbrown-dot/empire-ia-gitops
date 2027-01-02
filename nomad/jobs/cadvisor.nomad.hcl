@@ -160,7 +160,7 @@ job "cadvisor" {
       # en 1 h sur le VPS, 10 168 s sur la tour) ; la collecte dépassait ses 10 s (55 % réussies sur le VPS, 0 % sur la
       # tour). Le portable (groupe binaire, 2 588 séries) passe à 99 % avec 100 MHz.
       resources {
-        cpu        = 400
+        cpu        = 200
         memory     = 128
         memory_max = 256
       }
