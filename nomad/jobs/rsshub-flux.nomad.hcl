@@ -60,12 +60,14 @@ job "rsshub-flux" {
       # le résout par nomadService et le SUIT où qu'il soit placé — plus aucune adresse 127.0.0.1 codée en dur. Ligne vide
       # si RSSHub n'est pas découvrable (RSSHub vraiment éteint) : aucune RSSHUB_URL n'est posée, le script retombe sur son
       # défaut, la sonde passe rouge avec la raison — ce qui est correct (RSSHub éteint = rouge).
+      # Première copie seulement (issue #1122) : l'autoscaler peut en poser 2 ; sans ce filtre, les deux adresses sortaient
+      # collées sur une ligne (RSSHUB_URL=http://A:1200RSSHUB_URL=http://B:1200) et la sonde passait rouge à tort.
       template {
         destination = "secrets/rsshub.env"
         env         = true
         change_mode = "noop"
         data        = <<-EOT
-        {{ range nomadService "rsshub" }}RSSHUB_URL=http://{{ .Address }}:{{ .Port }}{{ end }}
+        {{ range $i, $s := nomadService "rsshub" }}{{ if eq $i 0 }}RSSHUB_URL=http://{{ $s.Address }}:{{ $s.Port }}{{ end }}{{ end }}
         EOT
       }
 
