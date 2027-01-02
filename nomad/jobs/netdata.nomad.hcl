@@ -21,7 +21,7 @@
 locals {
   # Empreinte de l'index multi-architecture, lue le 19/12 (même image sur mirror.gcr.io et Docker Hub).
   # renovate: datasource=docker depName=netdata/netdata
-  netdata_image = "v2.13.1@sha256:96e3d6db1ccef717ce4e9e3c1a48b842e548c00ec2d108c05237a429e3eafa64"
+  netdata_image = "v2.13.2@sha256:9ba00e3d37510c04ef2dde9e9a8142a7437a5afffdfd02bd016dfc60f71589cc"
 }
 
 job "netdata" {
