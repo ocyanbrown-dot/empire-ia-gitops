@@ -157,14 +157,15 @@ groups:
 {%     if niv == '5' %}
 {%       set p5 = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="5"}' %}
 {%       set p45 = 'empire:preuve:ok{numero="' ~ n ~ '",niveau="4.5"}' %}
-{%       set _ = termes.append('(vector(5) and on() ' ~ ((conds + ['empire:preuve:stable{numero="' ~ n ~ '"}']) | join(' and on() ')) ~ ')') %}
-{%       set _ = souples.append('(vector(5) and on() ' ~ ((doux + ['(empire:preuve:stable{numero="' ~ n ~ '"} or on() absent(' ~ p5 ~ '))']) | join(' and on() ')) ~ ')') %}
+{%       set synth = '(empire:module:travail_synthetique{numero="' ~ n ~ '"} == 0)' %}
+{%       set _ = termes.append('(vector(5) and on() ' ~ ((conds + ['empire:preuve:stable{numero="' ~ n ~ '"}', synth]) | join(' and on() ')) ~ ')') %}
+{%       set _ = souples.append('(vector(5) and on() ' ~ ((doux + ['(empire:preuve:stable{numero="' ~ n ~ '"} or on() absent(' ~ p5 ~ '))', synth]) | join(' and on() ')) ~ ')') %}
 {#-        PROBATION EN SERVICE : preuves 2 à 4 vertes, Sloth sans alerte page et canari passé (preuve 4.5,
            Ocyan 19/12 22:26Z). Il monte seul à 5 après une fenêtre de remontée (~1 h) où la preuve 5 tient (travail
            sain respectant son objectif sur les fenêtres rincées) ; une preuve rouge le ramène au niveau prouvé
            d'avant au même cycle (R6). #}
-{%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(' ~ p45 ~ ' == 1)']) | join(' and on() ')) ~ ')') %}
-{%       set _ = souples.append('(vector(4.5) and on() ' ~ ((doux + ['((' ~ p45 ~ ' == 1) or on() absent(' ~ p45 ~ '))']) | join(' and on() ')) ~ ')') %}
+{%       set _ = termes.append('(vector(4.5) and on() ' ~ ((conds + ['(' ~ p45 ~ ' == 1)', synth]) | join(' and on() ')) ~ ')') %}
+{%       set _ = souples.append('(vector(4.5) and on() ' ~ ((doux + ['((' ~ p45 ~ ' == 1) or on() absent(' ~ p45 ~ '))', synth]) | join(' and on() ')) ~ ')') %}
 {%     else %}
 {%       set _ = termes.append('(vector(' ~ niv ~ ') and on() ' ~ (conds | join(' and on() ')) ~ ')') %}
 {%       set _ = souples.append('(vector(' ~ niv ~ ') and on() ' ~ (doux | join(' and on() ')) ~ ')') %}
@@ -177,6 +178,9 @@ groups:
      et le niveau souple (preuve absente = ni vraie ni fausse). Une collecte ratée ne fait plus tomber à 1 (issue #614). #}
 {%   set avant = 'max(last_over_time(empire:module:niveau{numero="' ~ n ~ '"}[10m]))' %}
 {%   set garde = 'min(label_replace(' ~ (souples | join(' or ')) ~ ', "calcul", "souple", "", "") or label_replace(' ~ avant ~ ', "calcul", "avant", "", "")) and on() ' ~ avant %}
+      - record: empire:module:travail_synthetique
+        expr: 'vector({{ 1 if m.travail_synthetique | default(false) else 0 }})'
+        labels: {numero: "{{ n }}"}
       - record: empire:module:niveau
         expr: 'max(label_replace({{ termes | join(" or ") }}, "calcul", "strict", "", ""){{ (" or label_replace(" ~ garde ~ ", \"calcul\", \"garde\", \"\", \"\")") if p else "" }})'
         labels: {numero: "{{ n }}", module: {{ m.module | tojson }}}
