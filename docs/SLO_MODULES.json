@@ -12586,8 +12586,8 @@
      ]
     },
     "canari": {
-     "promql": "sum(increase(gatus_results_total{name=\"preuve-canari\",success=\"false\"}[2h]))",
-     "source": "count(gatus_results_total{name=\"preuve-canari\"})"
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"preuve-canari\"}[2h]) == 0))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"preuve-canari\"}[2h]))"
     },
     "remontee": "1h"
    }
