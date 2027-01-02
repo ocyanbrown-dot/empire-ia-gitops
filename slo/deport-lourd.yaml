@@ -1,0 +1,42 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 47 (déport du travail lourd vers la tour), sonde slo-deport-lourd.
+# Charte, niveau 5 condition b : le travail, pas la réponse. Le travail du déport se mesure sur sa VRAIE sortie métier
+# — le travail lourd tourne-t-il sur la file eau/tour ? — et non sur les plafonds de CPU partagés (eau-vps-sous-55,
+# eau-tour-sous-85, eau-portable-sous-85), qui sont la mission du module 328 : câblé dessus, le module 47 retombait à 4
+# dès qu'une page eau s'allumait, que le déport produise ou non.
+# Travail lourd mesuré : le flux Prefect routeur-semantique (routeur sémantique chargeant les embeddings nomic, Python
+# lourd, nommé dans le titre du module 47) est le seul travail lourd du déport réellement exposé par
+# prometheus-prefect-exporter. L'exporteur n'expose AUCUNE étiquette (tag) Prefect : « lourd » ne peut pas être lu comme
+# label ; on mesure donc le flux lourd nommé, par sa file (work_queue_name). Signal honnête le plus proche de « part des
+# runs lourds faits par la file eau/tour » ; un tag Prefect exposé comme label par l'exporteur élargirait la mesure.
+# Total fini par « > 0 » ([R-20]) : une fenêtre sans run n'a pas de mesure, jamais un NaN qui empoisonne le budget.
+version: prometheus/v1
+service: deport-lourd
+labels:
+  proprietaire: ocyan
+slos:
+  - name: deport-lourd-runs-sur-tour
+    objective: 95.0
+    description: >-
+      Part des runs finis du travail lourd déporté (flux Prefect routeur-semantique du pool eau) exécutés par la file
+      eau/tour (work_queue_name="tour"), sur tous ses runs arrivés à un état final, comptés par l'exporteur officiel de
+      Prefect. Erreur = run lourd fini ailleurs que sur la tour (VPS ou portable).
+    sli:
+      events:
+        error_query: >-
+          clamp_min((sum(increase(prefect_flow_runs_terminal_total{work_pool_name="eau",flow_name="routeur-semantique"}[{{.window}}])))
+          - (sum(increase(prefect_flow_runs_terminal_total{work_pool_name="eau",flow_name="routeur-semantique",work_queue_name="tour"}[{{.window}}])) or vector(0)), 0)
+        total_query: >-
+          sum(increase(prefect_flow_runs_terminal_total{work_pool_name="eau",flow_name="routeur-semantique"}[{{.window}}])) > 0
+    alerting:
+      name: SloBudgetDeportLourdRunsSurTour
+      labels:
+        objectif: deport-lourd
+      annotations:
+        summary: 'SLO déport du travail lourd : le flux lourd ne tourne plus sur la file eau/tour, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
