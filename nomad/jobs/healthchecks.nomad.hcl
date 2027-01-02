@@ -70,9 +70,11 @@ job "healthchecks" {
         interval = "30s"
         timeout  = "5s"
 
+        # Tour chargée, 02/01 : toujours pas démarré 135 s après son départ, puis remplacé (#402). À 90 s, Nomad peut
+        # tuer le veilleur en plein démarrage. Même délai que graphiti-mcp (#1151).
         check_restart {
           limit = 3
-          grace = "90s"
+          grace = "5m"
         }
       }
     }
