@@ -132,6 +132,11 @@ verite_canaris_gatus:
     requete: >-
       max_over_time(empire_canari_stackstorm_ok[1h]) == 1
       and on() (time() - empire_canari_stackstorm_horodatage) < 4500
+  # Module 591 : le témoin déterministe canari-verite-issues a fait ouvrir PUIS fermer son issue module-591 dans
+  # l'heure, donc au moins un appel issues-API 200 vu (descend sous EN SERVICE puis y remonte). Rend lisible le 5c
+  # du module 582 (alertmanager-to-github).
+  - nom: canari-verite-issues
+    requete: 'sum(increase(github_api_requests_total{job="verite-issues",api="issues",status="200"}[1h])) > 0'
 # Sondes RÉPOND lues par Gatus pour les exporteurs (lot service 3) : Prometheus lit bien leurs /metrics en ce moment.
 verite_sante_gatus:
   - nom: prometheus-prefect-exporter
