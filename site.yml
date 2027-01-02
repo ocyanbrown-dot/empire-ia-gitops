@@ -1051,6 +1051,7 @@
       ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
 
     # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/ytdlp_canari_jeton.yml).
+    # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/instaloader_canari_jeton.yml).
     - name: Yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/ytdlp_canari_jeton.yml
 

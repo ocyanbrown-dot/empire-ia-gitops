@@ -152,6 +152,11 @@ external-endpoints:
   # heure de Toronto). success=true seulement si yt-dlp résout la vidéo canari (archive.org Big Buck Bunny) en formats
   # téléchargeables, avec le bon titre et une durée réelle ; sinon rouge tout de suite avec la raison. Fenêtre 26 h (fiche).
   - {name: canari-yt-dlp, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 178, Instaloader (téléchargement Instagram pour la chasse aux virales) : battement du job Nomad
+  # canari-instaloader (une fois par jour, heure de Toronto). success=true seulement si un post public donne sa
+  # vidéo (.mp4 de plus de 100 ko) et sa légende sur le disque ; sinon rouge tout de suite avec la raison.
+  # Fenêtre 26 h (fiche).
+  - {name: canari-instaloader, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 173, MoneyPrinterTurbo (Montage MPT) : battement du job Nomad canari-montage-mpt (toutes les 6 h,
   # heure de Toronto). success=true seulement si un sujet rend un court VERTICAL fini (ffprobe : video 9:16 +
   # audio + duree reelle) ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
