@@ -96,7 +96,7 @@
           {{ docker_data_root_attendus.images | default([]) | difference(docker_data_root_images_apres.stdout_lines | default([])) }}
         docker_data_root_ctd_fin_root: >-
           {{ (docker_data_root_ctd_fin.stdout_lines | default([]) | select('match', '^root\\s*=') | first | default('root = ""'))
-             | regex_replace('^root\\s*=\\s*"?([^"]*)"?\\s*$', '\\1') }}
+             | regex_replace('^root\\s*=\\s*[\\x27"]?([^\\x27"]*)[\\x27"]?\\s*$', '\\1') }}
         docker_data_root_restants: >-
           {{ docker_data_root_fin_montages.stdout_lines | default([]) | select('match', '^/var/lib/docker(/|$)') | list }}
         docker_data_root_lies_apres: >-
