@@ -1,4 +1,4 @@
-## 01/01 : #602 auto-soin du maillage — l'actionneur (Execute) qui manquait au pilier résilience réseau (FOCUS point 3)
+## 01/01 : registre 602 auto-soin du maillage — l'actionneur (Execute) qui manquait au pilier résilience réseau (FOCUS point 3 — Refs #1110)
 
 Le maillage (Headscale sur le VPS, clients Tailscale) est le substrat de « l'eau » : un nœud qui quitte le maillage n'est
 plus joignable par Nomad, sort du rééquilibrage (il n'est plus `candidat_present`) et ne reçoit plus d'agents. Un portable
@@ -14,7 +14,7 @@ Headscale est sain (v0.29.8, service actif, pairs `active` avec chemin direct). 
 existe : `slo/tailscale.yaml`, `slo/wireguard.yaml`, `slo/maillage.yaml`) mais l'**Execute** de la boucle MAPE-K : aucun
 veilleur local ne re-up le lien ni ne donne de preuve par nœud.
 
-Le module 590 est cet actionneur, en modules officiels, zéro maison :
+Le module 602 est cet actionneur, en modules officiels, zéro maison :
 1. `nomad/jobs/maillage-autosoin.nomad.hcl` — job Nomad `type = system` (une alloc par client Linux : VPS inclus, EliteBook
    WSL2 inclus), raw_exec root (requis pour `tailscale up` et l'écriture du textfile node_exporter). Chaque
    `maillage_autosoin_intervalle` (300 s), il relève la joignabilité d'un pair du maillage ; si le lien est tombé et que le
@@ -24,7 +24,7 @@ Le module 590 est cet actionneur, en modules officiels, zéro maison :
    sous 55 % ([F-18]).
 2. `slo/maillage-autosoin.yaml` — objectif Sloth natif `maillage-autosoin-lien` (99 %) sur la part du temps où le lien du
    nœud le pire reste sain (`min(empire_maillage_autosoin_lien)` moyenné sur la fenêtre). Sonde absente = ILLISIBLE.
-3. `docs/SLO_MODULES.json` #602 — fiche de la charte, `preuve.travail = {"sloth": [["maillage-autosoin",
+3. `docs/SLO_MODULES.json` (registre 602) — fiche de la charte, `preuve.travail = {"sloth": [["maillage-autosoin",
    "maillage-autosoin-lien"]]}`, module cadencé à canari `sans_objet`, tous les champs `requis` pleins, `comparaison_marche`
    ([R-25]).
 4. `roles/verite/defaults/main.yml` — `maillage-autosoin` ajouté à `verite_slo` (sinon `slo/maillage-autosoin.yaml` est
