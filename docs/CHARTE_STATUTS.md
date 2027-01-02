@@ -53,6 +53,11 @@ toutes les preuves tiennent en ce moment.
       Une preuve vérifie le travail, pas seulement la réponse : une preuve qui vérifie seulement que le module
       répond (statut 200, up, ready, health) prouve RÉPOND, jamais EN SERVICE (règle du 19/12 03:19Z : la preuve
       slo-prometheus restait verte alors que le portable n'avait aucune mesure de CPU) ;
+      le travail se mesure sur une VRAIE entrée → sortie consommée en aval (un client réel lit le résultat) : une
+      preuve satisfaite seulement par le canari du module, ou par une métrique que le système émet de toute façon
+      (tautologie, p. ex. un module qui ne fait que compter sa propre sortie), prouve RÉPOND, jamais EN SERVICE ;
+      une telle preuve synthétique porte « travail_synthetique: true » dans la fiche et plafonne le module à RÉPOND
+      (empire:module:travail_synthetique, lu par le calcul du niveau) ;
    c. le résultat atteint son objectif chiffré sur chaque fenêtre récente déjà « rincée » (1 h, 6 h, 1 j, 3 j) : une
       fenêtre n'est exigée qu'une fois nettoyée de tout échec d'avant la réparation, donc un module réparé n'est
       jamais puni par son passé ;

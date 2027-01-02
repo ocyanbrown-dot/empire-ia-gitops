@@ -6379,6 +6379,7 @@
   },
   {
    "numero": 155,
+   "travail_synthetique": true,
    "module": "Plugin Tech Radar de Backstage",
    "depot": "backstage/community-plugins (★433)",
    "decision": "décidé",
@@ -8763,6 +8764,7 @@
   },
   {
    "numero": 228,
+   "travail_synthetique": true,
    "module": "Nomad Autoscaler (mise à l'échelle des apps + du cluster)",
    "depot": "hashicorp/nomad-autoscaler (★479, v0.6.0, MPL-2.0, poussé le 06/12/2026)",
    "decision": "décidé",
