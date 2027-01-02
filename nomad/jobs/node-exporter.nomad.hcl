@@ -269,7 +269,7 @@ job "node-exporter" {
       # 600 MHz : sur ce processeur, 100 MHz (5 % d'un cœur) et même 300 laissaient des collectes depasser les 10 s de
       # Prometheus (24/12, issue #730) ; à 600, 1,1 à 2,9 s. Le VPS garde 100 : il n'a aucun MHz libre.
       resources {
-        cpu        = 600
+        cpu        = 150
         memory     = 64
         memory_max = 128
       }
@@ -387,7 +387,7 @@ job "node-exporter" {
       # 600 MHz et 256 Mo : à 100 MHz et 128 Mo, bridé 97 % du temps, plus de 25 s par collecte et tué deux fois par
       # manque de mémoire (« OOM Killed », 29/12 03:02Z et 03:13Z, issue #797). La tour a 3 368 MHz libres ce jour-là.
       resources {
-        cpu        = 600
+        cpu        = 150
         memory     = 128
         memory_max = 256
       }

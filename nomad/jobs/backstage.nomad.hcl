@@ -415,7 +415,7 @@ EOT
       # de Gatus dépassaient 10 s ; à 1000, 15 à 18 % et aucune à 10 s du 22 au 24/12. L'usage moyen ne suffit pas à
       # régler cette part : ce sont les pointes de Node que le plafond dur coupe.
       resources {
-        cpu        = 1000
+        cpu        = 500
         memory     = 512
         memory_max = 2048
       }
