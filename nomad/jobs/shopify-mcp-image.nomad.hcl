@@ -50,6 +50,9 @@ job "shopify-mcp-image" {
 
     task "image" {
       driver = "raw_exec"
+      env {
+        HOME = "${NOMAD_TASK_DIR}"
+      }
       # Compte qui pilote deja Docker sur la tour (ansible-pull, honcho-mcp-image, backstage-image).
       user = "godadmin"
 
