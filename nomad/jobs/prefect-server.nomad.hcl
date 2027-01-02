@@ -77,7 +77,7 @@ job "prefect-server" {
 
       resources {
         cpu        = 500
-        memory     = 1024
+        memory     = 512
         memory_max = 3072
       }
 

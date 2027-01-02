@@ -416,7 +416,7 @@ EOT
       # régler cette part : ce sont les pointes de Node que le plafond dur coupe.
       resources {
         cpu        = 1000
-        memory     = 1024
+        memory     = 512
         memory_max = 2048
       }
 
