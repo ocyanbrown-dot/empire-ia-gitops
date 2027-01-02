@@ -90,7 +90,8 @@ job "openbao" {
 
       resources {
         cpu    = 200
-        memory = 256
+        memory     = 64
+        memory_max = 256
       }
 
       # Clé de scellement : rendue seulement si la variable existe (gabarit bloqué sinon, le job attend sans erreur).
