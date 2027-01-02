@@ -240,9 +240,85 @@ def ecrire_metriques(maj):
             f.write(texte)
 
 
+def unites_user_metriques(unites, derniers_declenchements):
+    """-> texte Prometheus de l'etat des unites systemd de l'utilisateur (systemctl --user). node_exporter ne voit pas
+    ces unites : son collecteur systemd ne lit que le bus SYSTEME (DBUS_SYSTEM_BUS_ADDRESS), jamais les gestionnaires
+    --user. Mesure [F-27]/[F-19] (rien d'invisible dans Prometheus) : restic-sauvegarde, empire-gitops-tour, etc.
+    unites = liste de dicts {unit, active, ...} (systemctl --user list-units --output=json) ;
+    derniers_declenchements = {nom_timer: epoch en secondes}."""
+    lignes = [
+        "# HELP node_user_systemd_unit_state Etat (1) de chaque unite systemd de l'utilisateur (scope user), absente du "
+        "collecteur systemd de node_exporter qui ne lit que le bus systeme.",
+        "# TYPE node_user_systemd_unit_state gauge",
+    ]
+    for u in sorted(unites, key=lambda x: x.get("unit", "")):
+        nom, etat = u.get("unit", ""), u.get("active", "")
+        if nom:
+            lignes.append('node_user_systemd_unit_state{name="%s",state="%s",scope="user"} 1' % (nom, etat))
+    lignes += [
+        "# HELP node_user_systemd_timer_last_trigger_seconds Heure (epoch) du dernier declenchement de chaque minuterie "
+        "systemd de l'utilisateur.",
+        "# TYPE node_user_systemd_timer_last_trigger_seconds gauge",
+    ]
+    for nom in sorted(derniers_declenchements):
+        lignes.append('node_user_systemd_timer_last_trigger_seconds{name="%s",scope="user"} %d'
+                      % (nom, int(derniers_declenchements[nom])))
+    return "\n".join(lignes) + "\n"
+
+
+def unites_user_lire(executer=None):
+    """-> (liste d'unites service+timer, {timer: epoch du dernier declenchement}) via systemctl --user. executer est
+    injectable pour le test. Renvoie ([], {}) si systemctl --user est injoignable (pas de session user, trop vieux)."""
+    if executer is None:
+        def executer(args):
+            return subprocess.run(["systemctl", "--user", "--no-pager"] + args,
+                                  capture_output=True, text=True, timeout=30).stdout
+    try:
+        brut = executer(["list-units", "--all", "--type=service,timer", "--output=json"])
+        unites = json.loads(brut) if brut.strip() else []
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return [], {}
+    declenche = {}
+    for u in unites:
+        nom = u.get("unit", "") if isinstance(u, dict) else ""
+        if not nom.endswith(".timer"):
+            continue
+        try:
+            v = executer(["show", nom, "-p", "LastTriggerUSec", "--value", "--timestamp=unix"]).strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if v.startswith("@"):  # --timestamp=unix : "@1798854720" ; jamais declenche : vide ou "@0"
+            try:
+                ts = int(v[1:])
+            except ValueError:
+                ts = 0
+            if ts > 0:
+                declenche[nom] = ts
+    return unites, declenche
+
+
+def unites_user(lire=None):
+    """Ecrit l'etat des unites systemd de l'utilisateur dans le collecteur textfile de node_exporter
+    (empire_unites_user.prom, a cote de empire_gitops.prom). Ne leve jamais vers l'appelant : la mesure des delais ne
+    doit pas en souffrir. Le dossier appartient a root ; le fichier est touche pour l'utilisateur par le role node_exporter."""
+    try:
+        unites, declenche = (unites_user_lire() if lire is None else lire())
+        texte = unites_user_metriques(unites, declenche)
+        os.makedirs(ETAT, exist_ok=True)
+        with open(os.path.join(ETAT, "empire_unites_user.prom"), "w", encoding="utf-8") as f:
+            f.write(texte)
+        cible = "/var/lib/prometheus/node-exporter/empire_unites_user.prom"
+        if os.access(cible, os.W_OK):
+            with open(cible, "w", encoding="utf-8") as f:
+                f.write(texte)
+    except (OSError, ValueError, subprocess.SubprocessError, TypeError, KeyError):
+        pass  # la mesure des delais ne doit jamais casser a cause des unites user
+
+
 def principal(clone, code, compte=None):
     g = lambda *a: subprocess.run(["git", "-C", clone] + list(a), capture_output=True, text=True, timeout=60)  # noqa: E731
     os.makedirs(ETAT, exist_ok=True)
+    unites_user()  # unites systemd --user invisibles du collecteur systemd
     fin = datetime.datetime.now(datetime.timezone.utc)
     applique, valide = lire_synchro(clone, os.environ.get("GITOPS_BRANCHE", "valide"))
     if str(code) == "75":  # rien de neuf, ou verrou pris : rien appliqué, seul l'état « en synchro » est relu
@@ -335,6 +411,34 @@ def tester():
             ko.append("synchro " + x)
     if strategie({}) != "linear" or "{strategie=\"linear\"} 400" not in cout_par_strategie({}, "linear", 1.0, 400):
         ko.append("stratégie")
+    uu = unites_user_metriques(
+        [{"unit": "restic-sauvegarde.timer", "active": "active"},
+         {"unit": "restic-sauvegarde.service", "active": "inactive"},
+         {"unit": "empire-gitops-tour.timer", "active": "active"}],
+        {"restic-sauvegarde.timer": 1798854720, "empire-gitops-tour.timer": 1798854000})
+    for x in ('node_user_systemd_unit_state{name="restic-sauvegarde.timer",state="active",scope="user"} 1',
+              'node_user_systemd_unit_state{name="empire-gitops-tour.timer",state="active",scope="user"} 1',
+              'node_user_systemd_timer_last_trigger_seconds{name="restic-sauvegarde.timer",scope="user"} 1798854720',
+              "# TYPE node_user_systemd_unit_state gauge",
+              "# TYPE node_user_systemd_timer_last_trigger_seconds gauge"):
+        if x not in uu:
+            ko.append("unites user " + x)
+    # systemctl --user injoignable : aucune serie, jamais d'exception
+    vide = unites_user_lire(lambda args: (_ for _ in ()).throw(OSError()))
+    if vide != ([], {}):
+        ko.append("unites user sans session")
+    faux = {"list-units --all --type=service,timer --output=json":
+            '[{"unit":"a.timer","active":"active"},{"unit":"b.service","active":"failed"}]'}
+    def _faux(args, _f=faux):
+        cle = " ".join(args)
+        if cle in _f:
+            return _f[cle]
+        if args[0] == "show" and args[1] == "a.timer":
+            return "@1798850000\n"
+        return ""
+    us, tg = unites_user_lire(_faux)
+    if len(us) != 2 or tg.get("a.timer") != 1798850000 or "b.service" in tg:
+        ko.append("unites user lecture %s %s" % (us, tg))
     print("DELAIS_OK" if not ko else "DELAIS_KO " + " ; ".join(ko))
     return 0 if not ko else 3
 
