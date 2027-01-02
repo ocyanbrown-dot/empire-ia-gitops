@@ -98,7 +98,7 @@
          and (docker_data_root_docker.get('DriverStatus') | default([], true) | string) is search('io.containerd.snapshotter') }}
     docker_data_root_containerd_root: >-
       {{ (docker_data_root_containerd_lu.stdout_lines | default([]) | select('match', '^root\\s*=') | first | default('root = ""'))
-         | regex_replace('^root\\s*=\\s*"?([^"]*)"?\\s*$', '\\1') }}
+         | regex_replace('^root\\s*=\\s*[\\x27"]?([^\\x27"]*)[\\x27"]?\\s*$', '\\1') }}
 
 - name: Montages sous /var/lib/docker et volumes liés par bind que Docker remonte lui-même
   ansible.builtin.set_fact:
