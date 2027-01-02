@@ -292,7 +292,7 @@ groups:
       # 24/12 (issue #730) : comparaison par instance, les portables (job node-exporter) n'ont pas d'étiquette machine.
       - alert: ServiceHorsNomad
         expr: >-
-          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|canari-restart|ldconfig|polkit|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user(-runtime-dir)?@[0-9]+)\\.(service|timer)"} == 1)
+          (node_systemd_unit_state{state="active",name=~".+\\.(service|timer)",name!~"(nomad|ssh|sshd|tailscaled|tailscaled-officiel|headscale|docker|containerd|canari-restart|ldconfig|polkit|empire-crowdsec-canari|empire-gitops(-rapide|-tour|-racine)?|systemd-.+|user(-runtime-dir)?@[0-9]+)\\.(service|timer)"} == 1)
           unless on (instance, name) (node_systemd_unit_state{state="active"} offset 1d == 1)
           and on (instance) group by (instance) (node_systemd_unit_state offset 1d)
         for: 30m
