@@ -76,7 +76,15 @@ job "canari-healthchecks" {
           case "$prev_e" in ""|*[!0-9]*) prev_e=0 ;; esac
 
           ok=0
-          j1=$(curl -fsS -H "X-Api-Key: $KEY" "$SITE/api/v3/checks/" 2>/dev/null)
+          # Première lecture, avant le silence : 5 essais bornés (55 s au plus). Le 02/01, trois cycles ont échoué ici, en
+          # moins d'une minute, sans tester le silence (#402). L'erreur de curl reste sur stderr. Un échec persistant
+          # reste un échec ; la mesure du silence et de l'alerte (160 s, relecture) ne change pas.
+          j1=""
+          for essai in 1 2 3 4 5; do
+            j1=$(curl -fsS -m 8 -H "X-Api-Key: $KEY" "$SITE/api/v3/checks/") && break
+            echo "canari-healthchecks : lecture $essai de l'API ratée" >&2
+            sleep 3
+          done
           lu=$(printf '%s' "$j1" | python3 -c '
 import json,sys
 try: d=json.load(sys.stdin)
