@@ -72,6 +72,7 @@
     - empire_reequilibreur.prom
     - empire_veilleur.prom
     - empire_holmes.prom
+    - empire_unites_user.prom
     # #268/#601 : fraîcheur et nombre d'instantanés restic (VPS + portable), écrits EN PLACE par restic-sentinelle.sh
     # (rôle restic_sauvegarde, utilisateur, sans sudo) ; jusqu'ici la sauvegarde était invisible côté Prometheus.
     - empire_restic.prom
