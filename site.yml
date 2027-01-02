@@ -1103,6 +1103,9 @@
     # Module 345 ansible-lint : jeton Gatus du canari canari-ansible-lint dans sa variable Nomad (taches/canari_ansible_lint_jeton.yml).
     - name: Ansible-lint, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_ansible_lint_jeton.yml
+    # Module 176 shopify-mcp : sonde canari + jeton Gatus dans sa variable Nomad (taches/shopify_mcp_canari_jeton.yml).
+    - name: Module 176 shopify-mcp - sonde canari + jeton Gatus
+      ansible.builtin.import_tasks: taches/shopify_mcp_canari_jeton.yml
 
     # Volume hôte dynamique des données de PostgreSQL (nomad/volumes/backstage-postgres.volume.hcl) : créé seulement
     # s'il n'existe pas (une 2e création est refusée par Nomad, « 1 nodes had existing volume »). Jamais supprimé.

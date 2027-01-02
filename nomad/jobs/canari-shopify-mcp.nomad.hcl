@@ -30,7 +30,7 @@ job "canari-shopify-mcp" {
 
   group "canari" {
     # DORMANT : 0 tant que le service shopify-mcp est dormant (voir l'entete). Passer a 1 a la bascule.
-    count = 0
+    count = 1
 
     # contrainte : le serveur MCP (service shopify-mcp, tour) et le tunnel gatus-vers-tour (127.0.0.1:18090) sont sur la tour.
     constraint {
