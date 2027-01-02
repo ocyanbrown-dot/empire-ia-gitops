@@ -60,3 +60,4 @@ roles/verite/files/scorecard_canari.py
 roles/crowdsec/templates/empire-crowdsec-canari.py.j2
 roles/verite/files/prometheus_mcp_canari.py
 roles/verite/files/instaloader_canari.py
+roles/verite/files/shopify_mcp_canari.py
