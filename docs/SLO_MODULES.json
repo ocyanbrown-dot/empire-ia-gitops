@@ -19622,7 +19622,7 @@
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants, lu sur 1 heure",
    "verificateur": "Prometheus de la tour (lit /metrics de alertmanager-to-github et l'alerte ModuleSousEnService) ; les issues elles-mêmes, lues sur GitHub",
-   "canari": "à poser : un faux module de test dont le niveau descend puis remonte, issue ouverte puis fermée en bout de chaîne",
+   "canari": "Posé (module 591, canari-verite-issues) : un module-témoin dont le niveau calculé descend sous EN SERVICE (4) aux minutes 0-29 puis remonte à PROBATION EN SERVICE (4.5) aux minutes 30-59 de chaque heure ; ModuleSousEnService ouvre alors puis ferme son issue module-591, ce qui garantit au moins un appel issues-API 200 par heure (increase[1h] > 0, fenêtre ≥ cadence)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -20446,6 +20446,82 @@
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
     },
     "remontee": "1h"
+   }
+  },
+  {
+   "numero": 591,
+   "module": "Canari déterministe de verite-issues (témoin #582 : descend sous EN SERVICE puis y remonte chaque heure, ne se pousse jamais)",
+   "depot": "maison (nomad/jobs/canari-verite-issues.nomad.hcl, image officielle python:3.12-slim figée par empreinte) ; patron du témoin de la fiche 55",
+   "decision": "décidé",
+   "decide_par": "Choix technique de mesure (charte des statuts, [F-04] ; [R-32], [D-37]) : le 5c du module 582 n'était lisible qu'au hasard des changements d'état des autres modules ; ce témoin le rend déterministe. Aucune décision produit.",
+   "cle_sonde": "canari-verite-issues",
+   "type": "garde",
+   "objectif": "Chaque heure, le témoin est calculé sous EN SERVICE une demi-heure (minutes 0-29) puis à PROBATION EN SERVICE l'autre demi-heure (minutes 30-59), de sorte qu'alertmanager-to-github ouvre puis ferme son issue module-591 : au moins un appel issues-API 200 vu dans l'heure, 0 appel GitHub en échec.",
+   "sli_requete": "Prometheus de la tour : sum(increase(github_api_requests_total{job=\"verite-issues\",api=\"issues\",status=\"200\"}[1h])) > 0 — part du travail de verite-issues déclenchée par ce témoin ; la jauge empire_canari_verite_issues_en_service (0 aux minutes 0-29, 1 aux minutes 30-59) fait osciller le niveau 591 sous puis à EN SERVICE, l'alerte ModuleSousEnService ouvre puis ferme l'issue module-591 (PATCH 200 à chaque bout)",
+   "slo_seuil": "au moins 1 appel issues-API 200 vu par heure (le témoin descend puis remonte), 0 appel GitHub en échec",
+   "fenetre": "1 h glissante",
+   "verificateur": "Prometheus de la tour (lit /metrics de canari-verite-issues, l'alerte ModuleSousEnService et les compteurs d'alertmanager-to-github), lu par Gatus slo-verite-issues et canari-verite-issues ; les issues elles-mêmes, lues sur GitHub",
+   "canari": "l'issue module-591 ouverte par ModuleSousEnService quand le témoin descend sous EN SERVICE, fermée quand il y remonte (sonde canari-verite-issues) ; prouve de bout en bout la chaîne alerte -> Alertmanager -> alertmanager-to-github -> issue GitHub",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-verite-issues",
+   "raison_d_etre": "Rendre lisible en continu le canari du module 582 (alertmanager-to-github), qui n'ouvrait une issue qu'au hasard des changements d'état d'un autre module ; aux heures calmes le 5c retombait à 0 et le module oscillait 5<->4.5 sans rien de cassé (illisibilité, pas panne).",
+   "mission": "Le témoin fait X = il descend sous EN SERVICE puis y remonte chaque heure pour qu'alertmanager-to-github ouvre puis ferme une issue, garantissant au module 582 au moins un appel issues-API 200 par heure à mesurer.",
+   "question_live": "L'issue module-591 a-t-elle été ouverte (témoin descendu) puis fermée (témoin remonté) dans la dernière heure, au moins un appel issues-API 200 vu ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "job Nomad canari-verite-issues (tour), Prometheus de la tour (empire:module:niveau du 591, alerte ModuleSousEnService), Alertmanager de la tour (récepteur issues-github), alertmanager-to-github (job verite-issues, module 582)",
+   "sonde_canari": "canari-verite-issues",
+   "session": "charte",
+   "preuve": {
+    "installe": {
+     "nomad": "canari-verite-issues"
+    },
+    "demarre": {
+     "nomad": "canari-verite-issues",
+     "groupe": "canari"
+    },
+    "repond": {
+     "promql": "count(up{job=\"canari-verite-issues\"} == 1)",
+     "source": "count(up{job=\"canari-verite-issues\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "verite-issues",
+       "verite-issues-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(empire_canari_verite_issues_en_service == 1)",
+     "source": "count(empire_canari_verite_issues_en_service)",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "témoin déterministe qui fait franchir EN SERVICE à un module de la charte pour exercer de bout en bout l'ouverture et la fermeture d'une issue GitHub par un récepteur d'alertes (dead man's switch interne)",
+    "concurrents": [
+     {
+      "module": "Healthchecks",
+      "depot": "healthchecks/healthchecks",
+      "etoiles": "≈10 400 (lu le 01/01/2027)",
+      "version": "v4.2 (2026-04-28)"
+     },
+     {
+      "module": "Cloudprober",
+      "depot": "cloudprober/cloudprober",
+      "etoiles": "≈1 400 (lu le 01/01/2027)",
+      "version": "v0.13.7"
+     },
+     {
+      "module": "blackbox_exporter",
+      "depot": "prometheus/blackbox_exporter",
+      "etoiles": "≈5 000 (lu le 01/01/2027)",
+      "version": "0.30.0 (figée, rôle verite)"
+     }
+    ],
+    "raison": "Aucun outil du marché ne sait faire franchir EN SERVICE (empire:module:niveau) à un module de la charte ni exercer l'ouverture/fermeture d'issue d'alertmanager-to-github : Healthchecks et Cloudprober sondent des URL ou des crons, blackbox_exporter sonde des points HTTP/TCP, aucun ne parle la langue des preuves de la charte (docs/SLO_MODULES.json). Le seul patron qui convient est le témoin maison déjà en service (fiche 55, battements, job gatus-fonctions), calqué ici. Figures lues le 01/01/2027, approximatives."
    }
   }
  ],
