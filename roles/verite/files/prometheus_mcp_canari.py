@@ -16,6 +16,10 @@ PromQL faux) que le serveur rejette A RAISON comptait alors comme une panne du s
 serveur MCP interroge le Prometheus de la tour (la seule source des mesures) et rend le nombre de cibles vues ; le
 canari mesure donc le chemin MCP->Prometheus lui-meme, pas les fautes des appelants.
 
+Reprise bornee (02/01, issue 723) : quand Nomad remplace le serveur, il est injoignable une a deux minutes. Une connexion
+refusee ou coupee est donc retentee (ESSAIS fois, toutes les PAUSE_S secondes) avant de dire rouge. Une reponse du
+serveur, meme mauvaise (statut HTTP d'erreur, outil en erreur, mesure vide), n'est jamais retentee : rouge tout de suite.
+
 La logique de VERIFICATION (mesure_ok, _evenement_sse) n'utilise que la bibliotheque standard : testable hors ligne,
 sans serveur MCP (tests/test_prometheus_mcp_canari.py). Le module n'importe aucun paquet tiers : le test rouge/vert
 tourne partout.
@@ -25,11 +29,15 @@ import math
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 
 MCP_URL = "http://100.64.0.2:8021/mcp"   # serveur MCP Prometheus (job prometheus-mcp), adresse du maillage de la tour
 REQUETE = "count(up)"                     # vraie requete : nombre de cibles vues par Prometheus (>= 1 s'il scrape)
 PROTO = "2025-06-18"                       # version du protocole MCP (transport Streamable HTTP)
+ESSAIS = 13                               # 12 pauses de 10 s : 2 min, la plus longue coupure lue le 02/01 tient dedans
+PAUSE_S = 10
 RE_MESURE = re.compile(r"=>\s*(\S+)\s*@")  # rendu texte de l'outil query : « {labels} => <valeur> @[horodatage] »
 
 
@@ -135,6 +143,22 @@ def appelle_query(url, requete, timeout=25):
     raise RuntimeError("reponse query sans contenu texte")
 
 
+def appelle_avec_reprise(url, requete):
+    """appelle_query, retente seulement quand le serveur est injoignable (connexion refusee, coupee ou sans reponse).
+
+    HTTPError herite de OSError : elle est relancee d'abord, parce qu'un serveur qui repond une erreur n'est pas absent."""
+    for essai in range(1, ESSAIS + 1):
+        try:
+            return appelle_query(url, requete)
+        except urllib.error.HTTPError:
+            raise
+        except OSError as e:
+            if essai == ESSAIS:
+                raise
+            print("essai %d sur %d : serveur injoignable (%s), reprise dans %d s" % (essai, ESSAIS, e, PAUSE_S))
+            time.sleep(PAUSE_S)
+
+
 def main():
     url = os.environ.get("MCP_URL", MCP_URL)
     requete = os.environ.get("MCP_REQUETE", REQUETE)
@@ -142,7 +166,7 @@ def main():
     cle = os.environ.get("GATUS_CLE", "modules_canari-prometheus-mcp")
     token = os.environ.get("GATUS_TOKEN", "")
     try:
-        texte = appelle_query(url, requete)
+        texte = appelle_avec_reprise(url, requete)
         ok, raison = mesure_ok(texte)
     except Exception as e:  # noqa: BLE001 - toute panne (reseau, protocole MCP, outil) = sonde rouge, avec la raison
         ok, raison = False, "%s-%s" % (type(e).__name__, str(e)[:60])
