@@ -54,6 +54,9 @@ job "honcho-mcp-image" {
 
     task "image" {
       driver = "raw_exec"
+      env {
+        HOME = "${NOMAD_TASK_DIR}"
+      }
       # Compte qui pilote déjà Docker sur la tour (ansible-pull, rôles graphiti_tour et langfuse_tour, backstage-image).
       user = "godadmin"
 
