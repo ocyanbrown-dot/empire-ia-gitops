@@ -1079,6 +1079,10 @@
     - name: Auto-subtitle, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/autosub_canari_jeton.yml
 
+    # Module 229 serveur MCP Instagram : contexte de build de l'image maison dans sa variable Nomad (taches/instagram_mcp_image.yml).
+    - name: Instagram MCP, contexte de build de l'image maison dans sa variable Nomad
+      ansible.builtin.import_tasks: taches/instagram_mcp_image.yml
+
     # Rééquilibreur : script de décision dans sa variable Nomad (taches/reequilibreur_jeton.yml). Re-place les allocs
     # que spread ne peut pas atteindre (manque natif de Nomad) via le geste officiel `nomad alloc stop`. Mode observation.
     - name: Rééquilibreur, script de décision rangé dans la variable Nomad du job

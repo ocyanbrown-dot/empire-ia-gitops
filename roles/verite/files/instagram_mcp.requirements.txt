@@ -1,0 +1,3 @@
+# SDK MCP OFFICIEL (modelcontextprotocol/python-sdk), transport Streamable HTTP inclus. Géré par Renovate (pypi).
+# renovate: datasource=pypi depName=mcp
+mcp>=1.6,<2

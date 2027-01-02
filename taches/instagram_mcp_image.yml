@@ -1,0 +1,40 @@
+---
+# Module 229 serveur MCP Instagram : contexte de build de l'image maison (Dockerfile, requirements.txt,
+# instagram_mcp_serveur.py) rangé dans la variable Nomad « nomad/jobs/instagram-mcp-image » que seul le job de build lit.
+# Le gabarit d'un job ne lit aucun fichier de l'hôte (hashicorp/nomad #11902) ; la source reste DRY dans
+# roles/verite/files. Importé par le play « Jobs Nomad » (VPS) avant le plan des jobs. Posé seulement s'il a changé.
+# Aucun secret : ce sont des fichiers de build publics du dépôt.
+- name: Instagram MCP, variable Nomad actuelle du contexte de build (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/instagram-mcp-image"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: instagram_mcp_image_var
+  failed_when: false
+  tags: [instagram_mcp_image]
+
+- name: Instagram MCP, contexte de build posé seulement s'il a changé (Dockerfile + requirements + serveur)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/instagram-mcp-image"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/instagram-mcp-image
+      Items: "{{ instagram_mcp_image_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    instagram_mcp_image_items:
+      Dockerfile: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/instagram_mcp.Dockerfile') }}"
+      requirements: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/instagram_mcp.requirements.txt') }}"
+      serveur_py: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/instagram_mcp_serveur.py') }}"
+  delegate_to: localhost
+  register: instagram_mcp_image_pose
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (instagram_mcp_image_var.json | default({}, true)).Items | default({}) != instagram_mcp_image_items
+  tags: [instagram_mcp_image]
