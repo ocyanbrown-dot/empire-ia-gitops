@@ -35,7 +35,7 @@ job "shopify-mcp" {
 
   group "mcp" {
     # DORMANT : 0 tant que les cles Shopify ne sont pas dans OpenBao (voir l'entete). Passer a 1 a la bascule.
-    count = 0
+    count = 1
 
     # contrainte : image du registre local 127.0.0.1:5000 (tour seulement, comme honcho) et OpenBao sur le maillage de la tour ; le plafond VPS 55 % l'ecarterait de toute facon ([F-18]).
     constraint {
