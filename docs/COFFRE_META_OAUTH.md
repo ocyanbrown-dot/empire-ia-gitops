@@ -36,6 +36,16 @@ env -u NOMAD_TOKEN nomad job run nomad/brouillons/openbao-administration.nomad.h
 env -u NOMAD_TOKEN nomad alloc logs -job openbao-administration   # attendu : ROLE_COFFRE_WEB_APPLIQUE
 env -u NOMAD_TOKEN nomad job stop -purge openbao-administration    # ranger
 ```
+**Fait le 02/01.** Le rôle a été appliqué sur le vault vivant via le one-shot ci-dessus et prouvé : la page
+coffre-web est passée de « coffre injoignable (HTTP 400) » à « pas encore pose » (elle obtient un jeton
+`depot-cles` et lit/écrit `secret/data/fournisseurs/*`) ; `bao read auth/jwt-nomad/role/coffre-web` confirme
+`bound_claims=map[nomad_job_id:coffre-web]`, `role_type=jwt`, `token_policies=[depot-cles]`. Le one-shot reste
+utile pour le DR ou un re-bootstrap.
+
+Correctif 02/01 du one-shot : il passait `bound_claims` en argument CLI (`bound_claims='{...}'`), reçu comme une
+chaîne → OpenBao 500 (« expected type map[string]interface {} »). Il passe désormais le corps en JSON par stdin
+(`bao write <path> -`), qui type `bound_claims` comme une vraie map.
+
 Tant que le rôle n'existe pas, la page **sert quand même** ; seule l'écriture échoue proprement (rien perdu).
 Réversible : `bao delete auth/jwt-nomad/role/coffre-web`.
 
@@ -66,8 +76,25 @@ simple à la plus lourde :
 - **(b) vhost Caddy public sur le VPS** — ajouter un sous-domaine (DNS « nuage gris », cf. README) qui reverse-proxie
   vers `http://100.64.0.2:8277` par le maillage. `redirect_uri` = `https://<sous-domaine>/callback`. Réutilise le Caddy
   existant mais demande un enregistrement DNS + une route.
-- **(c) Cloudflare Access / tunnel** — recommandé pour la sécurité (identité = Ocyan devant la page), mais aucun
-  tunnel Cloudflare n'est aujourd'hui en service : à créer si c'est la voie choisie.
+- **(c) Cloudflare Access + tunnel `empire-mcp`** — **voie recommandée** (identité = Ocyan devant la page). Le
+  tunnel Cloudflare `empire-mcp` (module 7 ; id `6051b5de-87bb-4ad4-81df-26e782373f37` ; géré **à distance** —
+  source `cloudflare`, 4 connexions saines au 02/01) EST en service et sert déjà `mcp.n4yc0.digital` derrière
+  l'app Access « MCP Duet ». Réutiliser CE tunnel pour coffre-web, **sans** en bâtir un neuf. Geste (tableau de
+  bord Zero Trust / API Cloudflare ; **hors GitOps** car ce tunnel est géré à distance) :
+  1. **DNS** : CNAME `coffre.n4yc0.digital` → `6051b5de-87bb-4ad4-81df-26e782373f37.cfargotunnel.com`, **proxied**.
+  2. **Ingress** du tunnel : ajouter, AVANT la règle attrape-tout `http_status:404`, `coffre.n4yc0.digital` →
+     `http://100.64.0.2:8277` (le tunnel atteint la tour par le maillage).
+  3. **Access** : une application self-hosted sur `coffre.n4yc0.digital`, politique **Allow** restreinte à
+     l'e-mail d'Ocyan (Managed OAuth / One-time PIN), comme « MCP Duet ». **Sans cette app Access, ne pas
+     exposer** : c'est une page liée aux secrets.
+  4. **URL publique** : `https://coffre.n4yc0.digital/`. **redirect_uri OAuth Meta** (étape 2) :
+     `https://coffre.n4yc0.digital/callback` (au caractère près).
+
+  Ce geste d'exposition n'a **pas** été fait par l'agent-chantier : exposition publique d'une page liée aux
+  secrets = décision/geste lead ou Ocyan, et l'Access ne peut être garanti en GitOps puisque ce tunnel est géré
+  à distance. Une fois l'app Access en place, ajouter la sonde Gatus `coffre-web-public` (refus d'un appel public
+  sans OAuth) sur le modèle de `mcp-duet-public` (slo/cloudflare.yaml, module 7), pour garder l'exposition sous
+  preuve.
 
 Une fois l'URL choisie, la déposer dans la variable Nomad (hors dépôt, jamais commitée) :
 ```
@@ -87,5 +114,8 @@ env -u NOMAD_TOKEN nomad var put nomad/jobs/coffre-web public_url="https://…"
 
 ## Vérifier sans rien afficher
 Ce qui est posé (NOMS seulement) se lit par la page d'accueil, ou par le wizard SSH. Le chemin d'écriture
-`secret/data/fournisseurs/instagram-meta/*` (policy `depot-cles`) est prouvé vivant : voir la PR (témoin bidon écrit
-puis effacé). Aucun module ne lit encore ces clés, donc aucune urgence.
+`secret/data/fournisseurs/instagram-meta/*` (policy `depot-cles`) est prouvé joignable : après l'application du
+rôle le 02/01, la page est passée de « coffre injoignable (HTTP 400) » à « pas encore pose » (jeton `depot-cles`
+obtenu, lecture du chemin OK) et `bao read` confirme `token_policies=[depot-cles]` (create/update/read sur
+`secret/data/fournisseurs/*`). Aucun témoin n'a été écrit dans le coffre (zéro donnée parasite). Aucun module ne
+lit encore ces clés, donc aucune urgence.
