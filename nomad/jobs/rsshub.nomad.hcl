@@ -50,6 +50,42 @@ job "rsshub" {
       }
     }
 
+    # Mise à l'échelle horizontale pilotée par l'Autoscaler officiel (module 228, hashicorp/nomad-autoscaler, job
+    # "autoscaler") : ce bloc est la PREMIÈRE vraie cible de l'Autoscaler — jusqu'ici il ne pilotait que son propre canari
+    # (aucun workload réel). L'Autoscaler lit ce bloc et fait varier le NOMBRE de copies de RSSHub selon sa charge CPU
+    # réelle, mesurée dans le Prometheus de la tour (APM "prometheus" du job autoscaler, http://100.64.0.2:9095).
+    # Pourquoi RSSHub est la bonne cible (FOCUS point 3, « partout où l'eau peut aller elle y va », #1118) :
+    #   - SANS ÉTAT (CACHE_TYPE=memory) : une copie de plus est sûre, rien à répliquer ni à perdre ;
+    #   - déjà any-to-any : le service annonce ${meta.maillage_ip}, donc nomadService "rsshub" renvoie TOUTE copie saine,
+    #     où qu'elle soit posée — les consommateurs (rsshub-flux, Horizon #336) la joignent sans rien changer ;
+    #   - port http STATIQUE (1200, réseau hôte) : deux copies ne peuvent pas tenir sur la même machine, donc spread
+    #     POSE OBLIGATOIREMENT la 2e copie sur un AUTRE nœud, le moins chargé (un portable oisif), jamais le VPS
+    #     (contrainte node.class != leger). C'est littéralement « le nœud oisif absorbe la charge » : sous charge l'eau
+    #     monte sur une machine libre, au repos elle redescend.
+    # min 1 / max 2 : rayon d'action minimal (au plus UNE copie de plus) et réversible (retour à 1 dès que la charge tombe).
+    scaling {
+      enabled = true
+      min     = 1
+      max     = 2
+
+      policy {
+        evaluation_interval = "1m"
+        cooldown            = "2m"
+
+        check "charge_cpu" {
+          source = "prometheus"
+          # Part de CPU réellement consommée par les copies de RSSHub rapportée à leur réservation (même forme que le
+          # canari 228, canari-autoscaler.nomad.hcl). Soutenue au-dessus de la cible -> l'Autoscaler ajoute une copie
+          # (que spread pose sur un nœud libre) ; revenue au repos -> il revient à 1 après le refroidissement.
+          query = "100 * sum(nomad_client_allocs_cpu_total_ticks{exported_job=\"rsshub\"}) / sum(nomad_client_allocs_cpu_allocated{exported_job=\"rsshub\"})"
+
+          strategy "target-value" {
+            target = 65
+          }
+        }
+      }
+    }
+
     service {
       name     = "rsshub"
       provider = "nomad"
