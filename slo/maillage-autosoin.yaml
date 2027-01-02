@@ -1,0 +1,33 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 590 (auto-soin du maillage, actionneur MAPE-K Execute).
+# Travail (pas la simple liveness) : le veilleur d'auto-soin (job Nomad system maillage-autosoin) relève sur CHAQUE nœud
+# Linux si son lien de maillage est sain (empire_maillage_autosoin_lien = 1 quand le nœud joint au moins un pair distinct
+# du maillage) et le re-up localement s'il tombe. L'objectif mesure la part du temps où le lien du nœud le PIRE reste
+# sain : min() sur tous les nœuds, moyenné sur la fenêtre. Sonde absente = aucune série = objectif ILLISIBLE
+# (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: maillage-autosoin
+labels:
+  proprietaire: ocyan
+slos:
+  - name: maillage-autosoin-lien
+    objective: 99.0
+    description: >-
+      Part des fenêtres où le lien de maillage de chaque nœud Linux reste sain, relevé par le veilleur d'auto-soin
+      (empire_maillage_autosoin_lien) ; erreur = part du temps où au moins un nœud a son lien tombé.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(empire_maillage_autosoin_lien))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetMaillageAutosoin
+      labels:
+        objectif: maillage-autosoin
+      annotations:
+        summary: 'SLO auto-soin du maillage : au moins un nœud a son lien de maillage tombé et le veilleur ne le rétablit pas, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

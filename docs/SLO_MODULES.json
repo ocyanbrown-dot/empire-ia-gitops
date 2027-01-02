@@ -20378,6 +20378,79 @@
     ],
     "raison": "restic est déjà l'outil officiel choisi et EN SERVICE pour la copie VPS (#268). Réutiliser le MÊME binaire, la même clé et le même mot de passe pour une 2e destination (un portable) donne la sauvegarde any-to-any sans nouvel outil ni nouveau secret, avec déduplication, chiffrement et relecture prouvée, et un battement Gatus indépendant. [D-26] : à égalité, l'incumbent gagne ; aucun concurrent n'apporte de gain pour ce besoin précis (copie chiffrée, déduplicée et vérifiée vers un autre nœud de la flotte). Étoiles et versions lues le 01/01/2027."
    }
+  },
+  {
+   "numero": 602,
+   "module": "auto-soin du maillage (veilleur de lien)",
+   "depot": "tailscale/tailscale + hashicorp/nomad (job system, CLI officiel tailscale ; aucun code maison hors script shell inline du job)",
+   "decision": "décidé",
+   "cle_sonde": "maillage-autosoin",
+   "type": "cadencé",
+   "objectif": "sur chaque nœud Linux, garder le lien de maillage sain : le relever toutes les 300 s et le re-up localement s'il tombe.",
+   "sli_requete": "part des fenêtres où le lien de maillage de chaque nœud reste sain, relevé par le veilleur d'auto-soin (empire_maillage_autosoin_lien = 1 quand le nœud joint un pair distinct du maillage) ; min() sur tous les nœuds, objectif de Sloth maillage-autosoin/maillage-autosoin-lien.",
+   "slo_seuil": "99 % du temps, aucun nœud avec son lien de maillage tombé",
+   "fenetre": "fenêtres de Sloth (5 min à 30 jours), remontée 1 h",
+   "verificateur": "Prometheus (métrique textfile empire_maillage_autosoin_lien exposée par node_exporter sur chaque nœud), objectif de Sloth maillage-autosoin-lien",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-maillage-autosoin",
+   "raison_d_etre": "La détection des chutes du maillage existe (slo/tailscale.yaml, slo/wireguard.yaml, slo/maillage.yaml) mais aucun actionneur local ne rétablit le lien ni ne le mesure par nœud : un nœud hors maillage sort du rééquilibrage (candidat_present) et ne reçoit plus d'agents. Ce module est l'Execute de la boucle MAPE-K pour la résilience réseau.",
+   "mission": "Le veilleur d'auto-soin fait X = sur chaque nœud Linux, il relève si le lien de maillage est sain et, s'il est tombé, le re-up localement de façon idempotente (réutilise l'état authentifié, sans clé en clair).",
+   "question_live": "En ce moment, chaque nœud Linux du maillage a-t-il son lien sain (joint un pair distinct), et le veilleur le rétablit-il quand il tombe ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "client Tailscale de chaque nœud (état déjà authentifié), Headscale sur le VPS (serveur du maillage), node_exporter (collecteur textfile), Nomad (placement du job system), Sloth/Prometheus (objectif)",
+   "sonde_canari": "",
+   "comparaison_marche": {
+    "categorie": "auto-soin (chien de garde) du lien d'un maillage overlay : re-up local idempotent + preuve par nœud",
+    "raison": "On garde le maillage incumbent (Headscale + client Tailscale officiel) et on ajoute un veilleur placé par Nomad sur chaque nœud, qui re-up réellement le lien (pas un simple redémarrage de démon) et publie une preuve lisible par nœud pour la charte. Les alternatives ne couvrent qu'une partie : Tailscale seul reconnecte parfois mais sans garantie ni mesure par nœud ; un Restart systemd relance le démon sans re-login ni preuve ; un watchdog générique surveille un process, pas la santé du lien. Zéro maison (CLI officiel + Nomad), idempotent et non destructeur, VPS et EliteBook WSL2 compris. Étoiles relevées en approximation.",
+    "concurrents": [
+     {
+      "module": "tailscale (reconnexion intégrée, sans veilleur ni preuve par nœud)",
+      "depot": "tailscale/tailscale",
+      "etoiles": "≈20000",
+      "version": "1.x"
+     },
+     {
+      "module": "systemd Restart=always sur tailscaled (relance le démon, sans re-login ni preuve par nœud)",
+      "depot": "systemd/systemd",
+      "etoiles": "≈13000",
+      "version": "255"
+     },
+     {
+      "module": "monit (watchdog de process générique, pas la santé du lien maillage)",
+      "depot": "tildeslash/monit",
+      "etoiles": "≈3000",
+      "version": "5.x"
+     }
+    ]
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "demarre": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "repond": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "maillage-autosoin",
+       "maillage-autosoin-lien"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   }
   }
  ],
  "condition_mission": "Ocyan 17/12 14:20 : raison d'être et mission claires, question « fait-il X en ce moment même ? » répondue OUI/NON par le SLO. Sans mission : au plus RÉPOND.",

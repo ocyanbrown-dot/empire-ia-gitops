@@ -73,7 +73,7 @@ verite_slo:
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor, docker, osquery,
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
-   hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
+   hermes-sessions-export, onwatch, hermes-webapp, maillage, maillage-autosoin, backstage, appels-repetes, route-naturelle,
    bertopic-groupes, conftest, battements, sondes-corps, openbao, repartiteur, healthchecks,
    graphiti, gitleaks, trivy, semgrep, falco, crowdsec, wireguard, aide, renovate, atop, etckeeper, models-dev, molecule, restic, uv,
    ansible-core, ansible-lint, lychee, verite-issues, nomad-decouverte, glm-flash, garde-glm, budget-bascule, tailscale, eda, cloudflare,
