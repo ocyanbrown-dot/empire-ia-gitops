@@ -18,6 +18,7 @@ officiel de Prefect (prefect_flow_runs_terminal_total{flow_name="appels-repetes"
 appels-repetes (slo/appels-repetes.yaml) : une source illisible fait échouer le flux.
 
   appels_repetes.py            rapport -> ~/empire-ia/etat/appels_repetes.json et .txt ; sonde Gatus reel-appels-repetes
+                               générations déjà lues -> ~/empire-ia/etat/appels_repetes_generations.json (#728)
   appels_repetes.py --tester   essais sans réseau ; imprime REPETES_OK
 """
 import base64
@@ -48,6 +49,9 @@ LANGFUSE = os.environ.get("LANGFUSE_VPS", "http://127.0.0.1:13100")  # Langfuse 
 CLES = os.path.join(HOME, ".config/empire/passage-langfuse.env")      # clés du projet, écrites par le rôle passage_litellm
 PAGES_MAX = 200       # en pages pleines : au plus PAGES_MAX * PAGE générations lues
 PAGE, PAGE_MIN = 250, 125  # 422 de Langfuse = ClickHouse à court de mémoire : page coupée en deux, jusqu'à PAGE_MIN
+CHAMPS = "core,basic,io,model"  # groupes de champs demandés à l'API Observations v2
+RELECTURE = 6 * 3600  # une génération arrive dans Langfuse après son début : les 6 dernières heures sont relues
+TRANCHE = 86400       # lecture gardée jour par jour : un passage coupé reprend à la dernière tranche finie
 NOM_FLUX = "appels-repetes"  # déploiement « appels-repetes » de templates/prefect.yaml.j2 (file vps, 30 min)
 
 
@@ -149,10 +153,53 @@ def iso(t):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
-def langfuse():
-    """-> (liste de candidats, cause d'échec ou None), sur 7 jours. Lecture seule."""
-    now = time.time()
-    obs, cause = generations(iso(now - JOURS * 86400), iso(now), "core,basic,io,model", garder=alleger)
+def lire_cache(chemin):
+    """-> (instant jusqu'où Langfuse est lu, générations allégées). Absent ou illisible = (0, []) : tout est relu."""
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            d = json.load(f)
+        return float(d["lu_jusqua"]), [o for o in d["generations"] if isinstance(o, dict)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0.0, []
+
+
+def ecrire_cache(chemin, lu_jusqua, gardees):
+    """Écriture entière ou rien (os.replace), lisible par son propriétaire seulement : les extraits viennent des traces."""
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    provisoire = chemin + ".tmp"
+    with open(os.open(provisoire, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump({"lu_jusqua": lu_jusqua, "generations": gardees}, f, ensure_ascii=False)
+    os.replace(provisoire, chemin)
+
+
+def generations_gardees(maintenant, chemin):
+    """-> (générations allégées de 7 jours, cause ou None), en ne lisant que ce qui manque au cache (issue #728).
+    Relire 7 jours à chaque passage tenait la seule place du worker du VPS 10 à 30 min. Ce qui commence après le point
+    de reprise est retiré du cache puis relu : rien n'est compté deux fois."""
+    plus_vieux = maintenant - JOURS * 86400
+    lu_jusqua, gardees = lire_cache(chemin)
+    debut = max(plus_vieux, min(lu_jusqua, maintenant) - RELECTURE)
+    de, a = iso(plus_vieux)[:19], iso(debut)[:19]
+    gardees = [o for o in gardees if de <= str(o.get("startTime") or o.get("start_time") or "")[:19] < a]
+    while debut < maintenant:
+        fin = min(debut + TRANCHE, maintenant)
+        lues, cause = generations(iso(debut), iso(fin), CHAMPS, garder=alleger)
+        gardees += lues
+        if cause:
+            return gardees, cause
+        ecrire_cache(chemin, fin, gardees)
+        debut = fin
+    return gardees, None
+
+
+def langfuse(cache=None):
+    """-> (liste de candidats, cause d'échec ou None), sur 7 jours. Lecture seule de Langfuse ; cache = fichier des
+    générations déjà lues, sans lui les 7 jours sont relus."""
+    now = int(time.time())
+    if cache:
+        obs, cause = generations_gardees(now, cache)
+    else:
+        obs, cause = generations(iso(now - JOURS * 86400), iso(now), CHAMPS, garder=alleger)
     return grouper(obs), cause
 
 
@@ -235,7 +282,7 @@ def lire_porte():
 
 def executer():
     """-> (code, relevé). Lit Langfuse et la porte, écrit le rapport, pousse la sonde Gatus si son pointeur est là."""
-    lf, cause_lf = langfuse()
+    lf, cause_lf = langfuse(SORTIE + "_generations.json")
     lignes, cause_p = lire_porte()
     po = porte(lignes, time.time())
     res = {"jours": JOURS, "date": time.strftime("%Y-%m-%dT%H:%M:%S"), "langfuse": lf, "porte": po,
