@@ -1,8 +1,11 @@
 # Géré par GitOps (rôle holmes_garde). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
 # Configuration officielle de HolmesGPT (~/.holmes/config.yaml, config.example.yaml du dépôt robusta-dev/holmesgpt).
-# Aucun secret : le proxy LiteLLM du VPS n'a pas de clé et ne garde aucune clé de GLM.
+# Aucun secret dans ce fichier : l'auth (jeton OAuth de l'abonnement Claude dans Authorization + clé du proxy dans
+# x-litellm-api-key) arrive par la variable d'environnement EXTRA_HEADERS au lancement (fichier 0600 hors Git). Ici api_key
+# n'est qu'un marqueur : le fournisseur anthropic de LiteLLM le pose en x-api-key, que le passage direct du proxy ignore.
 model: "{{ holmes_garde_modele }}"
-api_key: "proxy-passage-sans-cle"
+api_base: "{{ holmes_garde_api_base }}"
+api_key: "proxy-passage"
 alertmanager_url: "{{ holmes_garde_alertmanager_url }}"
 toolsets:
   prometheus/metrics:

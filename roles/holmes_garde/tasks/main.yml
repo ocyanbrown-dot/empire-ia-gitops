@@ -1,6 +1,6 @@
 ---
 # HolmesGPT (issue #49, couche 3 de l'anti-glissement, Ocyan 17/12 17:15) : une vraie alerte d'Alertmanager analysée par
-# GLM flash via le proxy LiteLLM du VPS, résultat dans etat/garde_derive_holmes.txt. Utilisateur seulement, aucun sudo.
+# l'abonnement Claude via le proxy LiteLLM du VPS, résultat dans etat/garde_derive_holmes.txt. Utilisateur seulement, aucun sudo.
 # Focus : point 6 (le module est prouvé sur une vraie alerte). molecule-notest : la machine du CI n'a ni la tour, ni le proxy.
 
 - name: Dossier de la configuration de HolmesGPT
@@ -9,11 +9,49 @@
     state: directory
     mode: "0700"
 
-- name: Configuration officielle de HolmesGPT (modèle GLM flash par le proxy, Alertmanager et Prometheus de la tour)
+- name: Configuration officielle de HolmesGPT (modèle Claude par le proxy, Alertmanager et Prometheus de la tour)
   ansible.builtin.template:
     src: config.yaml.j2
     dest: "{{ holmes_garde_dossier }}/config.yaml"
     mode: "0600"
+
+# --- Auth de l'abonnement Claude pour le passage par le proxy (jamais dans Git, jamais sur la ligne de commande) ---
+# Le jeton OAuth (rafraîchi par Claude Code sur le VPS) et la clé maîtresse du proxy sont lus à CHAQUE passage et posés
+# dans un fichier EXTRA_HEADERS 0600 ; HolmesGPT (holmes/core/llm.py, variable EXTRA_HEADERS) le passe tel quel à
+# litellm.completion(extra_headers=...). Authorization porte le jeton (que le proxy relaie à Anthropic avec l'en-tête
+# bêta OAuth), x-litellm-api-key authentifie l'appelant auprès du proxy. Prouvé le 02/01 : HolmesGPT rend un diagnostic.
+- name: Jeton OAuth de l'abonnement Claude lu (jamais affiché)
+  ansible.builtin.slurp:
+    src: "{{ holmes_garde_creds_claude }}"
+  register: holmes_garde_creds_lu
+  failed_when: false
+  no_log: true
+
+- name: Clé maîtresse du proxy LiteLLM lue (jamais affichée)
+  ansible.builtin.slurp:
+    src: "{{ holmes_garde_proxy_env }}"
+  register: holmes_garde_proxy_lu
+  failed_when: false
+  no_log: true
+
+- name: Auth de l'abonnement Claude assemblée (jeton + clé du proxy)
+  ansible.builtin.set_fact:
+    holmes_garde_oauth: "{{ (holmes_garde_creds_lu.content | b64decode | from_json).claudeAiOauth.accessToken | default('') if holmes_garde_creds_lu.content is defined else '' }}"
+    holmes_garde_proxy_cle: "{{ ((holmes_garde_proxy_lu.content | b64decode) | regex_findall('(?m)^LITELLM_MASTER_KEY=(.*)$') | first | default('')) if holmes_garde_proxy_lu.content is defined else '' }}"
+  no_log: true
+
+- name: Auth prête ? (sinon aucun appel n'est lancé sans jeton, et le canari le dit)
+  ansible.builtin.set_fact:
+    holmes_garde_auth_prete: "{{ (holmes_garde_oauth | length) > 0 and (holmes_garde_proxy_cle | length) > 0 }}"
+
+- name: Fichier EXTRA_HEADERS de l'abonnement Claude (0600, hors Git), réécrit à chaque passage avec le jeton frais
+  ansible.builtin.copy:
+    dest: "{{ holmes_garde_headers_env }}"
+    mode: "0600"
+    content: |
+      EXTRA_HEADERS={"Authorization":"Bearer {{ holmes_garde_oauth }}","x-litellm-api-key":"{{ holmes_garde_proxy_cle }}"}
+  no_log: true
+  when: holmes_garde_auth_prete | bool
 
 - name: Unité d'analyse d'une alerte
   ansible.builtin.template:
@@ -29,18 +67,11 @@
   changed_when: false
   tags: [molecule-notest]
 
-# --- Essai sur une vraie alerte : une seule fois, et jamais quand le quota de GLM (Ghost) est épuisé ---
+# --- Essai sur une vraie alerte : une seule fois par résultat, dès que l'auth de l'abonnement Claude est prête ---
 - name: Résultat d'une analyse déjà là ?
   ansible.builtin.stat:
     path: "{{ holmes_garde_resultat }}"
   register: holmes_garde_deja
-
-- name: Quota de la semaine de Ghost (GLM) lu
-  ansible.builtin.slurp:
-    src: "{{ holmes_garde_quota_ghost }}"
-  register: holmes_garde_quota
-  failed_when: false
-  when: not holmes_garde_deja.stat.exists or holmes_garde_deja.stat.size == 0
 
 - name: Alertes qui tirent en ce moment dans Alertmanager (par le tunnel)
   ansible.builtin.uri:
@@ -49,8 +80,8 @@
   register: holmes_garde_alertes
   failed_when: false
   when:
-    - holmes_garde_quota.content is defined
-    - not ((holmes_garde_quota.content | b64decode | from_json).epuise | default(true))
+    - holmes_garde_auth_prete | bool
+    - not holmes_garde_deja.stat.exists or holmes_garde_deja.stat.size == 0
   tags: [molecule-notest]
 
 - name: Alerte réelle choisie (la plus ancienne, hors Watchdog)
@@ -78,7 +109,7 @@
   ansible.builtin.debug:
     msg: >-
       {{ 'analyse déjà faite (' ~ holmes_garde_resultat ~ ')' if holmes_garde_deja.stat.exists and holmes_garde_deja.stat.size > 0
-         else 'quota de Ghost épuisé ou illisible, essai au premier passage après la remise à zéro'
+         else 'auth Claude pas prête (jeton OAuth ou clé du proxy absent), rien lancé'
            if holmes_garde_alertes.status is not defined
          else 'Alertmanager injoignable par le tunnel (statut ' ~ (holmes_garde_alertes.status | default('?')) ~ ')'
            if holmes_garde_alertes.status | default(0) != 200
@@ -86,18 +117,11 @@
   when: holmes_garde_alerte | default('') | length == 0
 
 # --- Canari : la VRAIE logique métier prouvée en continu (charte garde, preuve 5c + SLO holmesgpt) ---
-# Une vraie alerte d'Alertmanager (le Watchdog, toujours active) enquêtée à CHAQUE passage par GLM flash via le proxy
-# LiteLLM (jamais l'abonnement Claude). Le diagnostic produit (rc, taille, contenu) va au collecteur textfile de
-# node_exporter, que Prometheus lit (vérificateur indépendant). Configuration et CLI officielle seulement, aucun script
-# maison. Ne dépend pas d'une panne réelle : le Watchdog tire toujours, exprès. molecule-notest : le CI n'a ni la tour,
-# ni le proxy, ni l'image.
-- name: Quota de la semaine de Ghost (GLM) lu pour le canari
-  ansible.builtin.slurp:
-    src: "{{ holmes_garde_quota_ghost }}"
-  register: holmes_garde_canari_quota
-  failed_when: false
-
-- name: Canari — HolmesGPT enquête l'alerte témoin (diagnostic sur stdout, rc capturé)
+# Une vraie alerte d'Alertmanager (le Watchdog, toujours active) enquêtée à CHAQUE passage par l'abonnement Claude via le
+# proxy LiteLLM. Le diagnostic produit (rc, taille, contenu) va au collecteur textfile de node_exporter, que Prometheus
+# lit (vérificateur indépendant). Configuration et CLI officielle seulement, aucun script maison. Ne dépend pas d'une
+# panne réelle : le Watchdog tire toujours, exprès. molecule-notest : le CI n'a ni la tour, ni le proxy, ni l'image.
+- name: Canari — HolmesGPT enquête l'alerte témoin par l'abonnement Claude (diagnostic sur stdout, rc capturé)
   ansible.builtin.command:
     argv:
       - timeout
@@ -111,10 +135,8 @@
       - "{{ holmes_garde_cpus }}"
       - --memory
       - "{{ holmes_garde_memoire }}"
-      - -e
-      - "OPENAI_API_BASE={{ holmes_garde_api_base }}"
-      - -e
-      - OPENAI_API_KEY=proxy-passage-sans-cle
+      - --env-file
+      - "{{ holmes_garde_headers_env }}"
       - -v
       - "{{ holmes_garde_dossier }}/config.yaml:/etc/holmes/config.yaml:ro"
       - "{{ holmes_garde_image }}"
@@ -129,18 +151,24 @@
   register: holmes_garde_canari
   changed_when: false
   failed_when: false
-  when:
-    - holmes_garde_canari_quota.content is defined
-    - not ((holmes_garde_canari_quota.content | b64decode | from_json).epuise | default(true))
+  when: holmes_garde_auth_prete | bool
   tags: [molecule-notest]
+
+# Le canari se DÉCRIT : un vrai diagnostic (ok), une erreur de config/auth (PAS ok, même si rc 0 : HolmesGPT sort 0 sur
+# une config invalide), ou un plafond de l'abonnement Claude (429/overage — non-panne, signalé à part par …_quota).
+- name: Signaux du canari (vrai diagnostic vs erreur vs plafond de l'abonnement)
+  ansible.builtin.set_fact:
+    holmes_garde_canari_quota_sig: "{{ (holmes_garde_canari.stdout | default('') ~ (holmes_garde_canari.stderr | default(''))) is search('rate_limit|RateLimitError|overage|out_of_credits|429') }}"
+    holmes_garde_canari_erreur_sig: "{{ (holmes_garde_canari.stdout | default('')) is search('validation error|Invalid config|Extra inputs|Traceback|AuthenticationError|NotFoundError|No such option') }}"
 
 - name: Diagnostic du canari gardé en clair (sortie et erreur de HolmesGPT, pour inspection)
   ansible.builtin.copy:
     dest: "{{ holmes_garde_canari_resultat }}"
     content: |
       # Canari HolmesGPT — alerte témoin {{ holmes_garde_canari_alerte }} — {{ now().isoformat() }}
-      # rc={{ holmes_garde_canari.rc | default('(non lancé : quota de Ghost épuisé ou config absente)') }}
-      # Modèle : {{ holmes_garde_modele }} par le proxy LiteLLM ({{ holmes_garde_api_base }}) — jamais l'abonnement Claude.
+      # rc={{ holmes_garde_canari.rc | default('(non lancé : auth Claude absente)') }}
+      # Modèle : {{ holmes_garde_modele }} par l'abonnement Claude via le proxy LiteLLM ({{ holmes_garde_api_base }}).
+      # plafond de l'abonnement Claude atteint (429/overage) ? {{ holmes_garde_canari_quota_sig | default(false) }} — erreur de config/auth ? {{ holmes_garde_canari_erreur_sig | default(false) }}
       --- diagnostic (stdout) ---
       {{ holmes_garde_canari.stdout | default('') }}
       --- erreurs (stderr) ---
@@ -159,9 +187,12 @@
       # HELP empire_holmes_canari_octets Taille du diagnostic produit par HolmesGPT (octets ; > 0 = vraie sortie).
       # TYPE empire_holmes_canari_octets gauge
       empire_holmes_canari_octets {{ holmes_garde_canari.stdout | default('') | length }}
-      # HELP empire_holmes_canari_ok 1 = HolmesGPT a rendu un diagnostic non vide de l'alerte témoin (rc 0 et octets > 0).
+      # HELP empire_holmes_canari_ok 1 = HolmesGPT a rendu un VRAI diagnostic de l'alerte témoin (rc 0, octets > 0, et pas un message d'erreur de config/auth).
       # TYPE empire_holmes_canari_ok gauge
-      empire_holmes_canari_ok {{ 1 if (holmes_garde_canari.rc | default(1)) == 0 and (holmes_garde_canari.stdout | default('') | length) > 0 else 0 }}
+      empire_holmes_canari_ok {{ 1 if (holmes_garde_canari.rc | default(1)) == 0 and (holmes_garde_canari.stdout | default('') | length) > 0 and not (holmes_garde_canari_erreur_sig | default(false)) else 0 }}
+      # HELP empire_holmes_canari_quota 1 = l'appel a été refusé pour plafond de l'abonnement Claude (429/overage) ; non-panne du module, à distinguer d'un vrai échec.
+      # TYPE empire_holmes_canari_quota gauge
+      empire_holmes_canari_quota {{ 1 if (holmes_garde_canari_quota_sig | default(false)) else 0 }}
       # HELP empire_holmes_canari_horodatage Heure du dernier passage du canari (secondes Unix).
       # TYPE empire_holmes_canari_horodatage gauge
       empire_holmes_canari_horodatage {{ now().timestamp() | int }}

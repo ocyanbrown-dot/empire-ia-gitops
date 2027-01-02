@@ -1,15 +1,15 @@
-# Géré par GitOps (rôle holmes_garde). Une analyse par HolmesGPT de l'alerte %i d'Alertmanager, par GLM flash via le
-# proxy LiteLLM (chaque appel tracé dans Langfuse). Lancé par ansible-pull, jamais en boucle.
+# Géré par GitOps (rôle holmes_garde). Une analyse par HolmesGPT de l'alerte %i d'Alertmanager, par l'abonnement Claude via
+# le proxy LiteLLM (chaque appel tracé dans Langfuse). Lancé par ansible-pull, jamais en boucle.
 [Unit]
-Description=HolmesGPT analyse l'alerte %i (GLM flash par le proxy LiteLLM)
+Description=HolmesGPT analyse l'alerte %i (abonnement Claude par le proxy LiteLLM)
 After=network-online.target
 
 [Service]
 Type=oneshot
-Environment=OPENAI_API_BASE={{ holmes_garde_api_base }}
-Environment=OPENAI_API_KEY=proxy-passage-sans-cle
+# EXTRA_HEADERS = Authorization (jeton OAuth de l'abonnement) + x-litellm-api-key (clé du proxy), posé 0600 hors Git par le rôle.
+EnvironmentFile={{ holmes_garde_headers_env }}
 ExecStart=/usr/bin/docker run --rm --network host --cpus {{ holmes_garde_cpus }} --memory {{ holmes_garde_memoire }} \
-  -e OPENAI_API_BASE -e OPENAI_API_KEY \
+  -e EXTRA_HEADERS \
   -v {{ holmes_garde_dossier }}/config.yaml:/etc/holmes/config.yaml:ro \
   {{ holmes_garde_image }} investigate alertmanager --config /etc/holmes/config.yaml \
   --alertmanager-url {{ holmes_garde_alertmanager_url }} --alertmanager-alertname %i
