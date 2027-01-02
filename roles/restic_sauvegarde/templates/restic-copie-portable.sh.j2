@@ -50,5 +50,10 @@ DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --la
 # Succès : état local = epoch de l'instantané neuf confirmé (écriture atomique), battement vert.
 mkdir -p "$(dirname "$ETAT")"
 printf '%s\n' "$DERNIER" > "$ETAT.neuf" && mv "$ETAT.neuf" "$ETAT"
+# Visibilité Prometheus (best-effort) : nombre d'instantanés portable, déposé pour la sentinelle (cache utilisateur).
+NB_POR=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --json 2>/dev/null \
+  | python3 -c 'import json,sys; d=sys.stdin.read(); print(len(json.loads(d)) if d.strip().startswith("[") else 0)' 2>/dev/null)
+case "${NB_POR:-}" in ''|*[!0-9]*) NB_POR=0 ;; esac
+{ printf '%s\n' "$NB_POR" > "{{ restic_nb_portable }}.neuf" && mv "{{ restic_nb_portable }}.neuf" "{{ restic_nb_portable }}"; } 2>/dev/null || true
 pousser true ""
 echo "copie portable faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ) sur {{ restic_portable_cible }}"

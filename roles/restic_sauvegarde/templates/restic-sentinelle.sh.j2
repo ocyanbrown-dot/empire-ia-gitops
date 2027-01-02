@@ -67,3 +67,30 @@ else
   echo "sentinelle portable : age=${pvieil} (fenetre {{ restic_sentinelle_fenetre_h }}h), battement false"
 fi
 {% endif %}
+
+# --- Visibilité Prometheus (#268/#601, Ocyan « rien d'invisible ») : la sentinelle (écrivain unique) écrit EN PLACE le
+# fichier textfile node_exporter — pré-créé par le rôle node_exporter, possédé par l'utilisateur, 0644, d'où aucun sudo
+# et jamais d'écriture dans le dossier root. Jusqu'ici la fraîcheur ne passait que par Gatus ({__name__=~".*restic.*"}
+# était VIDE). Best-effort : n'altère jamais les battements ci-dessus. epoch = fraîcheur VPS calculée plus haut (état
+# local OU repli systemd) ; l'âge se lit côté Prometheus par time() - restic_derniere_sauvegarde_timestamp.
+TF="{{ restic_textfile }}"
+nbvps=0; [ -s "{{ restic_nb_vps }}" ] && nbvps=$(cat "{{ restic_nb_vps }}" 2>/dev/null); case "$nbvps" in ''|*[!0-9]*) nbvps=0 ;; esac
+pepoch_tf=0; nbpor=0
+{% if restic_portable_active | default(true) %}
+[ -s "{{ restic_portable_etat }}" ] && pepoch_tf=$(cat "{{ restic_portable_etat }}" 2>/dev/null); case "$pepoch_tf" in ''|*[!0-9]*) pepoch_tf=0 ;; esac
+[ -s "{{ restic_nb_portable }}" ] && nbpor=$(cat "{{ restic_nb_portable }}" 2>/dev/null); case "$nbpor" in ''|*[!0-9]*) nbpor=0 ;; esac
+{% endif %}
+if [ -w "$TF" ]; then
+  {
+    echo '# HELP restic_derniere_sauvegarde_timestamp Epoch (s) du dernier instantane restic confirme de cette machine.'
+    echo '# TYPE restic_derniere_sauvegarde_timestamp gauge'
+    echo "restic_derniere_sauvegarde_timestamp{hote=\"{{ restic_hote }}\",depot=\"vps\"} ${epoch:-0}"
+    echo "restic_derniere_sauvegarde_timestamp{hote=\"{{ restic_hote }}\",depot=\"portable\"} ${pepoch_tf:-0}"
+    echo '# HELP restic_instantanes_total Nombre d instantanes restic de cette machine dans le depot.'
+    echo '# TYPE restic_instantanes_total gauge'
+    echo "restic_instantanes_total{hote=\"{{ restic_hote }}\",depot=\"vps\"} ${nbvps:-0}"
+    echo "restic_instantanes_total{hote=\"{{ restic_hote }}\",depot=\"portable\"} ${nbpor:-0}"
+  } > "$TF" 2>/dev/null || echo "textfile $TF non ecrit"
+else
+  echo "textfile $TF non inscriptible (pre-creation node_exporter au prochain passage ?)"
+fi

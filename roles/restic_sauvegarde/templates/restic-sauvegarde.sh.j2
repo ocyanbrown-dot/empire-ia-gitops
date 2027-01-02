@@ -44,6 +44,13 @@ DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --la
   || echec "lecture-instantanes"
 [ "${DERNIER:-0}" -ge "$DEBUT" ] || echec "aucun-instantane-neuf"
 noter_etat "$DERNIER"
+# Visibilité Prometheus (best-effort, ne change JAMAIS le résultat de la sauvegarde) : nombre d'instantanés VPS de cette
+# machine, déposé pour la sentinelle (qui écrit le fichier textfile node_exporter). Écrit dans le cache utilisateur
+# (jamais dans le dossier root). Le dépôt vient d'être interrogé plus haut : ce second appel est court.
+NB_VPS=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --json 2>/dev/null \
+  | python3 -c 'import json,sys; d=sys.stdin.read(); print(len(json.loads(d)) if d.strip().startswith("[") else 0)' 2>/dev/null)
+case "${NB_VPS:-}" in ''|*[!0-9]*) NB_VPS=0 ;; esac
+{ mkdir -p "$(dirname "{{ restic_nb_vps }}")" && printf '%s\n' "$NB_VPS" > "{{ restic_nb_vps }}.neuf" && mv "{{ restic_nb_vps }}.neuf" "{{ restic_nb_vps }}"; } 2>/dev/null || true
 pousser true ""
 echo "sauvegarde restic faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ)"
 

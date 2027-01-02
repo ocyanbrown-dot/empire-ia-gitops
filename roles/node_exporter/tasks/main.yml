@@ -55,7 +55,7 @@
     mode: "0755"
   become: true
 
-- name: Fichiers de mesures (GitOps, gitleaks, trivy, trufflehog, rééquilibreur, veilleur, HolmesGPT) écrits par {{ utilisateur }}
+- name: Fichiers de mesures (GitOps, gitleaks, trivy, trufflehog, rééquilibreur, veilleur, HolmesGPT, restic) écrits par {{ utilisateur }}
   ansible.builtin.file:
     path: "{{ node_exporter_textfile }}/{{ item }}"
     state: touch
@@ -72,6 +72,9 @@
     - empire_reequilibreur.prom
     - empire_veilleur.prom
     - empire_holmes.prom
+    # #268/#601 : fraîcheur et nombre d'instantanés restic (VPS + portable), écrits EN PLACE par restic-sentinelle.sh
+    # (rôle restic_sauvegarde, utilisateur, sans sudo) ; jusqu'ici la sauvegarde était invisible côté Prometheus.
+    - empire_restic.prom
 
 # [F-27] (Ocyan 19/12 03:38Z, « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : node_exporter tourne en job Nomad
 # system (nomad/jobs/node-exporter.nomad.hcl). L'unité du paquet sert tant que le job ne sert pas sur cette machine ;
