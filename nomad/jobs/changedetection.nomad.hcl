@@ -96,7 +96,7 @@ job "changedetection" {
 
       resources {
         cpu        = 200
-        memory     = 256
+        memory     = 160
         memory_max = 512
       }
 

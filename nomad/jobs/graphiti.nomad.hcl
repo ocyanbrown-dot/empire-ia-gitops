@@ -296,7 +296,7 @@ job "graphiti" {
       # Right-size adopté du live v16 : part CPU 80, mémoire garantie 345 Mo, plafond 2 Go (dépôt figé : 500/512/1024).
       resources {
         cpu        = 80
-        memory     = 345
+        memory     = 256
         memory_max = 2048
       }
 
