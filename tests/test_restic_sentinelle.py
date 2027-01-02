@@ -28,6 +28,12 @@ VARS = {
     # Ce test couvre le battement VPS seul (#268) : la branche portable (#601) est désactivée ici ; son propre
     # test est tests/test_restic_portable.py (sentinelle avec restic_portable_active=True).
     "restic_portable_active": False,
+    # #268/#601 « rien d'invisible » : vars lues par le bloc textfile de la sentinelle (hors branche portable ici).
+    # restic_textfile pointe un dossier absent : [ -w ] faux, le bloc ne fait rien (son écriture est prouvée par
+    # tests/test_restic_textfile.py). Sans ces vars, StrictUndefined ferait échouer le rendu sur la tête.
+    "restic_hote": "empire-ia-tour",
+    "restic_textfile": "/tmp/essai-ne-pas-ecrire/empire_restic.prom",
+    "restic_nb_vps": "/tmp/essai-restic-vps.nb",
 }
 FAUX_SYSTEMCTL = """#!/bin/bash
 cat "$FAUX/show"

@@ -104,3 +104,15 @@ restic_portable_env_copie: "{{ restic_portable_maison }}/.config/empire/restic-t
 # garder la série du battement continûment présente — jamais d'accès réseau ni au dépôt.
 restic_portable_etat: "{{ ansible_facts.env.HOME }}/.cache/empire/restic-portable.etat"
 restic_portable_gatus_nom: sauvegarde-restic-portable
+
+# --- Visibilité Prometheus (#268/#601, Ocyan « rien d'invisible ») : jusqu'ici la fraîcheur des sauvegardes ne passait
+# QUE par le battement Gatus ; côté Prometheus `{__name__=~".*restic.*"}` était VIDE. La sentinelle (déjà là, toutes les
+# {{ restic_sentinelle_periode_min }} min) écrit EN PLACE un fichier textfile node_exporter — pré-créé par le rôle
+# node_exporter, possédé par l'utilisateur, 0644 : la sentinelle n'a donc aucun besoin de sudo et n'écrit jamais dans le
+# dossier root. Il porte, pour les DEUX dépôts (vps, portable) : restic_derniere_sauvegarde_timestamp{hote,depot} (epoch
+# du dernier instantané confirmé, d'où l'âge = time() - valeur) et restic_instantanes_total{hote,depot}.
+restic_textfile: "{{ node_exporter_textfile | default('/var/lib/prometheus/node-exporter') }}/empire_restic.prom"
+# Nombre d'instantanés de cette machine, déposé par les scripts de sauvegarde (qui interrogent déjà le dépôt) et relu par
+# la sentinelle (aucun accès réseau côté sentinelle). Absent/0 = inconnu.
+restic_nb_vps: "{{ ansible_facts.env.HOME }}/.cache/empire/restic-vps.nb"
+restic_nb_portable: "{{ ansible_facts.env.HOME }}/.cache/empire/restic-portable.nb"

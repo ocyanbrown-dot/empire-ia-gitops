@@ -48,6 +48,12 @@ VARS = {
     "restic_portable_gatus_nom": "sauvegarde-restic-portable",
     "restic_portable_cible": "empire-ia-portable1",
     "restic_portable_etat": "/tmp/essai-restic-portable.etat",
+    # #268/#601 « rien d'invisible » : vars lues par les blocs textfile (sentinelle) et .nb (scripts de sauvegarde).
+    # Sans elles, StrictUndefined ferait échouer le rendu sur la tête ; l'écriture du textfile est prouvée à part
+    # (tests/test_restic_textfile.py). restic_textfile pointe un dossier absent : inerte ici.
+    "restic_textfile": "/tmp/essai-ne-pas-ecrire/empire_restic.prom",
+    "restic_nb_vps": "/tmp/essai-restic-vps.nb",
+    "restic_nb_portable": "/tmp/essai-restic-portable.nb",
     "ansible_facts": {"env": {"HOME": "/home/godadmin"}},
 }
 
