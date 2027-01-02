@@ -20,12 +20,17 @@
   retries: 5
   delay: 15
 
+# Le binaire peut être NICHÉ dans l'archive (gh : gh_<ver>_linux_amd64/bin/gh) au lieu d'être à la racine. `item.membre`
+# (défaut item.nom) dit quel membre extraire ; `item.strip`, s'il est défini, coupe ses premiers dossiers via
+# --strip-components pour qu'il atterrisse en outils_cache/<nom>, comme un binaire à la racine. trufflehog et scorecard
+# n'ont ni membre ni strip : include = [item.nom] et pas d'extra_opts, leur comportement est inchangé.
 - name: Binaire extrait (archive tar.gz)
   ansible.builtin.unarchive:
     src: "{{ outils_cache }}/{{ item.url | basename }}"
     dest: "{{ outils_cache }}"
     remote_src: true
-    include: ["{{ item.nom }}"]
+    include: ["{{ item.membre | default(item.nom) }}"]
+    extra_opts: "{{ ['--strip-components=' ~ item.strip] if item.strip is defined else omit }}"
     creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
   loop: "{{ outils_binaires | selectattr('format', 'equalto', 'tgz') | list }}"
   loop_control: {label: "{{ item.nom }}"}
@@ -37,9 +42,13 @@
   loop: "{{ outils_binaires | selectattr('format', 'equalto', 'bz2') | list }}"
   loop_control: {label: "{{ item.nom }}"}
 
+# La source est le membre extrait (son basename : gh atterrit en outils_cache/gh après strip ; un binaire racine au nom
+# différent, pint -> pint-linux-amd64, reste sous ce nom) ; la destination garde item.nom (gh, pint).
 - name: Binaire copié dans ~/.local/bin, version marquée
   ansible.builtin.shell:
-    cmd: "install -m 0755 {{ outils_cache }}/{{ item.nom }} {{ outils_bin }}/{{ item.nom }} && touch {{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
+    cmd: >-
+      install -m 0755 {{ outils_cache }}/{{ (item.membre | default(item.nom)) | basename }}
+      {{ outils_bin }}/{{ item.nom }} && touch {{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok
     creates: "{{ outils_cache }}/{{ item.nom }}-{{ item.version }}.ok"
   loop: "{{ outils_binaires }}"
   loop_control: {label: "{{ item.nom }} {{ item.version }}"}
@@ -49,7 +58,7 @@
   register: outils_venv_ok
   changed_when: false
   failed_when: false
-  when: scrapling_ici | bool
+  when: scrapling_ici | bool or librosa_ici | bool or autosub_ici | bool or redisvl_ici | bool
 
 - name: Scrapling attend le paquet python3-venv (ligne sudo), rien d'installé pour l'instant
   ansible.builtin.debug:
@@ -68,3 +77,61 @@
     virtualenv: "{{ scrapling_venv }}"
     virtualenv_command: python3 -m venv
   when: scrapling_ici | bool and outils_venv_ok.rc == 0
+
+# librosa : analyse audio (tempo des montages, module 180, sonde canari-librosa). Venv dédié sur la tour ; soundfile
+# (lecture/écriture audio) et numpy/scipy/numba sont tirés comme dépendances de librosa, aucun paquet système requis.
+- name: Librosa dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "librosa=={{ librosa_version }}"
+    virtualenv: "{{ librosa_venv }}"
+    virtualenv_command: python3 -m venv
+  when: librosa_ici | bool and outils_venv_ok.rc == 0
+
+# RedisVL (module 286, sonde canari-redisvl) : moteur du cache PAR LE SENS (SemanticCache) dans son venv (tour). redis
+# (client), numpy, pydantic et le reste sont tirés comme dépendances ; aucun paquet système requis. Redis à soi :
+# nomad/jobs/redis-cache (redis:8, RediSearch embarqué). La sonde interroge la porte d'embeddings pour les vecteurs.
+- name: RedisVL dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "redisvl=={{ redisvl_version }}"
+    virtualenv: "{{ redisvl_venv }}"
+    virtualenv_command: python3 -m venv
+  when: redisvl_ici | bool and outils_venv_ok.rc == 0
+
+# auto-subtitle (module 181, sonde sous-titres-canari) : faster-whisper dans son venv (tour). numpy/ctranslate2/
+# onnxruntime/tokenizers sont tirés comme dépendances ; aucun paquet système requis (la fixture 16 kHz est lue en stdlib
+# wave, aucun ffmpeg). Le modèle est posé hors-ligne par les tâches suivantes.
+- name: Auto-subtitle (faster-whisper) dans son propre environnement Python (tour seulement)
+  ansible.builtin.pip:
+    name: "faster-whisper=={{ faster_whisper_version }}"
+    virtualenv: "{{ autosub_venv }}"
+    virtualenv_command: python3 -m venv
+  when: autosub_ici | bool and outils_venv_ok.rc == 0
+
+- name: Dossier du modèle Whisper tiny (tour)
+  ansible.builtin.file:
+    path: "{{ autosub_modele_dir }}"
+    state: directory
+    mode: "0755"
+  when: autosub_ici | bool
+
+- name: Modèle Whisper tiny téléchargé, somme SHA-256 vérifiée (une fois ; chargé hors-ligne ensuite)
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ autosub_modele_dir }}/{{ item.fichier }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    mode: "0644"
+    timeout: 120
+  loop: "{{ autosub_modele }}"
+  loop_control: {label: "{{ item.fichier }}"}
+  register: autosub_modele_dl
+  until: autosub_modele_dl is succeeded
+  retries: 5
+  delay: 15
+  when: autosub_ici | bool
+
+- name: Fixture audio de la sonde sous-titres-canari posée (parole connue, domaine public, 16 kHz mono)
+  ansible.builtin.copy:
+    src: autosub_fixture16.wav
+    dest: "{{ autosub_fixture }}"
+    mode: "0644"
+  when: autosub_ici | bool

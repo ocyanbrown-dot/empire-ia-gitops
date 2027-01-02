@@ -69,6 +69,14 @@ job "verite-prometheus" {
       auto_revert       = true
     }
 
+    # Battement raté de la tour (CPU saturé) : Nomad déclarait l'allocation perdue et arrêtait un Prometheus sain au
+    # retour du nœud (01/01 22:20Z, environ 2 min sans mesure, plus de 100 sondes rouges, #654). Il attend 10 min et
+    # garde l'allocation d'origine ; replace = false : jamais deux Prometheus sur la même base.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
+    }
+
     restart {
       attempts = 10
       interval = "10m"
@@ -110,7 +118,10 @@ job "verite-prometheus" {
       kill_timeout = "30s"
 
       resources {
-        cpu        = 300
+        # Mesuré le 01/01 sur 15 h (compteur de Nomad, moyenne sur 15 min) : environ 1 070 MHz au repos, 1 210 avec 1 000
+        # commandes de session en mémoire de Nomad, 240 de plus après chaque relecture de la configuration, 1 675 au plus.
+        # 1700 met le seuil de TacheNomadAuBoutDeSaPart (90 %) à 1 530 (#836).
+        cpu        = 1700
         memory     = 512
         memory_max = 2048
       }

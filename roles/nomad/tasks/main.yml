@@ -249,6 +249,74 @@
   notify: Recharger les regles udev
   when: nomad_classe == 'portable'
 
+# EliteBook (client Nomad dans WSL2, nomad_wsl, issue #237) : membre du cluster seulement branché au secteur. WSL2 n'a
+# ni démon udev ni événement ACPI d'alimentation, et ConditionACPower ne distingue pas les états sans relevé Linux : la
+# règle udev + ConditionACPower des portables bare-metal (ci-dessus, classe « portable », PR #721) n'y fonctionne pas.
+# On pose donc un réconciliateur sur timer (MAPE-K : Monitor, Analyze, Plan, Execute) qui relit l'alimentation
+# (/sys/class/power_supply, repli interop Windows) et réconcilie l'éligibilité : sur batterie « node drain -self
+# -enable », sur secteur « -disable », idempotent (ne réarme pas un drain déjà actif, sinon le délai repartirait). Le
+# timer rattrape aussi un démarrage sur batterie ou un événement manqué, là où les tâches planifiées Windows (filet,
+# roles/portable_windows) ne le font pas. L'EliteBook est client seulement (jamais votant Raft, inventory/hosts.yml) :
+# le drainer ne menace pas le quorum. Socle (un job Nomad ne peut pas se drainer lui-même) ; réconciliateur inscrit dans
+# ci/regles/pieces_depot.txt, à la manière de empire-gitops-racine.sh. Réversible : state: absent au revert. Les
+# portables FIXES (portable1-4, classe « portable ») ne sont pas touchés (gaté sur nomad_wsl).
+- name: EliteBook WSL2, reconciliateur d'alimentation Nomad (lit /sys/class/power_supply, repli interop Windows)
+  ansible.builtin.template:
+    src: empire-nomad-alimentation.sh.j2
+    dest: /usr/local/bin/empire-nomad-alimentation
+    mode: "0755"
+  become: true
+  when: nomad_wsl | default(false) | bool
+
+- name: EliteBook WSL2, service oneshot de reconciliation de l'alimentation
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/empire-nomad-alimentation.service
+    content: |
+      [Unit]
+      Description=EliteBook : eligibilite Nomad reconciliee selon l'alimentation (secteur/batterie)
+      After=nomad.service
+      Wants=nomad.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/bin/empire-nomad-alimentation
+    mode: "0644"
+  become: true
+  notify: Relire les compléments de nomad.service
+  when: nomad_wsl | default(false) | bool
+
+- name: EliteBook WSL2, timer qui relit l'alimentation toutes les minutes
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/empire-nomad-alimentation.timer
+    content: |
+      [Unit]
+      Description=Relit l'alimentation de l'EliteBook et reconcilie l'eligibilite Nomad (toutes les minutes)
+
+      [Timer]
+      OnBootSec=30s
+      OnUnitActiveSec=1min
+      AccuracySec=15s
+
+      [Install]
+      WantedBy=timers.target
+    mode: "0644"
+  become: true
+  notify: Relire les compléments de nomad.service
+  when: nomad_wsl | default(false) | bool
+
+# Le timer tire le réconciliateur au démarrage (OnBootSec) puis chaque minute. En --check, la copie ci-dessus n'a rien
+# écrit : l'unité n'existe pas encore et systemd_service enabled échouerait (même raison que le drain des portables).
+- name: EliteBook WSL2, timer d'alimentation actif au demarrage
+  ansible.builtin.systemd_service:
+    name: empire-nomad-alimentation.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when:
+    - nomad_wsl | default(false) | bool
+    - not ansible_check_mode
+
 # Docker Engine où host_vars le demande (Ubuntu de WSL2 du portable, issue #237) : le pilote docker de Nomad le trouve
 # seul (empreinte relue par l'agent), sans redémarrage de Nomad.
 - name: Docker Engine pour le pilote docker de Nomad (nomad_docker)

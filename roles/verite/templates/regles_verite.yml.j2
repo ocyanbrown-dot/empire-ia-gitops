@@ -7,6 +7,13 @@ groups:
         expr: vector(1)
         labels: {severity: none}
         annotations: {summary: "La chaîne Prometheus -> Alertmanager -> ntfy marche (renvoyé toutes les 10 min)."}
+      # 31/12 (issue 686) : Prometheus relit seul ses règles (auto-reload), le passage GitOps ne l'attend plus. Une relecture
+      # refusée garde les anciennes règles en marche : elle doit sonner ici.
+      - alert: PrometheusRelectureEnEchec
+        expr: prometheus_config_last_reload_successful{job="prometheus"} == 0
+        for: 5m
+        labels: {severity: ticket, objectif: prometheus}
+        annotations: {summary: "Prometheus a refusé sa dernière configuration et tourne encore sur l'ancienne."}
       # L'eau : % de CPU occupé de chaque machine (affiché, garde_derive.txt).
       - record: machine:cpu_occupe:pourcent
         expr: 100 * (1 - avg by (machine) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
@@ -192,9 +199,16 @@ groups:
         labels: {severity: page, objectif: disque}
         annotations: {summary: "{{ '{{' }} $labels.machine {{ '}}' }} : il reste {{ '{{' }} $value | printf \"%.0f\" {{ '}}' }} % de disque."}
       - alert: DisqueVaManquer
+        # 01/01 : une dent de scie (le masquage mcp-duet stage ~2 Go dans /tmp (= /) toutes les 15-30 min, puis
+        # les rend) faisait tirer cette page à chaque descente, car predict_linear ne regardait QUE la fenêtre 6 h.
+        # Correctif : exiger que la pente projette le vide sur les DEUX fenêtres 6 h ET 24 h. Une vraie fuite
+        # monotone tire toujours (la fenêtre 24 h la voit) ; une oscillation à tendance plate est filtrée. Ça
+        # DURCIT la précision, sans affaiblir : DisquePresquePlein (< 10 %) reste le plancher de sécurité.
         expr: >-
-          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[6h], 24 * 3600) < 0
-          or predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
+          (predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[6h], 24 * 3600) < 0
+           and predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|devtmpfs|nsfs|nfs4?|9p|fuse.*"}[24h], 24 * 3600) < 0)
+          or (predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[6h], 24 * 3600) < 0
+           and predict_linear(windows_logical_disk_free_bytes{volume=~"[A-Z]:"}[24h], 24 * 3600) < 0)
         for: 30m
         labels: {severity: page, objectif: disque}
         annotations: {summary: "{{ '{{' }} or $labels.machine $labels.instance {{ '}}' }} : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
@@ -236,9 +250,13 @@ groups:
         expr: max by (exported_job, task_group, task, host) (max_over_time(nomad_client_allocs_cpu_total_ticks[1d]))
       - record: tache_nomad:cpu_mhz:part
         expr: max by (exported_job, task_group, task, host) (nomad_client_allocs_cpu_allocated)
+      # Compteur cumulé, pas la jauge (#836) : la jauge est un relevé instantané lu toutes les 30 s, en phase avec les
+      # évaluations de Prometheus, qui se voyait à 1 780 MHz pour 1 070 mesurés par le noyau. Nomad ajoute total_ticks à
+      # ce compteur à chaque relevé, toutes les 10 s (collection_interval de roles/nomad/templates/nomad.hcl.j2) : d'où
+      # le facteur 10, à changer avec lui.
       - alert: TacheNomadAuBoutDeSaPart
         expr: >-
-          max by (exported_job, task_group, task, host) (avg_over_time(nomad_client_allocs_cpu_total_ticks[15m]))
+          max by (exported_job, task_group, task, host) (10 * rate(nomad_client_allocs_cpu_total_ticks_count[15m]))
           >= 0.9 * tache_nomad:cpu_mhz:part
         for: 30m
         labels: {severity: ticket, objectif: plafonds-eau}
@@ -342,11 +360,13 @@ groups:
         labels: {severity: page, objectif: commit-sous-5min}
         annotations: {summary: "Le dernier commit vert a mis {{ '{{' }} $value | humanizeDuration {{ '}}' }} pour être appliqué (objectif 5 min)."}
       # Pente positive exigée (29/12, #686) : après une baisse, la droite sur 6 h prédit encore plus de 300 s.
+      # Délai au-dessus de sa moyenne sur 6 h exigé (31/12, #686) : un commit rapide après des lents garde une pente positive.
       - alert: GitopsCommitVaGlisser
         expr: >-
           predict_linear(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m], 3600) > 300
           and on() deriv(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m]) > 0
           and on() max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) <= 300
+          and on() max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes)) > avg_over_time(max(empire_gitops_dernier_valide_a_applique_secondes and on(machine) topk(1, empire_gitops_dernier_applique_timestamp_secondes))[6h:5m])
         for: 10m
         labels: {severity: avertir, objectif: commit-sous-5min}
         annotations: {summary: "Le délai commit -> VPS monte : à ce rythme il dépassera 5 min dans l'heure."}
@@ -382,6 +402,32 @@ groups:
         for: 10m
         labels: {severity: avertir, objectif: derive-nomad}
         annotations: {summary: "Le relevé de dérive Nomad (job derive-nomad) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
+      # 3e pilier de l'auto-guérison : dérive de RÉFÉRENCE, relevée par le job derive-reference (jumeau #48 de derive-nomad,
+      # toutes les 15 min, textfile node_exporter). La classe SILENCIEUSE du découplage #1027/#348 (Prefect) : une preuve
+      # cite un sélecteur qui ne matche plus aucune série live -> preuve illisible -> le module GARDE son niveau -> ni
+      # descente ni ModuleDescend -> personne n'alertait. Cette alerte brise le silence (SIGNALE, ne force rien ; l'humain
+      # ou l'agent réconcilie). Gardée sur la fraîcheur du relevé pour ne jamais crier sur des données périmées.
+      - alert: ReferenceMorte
+        expr: >-
+          (empire_reference_morte{machine="tour"} == 1)
+          and on(machine) ((time() - empire_reference_dernier_calcul_horodatage{machine="tour"}) < 4500)
+        for: 15m
+        labels: {severity: ticket, objectif: registre-reference}
+        annotations: {summary: "Référence morte : la preuve « {{ '{{' }} $labels.niveau {{ '}}' }} » du module {{ '{{' }} $labels.numero {{ '}}' }} cite un sélecteur qui ne matche plus aucune série live (dérive de référence silencieuse, classe #348) ; le module garde ce palier par illisibilité. À réconcilier dans docs/SLO_MODULES.json (et son miroir outils/tests_prometheus/niveaux.yml)."}
+      - alert: ReferenceReleveMuet
+        expr: absent(empire_reference_rc) or (time() - max(empire_reference_dernier_calcul_horodatage) > 3600)
+        for: 10m
+        labels: {severity: avertir, objectif: registre-reference}
+        annotations: {summary: "Le relevé de dérive de référence (job derive-reference) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
+      # Registre CAPA + dérive (#54, jumeau de derive-reference) : le job capa-couverture MESURE la couverture CAPA des
+      # sondes Gatus rouges > 24 h et l'ÉMET (empire_capa_non_couvertes = backlog visible des dérives non documentées).
+      # Illisible-safe : si le relevé est muet (série absente ou périmée), le mécanisme est mort en silence (la classe
+      # #348) -> on brise le silence (SIGNALE, ne force rien). Gardé sur la fraîcheur pour ne jamais crier sur du périmé.
+      - alert: CapaReleveMuet
+        expr: absent(empire_capa_rc) or (time() - max(empire_capa_dernier_calcul_horodatage) > 3600)
+        for: 10m
+        labels: {severity: avertir, objectif: capa}
+        annotations: {summary: "Le relevé de couverture CAPA (job capa-couverture) est muet depuis plus d'une heure (dernier relevé il y a {{ '{{' }} $value | humanizeDuration {{ '}}' }})."}
       # Objectif 2 : le VPS sous 55 % de CPU (l'eau, Ocyan 18/12 19:23Z, relevé de 30 à 55 le 19/12 16:37Z, [F-18]).
       - alert: EauVpsVaDepasser55
         expr: >-

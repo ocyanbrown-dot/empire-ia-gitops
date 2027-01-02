@@ -21,10 +21,13 @@ job "prefect-server" {
   group "serveur" {
     count = 1
 
-    # Port fixe réservé dans Nomad (aucun autre job ne le prend) ; le serveur écoute 127.0.0.1:4200 comme avant, lu là par
-    # le worker et l'exporteur de la tour (local) et par le VPS (tunnel prefect-vers-tour, #21). Service Nomad
-    # « prefect-server » d'adresse 127.0.0.1 : le play « Jobs Nomad » le lit (/v1/service) puis témoigne de /api/health
-    # avant de masquer l'ancienne unité.
+    # Port fixe réservé dans Nomad (aucun autre job ne le prend). Le serveur écoute 127.0.0.1:4200, que tailscale serve
+    # (rôle maillage_serve) relaie sur l'adresse du maillage de la tour (100.64.0.2:4200), atteignable de tout le cluster
+    # (127.0.0.1 ET 100.64.0.2 répondent /api/health sur la tour). Le service Nomad « prefect-server » annonce donc
+    # ${meta.maillage_ip} (= 100.64.0.2 tant qu'il est épinglé tour par la base SQLite), plus 127.0.0.1 : ainsi
+    # nomadService "prefect-server" renvoie une adresse utilisable partout — les consommateurs n'ont plus à coder 100.64.0.2
+    # en dur, et l'adresse suit le nœud si la base est un jour externalisée et le service dépinglé. Le play « Jobs Nomad »
+    # lit /v1/service puis témoigne /api/health avant de masquer l'ancienne unité.
     network {
       port "api" {
         static = 4200
@@ -35,7 +38,7 @@ job "prefect-server" {
       name     = "prefect-server"
       provider = "nomad"
       port     = "api"
-      address  = "127.0.0.1"
+      address  = "${meta.maillage_ip}"
       tags     = ["prefect"]
     }
 

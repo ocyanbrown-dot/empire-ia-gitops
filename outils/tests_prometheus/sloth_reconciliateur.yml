@@ -1,0 +1,36 @@
+# Module 30 adnanh/webhook (réconciliateur) : requête de slo/reconciliateur.yaml, fenêtre de 5 min. Les règles générées
+# par Sloth ne sont pas chargées (fenêtres trop longues pour promtool, voir sloth_battements.yml).
+# tests/test_slo_reconciliateur.py vérifie que la requête ci-dessous est celle de l'objectif.
+rule_files: []
+evaluation_interval: 1m
+tests:
+  # Test vert, puis résultat effacé par un rechargement de Gatus à 31 min.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="test-reconciliateur"}'
+        values: '1x30 stale'
+    promql_expr_test:
+      # 7 h après l'effacement : le dernier résultat (vert) compte encore.
+      - expr: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"test-reconciliateur"}[26h])))[5m:1m])
+        eval_time: 450m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+      # Plus de 26 h sans résultat : aucune valeur (ILLISIBLE), jamais 0 % d'erreur.
+      - expr: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"test-reconciliateur"}[26h])))[5m:1m])
+        eval_time: 1620m
+        exp_samples: []
+  # Test vert, effacé, puis échec : l'échec est vu, même effacé à son tour.
+  - interval: 1m
+    input_series:
+      - series: 'gatus_results_endpoint_success{name="test-reconciliateur"}'
+        values: '1x30 stale _x60 0x10 stale'
+    promql_expr_test:
+      - expr: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"test-reconciliateur"}[26h])))[5m:1m])
+        eval_time: 120m
+        exp_samples:
+          - labels: '{}'
+            value: 1

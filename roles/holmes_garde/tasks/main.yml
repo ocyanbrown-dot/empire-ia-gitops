@@ -84,3 +84,89 @@
            if holmes_garde_alertes.status | default(0) != 200
          else 'aucune vraie alerte ne tire en ce moment' }}
   when: holmes_garde_alerte | default('') | length == 0
+
+# --- Canari : la VRAIE logique métier prouvée en continu (charte garde, preuve 5c + SLO holmesgpt) ---
+# Une vraie alerte d'Alertmanager (le Watchdog, toujours active) enquêtée à CHAQUE passage par GLM flash via le proxy
+# LiteLLM (jamais l'abonnement Claude). Le diagnostic produit (rc, taille, contenu) va au collecteur textfile de
+# node_exporter, que Prometheus lit (vérificateur indépendant). Configuration et CLI officielle seulement, aucun script
+# maison. Ne dépend pas d'une panne réelle : le Watchdog tire toujours, exprès. molecule-notest : le CI n'a ni la tour,
+# ni le proxy, ni l'image.
+- name: Quota de la semaine de Ghost (GLM) lu pour le canari
+  ansible.builtin.slurp:
+    src: "{{ holmes_garde_quota_ghost }}"
+  register: holmes_garde_canari_quota
+  failed_when: false
+
+- name: Canari — HolmesGPT enquête l'alerte témoin (diagnostic sur stdout, rc capturé)
+  ansible.builtin.command:
+    argv:
+      - timeout
+      - "{{ holmes_garde_canari_timeout }}"
+      - /usr/bin/docker
+      - run
+      - --rm
+      - --network
+      - host
+      - --cpus
+      - "{{ holmes_garde_cpus }}"
+      - --memory
+      - "{{ holmes_garde_memoire }}"
+      - -e
+      - "OPENAI_API_BASE={{ holmes_garde_api_base }}"
+      - -e
+      - OPENAI_API_KEY=proxy-passage-sans-cle
+      - -v
+      - "{{ holmes_garde_dossier }}/config.yaml:/etc/holmes/config.yaml:ro"
+      - "{{ holmes_garde_image }}"
+      - investigate
+      - alertmanager
+      - --config-file
+      - /etc/holmes/config.yaml
+      - --alertmanager-url
+      - "{{ holmes_garde_alertmanager_url }}"
+      - --alertmanager-alertname
+      - "{{ holmes_garde_canari_alerte }}"
+  register: holmes_garde_canari
+  changed_when: false
+  failed_when: false
+  when:
+    - holmes_garde_canari_quota.content is defined
+    - not ((holmes_garde_canari_quota.content | b64decode | from_json).epuise | default(true))
+  tags: [molecule-notest]
+
+- name: Diagnostic du canari gardé en clair (sortie et erreur de HolmesGPT, pour inspection)
+  ansible.builtin.copy:
+    dest: "{{ holmes_garde_canari_resultat }}"
+    content: |
+      # Canari HolmesGPT — alerte témoin {{ holmes_garde_canari_alerte }} — {{ now().isoformat() }}
+      # rc={{ holmes_garde_canari.rc | default('(non lancé : quota de Ghost épuisé ou config absente)') }}
+      # Modèle : {{ holmes_garde_modele }} par le proxy LiteLLM ({{ holmes_garde_api_base }}) — jamais l'abonnement Claude.
+      --- diagnostic (stdout) ---
+      {{ holmes_garde_canari.stdout | default('') }}
+      --- erreurs (stderr) ---
+      {{ holmes_garde_canari.stderr | default('') }}
+    mode: "0600"
+  changed_when: false
+  failed_when: false
+
+- name: Mesures du canari HolmesGPT pour node_exporter (collecteur textfile)
+  ansible.builtin.copy:
+    dest: "{{ holmes_garde_textfile }}"
+    content: |
+      # HELP empire_holmes_canari_rc Code retour du docker run HolmesGPT sur l'alerte témoin (0 attendu ; -1 = non lancé).
+      # TYPE empire_holmes_canari_rc gauge
+      empire_holmes_canari_rc {{ holmes_garde_canari.rc | default(-1) }}
+      # HELP empire_holmes_canari_octets Taille du diagnostic produit par HolmesGPT (octets ; > 0 = vraie sortie).
+      # TYPE empire_holmes_canari_octets gauge
+      empire_holmes_canari_octets {{ holmes_garde_canari.stdout | default('') | length }}
+      # HELP empire_holmes_canari_ok 1 = HolmesGPT a rendu un diagnostic non vide de l'alerte témoin (rc 0 et octets > 0).
+      # TYPE empire_holmes_canari_ok gauge
+      empire_holmes_canari_ok {{ 1 if (holmes_garde_canari.rc | default(1)) == 0 and (holmes_garde_canari.stdout | default('') | length) > 0 else 0 }}
+      # HELP empire_holmes_canari_horodatage Heure du dernier passage du canari (secondes Unix).
+      # TYPE empire_holmes_canari_horodatage gauge
+      empire_holmes_canari_horodatage {{ now().timestamp() | int }}
+    mode: "0644"
+    unsafe_writes: true  # dossier du collecteur à root : fichier réécrit en place, il appartient à l'utilisateur
+  changed_when: false  # mesure, pas un réglage
+  # Fichier pas encore créé par le rôle node_exporter : la preuve reste ILLISIBLE, le passage continue.
+  failed_when: false

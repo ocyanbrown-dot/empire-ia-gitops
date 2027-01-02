@@ -8,7 +8,7 @@ holmes_garde_dossier: "{{ ansible_facts.env.HOME }}/.config/empire/holmes"
 # Étiquette@empreinte seule sous la ligne « # renovate: » (19/12, issue #21) : avec le nom de l'image devant, Renovate
 # lisait « robustadev/holmes:0.49.0 » comme version et ne pouvait jamais la monter.
 # renovate: datasource=docker depName=robustadev/holmes
-holmes_garde_version: "0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2"
+holmes_garde_version: "0.50.0@sha256:4003351d21897f36d0b30b68a69574683f944246e018415bf90a600992de5a9a"
 holmes_garde_image: "robustadev/holmes:{{ holmes_garde_version }}"
 # Modèle : l'alias GLM flash du proxy LiteLLM (rôle passage_litellm), format openai/<modèle> de HolmesGPT.
 holmes_garde_modele: "openai/{{ passage_litellm_glm_alias | default('glm-flash') }}"
@@ -25,3 +25,14 @@ holmes_garde_quota_ghost: "{{ ansible_facts.env.HOME }}/empire-ia/etat/ghost_quo
 holmes_garde_resultat: "{{ ansible_facts.env.HOME }}/empire-ia/etat/garde_derive_holmes.txt"
 holmes_garde_cpus: "0.5"
 holmes_garde_memoire: 1g
+# Canari (charte garde, preuve 5c + SLO « travail » holmesgpt) : à chaque passage, HolmesGPT enquête l'alerte témoin
+# Watchdog (toujours active, exprès — route de alertmanager.yml du rôle verite ; jamais une vraie panne, elle est dans
+# holmes_garde_alertes_ignorees) et doit rendre un diagnostic non vide. C'est la VRAIE logique métier (vraie alerte →
+# vrai diagnostic) mesurée en continu, sans attendre une panne réelle. Toujours GLM flash par le proxy, jamais Claude.
+holmes_garde_canari_alerte: Watchdog
+# Diagnostic du canari gardé en clair pour inspection (met fin au « illisible silencieux » : on voit pourquoi ça rate).
+holmes_garde_canari_resultat: "{{ ansible_facts.env.HOME }}/empire-ia/etat/garde_derive_holmes_canari.txt"
+# Mesures du canari lues par le collecteur textfile de node_exporter (fichier créé à l'utilisateur par le rôle node_exporter).
+holmes_garde_textfile: /var/lib/prometheus/node-exporter/empire_holmes.prom
+# Plafond de durée du canari (une enquête GLM flash ; au-delà on rend rc != 0, jamais un blocage d'ansible-pull).
+holmes_garde_canari_timeout: 240

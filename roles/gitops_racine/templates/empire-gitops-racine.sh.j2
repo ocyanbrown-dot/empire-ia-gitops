@@ -49,6 +49,14 @@ fin() {
 echec() { r "ÉCHEC : $1"; alerte false "$2"; fin "rien appliqué"; exit 1; }
 r "réconciliation root de $H, début $(date -u +%FT%TZ)"
 
+# Pause déclarée dans le dépôt (gitops_racine_auto: false -> marqueur posé par Ansible). La minuterie reste active
+# (Upholds) : on ne meurt jamais en silence. Tant que le marqueur est là, un simple battement vert puis on sort, sans
+# rien appliquer. (31/12 : fin de la panne silencieuse du 19/12, minuterie désactivée à la main et morte 11 jours.)
+if [ -e "{{ gitops_racine_pause_marqueur }}" ]; then
+  r "pause : marqueur {{ gitops_racine_pause_marqueur }} présent, rien appliqué"
+  alerte true ""; fin "en pause"; exit 0
+fi
+
 if [ ! -d "$D/.git" ]; then
   git clone -q --no-checkout {{ gitops_racine_url }} "$D" >> "$J/git.log" 2>&1 || echec "clone du dépôt impossible" clone
 fi

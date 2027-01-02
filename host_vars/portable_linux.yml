@@ -4,6 +4,8 @@
 # Appliqué par lui-même, en root local (rôle gitops_racine, même modèle qu'ansible-pull sur la tour et le VPS, qui
 # ajoute -e ansible_connection=local). Le contrôleur de la tour le joint aussi par SSH sur le port 2222 (Ocyan 20/12 :
 # « il doit être inclu comme les autres ») ; le port 22 de 100.64.0.3 reste celui de Windows.
+# Écrit, jamais implicite : voir group_vars/portables_ubuntu.yml (ansible-pull et son « -c local », #1095).
+ansible_connection: ssh
 ansible_host: 100.64.0.3
 ansible_port: 2222
 maillage_ip: 100.64.0.3

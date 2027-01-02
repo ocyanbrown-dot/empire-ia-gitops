@@ -66,10 +66,13 @@ job "graphiti-preuve" {
         args = ["/local/preuve_graphiti.py",
                 "--url", "http://100.64.0.2:8020/mcp/",
                 "--groupe", "canari-graphiti",
-                # 3000 s (50 min) : l'embedder nomic tourne sur CPU et, sous la charge de la tour, chaque add_episode met
-                # 8 à 13 min (SEMAPHORE_LIMIT=1 → les 2 épisodes sont traités en série). 1500 s coupait avant la fin du 2e
-                # (« episodes-non-traites » alors que le métier réussit). Mesuré #364, 24/12 ; prohibit_overlap + cron 6 h.
-                "--attente", "3000",
+                # 5400 s (90 min) : fenêtre d'attente du SERVEUR graphiti (la tâche canari ne fait que sonder). Le serveur
+                # traite les 2 add_memory en série (SEMAPHORE_LIMIT=1) : embedder nomic CPU + extraction GLM, 8 à 13 min
+                # l'épisode, davantage sous charge. 1500 s coupait avant la fin du 2e (24/12) ; depuis, ~10 modules de plus
+                # sont EN SERVICE (tour plus contendue) et 3000 s ne suffisait plus — passage du 31/12 09:17 coupé à 52 min
+                # (« episodes-non-traites » alors que le métier réussit, #941). La contention de fond relève de #1010 +
+                # rééquilibreur. prohibit_overlap + cron 6 h (360 min) : un passage de 90 min ne croise jamais le suivant.
+                "--attente", "5400",
                 "--gatus", "http://127.0.0.1:18090",
                 "--cle", "memoire_graphiti-preuve"]
 

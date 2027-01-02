@@ -13,8 +13,9 @@
 # un seul déplacement par passage ; refroidissement par job. Entièrement RÉVERSIBLE : ne modifie aucune spec, ne fait
 # que déclencher le reschedule que spread était censé faire. (Modèle de sûreté inspiré de nomad-descheduler, MIT.)
 #
-# MODE : REEQ_ACTIF=non (DÉFAUT, observation) -> il ne fait que NOMMER dans ses logs l'alloc qu'il déplacerait, sans
-# rien bouger. On le regarde choisir juste avant de l'activer (REEQ_ACTIF=oui). Toutes les 15 min, sur la tour (serveur
+# MODE : REEQ_ACTIF=oui (ACTIF depuis 01/01 : après ~2 j d'observation, écart de réservation mesuré à ~80 % >> seuil
+# de 25 %, il re-place vraiment UN alloc déplaçable par passage). Pour revenir à l'observation : REEQ_ACTIF=non (il ne
+# fait alors que NOMMER dans ses logs l'alloc qu'il déplacerait, sans rien bouger). Toutes les 15 min, sur la tour (serveur
 # Nomad local). raw_exec user=godadmin, Python de la bibliothèque standard ; script posé dans la variable Nomad
 # nomad/jobs/reequilibreur par taches/reequilibreur_jeton.yml (un gabarit ne lit aucun fichier de l'hôte, nomad #11902).
 # Chemin du script en args RELATIF ("local/…") : un chemin absolu casse raw_exec.
@@ -62,7 +63,7 @@ job "reequilibreur" {
 
       env {
         NOMAD_ADDR        = "http://100.64.0.2:4646"
-        REEQ_ACTIF        = "non"   # observation : nomme le candidat, ne déplace rien. "oui" pour agir.
+        REEQ_ACTIF        = "oui"   # ACTIF : re-place vraiment un alloc déplaçable par passage. "non" = observation seule.
         REEQ_SEUIL_ECART  = "25"    # agir seulement si (nœud le plus chargé − le moins chargé) > 25 points de %
         REEQ_MARGE_CIBLE  = "10"    # le nœud d'accueil doit rester sous 90 % de réservation après l'accueil
         REEQ_COOLDOWN_S   = "3600"  # un même job pas redéplacé avant 1 h (anti-ballottage)

@@ -30,12 +30,12 @@
 # Nomad (release officielle, somme SHA-256 vérifiée) dans /local, mis devant dans le PATH.
 locals {
   # renovate: datasource=docker depName=prefecthq/prefect
-  prefect_image = "3.9.8-python3.12@sha256:9400ea765433581a85e84dae11e2e7f8272cfbcacacfe84ce3482f0f4fcc03e6"
+  prefect_image = "3.9.9-python3.12@sha256:cb6874b745d3c61b0bcfd6a1d65c6bf7bd1427aaceea203625ce5923ce8a61f8"
   # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
-  trufflehog_version = "3.100.1"
-  # Somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt de la release, lue le 19/12 17:20Z).
-  trufflehog_sha256_version = "3.100.1"
-  trufflehog_sha256         = "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+  trufflehog_version = "3.101.0"
+  # Somme de trufflehog_3.101.0_linux_amd64.tar.gz (champ digest de l'API des releases GitHub, lue le 31/12).
+  trufflehog_sha256_version = "3.101.0"
+  trufflehog_sha256         = "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
 }
 
 job "prefect-worker" {
@@ -93,7 +93,6 @@ job "prefect-worker" {
 
       env {
         HOME                               = "/home/godadmin"
-        PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
@@ -139,6 +138,33 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. change_mode restart : si le serveur bouge, le worker le suit tout seul.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
+      }
+
+      # Liaison any-to-any : l'adresse de RSSHub (module 337, service Nomad « rsshub » annonçant son adresse du maillage)
+      # vient du catalogue Nomad, jamais codée en dur, pour que le flux Horizon (#336, file tour) suive RSSHub où qu'il
+      # soit placé. Ligne vide si RSSHub n'est pas découvrable : aucune RSSHUB_URL n'est posée et le flux retombe sur son
+      # défaut. change_mode noop (et non restart comme PREFECT_API_URL, essentiel au worker) : un déplacement de RSSHub ne
+      # doit JAMAIS redémarrer le worker ni couper un flux en cours (la chaîne du Reel comprise) ; la nouvelle adresse est
+      # prise au prochain (re)démarrage du worker. Seul le flux Horizon lit RSSHUB_URL.
+      template {
+        destination = "secrets/rsshub.env"
+        env         = true
+        change_mode = "noop"
+        data        = <<-EOT
+        {{ range nomadService "rsshub" }}RSSHUB_URL=http://{{ .Address }}:{{ .Port }}{{ end }}
+        EOT
       }
 
       config {
@@ -224,8 +250,6 @@ job "prefect-worker" {
       kill_timeout = "60s"
 
       env {
-        # Serveur Prefect de la tour par le maillage (pas de serveur sur ce client).
-        PREFECT_API_URL                    = "http://100.64.0.2:4200/api"
         # TruffleHog de l'artifact (/local) devant le PATH de l'image (python et prefect dans /usr/local/bin).
         PATH = "/local:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
@@ -258,6 +282,18 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. change_mode restart : si le serveur bouge, le worker le suit tout seul.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {
@@ -341,7 +377,6 @@ job "prefect-worker" {
 
       env {
         HOME                               = "/home/godadmin"
-        PREFECT_API_URL                    = "http://127.0.0.1:4200/api"
         PREFECT_RESULTS_PERSIST_BY_DEFAULT = "true"
         PREFECT_FLOWS_HEARTBEAT_FREQUENCY  = "60"
         EMPIRE_RESULTATS_HOTE              = "100.64.0.2"
@@ -368,6 +403,18 @@ job "prefect-worker" {
         env         = true
         perms       = "0600"
         change_mode = "noop"
+      }
+
+      # Liaison any-to-any (Ocyan 31/12) : l'adresse du serveur Prefect vient du catalogue Nomad
+      # (nomadService), jamais codée en dur : autoroute directe vers le serveur où qu'il soit, aucun
+      # appareil exclu. Remplace le tunnel autossh prefect-vers-tour (double-saut) par le maillage direct.
+      template {
+        destination = "secrets/prefect-api.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {

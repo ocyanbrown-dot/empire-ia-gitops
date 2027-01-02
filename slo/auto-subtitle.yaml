@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth) : alertes page et ticket de Sloth
+# allumées. Fiche de la charte : docs/SLO_MODULES.json, module 181 (auto-subtitle, sous-titres automatiques via Whisper).
+# Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche (sous-titres-canari)
+# vérifie le RÉSULTAT (un extrait audio à parole connue transcrit en segments horodatés contenant les mots dits) ;
+# erreur = part du temps où cette sonde est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: auto-subtitle
+labels:
+  proprietaire: ocyan
+slos:
+  - name: auto-subtitle-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 181 est vérifié vert par Gatus (sous-titres-canari) : Whisper transcrit un
+      extrait audio à parole connue en segments horodatés dont le texte contient la phrase témoin.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"sous-titres-canari"}[26h])))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetAutoSubtitleTravail
+      labels:
+        objectif: auto-subtitle
+      annotations:
+        summary: 'SLO auto-subtitle : le travail du module 181 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -2,9 +2,11 @@
 (flux vidéo 9:16 + flux audio + durée réelle), tâche réellement terminée.
 
 Preuve rouge-vert (ci/preuve_rouge_vert.py, [F-16]) : échoue sur main (roles/verite/files/mpt_canari.py absent) et passe
-ici. Vérifie la LOGIQUE métier (montage_ok, tache_terminee, extraire_chemin_video) sans le service, sans ffmpeg ni
-réseau : une vraie vidéo verticale voix+sous-titres -> vert ; horizontale, sans audio, trop courte, tâche en échec ou
-sans rendu -> rouge. C'est ce qui empêche un fichier vide ou une tâche ratée de passer pour un vrai montage."""
+ici. Vérifie la LOGIQUE métier (montage_ok, tache_terminee, extraire_chemin_video, extraire_script, script_via_glm) sans
+le service, sans ffmpeg ni réseau : une vraie vidéo verticale voix+sous-titres -> vert ; horizontale, sans audio, trop
+courte, tâche en échec ou sans rendu -> rouge. Et la VRAIE entrée métier sujet -> script par GLM (porte agentgateway,
+voie OpenAI) est prouvée sur http faux. C'est ce qui empêche un fichier vide ou une tâche ratée de passer pour un vrai
+montage."""
 import importlib.util
 
 from conftest import RACINE
@@ -110,10 +112,92 @@ def test_extraire_rien_si_absent():
     assert m.extraire_chemin_video(None) is None
 
 
-# ---- demander_montage : scénario FOURNI (video_script) qui saute le LLM ----
-# La passerelle LLM n'est pas joignable hors du VPS (agentgateway lié à 127.0.0.1:5798) ; le vrai
-# métier de montage (voix TTS + sous-titres + assemblage ffmpeg -> court vertical) se prouve avec un
-# script FOURNI. video_script non vide fait sauter l'écriture par LLM côté MoneyPrinterTurbo.
+# ---- url_rendu / telecharger : la vidéo finie est servie en STATIQUE à la racine ----
+# MoneyPrinterTurbo renvoie dans la tâche videos=['/tasks/<id>/final-1.mp4'] et sert ce fichier en
+# statique à la racine du service, PAS sous /api/v1/download/. Honorer /api/v1/download/<chemin>
+# donne 404 (prouvé en direct) : le téléchargement doit suivre le chemin que le service annonce,
+# résolu contre l'adresse découverte par Nomad.
+
+def test_url_rendu_chemin_statique_racine():
+    m = _module()
+    assert m.url_rendu("http://10.0.0.1:8080/api/v1",
+                       "tasks/abc/final-1.mp4") == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    # un chemin avec slash de tête (tel quel dans videos[]) est aussi résolu à la racine, sans //
+    assert m.url_rendu("http://10.0.0.1:8080/api/v1",
+                       "/tasks/abc/final-1.mp4") == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    # jamais sous /api/v1/download/
+    assert "/download/" not in m.url_rendu("http://10.0.0.1:8080/api/v1", "tasks/abc/final-1.mp4")
+
+
+def test_telecharger_suit_le_chemin_du_service():
+    m = _module()
+    import os
+    import tempfile
+    vu = {}
+
+    def faux_http(url, method="GET", data=None, headers=None, timeout=60):
+        vu["url"] = url
+        return 200, b"VIDEO-BYTES"
+
+    m._http = faux_http
+    dest = os.path.join(tempfile.mkdtemp(), "rendu.mp4")
+    m.telecharger("http://10.0.0.1:8080/api/v1", "tasks/abc/final-1.mp4", dest)
+    assert vu["url"] == "http://10.0.0.1:8080/tasks/abc/final-1.mp4"
+    with open(dest, "rb") as f:
+        assert f.read() == b"VIDEO-BYTES"
+
+
+# ---- extraire_script / script_via_glm : SUJET -> SCRIPT par GLM (vraie entrée métier) ----
+# Le canari monte le script ÉCRIT PAR GLM quand la porte agentgateway répond (voie OpenAI
+# /chat/completions, joignable depuis la tour en 127.0.0.1:25798) ; sinon il retombe sur un
+# script par défaut et le montage reste prouvé. On teste l'extraction (pure) et l'appel (http
+# faux) sans réseau.
+
+def test_extraire_script_openai():
+    m = _module()
+    rep = {"choices": [{"message": {"role": "assistant", "content": "  Phrase une. Phrase deux.  "}}]}
+    assert m.extraire_script(rep) == "Phrase une. Phrase deux."
+    # forme /completions historique (choix.text) prise en charge en repli
+    assert m.extraire_script({"choices": [{"text": "Narration."}]}) == "Narration."
+
+
+def test_extraire_script_vide_si_malforme():
+    m = _module()
+    assert m.extraire_script({}) == ""
+    assert m.extraire_script({"choices": []}) == ""
+    assert m.extraire_script(None) == ""
+    assert m.extraire_script({"choices": [{"message": {"content": ""}}]}) == ""
+
+
+def test_script_via_glm_ecrit_depuis_le_sujet():
+    m = _module()
+    vu = {}
+
+    def faux_http(url, method="GET", data=None, headers=None, timeout=60):
+        import json as _j
+        vu["url"] = url
+        vu["method"] = method
+        vu["payload"] = _j.loads(data.decode())
+        vu["headers"] = headers or {}
+        return 200, b'{"choices": [{"message": {"content": "Sun fuels you. Go outside. Feel it."}}]}'
+
+    m._http = faux_http
+    script = m.script_via_glm("http://127.0.0.1:25798/v1", "glm-5-3-uncensored", "manuel",
+                              "morning sunlight boosts energy")
+    assert script == "Sun fuels you. Go outside. Feel it."
+    assert vu["method"] == "POST"
+    assert vu["url"].endswith("/v1/chat/completions")
+    assert vu["payload"]["model"] == "glm-5-3-uncensored"
+    assert vu["headers"].get("X-Porte-Appelant") == "manuel"
+    # le SUJET réel est bien transmis au modèle (vraie entrée métier)
+    assert "morning sunlight boosts energy" in vu["payload"]["messages"][-1]["content"]
+
+
+# ---- demander_montage : scénario FOURNI (video_script) qui saute le LLM côté service ----
+# MoneyPrinterTurbo écrit lui-même un script quand video_script est vide ; nous le FOURNISSONS
+# (écrit par GLM côté canari, ou le script par défaut en repli) pour prouver le chemin de
+# production complet voix TTS + sous-titres + assemblage ffmpeg -> court vertical. video_script
+# non vide fait sauter l'écriture par LLM côté service.
 
 def _capture_payload(m):
     import json as _j

@@ -83,19 +83,6 @@ def lit_job(texte, f):
     return False
 
 
-def texte_taches(d, texte_play):
-    """Texte des tâches propres du play (tasks:) et des fichiers taches/ qu'elles importent, sans commentaires."""
-    m = re.search(r"^  tasks:.*?(?=^  [a-z_]+:|\Z)", texte_play, re.M | re.S)
-    if not m:
-        return ""
-    morceaux = [m.group(0)]
-    for f in re.findall(r"(?:import|include)_tasks:\s*[\"']?(taches/[A-Za-z0-9_./-]+)", m.group(0)):
-        if os.path.exists(os.path.join(d, f)):
-            with open(os.path.join(d, f), encoding="utf-8") as fh:
-                morceaux.append("\n".join(l for l in fh.read().splitlines() if not l.lstrip().startswith("#")))
-    return "\n".join(morceaux)
-
-
 def sections_plays(lignes):
     """Numéro de ligne (1..n) -> nom du play de site.yml qui la contient ('' avant le premier play)."""
     noms, courant = [""], ""
@@ -136,6 +123,32 @@ def cles_changees(d, p, f):
 # sans rôle, était sauté à chaque commit et n'a jamais soumis le job prefect-worker.
 MARQUE_TACHES = "TACHES_DU_PLAY"
 
+# Un play qui importe des tâches (import_tasks:/include_tasks:) lit ce que ces tâches lisent. Les tâches d'un jeton de
+# canari lisent le script de la sonde (lookup('file', playbook_dir ~ '/roles/verite/files/<x>_canari.py')) et le
+# rangent dans une variable Nomad que seul le job lit. Sans ce lien, un commit qui ne touchait QUE le script ne rejouait
+# pas le play « Jobs Nomad » : la variable restait périmée, le job tournait l'ancien script (faux « déployé », 31/12).
+# passage_debut/passage_fin sont le harnais du passage (ils LANCENT roles_a_jouer.py), jamais une lecture propre d'un
+# play : exclus, sinon tout play dépendrait de ce fichier-ci.
+IMPORTS_HARNAIS = ("taches/passage_debut.yml", "taches/passage_fin.yml")
+IMPORTE = re.compile(r"(?:ansible\.builtin\.)?(?:import|include)_tasks:\s*['\"]?([^\s'\"]+)")
+
+
+def taches_importees(d, lignes_site, section, play):
+    """Texte (sans commentaires) des fichiers de tâches qu'importe le corps de ce play, hors harnais de passage."""
+    morceaux = []
+    for i, l in enumerate(lignes_site, 1):
+        if section[i] != play or l.lstrip().startswith("#"):
+            continue
+        m = IMPORTE.search(l)
+        if not m or m.group(1) in IMPORTS_HARNAIS:
+            continue
+        chemin = os.path.join(d, m.group(1))
+        if not os.path.isfile(chemin):
+            continue
+        with open(chemin, encoding="utf-8") as fh:
+            morceaux += [re.sub(r"\s+#\s.*$", "", t.rstrip("\n")) for t in fh if not t.lstrip().startswith("#")]
+    return "\n".join(morceaux)
+
 
 def roles_a_jouer(d, p, play, roles, echec=()):
     git(d, "cat-file", "-e", p + "^{commit}")
@@ -149,8 +162,9 @@ def roles_a_jouer(d, p, play, roles, echec=()):
     # Texte du play sans commentaires : « règles Sloth (slo/*.yaml) » dans un commentaire ne fait rien lire au play.
     texte_play = "\n".join(re.sub(r"\s+#\s.*$", "", l) for i, l in enumerate(lignes_site, 1)
                            if section[i] == play and not l.lstrip().startswith("#"))
+    # Un play lit aussi ce que lisent les tâches qu'il importe (jeton de canari : le script de la sonde).
+    texte_taches = taches_importees(d, lignes_site, section, play)
     textes = {r: texte_dossier(d, "roles/" + r) for r in roles}
-    taches_play = texte_taches(d, texte_play)
     vars_txt = texte_dossier(d, "group_vars") + "\n" + texte_dossier(d, "host_vars")
     touches, tout = set(r for r in echec if r in roles), False
 
@@ -215,10 +229,11 @@ def roles_a_jouer(d, p, play, roles, echec=()):
             for r2 in roles:
                 if r2 != r and motif.search(textes[r2]):
                     touches.add(r2)
-            # 31/12 (#980) : les tâches propres du play « Jobs Nomad » posent le script d'un canari rangé dans un rôle
-            # (taches/mpt_canari_jeton.yml lit roles/verite/files/mpt_canari.py, noté « playbook_dir ~ '/roles/... »).
-            # Seuls les rôles étaient relus : le correctif était dit appliqué et l'ancien script tournait encore.
-            if re.search(r"(?<![A-Za-z0-9_.-])" + re.escape(f) + r"(?![A-Za-z0-9_./-])", taches_play):
+            # Fichier d'un rôle (script d'une sonde) que lisent les tâches importées par le corps de ce play : les
+            # tâches propres du play jouent (MARQUE_TACHES) pour re-poser sa variable Nomad. Sans ça, toucher le seul
+            # script ne re-posait pas la variable et le job tournait l'ancien script (faux « déployé », 31/12). Le « / »
+            # optionnel capte le chemin tel qu'écrit, précédé de playbook_dir (… ~ '/roles/… » ou « }}/roles/… »).
+            if re.search(r"(?<![A-Za-z0-9_.-])/?" + re.escape(f) + r"(?![A-Za-z0-9_./-])", texte_taches):
                 tout = True
         else:
             chemin_lu(f)

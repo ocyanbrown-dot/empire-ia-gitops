@@ -1,0 +1,66 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 272 (Nomad : reprise ailleurs + photo de l'état, résilience
+# ZÉRO-PERTE). Deux objectifs frères, une entreprise : « les sauvegardes et la reprise ».
+#
+# PHOTO (travail, pas la réponse) : le job périodique nomad-photo (batch, tour) prend chaque heure un instantané complet
+# du Raft Nomad (nomad operator snapshot save), le vérifie (inspect), et publie empire_nomad_photo_ok (1 si save+inspect
+# ok et fichier non vide) + empire_nomad_photo_horodatage dans le collecteur textfile de node_exporter de la tour. Le SLI
+# mesure le VRAI métier : part des mesures où la dernière photo est réussie ET fraîche (âge < 70 min = 4200 s). ZÉRO-PERTE :
+# les instantanés ne sont jamais supprimés.
+#
+# REPRISE (travail) : le job system nomad-reprise-sonde (tour) arrête toutes les 30 min l'allocation de canari-reprise
+# (panne injectée, contenue) et mesure que Nomad en replace une neuve EN SERVICE en moins de 5 min ; il publie
+# empire_nomad_reprise_ok (1/0) + empire_nomad_reprise_horodatage. Le SLI = part des mesures où la reprise a réussi ET
+# la mesure est fraîche (âge < 1,5 h = 5400 s, tolère un cycle manqué).
+#
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Budget page/ticket
+# calé à 99,0 comme les objectifs frères (restart, conftest, claude-rc). Vérificateur = Prometheus de la tour lisant le
+# collecteur textfile de node_exporter (émetteurs nomad-photo et nomad-reprise-sonde), jamais l'API Nomad directement.
+version: prometheus/v1
+service: nomad-secours
+labels:
+  proprietaire: ocyan
+slos:
+  - name: nomad-secours-photo
+    objective: 99.0
+    description: >-
+      Part des mesures où la dernière photo de l'état Nomad est réussie et vérifiée (empire_nomad_photo_ok == 1) et
+      fraîche (âge < 70 min), lue par Prometheus sur le collecteur textfile de node_exporter de la tour.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_nomad_photo_ok == bool 1) * ((time() - empire_nomad_photo_horodatage) < bool 4200)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetNomadPhoto
+      labels:
+        objectif: nomad-secours
+      annotations:
+        summary: 'SLO photo Nomad (module 272) : la dernière photo de l''état du cluster a échoué ou a plus de 70 min, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: nomad-secours-reprise
+    objective: 99.0
+    description: >-
+      Part des mesures où l'allocation de canari-reprise arrêtée exprès a été replacée en service par Nomad en moins de
+      5 min (empire_nomad_reprise_ok == 1) et où la mesure est fraîche (âge < 1,5 h), lue par Prometheus sur le
+      collecteur textfile de node_exporter de la tour.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_nomad_reprise_ok == bool 1) * ((time() - empire_nomad_reprise_horodatage) < bool 5400)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetNomadReprise
+      labels:
+        objectif: nomad-secours
+      annotations:
+        summary: 'SLO reprise Nomad (module 272) : une allocation arrêtée exprès n''est plus replacée ailleurs en moins de 5 min (ou la mesure est périmée), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

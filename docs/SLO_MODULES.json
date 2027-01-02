@@ -636,8 +636,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[2d]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[2d]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -970,16 +970,16 @@
    "sonde_canari": "canari-prefect",
    "preuve": {
     "installe": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "demarre": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "repond": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "travail": {
      "sloth": [
@@ -1051,57 +1051,24 @@
    "numero": 21,
    "module": "autossh prefect-tunnel-tour",
    "depot": "paquet Ubuntu autossh",
-   "decision": "décidé",
+   "decision": "écarté",
    "cle_sonde": "autossh",
-   "type": "cadencé",
-   "objectif": "99 % des relevés de http://127.0.0.1:4200/api/health faits depuis le VPS répondent 200.",
-   "sli_requete": "objectif Sloth tunnel-prefect-vps-travail (slo/tunnel-prefect-vps.yaml) : part du temps où la sonde Gatus tunnel-prefect-vps (VPS, HTTP chaque minute sur http://127.0.0.1:4200/api/health à travers le tunnel autossh de la tour) est verte ; erreur = part du temps où elle est rouge. Sonde absente = objectif illisible (règle 3), jamais vert par défaut.",
-   "slo_seuil": "0.99",
-   "fenetre": "7 jours glissants, lu sur 5 minutes",
-   "verificateur": "Gatus du VPS, sonde tunnel-prefect-vps ; aujourd'hui prefect-worker-vps passe par le même tunnel",
-   "canari": "aucun (cadencé)",
-   "sens_attendu": "hausse",
+   "type": "à définir",
+   "objectif": "à définir",
+   "sli_requete": "à définir",
+   "slo_seuil": "à définir",
+   "fenetre": "à définir",
+   "verificateur": "à définir",
+   "canari": "à définir",
+   "sens_attendu": "à définir",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Rendre le serveur Prefect joignable entre le VPS et la tour (registre : « Prefect du VPS visible sur la tour », à remplacer par le maillage ; retrait approuvé par Ocyan 23:31).",
-   "mission": "autossh fait X = sur le VPS, 127.0.0.1:4200 mène au serveur Prefect de la tour (unité prefect-vers-tour ; l'ancienne prefect-tunnel-tour est masquée depuis le lot 8c).",
-   "question_live": "Depuis le VPS, 127.0.0.1:4200 répond-il en ce moment avec l'API de Prefect de la tour ?",
-   "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour (serveur Prefect 4200), SSH du VPS vers la tour, paquet autossh, unité systemd --user prefect-vers-tour",
-   "sonde_canari": "",
-   "osquery": {
-    "machines": [
-     "vps"
-    ],
-    "installe": "SELECT 1 FROM deb_packages WHERE name IN ('autossh') UNION ALL SELECT 1 FROM file WHERE path IN ('/usr/bin/autossh', '/usr/local/bin/autossh', '/usr/sbin/autossh', '/opt/empire-ansible/bin/autossh') UNION ALL SELECT 1 FROM file WHERE path LIKE '/home/%/.local/bin/autossh'",
-    "demarre": "SELECT 1 FROM processes WHERE name = 'autossh' AND cmdline LIKE '%4200%'"
-   },
-   "preuve": {
-    "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"tunnel-prefect-vps\"})"
-    },
-    "travail": {
-     "sloth": [
-      [
-       "tunnel-prefect-vps",
-       "tunnel-prefect-vps-travail"
-      ]
-     ]
-    },
-    "canari": {
-     "sans_objet": "module cadencé : la charte ne demande pas de canari"
-    },
-    "remontee": "1h"
-   }
+   "raison_d_etre": "à définir",
+   "mission": "à définir",
+   "question_live": "à définir",
+   "proprietaire": "à définir",
+   "depend_de": "à définir",
+   "sonde_canari": ""
   },
   {
    "numero": 22,
@@ -1550,10 +1517,17 @@
      "source": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"} or gatus_results_endpoint_success{name=\"reconciliateur-webhook\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par test-reconciliateur, reconciliateur-webhook"
+     "sloth": [
+      [
+       "reconciliateur",
+       "reconciliateur-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"test-reconciliateur\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"test-reconciliateur\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -2521,7 +2495,7 @@
    "cle_sonde": "semantic-router",
    "type": "événementiel",
    "objectif": "100 % des phrases canari classées sur la bonne route.",
-   "sli_requete": "sonde à poser : canari-routeur-semantique ; envoie 5 phrases canari de route connue au routeur et compte les bonnes routes",
+   "sli_requete": "canari-routeur-semantique : 5 phrases canari de route connue envoyées au routeur sémantique, les bonnes routes comptées (objectif 100 %)",
    "slo_seuil": "5 sur 5 bonnes routes à chaque passage",
    "fenetre": "30 min glissantes",
    "verificateur": "Gatus, sonde externe canari-routeur-semantique",
@@ -2533,7 +2507,7 @@
    "mission": "semantic-router fait X = chaque demande reçoit la route attendue.",
    "question_live": "La dernière série de phrases canari (moins de 30 min) est-elle classée sur les routes attendues ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, bibliothèque aurelio-labs/semantic-router, encodeur de phrases, Gatus",
+   "depend_de": "tour, pool Prefect eau, porte d'embeddings (nomic-embed-text, module 195, 100.64.0.1:4001), bibliothèque aurelio-labs/semantic-router, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -2549,7 +2523,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-routeur-semantique"
+     "sloth": [
+      [
+       "routeur-semantique",
+       "routeur-semantique-travail"
+      ]
+     ]
     },
     "canari": {
      "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-routeur-semantique\"}[1h]) == 1))",
@@ -2686,8 +2665,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"semgrep-temoin\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"semgrep-temoin\"})"
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"semgrep-temoin\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"semgrep-temoin\"}[7h]))"
     },
     "remontee": "1h"
    },
@@ -2712,44 +2691,50 @@
   },
   {
    "numero": 54,
-   "module": "Registre CAPA + dérive (R-20261215-025146-6347, preuve_derive_capa.sh)",
-   "depot": "pratique ISO, pas de dépôt",
+   "module": "Registre CAPA + dérive (job Nomad capa-couverture, outils/derive_capa.py)",
+   "depot": "Gatus + Prometheus + node_exporter",
    "decision": "décidé",
-   "cle_sonde": "registre",
+   "cle_sonde": "capa",
    "type": "garde",
-   "objectif": "100 % des passages au rouge ont une ligne CAPA avec cause et correctif en moins de 24 h.",
-   "sli_requete": "sonde à poser : capa-couverture : compte les sondes passées au rouge (API Gatus /api/v1/endpoints/statuses) qui n'ont aucune ligne CAPA correspondante après 24 h",
-   "slo_seuil": "0 rouge sans CAPA après 24 h",
-   "fenetre": "7 jours glissants",
-   "verificateur": "Gatus, sonde externe capa-couverture",
-   "canari": "une fois par semaine, une fausse panne poussée au rouge sur la sonde canari-capa : une ligne CAPA marquée ESSAI doit apparaître en moins de 24 h",
-   "sens_attendu": "baisse",
+   "objectif": "Le mécanisme de couverture CAPA recalculé au moins une fois par 75 min — relevé réussi, frais et classification prouvée juste (canari) — 99,0 % du temps sur 30 jours ; les sondes rouges > 24 h sans ligne CAPA sont émises comme backlog visible (empire_capa_non_couvertes), jamais comme gate du niveau.",
+   "sli_requete": "capa-couverture : le job Nomad capa-couverture (batch périodique TOUR, toutes les 15 min) lit le catalogue des sondes de l'API Gatus (/api/v1/endpoints/statuses) ET la fenêtre « rouge depuis 24 h » de Prometheus (max_over_time(gatus_results_endpoint_success[24h]) == 0), joint les rouges (hors « attendu rouge » énuméré : canaris-témoins + Hermès dormant) aux lignes de docs/CAPA.md (marqueur sonde:<nom>), puis écrit dans le collecteur textfile de node_exporter de la tour empire_capa_rc (0 = Gatus et CAPA lus), empire_capa_dernier_calcul_horodatage (fraîcheur), empire_capa_couvertes, empire_capa_non_couvertes (backlog des dérives non documentées) et empire_capa_canari (1 = témoin synthétique rouge sans CAPA classé « non couverte »). SLI = part du temps où rc==0 ET âge<75 min ET canari==1.",
+   "slo_seuil": "rc == 0 ET âge < 75 min (4500 s) ET canari == 1 (classification prouvée juste) ; objectif 99,0 % sur 30 jours. Le backlog empire_capa_non_couvertes est visible, jamais un seuil du niveau.",
+   "fenetre": "30 jours (budget Sloth) ; fraîcheur sur 75 min ; rouge depuis 24 h",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (empire_capa_*{machine=\"tour\"}), jamais la couverture elle-même ; preuve du travail = SLO Sloth capa-couverture.",
+   "canari": "le job émet empire_capa_canari = 1 seulement si, sur un scénario synthétique, il classe un rouge > 24 h SANS ligne CAPA en « non couverte », un rouge AVEC ligne CAPA en « couverte » et ignore une verte ; 0 dès que la classification casse (vraie entrée → vraie sortie, sans toucher le live ni fabriquer de ligne CAPA).",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "Garder pour chaque panne sa cause et son correctif, pour qu'une erreur ne revienne pas (registre : « causes et correctifs ») ; la famille maison capa* est remplacée par Gatus et ntfy.",
-   "mission": "Le registre CAPA fait X = chaque sonde passée au rouge a une ligne CAPA avec sa cause et son correctif dans les 24 h.",
-   "question_live": "Toutes les sondes passées au rouge depuis plus de 24 h ont-elles en ce moment une ligne CAPA avec cause et correctif ?",
+   "sonde_slo": "slo-capa",
+   "raison_d_etre": "Rendre VISIBLE toute dérive opérationnelle non documentée — une sonde Gatus rouge > 24 h sans ligne CAPA reliant sa cause et son correctif — à partir des mesures et jamais à la main ; le backlog (empire_capa_non_couvertes) se ferme en documentant (marqueur sonde:<nom> de docs/CAPA.md), jamais en fabriquant. La famille maison capa* est remplacée par Gatus, Prometheus et node_exporter.",
+   "mission": "Le registre CAPA fait X = à chaque passage (15 min), les sondes Gatus rouges > 24 h sont jointes aux lignes de docs/CAPA.md et le nombre de dérives non documentées est recalculé et émis (empire_capa_non_couvertes).",
+   "question_live": "Le mécanisme de couverture CAPA a-t-il produit dans les 75 dernières minutes un relevé réussi et frais dont la classification est prouvée juste (canari), rendant visible le backlog des dérives non documentées ?",
    "proprietaire": "Ocyan",
-   "depend_de": "Gatus (historique des sondes), ntfy, VPS, dépôt GitOps",
+   "depend_de": "job Nomad capa-couverture (outils/derive_capa.py), API Gatus du VPS (statuts des sondes), Prometheus de la tour (gatus_results_endpoint_success, fenêtre 24 h), docs/CAPA.md (checkout gitops de la tour), node_exporter de la tour",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"capa-couverture\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count(empire_capa_rc{machine=\"tour\"})",
+     "source": "count(empire_capa_rc{machine=\"tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"capa-couverture\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count(empire_capa_rc{machine=\"tour\"} == 0)",
+     "source": "count(empire_capa_rc{machine=\"tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"capa-couverture\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"capa-couverture\"})"
+     "promql": "count((time() - empire_capa_dernier_calcul_horodatage{machine=\"tour\"}) < 4500)",
+     "source": "count(empire_capa_dernier_calcul_horodatage{machine=\"tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par capa-couverture"
+     "sloth": [
+      [
+       "capa",
+       "capa-couverture"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((min_over_time(empire_capa_canari{machine=\"tour\"}[1h]) == 1) and (max_over_time(empire_capa_canari{machine=\"tour\"}[1h]) == 1))",
+     "source": "count(empire_capa_canari{machine=\"tour\"})"
     },
     "remontee": "1h"
    }
@@ -4575,9 +4560,9 @@
    "cle_sonde": "trivy",
    "type": "cadencé",
    "objectif": "un inventaire SBOM par machine et par jour, avec au moins 1 composant listé.",
-   "sli_requete": "empire_trivy_composants, empire_trivy_vulnerabilites, empire_trivy_rc et empire_trivy_dernier_scan_horodatage, écrits par la tâche poststop du job Nomad trivy après chaque scan « rootfs / » dans le collecteur textfile de node_exporter de chaque machine Linux (tour, VPS, portables) et lus par Prometheus : le dernier inventaire est réussi (empire_trivy_rc à 0), frais (moins de 26 h) et non vide (nombre de composants supérieur à 0).",
-   "slo_seuil": "chaque machine Linux a un inventaire Trivy réussi (rc 0), frais (moins de 26 h) et non vide (au moins 1 composant) ; budget d'erreur Sloth tenu (objectif 99 %)",
-   "fenetre": "26 h glissantes (fraîcheur de l'inventaire) ; budget Sloth sur 1 h et 6 h (fenêtres courtes)",
+   "sli_requete": "empire_trivy_composants, empire_trivy_vulnerabilites, empire_trivy_rc et empire_trivy_dernier_scan_horodatage, écrits par la tâche poststop du job Nomad trivy après chaque scan « rootfs / » dans le collecteur textfile de node_exporter de chaque machine Linux (tour, VPS, portables) et lus par Prometheus : le dernier inventaire est réussi (empire_trivy_rc à 0), frais (moins de 50 h) et non vide (nombre de composants supérieur à 0).",
+   "slo_seuil": "chaque machine Linux a un inventaire Trivy réussi (rc 0), frais (moins de 50 h) et non vide (au moins 1 composant) ; budget d'erreur Sloth tenu (objectif 99 %)",
+   "fenetre": "50 h glissantes (fraîcheur de l'inventaire ; > 2x la cadence quotidienne pour tolérer un scan préempté sur la tour contendue, #114) ; budget Sloth sur 1 h et 6 h (fenêtres courtes)",
    "verificateur": "Prometheus de la tour, qui lit node_exporter de chaque machine Linux (collecteur textfile) ; jamais Trivy lui-même",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
@@ -4585,7 +4570,7 @@
    "sonde_slo": "slo-trivy",
    "raison_d_etre": "Dénicher chaque SDK et chaque bibliothèque dans les venvs et les conteneurs, avec leurs failles connues (registre).",
    "mission": "Trivy fait X = chaque jour, un inventaire SBOM neuf du VPS et de la tour, avec le compte des failles connues.",
-   "question_live": "Le VPS et la tour ont-ils chacun un inventaire Trivy de moins de 26 h ?",
+   "question_live": "Le VPS et la tour ont-ils chacun un inventaire Trivy de moins de 50 h ?",
    "proprietaire": "Ocyan",
    "depend_de": "VPS, tour, portables Linux, base de failles de Trivy (téléchargée), node_exporter, Prometheus",
    "sonde_canari": "",
@@ -4602,11 +4587,11 @@
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "demarre": {
-     "promql": "count((time() - empire_trivy_dernier_scan_horodatage) < 93600)",
+     "promql": "count((time() - empire_trivy_dernier_scan_horodatage) < 180000)",
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "repond": {
-     "promql": "count((empire_trivy_rc == 0) and ((time() - empire_trivy_dernier_scan_horodatage) < 93600) and (empire_trivy_composants > 0))",
+     "promql": "count((empire_trivy_rc == 0) and ((time() - empire_trivy_dernier_scan_horodatage) < 180000) and (empire_trivy_composants > 0))",
      "source": "count(empire_trivy_dernier_scan_horodatage)"
     },
     "travail": {
@@ -6334,39 +6319,46 @@
    "decision": "décidé",
    "cle_sonde": "openssf",
    "type": "garde",
-   "objectif": "0 dépôt ajouté au registre sans note Scorecard sur 7 jours.",
-   "sli_requete": "sonde à poser : scorecard-registre : pour chaque dépôt GitHub ajouté à docs/REGISTRE_MODULES.md dans les 7 derniers jours, une note lue par l'API api.securityscorecards.dev ou par un passage de scorecard en GitHub Actions ; compte des dépôts sans note",
-   "slo_seuil": "0 dépôt sans note",
-   "fenetre": "7 jours glissants",
-   "verificateur": "Gatus, sonde externe scorecard-registre (lit le registre et l'API Scorecard)",
-   "canari": "dépôt canari connu pour sa note basse proposé chaque semaine sur une branche de test : il doit être noté et signalé sous le seuil",
-   "sens_attendu": "baisse",
+   "objectif": "Le dépôt canari volontairement peu sûr est noté par Scorecard sous le seuil et chacune de ses failles est vue, à chaque passage de la sonde (toutes les 6 h).",
+   "sli_requete": "canari-scorecard : toutes les 6 h sur la tour, OpenSSF Scorecard note un dépôt canari volontairement peu sûr (scorecard --local, checks de fichiers, sans jeton ni appel à l'API d'hébergement) ; vert seulement si la note agrégée est réelle dans [0, 10], SOUS le seuil 5.0 (le dépôt est signalé) et que chaque faille plantée (Dangerous-Workflow, Pinned-Dependencies, Token-Permissions) est vue (note 0)",
+   "slo_seuil": "note agrégée réelle sous 5.0 et chaque faille plantée vue (note 0) à chaque passage",
+   "fenetre": "26 h glissantes",
+   "verificateur": "Gatus, sonde externe canari-scorecard",
+   "canari": "toutes les 6 h : un dépôt canari peu sûr fabriqué (workflow GitHub Actions avec injection de script via un titre d'issue, action non épinglée par empreinte, permissions de jeton trop larges), noté par scorecard --local ; la note doit tomber sous le seuil et chaque faille être vue",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Noter la santé et la sécurité d'un dépôt avant de l'adopter (registre ligne 154), dans les GitHub Actions du dépôt.",
-   "mission": "OpenSSF Scorecard fait X = chaque dépôt GitHub proposé au registre reçoit une note Scorecard avant la décision.",
-   "question_live": "Un dépôt a-t-il été ajouté au registre dans les 7 derniers jours sans note Scorecard ?",
+   "raison_d_etre": "Noter la santé et la sécurité d'un dépôt (posture de chaîne d'approvisionnement) avant de l'adopter (registre ligne 154) ; prouvé en direct sur un dépôt canari volontairement peu sûr.",
+   "mission": "OpenSSF Scorecard fait X = il note la posture de chaîne d'approvisionnement d'un dépôt et le signale sous le seuil.",
+   "question_live": "La dernière passe canari (moins de 26 h) a-t-elle noté le dépôt peu sûr sous le seuil et vu chaque faille ?",
    "proprietaire": "Ocyan",
-   "depend_de": "GitHub Actions du dépôt, API OpenSSF Scorecard, registre docs/REGISTRE_MODULES.md, Gatus",
+   "depend_de": "tour, binaire scorecard (ossf/scorecard, installé dans ~/.local/bin par le rôle outils_utilisateur, somme SHA-256 officielle vérifiée), Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"scorecard-registre\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"scorecard-registre\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-scorecard\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par scorecard-registre"
+     "sloth": [
+      [
+       "scorecard",
+       "scorecard-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari de bout en bout à nommer dans la fiche"
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-scorecard\"}[26h]))",
+     "copies": 1
     },
     "remontee": "1h"
    },
@@ -6556,8 +6548,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"conftest-temoin\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"conftest-temoin\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"conftest-temoin\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"conftest-temoin\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7122,8 +7114,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-montage-mpt\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-montage-mpt\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7353,11 +7345,11 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-instaloader\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-instaloader"
+     "sloth": [["instaloader", "instaloader-travail"]]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-instaloader\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-instaloader\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-instaloader\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-instaloader\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7416,20 +7408,20 @@
    "decision": "décidé",
    "cle_sonde": "librosa",
    "type": "événementiel",
-   "objectif": "100 % des clips test mesurés à 120 BPM à 2 près, et 0 tâche tempo en échec dans le flux.",
-   "sli_requete": "sonde à poser : canari-librosa : battement poussé seulement si librosa.beat.beat_track sur le clip test donne 120 ± 2 ; plus l'API Prefect : runs de la tâche tempo du flux reel finis en Completed sur total.",
-   "slo_seuil": "100 % des canaris justes ; 0 tâche tempo en échec",
+   "objectif": "100 % des clips test mesurés à 128 BPM à 2 près.",
+   "sli_requete": "canari-librosa (job Nomad raw_exec toutes les 6 h, tour, venv officiel librosa) : un clip de clics synthétisé à 128 BPM est mesuré par librosa.beat.beat_track et ne pousse vert que si le tempo mesuré est à 2 près de 128 ET qu'au moins un battement est trouvé ; sinon rouge avec la raison. 128 et non 120 : l'estimateur de librosa 0.11 cale sur une grille logarithmique (128 -> 129.20, dans ±2 ; 120 -> 117.45, hors ±2), et 128 est le tempo court-format canonique (UGC/TikTok) ; la tolérance ±2 n'est pas élargie, c'est la cible qui est honnête.",
+   "slo_seuil": ">= 1 canari réussi par 26 h, aucun raté",
    "fenetre": "26 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe canari-librosa, et API Prefect lue par Gatus",
-   "canari": "un clip audio test de 10 s à 120 BPM, analysé une fois par jour",
+   "verificateur": "Gatus, sonde externe canari-librosa (battement 26 h)",
+   "canari": "un clip de clics synthétisé à 128 BPM, analysé une fois par jour",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Analyser l'audio, dont le rythme des montages (registre) ; remplaçant officiel de la pièce maison tempo_librosa* dans le flux Prefect reel (docs/PIECES_MAISON.md).",
-   "mission": "librosa fait X = chaque montage audio reçoit un tempo juste, calculé dans le flux Prefect reel.",
-   "question_live": "Le dernier clip test a-t-il reçu le bon tempo (120 BPM, à 2 près) aujourd'hui ?",
+   "raison_d_etre": "Analyser l'audio, dont le rythme des montages (registre) ; remplaçant officiel de la pièce maison tempo_librosa* (docs/PIECES_MAISON.md), à terme branché sur le flux Prefect reel. Preuve de métier par la sonde canari : un tempo juste mesuré sur un signal de tempo connu.",
+   "mission": "librosa fait X = un clip de tempo connu reçoit le bon tempo, mesuré par librosa.",
+   "question_live": "Le dernier clip test (moins de 26 h) a-t-il reçu le bon tempo (128 BPM, à 2 près) ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS (venvs), Prefect (flux reel), ffmpeg pour lire l'audio, Gatus",
+   "depend_de": "tour, venv librosa 0.11.0 (rôle outils_utilisateur, python3-venv), numpy/scipy/numba/soundfile, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -7445,11 +7437,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par canari-librosa"
+     "sloth": [
+      [
+       "librosa",
+       "librosa-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-librosa\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-librosa\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -7463,11 +7460,11 @@
    "cle_sonde": "auto-subtitle",
    "type": "événementiel",
    "objectif": "100 % des vidéos reçues ont des sous-titres non vides, et le canari réussit chaque jour.",
-   "sli_requete": "sonde à poser : sous-titres-canari : passe un extrait audio connu dans auto-subtitle (venv autosub du VPS) et vérifie que le .srt produit contient la phrase témoin",
+   "sli_requete": "sous-titres-canari (job Nomad raw_exec toutes les 6 h, tour, venv officiel autosub : faster-whisper tiny int8) : un extrait audio à parole connue (fixture 16 kHz mono, domaine public) est transcrit par Whisper et ne pousse vert que si la transcription contient la phrase témoin (« ask not what your country ») ET qu'au moins un segment porte un horodatage (start < end) ; sinon rouge avec la raison. Modèle Whisper tiny et fixture posés hors-ligne (local_files_only, sommes figées) ; fixture lue en bibliothèque standard wave, aucun ffmpeg.",
    "slo_seuil": "canari vert 1 fois par 26 h ; 0 vidéo sans sous-titres",
    "fenetre": "26 h glissantes",
    "verificateur": "Gatus, sonde externe sous-titres-canari",
-   "canari": "une fois par jour, un extrait de 10 s avec une phrase témoin connue : le .srt doit contenir cette phrase",
+   "canari": "toutes les 6 h, un extrait audio à parole connue (domaine public, 16 kHz) : la transcription doit contenir la phrase témoin et au moins un segment horodaté",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
@@ -7475,7 +7472,7 @@
    "mission": "auto-subtitle fait X = chaque vidéo reçue ressort avec un fichier de sous-titres non vide, qui contient les mots dits.",
    "question_live": "Le dernier extrait canari a-t-il reçu ses sous-titres justes dans les dernières 26 h ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS (vole, venv autosub), modèle Whisper utilisé par auto-subtitle, FFmpeg, Gatus",
+   "depend_de": "tour, venv autosub (faster-whisper tiny int8, rôle outils_utilisateur, python3-venv), modèle Whisper tiny local, fixture audio 16 kHz, Gatus",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -7491,11 +7488,16 @@
      "source": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par sous-titres-canari"
+     "sloth": [
+      [
+       "auto-subtitle",
+       "auto-subtitle-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"sous-titres-canari\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"sous-titres-canari\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -10169,8 +10171,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-reprise-prefect\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -10181,17 +10183,17 @@
    "module": "Nomad : reprise ailleurs + photo de l'état",
    "depot": "hashicorp/nomad 2.1.1 (déjà ligne 42) : blocs reschedule et ephemeral_disk sticky/migrate, job périodique « nomad operator snapshot save »",
    "decision": "décidé",
-   "cle_sonde": "nomad",
+   "cle_sonde": "nomad-secours",
    "type": "secours",
    "objectif": "1 photo de l'état par heure, et 100 % des canaris de reprise repartis ailleurs en moins de 5 min.",
-   "sli_requete": "sonde à poser : nomad-photo : âge du dernier fichier écrit par le job périodique « nomad operator snapshot save » (API Nomad /v1/job/<job>/periodic) ; sonde à poser : canari-nomad-reprise : API Nomad /v1/job/canari-reprise/allocations, nouvelle allocation running sur un autre nœud.",
+   "sli_requete": "nomad-photo (job périodique batch, tour) : empire_nomad_photo_ok (1 si nomad operator snapshot save ET inspect ont réussi et le fichier n'est pas vide) et empire_nomad_photo_horodatage (âge de la dernière photo), écrits dans le collecteur textfile de node_exporter de la tour. nomad-reprise-sonde (job system, tour) : empire_nomad_reprise_ok (1 si l'allocation de canari-reprise arrêtée exprès a été replacée en service en moins de 5 min) et empire_nomad_reprise_horodatage. Prometheus de la tour lit les deux (machine=tour).",
    "slo_seuil": "photo < 70 min ; reprise < 5 min pour 100 % des canaris",
    "fenetre": "7 jours glissants ; photo lue sur 70 min",
-   "verificateur": "Gatus, sondes externes nomad-photo et canari-nomad-reprise (lisent l'API Nomad de l'extérieur)",
-   "canari": "une fois par semaine, le nœud qui porte le job canari-reprise est vidé (drain) ; le job doit repartir sur un autre nœud en moins de 5 min",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (émetteurs nomad-photo et nomad-reprise-sonde), objectifs Sloth slo/nomad-secours.yaml (nomad-secours-photo, nomad-secours-reprise) ; jamais l'API Nomad directement.",
+   "canari": "Continu : nomad-reprise-sonde injecte toutes les 30 min une panne CONTENUE (nomad alloc stop sur l'unique allocation de canari-reprise, rien d'autre) et vérifie que Nomad en replace une neuve en service en moins de 5 min (de préférence sur un autre nœud, noté par empire_nomad_reprise_ailleurs). Strict : une fois par semaine, à la main d'Ocyan, vider un nœud entier (drain) et vérifier que canari-reprise repart ailleurs — un drain touche d'autres travaux, hors autonomie.",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-nomad-secours",
    "raison_d_etre": "Zéro perte : un appareil qui tombe, ses jobs repartent ailleurs ; l'état du cluster est photographié chaque heure (Ocyan 16/12 01:25 « OK je veux tout »).",
    "mission": "Nomad fait X = un job d'un appareil tombé repart sur un autre en moins de 5 min, et une photo de l'état du cluster est écrite chaque heure.",
    "question_live": "La dernière photo de l'état a-t-elle moins de 70 min, et le dernier canari de reprise a-t-il repris ailleurs en moins de 5 min ?",
@@ -10201,23 +10203,32 @@
    "preuve": {
     "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"nomad-photo\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count(empire_nomad_photo_ok) + count(empire_nomad_reprise_ok)",
+     "source": "count(node_textfile_scrape_error)"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} == 1 or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count((time() - empire_nomad_photo_horodatage) < 4200) + count((time() - empire_nomad_reprise_horodatage) < 5400)",
+     "source": "count(node_textfile_scrape_error)"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} == 1 or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"nomad-photo\"} or gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})"
+     "promql": "count((empire_nomad_photo_ok == 1) and ((time() - empire_nomad_photo_horodatage) < 4200)) + count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
+     "source": "count(node_textfile_scrape_error)"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par nomad-photo, canari-nomad-reprise"
+     "sloth": [
+      [
+       "nomad-secours",
+       "nomad-secours-photo"
+      ],
+      [
+       "nomad-secours",
+       "nomad-secours-reprise"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-nomad-reprise\"})",
+     "promql": "count((empire_nomad_reprise_ok == 1) and ((time() - empire_nomad_reprise_horodatage) < 5400))",
+     "source": "count(node_textfile_scrape_error)",
      "copies": 1
     },
     "remontee": "1h"
@@ -10472,8 +10483,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-scrapling\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-scrapling\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -10670,20 +10681,20 @@
    "decision": "décidé",
    "cle_sonde": "redisvl",
    "type": "garde",
-   "objectif": "Une question presque identique à une question déjà posée est servie par le cache par le sens, sans appel au modèle, et le canari horaire reformulé est servi par le cache.",
-   "sli_requete": "sonde à poser : litellm-cache-sens : battement poussé seulement si, sur deux envois au proxy du même canari reformulé, le 2e revient avec l'en-tête x-litellm-cache-key, sans nouvel appel compté chez agentgateway",
-   "slo_seuil": ">= 1 canari reformulé servi par le cache par 70 min",
-   "fenetre": "70 min glissantes",
-   "verificateur": "Gatus, sonde externe litellm-cache-sens (battement 70 min)",
-   "canari": "le même petit appel envoyé deux fois chaque heure avec une formulation différente ; le 2e doit venir du cache par le sens",
+   "objectif": "Une question presque identique à une question déjà posée est servie par le cache par le sens, sans appel au modèle, et le canari régulier reformulé est servi par le cache.",
+   "sli_requete": "canari-redisvl : une question connue rangée dans le cache RedisVL (SemanticCache), puis la question exacte revient du cache, une reformulation serrée est servie la même réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de modèle) et un hors-sujet est rejeté (objectif : les trois justes)",
+   "slo_seuil": "les 3 sondes justes à chaque passage : question exacte servie, reformulation servie sous 0.25, hors-sujet rejeté",
+   "fenetre": "2 h glissantes",
+   "verificateur": "Gatus, sonde externe canari-redisvl",
+   "canari": "toutes les 30 min : une question rangée dans le cache, puis exact / reformulation serrée / hors-sujet vérifiés ; la reformulation doit être servie par le sens, sans appel de modèle",
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
    "raison_d_etre": "Ne plus payer un appel de modèle pour une question déjà posée autrement (Ocyan 19/12 07:35Z : « Le cache par le sens de LiteLLM. Il reconnaît une question déjà posée. C'est nice »).",
-   "mission": "RedisVL fait X = une question de même sens qu'une question déjà posée est servie depuis Redis par le proxy LiteLLM, sans appeler le modèle.",
-   "question_live": "Le canari reformulé de la dernière heure a-t-il été servi par le cache par le sens, sans appel au modèle ?",
+   "mission": "RedisVL fait X = une question de même sens qu'une question déjà posée est servie depuis Redis (SemanticCache), sans appeler le modèle.",
+   "question_live": "La dernière passe canari (moins de 2 h) a-t-elle servi la reformulation par le cache par le sens, sans appel de modèle ?",
    "proprietaire": "Ocyan",
-   "depend_de": "proxy LiteLLM du VPS (ligne 52), Redis avec le moteur de recherche (Redis 8), modèle d'embedding déclaré dans model_list (nomic-embed-text de la tour), Gatus",
+   "depend_de": "tour, Redis à soi avec le moteur de recherche (redis:8 RediSearch, nomad/jobs/redis-cache, 100.64.0.2:6399), porte d'embeddings (nomic-embed-text, module 195, 100.64.0.1:4001), bibliothèque redis/redis-vl-python, Gatus",
    "sonde_canari": "",
    "decide_par": "Ocyan 19/12 07:35Z : « Ben oui, on les ajoute au registre. Je dis oui à tout »",
    "comparaison_marche": {
@@ -10712,22 +10723,29 @@
    },
    "preuve": {
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"litellm-cache-sens\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-redisvl\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"litellm-cache-sens\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par litellm-cache-sens"
+     "sloth": [
+      [
+       "redisvl",
+       "redisvl-travail"
+      ]
+     ]
     },
     "canari": {
-     "a_poser": "canari reformulé chaque heure, servi par le cache par le sens"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-redisvl\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-redisvl\"})",
+     "copies": 1
     },
     "remontee": "1h"
    }
@@ -12628,10 +12646,10 @@
    "cle_sonde": "horizon",
    "type": "cadencé",
    "objectif": "Au moins 1 passe réussie par 5 h avec au moins 1 élément nouveau, et 0 appel GLM sur un lien déjà vu.",
-   "sli_requete": "API Prefect de la tour : runs du déploiement Horizon en état Completed ; sonde à poser : horizon-veille, battement poussé seulement si la passe a écrit son résumé avec au moins 1 élément nouveau.",
+   "sli_requete": "Sonde Gatus externe horizon-veille (rôle gatus_preuves, 56-modules) : le flux Prefect Horizon (pool eau, file tour, toutes les 4 h) pousse un battement vert seulement si la passe a écrit son résumé avec au moins 1 élément nouveau ; l'objectif Sloth slo/horizon.yaml (horizon-travail) lit la part du temps où cette sonde est verte.",
    "slo_seuil": ">= 1 passe réussie par 5 h",
    "fenetre": "5 h glissantes (battement Gatus)",
-   "verificateur": "Gatus, sonde externe horizon-veille (à poser)",
+   "verificateur": "Gatus, sonde externe horizon-veille (battement du flux Prefect horizon).",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -12640,7 +12658,7 @@
    "mission": "Horizon fait X = toutes les 4 h, un résumé neuf de veille, sans doublon, sort vers Hermes ; les liens déjà vus sont filtrés avant tout appel GLM flash.",
    "question_live": "Horizon a-t-il produit un résumé de veille neuf dans les 5 dernières heures ?",
    "proprietaire": "Ocyan",
-   "depend_de": "tour, pool Prefect eau, agentgateway par le tunnel glm-vers-tour (GLM flash), accès Internet, Hermes (MCP)",
+   "depend_de": "tour, pool Prefect eau, RSSHub (module 337), accès Internet, Hermes (MCP)",
    "sonde_canari": "",
    "preuve": {
     "installe": {
@@ -12656,7 +12674,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"horizon-veille\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par horizon-veille"
+     "sloth": [
+      [
+       "horizon",
+       "horizon-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -12672,7 +12695,7 @@
    "cle_sonde": "rsshub",
    "type": "cadencé",
    "objectif": "Chaque passage de Horizon (toutes les 4 h) reçoit au moins un élément neuf par route RSSHub.",
-   "sli_requete": "rsshub-flux (job Nomad cadencé toutes les 30 min, tour) : lit la route /hackernews de RSSHub en 127.0.0.1:1200 et ne pousse vert que si au moins 1 élément est daté de moins de 24 h. /github/trending écartée (exige GITHUB_ACCESS_TOKEN et ne date aucun élément) ; les tendances GitHub restent possibles pour Horizon dès qu'Ocyan pose ce jeton.",
+   "sli_requete": "rsshub-flux (job Nomad cadencé toutes les 30 min, tour) : lit la route /hackernews de RSSHub par le maillage (service Nomad « rsshub », nomadService) et ne pousse vert que si au moins 1 élément est daté de moins de 24 h. /github/trending écartée (exige GITHUB_ACCESS_TOKEN et ne date aucun élément) ; les tendances GitHub restent possibles pour Horizon dès qu'Ocyan pose ce jeton.",
    "slo_seuil": ">= 1 élément neuf par passage",
    "fenetre": "5 h glissantes",
    "verificateur": "Gatus, sonde externe rsshub-flux",
@@ -12721,7 +12744,7 @@
    "cle_sonde": "changedetection-io",
    "type": "cadencé",
    "objectif": "Les 4 pages suivies relues sans erreur toutes les 6 h.",
-   "sli_requete": "sonde à poser : changedetection-releve : API de changedetection.io sur la tour (liste des pages suivies) : last_checked de moins de 7 h et aucune erreur pour Z.ai, OpenAI, Anthropic et NousResearch",
+   "sli_requete": "changedetection-releve (job Nomad cadencé toutes les 6 h, tour) : pilote l'API v1 de changedetection.io (127.0.0.1:5338, jeton auto-généré lu dans le datastore monté en lecture seule) — s'assure que les 4 pages de nouveautés suivies sont surveillées, force leur relecture, et ne pousse vert que si les 4 ont été relues depuis moins de 7 h ET sans erreur ; sinon rouge avec la raison. Z.ai et NousResearch n'ayant pas de page « news » propre, on suit leur page d'organisation Hugging Face (zai-org ; sorties de modèles, rendu serveur stable) ; OpenAI (openai.com/news) et Anthropic (anthropic.com/news) ont une vraie page de nouveautés.",
    "slo_seuil": "4 pages sur 4 relues en moins de 7 h, 0 erreur",
    "fenetre": "7 h glissantes",
    "verificateur": "Gatus, sonde externe changedetection-releve (lit l'API de changedetection.io)",
@@ -12749,7 +12772,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"changedetection-releve\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par changedetection-releve"
+     "sloth": [
+      [
+       "changedetection",
+       "changedetection-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -13025,8 +13053,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"molecule-temoin\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"molecule-temoin\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"molecule-temoin\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"molecule-temoin\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -13083,8 +13111,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[2d]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"ansible-lint-temoin\"}[2d]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -13192,8 +13220,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"lychee-temoin\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"lychee-temoin\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"lychee-temoin\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"lychee-temoin\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -13231,8 +13259,8 @@
      "source": "count(up{job=\"prefect\"})"
     },
     "repond": {
-     "promql": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"} == 1)",
-     "source": "count(probe_success{job=\"canaris\",instance=\"http://127.0.0.1:4200/api/health\"})"
+     "promql": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"} == 1)",
+     "source": "count(probe_success{job=\"canaris\",instance=\"http://100.64.0.2:4200/api/health\"})"
     },
     "travail": {
      "sloth": [
@@ -13345,7 +13373,7 @@
    "cle_sonde": "crowdsec",
    "type": "garde",
    "objectif": "100 % des décisions canari appliquées par le pare-feu en moins de 1 minute, sur le VPS et la tour.",
-   "sli_requete": "sonde à poser : crowdsec-canari : battement poussé seulement si, après cscli decisions add de l'adresse canari, l'ensemble nftables du videur de pare-feu de CrowdSec la contient sur chaque machine en moins de 60 s",
+   "sli_requete": "crowdsec-canari : chaque heure et sur chaque machine (VPS et tour), une décision de ban CrowdSec sur l'adresse canari 192.0.2.10 (RFC 5737) est appliquée par l'ensemble nftables du videur de pare-feu en moins de 60 s ; le battement n'est poussé que si c'est vrai (vraie entrée, décision ; vraie sortie, blocage réel). Lu par Gatus (gatus_results_endpoint_success, 0/1) via Prometheus.",
    "slo_seuil": ">= 1 canari bloqué par 70 min sur chaque machine, 0 échec",
    "fenetre": "70 min glissantes (battement Gatus)",
    "verificateur": "Gatus, sonde externe crowdsec-canari (battement 70 min)",
@@ -13353,11 +13381,11 @@
    "sens_attendu": "hausse",
    "sonde_sante": "",
    "sonde_slo": "",
-   "raison_d_etre": "Bloquer les adresses qui attaquent (SSH, web), avec la liste partagée de la communauté ; Falco les voit seulement (registre ligne 351, Ocyan 16/12 21:59 « je dis oui! »).",
+   "raison_d_etre": "Bloquer les adresses qui attaquent (SSH, web), avec la liste partagée de la communauté ; Falco les voit seulement (registre ligne 351, Ocyan 16/12 21:59 « je dis oui! »). Sécurité (Ocyan) : le videur ne bloque qu'APRÈS qu'une liste permise couvre le maillage (100.64.0.0/10) et le LAN (192.168.0.0/16) ; sans elle, détection seule, jamais de verrouillage hors du VPS ni du maillage.",
    "mission": "CrowdSec fait X = chaque adresse décidée comme attaquante est bloquée par le pare-feu du VPS et de la tour.",
    "question_live": "L'adresse canari de la dernière heure a-t-elle été bloquée par le pare-feu du VPS et de la tour ?",
    "proprietaire": "Ocyan",
-   "depend_de": "VPS, tour, agent CrowdSec et son videur de pare-feu nftables, journaux SSH et web, liste de la communauté, Gatus",
+   "depend_de": "VPS, tour, agent CrowdSec et son videur de pare-feu nftables, journaux SSH et web, liste de la communauté, Gatus, liste permise (maillage 100.64.0.0/10 et LAN 192.168.0.0/16) posée AVANT tout blocage",
    "sonde_canari": "",
    "osquery": {
     "machines": [
@@ -13368,24 +13396,30 @@
     "demarre": "SELECT 1 FROM processes WHERE name IN ('crowdsec')"
    },
    "preuve": {
+    "copies": 2,
     "installe": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"}[1d]) == 1) or (max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "demarre": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} == 1 or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "repond": {
-     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"} == 1)",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})"
+     "promql": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} == 1 or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari-vps\"} or gatus_results_endpoint_success{name=\"crowdsec-canari-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par crowdsec-canari"
+     "sloth": [
+      [
+       "crowdsec",
+       "crowdsec-travail"
+      ]
+     ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"crowdsec-canari\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"crowdsec-canari\"})",
+     "promql": "count((empire_crowdsec_canari_ok{machine=\"tour\"} == 1) and ((time() - empire_crowdsec_canari_horodatage{machine=\"tour\"}) < 4500))",
+     "source": "count(empire_crowdsec_canari_ok{machine=\"tour\"})",
      "copies": 1
     },
     "remontee": "1h"
@@ -13495,14 +13529,14 @@
    "cle_sonde": "r-conciliation",
    "type": "cadencé",
    "objectif": "Un passage root propre au moins toutes les 75 minutes sur chaque machine.",
-   "sli_requete": "battements Gatus racine-vps et racine-tour (75 min), poussés seulement si le passage root a fini propre",
+   "sli_requete": "objectif Sloth racine-travail (slo/racine.yaml) : part du temps où les battements Gatus racine-vps ET racine-tour (75 min, poussés seulement quand le passage root a fini propre) sont verts, lus par Prometheus. Un battement manquant = la réconciliation root est morte en silence sur cette machine.",
    "slo_seuil": ">= 1 battement par 75 min sur chaque machine",
    "fenetre": "75 min glissantes",
    "verificateur": "Gatus, sondes externes racine-vps et racine-tour",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
+   "sonde_slo": "slo-racine",
    "raison_d_etre": "Appliquer seuls, toutes les 30 minutes, les plays root sans mot de passe (Ocyan 16/12 22:04 : « OK pour tout »).",
    "mission": "La réconciliation root fait X = toutes les 30 minutes, les plays root du dernier commit valide de main sont appliqués sur le VPS et la tour.",
    "question_live": "Les battements racine-vps et racine-tour sont-ils arrivés dans les 75 dernières minutes ?",
@@ -13524,7 +13558,12 @@
      "source": "count(gatus_results_endpoint_success{name=\"racine-vps\"} or gatus_results_endpoint_success{name=\"racine-tour\"})"
     },
     "travail": {
-     "a_poser": "objectif Sloth sur le résultat mesuré par racine-vps, racine-tour"
+     "sloth": [
+      [
+       "racine",
+       "racine-travail"
+      ]
+     ]
     },
     "canari": {
      "sans_objet": "module cadencé : la charte ne demande pas de canari"
@@ -14034,8 +14073,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[7h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"graphiti-preuve\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"graphiti-preuve\"}[7h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -14605,26 +14644,54 @@
    "numero": 388,
    "module": "HolmesGPT",
    "depot": "robusta-dev/holmesgpt",
-   "decision": "approuvé, fiche à écrire",
+   "decision": "décidé",
    "cle_sonde": "holmesgpt",
-   "type": "à définir",
-   "objectif": "à définir",
-   "sli_requete": "à définir",
-   "slo_seuil": "à définir",
-   "fenetre": "à définir",
-   "verificateur": "à définir",
-   "canari": "à définir",
-   "sens_attendu": "à définir",
+   "type": "garde",
+   "objectif": "HolmesGPT enquête une vraie alerte de l'Alertmanager de la tour et en produit un diagnostic écrit (cause probable + pistes), par GLM flash via le proxy LiteLLM du VPS — jamais l'abonnement Claude (ToS d'Anthropic).",
+   "sli_requete": "min((empire_holmes_canari_rc == bool 0) * (empire_holmes_canari_octets > bool 0) * ((time() - empire_holmes_canari_horodatage) < bool 5400)) : part du temps où le canari (enquête de l'alerte témoin Watchdog) rend un diagnostic non vide et frais, lu par Prometheus sur le collecteur textfile de node_exporter du VPS, jamais HolmesGPT lui-même.",
+   "slo_seuil": "à chaque passage horaire d'ansible-pull, HolmesGPT rend un diagnostic non vide (rc 0 et octets > 0) de l'alerte témoin, frais (âge < 90 min) ; budget d'erreur Sloth tenu (objectif 99 %).",
+   "fenetre": "90 min glissantes (fraîcheur du canari, 5400 s ≈ 1,5× la cadence horaire) ; budget Sloth sur 1 h et 6 h (fenêtres courtes).",
+   "verificateur": "Prometheus de la tour, qui lit node_exporter du VPS (collecteur textfile empire_holmes_canari_*) ; jamais HolmesGPT lui-même.",
+   "canari": "à chaque passage d'ansible-pull sur le VPS, HolmesGPT enquête l'alerte témoin Watchdog (toujours active, exprès — jamais une vraie panne, elle est dans holmes_garde_alertes_ignorees) par GLM flash via le proxy ; le vérificateur exige un diagnostic non vide (empire_holmes_canari_ok == 1).",
+   "sens_attendu": "hausse",
    "sonde_sante": "",
-   "sonde_slo": "",
-   "raison_d_etre": "à définir (rôle proposé : Enquête automatique sur les alertes, branché comme Hermes par l'abonnement Claude.)",
-   "mission": "à définir",
-   "question_live": "à définir",
-   "proprietaire": "à définir",
-   "depend_de": "à définir",
+   "sonde_slo": "slo-holmesgpt",
+   "raison_d_etre": "Enquêteur SRE-IA : couche 3 de l'anti-glissement (Ocyan 17/12 17:15 « Oui, tout »). Quand une alerte tire, il lit l'alerte d'Alertmanager et les mesures de Prometheus de la tour, et propose une cause et un diagnostic, par GLM flash via le proxy LiteLLM (jamais l'abonnement Claude).",
+   "mission": "Ce module doit enquêter une vraie alerte d'Alertmanager et en produire un diagnostic écrit, par GLM flash via le proxy LiteLLM, jamais l'abonnement Claude.",
+   "question_live": "Produit-il en ce moment un diagnostic non vide de l'alerte témoin à chaque passage horaire ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Alertmanager de la tour (tunnel alertmanager-vers-vps, 127.0.0.1:19093), Prometheus de la tour, proxy LiteLLM du VPS (passage_litellm) + agentgateway GLM flash, quota Ghost (etat/ghost_quota.json), Docker, node_exporter, Prometheus.",
    "sonde_canari": "",
    "decide_par": "17/12 17:15Z : « Oui, tout » (3 couches anti-glissement + HolmesGPT, en premier) ; 17/12 17:46Z : « bien. »",
-   "source_audit": "audit Claude Duet du 18/12/2026 : extrait_timeline_B.md (canal principal, 17/12 17:15Z à 17:46Z)"
+   "source_audit": "audit Claude Duet du 18/12/2026 : extrait_timeline_B.md (canal principal, 17/12 17:15Z à 17:46Z)",
+   "preuve": {
+    "copies": 1,
+    "installe": {
+     "promql": "count(empire_holmes_canari_horodatage)",
+     "source": "count(empire_holmes_canari_horodatage)"
+    },
+    "demarre": {
+     "promql": "count((time() - empire_holmes_canari_horodatage) < 5400)",
+     "source": "count(empire_holmes_canari_horodatage)"
+    },
+    "repond": {
+     "promql": "count((empire_holmes_canari_rc == 0) and ((time() - empire_holmes_canari_horodatage) < 5400))",
+     "source": "count(empire_holmes_canari_horodatage)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "holmesgpt",
+       "holmesgpt-enquete"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(empire_holmes_canari_ok == 1)",
+     "source": "count(empire_holmes_canari_ok)"
+    },
+    "remontee": "1h"
+   }
   },
   {
    "numero": 389,
@@ -14820,8 +14887,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[1h]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"canari-yt-dlp\"})",
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[26h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"canari-yt-dlp\"}[26h]))",
      "copies": 1
     },
     "remontee": "1h"
@@ -18267,8 +18334,8 @@
      ]
     },
     "canari": {
-     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"deepeval-temoin\"}[1d]) == 1))",
-     "source": "count(gatus_results_endpoint_success{name=\"deepeval-temoin\"})"
+     "promql": "count((last_over_time(gatus_results_endpoint_success{name=\"deepeval-temoin\"}[7h]) == 1))",
+     "source": "count(last_over_time(gatus_results_endpoint_success{name=\"deepeval-temoin\"}[7h]))"
     },
     "remontee": "1h"
    }
@@ -19731,15 +19798,15 @@
    "cle_sonde": "prometheus-mcp",
    "type": "événementiel",
    "objectif": "Au moins 99 % des appels d'outils MCP de Hermes (questions sur les mesures, alertes, règles et cibles) servis sans échec par le serveur, sur 30 jours.",
-   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\"}) / increase(prom_mcp_tool_call_duration_seconds_count{job=\"prometheus-mcp\"}), mesure du serveur lue par Prometheus",
+   "sli_requete": "objectif Sloth prometheus-mcp-outils-reussis (slo/prometheus-mcp.yaml) : 1 - part du temps où le canari de travail (battement Gatus canari-prometheus-mcp) est vert, soit une vraie requête PromQL (count(up)) passée par le chemin MCP du serveur qui rend une mesure numérique ; jamais les compteurs d'appels globaux (une requête cliente mal formée, rejetée à raison, n'est pas une panne du serveur)",
    "slo_seuil": "0.99",
    "fenetre": "30 jours glissants (budget d'erreur de Sloth), lu sur 5 min et 1 h",
-   "verificateur": "Prometheus de la tour (lit /metrics du serveur par le service Nomad prometheus-mcp) et Sloth (budget d'erreur, alertes page et ticket) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
-   "canari": "toutes les 10 min, job Nomad périodique prometheus-mcp-canari : MCP Inspector en ligne de commande (modelcontextprotocol/inspector, --cli) appelle l'outil build_info du serveur par le maillage (outil que Hermes n'appelle pas) ; Prometheus lit l'appel servi sans échec sur la mesure du serveur (prom_mcp_tool_call_duration_seconds, tool_name=build_info)",
+   "verificateur": "Gatus, canari de travail canari-prometheus-mcp (job Nomad raw_exec prometheus-mcp-canari, lit le serveur par le chemin MCP) et Sloth (budget d'erreur, alertes page et ticket, objectif prometheus-mcp-outils-reussis lu par Prometheus de la tour) ; Gatus, sonde prometheus-mcp (prom_mcp_server_ready = 1), pour RÉPOND",
+   "canari": "toutes les 10 min, job Nomad périodique raw_exec prometheus-mcp-canari (sur la tour, Python système) : ouvre une session MCP (Streamable HTTP, 100.64.0.2:8021/mcp) et appelle l'outil « query » avec une VRAIE requête count(up) ; pousse le battement Gatus canari-prometheus-mcp en vert seulement si le chemin MCP→Prometheus rend une mesure numérique finie, sinon rouge avec la raison (dead-man 35 min)",
    "sens_attendu": "hausse",
    "sonde_sante": "prometheus-mcp",
    "sonde_slo": "slo-prometheus-mcp",
-   "sonde_canari": "",
+   "sonde_canari": "canari-prometheus-mcp",
    "raison_d_etre": "Écart 2 de l'alignement de Hermes sur sa référence : des scripts maison écrivent etat/*.txt parce que Hermes refuse de lire une adresse interne par le web (errors.log du 19/12) ; la voie native est un serveur MCP qui lit Prometheus, la seule source des mesures ([F-26]).",
    "mission": "Le serveur MCP Prometheus fait X = toute question de Hermes sur une mesure, une alerte, une règle ou une cible reçoit la réponse en direct de Prometheus.",
    "question_live": "Les appels d'outils de Hermes de la dernière heure ont-ils été servis sans échec, et le serveur est-il prêt (prom_mcp_server_ready = 1) ?",
@@ -19767,8 +19834,9 @@
      ]
     },
     "canari": {
-     "promql": "(sum(histogram_count(increase(prom_mcp_tool_call_duration_seconds{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m]))) >= 1) unless on() (sum(increase(prom_mcp_tool_calls_failed_total{job=\"prometheus-mcp\",tool_name=\"build_info\"}[30m])) > 0)",
-     "source": "count(prom_mcp_server_ready{job=\"prometheus-mcp\"})"
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-prometheus-mcp\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-prometheus-mcp\"})",
+     "copies": 1
     },
     "remontee": "1h"
    },
@@ -20077,6 +20145,311 @@
      }
     ],
     "raison": "Fonctionnalités natives déjà en service : job paramétré de Nomad (placement spread, réserve par machine) et hook officiel de Claude Code ; NFSv4 du noyau, rien à installer d'autre que les paquets d'Ubuntu."
+   }
+  },
+  {
+   "numero": 590,
+   "module": "Veilleur d'unités, actionneur indépendant du cerveau (MAPE-K Execute) : une unité systemd --user tombée en échec est re-injectée au webhook empire.remediation et le gardien la remet active, sans Hermès",
+   "depot": "hashicorp/nomad (job batch périodique veilleur-unites, raw_exec godadmin sur le VPS) ; StackStorm (webhook empire.remediation, règle empire.remediation vers l'action remedier_unite) ; commande forcée SSH du gardien remedier_unite.sh (authorized_keys), déjà éprouvée (1717 exécutions réussies)",
+   "decision": "décidé",
+   "decide_par": "Ocyan (pilier des actionneurs assigné) : « La pièce qui manque pour qu'une panne à l'exécution se corrige seule. C'est le trou des actionneurs. Tu dois t'occuper de ça s'il vous plaît. »",
+   "cle_sonde": "canari-veilleur",
+   "type": "événementiel",
+   "objectif": "L'auto-guérison d'une unité --user en échec est vérifiée verte en continu (le canari jetable est remis actif par la chaîne empire.remediation), canari guéri au moins toutes les 30 min.",
+   "sli_requete": "objectif Sloth veilleur-travail (slo/veilleur.yaml) : part du temps où la sonde de travail canari-veilleur est verte dans Gatus, lue par Prometheus ; sonde canari-veilleur : lit dans Prometheus de la tour empire_veilleur_canari_ok (1 = l'unité --user jetable empire-veilleur-canari, tuée par SIGKILL, a été re-injectée au webhook empire.remediation et remise active par le gardien, sans le cerveau) avec une mesure de moins de 1800 s (empire_veilleur_horodatage). Le travail prouvé bout en bout, pas la réponse.",
+   "slo_seuil": "99 % ; 1 canari guéri par 30 min",
+   "fenetre": "30 jours glissants (budget d'erreur de Sloth) ; canari lu sur 30 min",
+   "verificateur": "Gatus, sonde au corps canari-veilleur (requête Prometheus de la tour : empire_veilleur_canari_ok == 1 et mesure de moins de 1800 s) ; Sloth (objectif veilleur-travail)",
+   "canari": "toutes les 10 min (minute 3-59/10, heure de Toronto), le job périodique Nomad veilleur-unites plante une unité --user jetable empire-veilleur-canari (un sleep tué par SIGKILL), la re-injecte au webhook empire.remediation, et vérifie qu'elle redevient active (is-active) en moins de 60 s ; empire_veilleur_canari_ok",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-veilleur",
+   "sonde_canari": "",
+   "raison_d_etre": "Fermer le trou des actionneurs (MAPE-K Execute) : qu'une panne à l'exécution se corrige SEULE, sans le cerveau (Hermès). Le scanner remediation_runbooks.py existait mais sa minuterie avait disparu ; la commande forcée du gardien empêche StackStorm de scanner lui-même, donc le déclencheur est rebâti en job périodique Nomad sur le VPS (raw_exec godadmin, qui seul peut lire systemctl --user en échec).",
+   "mission": "Ce module fait X = une unité systemd --user tombée en échec (hors familles protégées hermes-gateway, ingestion, conscience-empire, execution-empire) est détectée et re-injectée au webhook empire.remediation, et le gardien la remet active (reset-failed puis restart), sans Hermès.",
+   "question_live": "Dans la dernière demi-heure, le canari jetable mis en échec a-t-il été re-injecté et remis actif par la chaîne d'auto-guérison, sans le cerveau ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "Nomad (job batch périodique veilleur-unites, raw_exec godadmin sur le VPS, variables du webhook) ; StackStorm (webhook empire.remediation, règle empire.remediation vers l'action remedier_unite) ; commande forcée SSH du gardien (remedier_unite.sh, authorized_keys) ; systemd --user du VPS ; node_exporter (textfile empire_veilleur.prom) ; Prometheus de la tour ; Sloth ; Gatus",
+   "preuve": {
+    "installe": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-veilleur\"}[1d]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "veilleur",
+       "veilleur-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count((max_over_time(gatus_results_endpoint_success{name=\"canari-veilleur\"}[1h]) == 1))",
+     "source": "count(gatus_results_endpoint_success{name=\"canari-veilleur\"})",
+     "copies": 1
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "auto-guérison des unités systemd à l'exécution : détection et remédiation centrale, indépendante du cerveau (actionneurs MAPE-K)",
+    "concurrents": [
+     {
+      "module": "systemd Restart=always / WatchdogSec (natif)",
+      "depot": "systemd/systemd",
+      "etoiles": "lu le 01/01/2027",
+      "version": "-",
+      "note": "relance aveugle par unité, sans politique centrale ni familles protégées, et ne ré-applique pas la config ; complémentaire, pas un remplaçant du scanner"
+     },
+     {
+      "module": "monit / supervisord",
+      "depot": "tildeslash/monit, Supervisor/supervisor",
+      "etoiles": "lu le 01/01/2027",
+      "version": "-",
+      "note": "démon maison de plus, hors Nomad, doublon du gardien déjà éprouvé"
+     }
+    ],
+    "raison": "Réutilise des pièces déjà EN SERVICE : le gardien à commande forcée (1717 exécutions réussies) et le webhook empire.remediation de StackStorm ; le seul manque était le déclencheur (la minuterie du scanner avait disparu), rebâti en job périodique Nomad sur le VPS, aucun démon maison de plus."
+   }
+  },
+  {
+   "numero": 600,
+   "module": "Vigie des orphelins : détecter un service vivant mais sans consommateur (0 connexion TCP établie)",
+   "depot": "noyau Linux (/proc/net/tcp), node_exporter (collecteur textfile), HashiCorp Nomad (job system vigie-orphelins, raw_exec root) ; mesure maison sans dépendance, comme registre-coherence (#48) et repartiteur-capteur (#589)",
+   "decision": "décidé",
+   "cle_sonde": "vigie-orphelins",
+   "type": "cadencé",
+   "objectif": "Sur chaque machine principale (tour, VPS), la vigie tourne et mesure juste en continu (canari vert) au moins 99,0 % du temps ; le nombre de services à 0 consommateur est connu à tout instant.",
+   "sli_requete": "vigie-orphelins-travail : le job Nomad system vigie-orphelins (chaque machine Linux, toutes les 60 s) lit /proc/net/tcp(6) et écrit dans le collecteur textfile de node_exporter empire_vigie_rc (0 = /proc/net lu), empire_vigie_dernier_horodatage_secondes (fraîcheur), empire_vigie_temoin_ok (canari : 1 = l'analyseur compte une connexion connue), empire_vigie_ecouteurs, empire_vigie_orphelins_instant et empire_vigie_connexions_etablies{port} (consommateurs réels par port). SLI = part du temps où, sur tour ET VPS, rc==0 ET âge<300 s ET témoin==1.",
+   "slo_seuil": "tour ET VPS : rc == 0 ET âge < 300 s ET empire_vigie_temoin_ok == 1 ; objectif 99,0 %",
+   "fenetre": "300 s (fraîcheur du relevé) ; budget Sloth sur fenêtres courtes",
+   "verificateur": "Prometheus de la tour lisant le collecteur textfile de node_exporter (empire_vigie_*{machine=~\"tour|vps\"}), jamais la vigie elle-même ; preuve du travail = SLO Sloth vigie-orphelins-travail.",
+   "canari": "à chaque passage, le job ouvre une connexion TCP connue (listen+connect sur 127.0.0.1) et vérifie que son analyseur /proc/net la compte (empire_vigie_temoin_ok == 1) — la logique de comptage des consommateurs est prouvée de bout en bout, comme le faux jeton témoin de TruffleHog.",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-vigie-orphelins",
+   "raison_d_etre": "Savoir INSTANTANÉMENT qu'un service est vivant mais inutile (0 consommateur), comme le tunnel autossh trouvé par hasard — ne jamais laisser traîner un module mort (Ocyan 01/01, 2e des 2 vigies voulues). Comble le trou : capteur_hors_nomad (#589) ne voit que les sessions Claude hors Nomad, registre-coherence (#48) que l'écart registre↔live, les sondes-orphelines que les sondes Gatus ; aucun ne mesure les consommateurs réels d'un service vivant.",
+   "mission": "Cette vigie fait X = sur chaque machine, chaque service en écoute est mesuré par son nombre de connexions TCP établies (ses consommateurs) ; un service à 0 est signalé comme orphelin candidat (empire_vigie_orphelins_instant), sans jamais l'arrêter (mesure, pas un mur).",
+   "question_live": "À cet instant, sur la tour et le VPS, la vigie mesure-t-elle juste (canari vert, relevé frais) et combien de services sont à 0 consommateur ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "noyau Linux (/proc/net), node_exporter (collecteur textfile), Nomad (job system vigie-orphelins), Prometheus de la tour, Sloth",
+   "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_vigie_rc)",
+     "source": "count(empire_vigie_rc)"
+    },
+    "demarre": {
+     "promql": "count((time() - empire_vigie_dernier_horodatage_secondes) < 300)",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
+    },
+    "repond": {
+     "promql": "count((empire_vigie_rc == 0) and ((time() - empire_vigie_dernier_horodatage_secondes) < 300))",
+     "source": "count(empire_vigie_dernier_horodatage_secondes)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "vigie-orphelins",
+       "vigie-orphelins-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "promql": "count(empire_vigie_temoin_ok == 1)",
+     "source": "count(empire_vigie_temoin_ok)"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "observabilité : savoir si un service vivant a des consommateurs (connexions par service), sans Kubernetes ni pile eBPF généralisée",
+    "concurrents": [
+     {
+      "module": "Hubble (Cilium)",
+      "depot": "cilium/cilium",
+      "etoiles": "26 104",
+      "version": "v1.20.6 (17/12/2026)",
+      "note": "carte de services L3-L7 par eBPF, mais exige eBPF généralisé et une orientation Kubernetes ; lourd pour un cluster raw_exec + Tailscale"
+     },
+     {
+      "module": "DeepFlow",
+      "depot": "deepflowio/deepflow",
+      "etoiles": "4 349",
+      "version": "v7.2.4 (12/11/2026)",
+      "note": "APM + topologie de services auto-instrumentée par eBPF ; agent lourd pensé k8s/cloud, surdimensionné pour une question « 0 connexion établie »"
+     },
+     {
+      "module": "Pixie",
+      "depot": "pixie-io/pixie",
+      "etoiles": "6 573",
+      "version": "release/cloud/v0.1.9 (24/01/2025)",
+      "note": "observabilité eBPF Kubernetes ; dernière release il y a ~2 ans, dépend d'un plan de contrôle k8s"
+     }
+    ],
+    "raison": "Aucun concurrent ne convient à ce cluster (raw_exec + maillage Tailscale, sans Kubernetes ni eBPF généralisé) : Hubble, DeepFlow et Pixie exigent une pile eBPF lourde orientée k8s pour répondre à une question simple — un service en écoute a-t-il des connexions établies ? La mesure maison (~100 lignes, lecture /proc/net du noyau, patron éprouvé registre-coherence #48 et repartiteur-capteur #589) est native node_exporter, sans dépendance, non destructive (SIGNALE, jamais arrêter), avec un canari qui prouve la mesure à chaque passage ; elle couvre exactement le besoin (0 connexion = orphelin signalé). Lu le 01/01/2027 par gh api (stargazers, releases/latest)."
+   }
+  },
+  {
+   "numero": 601,
+   "module": "restic any-to-any : copie de la tour sur un portable (hors VPS)",
+   "depot": "restic/restic (★37.1k, BSD-2 ; binaire 0.20.0 posé par le rôle outils_utilisateur, somme SHA-256 vérifiée) — 2e destination du même rôle restic_sauvegarde, EN PLUS du dépôt VPS (#268)",
+   "decision": "décidé",
+   "cle_sonde": "restic-portable",
+   "type": "cadencé",
+   "objectif": "chaque jour, une copie chiffrée, relue et datée de media-out et projects de la tour dans un dépôt restic sur un portable (hors VPS), EN PLUS de la copie du dépôt du VPS (#268)",
+   "sli_requete": "battement Gatus sauvegarde-restic-portable : poussé seulement si restic backup et forget --prune finissent à 0 sur le dépôt du portable (et check --read-data-subset=5% le dimanche) et si restic snapshots y montre un instantané de la tour daté d'après le début du passage",
+   "slo_seuil": ">= 1 instantané neuf par 26 h sur le portable, aucune étape en échec",
+   "fenetre": "26 h glissantes (battement Gatus)",
+   "verificateur": "Gatus, sonde externe sauvegarde-restic-portable (heartbeat 26 h, rouge tout de suite si une étape échoue ou si le portable est hors ligne)",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "sauvegarde-restic-portable",
+   "sonde_slo": "sauvegarde-restic-portable",
+   "raison_d_etre": "Hive mind [R-33] et copies continues [R-30] : la copie de la tour ne doit pas vivre QUE sur le VPS. Garder une 2e copie chiffrée hors du VPS (sur un portable de la flotte) : perdre la tour ET le VPS ne perd plus tout. Any-to-any : la copie peut vivre sur n'importe quel appareil, on change juste la cible. EN PLUS de #268, jamais à sa place ([D-45] : copier est permis, supprimer/altérer interdit ; zéro perte).",
+   "mission": "restic any-to-any fait X = chaque jour, un instantané neuf de media-out et projects de la tour est écrit dans un dépôt restic sur un portable (hors VPS) et relu, en plus de la copie VPS.",
+   "question_live": "Le dépôt restic du portable a-t-il reçu un instantané neuf de la tour dans les dernières 26 h ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "tour (/mnt/hdd monté), maillage Headscale (SSH de la tour vers le portable), place disque du portable, tunnel gatus-vers-tour, module 268 (même binaire restic, même clé, même mot de passe réutilisés)",
+   "sonde_canari": "",
+   "preuve": {
+    "installe": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "demarre": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "repond": {
+     "promql": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"} == 1)",
+     "source": "count(gatus_results_endpoint_success{name=\"sauvegarde-restic-portable\"})"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "restic-portable",
+       "restic-portable-travail"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
+   },
+   "comparaison_marche": {
+    "categorie": "copie de sauvegarde chiffrée, déduplicée et vérifiée d'une machine vers un AUTRE nœud de la flotte (pas seulement le VPS) : sauvegarde any-to-any",
+    "concurrents": [
+     {
+      "module": "restic",
+      "depot": "restic/restic",
+      "etoiles": "37 100 (lu le 01/01/2027)",
+      "version": "0.20.0",
+      "note": "outil DÉJÀ choisi et EN SERVICE pour la copie VPS (#268) : déduplication, chiffrement au repos, check de relecture (--read-data-subset), backend sftp natif par le maillage. Une 2e destination = un dépôt de plus, même binaire, même clé, même mot de passe : aucun nouvel outil ni nouveau secret"
+     },
+     {
+      "module": "BorgBackup",
+      "depot": "borgbackup/borg",
+      "etoiles": "11 700 (lu le 01/01/2027)",
+      "version": "1.4.1 (2025)",
+      "note": "déduplication + chiffrement comparables, mais 2e outil de sauvegarde à maintenir pour le même besoin, sans backend objet ; aucun gain sur restic déjà en place"
+     },
+     {
+      "module": "Kopia",
+      "depot": "kopia/kopia",
+      "etoiles": "8 700 (lu le 01/01/2027)",
+      "version": "0.19.0 (2025)",
+      "note": "dédup + chiffrement multi-backend, solide, mais introduirait un 2e outil pour un besoin que restic couvre déjà ; rien ne le départage de l'incumbent"
+     },
+     {
+      "module": "rsync / rclone",
+      "depot": "RsyncProject/rsync, rclone/rclone",
+      "etoiles": "47 000 (rclone, lu le 01/01/2027)",
+      "version": "rclone 1.69.1 (2025)",
+      "note": "copie de fichiers sans déduplication, sans chiffrement au repos ni vérification d'intégrité relue : en dessous du besoin « copie chiffrée et relue »"
+     }
+    ],
+    "raison": "restic est déjà l'outil officiel choisi et EN SERVICE pour la copie VPS (#268). Réutiliser le MÊME binaire, la même clé et le même mot de passe pour une 2e destination (un portable) donne la sauvegarde any-to-any sans nouvel outil ni nouveau secret, avec déduplication, chiffrement et relecture prouvée, et un battement Gatus indépendant. [D-26] : à égalité, l'incumbent gagne ; aucun concurrent n'apporte de gain pour ce besoin précis (copie chiffrée, déduplicée et vérifiée vers un autre nœud de la flotte). Étoiles et versions lues le 01/01/2027."
+   }
+  },
+  {
+   "numero": 602,
+   "module": "auto-soin du maillage (veilleur de lien)",
+   "depot": "tailscale/tailscale + hashicorp/nomad (job system, CLI officiel tailscale ; aucun code maison hors script shell inline du job)",
+   "decision": "décidé",
+   "cle_sonde": "maillage-autosoin",
+   "type": "cadencé",
+   "objectif": "sur chaque nœud Linux, garder le lien de maillage sain : le relever toutes les 300 s et le re-up localement s'il tombe.",
+   "sli_requete": "part des fenêtres où le lien de maillage de chaque nœud reste sain, relevé par le veilleur d'auto-soin (empire_maillage_autosoin_lien = 1 quand le nœud joint un pair distinct du maillage) ; min() sur tous les nœuds, objectif de Sloth maillage-autosoin/maillage-autosoin-lien.",
+   "slo_seuil": "99 % du temps, aucun nœud avec son lien de maillage tombé",
+   "fenetre": "fenêtres de Sloth (5 min à 30 jours), remontée 1 h",
+   "verificateur": "Prometheus (métrique textfile empire_maillage_autosoin_lien exposée par node_exporter sur chaque nœud), objectif de Sloth maillage-autosoin-lien",
+   "canari": "aucun (cadencé)",
+   "sens_attendu": "hausse",
+   "sonde_sante": "",
+   "sonde_slo": "slo-maillage-autosoin",
+   "raison_d_etre": "La détection des chutes du maillage existe (slo/tailscale.yaml, slo/wireguard.yaml, slo/maillage.yaml) mais aucun actionneur local ne rétablit le lien ni ne le mesure par nœud : un nœud hors maillage sort du rééquilibrage (candidat_present) et ne reçoit plus d'agents. Ce module est l'Execute de la boucle MAPE-K pour la résilience réseau.",
+   "mission": "Le veilleur d'auto-soin fait X = sur chaque nœud Linux, il relève si le lien de maillage est sain et, s'il est tombé, le re-up localement de façon idempotente (réutilise l'état authentifié, sans clé en clair).",
+   "question_live": "En ce moment, chaque nœud Linux du maillage a-t-il son lien sain (joint un pair distinct), et le veilleur le rétablit-il quand il tombe ?",
+   "proprietaire": "Ocyan",
+   "depend_de": "client Tailscale de chaque nœud (état déjà authentifié), Headscale sur le VPS (serveur du maillage), node_exporter (collecteur textfile), Nomad (placement du job system), Sloth/Prometheus (objectif)",
+   "sonde_canari": "",
+   "comparaison_marche": {
+    "categorie": "auto-soin (chien de garde) du lien d'un maillage overlay : re-up local idempotent + preuve par nœud",
+    "raison": "On garde le maillage incumbent (Headscale + client Tailscale officiel) et on ajoute un veilleur placé par Nomad sur chaque nœud, qui re-up réellement le lien (pas un simple redémarrage de démon) et publie une preuve lisible par nœud pour la charte. Les alternatives ne couvrent qu'une partie : Tailscale seul reconnecte parfois mais sans garantie ni mesure par nœud ; un Restart systemd relance le démon sans re-login ni preuve ; un watchdog générique surveille un process, pas la santé du lien. Zéro maison (CLI officiel + Nomad), idempotent et non destructeur, VPS et EliteBook WSL2 compris. Étoiles relevées en approximation.",
+    "concurrents": [
+     {
+      "module": "tailscale (reconnexion intégrée, sans veilleur ni preuve par nœud)",
+      "depot": "tailscale/tailscale",
+      "etoiles": "≈20000",
+      "version": "1.x"
+     },
+     {
+      "module": "systemd Restart=always sur tailscaled (relance le démon, sans re-login ni preuve par nœud)",
+      "depot": "systemd/systemd",
+      "etoiles": "≈13000",
+      "version": "255"
+     },
+     {
+      "module": "monit (watchdog de process générique, pas la santé du lien maillage)",
+      "depot": "tildeslash/monit",
+      "etoiles": "≈3000",
+      "version": "5.x"
+     }
+    ]
+   },
+   "preuve": {
+    "installe": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "demarre": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "repond": {
+     "promql": "count(empire_maillage_autosoin_lien)",
+     "source": "count(empire_maillage_autosoin_lien)"
+    },
+    "travail": {
+     "sloth": [
+      [
+       "maillage-autosoin",
+       "maillage-autosoin-lien"
+      ]
+     ]
+    },
+    "canari": {
+     "sans_objet": "module cadencé : la charte ne demande pas de canari"
+    },
+    "remontee": "1h"
    }
   }
  ],

@@ -15,6 +15,18 @@ tests:
       - eval_time: 445m
         alertname: GitopsCommitVaGlisser
         exp_alerts: []
+  # 31/12 14:50Z et 15:00Z : un commit appliqué en 242 s après des commits lents (548, 334, 504, 606 s) ; la pente sur 6 h restait positive.
+  - name: un commit rapide après des commits lents, aucune alerte
+    interval: 5m
+    input_series:
+      - series: 'empire_gitops_dernier_valide_a_applique_secondes{machine="tour"}'
+        values: '129x13 183x15 548x3 334x11 504x15 606x3 242x12'
+      - series: 'empire_gitops_dernier_applique_timestamp_secondes{machine="tour"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 360m
+        alertname: GitopsCommitVaGlisser
+        exp_alerts: []
   - name: le délai monte vers 5 min, alerte
     interval: 5m
     input_series:

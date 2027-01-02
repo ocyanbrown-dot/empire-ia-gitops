@@ -23,6 +23,9 @@ route:
       # fois réparées. Depuis le 31/12, aussi aide (#350), Renovate (#379) et GLM (#374), causes dans #706.
       routes:
         - matchers: ['name=~"backstage-canari|backstage-temoin|preuve-bpftune-vps|onwatch-quota-glm|preuve-onwatch-releve|slo-onwatch|squelette|plancher-reels-jour|publication-recente|preuve-aide-rapport|slo-aide|preuve-renovate-tableau|slo-renovate|transaction-glm|slo-glm-flash|slo-agentgateway"']
+        # Objectifs dont le canari reste à construire (#706) : sans mesure depuis le début, ils repartaient avec chaque
+        # nouvelle sonde sans mesure. Retirer chaque nom une fois son canari en marche.
+        - matchers: ['name=~"slo-agent-skills|slo-hermes-api|slo-hermes-self-evolution|slo-hermes-sessions-export|slo-hermes-webapp|slo-nats-jetstream|slo-open-webui|slo-whatsapp"']
         # Sondes qui clignotent à cause connue (#893 Netdata, #254 CPU du VPS, #587 passages trop longs) : chaque retour
         # au rouge comptait comme nouveau et réveillait Hermes, premier consommateur de CPU du VPS, donc slo-eau. Au plus
         # un réveil par 6 h environ. Une panne plus grave du VPS ou de GitOps passe toujours par SloBudgetEau* et Gitops*
@@ -69,9 +72,18 @@ route:
         # un appel de modèle (#724). Il part encore sur ntfy par la dernière route (continue de la route générale).
         - matchers: ['alertname="AucuneAvanceeVaArriver"']
           receiver: silence
+        # Préavis du CPU du VPS (prévision à 30 min, VPS encore sous 55 %) : même traitement. Il réveillait Hermes, dont la
+        # passerelle est le plus gros service du VPS pendant ces montées (#17). Un vrai dépassement réveille toujours
+        # Hermes par la page SloBudgetEauVpsSous55.
+        - matchers: ['alertname="EauVpsVaDepasser55"']
+          receiver: silence
         # Ticket CPU du VPS : cause suivie (#254, #17), en feu tant que la fenêtre de 6 h garde les pointes. Il repartait
         # avec chaque alerte nouvelle (#724). La page (brûlure rapide) reste dans le groupe commun. À retirer une fois réparé.
         - matchers: ['alertname="SloBudgetEauVpsSous55"', 'severity="ticket"']
+        # Objectifs ratés à cause déjà prouvée, réparation en attente : GLM (#374), aide (#350), Renovate (#379), causes
+        # dans #706, et onWatch (#481). Leurs sondes Gatus ont déjà leur groupe plus haut ; leurs alertes Sloth
+        # repartaient avec chaque alerte nouvelle (#724). À retirer une fois réparés.
+        - matchers: ['alertname=~"SloBudget(AgentgatewayAppelsGlm|GlmFlashTravail|AideTravail|RenovateTravail|OnwatchTravail)"']
 {% endif %}
     - matchers: ['alertname="Watchdog"']
       receiver: ntfy

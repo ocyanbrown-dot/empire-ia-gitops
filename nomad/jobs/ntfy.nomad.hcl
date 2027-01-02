@@ -18,7 +18,7 @@
 
 locals {
   # renovate: datasource=docker depName=binwiederhier/ntfy
-  ntfy_image = "v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559"
+  ntfy_image = "v2.40.0@sha256:d8d5029228fea8cbb61feb0b1e1cc83d4efbf883912adf2c89faeb76cc8ea757"
   # Adresse que Gatus (canari-ntfy) et le tunnel ntfy-vers-tour lisent déjà (ntfy_local_url, host_vars/vps.yml).
   ntfy_adresse = "172.16.4.2"
 }
@@ -36,6 +36,14 @@ job "ntfy" {
     constraint {
       attribute = "${node.unique.name}"
       value     = "vps"
+    }
+
+    # Coupure courte du cluster Nomad (#796) : sans ce bloc, ntfy était remplacé sur place et une alerte envoyée pendant
+    # le remplacement était perdue (01/01 18:17Z, témoin Prefect, #423). L'allocation attend 10 min le retour du VPS ;
+    # aucun remplaçant, le job ne peut tourner que sur le VPS.
+    disconnect {
+      lost_after = "10m"
+      replace    = false
     }
 
     # Aucun port publié sur l'hôte (pas de bloc network) : Nomad le publierait sur l'adresse de la route par défaut, l'IP

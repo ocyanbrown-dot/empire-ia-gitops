@@ -34,7 +34,7 @@ verite_machines_windows:
 verite_canaris:
   - "http://127.0.0.1:{{ prometheus_port }}/-/ready"
   - "http://127.0.0.1:{{ alertmanager_port }}/-/ready"
-  - "http://127.0.0.1:4200/api/health"
+  - "{{ prefect_api_maillage }}/health"
   - "http://100.64.0.1:9100/metrics"
 # Gatus vu depuis la tour : tunnel autossh gatus-vers-tour (-R 127.0.0.1:18090:127.0.0.1:8090), métriques de Gatus.
 verite_gatus_metriques: "127.0.0.1:18090"
@@ -73,12 +73,15 @@ verite_slo:
    prefect-exporter, langfuse, statsd-exporter, sloth-specs, jauge-quota, prefect-automations, ansible-pull, cadvisor, docker, osquery,
    prometheus-mcp, zram, nomad, litellm, prefect-cache, agentgateway, hermes-agent, honcho, stackstorm, hermes-api,
    whatsapp, open-webui, garde-cove, hermes-self-evolution, agent-skills, litestream, nats-jetstream, trufflehog,
-   hermes-sessions-export, onwatch, hermes-webapp, maillage, backstage, appels-repetes, route-naturelle,
+   hermes-sessions-export, onwatch, hermes-webapp, maillage, maillage-autosoin, backstage, appels-repetes, route-naturelle,
    bertopic-groupes, conftest, battements, sondes-corps, openbao, repartiteur, healthchecks,
-   graphiti, gitleaks, trivy, semgrep, falco, tunnel-prefect-vps, wireguard, aide, renovate, atop, etckeeper, models-dev, molecule, restic, uv,
+   graphiti, gitleaks, trivy, semgrep, falco, crowdsec, wireguard, aide, renovate, atop, etckeeper, models-dev, molecule, restic, uv,
    ansible-core, ansible-lint, lychee, verite-issues, nomad-decouverte, glm-flash, garde-glm, budget-bascule, tailscale, eda, cloudflare,
    garde-final-kanban, garde-sortie, hermes-langfuse, soul-regles, audit-doctrine, netdata-smart, unattended-upgrades, restart, registre,
-   embeddings, tech-radar, prefect-reprise, deepeval, rsshub, scrapling, yt-dlp, montage-mpt]
+   embeddings, tech-radar, prefect-reprise, deepeval, rsshub, scrapling, yt-dlp, montage-mpt, librosa, changedetection,
+   auto-subtitle, horizon, routeur-semantique, redisvl, scorecard, veilleur, racine, reconciliateur, vigie-orphelins,
+   nomad-secours, holmesgpt, capa,
+   restic-portable, instaloader]
 # Fiche 355 (format natif de Sloth, remplace OpenSLO, oui d'Ocyan 18/12 18:13Z) : nombre de fichiers slo/*.yaml du
 # dépôt, comparé par Gatus slo-sloth-specs aux services Sloth chargés.
 verite_slo_fichiers: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/slo/*.yaml') | length }}"
@@ -138,7 +141,7 @@ verite_sante_gatus:
 # Exporteur lu par Prometheus (tour) : prometheus/statsd_exporter de Langfuse (rôle langfuse_tour). L'exporteur de
 # Prefect est un job Nomad, trouvé par nomad-services (nomad/jobs/prometheus-prefect-exporter.nomad.hcl).
 # Module 348, Prefect Automations : enregistrées sur le serveur Prefect de la tour par le SDK officiel (tâches verite).
-verite_prefect_api: "http://127.0.0.1:4200/api"
+verite_prefect_api: "{{ prefect_api_maillage }}"
 verite_prefect_binaire: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
 verite_automations_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect-automations"
 verite_langfuse_statsd: "127.0.0.1:9102"

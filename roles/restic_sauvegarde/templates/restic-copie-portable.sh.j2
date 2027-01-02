@@ -1,0 +1,54 @@
+#!/bin/sh
+# Géré par GitOps (rôle restic_sauvegarde). Ne pas modifier ici : changer le dépôt empire-ia-gitops.
+# Copie ADDITIONNELLE de la tour vers un dépôt restic sur un portable (#601, sauvegardes any-to-any). EN PLUS du dépôt
+# du VPS (#268), jamais à sa place : la copie de la tour peut vivre sur n'importe quel appareil ([R-33] hive mind,
+# [R-30] copies continues). Mêmes sources, mêmes exclusions, même mot de passe et même clé que la copie VPS.
+# BEST-EFFORT : appelé par restic-sauvegarde.sh avec « || true » ; un portable hors ligne laisse 268 intact. Pousse son
+# propre battement Gatus {{ restic_portable_gatus_nom }} et écrit son propre état local (aucun lien avec l'unité VPS).
+# RESTIC_PASSWORD et GATUS_TOKEN viennent de l'environnement de l'unité (EnvironmentFile), jamais d'ici.
+set -u
+R="{{ restic_bin }}"
+export RESTIC_REPOSITORY="{{ restic_portable_depot }}" RESTIC_CACHE_DIR="{{ restic_cache }}"
+SFTP="{{ restic_portable_sftp_commande }}"
+ETAT="{{ restic_portable_etat }}"
+pousser() {
+  [ -n "${GATUS_TOKEN:-}" ] || { echo "jeton Gatus absent : battement portable non envoyé"; return 0; }
+  curl -sS -m 10 -o /dev/null -X POST -H "Authorization: Bearer $GATUS_TOKEN" \
+    "{{ restic_gatus_url }}/api/v1/endpoints/{{ restic_gatus_groupe }}_{{ restic_portable_gatus_nom }}/external?success=$1&error=$2" \
+    || echo "Gatus injoignable"
+}
+# Échec : battement rouge tout de suite, état local INCHANGÉ (son âge grandit, la sentinelle passe rouge au bout de la
+# fenêtre) ; jamais d'init ici (c'est Ansible qui crée le dépôt après avoir vérifié la place du portable).
+echec() { echo "ECHEC copie portable : $1"; pousser false "$1"; exit 1; }
+DEBUT=$(date -u +%s)
+
+# Le dépôt existe-t-il ? (0 oui, 10 absent = pas encore créé par Ansible, autre = portable injoignable)
+"$R" -o sftp.command="$SFTP" cat config >/dev/null 2>&1
+rc=$?
+[ "$rc" = 0 ] || { [ "$rc" = 10 ] && echec "depot-portable-absent-attend-init-ansible" || echec "portable-injoignable-code-$rc"; }
+
+"$R" -o sftp.command="$SFTP" backup --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien --exclude-caches \
+{% for e in restic_exclusions %}
+  --exclude '{{ e }}' \
+{% endfor %}
+  {{ restic_sources | map('quote') | join(' ') }} || echec "backup-code-$?"
+
+"$R" -o sftp.command="$SFTP" forget --retry-lock 2h --host "{{ restic_hote }}" --tag quotidien \
+  --keep-daily {{ restic_garder.daily }} --keep-weekly {{ restic_garder.weekly }} --keep-monthly {{ restic_garder.monthly }} \
+  --prune || echec "forget-code-$?"
+
+if [ "$(date +%u)" = "{{ restic_jour_verification }}" ]; then
+  "$R" -o sftp.command="$SFTP" check --retry-lock 2h --read-data-subset={{ restic_part_verifiee }} || echec "check-code-$?"
+fi
+
+# Résultat lu dans le dépôt lui-même : un instantané daté d'après le début du passage.
+DERNIER=$("$R" -o sftp.command="$SFTP" snapshots --host "{{ restic_hote }}" --latest 1 --json \
+  | python3 -c 'import datetime, json, sys; s = json.load(sys.stdin); print(int(datetime.datetime.fromisoformat(s[-1]["time"]).timestamp()) if s else 0)') \
+  || echec "lecture-instantanes"
+[ "${DERNIER:-0}" -ge "$DEBUT" ] || echec "aucun-instantane-neuf"
+
+# Succès : état local = epoch de l'instantané neuf confirmé (écriture atomique), battement vert.
+mkdir -p "$(dirname "$ETAT")"
+printf '%s\n' "$DERNIER" > "$ETAT.neuf" && mv "$ETAT.neuf" "$ETAT"
+pousser true ""
+echo "copie portable faite : instantané du $(date -u -d "@$DERNIER" +%FT%TZ) sur {{ restic_portable_cible }}"

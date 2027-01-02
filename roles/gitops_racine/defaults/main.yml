@@ -26,5 +26,9 @@ gitops_racine_jeton: "{{ lookup('ansible.builtin.env', 'EMPIRE_GATUS_TOKEN') }}"
 # Passage complet (essai à blanc puis application) seulement si valide a changé, sinon une fois toutes les 6 h pour
 # corriger une dérive faite à la main. Le premier passage du VPS a pris 21 min sous le plafond de 20 % (16/12 23:10 UTC).
 gitops_racine_plein_toutes_s: 21600
-# Pause du 17/12 01:25 UTC levée par Ocyan le 17/12 13:20 UTC (application automatique). Mise en route : un passage avec sudo.
+# Pause du 17/12 01:25 UTC levée par Ocyan le 17/12 13:20 UTC. Depuis le 31/12, la pause ne DÉSACTIVE plus la minuterie
+# (une désactivation à la main l'avait tuée en silence 11 j, du 19/12 au 31/12) : la minuterie reste active (Upholds) et
+# gitops_racine_auto: false pose seulement un fichier-marqueur que le script lit pour ne faire qu'un battement vert.
 gitops_racine_auto: true
+# Marqueur de pause (posé/retiré par Ansible selon gitops_racine_auto). Le script, s'il le voit, n'applique rien.
+gitops_racine_pause_marqueur: /etc/empire-ia/gitops-racine.pause

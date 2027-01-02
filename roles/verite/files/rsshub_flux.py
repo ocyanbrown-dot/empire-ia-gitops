@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Sonde de travail du module 337 (RSSHub, DIYgod/RSSHub) : pousse le battement Gatus modules_rsshub-flux.
 
-Lancée toutes les 30 min par le job Nomad cadencé nomad/jobs/rsshub-flux.nomad.hcl (tour, réseau host). Elle lit une
-route de RSSHub sur la tour (127.0.0.1:1200), prouve que RSSHub sert un flux DATÉ et FRAIS, et pousse à Gatus (par le
-tunnel gatus-vers-tour, 127.0.0.1:18090) success=true seulement si au moins un élément est daté de moins de FENETRE_H
-heures ; sinon success=false avec la raison. Gatus (VPS) lit ce battement, Prometheus le scrape -> SLO rsshub-travail
-(slo/rsshub.yaml). 75 min sans battement = rouge (dead-man).
+Lancée toutes les 30 min par le job Nomad cadencé nomad/jobs/rsshub-flux.nomad.hcl (épinglé tour pour le tunnel Gatus
+seulement). Elle lit une route de RSSHub PAR LE MAILLAGE — l'adresse vient de RSSHUB_URL, posée par le job à partir du
+service Nomad « rsshub » (nomadService) : la sonde suit RSSHub où qu'il soit placé, plus aucune adresse 127.0.0.1 en dur.
+Elle prouve que RSSHub sert un flux DATÉ et FRAIS, et pousse à Gatus (par le tunnel gatus-vers-tour, 127.0.0.1:18090)
+success=true seulement si au moins un élément est daté de moins de FENETRE_H heures ; sinon success=false avec la raison.
+Gatus (VPS) lit ce battement, Prometheus le scrape -> SLO rsshub-travail (slo/rsshub.yaml). 75 min sans battement = rouge.
 
 Route /github/trending écartée (recon 30/12, docs.rsshub.app + lib/routes/github/trending.tsx) : elle EXIGE
 GITHUB_ACCESS_TOKEN (ConfigNotFoundError sinon) et n'émet AUCUN <pubDate> par élément (seul le <lastBuildDate> du canal
@@ -81,6 +82,8 @@ def pousse(gatus_url, cle, token, succes, erreur=""):
 
 
 def main():
+    # RSSHUB_URL est posée par le job (service « rsshub » du maillage, nomadService). Le défaut 127.0.0.1 n'est qu'un
+    # dernier recours pour un essai manuel sur la machine de RSSHub ; en service, l'adresse vient toujours de l'env.
     base = os.environ.get("RSSHUB_URL", "http://127.0.0.1:1200").rstrip("/")
     route = os.environ.get("RSSHUB_ROUTE", "/hackernews")
     gatus = os.environ.get("GATUS_URL", "http://127.0.0.1:18090")

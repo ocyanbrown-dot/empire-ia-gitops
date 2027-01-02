@@ -1,0 +1,14 @@
+# Géré par GitOps (rôle crowdsec). Canari CrowdSec, voir /usr/local/sbin/empire-crowdsec-canari.
+[Unit]
+Description=Empire IA : canari CrowdSec (decision -> blocage nftables) vers Gatus et node_exporter
+After=crowdsec.service crowdsec-firewall-bouncer.service
+Wants=crowdsec.service crowdsec-firewall-bouncer.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/empire-ia/crowdsec-canari.env
+ExecStart=/usr/local/sbin/empire-crowdsec-canari
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=10%
+TimeoutStartSec=3min

@@ -13,25 +13,36 @@ sont distincts, count=1) ; on garde ses garde-fous et on cible en plus la RÉSER
 
 À chaque passage (job périodique nomad/jobs/reequilibreur.nomad.hcl, tour) :
   1. ne fait rien si l'algorithme vivant n'est pas « spread » (rééquilibrer sous binpack n'a aucun sens) ;
-  2. lit la réservation CPU de chaque nœud ÉLIGIBLE et prêt ;
+  2. lit la réservation CPU de chaque nœud ÉLIGIBLE et prêt, ses drivers détectés et sa présence de réseau bridge ;
   3. si l'écart (plus chargé − moins chargé) est sous le seuil, s'arrête : le cluster est assez équilibré ;
-  4. sinon, sur le nœud le plus chargé, choisit UNE allocation vraiment DÉPLAÇABLE (voir est_deplacable) qui
-     RENTRE sur le nœud le plus libre sans le surcharger, et qui réduit réellement l'écart ;
+  4. sinon balaie les nœuds surchargés du PLUS au MOINS chargé (pas seulement le tout premier : un petit nœud saturé
+     de jobs `system` n'a aucun candidat, il faut pouvoir soulager le suivant) et, sur le premier qui offre un choix,
+     prend UNE allocation vraiment DÉPLAÇABLE (voir est_deplacable) qui RENTRE sur un nœud d'accueil FAISABLE (qui sait
+     l'exécuter : bon driver, réseau bridge si besoin) moins chargé, sans le surcharger, et qui réduit l'écart ;
   5. en mode OBSERVE (défaut), ne fait que NOMMER ce candidat (déplace rien) ; en mode ACTIF, `nomad alloc stop`
      le candidat (arrêt propre) -> spread le repose ailleurs. UN seul déplacement par passage, avec refroidissement.
 
 GARDE-FOUS DURS (est_deplacable) — ne déplace JAMAIS :
   - un job TABOU (claude-rc, agentgateway/GLM, traefik, Hermes, porte LiteLLM) ;
   - un job qui n'est pas de type « service » (system/batch/sysbatch : minuteries, sondes, lots — ne se « déplacent » pas) ;
-  - un job épinglé DUR à un nœud (contrainte node.unique.name) : le rebouger le ramènerait au même endroit = ballottage ;
-  - un job qui monte un VOLUME (host_volume/CSI) : ses données vivent sur ce nœud, il ne peut pas les suivre ;
+  - un job ÉPINGLÉ DUR à UN nœud (contrainte node.unique.name/unique.id avec l'opérateur d'égalité `=`/`==`) : le
+    rebouger le ramènerait au même endroit = ballottage. Une contrainte `!=`/regexp/set/version/distinct n'est PAS un
+    épinglage mono-nœud (anti-affinité ou filtre d'attribut) : elle laisse l'alloc libre d'aller ailleurs, donc ne la
+    disqualifie pas ;
+  - un job qui monte un VOLUME Nomad (host_volume/CSI) OU un bind/volume Docker à ÉTAT LOCAL (chemin hôte absolu ou
+    volume nommé) : ses données vivent sur ce nœud, il ne peut pas les suivre ;
   - un job à DISQUE ÉPHÉMÈRE COLLANT (ephemeral_disk sticky) : Nomad épingle ses données au nœud ;
   - un job en DÉPLOIEMENT en cours (on ne perturbe pas un déroulé) ou aux COMPTES incohérents (groupe en mouvement) ;
   - une allocation non saine, TROP JEUNE (laisser spread se stabiliser), ou récemment déplacée (refroidissement).
 
-La logique de DÉCISION (choisir_deplacement, est_deplacable, ecart_reservation) n'utilise que la bibliothèque standard
-et des structures déjà lues : testable hors ligne, sans Nomad ni réseau (tests/test_reequilibreur.py). Les appels à
-l'API Nomad sont isolés dans la couche d'entrée/sortie en bas de fichier.
+Les services épinglés DUR à un nœud surchargé (ex. la tour) sont « scotchés » : le `alloc stop` ne les bouge pas (ils
+reviennent au même nœud). Le module ne les touche donc pas mais COMPTE et NOMME les candidats docker au déclouage
+(jauge empire_reequilibreur_scotches + journal) — liste À VÉRIFIER : un humain confirme l'absence d'état puis retire
+le pin (zéro-perte). Les jobs raw_exec/exec en sont exclus : leur accès au FS hôte est invisible de l'API Nomad.
+
+La logique de DÉCISION (choisir_deplacement, est_deplacable, ecart_reservation, noeud_faisable, est_pin_dur,
+compter_scotches) n'utilise que la bibliothèque standard et des structures déjà lues : testable hors ligne, sans Nomad
+ni réseau (tests/test_reequilibreur.py). Les appels à l'API Nomad sont isolés dans la couche d'entrée/sortie en bas.
 """
 import json
 import os
@@ -45,6 +56,10 @@ SEUIL_ECART_DEFAUT = 25.0   # points de % de réservation entre le plus et le mo
 MARGE_CIBLE_DEFAUT = 10.0   # le nœud d'accueil doit rester sous (100 − marge) % de réservation après l'accueil
 COOLDOWN_S_DEFAUT = 3600    # un même job n'est pas redéplacé avant ce délai (anti-ballottage)
 MIN_AGE_S_DEFAUT = 900      # une allocation plus jeune que ce délai n'est pas touchée (laisser spread se stabiliser)
+
+# opérateurs Nomad qui font d'une contrainte node.unique.name/unique.id un épinglage DUR à UN SEUL nœud.
+# Une contrainte sans opérateur explicite vaut `=` (défaut Nomad), d'où la chaîne vide dans l'ensemble.
+OPS_EGALITE = ("", "=", "==")
 
 
 # ============================= LOGIQUE DE DÉCISION (pure, testable) =============================
@@ -63,11 +78,25 @@ def ecart_reservation(noeuds):
     return max(pcts) - min(pcts)
 
 
+def est_pin_dur(contrainte):
+    """True si cette contrainte épingle DUR à un seul nœud (node.unique.name/unique.id avec `=`/`==`).
+
+    `!=`, regexp, set_contains, version/semver, distinct_hosts… ne sont PAS des épinglages mono-nœud.
+    """
+    attr = (contrainte.get("attribute") or "")
+    if "node.unique.name" not in attr and "unique.id" not in attr:
+        return False
+    op = (contrainte.get("operateur") or "").strip()
+    valeur = (contrainte.get("value") or "").strip()
+    return op in OPS_EGALITE and bool(valeur)
+
+
 def est_deplacable(job, alloc, denylist, maintenant=0.0, min_age_s=0):
     """(ok, raison) : une allocation est déplaçable seulement si toutes les gardes dures passent.
 
-    `job` : {id, type, contraintes:[{attribute,value}], volumes:bool, ephemere_collant:bool, en_deploiement:bool,
-             count_incoherent:bool}. `alloc` : {id, job_id, sain:bool, cree_a:epoch_s|None}.
+    `job` : {id, type, contraintes:[{attribute,operateur,value}], volumes:bool, etat_local:bool,
+             ephemere_collant:bool, en_deploiement:bool, count_incoherent:bool}.
+    `alloc` : {id, job_id, sain:bool, cree_a:epoch_s|None}.
     `denylist` : itérable de sous-chaînes ; si l'une est dans job['id'] (casse ignorée), le job est TABOU.
     `min_age_s` : si > 0 et alloc['cree_a'] connu, refuse une allocation plus jeune que ce délai (anti-ballottage).
     """
@@ -78,11 +107,12 @@ def est_deplacable(job, alloc, denylist, maintenant=0.0, min_age_s=0):
     if job.get("type") != "service":
         return False, "type %r (pas 'service')" % job.get("type")
     for c in job.get("contraintes") or []:
-        attr = (c.get("attribute") or "")
-        if "node.unique.name" in attr or "unique.id" in attr:
-            return False, "épinglé dur à un nœud (node.unique.name) : reviendrait au même endroit"
+        if est_pin_dur(c):
+            return False, "épinglé dur à un nœud (node.unique.name=%s) : reviendrait au même endroit" % (c.get("value"))
     if job.get("volumes"):
-        return False, "monte un volume (données locales, ne peut pas suivre)"
+        return False, "monte un volume Nomad (données locales, ne peut pas suivre)"
+    if job.get("etat_local"):
+        return False, "bind/volume Docker à état local (chemin hôte ou volume nommé) : données épinglées au nœud"
     if job.get("ephemere_collant"):
         return False, "disque éphémère collant (sticky) : données épinglées au nœud"
     if job.get("en_deploiement"):
@@ -98,58 +128,129 @@ def est_deplacable(job, alloc, denylist, maintenant=0.0, min_age_s=0):
     return True, "déplaçable"
 
 
+def noeud_faisable(noeud, job):
+    """True si le nœud peut RÉELLEMENT exécuter ce job : driver(s) présents et réseau bridge si le job en a besoin.
+
+    Prudence PERMISSIVE : si une capacité est inconnue (clé absente), on n'EXCLUT pas sur ce motif (compat tests/champs
+    optionnels). On n'exclut que sur une incompatibilité AVÉRÉE (ex. job docker sur nœud raw_exec-seul ; job bridge sur
+    nœud sans CNI bridge). Sinon la prédiction de placement mentirait (ex. `portable` : raw_exec seul, aucun bridge).
+    """
+    if job.get("besoin_bridge") and noeud.get("bridge") is False:
+        return False
+    nd_drv = noeud.get("drivers")
+    job_drv = job.get("drivers")
+    if nd_drv and job_drv:
+        return all(d in nd_drv for d in job_drv)
+    return True
+
+
+def cible_la_moins_chargee(noeuds, job, exclure_id):
+    """Nœud éligible/prêt FAISABLE le moins chargé pour ce job (hors `exclure_id`). None si aucun."""
+    cibles = [n for n in noeuds
+              if n.get("eligible") and n.get("statut") == "ready" and n.get("total")
+              and n["id"] != exclure_id and noeud_faisable(n, job)]
+    if not cibles:
+        return None
+    return min(cibles, key=lambda n: pct_reserve(n["reserve"], n["total"]))
+
+
 def choisir_deplacement(noeuds, allocs_par_noeud, jobs, denylist,
                         cooldown=None, maintenant=0.0, cooldown_s=COOLDOWN_S_DEFAUT,
                         seuil_ecart=SEUIL_ECART_DEFAUT, marge=MARGE_CIBLE_DEFAUT, min_age_s=0):
     """Choisit AU PLUS un déplacement, ou None si rien à faire.
 
     Renvoie None, raison  OU  dict{alloc_id, job_id, de, vers, cpu, nouvel_ecart, raison}.
-    - `noeuds` : liste de {id, nom, reserve, total, eligible, statut}.
+    - `noeuds` : liste de {id, nom, reserve, total, eligible, statut, drivers, bridge}.
     - `allocs_par_noeud` : {node_id: [{id, job_id, cpu, sain, cree_a}]}.
-    - `jobs` : {job_id: {id, type, contraintes, volumes, ephemere_collant, en_deploiement, count_incoherent}}.
-    Choisit, sur le nœud le plus chargé, le plus GROS alloc déplaçable qui RENTRE sur le nœud le plus libre sous la
-    marge ET qui laisse le plus libre moins chargé que ne l'était le plus chargé (déplacement qui améliore vraiment).
+    - `jobs` : {job_id: {id, type, contraintes, volumes, etat_local, ephemere_collant, en_deploiement,
+               count_incoherent, drivers, besoin_bridge}}.
+    Balaie les SOURCES du plus au moins chargé. Sur la première source qui offre un choix, prend le plus GROS alloc
+    déplaçable qui RENTRE sous la marge sur un nœud d'accueil FAISABLE moins chargé d'au moins `seuil_ecart`, ET qui y
+    reste moins chargé que ne l'était la source (déplacement qui améliore vraiment). One-shot : un seul par passage.
     """
     cooldown = cooldown or {}
     elig = [n for n in noeuds if n.get("eligible") and n.get("statut") == "ready" and n.get("total")]
     if len(elig) < 2:
         return None, "moins de 2 nœuds éligibles"
-    chaud = max(elig, key=lambda n: pct_reserve(n["reserve"], n["total"]))
-    froid = min(elig, key=lambda n: pct_reserve(n["reserve"], n["total"]))
-    pct_chaud = pct_reserve(chaud["reserve"], chaud["total"])
-    pct_froid = pct_reserve(froid["reserve"], froid["total"])
-    if chaud["id"] == froid["id"] or (pct_chaud - pct_froid) < seuil_ecart:
-        return None, "équilibré (écart %.0f < seuil %.0f)" % (pct_chaud - pct_froid, seuil_ecart)
+    pcts = {n["id"]: pct_reserve(n["reserve"], n["total"]) for n in elig}
+    ecart = max(pcts.values()) - min(pcts.values())
+    if ecart < seuil_ecart:
+        return None, "équilibré (écart %.0f < seuil %.0f)" % (ecart, seuil_ecart)
 
-    plafond_froid = froid["total"] * (1.0 - marge / 100.0)
-    candidats = []
-    for a in allocs_par_noeud.get(chaud["id"], []):
-        job = jobs.get(a.get("job_id"), {"id": a.get("job_id")})
-        ok, raison = est_deplacable(job, a, denylist, maintenant=maintenant, min_age_s=min_age_s)
-        if not ok:
+    # sources du plus chargé au moins chargé : on soulage d'abord le plus chargé qui a réellement un candidat.
+    for src in sorted(elig, key=lambda n: pcts[n["id"]], reverse=True):
+        pct_src = pcts[src["id"]]
+        candidats = []
+        for a in allocs_par_noeud.get(src["id"], []):
+            job = jobs.get(a.get("job_id"), {"id": a.get("job_id")})
+            ok, _ = est_deplacable(job, a, denylist, maintenant=maintenant, min_age_s=min_age_s)
+            if not ok:
+                continue
+            dernier = cooldown.get(a.get("job_id"))
+            if dernier is not None and (maintenant - dernier) < cooldown_s:
+                continue  # déplacé récemment : on le laisse se stabiliser (anti-ballottage)
+            cible = cible_la_moins_chargee(noeuds, job, src["id"])
+            if cible is None:
+                continue  # aucun nœud faisable ne peut l'accueillir
+            pct_cible = pct_reserve(cible["reserve"], cible["total"])
+            if (pct_src - pct_cible) < seuil_ecart:
+                continue  # cette paire source/cible n'est pas assez déséquilibrée pour bouger
+            cpu = a.get("cpu") or 0
+            plafond_cible = cible["total"] * (1.0 - marge / 100.0)
+            if cible["reserve"] + cpu > plafond_cible:
+                continue  # déborderait la marge du nœud d'accueil
+            pct_cible_apres = pct_reserve(cible["reserve"] + cpu, cible["total"])
+            if pct_cible_apres >= pct_src:
+                continue  # n'améliore pas : la cible finirait aussi chargée que la source
+            candidats.append((cpu, pct_cible_apres, a, job, cible, pct_cible))
+        if not candidats:
             continue
-        dernier = cooldown.get(a.get("job_id"))
-        if dernier is not None and (maintenant - dernier) < cooldown_s:
-            continue  # déplacé récemment : on le laisse se stabiliser (anti-ballottage)
-        cpu = a.get("cpu") or 0
-        # rentre sur le nœud froid sans dépasser la marge ?
-        if froid["reserve"] + cpu > plafond_froid:
-            continue
-        # après déplacement, le froid reste-t-il MOINS chargé que ne l'était le chaud ? (sinon on ne gagne rien)
-        pct_froid_apres = pct_reserve(froid["reserve"] + cpu, froid["total"])
-        if pct_froid_apres >= pct_chaud:
-            continue
-        candidats.append((cpu, pct_froid_apres, a, job))
-    if not candidats:
-        return None, "aucun alloc déplaçable ne rentre sur le nœud le plus libre (%s)" % froid["nom"]
-    # le plus gros d'abord (libère le plus la tour) ; à égalité, celui qui laisse le froid le plus bas
-    cpu, pct_apres, a, job = max(candidats, key=lambda c: (c[0], -c[1]))
-    return {
-        "alloc_id": a["id"], "job_id": a["job_id"], "cpu": cpu,
-        "de": chaud["nom"], "vers": froid["nom"],
-        "nouvel_ecart": round(pct_apres - pct_froid, 1),
-        "raison": "%s (%d MHz) : %s %.0f%% -> %s, libère la tour" % (a["job_id"], cpu, chaud["nom"], pct_chaud, froid["nom"]),
-    }, "candidat"
+        # le plus gros d'abord (soulage le plus la source) ; à égalité, celui qui laisse la cible le plus bas
+        cpu, pct_apres, a, job, cible, pct_cible = max(candidats, key=lambda c: (c[0], -c[1]))
+        return {
+            "alloc_id": a["id"], "job_id": a["job_id"], "cpu": cpu,
+            "de": src["nom"], "vers": cible["nom"],
+            "nouvel_ecart": round(pct_apres - pct_cible, 1),
+            "raison": "%s (%d MHz) : %s %.0f%% -> %s %.0f%%, allège %s" % (
+                a["job_id"], cpu, src["nom"], pct_src, cible["nom"], pct_cible, src["nom"]),
+        }, "candidat"
+    return None, "aucun alloc déplaçable ne rentre sur un nœud faisable moins chargé"
+
+
+def compter_scotches(noeuds, allocs_par_noeud, jobs, denylist, seuil_ecart=SEUIL_ECART_DEFAUT):
+    """Compte/nomme les services ÉPINGLÉS DUR à un nœud surchargé, candidats à VÉRIFIER pour le déclouage manuel.
+
+    Un « scotché » : type service DOCKER (drivers ⊆ {docker}), non TABOU, sans volume Nomad / bind-volume Docker /
+    sticky détecté, épinglé dur (node.unique.name=), posé sur un nœud dont la réservation dépasse (min éligible +
+    seuil). On se limite à docker car, sans monture, le conteneur isole son FS : l'absence d'état y est inférable. Un
+    job raw_exec/exec peut toucher le FS hôte de façon INVISIBLE à l'API (ex. litestream réplique une base locale) :
+    on ne l'inclut pas, on ne peut rien affirmer sur son état. Le `alloc stop` ne bouge PAS un épinglé dur (il revient
+    au même nœud), donc le module ne les touche pas : il les SIGNALE pour un déclouage zéro-perte, où un humain
+    CONFIRME l'absence d'état avant de retirer le pin. Renvoie (nombre, [ (job, noeud), … ]).
+    """
+    elig = [n for n in noeuds if n.get("eligible") and n.get("statut") == "ready" and n.get("total")]
+    if len(elig) < 2:
+        return 0, []
+    pcts = {n["id"]: pct_reserve(n["reserve"], n["total"]) for n in elig}
+    seuil_chaud = min(pcts.values()) + seuil_ecart
+    chauds = {n["id"]: n for n in elig if pcts[n["id"]] > seuil_chaud}
+    liste = []
+    for nid, n in chauds.items():
+        for a in allocs_par_noeud.get(nid, []):
+            job = jobs.get(a.get("job_id"), {"id": a.get("job_id")})
+            jid = (job.get("id") or "").lower()
+            if any(m and m.lower() in jid for m in denylist):
+                continue
+            if job.get("type") != "service":
+                continue
+            if job.get("volumes") or job.get("etat_local") or job.get("ephemere_collant"):
+                continue
+            drivers = job.get("drivers") or set()
+            if not drivers or not set(drivers) <= {"docker"}:
+                continue  # raw_exec/exec : état hôte invisible de l'API -> on ne suggère pas (prudence)
+            if any(est_pin_dur(c) for c in (job.get("contraintes") or [])):
+                liste.append((a.get("job_id"), n.get("nom")))
+    return len(liste), liste
 
 
 # ============================= COUCHE ENTRÉE/SORTIE (Nomad, métriques) =============================
@@ -166,8 +267,21 @@ def algorithme_vivant(base):
         return None
 
 
+def _noeud_capacites(n):
+    """(drivers détectés: set, bridge présent: bool|None) d'un nœud, lus de ses Drivers et Attributes."""
+    drivers = set()
+    for nom, info in (n.get("Drivers") or {}).items():
+        if isinstance(info, dict) and info.get("Detected"):
+            drivers.add(nom)
+    attrs = n.get("Attributes") or {}
+    bridge = None
+    if attrs:
+        bridge = bool(attrs.get("plugins.cni.version.bridge"))
+    return drivers, bridge
+
+
 def lire_etat_cluster(base, maintenant=None):
-    """Lit nœuds, allocations en cours par nœud, et jobs. Renvoie (noeuds, allocs_par_noeud, jobs)."""
+    """Lit nœuds (+ capacités), allocations en cours par nœud, et jobs. Renvoie (noeuds, allocs_par_noeud, jobs)."""
     noeuds, allocs_par_noeud, jobs = [], {}, {}
     for stub in _api(base, "/v1/nodes"):
         nid = stub["ID"]
@@ -177,10 +291,11 @@ def lire_etat_cluster(base, maintenant=None):
             continue
         res = n.get("NodeResources") or {}
         total = ((res.get("Cpu") or {}).get("CpuShares")) or ((res.get("Cpu") or {}).get("TotalCpuShares")) or 0
+        drivers, bridge = _noeud_capacites(n)
         noeuds.append({
             "id": nid, "nom": n.get("Name"), "total": total, "reserve": 0,
             "eligible": n.get("SchedulingEligibility") == "eligible",
-            "statut": n.get("Status"),
+            "statut": n.get("Status"), "drivers": drivers, "bridge": bridge,
         })
     maintenant = maintenant if maintenant is not None else time.time()
     running_par_job = {}
@@ -222,17 +337,51 @@ def _alloc_saine(stub):
     return True
 
 
+def _bind_a_etat_local(config):
+    """True si la config Docker d'une tâche déclare un bind à chemin hôte absolu ou un volume nommé (état local).
+
+    Ignore les binds relatifs à l'alloc (local/…, alloc/…, secrets/… — recréés à chaque placement, aucun état).
+    Couvre le raccourci `volumes = ["hote:conteneur"]` ET les blocs `mount {}` (clé API `mount`, parfois `mounts`).
+    """
+    if not isinstance(config, dict):
+        return False
+    for v in config.get("volumes") or []:          # raccourci docker ["hote:conteneur[:opts]"]
+        if isinstance(v, str) and v.split(":", 1)[0].startswith("/"):
+            return True
+    montures = []
+    for cle in ("mount", "mounts"):                 # blocs mount {} (forme longue ; API : liste, parfois dict seul)
+        val = config.get(cle)
+        if isinstance(val, dict):
+            montures.append(val)
+        elif isinstance(val, list):
+            montures += val
+    for m in montures:
+        if not isinstance(m, dict):
+            continue
+        typ = (m.get("type") or "").lower()
+        src = m.get("source") or ""
+        if typ == "volume" and src:                 # volume Docker nommé : persiste sur le nœud
+            return True
+        if typ in ("bind", "") and str(src).startswith("/"):
+            return True
+    return False
+
+
 def _lire_job(base, jid):
-    vide = {"id": jid, "type": None, "contraintes": [], "volumes": False,
-            "ephemere_collant": False, "en_deploiement": False, "count_desire": None}
+    vide = {"id": jid, "type": None, "contraintes": [], "volumes": False, "etat_local": False,
+            "ephemere_collant": False, "en_deploiement": False, "count_desire": None,
+            "drivers": set(), "besoin_bridge": False}
     try:
         j = _api(base, "/v1/job/%s" % jid)
     except Exception:
         return vide
     contraintes = list(j.get("Constraints") or [])
     volumes = False
+    etat_local = False
     collant = False
     count_desire = 0
+    drivers = set()
+    besoin_bridge = False
     for tg in j.get("TaskGroups") or []:
         contraintes += list(tg.get("Constraints") or [])
         count_desire += tg.get("Count") or 0
@@ -240,10 +389,17 @@ def _lire_job(base, jid):
             volumes = True
         if (tg.get("EphemeralDisk") or {}).get("Sticky"):
             collant = True
+        for net in tg.get("Networks") or []:
+            if (net.get("Mode") or "") == "bridge":
+                besoin_bridge = True
         for t in tg.get("Tasks") or []:
             contraintes += list(t.get("Constraints") or [])
             if t.get("VolumeMounts"):
                 volumes = True
+            if t.get("Driver"):
+                drivers.add(t.get("Driver"))
+            if _bind_a_etat_local(t.get("Config")):
+                etat_local = True
     en_deploiement = False
     try:
         dep = _api(base, "/v1/job/%s/deployment" % jid)
@@ -253,9 +409,11 @@ def _lire_job(base, jid):
         pass
     return {
         "id": jid, "type": j.get("Type"),
-        "contraintes": [{"attribute": c.get("LTarget"), "value": c.get("RTarget")} for c in contraintes],
-        "volumes": volumes, "ephemere_collant": collant,
+        "contraintes": [{"attribute": c.get("LTarget"), "operateur": c.get("Operand"), "value": c.get("RTarget")}
+                        for c in contraintes],
+        "volumes": volumes, "etat_local": etat_local, "ephemere_collant": collant,
         "en_deploiement": en_deploiement, "count_desire": count_desire,
+        "drivers": drivers, "besoin_bridge": besoin_bridge,
     }
 
 
@@ -265,7 +423,7 @@ def arreter_alloc(base, alloc_id):
         return r.status
 
 
-def ecrire_metriques(chemin, ecart, actif, deplacements, candidat, spread_actif=1):
+def ecrire_metriques(chemin, ecart, actif, deplacements, candidat, spread_actif=1, scotches=0):
     if not chemin:
         return
     lignes = [
@@ -284,6 +442,9 @@ def ecrire_metriques(chemin, ecart, actif, deplacements, candidat, spread_actif=
         "# HELP empire_reequilibreur_candidat_present 1 si une allocation déplaçable est bloquée sur un nœud chaud.",
         "# TYPE empire_reequilibreur_candidat_present gauge",
         "empire_reequilibreur_candidat_present %d" % (1 if candidat else 0),
+        "# HELP empire_reequilibreur_scotches Services docker épinglés dur à un nœud surchargé, à vérifier pour déclouage.",
+        "# TYPE empire_reequilibreur_scotches gauge",
+        "empire_reequilibreur_scotches %d" % scotches,
         "# HELP empire_reequilibreur_passage_horodatage Dernier passage (epoch).",
         "# TYPE empire_reequilibreur_passage_horodatage gauge",
         "empire_reequilibreur_passage_horodatage %d" % int(time.time()),
@@ -341,26 +502,32 @@ def main():
     maintenant = time.time()
     noeuds, allocs_par_noeud, jobs = lire_etat_cluster(base, maintenant=maintenant)
     ecart = ecart_reservation(noeuds)
+    nb_scotches, scotches = compter_scotches(noeuds, allocs_par_noeud, jobs, denylist, seuil_ecart=seuil)
+    if nb_scotches:
+        apercu = ", ".join("%s@%s" % (j, n) for j, n in scotches[:12])
+        print("[reequilibreur] %d service(s) docker épinglé(s) dur à un nœud chaud, à VÉRIFIER pour déclouage : %s "
+              "-- alloc stop ne les bouge pas (ils reviennent) ; confirmer l'absence d'état avant de retirer le pin." %
+              (nb_scotches, apercu))
     cooldown = charger_cooldown(etat) if etat else {}
     choix, raison = choisir_deplacement(noeuds, allocs_par_noeud, jobs, denylist,
                                         cooldown=cooldown, maintenant=maintenant, cooldown_s=cooldown_s,
                                         seuil_ecart=seuil, marge=marge, min_age_s=min_age_s)
     print("[reequilibreur] écart=%.0f pts ; %s" % (ecart, raison))
     if not choix:
-        ecrire_metriques(textfile, ecart, actif, 0, None)
+        ecrire_metriques(textfile, ecart, actif, 0, None, scotches=nb_scotches)
         return 0
 
     print("[reequilibreur] candidat : %s" % choix["raison"])
     if not actif:
         print("[reequilibreur] MODE OBSERVE : aucun déplacement effectué (déplacerait l'alloc %s)." % choix["alloc_id"])
-        ecrire_metriques(textfile, ecart, actif, 0, choix)
+        ecrire_metriques(textfile, ecart, actif, 0, choix, scotches=nb_scotches)
         return 0
 
     code = arreter_alloc(base, choix["alloc_id"])
     print("[reequilibreur] ACTIF : alloc %s arrêtée (HTTP %s) -> spread la replace sur %s." % (choix["alloc_id"], code, choix["vers"]))
     cooldown[choix["job_id"]] = maintenant
     sauver_cooldown(etat, cooldown)
-    ecrire_metriques(textfile, ecart, actif, 1, choix)
+    ecrire_metriques(textfile, ecart, actif, 1, choix, scotches=nb_scotches)
     return 0
 
 

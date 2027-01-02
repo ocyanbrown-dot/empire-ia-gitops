@@ -16,11 +16,14 @@ slos:
         # 19/12 (vrai_compte 22:44 ET « erreur 5 min illisible ») : « x < 360 » sans bool filtre l'échantillon au lieu de
         # le compter faux ; une fenêtre entière hors synchro rendait donc une erreur absente, pas 100 %. Avec bool, chaque
         # échantillon vaut 0 ou 1 ; une mesure absente compte comme une erreur (pas de mesure = pas de preuve).
+        # 01/01 (#686) : une seule collecte ratée de la tour valait 1 minute d'erreur, donc 1,7 % sur 1 h, et le module 16
+        # descendait. last_over_time relit la dernière heure de synchro sur 5 min : son âge continue de grandir, donc le
+        # seuil de 360 s reste aussi strict ; au-delà de 5 min sans mesure, c'est toujours une erreur.
         error_query: >-
-          sum(sum_over_time((((time() - max(empire_gitops_synchro_timestamp_secondes)) >= bool 360)
+          sum(sum_over_time((((time() - max(last_over_time(empire_gitops_synchro_timestamp_secondes[5m]))) >= bool 360)
           or vector(1))[{{.window}}:1m]))
         total_query: >-
-          sum(count_over_time((((time() - max(empire_gitops_synchro_timestamp_secondes)) >= bool 360)
+          sum(count_over_time((((time() - max(last_over_time(empire_gitops_synchro_timestamp_secondes[5m]))) >= bool 360)
           or vector(1))[{{.window}}:1m]))
     alerting:
       name: SloBudgetAnsiblePullPassage

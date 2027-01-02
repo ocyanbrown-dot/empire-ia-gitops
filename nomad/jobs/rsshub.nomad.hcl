@@ -1,8 +1,12 @@
-# Module 337 RSSHub (DIYgod/RSSHub, AGPL-3.0) en job Nomad sur la tour : des flux RSS pour Horizon (tendances et sites
-# sans flux). Image officielle NON-navigateur (sans Chromium), cache mémoire intégré : aucun Redis, un seul conteneur
-# autonome (recon 30/12, docs.rsshub.app : CACHE_TYPE vaut « memory » par défaut). Port 1200, santé /healthz.
-# Réseau host sur la tour, lié à 127.0.0.1 (instance privée, tour derrière le maillage) : la sonde de travail rsshub-flux
-# (nomad/jobs/rsshub-flux.nomad.hcl, même machine) le lit en 127.0.0.1:1200.
+# Module 337 RSSHub (DIYgod/RSSHub, AGPL-3.0) en job Nomad, DÉCOUPLÉ vers le maillage (any-to-any, motif #1027 prouvé par
+# Prefect) : plus aucune épingle node.unique.name=tour. Image officielle NON-navigateur (sans Chromium), cache mémoire
+# intégré : aucun Redis, un seul conteneur autonome et SANS ÉTAT (recon 30/12, docs.rsshub.app : CACHE_TYPE vaut « memory »
+# par défaut), donc Nomad peut le placer sur n'importe quel appareil qui a Docker et annonce son adresse du maillage.
+# Port 1200, santé /healthz. Réseau host, LISTEN_INADDR_ANY=true : RSSHub écoute 0.0.0.0:1200 sur l'appareil où il tourne,
+# et le service Nomad « rsshub » annonce ${meta.maillage_ip} (l'adresse du maillage de cet appareil). Ainsi
+# nomadService "rsshub" renvoie une adresse joignable de tout le cluster et SUIT RSSHub où qu'il soit placé. Consommateurs :
+# la sonde cadencée rsshub-flux (nomad/jobs/rsshub-flux.nomad.hcl, nomadService) et le flux Horizon #336 (adresse injectée
+# au worker Prefect par nomadService) lisent RSSHub par le maillage — plus aucune adresse 127.0.0.1 ni machine codée en dur.
 # Soumis seul toutes les 30 min par le play « Jobs Nomad » de site.yml. Fiche : docs/SLO_MODULES.json #337.
 # AGPL-3.0 : image non modifiée, usage interne -> aucune obligation de distribution de source.
 locals {
@@ -19,19 +23,38 @@ job "rsshub" {
   group "rsshub" {
     count = 1
 
-    # contrainte : tour seule (la sonde rsshub-flux la lit en 127.0.0.1:1200, réseau host ; le plafond VPS 55 % écarte le VPS)
+    # contrainte : matériel : image Docker officielle, Docker installé et sain sur la machine
     constraint {
-      attribute = "${node.unique.name}"
-      value     = "tour"
+      attribute = "${attr.driver.docker}"
+      value     = "1"
     }
 
-    # Aucun bloc network : réseau host, RSSHub écoute 127.0.0.1:1200 (LISTEN_INADDR_ANY=false). Gatus (check) et la sonde
-    # le joignent sur la tour par cette adresse ; rien n'est publié sur le maillage.
+    # contrainte : machine qui annonce son adresse du maillage (meta.maillage_ip), aucune en particulier (any-to-any)
+    constraint {
+      attribute = "${meta.maillage_ip}"
+      operator  = "is_set"
+    }
+
+    # contrainte : plafond du VPS (55 %, [F-18]) : RSSHub va sur la tour ou un portable, jamais sur la classe « leger »
+    constraint {
+      attribute = "${node.class}"
+      operator  = "!="
+      value     = "leger"
+    }
+
+    # Réseau host, port 1200 réservé dans Nomad (aucun autre job ne le prend). RSSHub écoute 0.0.0.0:1200
+    # (LISTEN_INADDR_ANY=true) ; le service annonce ${meta.maillage_ip}:1200, joignable de tout le cluster par le maillage.
+    network {
+      port "http" {
+        static = 1200
+      }
+    }
+
     service {
       name     = "rsshub"
       provider = "nomad"
-      port     = "1200"
-      address  = "127.0.0.1"
+      port     = "http"
+      address  = "${meta.maillage_ip}"
       tags     = ["module-337"]
 
       # /healthz officiel (healthcheck du docker-compose amont) : 200 dès que le serveur répond. La preuve du TRAVAIL
@@ -74,7 +97,7 @@ job "rsshub" {
 
       # PAS de cpu_hard_limit : RSSHub rend ses routes de façon synchrone (parsing HTML). Plafonné dur à 100 MHz, un
       # rendu étranglait la boucle d'événements au point que /healthz expirait et Nomad tuait le service. Débridé, le
-      # rendu emprunte le CPU libre de la tour et finit en ~1-2 s ; la réservation (cpu ci-dessous) reste la part garantie.
+      # rendu emprunte le CPU libre de la machine et finit en ~1-2 s ; la réservation (cpu ci-dessous) reste la part garantie.
       config {
         image        = local.rsshub_image
         network_mode = "host"
@@ -83,7 +106,7 @@ job "rsshub" {
       env {
         NODE_ENV          = "production"
         PORT              = "1200"
-        LISTEN_INADDR_ANY = "false"
+        LISTEN_INADDR_ANY = "true"
         CACHE_TYPE        = "memory"
       }
 

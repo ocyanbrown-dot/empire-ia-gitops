@@ -25,6 +25,9 @@ VARS = {
     "restic_gatus_url": "http://127.0.0.1:18090",
     "restic_gatus_groupe": "sauvegarde",
     "restic_gatus_nom": "sauvegarde-restic",
+    # Ce test couvre le battement VPS seul (#268) : la branche portable (#601) est désactivée ici ; son propre
+    # test est tests/test_restic_portable.py (sentinelle avec restic_portable_active=True).
+    "restic_portable_active": False,
 }
 FAUX_SYSTEMCTL = """#!/bin/bash
 cat "$FAUX/show"

@@ -8,9 +8,9 @@ outils_cache: "{{ ansible_facts.env.HOME }}/.cache/empire-outils"
 # sort). La somme SHA-256 est figée à côté avec la version qu'elle prouve (<outil>_sha256_version) : une PR qui monte la
 # version sans relire la somme officielle est rouge (tests/test_renovate_couverture.py), jamais un binaire non vérifié.
 # renovate: datasource=github-releases depName=trufflesecurity/trufflehog extractVersion=^v(?<version>.+)$
-trufflehog_version: "3.100.1"
-trufflehog_sha256_version: "3.100.1"   # somme de trufflehog_3.100.1_linux_amd64.tar.gz (trufflehog_3.100.1_checksums.txt)
-trufflehog_sha256: "b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69"
+trufflehog_version: "3.101.0"
+trufflehog_sha256_version: "3.101.0"   # somme de trufflehog_3.101.0_linux_amd64.tar.gz (digest de la release GitHub, 31/12)
+trufflehog_sha256: "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
 # renovate: datasource=github-releases depName=benbjohnson/litestream extractVersion=^v(?<version>.+)$
 litestream_version: "0.5.21"
 litestream_sha256_version: "0.5.21"   # somme de litestream-0.5.21-linux-x86_64.tar.gz
@@ -26,6 +26,32 @@ restic_sha256: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7
 yt_dlp_version: "2026.12.12"
 yt_dlp_sha256_version: "2026.12.12"   # somme du binaire autonome « yt-dlp » (SHA2-256SUMS de la version 2026.12.12)
 yt_dlp_sha256: "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
+# OpenSSF Scorecard (ossf/scorecard, binaire officiel « scorecard ») : note la posture de chaîne d'approvisionnement d'un
+# dépôt (workflows dangereux, dépendances épinglées, permissions de jeton, licence…). Installé dans ~/.local/bin, somme
+# officielle vérifiée. Étiquettes avec préfixe « v » (v5.7.0) -> extractVersion. Module 154, sonde canari-scorecard.
+# renovate: datasource=github-releases depName=ossf/scorecard extractVersion=^v(?<version>.+)$
+scorecard_version: "5.7.0"
+scorecard_sha256_version: "5.7.0"   # somme de scorecard_5.7.0_linux_amd64.tar.gz (scorecard_checksums.txt officiel)
+scorecard_sha256: "3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3"
+# GitHub CLI (cli/cli, binaire officiel « gh ») : issues, PR, releases et appels API GitHub en ligne de commande, sur
+# CHAQUE nœud (any-to-any : n'importe quelle session ouvre une issue/PR sans dépendre du seul VPS, fin du band-aid du
+# jeton collé à la main). Installé dans ~/.local/bin, somme officielle vérifiée. Étiquettes avec préfixe « v » (v2.108.0)
+# -> extractVersion. PIÈGE : le binaire est NICHÉ dans gh_<ver>_linux_amd64/bin/gh (pas à la racine du tar) -> membre + strip=2.
+# renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
+gh_version: "2.108.0"
+gh_sha256_version: "2.108.0"   # somme de gh_2.108.0_linux_amd64.tar.gz (gh_2.108.0_checksums.txt officiel)
+gh_sha256: "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
+# cloudflare/pint (binaire officiel « pint ») : linter de règles Prometheus. Sa vérification promql/series SIGNALE tout
+# sélecteur PromQL qui ne matche AUCUNE série — exactement le bug « adresse périmée après découplage » (ex : probe_success
+# instance 127.0.0.1:4200 laissé dans la preuve après le déménagement de Prefect, module resté coincé). Posé dans
+# ~/.local/bin pour l'audit CÔTÉ CLUSTER, où pint atteint Prometheus (100.64.0.2:9095) et peut donc jouer promql/series ;
+# au CI GitHub pint tourne HORS-LIGNE (les coureurs n'atteignent pas le tailnet) et attrape les fautes statiques. Barrière
+# CI : .github/workflows/pint.yml, config ci/pint/.pint.hcl. Étiquettes avec préfixe « v » (v0.91.0) -> extractVersion,
+# somme liée par pint_sha256_version. Le binaire DANS l'archive est « pint-linux-amd64 », à la racine (membre, pas de strip).
+# renovate: datasource=github-releases depName=cloudflare/pint extractVersion=^v(?<version>.+)$
+pint_version: "0.91.0"
+pint_sha256_version: "0.91.0"   # somme de pint-0.91.0-linux-amd64.tar.gz (checksums.txt officiel, relevé le 01/01)
+pint_sha256: "fd424e5b44fa7520a8e4bfa9a946a7a401b795e02a6a3b4bcd327b418cf0ef4b"
 outils_binaires:
   - nom: trufflehog          # trufflesecurity/trufflehog, détection et vérification des secrets
     version: "{{ trufflehog_version }}"
@@ -47,11 +73,69 @@ outils_binaires:
     url: "https://github.com/yt-dlp/yt-dlp/releases/download/{{ yt_dlp_version }}/yt-dlp"
     sha256: "{{ yt_dlp_sha256 }}"
     format: bin
+  - nom: scorecard           # ossf/scorecard, note de posture de chaîne d'approvisionnement d'un dépôt (module 154)
+    version: "{{ scorecard_version }}"
+    url: "https://github.com/ossf/scorecard/releases/download/v{{ scorecard_version }}/scorecard_{{ scorecard_version }}_linux_amd64.tar.gz"
+    sha256: "{{ scorecard_sha256 }}"
+    format: tgz
+  - nom: gh                  # cli/cli, GitHub CLI officiel (issues, PR, API) ; binaire niché gh_<ver>_linux_amd64/bin/gh
+    version: "{{ gh_version }}"
+    url: "https://github.com/cli/cli/releases/download/v{{ gh_version }}/gh_{{ gh_version }}_linux_amd64.tar.gz"
+    sha256: "{{ gh_sha256 }}"
+    format: tgz
+    membre: "gh_{{ gh_version }}_linux_amd64/bin/gh"   # binaire NICHÉ (pas à la racine) -> extrait par ce membre...
+    strip: 2                                            # ...puis --strip-components=2 pour l'amener en outils_cache/gh
+  - nom: pint               # cloudflare/pint, linter de règles Prometheus (barrière CI anti-sélecteur-mort, promql/series)
+    version: "{{ pint_version }}"
+    url: "https://github.com/cloudflare/pint/releases/download/v{{ pint_version }}/pint-{{ pint_version }}-linux-amd64.tar.gz"
+    sha256: "{{ pint_sha256 }}"
+    format: tgz
+    membre: pint-linux-amd64   # binaire à la RACINE de l'archive, au nom différent : membre sans strip, installé sous « pint »
 # Scrapling (D4Vinci/Scrapling, PyPI scrapling 0.5.4 du 13/12/2026) : sur la tour seulement (navigateurs lourds).
 # renovate: datasource=pypi depName=scrapling
 scrapling_version: "0.5.4"
 scrapling_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/scrapling"
 scrapling_ici: false
+# librosa (librosa/librosa, PyPI librosa 0.11.0) : analyse audio, dont le tempo des montages (module 180) ; sur la
+# tour (venv lourd : numpy/scipy/numba/soundfile). Remplaçant officiel de la pièce maison tempo_librosa*.
+# renovate: datasource=pypi depName=librosa
+librosa_version: "0.11.0"
+librosa_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/librosa"
+librosa_ici: false
+# RedisVL (redis/redis-vl-python, PyPI redisvl 0.35.0) : moteur du cache PAR LE SENS (SemanticCache, module 286) ; sur la
+# tour (venv : redis/numpy/pydantic tirés comme dépendances, aucun paquet système). Prouvé sur python3.14 (SemanticCache
+# et CustomVectorizer importent, numpy 2.6 tourne sur l'Ivy Bridge de la tour). Redis à soi : nomad/jobs/redis-cache.
+# renovate: datasource=pypi depName=redisvl
+redisvl_version: "0.35.0"
+redisvl_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/redisvl"
+redisvl_ici: false
 # markdownify : requis par Scrapling page.markdown() (module 278, sonde canari-scrapling). Absent des extras [fetchers].
 # renovate: datasource=pypi depName=markdownify
 markdownify_version: "1.2.4"
+# auto-subtitle (module 181, sonde sous-titres-canari) : sous-titres automatiques via Whisper (faster-whisper/CTranslate2,
+# tiny int8), sur la tour (venv lourd : ctranslate2/numpy/onnxruntime). Remplaçant officiel du dépôt amont non maintenu
+# m1guelpf/auto-subtitle. Runtime 100 % hors-ligne : modèle Whisper tiny (4 fichiers, sommes figées) + fixture audio
+# (parole connue, domaine public) posés ici, chargés en local_files_only. Pas de ffmpeg (fixture 16 kHz lue en stdlib wave).
+# renovate: datasource=pypi depName=faster-whisper
+faster_whisper_version: "1.2.1"
+autosub_venv: "{{ ansible_facts.env.HOME }}/.local/share/venvs/autosub"
+autosub_modele_dir: "{{ ansible_facts.env.HOME }}/.local/share/faster-whisper/tiny"
+autosub_fixture: "{{ ansible_facts.env.HOME }}/.local/share/faster-whisper/autosub_fixture16.wav"
+autosub_ici: false
+# Modèle Whisper tiny de Systran (CTranslate2), licence MIT, 4 fichiers figés par leur somme SHA-256 (relevé le 31/12 sur
+# huggingface.co/Systran/faster-whisper-tiny ; preprocessor_config.json n'existe pas pour ce modèle). Téléchargés une
+# fois, vérifiés, jamais commités (comme outils_binaires). preprocessor absent : faster-whisper le déduit de config.json.
+# Chaque URL complète pointe un fichier réel (…/resolve/main/<fichier>) : la base nue /resolve/main renvoie 404.
+autosub_modele:
+  - fichier: model.bin
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/model.bin"
+    sha256: "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1"
+  - fichier: config.json
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/config.json"
+    sha256: "a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8"
+  - fichier: tokenizer.json
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/tokenizer.json"
+    sha256: "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+  - fichier: vocabulary.txt
+    url: "https://huggingface.co/Systran/faster-whisper-tiny/resolve/main/vocabulary.txt"
+    sha256: "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"

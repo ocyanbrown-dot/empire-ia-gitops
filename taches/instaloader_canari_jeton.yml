@@ -1,0 +1,58 @@
+---
+# Module 178 Instaloader, sonde de travail canari (nomad/jobs/canari-instaloader.nomad.hcl) : script de la sonde et jeton
+# Gatus du battement canari-instaloader, rangés dans la variable Nomad « nomad/jobs/canari-instaloader » que seul ce job
+# lit. Le gabarit d'un job ne lit aucun fichier de l'hôte (hashicorp/nomad #11902) ; le jeton est lu sur le VPS, jamais
+# dans Git, jamais affiché. Importé par le play « Jobs Nomad » (VPS) avant le plan des jobs. Posé seulement s'il diffère.
+- name: instaloader, jeton Gatus lu sur le VPS là où les lots le trouvent (jamais affiché)
+  ansible.builtin.shell: |
+    set -o pipefail
+    for f in "$HOME"/.config/empire/* {{ dossier_empire }}/services/gatus/.env {{ dossier_empire }}/services/gatus/*.env; do
+      [ -f "$f" ] || continue
+      v=$(grep -hE '^(export )?GATUS_TOKEN=' "$f" 2>/dev/null | head -1 | cut -d= -f2- | tr -d "\"' ")
+      [ -n "$v" ] && { echo "$v"; exit 0; }
+    done
+    exit 0
+  args:
+    executable: /bin/bash
+  register: instaloader_canari_jeton
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: [instaloader_canari]
+
+- name: instaloader, variable Nomad actuelle de la sonde (API officielle /v1/var)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-instaloader"
+    status_code: [200, 404]
+    return_content: true
+    timeout: 15
+  delegate_to: localhost
+  register: instaloader_canari_var
+  failed_when: false
+  no_log: true
+  tags: [instaloader_canari]
+
+- name: instaloader, variable Nomad de la sonde posée seulement si elle a changé (script + jeton Gatus)
+  ansible.builtin.uri:
+    url: "http://{{ nomad_serveur_adresse }}:4646/v1/var/nomad/jobs/canari-instaloader"
+    method: PUT
+    body_format: json
+    body:
+      Namespace: default
+      Path: nomad/jobs/canari-instaloader
+      Items: "{{ instaloader_canari_items }}"
+    status_code: [200]
+    timeout: 30
+  vars:
+    instaloader_canari_items:
+      script: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/verite/files/instaloader_canari.py') }}"
+      GATUS_TOKEN: "{{ instaloader_canari_jeton.stdout | default('') }}"
+  delegate_to: localhost
+  register: instaloader_canari_pose
+  changed_when: true
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - instaloader_canari_jeton.stdout | default('') | length > 0
+    - (instaloader_canari_var.json | default({}, true)).Items | default({}) != instaloader_canari_items
+  tags: [instaloader_canari]

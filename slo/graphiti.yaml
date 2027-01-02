@@ -24,7 +24,7 @@ slos:
     sli:
       raw:
         error_ratio_query: >-
-          1 - avg_over_time((min(gatus_results_endpoint_success{name="graphiti-preuve"}))[{{.window}}:1m])
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name="graphiti-preuve"}[7h])))[{{.window}}:1m])
     alerting:
       name: SloBudgetGraphitiTravail
       labels:

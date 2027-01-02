@@ -321,10 +321,14 @@ job "claude-rc" {
         pid_mode = "host"
       }
 
-      # Limites dures : un cœur à elle (cpuset) et 2 Gio (memory.max, sans memory_max). L'hôte prend environ 300 Mo et
-      # chaque session environ 270 Mo : --capacity 6 dans lancer.sh (32 x 270 Mo dépassaient 2 Gio).
+      # Limite dure mémoire : 2 Gio (memory.max, sans memory_max). CPU : part réservée de 1800 MHz (cpu), plus de
+      # cœur dédié — pic réel 3 j ~895 MHz, moyenne ~395 ; cores=1 réservait ~3600 MHz sur une tour saturée en
+      # réservation (Ocyan 31/12 « trop de jus pour rien » ; la plus récente remplace le choix du 19/12, [D-37]).
+      # exec n'a pas de cpu_hard_limit : claude-rc déborde quand le CPU est libre, mais ne réserve que sa part.
+      # L'hôte prend environ 300 Mo et chaque session environ 270 Mo : --capacity 6 dans lancer.sh (32 x 270 Mo
+      # dépassaient 2 Gio).
       resources {
-        cores  = 1
+        cpu    = 1800
         memory = 2048
       }
 

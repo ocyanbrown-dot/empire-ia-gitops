@@ -46,3 +46,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 31/12 | #114 retombé 4.5→4.0 + fausse PAGE SloBudgetTrivyInventaire : la fenêtre de fraîcheur de 26 h (≈ la cadence quotidienne du scan) rougit sur UN seul scan de la tour manqué à 04:15 (tâche priorité 20, préemptible sur la tour ~86 % réservée) → âge 26,8 h > 26 h, alors que le scan RÉUSSIT quand il tourne (empire_trivy_rc 0, 1088 composants) | fenêtre d'alarme ≈ cadence : page sur le jitter normal (un scan préempté/manqué, auto-corrigé au suivant), pas sur un vrai échec. Une fenêtre de fraîcheur doit dépasser la cadence + la variance | fenêtre 26 h → 50 h (180000 s) dans slo/trivy.yaml (> 2× la cadence : n'alarme que sur un échec SOUTENU ≥ 2 j sans inventaire frais) ; rien d'affaibli (rc≠0, inventaire vide ou absent alarment toujours) ; contention de fond de la tour = #1010 (right-size) + rééquilibreur |

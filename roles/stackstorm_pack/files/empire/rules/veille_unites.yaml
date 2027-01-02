@@ -1,0 +1,19 @@
+---
+name: veille_unites
+pack: empire
+description: >-
+  INOPERANTE, desactivee (voir docs/erreurs_connues/stackstorm_pack.md) : la cle ssh de st2 vers le VPS est une COMMANDE
+  FORCEE (~/empire-ia/vole/st2/remedier_unite.sh) qui ne fait que remedier UNE unite nommee ; st2 ne peut PAS lister
+  systemctl --user --failed du VPS. L'action remote-shell-script echouait en plus au transfert SFTP. Remplacee par le
+  job Nomad veilleur-unites (sur le noeud vps) qui scanne systemctl --user --failed et re-injecte chaque unite au webhook
+  empire.remediation prouve. A retirer quand le pack aura une etape de purge (copy/register-all n'enleve rien en live).
+enabled: false
+trigger:
+  type: core.st2.IntervalTimer
+  parameters:
+    unit: minutes
+    delta: 5
+action:
+  ref: empire.veiller_unites
+  parameters:
+    liste: ""

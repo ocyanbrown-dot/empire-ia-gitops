@@ -23,8 +23,11 @@ roles/hermes_plugins/files/canari/flow_canari_garde.py
 roles/hermes_plugins/files/empire-garde-sortie/__init__.py
 roles/masque_connecteur/files/masque_gitleaks.py
 roles/models_dev/templates/models-dev.sh.j2
+roles/nomad/templates/empire-nomad-alimentation.sh.j2
 roles/passage_litellm/files/preuve_passage.py
 roles/prefect_worker/files/bertopic_groupes.py
+roles/prefect_worker/files/horizon_veille.py
+roles/prefect_worker/files/routeur_semantique.py
 roles/prefect_worker/files/canari_prefect.py
 roles/prefect_worker/files/fuites_depot.py
 roles/production_flux/files/appels_repetes.py
@@ -39,6 +42,8 @@ roles/repartiteur/files/poser_hook.py
 roles/repartiteur/files/route_nomad.py
 roles/restic_sauvegarde/templates/restic-sauvegarde.sh.j2
 roles/restic_sauvegarde/templates/restic-sentinelle.sh.j2
+roles/restic_sauvegarde/templates/restic-copie-portable.sh.j2
+roles/stackstorm_pack/files/empire/actions/veiller_unites.sh
 roles/stackstorm_pack/files/empire/sensors/geste_nats.py
 roles/verite/files/automations_prefect.py
 roles/verite/files/gatus_fonctions.py
@@ -47,3 +52,11 @@ roles/verite/files/rsshub_flux.py
 roles/verite/files/scrapling_canari.py
 roles/verite/files/ytdlp_canari.py
 roles/verite/files/mpt_canari.py
+roles/verite/files/librosa_canari.py
+roles/verite/files/changedetection_releve.py
+roles/verite/files/autosub_canari.py
+roles/verite/files/redisvl_canari.py
+roles/verite/files/scorecard_canari.py
+roles/crowdsec/templates/empire-crowdsec-canari.py.j2
+roles/verite/files/prometheus_mcp_canari.py
+roles/verite/files/instaloader_canari.py

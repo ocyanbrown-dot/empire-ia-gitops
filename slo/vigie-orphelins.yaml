@@ -1,0 +1,40 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 600 (Vigie des orphelins).
+# Travail (pas la réponse) : le job Nomad vigie-orphelins (system, chaque machine Linux, toutes les 60 s) lit
+# /proc/net/tcp(6) du noyau et écrit dans le collecteur textfile de node_exporter (empire_vigie_rc,
+# empire_vigie_dernier_horodatage_secondes, empire_vigie_temoin_ok, empire_vigie_ecouteurs,
+# empire_vigie_orphelins_instant, empire_vigie_connexions_etablies{port}). Le SLI mesure le VRAI métier, sur les
+# machines principales (tour, VPS) : rc == 0 (relevé écrit) ET frais (âge < 300 s) ET témoin == 1 (le canari prouve
+# que l'analyseur compte bien une connexion connue — la logique de mesure des consommateurs marche). Les orphelins
+# (services vivants à 0 connexion établie) sont SIGNALÉS (empire_vigie_orphelins_instant, par port), PAS alarmés : le
+# seuil d'alarme d'orphelin attend la calibration sur données réelles (mesure d'abord, jamais de fausse page). Sonde
+# absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Seuil page/ticket calé
+# à 99.0 comme les objectifs frères (registre, trufflehog). Vérificateur = Prometheus de la tour lisant node_exporter
+# de chaque machine, jamais la vigie elle-même.
+version: prometheus/v1
+service: vigie-orphelins
+labels:
+  proprietaire: ocyan
+slos:
+  - name: vigie-orphelins-travail
+    objective: 99.0
+    description: >-
+      Part du temps où la vigie des orphelins tourne et mesure juste sur la tour ET le VPS : relevé réussi
+      (empire_vigie_rc == 0), frais (âge < 300 s) et canari vert (empire_vigie_temoin_ok == 1, la logique de comptage
+      des connexions établies est prouvée), lu par Prometheus sur le collecteur textfile de node_exporter.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_vigie_rc{machine=~"tour|vps"} == bool 0) * ((time() - empire_vigie_dernier_horodatage_secondes{machine=~"tour|vps"}) < bool 300) * (empire_vigie_temoin_ok{machine=~"tour|vps"} == bool 1)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetVigieOrphelins
+      labels:
+        objectif: vigie-orphelins
+      annotations:
+        summary: 'SLO vigie-orphelins : la vigie des orphelins ne tourne plus ou mesure faux sur une machine (relevé périmé, rc≠0 ou canari rouge) ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

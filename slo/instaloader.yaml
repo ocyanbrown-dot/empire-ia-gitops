@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), oui d'Ocyan 18/12 18:13Z :
+# alertes page et ticket de Sloth allumées. Fiche de la charte : docs/SLO_MODULES.json, module 178 (Instaloader,
+# téléchargement Instagram pour la chasse aux virales). Charte, niveau 5 condition b : le travail, pas la réponse. La
+# sonde de travail nommée par la fiche (canari-instaloader) vérifie le RÉSULTAT (un post public rendu sur le disque en
+# vidéo .mp4 de plus de 100 ko et en légende) ; erreur = part du temps où cette sonde est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: instaloader
+labels:
+  proprietaire: ocyan
+slos:
+  - name: instaloader-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 178 est vérifié vert par Gatus (canari-instaloader) : Instaloader télécharge
+      un post Instagram public en vidéo (.mp4 de plus de 100 ko) et en légende sur le disque.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"canari-instaloader"}[26h])))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetInstaloaderTravail
+      labels:
+        objectif: instaloader
+      annotations:
+        summary: 'SLO instaloader : le travail du module 178 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

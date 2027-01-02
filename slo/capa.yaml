@@ -1,0 +1,50 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 54 (Registre CAPA + dérive).
+#
+# Décision de sémantique (issue #1067) : EN SERVICE de ce garde = le MÉCANISME qui MESURE la couverture CAPA existe et
+# ÉMET, PAS « couverture == 0 ». L'objectif mesure donc la VIE DU MÉCANISME, jamais empire_capa_non_couvertes == 0 : le
+# nombre de non-couvertes (les ~36 vraies dérives non documentées) est un BACKLOG VISIBLE (métrique), jamais un gate du
+# niveau, jamais fabriqué. Gater le niveau sur « couverture == 0 » forcerait soit à documenter 36 dérives en une session,
+# soit une liste d'exception fourre-tout — tous deux interdits par la charte (« JAMAIS fabriquer ; JAMAIS affaiblir »).
+#
+# Travail (pas la réponse) : le job Nomad capa-couverture (batch périodique TOUR, toutes les 15 min) lit le catalogue
+# live des sondes de l'API Gatus (/api/v1/endpoints/statuses) ET la fenêtre « rouge depuis 24 h » de Prometheus
+# (max_over_time(gatus_results_endpoint_success[24h]) == 0), joint les rouges (hors « attendu rouge » énuméré) aux lignes
+# de docs/CAPA.md (marqueur « sonde:<nom> »), puis écrit dans le collecteur textfile de node_exporter de la tour
+# empire_capa_rc (0 = Gatus et CAPA lus), empire_capa_dernier_calcul_horodatage (fraîcheur), empire_capa_couvertes,
+# empire_capa_non_couvertes (backlog) et empire_capa_canari (1 = le mécanisme classe juste un témoin synthétique : rouge
+# sans CAPA -> non couverte). Le SLI mesure le VRAI métier = le mécanisme VIT : relevé réussi (rc == 0) ET frais
+# (âge < 75 min = 4500 s, l'objectif de la fiche) ET classification prouvée juste (canari == 1). Si CAPA, l'API Gatus ou
+# Prometheus est illisible, ou le relevé périmé, ou le canari faux, le SLI passe en erreur. Sonde absente = aucune série
+# = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut (l'alerte CapaReleveMuet brise le silence). Seuil
+# page/ticket calé à 99.0 comme les objectifs frères (registre, trivy, gitleaks, conftest). Vérificateur = Prometheus de
+# la tour lisant node_exporter, jamais la couverture elle-même.
+version: prometheus/v1
+service: capa
+labels:
+  proprietaire: ocyan
+slos:
+  - name: capa-couverture
+    objective: 99.0
+    description: >-
+      Part du temps où le mécanisme de couverture CAPA VIT : le job Nomad capa-couverture a produit un relevé réussi
+      (empire_capa_rc == 0), frais (âge < 75 min) et dont la classification est prouvée juste par le canari synthétique
+      (empire_capa_canari == 1, un rouge > 24 h sans ligne CAPA classé « non couverte »), lu par Prometheus sur le
+      collecteur textfile de node_exporter de la tour. Mesure la VIE DU MÉCANISME, jamais empire_capa_non_couvertes == 0
+      (backlog visible, jamais un gate du niveau).
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_capa_rc{machine="tour"} == bool 0) * ((time() - empire_capa_dernier_calcul_horodatage{machine="tour"}) < bool 4500) * (empire_capa_canari{machine="tour"} == bool 1)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetCapaCouverture
+      labels:
+        objectif: capa
+      annotations:
+        summary: 'SLO capa : le mécanisme de couverture CAPA ne vit plus (relevé périmé, illisible, ou canari faux — la classification n''est plus prouvée juste) ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

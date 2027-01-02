@@ -1,0 +1,40 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth), alertes page et ticket allumées.
+# Fiche de la charte : docs/SLO_MODULES.json, module 388 (HolmesGPT, enquêteur SRE-IA de l'anti-glissement).
+# Travail (pas la réponse) : à CHAQUE passage d'ansible-pull sur le VPS, le rôle holmes_garde fait enquêter par HolmesGPT
+# (image officielle, GLM flash via le proxy LiteLLM — jamais l'abonnement Claude) l'alerte témoin Watchdog, toujours
+# active dans l'Alertmanager de la tour. Le résultat va au collecteur textfile de node_exporter (empire_holmes_canari_rc,
+# empire_holmes_canari_octets, empire_holmes_canari_ok, empire_holmes_canari_horodatage). Le SLI mesure le VRAI métier :
+# HolmesGPT a rendu un diagnostic NON VIDE (rc == 0 ET octets > 0) d'une vraie alerte, FRAIS (âge < 90 min ≈ 1,5× la
+# cadence horaire). Si le diagnostic est vide, en échec, ou absent, le SLI passe en erreur. Sonde absente = aucune série
+# = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut. Seuil page/ticket calé à 99.0 comme les objectifs
+# frères (trivy, trufflehog, falco). Vérificateur = Prometheus de la tour lisant node_exporter du VPS, jamais HolmesGPT
+# lui-même. Le diagnostic en clair est gardé dans etat/garde_derive_holmes_canari.txt (met fin au « illisible silencieux » :
+# on voit pourquoi une enquête rate). Limite connue : quand le quota GLM de Ghost est épuisé (etat/ghost_quota.json),
+# aucune enquête n'est lancée — rare (≈ 11 % de la semaine utilisé) ; à affiner par une exclusion quota plus tard.
+version: prometheus/v1
+service: holmesgpt
+labels:
+  proprietaire: ocyan
+slos:
+  - name: holmesgpt-enquete
+    objective: 99.0
+    description: >-
+      Part du temps où HolmesGPT a rendu un diagnostic non vide (empire_holmes_canari_rc == 0 ET
+      empire_holmes_canari_octets > 0) de l'alerte témoin Watchdog, frais (âge < 90 min), lu par Prometheus sur le
+      collecteur textfile de node_exporter du VPS.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min((empire_holmes_canari_rc == bool 0) * (empire_holmes_canari_octets > bool 0) * ((time() - empire_holmes_canari_horodatage) < bool 5400)))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetHolmesgptEnquete
+      labels:
+        objectif: holmesgpt
+      annotations:
+        summary: 'SLO holmesgpt : HolmesGPT ne rend plus de diagnostic non vide de l''alerte témoin ; le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -101,3 +101,16 @@ tests:
             exp_annotations: {summary: "portable : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
           - exp_labels: {instance: "100.64.0.5:9100", fstype: ext4, mountpoint: "/", severity: page, objectif: disque}
             exp_annotations: {summary: "100.64.0.5:9100 : au rythme des 6 dernières heures, le disque sera plein dans moins de 24 h."}
+  # 01/01 (dent de scie mcp-duet) : le masquage de secrets stage ~2 Go dans /tmp (= /) toutes les 15-30 min puis
+  # les rend. Sur un / chroniquement à ~89 %, la descente de la dent de scie faisait tirer DisqueVaManquer quand la
+  # règle ne regardait que la fenêtre 6 h. La règle exige désormais 6 h ET 24 h : une oscillation à tendance plate
+  # (ici parfaitement périodique : elle finit où elle commence) ne doit PLUS tirer, alors que l'ancienne règle, elle,
+  # aurait tiré sur la descente finale. C'est la preuve rouge→vert de ce correctif.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{instance="100.64.0.9:9100",machine="vps-essai",fstype="ext4",mountpoint="/"}'
+        values: '2000+25x360 11000-25x360 2000+25x360 11000-25x360'
+    alert_rule_test:
+      - eval_time: 1440m
+        alertname: DisqueVaManquer
+        exp_alerts: []

@@ -2,7 +2,7 @@
 # Registre 584, BERTopic (MaartenGr/BERTopic, MIT, 0.17.4 ; décidé par Ocyan 19/12 07:35Z « Ben oui, on les ajoute au
 # registre. Je dis oui à tout ») : FOCUS point 2 (squelette). Le flux bertopic-groupes regroupe par le sens les
 # générations Langfuse des 7 derniers jours, sans aucun appel de LLM (files/bertopic_groupes.py), écrit
-# etat/groupes_bertopic.json et pousse la sonde Gatus bertopic-groupes (fiche 584 de docs/SLO_MODULES.json).
+# etat/groupes_bertopic.json et pousse la sonde Gatus bertopic-groupes (fiche 584 de SLO_MODULES.json).
 # BERTopic est installé avec Prefect (tasks/main.yml, « uv tool install --with », installation légère).
 #
 # La tour : pose le flux à côté de fuites_depot.py (il en reprend le stockage partagé des résultats), l'essaie sans

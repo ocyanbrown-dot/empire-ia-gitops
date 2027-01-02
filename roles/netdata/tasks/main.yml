@@ -232,3 +232,10 @@
     - nd_enfant | bool
     - (nd_job.status | default(0)) in [200, 404]
     - (nd_job_sert.status | default(0)) != 200
+
+# La tour seulement : elle est le parent, et sa relance ne doit jamais réveiller l'unité d'un enfant passé sous Nomad.
+- name: Montages des allocations Nomad écartés sur la tour
+  ansible.builtin.import_tasks: montages.yml
+  when:
+    - inventory_hostname == 'tour'
+    - netdata_etc.stat.exists

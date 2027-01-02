@@ -9,13 +9,6 @@ endpoints:
     url: "{{ gatus_modules_honcho_url }}/health"
     interval: 5m
     conditions: ["[STATUS] == 200"]
-  # Module 21, tunnel autossh prefect-vers-tour : 127.0.0.1:4200 du VPS n'est que le tunnel ; « true » vient du
-  # serveur Prefect de la tour, donc le tunnel porte vraiment.
-  - name: tunnel-prefect-vps
-    group: modules
-    url: "http://127.0.0.1:4200/api/health"
-    interval: 1m
-    conditions: ["[STATUS] == 200", "[BODY] == true"]
   # Module 39, réseau WireGuard de secours : la tour répond sur son adresse WireGuard.
   - name: wireguard-secours
     group: modules
@@ -62,6 +55,17 @@ endpoints:
   - name: repartiteur-route-doree
     group: modules
     url: "http://100.64.0.2:9095/api/v1/query?query={{ repartiteur_q | urlencode }}"
+    interval: 2m
+    conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
+  # Module 590, veilleur d'unités (actionneur indépendant du cerveau, MAPE-K Execute, issue #1035) : sonde au corps, lue
+  # dans Prometheus de la tour. Le job périodique Nomad veilleur-unites (raw_exec godadmin sur le VPS) met EN ÉCHEC une
+  # unité --user jetable (empire-veilleur-canari), la re-injecte au webhook empire.remediation, et le gardien la RESTAURE
+  # active — sans Hermès. 1 seulement si le canari a bien été guéri (empire_veilleur_canari_ok == 1) ET si la mesure est
+  # fraîche (moins de 1800 s). Le travail (l'auto-guérison prouvée), pas la réponse.
+{% set veilleur_q = '(max(empire_veilleur_canari_ok) == bool 1) * (time() - max(empire_veilleur_horodatage) < bool 1800)' %}
+  - name: canari-veilleur
+    group: modules
+    url: "http://100.64.0.2:9095/api/v1/query?query={{ veilleur_q | urlencode }}"
     interval: 2m
     conditions: ["[STATUS] == 200", "[BODY].status == success", "[BODY].data.result[0].value[1] == 1"]
   # Module 155, plugin Tech Radar de Backstage : le radar (chargeur EmpireTechRadarApi) lit empire:module:niveau par le
@@ -118,8 +122,8 @@ external-endpoints:
   # rouge tout de suite avec la raison. 75 min sans battement = rouge.
   - {name: uv-prefect-tour, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 337, RSSHub : battement du job Nomad rsshub-flux (toutes les 30 min, heure de Toronto). success=true seulement
-  # si la route /hackernews de RSSHub (127.0.0.1:1200) a au moins un élément daté de moins de 24 h ; sinon rouge tout de
-  # suite avec la raison. 75 min sans battement = rouge.
+  # si la route /hackernews de RSSHub (lu par le maillage, service Nomad « rsshub », nomadService) a au moins un élément
+  # daté de moins de 24 h ; sinon rouge tout de suite avec la raison. 75 min sans battement = rouge.
   - {name: rsshub-flux, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 75m}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 269, Litestream : battement du job Nomad canari-litestream (toutes les 6 h, heure de Toronto). success=true
   # seulement si ottoo.db ET la base d'agentgateway se restaurent depuis leur réplique SFTP (integrity_check full) et si
@@ -148,7 +152,51 @@ external-endpoints:
   # heure de Toronto). success=true seulement si yt-dlp résout la vidéo canari (archive.org Big Buck Bunny) en formats
   # téléchargeables, avec le bon titre et une durée réelle ; sinon rouge tout de suite avec la raison. Fenêtre 26 h (fiche).
   - {name: canari-yt-dlp, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 178, Instaloader (téléchargement Instagram pour la chasse aux virales) : battement du job Nomad
+  # canari-instaloader (une fois par jour, heure de Toronto). success=true seulement si un post public donne sa
+  # vidéo (.mp4 de plus de 100 ko) et sa légende sur le disque ; sinon rouge tout de suite avec la raison.
+  # Fenêtre 26 h (fiche).
+  - {name: canari-instaloader, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
   # Module 173, MoneyPrinterTurbo (Montage MPT) : battement du job Nomad canari-montage-mpt (toutes les 6 h,
   # heure de Toronto). success=true seulement si un sujet rend un court VERTICAL fini (ffprobe : video 9:16 +
   # audio + duree reelle) ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
   - {name: canari-montage-mpt, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 180, librosa (analyse audio, tempo des montages) : battement du job Nomad canari-librosa (toutes les 6 h,
+  # heure de Toronto). success=true seulement si un clip de clics synthetise a 128 BPM est mesure au bon tempo
+  # (128 +- 2) par librosa.beat.beat_track ; sinon rouge tout de suite avec la raison. Fenetre 26 h (fiche).
+  - {name: canari-librosa, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 338, changedetection.io (veille des pages de nouveautés sans flux) : battement du job Nomad
+  # changedetection-releve (toutes les 6 h, heure de Toronto). success=true seulement si les 4 pages suivies (Z.ai,
+  # OpenAI, Anthropic, NousResearch) ont été relues depuis moins de 7 h et SANS erreur ; sinon rouge tout de suite avec
+  # la raison. 7 h sans battement = rouge.
+  - {name: changedetection-releve, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 7h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 181, auto-subtitle (sous-titres automatiques via Whisper) : battement du job Nomad canari-autosub (toutes les
+  # 6 h, heure de Toronto). success=true seulement si un extrait audio à parole connue (fixture 16 kHz, domaine public)
+  # est transcrit par faster-whisper tiny en segments HORODATÉS dont le texte contient la phrase témoin ; sinon rouge tout
+  # de suite avec la raison. Fenêtre 26 h (fiche) : 26 h sans battement = rouge.
+  - {name: sous-titres-canari, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 336, Horizon (veille IA en direct) : battement du flux Prefect horizon (pool eau, file tour, toutes les 4 h,
+  # roles/prefect_worker). success=true seulement si la passe a collecté sur RSSHub au moins un élément NOUVEAU (jamais vu),
+  # noté et écrit dans le résumé etat/horizon_veille.json ; sinon rouge tout de suite avec la raison. 5 h sans battement = rouge.
+  - {name: horizon-veille, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 5h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 51, semantic-router (tri des demandes par le sens) : battement du flux Prefect routeur-semantique (pool eau,
+  # file tour, toutes les 15 min, roles/prefect_worker). success=true seulement si les 5 phrases canari de route connue
+  # sont classées sur la bonne route (100 %) par le routeur sémantique (nomic-embed-text, sans LLM) ; sinon rouge tout de
+  # suite avec la raison. 35 min sans battement = rouge (fenêtre morte > cadence 15 min).
+  - {name: canari-routeur-semantique, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 35m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 286, RedisVL SemanticCache (cache PAR LE SENS) : battement du job Nomad canari-redisvl (toutes les 30 min,
+  # heure de Toronto). success=true seulement si, dans un Redis à soi, une question exacte revient du cache, une
+  # reformulation serrée est servie la MÊME réponse sous le seuil de distance 0.25 (nomic-embed-text, sans appel de
+  # modèle) ET un hors-sujet est rejeté ; sinon rouge tout de suite avec la raison. 2 h sans battement = rouge.
+  - {name: canari-redisvl, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 2h}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 585, serveur MCP du projet Prometheus (serveur MCP qui lit Prometheus pour Hermes) : battement du job Nomad
+  # raw_exec prometheus-mcp-canari (toutes les 10 min, heure de Toronto). success=true seulement si une VRAIE requête
+  # PromQL (count(up)) passée par le chemin MCP du serveur (Streamable HTTP) rend une mesure numérique ; sinon rouge
+  # tout de suite avec la raison. 35 min sans battement = rouge (dead-man, fenêtre morte > cadence 10 min).
+  - {name: canari-prometheus-mcp, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 35m}, alerts: [{type: custom, failure-threshold: 1}]}
+  # Module 154, OpenSSF Scorecard (note de posture de chaîne d'approvisionnement) : battement du job Nomad canari-scorecard
+  # (toutes les 6 h, heure de Toronto). success=true seulement si Scorecard note un dépôt canari volontairement peu sûr
+  # avec une note agrégée réelle SOUS le seuil (dépôt signalé) ET voit chaque faille plantée (workflow dangereux,
+  # dépendance non épinglée, permissions de jeton trop larges) ; sinon rouge tout de suite avec la raison. 26 h sans
+  # battement = rouge (fenêtre morte > cadence 6 h).
+  - {name: canari-scorecard, group: modules, token: "${GATUS_TOKEN}", heartbeat: {interval: 26h}, alerts: [{type: custom, failure-threshold: 1}]}

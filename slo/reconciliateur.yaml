@@ -1,0 +1,36 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth). Fiche de la charte :
+# docs/SLO_MODULES.json, module « adnanh/webhook (réconciliateur) » (actionneur MAPE-K Execute, alerte-driven).
+# Charte, niveau 5 condition b : le TRAVAIL, pas la réponse. La sonde de travail test-reconciliateur vérifie le RÉSULTAT
+# métier — une fausse alerte (TEST_INJECTE) envoyée au crochet adnanh/webhook (127.0.0.1:9077) lance le runbook qui
+# remédie et repointe la sonde VERTE, de bout en bout, sans intervention. Sonde absente = aucune série = objectif
+# ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+# 01/01 (#992) : ce test passe une fois par jour, et Gatus efface son résultat à chaque rechargement de configuration.
+# L'objectif lit donc le dernier résultat connu sur 26 h (24 h de cadence + 2 h de marge). Un test qui échoue est vu tout
+# de suite. Contrepartie : un test effacé puis jamais revenu est vu après 26 h au plus (ILLISIBLE).
+version: prometheus/v1
+service: reconciliateur
+labels:
+  proprietaire: ocyan
+slos:
+  - name: reconciliateur-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du réconciliateur-webhook est vérifié vert par Gatus (test-reconciliateur, dernier
+      résultat sur 26 h) : une fausse alerte envoyée au crochet adnanh/webhook (127.0.0.1:9077) lance le runbook qui
+      remédie et repointe la sonde verte, de bout en bout, sans le cerveau.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"test-reconciliateur"}[26h])))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetReconciliateurTravail
+      labels:
+        objectif: reconciliateur
+      annotations:
+        summary: 'SLO réconciliateur : le crochet Gatus->runbook n''est plus vérifié vert (l''essai de bout en bout ne remédie plus), le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

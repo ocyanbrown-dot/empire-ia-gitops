@@ -255,6 +255,25 @@ job "openbao" {
               token_ttl               = "10m"
             }
           }
+          # Page web coffre-web (#229/#179) : MÊME policy depot-cles (create/update/read sur secret/data/fournisseurs/*),
+          # rôle distinct lié à son propre job_id. On NE mute PAS depot-cles (réservé au wizard SSH) : un rôle neuf évite
+          # tout risque de divergence sur le rôle vivant. Rappel : ce bloc initialize ne rejoue qu'au bootstrap d'un
+          # stockage vide ; sur le vault vivant, appliquer ce rôle UNE fois via le job openbao-administration
+          # (docs/COFFRE_META_OAUTH.md, étape « rôle »). Tant qu'il n'existe pas, la page sert mais l'écriture échoue proprement.
+          request "role_coffre_web" {
+            operation = "update"
+            path      = "auth/jwt-nomad/role/coffre-web"
+            data = {
+              role_type               = "jwt"
+              bound_audiences         = ["openbao"]
+              bound_claims            = { nomad_job_id = "coffre-web" }
+              user_claim              = "/nomad_job_id"
+              user_claim_json_pointer = true
+              token_type              = "service"
+              token_policies          = ["depot-cles"]
+              token_ttl               = "10m"
+            }
+          }
           request "role_administration" {
             operation = "update"
             path      = "auth/jwt-nomad/role/administration"

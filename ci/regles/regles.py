@@ -732,7 +732,7 @@ def t_vps_epargne(racine):
 
 HORS_NOMAD_EXCEPTIONS = "ci/regles/hors_nomad_exceptions.txt"
 HORS_NOMAD_A_MIGRER = "ci/regles/hors_nomad_a_migrer.txt"
-A_MIGRER_MAX = 13  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12), 14 depuis l'exporteur de Prefect (20/12), 13 depuis FalkorDB (20/12) ; elle ne peut que descendre
+A_MIGRER_MAX = 12  # liste figée le 18/12 (21) ; 17 depuis verite-blackbox, verite-sloth et la preuve de Graphiti, 15 depuis verite-prometheus et verite-alertmanager en jobs Nomad (19/12), 14 depuis l'exporteur de Prefect (20/12), 13 depuis FalkorDB (20/12) ; elle ne peut que descendre
 HORS_NOMAD_RECLASSES = "ci/regles/hors_nomad_reclasses.txt"
 RECLASSES_MAX = 8  # [R-24] (19/12 03:38Z) : anciennes exceptions officielles reclassées, à passer en jobs ; 8 depuis la porte LiteLLM (21/12) ; elle ne peut que descendre
 # [R-24] / [F-27] (Ocyan 19/12 03:38Z « pourquoi TOUT TOUT TOUT n'est pas un job nomad? ») : hors Nomad, seulement le socle
@@ -743,7 +743,9 @@ CATEGORIES_HORS_NOMAD = ("socle", "maison")
 # empire-nomad-batterie/-secteur (22/12, [R-18]/[R-29]) : sur les portables serveurs, vident le client Nomad au
 # débranchement (node drain) et le rendent éligible au secteur, sans arrêter l'agent (le votant Raft reste) ; pur Nomad
 # natif, remplacent l'ancien nomad-alimentation.sh maison. Un job Nomad ne peut pas se draîner lui-même : c'est du socle.
-RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-nomad-(batterie|secteur)\.service|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
+# empire-nomad-alimentation.service/.timer (01/01) : EliteBook dans WSL2, où ni udev ni ConditionACPower ne marchent ;
+# un timer réconcilie l'éligibilité du client selon l'alimentation. Même raison de socle : se drainer soi-même.
+RE_SOCLE = re.compile(r"^(nomad\.service|docker\.service|caddy\.service|empire-nomad-(batterie|secteur)\.service|empire-nomad-alimentation\.(service|timer)|empire-gitops(-rapide|-tour|-racine)?\.(service|timer)(\.j2)?)$")
 RE_ISSUE = re.compile(r"#\d+")
 LOTS_RECLASSES = ("B", "C", "D")
 RE_UNITE_FICHIER = re.compile(r"(\.(service|timer)(\.j2)?|^compose[^/]*\.ya?ml(\.j2)?|^docker-compose[^/]*)$")

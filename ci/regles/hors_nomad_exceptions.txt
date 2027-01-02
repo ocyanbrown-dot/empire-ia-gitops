@@ -16,6 +16,8 @@ roles/gitops_racine/templates/empire-gitops-racine.timer.j2 | socle | déclenche
 roles/nomad/tasks/main.yml:nomad.service | socle | l'agent Nomad lui-même tourne sur chaque machine
 roles/nomad/tasks/main.yml:empire-nomad-batterie.service | socle | vide le client Nomad sur batterie (node drain -self -enable) sans arrêter l'agent ; le serveur Raft reste ([R-18]/[R-29])
 roles/nomad/tasks/main.yml:empire-nomad-secteur.service | socle | rend le client Nomad éligible au secteur (node drain -self -disable) ; pendant du service batterie ([R-18]/[R-29])
+roles/nomad/tasks/main.yml:empire-nomad-alimentation.service | socle | EliteBook (WSL2) : réconcilie l'éligibilité du client Nomad selon l'alimentation (node drain -self -enable/-disable) ; WSL2 n'a ni udev ni ConditionACPower exploitable, d'où un timer ; un job Nomad ne peut pas se drainer lui-même ([R-18]/[R-29])
+roles/nomad/tasks/main.yml:empire-nomad-alimentation.timer | socle | déclenche chaque minute la réconciliation d'alimentation de l'EliteBook (WSL2) ; pendant sur timer de la règle udev des portables bare-metal ([R-18]/[R-29])
 roles/nomad/tasks/docker.yml:docker.service | socle | Docker Engine, pilote docker de l'agent Nomad ([F-27] : Docker est du socle) ; complément racine-partagee.conf sur WSL2
 roles/headscale_serveur/tasks/caddy.yml:caddy.service | socle | porte publique de Headscale (hs.n4yc0.digital) : les portables Ubuntu rejoignent par elle le maillage dont Nomad dépend ; un job Nomad ne peut pas porter l'entrée dans Nomad
 roles/ansible_pull/templates/empire-battements.service.j2 | maison | battements d'ansible-pull ; remplacés par les sondes externes de Gatus (#153, #19)
@@ -34,3 +36,5 @@ roles/alimentation_portable/tasks/main.yml:nomad-alimentation.service | maison |
 roles/alimentation_portable/tasks/main.yml:nomad-alimentation.timer | maison | nomad-alimentation.sh ; remplacé par ConditionACPower= de systemd et nomad node eligibility (#19)
 roles/restic_sauvegarde/templates/restic-sentinelle.service.j2 | maison | sonde de fraîcheur de restic-sauvegarde (unité utilisateur de la même machine) : lit l'état systemd local, aucun job Nomad ne le peut ; glue de monitoring du module restic (#786)
 roles/restic_sauvegarde/templates/restic-sentinelle.timer.j2 | maison | déclenche la sonde de fraîcheur restic toutes les 5 min sur la machine sauvegardée ; glue de monitoring du module restic (#786)
+roles/crowdsec/templates/empire-crowdsec-canari.service.j2 | maison | sonde canari par machine du module crowdsec : cscli parle a l'API locale et nft lit le pare-feu du noyau de l'hote ; aucun job Nomad ne peut le faire (comme restic-sentinelle, bilan falco) ; glue de monitoring (#337)
+roles/crowdsec/templates/empire-crowdsec-canari.timer.j2 | maison | declenche chaque heure la sonde canari crowdsec sur la machine gardee ; glue de monitoring du module crowdsec (#337)

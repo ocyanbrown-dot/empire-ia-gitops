@@ -2,7 +2,12 @@
 # chaque module, jamais le module lui-même. Les règles sloth/*.yaml sont compilées par Sloth depuis slo/*.yaml.
 global:
   scrape_interval: 30s
-  evaluation_interval: 30s
+  # Collecte à 30 s (résolution des données brutes inchangée), mais évaluation des règles à 60 s : chaque SLI de Sloth
+  # est une sous-requête à pas de 1 min ([5m:1m], [30m:1m], [2m:1m]) — l'évaluer deux fois par minute recalculait le
+  # même résultat 1 min. 60 s aligne la cadence sur le pas réel des SLI, divise par deux le CPU des règles (~0,47 →
+  # ~0,24 cœur, ~750 MHz rendus à la tour) sans changer une seule formule, fenêtre, objectif ni test. Le « for: » le
+  # plus court est 2 min (≥ 2 cycles), le palier de niveau dure 1 h : latence de détection inchangée. Refs #836, #723.
+  evaluation_interval: 60s
   external_labels: {verificateur: prometheus-tour}
   # Histogrammes natifs et mesures de chaque collecte (Prometheus 3.x, réglages de configuration officiels).
   scrape_native_histograms: true

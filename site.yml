@@ -89,6 +89,7 @@
     # [R-16]/[R-18] 18/12 22:54Z : à 17:54 Nomad ne listait que tour et vps et aucun prefect-worker. Le serveur Nomad
     # (nœuds, job prefect-worker) et l'agent du portable (agent-info, tâche planifiée, fin du journal) sont lus à chaque
     # passage et recopiés dans etat/nomad_lecture.txt : la cause est lue, pas supposée.
+    # #686 (31/12) : relevés d'état écrits par les battements de la tour (20 min) ; le passage rapide ne les refait pas.
     - name: Serveur Nomad lu (nœuds et job prefect-worker)
       ansible.builtin.shell: |
         set -o pipefail
@@ -157,8 +158,11 @@
       timeout: 60
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
-      when: gitops_controleur == 'tour'
+      when:
+        - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
     - name: Agent Nomad du portable lu (agent-info, tâche planifiée EmpireIA-Nomad, fin de C:\nomad\nomad.log)
       ansible.windows.win_shell: |
         & 'C:\nomad\bin\nomad.exe' agent-info -address=http://100.64.0.3:4646 2>&1 | Select-Object -First 40
@@ -174,8 +178,11 @@
       ignore_unreachable: true
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
-      when: gitops_controleur == 'tour'
+      when:
+        - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
     - name: Lecture de Nomad recopiée sur le VPS (etat/nomad_lecture.txt)
       ansible.builtin.copy:
         content: |
@@ -192,6 +199,7 @@
       failed_when: false
       when:
         - gitops_controleur == 'tour'
+        - gitops_passage | default('') != 'rapide'
         - not ansible_check_mode
     # [F-24] étape 3 (19/12 01:45Z) : 7 à 8 % du CPU du VPS vont à des services courts terminés dans la fenêtre de
     # 30 min, sans nom dans etat/eau_cause_vps.txt. systemd écrit « Consumed … CPU time » pour chaque unité à son arrêt :
@@ -215,6 +223,7 @@
       register: gitops_controleur_vps_courts
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
       timeout: 60
       when: gitops_controleur == 'tour'
@@ -242,6 +251,7 @@
       timeout: 60
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
     - name: Rapport JSON de Trivy lu dans la dernière allocation de chaque machine (API fs de Nomad)
       ansible.builtin.uri:
@@ -257,6 +267,7 @@
       timeout: 90
       changed_when: false
       failed_when: false
+      ignore_errors: true  # noqa: ignore-errors (un timeout: échoue sans passer par failed_when, #876)
       check_mode: false
     - name: Failles connues par machine recopiées sur le VPS (etat/trivy.txt)
       ansible.builtin.copy:
@@ -308,6 +319,7 @@
       ansible.builtin.include_role:
         name: verite
         tasks_from: garde_derive.yml
+      when: not (gitops_controleur == 'tour' and gitops_passage | default('') == 'rapide')
     - name: Bilan, délais et CPU de la tour recopiés sur le VPS (etat/resume_gitops_tour.txt, delais_tour.txt, passages_cpu_tour.txt)
       ansible.builtin.copy:
         content: "{{ item.content | b64decode }}"
@@ -622,7 +634,7 @@
     - role: outils_utilisateur
       when: "'outils_utilisateur' not in passage_saute | default([])"
       tags: [outils]
-      vars: {scrapling_ici: true}
+      vars: {scrapling_ici: true, librosa_ici: true, autosub_ici: true, redisvl_ici: true}
     - role: prefect_serveur
       when: "'prefect_serveur' not in passage_saute | default([])"
       tags: [prefect]
@@ -1019,24 +1031,53 @@
       ansible.builtin.import_tasks: taches/canari_lychee_jeton.yml
 
     # Module 22 uv : jeton Gatus du canari canari-uv-prefect dans sa variable Nomad (taches/canari_uv_prefect_jeton.yml).
-    - name: uv, jeton Gatus du canari rangé dans la variable Nomad du job
+    - name: Uv, jeton Gatus du canari rangé dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/canari_uv_prefect_jeton.yml
+
+    # Module 173 Montage MPT : script de la sonde canari ET jeton Gatus dans sa variable Nomad (taches/mpt_canari_jeton.yml).
+    - name: Montage MPT, script et jeton Gatus du canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/mpt_canari_jeton.yml
 
     # Module 337 RSSHub : script de la sonde cadencée et jeton Gatus dans sa variable Nomad (taches/rsshub_flux_jeton.yml).
     - name: RSSHub, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/rsshub_flux_jeton.yml
+
+    # Module 338 changedetection.io : script de la sonde cadencée et jeton Gatus dans sa variable Nomad (taches/changedetection_releve_jeton.yml).
+    - name: Changedetection, script et jeton Gatus de la sonde cadencée rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/changedetection_releve_jeton.yml
 
     # Module 278 Scrapling : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/scrapling_canari_jeton.yml).
     - name: Scrapling, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/scrapling_canari_jeton.yml
 
     # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/ytdlp_canari_jeton.yml).
-    - name: yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    # Module 395 yt-dlp : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/instaloader_canari_jeton.yml).
+    - name: Yt-dlp, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/ytdlp_canari_jeton.yml
 
     # Module 173 MoneyPrinterTurbo : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/mpt_canari_jeton.yml).
-    - name: montage-mpt, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+    - name: Montage-mpt, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
       ansible.builtin.import_tasks: taches/mpt_canari_jeton.yml
+
+    # Module 180 librosa : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/librosa_canari_jeton.yml).
+    - name: Librosa, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/librosa_canari_jeton.yml
+
+    # Module 286 RedisVL : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/redisvl_canari_jeton.yml).
+    - name: RedisVL, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/redisvl_canari_jeton.yml
+
+    # Module 585 serveur MCP du projet Prometheus : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/prometheus_mcp_canari_jeton.yml).
+    - name: Serveur MCP Prometheus, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/prometheus_mcp_canari_jeton.yml
+
+    # Module 154 OpenSSF Scorecard : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/scorecard_canari_jeton.yml).
+    - name: Scorecard, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/scorecard_canari_jeton.yml
+
+    # Module 181 auto-subtitle : script de la sonde canari et jeton Gatus dans sa variable Nomad (taches/autosub_canari_jeton.yml).
+    - name: Auto-subtitle, script et jeton Gatus de la sonde canari rangés dans la variable Nomad du job
+      ansible.builtin.import_tasks: taches/autosub_canari_jeton.yml
 
     # Rééquilibreur : script de décision dans sa variable Nomad (taches/reequilibreur_jeton.yml). Re-place les allocs
     # que spread ne peut pas atteindre (manque natif de Nomad) via le geste officiel `nomad alloc stop`. Mode observation.
@@ -1547,6 +1588,16 @@
   tags: [root, osquery]
   roles:
     - osquery
+
+# Garde active (module 351) : CrowdSec lit les journaux (SSH, web) et DÉCIDE des adresses qui attaquent ; son videur de
+# pare-feu nftables APPLIQUE la décision (bloque). Falco, lui, ne fait que les voir. Root (apt, service, nftables),
+# appliqué par la réconciliation root quand le rôle change, comme falco et osquery. Canari horaire : décision -> blocage réel.
+- name: "Garde active (CrowdSec : bloque les adresses qui attaquent)"
+  hosts: vps:tour
+  gather_subset: [min]  # faits utilisés : env, user, distribution (eau 17/12 : le reste coûtait du CPU à chaque play)
+  tags: [root, crowdsec]
+  roles:
+    - crowdsec
 
 # Zéro maison ([F-17], Ocyan 18/12 18:54Z) : inventaire des pièces maison du VPS, de la tour et du portable par Ansible
 # lui-même (lecture seule), écrit dans etat/pieces_maison.md sur le VPS. Remplace le script maison du 17/12.

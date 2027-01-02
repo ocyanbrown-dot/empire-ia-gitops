@@ -3,8 +3,9 @@
 # les machines. [...] Convertis [...] l'exporteur prefect en job nomade. » Remplace l'unité systemd utilisateur de la tour
 # (roles/prefect_serveur, retirée puis masquée par le rôle une fois ce job servi).
 #
-# Ce qu'il fait : il lit le serveur Prefect de la tour par le maillage (100.64.0.2:4200, servi à tout le cluster, comme
-# pour les ouvriers du pool eau) et publie prefect_flow_runs_terminal_total et les autres mesures de Prefect.
+# Ce qu'il fait : il résout le serveur Prefect par le catalogue Nomad (service « prefect-server », adresse du maillage
+# servie à tout le cluster via tailscale serve) — plus de 100.64.0.2:4200 codé en dur — et publie
+# prefect_flow_runs_terminal_total et les autres mesures de Prefect.
 # Lu par le job Prometheus « nomad-services » (service Nomad « prefect », étiquette prometheus) : la série garde
 # job="prefect", celle que lisent les preuves des fiches 19, 329, 348 et 362 et les objectifs de Sloth.
 # Aucune donnée gardée : Nomad le place où il y a de la place, sous les plafonds réservés par chaque client ([F-18]).
@@ -73,9 +74,20 @@ job "prometheus-prefect-exporter" {
       driver = "docker"
 
       env {
-        PREFECT_API_URL = "http://100.64.0.2:4200/api"
-        METRICS_ADDR    = "${meta.maillage_ip}"
-        METRICS_PORT    = "${NOMAD_PORT_http}"
+        METRICS_ADDR = "${meta.maillage_ip}"
+        METRICS_PORT = "${NOMAD_PORT_http}"
+      }
+
+      # PREFECT_API_URL vient du catalogue Nomad (service « prefect-server ») au lieu d'une adresse codée en dur :
+      # « la collectivité règne », l'adresse vit à un seul endroit (l'enregistrement du service prefect-server), et
+      # l'exporteur la suit si le serveur bouge. nomadService renvoie l'adresse du maillage annoncée par prefect-server.
+      template {
+        destination = "secrets/prefect.env"
+        env         = true
+        change_mode = "restart"
+        data        = <<-EOT
+        PREFECT_API_URL=http://{{ range nomadService "prefect-server" }}{{ .Address }}:{{ .Port }}{{ end }}/api
+        EOT
       }
 
       config {
@@ -84,8 +96,10 @@ job "prometheus-prefect-exporter" {
         network_mode   = "host"
       }
 
+      # Part réglée sur la mesure (01/01) : à 100 MHz, soit 0,05 cœur sur portable4, 67 % des périodes étaient bridées et une
+      # lecture de Prometheus sur douze dépassait son délai de 10 s. La moyenne est basse, ce sont les pointes qui comptent.
       resources {
-        cpu        = 100
+        cpu        = 300
         memory     = 128
         memory_max = 256
       }

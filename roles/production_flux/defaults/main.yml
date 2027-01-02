@@ -6,7 +6,7 @@
 # MediaPipe (google-ai-edge/mediapipe), Langfuse (langfuse/langfuse), Claude Code. Notre code = colle seulement.
 production_flux_dossier: "{{ ansible_facts.env.HOME }}/empire-ia/prefect"
 production_flux_prefect: "{{ ansible_facts.env.HOME }}/.local/bin/prefect"
-production_flux_api: http://127.0.0.1:4200/api
+production_flux_api: "{{ prefect_api_maillage }}"
 production_flux_ressources: "{{ ansible_facts.env.HOME }}/.config/empire-ia/ressources.json"
 production_flux_hermes: true
 production_flux_deployer: true

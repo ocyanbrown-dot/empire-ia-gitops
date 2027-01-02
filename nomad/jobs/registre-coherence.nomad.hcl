@@ -7,10 +7,11 @@
 # sans rien écrire — le dernier bon relevé est gardé, jamais écrasé par une panne (la fraîcheur < 75 min gère
 # l'obsolescence). python3 de la machine (bibliothèque standard seulement), aucun téléchargement.
 #
-# Sur la TOUR seulement (jumeau de registre-live) : elle tient le checkout gitops (~/empire-ia-gitops, source du
-# registre), Prometheus local (9095) ET son node_exporter (dont le relevé reçoit le label machine="tour"). raw_exec en
-# root (patron Trivy #114 / self-healing #109 : seul root écrit dans le dossier node-exporter root:root 755 ; le job crée
-# et réécrit lui-même empire_registre.prom, et lit le checkout gitops de godadmin que root lit sans peine). Pas de
+# Sur la TOUR seulement (jumeau de registre-live) : elle tient le clone du réconciliateur (~/.cache/empire-ia-gitops-tour,
+# branche valide = origin/main, la vérité DÉPLOYÉE), Prometheus local (9095) ET son node_exporter (dont le relevé reçoit
+# le label machine="tour"). raw_exec en root (patron Trivy #114 / self-healing #109 : seul root écrit dans le dossier
+# node-exporter root:root 755 ; le job crée et réécrit lui-même empire_registre.prom, et lit le clone du réconciliateur de
+# godadmin que root lit sans peine). Pas de
 # contrainte par attribut RAM (#736) : le job est épinglé à la tour par nécessité de données, jamais placé sur une petite
 # machine, et reste minuscule (lecture d'un JSON + 1 requête HTTP).
 
@@ -49,7 +50,10 @@ job "registre-coherence" {
         change_mode = "noop"
         data        = <<-EOT
         import json, sys, time, urllib.request, urllib.parse
-        REGISTRE = "/home/godadmin/empire-ia-gitops/docs/SLO_MODULES.json"
+        # Clone du réconciliateur (branche valide = origin/main, la vérité DÉPLOYÉE), comme derive-nomad.nomad.hcl.
+        # PAS ~/empire-ia-gitops : ce checkout sert à créer des worktrees (CLAUDE.md), il est sur une branche
+        # quelconque, en retard et sale -> faux écart (orphelin) qui épinglait #48 en DEGRADE 4.0.
+        REGISTRE = "/home/godadmin/.cache/empire-ia-gitops-tour/docs/SLO_MODULES.json"
         PROM = "http://100.64.0.2:9095"
         SORTIE = sys.argv[1]
         try:

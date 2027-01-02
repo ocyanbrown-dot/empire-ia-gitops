@@ -1,0 +1,32 @@
+# Géré par GitOps. Objectif au format natif de Sloth (prometheus/v1, slok/sloth) : alertes page et ticket de Sloth
+# allumées. Fiche de la charte : docs/SLO_MODULES.json, module 336 (Horizon, veille IA en direct sur RSSHub).
+# Charte, niveau 5 condition b : le travail, pas la réponse. La sonde de travail nommée par la fiche (horizon-veille)
+# vérifie le RÉSULTAT (une passe qui a collecté, noté et écrit au moins un élément NOUVEAU de veille IA) ; erreur = part
+# du temps où cette sonde est rouge.
+# Sonde absente = aucune série = objectif ILLISIBLE (règle 3 de la charte), jamais vert par défaut.
+version: prometheus/v1
+service: horizon
+labels:
+  proprietaire: ocyan
+slos:
+  - name: horizon-travail
+    objective: 99.0
+    description: >-
+      Part du temps où le travail du module 336 est vérifié vert par Gatus (horizon-veille) : le flux Horizon collecte
+      sur RSSHub, écarte les liens déjà vus, note et écrit au moins un élément nouveau de veille IA dans son résumé.
+    sli:
+      raw:
+        error_ratio_query: >-
+          1 - avg_over_time((min(last_over_time(gatus_results_endpoint_success{name=~"horizon-veille"}[5h])))[{{.window}}:1m])
+    alerting:
+      name: SloBudgetHorizonTravail
+      labels:
+        objectif: horizon
+      annotations:
+        summary: 'SLO horizon : le travail du module 336 n''est plus vérifié vert, le budget d''erreur brûle trop vite.'
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -17,3 +17,4 @@ Pannes rencontrées après l'installation (la base reste vivante) :
 
 | date | panne | cause trouvée | ajoutée au rôle et au test |
 |---|---|---|---|
+| 01/01 | `etat/garde_derive_holmes.txt` reste vide (0 octet) : aucune enquête n'a jamais produit de diagnostic, et AUCUNE mesure n'arrivait à Prometheus (« illisible silencieux » : le rôle écrivait un .txt, jamais un .prom). | cause racine non encore confirmée côté VPS (docker/proxy/config) — à lire par `journalctl --user -u holmes-garde@*.service` sur le VPS ; le rôle n'émettait aucune série. | canari ajouté (enquête de l'alerte témoin Watchdog à chaque passage) qui capture rc + diagnostic et les écrit dans le collecteur textfile `empire_holmes_canari_*` (lu par Prometheus) + en clair dans `etat/garde_derive_holmes_canari.txt` (plus de panne silencieuse) ; SLO `slo/holmesgpt.yaml`, fiche #388. |
