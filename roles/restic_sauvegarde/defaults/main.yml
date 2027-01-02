@@ -85,7 +85,7 @@ restic_sentinelle_fenetre_h: 26
 # restic-sauvegarde.service, son battement et son état sont à part). Cible n'importe quel portable : changer
 # restic_portable_cible suffit (any-to-any). Par défaut portable1 : serveur Nomad, machine toujours allumée ([R-29]).
 restic_portable_active: true
-restic_portable_cible: empire-ia-portable1
+restic_portable_cible: empire-ia-portable3
 restic_portable_utilisateur: "{{ hostvars[restic_portable_cible].ansible_user | default(utilisateur) }}"
 restic_portable_hote: "{{ hostvars[restic_portable_cible].maillage_ip | default(hostvars[restic_portable_cible].ansible_host) }}"
 restic_portable_maison: "/home/{{ restic_portable_utilisateur }}"
