@@ -112,19 +112,22 @@ job "langfuse" {
         path     = "/api/public/health"
         interval = "30s"
         timeout  = "5s"
+        # Sonde de groupe : un échec relance les sept tâches, ClickHouse compris, et la grâce part à la création de
+        # l'allocation (hashicorp/nomad#25318). À 180 s, Langfuse tournait en boucle le 02/01 sur le disque chargé (#793).
         check_restart {
           limit = 5
-          grace = "180s"
+          grace = "15m"
         }
       }
     }
 
+    # healthy_deadline au-dessus de la grâce : sinon auto_revert annule un démarrage lent et en relance un autre à froid.
     update {
       max_parallel      = 1
       health_check      = "checks"
       min_healthy_time  = "30s"
-      healthy_deadline  = "10m"
-      progress_deadline = "15m"
+      healthy_deadline  = "20m"
+      progress_deadline = "30m"
       auto_revert       = true
     }
 
