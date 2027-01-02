@@ -1,0 +1,152 @@
+{
+ "_commentaire": "Genere par ci/regenere_openbao_roles.py depuis la SOURCE UNIQUE (bloc initialize de nomad/jobs/openbao.nomad.hcl). NE PAS editer a la main. Projection sh-lisible des requetes idempotentes (policies ACL + roles jwt-nomad) que nomad/brouillons/openbao-administration.nomad.hcl rejoue sur le vault VIVANT. Garde-fou anti-derive : tests/test_openbao_admin_roles.py.",
+ "requetes": [
+  {
+   "path": "sys/policies/acl/nomad-taches",
+   "body": {
+    "policy": "path \"secret/data/canari\" { capabilities = [\"read\"] }"
+   }
+  },
+  {
+   "path": "sys/policies/acl/passerelle",
+   "body": {
+    "policy": "path \"secret/data/fournisseurs/*\" { capabilities = [\"read\"] }"
+   }
+  },
+  {
+   "path": "sys/policies/acl/depot-cles",
+   "body": {
+    "policy": "path \"secret/data/fournisseurs/*\" { capabilities = [\"create\", \"update\", \"read\"] }"
+   }
+  },
+  {
+   "path": "sys/policies/acl/shopify-lecture",
+   "body": {
+    "policy": "path \"secret/data/fournisseurs/shopify\" { capabilities = [\"read\"] }"
+   }
+  },
+  {
+   "path": "sys/policies/acl/administration",
+   "body": {
+    "policy": "path \"*\" { capabilities = [\"create\", \"read\", \"update\", \"delete\", \"list\", \"sudo\"] }"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/nomad-taches",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "claim_mappings": {
+     "nomad_namespace": "nomad_namespace",
+     "nomad_job_id": "nomad_job_id",
+     "nomad_task": "nomad_task"
+    },
+    "token_type": "service",
+    "token_policies": [
+     "nomad-taches"
+    ],
+    "token_period": "30m"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/passerelle",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "bound_claims": {
+     "nomad_job_id": "agentgateway"
+    },
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "token_type": "service",
+    "token_policies": [
+     "nomad-taches",
+     "passerelle"
+    ],
+    "token_period": "30m"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/depot-cles",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "bound_claims": {
+     "nomad_job_id": "openbao-depot-cles"
+    },
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "token_type": "service",
+    "token_policies": [
+     "depot-cles"
+    ],
+    "token_ttl": "10m"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/coffre-web",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "bound_claims": {
+     "nomad_job_id": "coffre-web"
+    },
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "token_type": "service",
+    "token_policies": [
+     "depot-cles"
+    ],
+    "token_ttl": "10m"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/shopify-mcp",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "bound_claims": {
+     "nomad_job_id": "shopify-mcp"
+    },
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "token_type": "service",
+    "token_policies": [
+     "shopify-lecture"
+    ],
+    "token_ttl": "10m"
+   }
+  },
+  {
+   "path": "auth/jwt-nomad/role/administration",
+   "body": {
+    "role_type": "jwt",
+    "bound_audiences": [
+     "openbao"
+    ],
+    "bound_claims": {
+     "nomad_job_id": "openbao-administration"
+    },
+    "user_claim": "/nomad_job_id",
+    "user_claim_json_pointer": true,
+    "token_type": "service",
+    "token_policies": [
+     "administration"
+    ],
+    "token_ttl": "1h"
+   }
+  }
+ ]
+}

@@ -28,12 +28,12 @@ patron du wizard SSH, réutilisé tel quel — aucune auth réinventée, aucun s
 ### 1. Rôle OpenBao `coffre-web` (une fois, sur le vault vivant) — **lead**
 Le rôle est déclaré dans `nomad/jobs/openbao.nomad.hcl` (bloc `initialize`), mais ce bloc ne rejoue qu'au **bootstrap
 d'un stockage vide** : sur le vault déjà descellé, il faut l'appliquer une fois. Un one-shot prêt, qui réutilise
-l'identité admin déjà bootstrappée (aucun jeton racine) :
+l'identité admin déjà bootstrappée (aucun jeton racine). **Généralisé le 02/01** : il applique désormais en UN lancement TOUTES les policies ACL et tous les rôles jwt-nomad du bloc `initialize` (coffre-web, shopify-mcp #176 et les prochains consommateurs ARGENT), depuis la source unique `nomad/brouillons/openbao-roles.json` (regénérée par `ci/regenere_openbao_roles.py`, verrouillée par `tests/test_openbao_admin_roles.py`) :
 
 ```
 export NOMAD_ADDR=http://100.64.0.2:4646
-env -u NOMAD_TOKEN nomad job run nomad/brouillons/openbao-administration.nomad.hcl
-env -u NOMAD_TOKEN nomad alloc logs -job openbao-administration   # attendu : ROLE_COFFRE_WEB_APPLIQUE
+env -u NOMAD_TOKEN nomad job run nomad/brouillons/openbao-administration.nomad.hcl   # depuis la racine du depot
+env -u NOMAD_TOKEN nomad alloc logs -job openbao-administration   # attendu : APPLIQUE:<path> par requete, puis ADMINISTRATION_TERMINEE
 env -u NOMAD_TOKEN nomad job stop -purge openbao-administration    # ranger
 ```
 **Fait le 02/01.** Le rôle a été appliqué sur le vault vivant via le one-shot ci-dessus et prouvé : la page

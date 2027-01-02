@@ -1,27 +1,43 @@
-# One-shot MANUEL (brouillon : JAMAIS dans nomad/jobs/, donc jamais auto-soumis par ansible-pull) qui applique sur le
-# vault VIVANT le rôle jwt-nomad « coffre-web » déclaré dans nomad/jobs/openbao.nomad.hcl. Le bloc initialize d'OpenBao
-# ne rejoue qu'au bootstrap d'un stockage vide ; un rôle ajouté après coup n'existe donc pas tant qu'on ne l'écrit pas.
+# One-shot MANUEL d'administration d'OpenBao (brouillon : JAMAIS dans nomad/jobs/, donc jamais auto-soumis par
+# ansible-pull). Generalise l'ancienne version (qui n'ecrivait que le seul role « coffre-web ») : il applique au vault
+# VIVANT, en UN lancement, TOUTES les requetes idempotentes du bloc initialize d'openbao.nomad.hcl, c.-a-d. toutes les
+# policies ACL (sys/policies/acl/*) et tous les roles jwt-nomad (auth/jwt-nomad/role/*). Ainsi coffre-web, shopify-mcp et
+# les prochains consommateurs ARGENT (instagram/postiz/amazon) sont cables cote coffre par ce seul bouton. Le bloc
+# initialize ne rejoue qu'au bootstrap d'un stockage vide (#13) ; un role/policy ajoute apres coup n'existe donc pas tant
+# qu'on ne l'ecrit pas ici.
 #
-# Réutilise le patron d'identité admin DÉJÀ bootstrappé : le job_id « openbao-administration » matche bound_claims du
-# rôle jwt-nomad « administration » (openbao.nomad.hcl), policy administration (path "*"). bao agent s'authentifie par
-# l'identité de charge Nomad (aucun jeton racine, aucun secret dans le job), puis écrit UNE SEULE chose : le rôle
-# coffre-web (role_type jwt, bound_claims nomad_job_id=coffre-web, MÊME policy depot-cles que le dépôt). Idempotent.
+# SOURCE UNIQUE, ZERO DUPLICATION (directive DRY) : les requetes ne sont PAS recopiees ici. Elles vivent dans
+# nomad/brouillons/openbao-roles.json, projection mecanique du bloc initialize, regeneree par
+# ci/regenere_openbao_roles.py et verrouillee par tests/test_openbao_admin_roles.py (garde-fou anti-derive : le JSON doit
+# couvrir EXACTEMENT les sys/policies/acl/* + auth/jwt-nomad/role/* du bloc initialize, corps compris). On NE modifie PAS
+# openbao.nomad.hcl (un changement la-bas = redeploiement/rescellage d'OpenBao) : ce chantier reste un BROUILLON pur.
 #
-# Lancer une fois (depuis un nœud du maillage) :
-#   export NOMAD_ADDR=http://100.64.0.2:4646 ; env -u NOMAD_TOKEN nomad job run nomad/brouillons/openbao-administration.nomad.hcl
-#   env -u NOMAD_TOKEN nomad alloc logs -job openbao-administration   # doit afficher ROLE_COFFRE_WEB_APPLIQUE
+# POURQUOI un JSON transforme en TSV au submit plutot qu'un parsing HCL dans le conteneur : l'image openbao n'a que
+# /bin/sh (ni jq ni python) ; parser du HCL imbrique (guillemets echappes des policies, accolades) en sh seul est
+# fragile. On committe donc le JSON consolide (lisible par le garde-fou Python), et HCL2 le transforme AU SUBMIT
+# (jsondecode + file + for + join) en lignes « <path>\t<corps-json-compact> » que sh boucle nativement, sans jq.
+#
+# Lancer une fois, DEPUIS LA RACINE DU DEPOT (file() se resout par rapport au repertoire courant) :
+#   export NOMAD_ADDR=http://100.64.0.2:4646
+#   env -u NOMAD_TOKEN nomad job run nomad/brouillons/openbao-administration.nomad.hcl
+#   env -u NOMAD_TOKEN nomad alloc logs -job openbao-administration   # une ligne APPLIQUE:<path> par requete, puis ADMINISTRATION_TERMINEE
 #   env -u NOMAD_TOKEN nomad job stop -purge openbao-administration   # ranger (ne reste pas un minteur de jeton admin)
-# Réversible : bao delete auth/jwt-nomad/role/coffre-web (via ce même job, ou re-bootstrap DR qui le recrée).
+# Idempotent : operation update ; reappliquer un role/policy existant (coffre-web, administration...) ne casse rien.
+# Reversible : ACL seulement, aucune donnee, aucun secret ; bao delete auth/jwt-nomad/role/<x> (ou sys/policies/acl/<x>)
+# reverse un ajout, ou un re-bootstrap DR recree tout.
 #
-# Gotcha corrigé 02/01 : bound_claims est un champ MAP. Passé en argument CLI « bound_claims='{...}' » il est reçu
-# comme une CHAINE et OpenBao repond 500 (« Field canonicalization failed ... expected type map[string]interface {},
-# got unconvertible type 'string' »). On passe donc le corps de la requete en JSON par stdin (« bao write <path> - »),
-# qui type bound_claims comme une vraie map. Le bloc initialize d'openbao.nomad.hcl (HCL natif bound_claims = {...})
-# etait deja correct ; seule cette version CLI etait buggee. Role applique et prouve vivant le 02/01 : la page
-# coffre-web est passee de « coffre injoignable (HTTP 400) » a « pas encore pose ».
+# Gotcha MAP (corrige 02/01, vu sur coffre-web) : bound_claims est un champ MAP. Passe en argument CLI
+# « bound_claims='{...}' » il arrive comme une CHAINE et OpenBao repond 500 (« expected type map, got string »). On
+# envoie donc le corps en JSON par STDIN (bao write <path> -), qui type bound_claims comme une vraie map. jsonencode
+# produit ce JSON compact ; le bloc initialize (HCL natif) etait deja correct.
 locals {
   # renovate: datasource=docker depName=openbao/openbao
   openbao_image = "2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908"
+
+  # Source unique -> lignes « <path>\t<corps-json-compact> », une par requete (policies puis roles). file() est relatif
+  # au repertoire courant du « nomad job run » (d'ou : lancer depuis la racine du depot). L'acces .requetes ignore le
+  # champ _commentaire du JSON.
+  roles_tsv = "${join("\n", [for r in jsondecode(file("nomad/brouillons/openbao-roles.json")).requetes : "${r.path}\t${jsonencode(r.body)}"])}\n"
 }
 
 job "openbao-administration" {
@@ -30,7 +46,7 @@ job "openbao-administration" {
   priority    = 20
 
   group "admin" {
-    # contrainte : la tour (OpenBao écoute sur le maillage 100.64.0.2) et Docker sain
+    # contrainte : la tour (OpenBao ecoute sur le maillage 100.64.0.2) et Docker sain
     constraint {
       attribute = "${node.unique.name}"
       value     = "tour"
@@ -71,14 +87,21 @@ job "openbao-administration" {
           done
           export BAO_ADDR=$(cat /local/addr)
           export BAO_TOKEN=$(cat /local/token)
-          # bound_claims est une MAP : on envoie le corps en JSON par stdin (bao write <path> -) plutot qu'en
-          # arguments CLI « cle='{...}' », sinon OpenBao recoit une chaine et refuse (500, expected type map).
-          echo '{"role_type":"jwt","bound_audiences":["openbao"],"bound_claims":{"nomad_job_id":"coffre-web"},"user_claim":"/nomad_job_id","user_claim_json_pointer":true,"token_type":"service","token_policies":["depot-cles"],"token_ttl":"10m"}' > /local/role.json
-          if bao write auth/jwt-nomad/role/coffre-web - < /local/role.json ; then
-            echo ROLE_COFFRE_WEB_APPLIQUE
-            bao read auth/jwt-nomad/role/coffre-web 2>&1 | grep -iE 'bound_claims|token_policies|role_type' || true
+          # Une ligne = un path + un corps JSON compact (separes par une tabulation). bound_claims reste une MAP car
+          # le corps part en JSON par STDIN (bao write <path> -), jamais en argument CLI.
+          rc=0
+          while IFS="$(printf '\t')" read -r p b || [ -n "$p" ]; do
+            [ -z "$p" ] && continue
+            if printf '%s' "$b" | bao write "$p" - >/dev/null; then
+              echo "APPLIQUE:$p"
+            else
+              echo "ECHEC:$p"; rc=1
+            fi
+          done < /local/roles.tsv
+          if [ "$rc" -eq 0 ]; then
+            echo ADMINISTRATION_TERMINEE
           else
-            echo ROLE_COFFRE_WEB_ECHEC; exit 1
+            echo "ADMINISTRATION_ECHEC: au moins une ecriture a echoue"; exit 1
           fi
           EOF
         ]
@@ -123,6 +146,16 @@ job "openbao-administration" {
         left_delimiter  = "[["
         right_delimiter = "]]"
         data            = "[[ range nomadService \"openbao\" ]]http://[[ .Address ]]:[[ .Port ]][[ end ]]"
+      }
+
+      # Projection sh-lisible de la source unique (openbao-roles.json), rendue au submit par HCL2 (local.roles_tsv).
+      # Delimiteurs [[ ]] (absents des donnees) : consul-template ne doit pas toucher aux accolades du JSON au runtime.
+      template {
+        destination     = "local/roles.tsv"
+        change_mode     = "noop"
+        left_delimiter  = "[["
+        right_delimiter = "]]"
+        data            = local.roles_tsv
       }
 
       resources {
