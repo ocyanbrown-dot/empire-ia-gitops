@@ -2286,10 +2286,10 @@
    "cle_sonde": "d-port",
    "type": "cadencé",
    "objectif": "VPS sous 25 % de CPU en moyenne, et au moins 95 % des runs lourds faits sur la tour.",
-   "sli_requete": "PromQL sur le Prometheus de la tour : 1 - avg(rate(node_cpu_seconds_total{mode=\"idle\",instance=~\".*100.64.0.1.*\"}[5m])) (sonde existante eau-vps-sous-25) ; et API Prefect : part des runs finis portant l'étiquette lourd faits par la file eau/tour.",
+   "sli_requete": "Objectif Sloth deport-lourd-runs-sur-tour (slo/deport-lourd.yaml) : part des runs finis du flux lourd déporté routeur-semantique (pool eau) exécutés par la file eau/tour (work_queue_name=\"tour\"), sur tous ses runs arrivés à un état final, comptés par l'exporteur officiel de Prefect (compteur prefect_flow_runs_terminal_total, increase()) ; visé >= 95 %. prometheus-prefect-exporter n'expose aucune étiquette (tag) Prefect : « lourd » ne peut être lu comme label, il est porté par le flux lourd nommé routeur-semantique, seul travail lourd du déport réellement exposé. Garde « VPS sous sa cible » conservé par l'objectif Sloth eau-vps-sous-55 (slo/eau.yaml, inchangé).",
    "slo_seuil": "CPU VPS < 0,25 ; runs lourds sur la tour >= 95 %",
    "fenetre": "1 h glissante, lu sur 5 minutes",
-   "verificateur": "Prometheus de la tour (node_exporter du VPS lu de l'extérieur) lu par Gatus eau-vps-sous-25 et slo-eau",
+   "verificateur": "Prometheus de la tour (exporteur officiel de Prefect prometheus-prefect-exporter), objectif Sloth deport-lourd-runs-sur-tour, lu par Gatus slo-deport-lourd ; garde VPS : objectif Sloth eau-vps-sous-55 (slo-eau) et sonde Gatus eau-vps-sous-25",
    "canari": "aucun (cadencé)",
    "sens_attendu": "hausse",
    "sonde_sante": "",
@@ -2316,16 +2316,12 @@
     "travail": {
      "sloth": [
       [
+       "deport-lourd",
+       "deport-lourd-runs-sur-tour"
+      ],
+      [
        "eau",
        "eau-vps-sous-55"
-      ],
-      [
-       "eau",
-       "eau-tour-sous-85"
-      ],
-      [
-       "eau",
-       "eau-portable-sous-85"
       ]
      ]
     },
